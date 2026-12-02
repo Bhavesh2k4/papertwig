@@ -2,6 +2,35 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-02: Phase 0 slice 4 (async)
+
+- Outbox payloads are sealed with AES-256-GCM (WebCrypto) under `OUTBOX_KEY`, with the row
+  id as additional data, and set to null once processed. Why: the sign-in payload holds a
+  live magic link, and tokens are otherwise stored hashed. Owner chose this over keeping
+  the email in the request. Not done: key rotation (one key; rotating it strands unsent
+  rows). Change if: we need rotation; then store a key id per row.
+- `outbox.workspace_id` is nullable only for system topics (`auth.*`), enforced by a check
+  constraint. Owner approved. Why: a sign-in email has no workspace. Update
+  ARCHITECTURE.md's data model note when the real schema is written (Phase 1).
+- `outbox.workspace_id` is `text`, to match Better Auth's `organization.id`.
+- Delivery is at least once. The consumer processes a row under `SELECT ... FOR UPDATE`, so
+  two deliveries never run a job at the same time, and handlers are idempotent by job id
+  (Resend `idempotencyKey`, kept 24 hours by Resend). The row lock is held during the
+  side effect (about 1 s for an email). Change if: lock waits show up under load; then
+  claim with a lease column instead.
+- Email 4xx other than 429 is permanent: the job is marked processed with
+  `permanent:<code>` and not retried. This includes a wrong Resend key, so a bad deploy
+  drops sign-in emails rather than retrying them (links expire in 10 minutes anyway).
+- Queue: up to 5 retries 30 s apart, then the dead-letter queue. The cron sweeper (every
+  minute) re-enqueues unprocessed rows older than 2 minutes with fewer than 6 attempts,
+  50 per run. Duplicate messages are harmless.
+- The jobs Worker is `spikes/02-jobs` (no fetch handler, no workers.dev URL), built with
+  the Cloudflare Vite plugin, which is how `cf` builds a plain Worker. It imports spike
+  01's modules by relative path; `withDb` moved to `db/connect.ts` so both Workers can
+  use it. In `apps/` this becomes `apps/jobs` on `packages/core` and `packages/platform`.
+- `spike_effect` is a spike-only table that stands in for an external side effect in the
+  forced-failure test. Drop it when Phase 0 closes.
+
 ## 2026-12-02: Phase 0 slice 3 (auth)
 
 - Better Auth 1.7.29 (magic link + organization) and resend 6.41.0 added; owner approved.

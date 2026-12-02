@@ -57,3 +57,18 @@ Better Auth magic link + organization plugin (a workspace is an organization).
   workspace isolation and sign-out against local Postgres.
 - Resend's onboarding sender only delivers to the account owner's address or to
   Resend's test addresses such as `delivered@resend.dev`.
+
+## Slice 4: async (outbox)
+
+Outbox row -> Queue `papertwig-spike-outbox` -> consumer in `spikes/02-jobs`, plus a cron
+sweeper there. The sign-in email now goes this way.
+
+- `db/outbox.ts`: `insertOutbox`, `processOutboxMessage`, `findStale`. `lib/outbox-crypto.ts`
+  seals payloads with `OUTBOX_KEY`. `lib/email.ts` is called by the jobs Worker.
+- Migration `0002_outbox` (`outbox`, spike-only `spike_effect`).
+- `node --env-file=.env db/outbox-checks.ts`: crypto, transactions, isolation, forced
+  failure, concurrency, permanent errors, sweeper. Deletes the rows it creates.
+- `node --env-file=<env> db/outbox-effect.ts add [--stale]` adds a `spike.effect` job;
+  `... status <id>` prints its attempts, error code and effect count.
+- New secret `OUTBOX_KEY` (same value on both Workers). `RESEND_API_KEY` is now only
+  needed by the jobs Worker.

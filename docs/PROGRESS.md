@@ -3,7 +3,7 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 00-spike
-**Current slice:** 3 done (Auth); next slice 4
+**Current slice:** 4 (Async) deployed; waiting on the owner's inbox check
 
 ## Done
 
@@ -35,9 +35,31 @@ Keep this short. Replace old detail with the current state.
   Owner's manual pass on the preview, 2026-12-02: sign up, create workspace, sign out,
   sign in again, reused link rejected. PASS.
 
+- Slice 4: outbox (`0002_outbox`, sealed payloads), queue consumer
+  and cron sweeper in `spikes/02-jobs`; sign-in email moved to the outbox.
+  `db/outbox-checks.ts` 40/40 PASS locally, including forced failure after the effect
+  (retry, one effect) and two consumers at once (one effect); removing the row lock makes
+  the concurrency checks fail. `checks.ts` 14/14, `auth-checks.ts` 41/41. Typecheck and
+  build pass for both spikes. Local `vite dev` of the jobs Worker: sweep -> consume ->
+  forced failure -> queue retry after 30 s -> done, 1 effect, 2 attempts, payload cleared.
+  A real sign-in request wrote a sealed `auth.magic_link` row (no plaintext email or
+  token); the local jobs Worker decrypted it, Resend rejected the dummy key (401) and
+  the job was marked `permanent:validation_error` without retries. Jobs bundle 147 KB
+  gzipped (Vite report).
+
+  Deployed 2026-12-02: queues `papertwig-spike-outbox` and `-dlq` created; consumer
+  confirmed with DLQ, 5 retries, 30 s delay, batch 10. `0002_outbox` on Neon (a second
+  run applied nothing). Jobs Worker `papertwig-spike-jobs` (Workers Logs on, no
+  workers.dev URL); secrets confirmed `secret_text`. Forced failure deployed, second
+  run: first attempt at +46 s (cron), retry at +76 s, done, 1 effect, 2 attempts,
+  payload cleared; logs show `outbox.sweep` and `outbox.consume` retry then done. Magic
+  link deployed to `delivered@resend.dev`: request 200 in 2.0 s, processed 5.7 s after
+  the row was written, 1 attempt, no error, payload cleared.
+
 ## Next
 
-Phase 0, slice 4 (Async): plan first.
+Owner: sign in on the preview with a real inbox. Then Phase 0, slice 5 (Edge pieces):
+plan first.
 
 ## Open issues and blockers
 
@@ -63,7 +85,6 @@ Phase 0, slice 4 (Async): plan first.
   JavaScript disabled; 390/1440 px.
 - Deployed, a POST to `/api/auth/sign-in/magic-link` with a foreign `Origin` returns
   vinext's 404 page; locally Better Auth returns 403. Both reject; the layer is unconfirmed.
-- Magic-link email is sent inside the request; move it to the outbox in slice 4.
 - An older `vite preview` of this spike (started 19:25 on 2026-12-02) still holds local
   port 4173, so the local auth URL uses 4180. Stop it by hand if not needed.
 - `/api/ping` stays deployed behind `SPIKE_TOKEN`. Remove it or the Hyperdrive config
@@ -72,6 +93,17 @@ Phase 0, slice 4 (Async): plan first.
 - Two domains not bought; name and trademark not checked.
 - Papertwig logo and favicon not made (see `assets/README.md`).
 - Payment processor applications not confirmed.
+
+- Slice 4: right after the first jobs deploy nothing ran for about 6 minutes (the job
+  stayed at 0 attempts); logs were off then, so the cause is unknown. After enabling
+  logs and redeploying, every run worked on time. Recheck on the next fresh deploy.
+- Slice 4 not tested: the dead-letter queue on Cloudflare, a queue send failing inside
+  the sign-in request (the sweeper should pick the row up within about 3 minutes), and
+  the Resend idempotency key actually suppressing a duplicate (checked by design only).
+- The web Worker still holds an unused `RESEND_API_KEY` secret; remove it with the key
+  rotation.
+- The Neon connection string, password included, was printed in this session's tool
+  output on 2026-12-02 (`.env.neon` value is quoted): one more reason to rotate it.
 
 ## Waiting on the owner
 

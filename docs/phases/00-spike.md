@@ -19,7 +19,7 @@ No domain yet: slice 6 is tested locally with `Host` headers and marked
 3. **Auth.** Better Auth magic link and organization plugin.
    - [x] Sign up, sign in, sign out, create a workspace on the preview.
 4. **Async.** Outbox row, Queue, consumer Worker, scheduled sweeper.
-   - [ ] A forced consumer failure retries and does not repeat the side effect.
+   - [x] A forced consumer failure retries and does not repeat the side effect.
 5. **Edge pieces.** KV snapshot, Turnstile check, one Analytics Engine write and query.
 6. **Host routing.** Resolve a project from a wildcard subdomain.
 7. **Billing probe.** Dodo test checkout; verify a webhook on the Worker.

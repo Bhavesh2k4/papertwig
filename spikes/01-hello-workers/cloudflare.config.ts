@@ -21,7 +21,9 @@ export default defineConfig({
       SPIKE_TOKEN: bindings.secret(),
       BETTER_AUTH_URL: bindings.secret(),
       BETTER_AUTH_SECRET: bindings.secret(),
-      RESEND_API_KEY: bindings.secret(),
+      // Producer only; spikes/02-jobs consumes. RESEND_API_KEY moved to the jobs Worker.
+      QUEUE: bindings.queue({ name: "papertwig-spike-outbox" }),
+      OUTBOX_KEY: bindings.secret(),
     },
   }),
 });
