@@ -40,3 +40,20 @@ create` has no caching option; caching was turned off afterwards with
 `cf hyperdrive edit <id> --caching-disabled true` and confirmed with `cf hyperdrive get`.
 The Worker secret was set with `cf workers secrets update SPIKE_TOKEN --worker
 papertwig-spike-01 --type secret_text --text <value>`.
+
+## Slice 3: auth
+
+Better Auth magic link + organization plugin (a workspace is an organization).
+
+- `lib/auth.ts`: `createAuth(db, config)`, input schemas, `slugify`, `createWorkspace`.
+  `lib/session.ts` builds it per request from Worker secrets; `lib/email.ts` sends via Resend.
+- Routes: `/api/auth/*` (Better Auth), `/sign-in`, `/dashboard` (workspaces, sign out).
+- Secrets: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `RESEND_API_KEY` (Worker secrets, and
+  `.env` / `.dev.vars` locally; `.dev.vars` currently uses port 4180).
+- `db/auth-schema.ts` was generated with
+  `pnpm dlx auth@1.7.29 generate --config <file exporting auth> --output db/auth-schema.ts`.
+  Migration `0001_auth`.
+- `node --env-file=.env db/auth-checks.ts` checks input, magic link, cookies, rate limit,
+  workspace isolation and sign-out against local Postgres.
+- Resend's onboarding sender only delivers to the account owner's address or to
+  Resend's test addresses such as `delivered@resend.dev`.

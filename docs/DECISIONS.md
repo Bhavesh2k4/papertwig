@@ -2,6 +2,26 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-02: Phase 0 slice 3 (auth)
+
+- Better Auth 1.7.29 (magic link + organization) and resend 6.41.0 added; owner approved.
+- Magic-link email is sent inside the request in Phase 0 only. This breaks the outbox
+  rule on purpose; owner approved. It moves to the outbox in slice 4.
+- Better Auth is built per request (`createAuth(db, config)`), because the `pg` client
+  lives for one request. Config is passed in so checks run outside workerd.
+- Rate limits are stored in Postgres (`rate_limit` table). Why: the default memory store
+  is per isolate, so it does little on Workers. Change if: Postgres load matters; then
+  use the Workers Rate Limiting binding as a custom store.
+- The sign-in Server Action calls `auth.handler`, not `auth.api`. Why: Better Auth applies
+  rate limits and origin checks only in the HTTP handler.
+- Magic-link tokens stored hashed; links expire in 10 minutes; cookies always `Secure`;
+  client IP from `cf-connecting-ip`; telemetry off.
+- IDs: uuidv7 strings in `text` columns, as the Better Auth CLI (`auth@1.7.29`, run once
+  with `pnpm dlx`, owner approved) generated them. The CLI writes timestamps without
+  time zone. Revisit both in Phase 1 slice 2 when the real schema is written.
+- Better Auth UI and react-email are deferred to Phase 2. A plain form is enough to
+  prove the flow.
+
 ## 2026-12-02: Phase 0 slice 2 (database)
 
 - Slice 2 extends `spikes/01-hello-workers` instead of a new spike folder. Why: owner

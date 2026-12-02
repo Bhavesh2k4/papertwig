@@ -3,7 +3,7 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 00-spike
-**Current slice:** 2 done (Database); next slice 3
+**Current slice:** 3 done (Auth); next slice 4
 
 ## Done
 
@@ -24,10 +24,20 @@ Keep this short. Replace old detail with the current state.
   PASS locally. Added drizzle-orm 0.45.4, pg 8.23.1, uuidv7 1.2.1, drizzle-kit 0.31.11,
   @types/pg 8.23.1. Server JS gzipped (all bundle `.js`, `gzip -9`): 326 KB at slice 1,
   373 KB now (+47 KB).
+- Slice 3: Better Auth 1.7.29 magic link + organization, Resend 6.41.0. Migration
+  `0001_auth` ran locally and on Neon; a second run applied nothing (two rows in
+  `__drizzle_migrations` each). `db/auth-checks.ts` 41/41 PASS locally: input, link host
+  from `BETTER_AUTH_URL`, hashed token, single use, expiry, email case, cookie flags,
+  rate limit (6th request 429), B cannot read, list, activate, rename or delete A's
+  workspace, sign-out. `db/checks.ts` still 14/14. Deployed preview with curl: dashboard
+  redirects to sign-in, invalid link shows the error, 6th link request in a minute is 429
+  (requests 1.0-1.5 s each including Resend). Bundle JS (same method): 608 KB (+235 KB).
+  Owner's manual pass on the preview, 2026-12-02: sign up, create workspace, sign out,
+  sign in again, reused link rejected. PASS.
 
 ## Next
 
-Phase 0, slice 3 (Auth): plan first.
+Phase 0, slice 4 (Async): plan first.
 
 ## Open issues and blockers
 
@@ -47,6 +57,15 @@ Phase 0, slice 3 (Auth): plan first.
   `pnpm-workspace.yaml` (`esbuild: false`). drizzle-kit works without them.
 - Neon password was pasted in chat on 2026-12-02: owner to reset it, then update
   `.env.neon` and the Hyperdrive config (`cf hyperdrive edit`).
+- Resend API key was also pasted in chat on 2026-12-02: rotate it with the Neon password,
+  then update `.env`, `.dev.vars` and the Worker secret.
+- Slice 3 not tested: cookie flags on the deployed host (checked locally only);
+  JavaScript disabled; 390/1440 px.
+- Deployed, a POST to `/api/auth/sign-in/magic-link` with a foreign `Origin` returns
+  vinext's 404 page; locally Better Auth returns 403. Both reject; the layer is unconfirmed.
+- Magic-link email is sent inside the request; move it to the outbox in slice 4.
+- An older `vite preview` of this spike (started 19:25 on 2026-12-02) still holds local
+  port 4173, so the local auth URL uses 4180. Stop it by hand if not needed.
 - `/api/ping` stays deployed behind `SPIKE_TOKEN`. Remove it or the Hyperdrive config
   when Phase 0 closes.
 

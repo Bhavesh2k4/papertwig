@@ -19,6 +19,9 @@ export default defineConfig({
         dev: { connectionString: "postgres://postgres:postgres@localhost:5433/papertwig_spike" },
       }),
       SPIKE_TOKEN: bindings.secret(),
+      BETTER_AUTH_URL: bindings.secret(),
+      BETTER_AUTH_SECRET: bindings.secret(),
+      RESEND_API_KEY: bindings.secret(),
     },
   }),
 });
