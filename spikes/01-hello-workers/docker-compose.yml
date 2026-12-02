@@ -1,0 +1,10 @@
+# Local development only.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: papertwig_spike
+    ports:
+      - "5433:5432"

@@ -13,6 +13,12 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
+      // Created with caching disabled; see README.md.
+      HYPERDRIVE: bindings.hyperdrive({
+        id: "3d26f033d9dc4498933a5bcc002cfeee",
+        dev: { connectionString: "postgres://postgres:postgres@localhost:5433/papertwig_spike" },
+      }),
+      SPIKE_TOKEN: bindings.secret(),
     },
   }),
 });

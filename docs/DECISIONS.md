@@ -2,6 +2,20 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-02: Phase 0 slice 2 (database)
+
+- Slice 2 extends `spikes/01-hello-workers` instead of a new spike folder. Why: owner
+  asked; avoids duplicate scaffold. Worker name kept, so the URL did not change.
+- Hyperdrive caching is turned off after creation with `cf hyperdrive edit
+  --caching-disabled true`; `cf hyperdrive create` (cf 1.0.0-rc.7) has no caching
+  option. Change if: `cf` adds the option at create time.
+- Hyperdrive and migrations use Neon's direct host, not the `-pooler` host. Why:
+  Hyperdrive pools itself; migrations need a session connection.
+- Worker reads bindings with `import { env, waitUntil } from "cloudflare:workers"`;
+  one `pg` client per request, closed with `waitUntil(client.end())`.
+- Tenant isolation is shown by `db/checks.ts` (a plain Node script, per the spike
+  waiver) rather than Vitest.
+
 ## 2026-12-02: Phase 0 spike checks
 
 - Spikes in `spikes/` need `typecheck`, `build` and a smoke script, not

@@ -146,8 +146,10 @@ subscription. Entitlements are read from our database, never live from Dodo.
 
 ## Cloudflare notes
 
-- Hyperdrive **caches read queries by default** (60 seconds). Create our config
-  with caching disabled; public reads are cached in KV instead.
+- Hyperdrive **caches read queries by default** (60 seconds). Turn caching off
+  (`cf hyperdrive edit <id> --caching-disabled true`; create has no option for it)
+  and confirm with `cf hyperdrive get`. Public reads are cached in KV instead.
+- Point Hyperdrive at the database's direct host, not a provider pooler.
 - Create one `pg` client per request, as Cloudflare's Hyperdrive guide shows.
 - Hyperdrive pools in transaction mode. Do not rely on session settings.
 - Custom domains use Cloudflare for SaaS. Apex domains need an Enterprise add-on.
