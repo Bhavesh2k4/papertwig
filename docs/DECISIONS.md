@@ -2,6 +2,28 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-02: Phase 0 spike checks
+
+- Spikes in `spikes/` need `typecheck`, `build` and a smoke script, not
+  `pnpm check` (Biome) or `pnpm test` (Vitest). Why: throwaway code; adding the
+  tooling there is wasted. Change if: spike code is moved into `apps/` (then the
+  full definition of done applies).
+- Spike 01 scaffolded with `create-vinext-app@1.1.0`, no data cache, CDN cache,
+  image optimisation or prerendering. pnpm build scripts allowed for `workerd` only.
+- `vinext-cloudflare deploy --preview` sets the config mode only; it deploys to the
+  Worker's normal workers.dev URL. Separate preview URLs are still to be worked out.
+
+## 2026-12-02: Version floor for vinext, and Node
+
+- vinext does not install the `next` package, so the old "Next.js 16.4.5 or later"
+  rule had nothing to apply to. The floor is now vinext 1.2.0, `@vitejs/plugin-rsc`
+  0.5.37 and `@vinext/cloudflare` 1.1.1, from vinext's two published advisories
+  (GHSA-8969-277p-8rrm, GHSA-2956-r8mj-w5c4). Not checked: whether vinext has its own
+  versions of the Next.js November 2026 issues. Change if: vinext publishes new
+  advisories (check each phase).
+- Local Node is 24.23.0 (Homebrew `node@24`). Why: `cf@1.0.0-rc.7` needs 24.22 or
+  later; staying on the 24 LTS line was the smallest change. Change if: `cf` raises it.
+
 ## 2026-12-02: Phase 0 setup
 
 - Package manager stays pnpm, as written. Bun was considered and dropped.

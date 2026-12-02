@@ -5,9 +5,10 @@
 | Layer | Choice | Version |
 |---|---|---|
 | Language | TypeScript, strict (7.0.2 exists; stay on 6.x) | 6.0.3 |
-| Framework | Next.js, App Router | 16.4.6 |
+| Runtime (local) | Node.js (`cf` needs 22.23+ or 24.22+) | 24.23.0 |
+| Framework | Next.js App Router API, implemented by vinext (no `next` package) | |
 | UI runtime | React | 19.3.1 |
-| Build and Workers runtime | vinext on Vite | 1.4.7, 8.4.0 |
+| Build and Workers runtime | vinext and `@vinext/cloudflare` on Vite | 1.4.7, 1.5.0, 8.3.0 |
 | Hosting | Cloudflare Workers | Paid plan for production |
 | Styling | Tailwind CSS | 4.3.5 |
 | Components | shadcn/ui on Base UI | CLI 4.23.1, Base UI 1.9.0 |
@@ -164,6 +165,8 @@ subscription. Entitlements are read from our database, never live from Dodo.
   identifiers use a stable secret, or one-vote-per-voter breaks on rotation.
 - Rate limit auth, submit, vote, verify and upload routes.
 - Secrets only in Cloudflare secrets or untracked local env files.
+- Server Actions read the session, workspace and role inside the action, never
+  from values captured by an enclosing component (see vinext GHSA-8969-277p-8rrm).
 
 ## Performance budgets (measure from Phase 0)
 

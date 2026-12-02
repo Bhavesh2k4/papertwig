@@ -27,7 +27,10 @@ format, shadcn/ui on Base UI, Better Auth 1.7, Zod 4, Tailwind 4.
 - Before using an API, read the installed package (types, README) or official docs.
 - Never invent a package, option or CLI flag. Check `npm view <name>`.
 - Do not "fix" errors by downgrading versions or switching frameworks.
-- Stay on Next.js 16.4.5 or later (security release).
+- vinext reimplements the Next.js API; the `next` package is not installed, so there
+  is no Next.js version to pin. Stay on vinext 1.2.0 or later, `@vitejs/plugin-rsc`
+  0.5.37 or later and `@vinext/cloudflare` 1.1.1 or later (security fixes). Check
+  vinext's GitHub security advisories at the start of each phase.
 - Keep TypeScript on 6.x. Version 7.0 has no stable programmatic API for tooling.
 
 ## Reuse before building

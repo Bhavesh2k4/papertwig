@@ -30,7 +30,7 @@ The product is **Papertwig**. `{APP_DOMAIN}` and `{PAGES_DOMAIN}` are placeholde
 ## Setup
 
 1. Create an empty folder, copy this kit into it, run `git init`, and commit.
-2. Install Node 22 or later, pnpm and Docker.
+2. Install Node 24.22 or later (the `cf` CLI needs it), pnpm and Docker.
 3. Open the folder in your AI coding tool.
 4. Paste the master prompt below.
 
