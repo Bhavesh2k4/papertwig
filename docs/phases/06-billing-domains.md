@@ -1,0 +1,29 @@
+# Phase 6: billing and custom domains
+
+**Goal:** take money safely and deliver what was bought.
+
+**Owner provides:** an approved processor account and live products. Live keys are
+entered by the owner only. A processor may ask for policy links or demo access
+before approving; if so, draft the Phase 7 legal pages earlier.
+
+## Slices
+
+1. **Interface and Dodo adapter.** Checkout (annual selected) and customer portal.
+2. **Webhooks.** Verified, once-only, order-safe.
+   - [ ] Tests for new, renewal, upgrade, downgrade, past due, cancel, refund,
+         dispute, replay and out-of-order delivery. Take event names from Dodo's
+         current event catalog.
+3. **Enforcement.** Limits, upgrade prompts, badge removal, grace on failed payment.
+   - [ ] Downgrade hides extras and deletes nothing.
+4. **Failure watch.** Alert when billing events fail or stop arriving; Dodo's
+   dashboard does not email you about failing webhooks. Reconciliation job.
+5. **Custom domains.** Cloudflare for SaaS: add, verify, status, remove.
+   - [ ] A hostname cannot be claimed by a second workspace. Removed or unpaid
+         domains are cleaned up.
+
+## Exit gate
+
+- [ ] Full test-mode run, then one real purchase and refund by the owner.
+- [ ] Switching provider needs only a new adapter and data migration plan.
+
+**Not now:** coupons, usage billing, a second processor adapter.

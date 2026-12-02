@@ -1,0 +1,189 @@
+# Architecture
+
+## Stack (versions seen on npm, 2 December 2026)
+
+| Layer | Choice | Version |
+|---|---|---|
+| Language | TypeScript, strict (7.0.2 exists; stay on 6.x) | 6.0.3 |
+| Framework | Next.js, App Router | 16.4.6 |
+| UI runtime | React | 19.3.1 |
+| Build and Workers runtime | vinext on Vite | 1.4.7, 8.4.0 |
+| Hosting | Cloudflare Workers | Paid plan for production |
+| Styling | Tailwind CSS | 4.3.5 |
+| Components | shadcn/ui on Base UI | CLI 4.23.1, Base UI 1.9.0 |
+| Auth | Better Auth + organization plugin | 1.7.29 |
+| Database | PostgreSQL via Cloudflare Hyperdrive | |
+| ORM | Drizzle ORM with `pg` (node-postgres) | 0.45.4, 8.23.1 |
+| Validation | Zod | 4.6.7 |
+| Forms in React | react-hook-form | 7.92.0 |
+| Payments | `dodopayments` SDK behind our own interface | 2.63.1 |
+| Email | Resend + react-email | 6.41.0, 6.11.18 |
+| Tests | Vitest, Playwright | 5.1.2, 1.65.1 |
+| Lint and format | Biome | 2.6.9 |
+| Packages | pnpm workspaces | 12.25.1 |
+| Cloudflare CLI | `cf` with `cloudflare.config.ts` (release candidate) | 1.0.0-rc.7 |
+
+Record the exact installed versions in `DECISIONS.md` after Phase 0.
+
+`create-vinext-app` installs `typescript@latest` (7.x). Pin 6.0.3 right after
+scaffolding. `cloudflare.config.ts` has no environment blocks: preview and
+production differ through a config function that receives `isPreview` and `mode`.
+If `cf` blocks us, use `--legacy-wrangler-cloudflare-init` and record it.
+
+### Why vinext, and the way out
+
+Cloudflare recommends vinext over OpenNext for new Next.js apps on Workers. It
+reached 1.0 recently; Cache Components and Partial Prerendering are incomplete.
+Phase 0 proves it with our real needs. To keep an exit:
+
+- use only standard Next.js APIs;
+- keep Cloudflare bindings inside `packages/platform`;
+- if a blocker appears, switch to the OpenNext adapter or a Node host, and record it.
+
+## Deployables
+
+```
+                {APP_DOMAIN}                    *.{PAGES_DOMAIN} and customer domains
+                     |                                      |
+              apps/app (Next.js)                     apps/pages (Next.js)
+        marketing, dashboard, auth,          hosted forms, waitlist, board, wall,
+          billing webhook                      public submit and vote routes
+                     |                                      |
+                     +------------ Hyperdrive --------------+
+                                       |
+                                   PostgreSQL
+                     outbox -> Queue -> apps/jobs (Worker: queue + cron)
+                                         email, webhooks, KV snapshots, rollups
+   KV: published snapshots   R2: avatars   Analytics Engine: views
+```
+
+`apps/widget` is a tiny vanilla TypeScript loader. It injects iframes that point
+at `apps/pages`, so the same React pages serve both hosted and embedded views and
+customer sites never run our UI code in their own origin.
+
+## Repository
+
+```
+apps/
+  app/        Next.js: marketing, dashboard, auth, billing
+  pages/      Next.js: public pages and public routes
+  jobs/       Worker: queue consumer and scheduled tasks
+  widget/     embed loader, built with Vite
+packages/
+  core/       pure domain logic: schemas, rules, positions, plans, billing interface
+  db/         Drizzle schema, migrations, repositories
+  ui/         shadcn components, theme tokens, public form renderer
+  email/      react-email templates
+  platform/   typed wrappers for bindings, env validation
+  config/     tsconfig and shared settings
+```
+
+Dependency direction: `apps -> packages`; `core` imports no other internal package.
+
+## Data model
+
+IDs are UUIDv7, generated in the app. All tables have `created_at`; mutable ones
+have `updated_at`. Every table below carries `workspace_id` except `billing_event`
+(resolved after verification) and `abuse_report` (filed by the public). Better Auth owns `user`, `session`, `account`, `verification`,
+`organization` (our **workspace**), `member`, `invitation`.
+
+| Table | Key columns and rules |
+|---|---|
+| `project` | workspace_id, name, slug (globally unique, used as subdomain), branding |
+| `custom_domain` | workspace_id, project_id, hostname (unique), status, provider_id |
+| `form` | workspace_id, project_id, kind (form, waitlist), slug, status, draft_schema, published_version_id |
+| `form_version` | workspace_id, form_id, number, schema; immutable |
+| `submission` | primary key (workspace_id, created_at, id); form_id, version_id, answers (jsonb), email, status (accepted, over_quota, spam) |
+| `submission_key` | workspace_id; unique (form_id, idempotency_key); stops duplicates, survives later partitioning |
+| `waitlist_entry` | workspace_id; unique (form_id, email_normalised); ref_code (unique), referred_by, join_seq, verified_at, referral_count, position |
+| `changelog_post` | workspace_id, project_id, slug, title, body_md, status, published_at |
+| `idea` | workspace_id, project_id, title, body, status, vote_count |
+| `vote` | unique (workspace_id, idea_id, voter_hash) |
+| `testimonial` | workspace_id, project_id, author fields, rating, text, status, consent_at |
+| `wall` | workspace_id, project_id, slug, layout, filters |
+| `webhook_endpoint` | workspace_id, url, secret (encrypted), events, active |
+| `webhook_delivery` | workspace_id, endpoint_id, event_id, attempts, status, next_attempt_at |
+| `outbox` | workspace_id, topic, payload, attempts, processed_at |
+| `subscription` | workspace_id (unique), provider, provider ids, plan_key, status, current_period_end |
+| `billing_event` | unique (provider, event_id) |
+| `usage_counter` | unique (workspace_id, metric, period) |
+| `stats_daily` | unique (workspace_id, resource_type, resource_id, day) |
+| `abuse_report` | target, reason, reporter, status |
+
+Every index on a tenant table starts with `workspace_id`, except uniqueness rules
+shown above and global lookups (host, slug, ref code). Create each table in the phase that needs it.
+
+## Key flows
+
+**Publish.** Dashboard writes an immutable `form_version` and an outbox row. The
+job writes a KV snapshot keyed by host and slug. KV can take 60 seconds or more
+to update elsewhere, so previews read Postgres. Pages fall back to Postgres on a
+KV miss.
+
+**Submit.** Rate limit, Turnstile, load published schema, build the Zod validator
+from it, apply show/hide rules on the server, then in one transaction insert the
+idempotency key, submission, usage counter and outbox row. Respond, then enqueue.
+A cron job re-enqueues unprocessed outbox rows.
+
+**Waitlist position.** `join_seq` comes from a per-form counter. Rank by
+`join_seq - boost * verified_referrals`, then `join_seq`. A debounced job (at most
+once a minute per waitlist) recalculates and writes only changed positions. Never
+count rows on each page view.
+
+**Views.** Write one Analytics Engine data point per view. A cron job rolls it
+into `stats_daily` and usage counters. Counts are approximate soft limits.
+
+**Outgoing webhooks.** Sign with the Standard Webhooks scheme. HTTPS only, no
+redirects, reject private, loopback and link-local targets, 10-second timeout,
+exponential backoff, dead-letter after the last attempt.
+
+**Billing.** `BillingProvider` offers createCheckout, createPortal and
+verifyWebhook. Dodo signs with Standard Webhooks headers. Verify the raw body;
+in one transaction store `webhook-id` and apply the change, so a failure is
+retried. Events can arrive out of order: compare timestamps or refetch the
+subscription. Entitlements are read from our database, never live from Dodo.
+
+## Cloudflare notes
+
+- Hyperdrive **caches read queries by default** (60 seconds). Create our config
+  with caching disabled; public reads are cached in KV instead.
+- Create one `pg` client per request, as Cloudflare's Hyperdrive guide shows.
+- Hyperdrive pools in transaction mode. Do not rely on session settings.
+- Custom domains use Cloudflare for SaaS. Apex domains need an Enterprise add-on.
+- Embed loader: stable `/w.js` that loads versioned files, so rollback is a
+  pointer change.
+
+## Security checklist
+
+- Host-only, `HttpOnly`, `Secure` session cookies on the app domain.
+- App pages forbid framing. Only embed routes allow it, with a strict CSP.
+- Sanitise rendered markdown; no raw HTML. No SVG uploads.
+- `postMessage` checks origin and message shape on both sides.
+- Escape CSV cells starting with `= + - @`, tab or carriage return.
+- Hash IP identifiers with a rotating secret; do not store raw IPs. Voter
+  identifiers use a stable secret, or one-vote-per-voter breaks on rotation.
+- Rate limit auth, submit, vote, verify and upload routes.
+- Secrets only in Cloudflare secrets or untracked local env files.
+
+## Performance budgets (measure from Phase 0)
+
+- Loader script under 5 KB gzipped.
+- Public form: under 150 KB of JavaScript gzipped, LCP under 2.5 s on a mid-range phone.
+- Submit response under 800 ms at the 95th percentile.
+
+If Next.js cannot meet the public page budget, record it and decide whether
+public pages need a lighter renderer.
+
+## Scale later, not now
+
+Partition `submission` near 50 million rows; add a read replica for dashboards and
+exports around 10,000 paying users; queue submission inserts only under sustained
+bursts; archive old rows to R2. These are estimates: load test first.
+
+## Environment variables
+
+`DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `TURNSTILE_SITE_KEY`,
+`TURNSTILE_SECRET_KEY`, `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`,
+`IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY`, `CLOUDFLARE_ACCOUNT_ID`,
+`CLOUDFLARE_API_TOKEN`. Keep an `.env.example` with names only.
