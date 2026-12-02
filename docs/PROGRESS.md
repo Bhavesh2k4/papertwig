@@ -71,6 +71,9 @@ Keep this short. Replace old detail with the current state.
   sent, query showed 21/21 (no sampling) within about 45 s of the last view. Turnstile
   deployed in Chrome with Cloudflare test keys: always-pass "Verified." (twice, widget
   reset between), always-fail rejected. Locally the server logged `ok` for two submits.
+  Workers Logs then turned on for the web Worker; deployed spent-token key (`3x`) logged
+  `rejected` with `timeout-or-duplicate`, and after restoring `1x` the log showed `ok`.
+  Secret changes took up to about 2 minutes to reach the edge.
 
 ## Next
 
@@ -121,10 +124,6 @@ Owner reviews slice 5, then Phase 0 slice 6 (Host routing): plan first. Key rota
 - The Neon connection string, password included, was printed in this session's tool
   output on 2026-12-02 (`.env.neon` value is quoted): one more reason to rotate it.
 
-- Slice 5 not tested deployed: the spent-token Turnstile key (`3x`). The page showed a
-  rejection, but secret changes took up to about 95 s to reach the edge and the web Worker
-  has Workers Logs off, so it may still have been the always-fail key. Covered by
-  `edge-checks.ts`; retest with logs on if needed.
 - Slice 5: a KV miss is cached at the edge for about 60 s, so a page that 404'd just
   before publish can stay 404 for a minute. Phase 3 previews read Postgres; keep it in
   mind for the publish UX.

@@ -6,6 +6,8 @@ export default defineConfig({
     entrypoint: "vinext/server/fetch-handler",
     compatibilityDate: "2026-12-02",
     compatibilityFlags: ["nodejs_compat"],
+    // Workers Logs, so log lines can be read with `cf observability tail`.
+    observability: { enabled: true },
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",

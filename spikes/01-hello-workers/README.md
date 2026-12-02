@@ -98,5 +98,6 @@ KV snapshot, Turnstile check, Analytics Engine write and query.
   rendering raced React hydration when deployed and the widget vanished.
 - Local KV: `cf kv keys put <key> --namespace-id <id> --local --body <json>` seeds the
   web Worker's local KV (only works once the binding has an `id`).
-- Secret changes took 30-95 s to reach the edge; wait before testing a new value.
+- Secret changes took up to about 2 minutes to reach the edge; wait before testing a new
+  value. Workers Logs is on: `pnpm exec cf observability tail --worker papertwig-spike-01`.
 - Jobs Worker deploy: `pnpm build && pnpm exec cf deploy` in `spikes/02-jobs`.
