@@ -3,7 +3,7 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 00-spike
-**Current slice:** 4 (Async) deployed; waiting on the owner's inbox check
+**Current slice:** 4 done (Async); next slice 5
 
 ## Done
 
@@ -54,12 +54,13 @@ Keep this short. Replace old detail with the current state.
   run: first attempt at +46 s (cron), retry at +76 s, done, 1 effect, 2 attempts,
   payload cleared; logs show `outbox.sweep` and `outbox.consume` retry then done. Magic
   link deployed to `delivered@resend.dev`: request 200 in 2.0 s, processed 5.7 s after
-  the row was written, 1 attempt, no error, payload cleared.
+  the row was written, 1 attempt, no error, payload cleared. Owner signed in on the
+  preview with a real inbox, 2026-12-02: link arrived via the queue and worked. PASS.
 
 ## Next
 
-Owner: sign in on the preview with a real inbox. Then Phase 0, slice 5 (Edge pieces):
-plan first.
+Phase 0, slice 5 (Edge pieces): plan first. Key rotation (Neon, Resend) deferred by the
+owner; do it before Phase 0 closes.
 
 ## Open issues and blockers
 
