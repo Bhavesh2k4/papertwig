@@ -72,3 +72,31 @@ sweeper there. The sign-in email now goes this way.
   `... status <id>` prints its attempts, error code and effect count.
 - New secret `OUTBOX_KEY` (same value on both Workers). `RESEND_API_KEY` is now only
   needed by the jobs Worker.
+
+## Slice 5: edge pieces
+
+KV snapshot, Turnstile check, Analytics Engine write and query.
+
+- `POST /api/publish` (needs `x-spike-token`, body `{ "slug", "title" }`) writes a
+  `spike.snapshot` outbox row; the jobs Worker writes `snap:v1:<host>:<slug>` to KV
+  (`lib/snapshot.ts`; same version is a no-op, an older one never replaces a newer one).
+- `/p/<slug>` reads the snapshot from KV only (404 and a `snapshot.miss` log on a miss; no
+  Postgres fallback in this spike), writes one Analytics Engine data point
+  (`lib/views.ts`, IDs only) and shows a Turnstile widget. Host fixed to `demo.spike.test`
+  until slice 6.
+- The form's Server Action checks the token with `lib/turnstile.ts` (fails closed, 5 s
+  timeout, hostname check). Test keys: site key `1x00000000000000000000AA` (text binding);
+  secret `1x…AA` passes, `2x…AA` fails, `3x…AA` answers "timeout-or-duplicate". Test
+  secrets reply with hostname `example.com`, hence `TURNSTILE_HOSTNAME`.
+- `node db/edge-checks.ts`: Turnstile, snapshot and data point checks (no database).
+- `node --env-file=.env scripts/ae-query.mjs [slug] [minutes]` counts views through the
+  Analytics Engine SQL API (`CF_ACCOUNT_ID`, `CF_ANALYTICS_TOKEN` in `.env`).
+- Analytics Engine writes do nothing locally; test them deployed only. The account needed
+  Analytics Engine switched on once in the dashboard (Workers & Pages -> Analytics Engine)
+  before the SQL API stopped answering 403; the dataset is created by the first write.
+- The widget uses explicit rendering (`render=explicit`, drawn in an effect). Implicit
+  rendering raced React hydration when deployed and the widget vanished.
+- Local KV: `cf kv keys put <key> --namespace-id <id> --local --body <json>` seeds the
+  web Worker's local KV (only works once the binding has an `id`).
+- Secret changes took 30-95 s to reach the edge; wait before testing a new value.
+- Jobs Worker deploy: `pnpm build && pnpm exec cf deploy` in `spikes/02-jobs`.

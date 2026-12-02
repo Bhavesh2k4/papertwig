@@ -15,7 +15,7 @@ import { outbox } from "./schema.ts";
 type Db = NodePgDatabase;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-export const OutboxTopic = z.enum(["auth.magic_link", "spike.effect"]);
+export const OutboxTopic = z.enum(["auth.magic_link", "spike.effect", "spike.snapshot"]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 export const OutboxMessage = z.object({ id: z.uuid() });
 export type OutboxMessage = z.infer<typeof OutboxMessage>;

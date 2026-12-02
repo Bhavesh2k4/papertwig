@@ -2,6 +2,17 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-02: Phase 0 slice 5 (edge pieces)
+
+- The spike proves the KV snapshot path only; no Postgres fallback on a KV miss. Why: no
+  `form_version` table yet, and a plain Postgres read was proven in slice 2. Change if:
+  Phase 3 publish, where the fallback is built as `ARCHITECTURE.md` describes.
+- Turnstile widget rendered explicitly from a React effect, not by class name. Why:
+  implicit rendering raced hydration when deployed. Phase 3 may use
+  `@marsidev/react-turnstile`, which renders the same way.
+- Analytics Engine queried from the owner's machine with a read-only token for the spike.
+  Change if: the `analytics-sql` Worker binding works for the Phase 1 rollup job.
+
 ## 2026-12-02: Phase 0 slice 4 (async)
 
 - Outbox payloads are sealed with AES-256-GCM (WebCrypto) under `OUTBOX_KEY`, with the row

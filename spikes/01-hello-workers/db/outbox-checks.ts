@@ -79,6 +79,9 @@ const handlers: OutboxHandlers = {
   "auth.magic_link": async () => {
     throw new PermanentError("invalid_from_address");
   },
+  "spike.snapshot": async () => {
+    throw new Error("not used in these checks");
+  },
 };
 async function effectCount(id: string): Promise<number> {
   return (await db.select().from(spikeEffect).where(eq(spikeEffect.outboxId, id))).length;

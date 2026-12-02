@@ -1,11 +1,9 @@
 import { spikeTokenMatches, withDb } from "@/db/client.ts";
 import { getPing, insertPing } from "@/db/pings.ts";
+import { SPIKE_WORKSPACE_ID } from "@/lib/spike.ts";
 import { PingCreate, PingQuery } from "./input.ts";
 
 export const dynamic = "force-dynamic";
-
-// Fixed on the server; never taken from the request.
-const SPIKE_WORKSPACE_ID = "019ade00-0000-7000-8000-000000000001";
 
 function fail(status: number, error: string): Response {
   return Response.json({ ok: false, error }, { status });

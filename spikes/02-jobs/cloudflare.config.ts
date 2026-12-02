@@ -23,6 +23,8 @@ export default defineConfig({
       RESEND_API_KEY: bindings.secret(),
       // "1" makes the first attempt of each spike.effect job fail after its effect.
       SPIKE_FAIL_AFTER_EFFECT: bindings.secret(),
+      // Slice 5: published snapshots, same namespace as spikes/01-hello-workers.
+      SNAPSHOTS: bindings.kv({ id: "0294cfc958c1443588363260beff45a7" }),
     },
     triggers: [
       triggers.queue({

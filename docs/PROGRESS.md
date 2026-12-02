@@ -3,7 +3,7 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 00-spike
-**Current slice:** 4 done (Async); next slice 5
+**Current slice:** 5 done (Edge pieces), pending owner review; next slice 6
 
 ## Done
 
@@ -57,10 +57,25 @@ Keep this short. Replace old detail with the current state.
   the row was written, 1 attempt, no error, payload cleared. Owner signed in on the
   preview with a real inbox, 2026-12-02: link arrived via the queue and worked. PASS.
 
+- Slice 5: KV snapshot, Turnstile, Analytics Engine (option A: no Postgres fallback).
+  `POST /api/publish` -> outbox `spike.snapshot` -> jobs Worker writes KV
+  `snap:v1:<host>:<slug>` (same version no-op, older never replaces newer) -> `/p/<slug>`
+  reads KV, writes one AE data point (IDs only), shows Turnstile; Server Action verifies
+  (fails closed). KV namespace `papertwig-spike-snapshots` shared by both Workers; AE
+  dataset `papertwig_spike_views`. `db/edge-checks.ts` 50/50 (two deliberate breaks
+  caught); `checks.ts` 14/14, `auth-checks.ts` 41/41, `outbox-checks.ts` 40/40; typecheck
+  and build pass for both. No new dependencies, no migration. Deployed 2026-12-02:
+  publish rejects missing/wrong token (401) and bad body (400); job processed 6.2 s after
+  the row (1 attempt, payload cleared); page served v1 58.3 s after publish (the earlier
+  404 reads cached the miss in KV for about 60 s) and v2 34.0 s after publish. AE: 21 views
+  sent, query showed 21/21 (no sampling) within about 45 s of the last view. Turnstile
+  deployed in Chrome with Cloudflare test keys: always-pass "Verified." (twice, widget
+  reset between), always-fail rejected. Locally the server logged `ok` for two submits.
+
 ## Next
 
-Phase 0, slice 5 (Edge pieces): plan first. Key rotation (Neon, Resend) deferred by the
-owner; do it before Phase 0 closes.
+Owner reviews slice 5, then Phase 0 slice 6 (Host routing): plan first. Key rotation
+(Neon, Resend, AE token) deferred by the owner; do it before Phase 0 closes.
 
 ## Open issues and blockers
 
@@ -105,6 +120,23 @@ owner; do it before Phase 0 closes.
   rotation.
 - The Neon connection string, password included, was printed in this session's tool
   output on 2026-12-02 (`.env.neon` value is quoted): one more reason to rotate it.
+
+- Slice 5 not tested deployed: the spent-token Turnstile key (`3x`). The page showed a
+  rejection, but secret changes took up to about 95 s to reach the edge and the web Worker
+  has Workers Logs off, so it may still have been the always-fail key. Covered by
+  `edge-checks.ts`; retest with logs on if needed.
+- Slice 5: a KV miss is cached at the edge for about 60 s, so a page that 404'd just
+  before publish can stay 404 for a minute. Phase 3 previews read Postgres; keep it in
+  mind for the publish UX.
+- Slice 5: Analytics Engine had to be switched on once per account in the dashboard;
+  until then the SQL API answered 403 to a correctly scoped token. Do it for the
+  production account too.
+- Slice 5: deployed `SPIKE_TOKEN` did not match local `.env`; with the owner's OK it was
+  set to the local value on 2026-12-02 (the old deployed value is gone).
+- The AE read token (`papertwig-spike-ae-read`, no expiry) was pasted in chat on
+  2026-12-02: roll it with the Neon and Resend keys.
+- Not yet tried: the `analytics-sql` Worker binding (query AE without an API token);
+  possible fit for the Phase 1 rollup job.
 
 ## Waiting on the owner
 

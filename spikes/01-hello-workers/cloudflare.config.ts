@@ -24,6 +24,13 @@ export default defineConfig({
       // Producer only; spikes/02-jobs consumes. RESEND_API_KEY moved to the jobs Worker.
       QUEUE: bindings.queue({ name: "papertwig-spike-outbox" }),
       OUTBOX_KEY: bindings.secret(),
+      // Slice 5. Same KV namespace as spikes/02-jobs, which writes it; this Worker reads.
+      SNAPSHOTS: bindings.kv({ id: "0294cfc958c1443588363260beff45a7" }),
+      VIEWS: bindings.analyticsEngineDataset({ name: "papertwig_spike_views" }),
+      // Cloudflare's public test keys (always pass); test secrets reply with "example.com".
+      TURNSTILE_SITE_KEY: bindings.text("1x00000000000000000000AA"),
+      TURNSTILE_HOSTNAME: bindings.text("example.com"),
+      TURNSTILE_SECRET_KEY: bindings.secret(),
     },
   }),
 });

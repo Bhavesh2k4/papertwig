@@ -4,6 +4,7 @@ import { findStale, type OutboxHandlers, type OutboxMessage, processOutboxMessag
 import { spikeEffect } from "../../01-hello-workers/db/schema.ts";
 import { sendMagicLinkEmail } from "../../01-hello-workers/lib/email.ts";
 import { importOutboxKey } from "../../01-hello-workers/lib/outbox-crypto.ts";
+import { writeSnapshot } from "../../01-hello-workers/lib/snapshot.ts";
 
 // Spike only: shares modules with 01-hello-workers by relative import. In apps/ this
 // is apps/jobs on top of packages/core and packages/platform.
@@ -18,6 +19,10 @@ const handlers: OutboxHandlers = {
   "spike.effect": async (job) => {
     await withDb((db) => db.insert(spikeEffect).values({ outboxId: job.id }).onConflictDoNothing());
     if (env.SPIKE_FAIL_AFTER_EFFECT === "1" && job.attempts === 1) throw new Error("forced failure after effect");
+  },
+  "spike.snapshot": async (job) => {
+    const result = await writeSnapshot(env.SNAPSHOTS, job.workspaceId, job.data);
+    log({ op: "snapshot.write", jobId: job.id, result });
   },
 };
 
