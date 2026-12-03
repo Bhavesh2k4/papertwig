@@ -1,4 +1,12 @@
 {
   "extends": "@papertwig/config/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "jsx": "react-jsx",
+    "types": ["vinext/types", "node"],
+    "paths": {
+      "@papertwig/ui/*": ["./src/*"]
+    }
+  },
   "include": ["src"]
 }

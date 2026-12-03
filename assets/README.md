@@ -1,31 +1,39 @@
 # Assets
 
-Papertwig has three tools, each with one bird. The sketches are drawn by the owner.
+Papertwig has three tools, each with one bird. The owner designed the marks and drew the
+sketches.
 
-| Tool | Bird | Sketch |
-|---|---|---|
-| Forms (with a waitlist template) | Magpie | `illustrations/magpie.png` |
-| Feedback board, roadmap and changelog | Owl | `illustrations/owl.png` |
-| Testimonials | Parrot | `illustrations/parrot.png` |
+| Tool | Bird | Colour | Sketch |
+|---|---|---|---|
+| Forms (with a waitlist template) | Magpie | blue | `illustrations/magpie.png` |
+| Feedback board, roadmap and changelog | Owl | yellow | `illustrations/owl.png` |
+| Testimonials | Parrot | pink | `illustrations/parrot.png` |
+
+## Logo and bird marks
+
+Flat SVG shapes from the owner's landing design (`docs/design/landing-reference.html`),
+built as React components in `packages/ui/src/marks.tsx`: `Logo` (twig mark plus the
+lowercase wordmark), `LogoMark` and `BirdMark`.
+
+- Use them in the nav, on the landing and tool pages, in the tool switcher and for
+  favicons.
+- Colours come from theme tokens. Do not change the shapes.
 
 ## Sketches (`illustrations/`)
 
 Clean pen line art with one small green leaf. Transparent PNG, about 1000px on the long
 side.
 
-- Use at 64px or larger: home page, tool pages, empty states, a tool's card or tab.
-- For smaller spots (nav, buttons, table rows) use a Lucide icon from shadcn, not the sketch.
-- Serve as WebP or AVIF through the framework's image component. Keep the PNG as source.
+- Only for in-app moments: empty states, onboarding, success screens. Not on marketing
+  pages (use the marks there).
+- Use at 64px or larger. For smaller spots use a Lucide icon.
+- Served as pre-sized WebP from `packages/ui/src/birds/` through the `Bird` component.
+  Keep the PNG as the source.
 - The ink is dark. On a dark surface, put the sketch on a light card. Do not recolour it.
 - Never scatter birds as background decoration.
 
-## Not made yet
-
-- **Papertwig logo and favicon.** Until the owner supplies one, use the wordmark
-  "Papertwig" in Geist semibold and a plain letter "P" favicon. Do not draw a logo.
-
 ## Rules
 
-- New bird or new sketch: ask the owner first. Same style, one bird, one leaf, plain
-  white background, then remove the background.
+- A new bird, mark or sketch: ask the owner first. Sketches keep the same style: one
+  bird, one leaf, plain white background, then remove the background.
 - Never use another site's artwork.

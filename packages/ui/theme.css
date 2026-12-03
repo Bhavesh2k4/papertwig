@@ -1,0 +1,257 @@
+/*
+ * Papertwig theme. Look from docs/design/landing-reference.html, rules in docs/DESIGN.md.
+ * Components use the Tailwind names mapped below (bg-background, text-tool-ink, ...),
+ * never raw colours. Light theme only in V1. Contrast is checked by src/contrast.test.ts.
+ *
+ * One kit, two volumes: the same tokens everywhere; marketing pages turn it up (tilt,
+ * full-colour sections, stickers), the dashboard keeps it straight.
+ * Each tool owns one colour family. Set data-tool="forms" | "feedback" | "testimonials"
+ * on a page or section and the --tool-* tokens switch; with no data-tool they are ink.
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+
+@source "./src";
+
+/* Light only in V1. dark: utilities apply only under a .dark class we never set, so the
+   visitor's system dark mode cannot restyle components (a test bans dark: classes too). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Palette. Scales are OKLCH ramps anchored on the landing colours (marked "base"). */
+  --blue-50: #f3f7ff;
+  --blue-100: #e6edff;
+  --blue-200: #d1ddff;
+  --blue-300: #b6c9fe;
+  --blue-400: #92adfd;
+  --blue-500: #6a8cff;
+  --blue-600: #3447ff; /* base: Magpie Forms */
+  --blue-700: #2c3cde;
+  --blue-800: #1e29aa;
+  --blue-900: #111679;
+  --yellow-50: #fff7dc;
+  --yellow-100: #ffedaf;
+  --yellow-200: #f9d44d; /* base: Owl Board, highlight */
+  --yellow-300: #f6c307;
+  --yellow-400: #dda813;
+  --yellow-500: #bf8b07;
+  --yellow-600: #9d6d06;
+  --yellow-700: #7c5101;
+  --yellow-800: #5d3903;
+  --yellow-900: #412300;
+  --pink-50: #fff3f8;
+  --pink-100: #ffe5f0;
+  --pink-200: #ffcee5;
+  --pink-300: #ff9acd; /* base: Parrot Wall */
+  --pink-400: #fe7fc5;
+  --pink-500: #e45aad;
+  --pink-600: #c03991;
+  --pink-700: #972273;
+  --pink-800: #711457;
+  --pink-900: #4d073c;
+  --orange-50: #fff4f1;
+  --orange-100: #ffe7e1;
+  --orange-200: #ffd2c7;
+  --orange-300: #feb7a4;
+  --orange-400: #fe8d71;
+  --orange-500: #ee6746; /* base: marketing only (pricing) */
+  --orange-600: #c94523;
+  --orange-700: #a02c0c;
+  --orange-800: #781c03;
+  --orange-900: #520f00;
+
+  /* Neutrals and shadcn roles. */
+  --background: #fcfaf3; /* cream paper */
+  --foreground: #0b0b0c; /* ink */
+  --card: #ffffff;
+  --card-foreground: #0b0b0c;
+  --popover: #ffffff;
+  --popover-foreground: #0b0b0c;
+  --primary: #0b0b0c; /* main buttons stay ink in every tool */
+  --primary-foreground: #ffffff;
+  --secondary: #f1eedf;
+  --secondary-foreground: #0b0b0c;
+  --muted: #f1eedf;
+  --muted-foreground: #55555c;
+  --accent: #f1eedf;
+  --accent-foreground: #0b0b0c;
+  --destructive: #b3261e;
+  --border: #dcd8c8; /* quiet dividers; bold edges use border-foreground */
+  --input: #0b0b0c;
+  --ring: #0b0b0c; /* ink ring with a paper halo (ring-offset) */
+  --highlight: var(--yellow-200);
+  --radius: 0.875rem; /* small controls; buttons and inputs are pills, cards 24px */
+
+  /* Tool accents. Neutral (ink) unless a data-tool ancestor sets them. */
+  --tool: var(--foreground); /* strong fill: chips, selected tab, switch, charts */
+  --tool-foreground: var(--card); /* text on --tool */
+  --tool-soft: var(--muted); /* light fill: selected row, active nav, soft card */
+  --tool-muted: var(--background); /* faintest wash: page bands, empty states */
+  --tool-border: var(--border);
+  --tool-ink: var(--foreground); /* tool-coloured text and links on paper */
+}
+
+[data-tool="forms"] {
+  --tool: var(--blue-600);
+  --tool-foreground: var(--card);
+  --tool-soft: var(--blue-100);
+  --tool-muted: var(--blue-50);
+  --tool-border: var(--blue-300);
+  --tool-ink: var(--blue-700);
+}
+
+[data-tool="feedback"] {
+  --tool: var(--yellow-200);
+  --tool-foreground: var(--foreground);
+  --tool-soft: var(--yellow-100);
+  --tool-muted: var(--yellow-50);
+  --tool-border: var(--yellow-300);
+  --tool-ink: var(--yellow-700);
+}
+
+[data-tool="testimonials"] {
+  --tool: var(--pink-300);
+  --tool-foreground: var(--foreground);
+  --tool-soft: var(--pink-100);
+  --tool-muted: var(--pink-50);
+  --tool-border: var(--pink-300);
+  --tool-ink: var(--pink-700);
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Inter Variable", ui-sans-serif, sans-serif;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-heading: var(--font-display);
+
+  /* Type. Marketing sizes scale with the viewport; the dashboard uses text-sm and title. */
+  --text-hero: clamp(3.875rem, 12.4vw, 12.25rem);
+  --text-hero--line-height: 0.86;
+  --text-hero--letter-spacing: -0.065em;
+  --text-display: clamp(3.5rem, 9.4vw, 9.375rem);
+  --text-display--line-height: 0.86;
+  --text-display--letter-spacing: -0.065em;
+  --text-h2: clamp(2.5rem, 6vw, 5.5rem);
+  --text-h2--line-height: 0.9;
+  --text-h2--letter-spacing: -0.06em;
+  --text-h3: clamp(1.625rem, 2.6vw, 2.25rem);
+  --text-h3--line-height: 1;
+  --text-h3--letter-spacing: -0.045em;
+  --text-title: 1.375rem; /* dashboard page title 22/28 */
+  --text-title--line-height: 1.75rem;
+  --text-title--letter-spacing: -0.02em;
+  --text-lead: clamp(1.125rem, 1.7vw, 1.375rem);
+  --text-lead--line-height: 1.45;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-highlight: var(--highlight);
+  --color-tool: var(--tool);
+  --color-tool-foreground: var(--tool-foreground);
+  --color-tool-soft: var(--tool-soft);
+  --color-tool-muted: var(--tool-muted);
+  --color-tool-border: var(--tool-border);
+  --color-tool-ink: var(--tool-ink);
+
+  --color-blue-50: var(--blue-50);
+  --color-blue-100: var(--blue-100);
+  --color-blue-200: var(--blue-200);
+  --color-blue-300: var(--blue-300);
+  --color-blue-400: var(--blue-400);
+  --color-blue-500: var(--blue-500);
+  --color-blue-600: var(--blue-600);
+  --color-blue-700: var(--blue-700);
+  --color-blue-800: var(--blue-800);
+  --color-blue-900: var(--blue-900);
+  --color-yellow-50: var(--yellow-50);
+  --color-yellow-100: var(--yellow-100);
+  --color-yellow-200: var(--yellow-200);
+  --color-yellow-300: var(--yellow-300);
+  --color-yellow-400: var(--yellow-400);
+  --color-yellow-500: var(--yellow-500);
+  --color-yellow-600: var(--yellow-600);
+  --color-yellow-700: var(--yellow-700);
+  --color-yellow-800: var(--yellow-800);
+  --color-yellow-900: var(--yellow-900);
+  --color-pink-50: var(--pink-50);
+  --color-pink-100: var(--pink-100);
+  --color-pink-200: var(--pink-200);
+  --color-pink-300: var(--pink-300);
+  --color-pink-400: var(--pink-400);
+  --color-pink-500: var(--pink-500);
+  --color-pink-600: var(--pink-600);
+  --color-pink-700: var(--pink-700);
+  --color-pink-800: var(--pink-800);
+  --color-pink-900: var(--pink-900);
+  --color-orange-50: var(--orange-50);
+  --color-orange-100: var(--orange-100);
+  --color-orange-200: var(--orange-200);
+  --color-orange-300: var(--orange-300);
+  --color-orange-400: var(--orange-400);
+  --color-orange-500: var(--orange-500);
+  --color-orange-600: var(--orange-600);
+  --color-orange-700: var(--orange-700);
+  --color-orange-800: var(--orange-800);
+  --color-orange-900: var(--orange-900);
+
+  /* Hard offset shadows (ink) for bold edges; one soft lift for big buttons. */
+  --shadow-hard-sm: 3px 3px 0 0 var(--foreground);
+  --shadow-hard: 5px 5px 0 0 var(--foreground);
+  --shadow-hard-lg: 10px 10px 0 0 var(--foreground);
+  --shadow-lift: 0 14px 28px -10px rgb(11 11 12 / 0.45);
+
+  --radius-sm: calc(var(--radius) * 0.45);
+  --radius-md: calc(var(--radius) * 0.7);
+  --radius-lg: var(--radius);
+  --radius-xl: 1.5rem; /* cards and dialogs */
+  --radius-2xl: 2rem; /* framed demos, pricing cards */
+  --radius-3xl: 2.5rem;
+  --radius-4xl: 3.5rem; /* overlapping page sections */
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  ::selection {
+    @apply bg-highlight text-foreground;
+  }
+}
+
+/* Motion respects users who ask for less (marquee, hover lifts, popups). */
+/* biome-ignore-start lint/complexity/noImportantStyles: must beat utility classes for users who ask for less motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: see above */

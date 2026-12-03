@@ -12,7 +12,7 @@
 3. **Design system.** Tokens, fonts, shadcn components, Lucide icons, the bird
    sketches from `assets/illustrations` through the image component, a `/dev/ui` page (not in production) showing
    every component and state.
-   - [ ] Contrast checked; matches `DESIGN.md` at 390px and 1440px.
+   - [x] Contrast checked; matches `DESIGN.md` at 390px and 1440px.
 4. **App shell.** Sidebar layout, page header, empty state, error and not-found pages.
 5. **CI and environments.** GitHub Actions runs all checks; preview and production
    are separate, with separate databases and secrets.

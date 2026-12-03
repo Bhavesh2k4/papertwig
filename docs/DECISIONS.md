@@ -2,6 +2,74 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-03: Design direction from the owner's landing design
+
+- The owner's landing design (`docs/design/landing-reference.html`) replaces "warm, calm"
+  as the direction (owner). Kept: tilt, five colours, three fonts, two shadow styles, a
+  long page, the marquee. Rebuilt as components in `packages/ui`, never pasted.
+- **One kit, two volumes** (owner chose A): same tokens everywhere; marketing and tool
+  pages loud (tilt, full-colour sections, stickers), dashboard quiet (straight). Why:
+  people read tables in the dashboard for hours. Change if: the quiet volume feels flat
+  once real dashboard pages exist.
+- **Each tool owns one colour family** (owner): Forms blue, Board yellow, Wall pink, each
+  a 50 to 900 OKLCH scale anchored on the landing colour. `data-tool` switches six
+  `--tool-*` tokens; shared pages stay ink. Main buttons stay ink in every tool (yellow
+  and pink buttons would need dark text, so the three would not match). Orange is
+  marketing only. Code names follow the routes: `forms`, `feedback`, `testimonials`.
+- Focus ring is ink with a paper halo (`ring-offset`), replacing the green ring; the
+  green `--brand` token and the sage, sand and lilac tints are gone.
+- Fonts (owner approved, all OFL-1.1, 5.3.0): Bricolage Grotesque (display), Instrument
+  Serif (accent), Inter (body). Geist removed; Newsreader never added.
+- **Logo and bird marks**: the landing's twig logo and flat bird marks are the owner's
+  designs and become the logos for the nav, landing and tool pages, tool switcher and
+  favicons (owner). The hand-drawn sketches are only for in-app moments such as empty
+  states (owner). Supersedes "no logo yet, do not draw one" in the old DESIGN.md.
+- Light only is enforced: `dark:` is pinned to a `.dark` class we never set and the 29
+  shadcn `dark:` classes are removed; a test bans new ones. Why: on a Mac in dark mode the
+  inputs turned grey (owner saw it). Change if: dark mode is planned (not in V1).
+- Bird marks: beaks that stick out past the ink body get a 2px ink outline so they read on
+  paper and white, not only on the coloured badge (owner saw the parrot and magpie beaks
+  vanish).
+- Logo is open: the owner rejected the twig mark and three candidates (A twig, B paper and
+  twig, C sticker). The twig `LogoMark` stays as a placeholder until the owner decides.
+- Form branching beyond one show/hide rule per question stays out of V1; the owner will
+  revisit it later.
+- `docs/design/` is excluded from Biome: the reference is a bundled export, not our code.
+- Proposed, owner to confirm in Phase 2: "Start free" always goes to sign-up; tool pages
+  add `?start=<tool or template>` so the person lands in that tool after sign-in; the
+  home page leads to the first-run picker.
+
+## 2026-12-03: Phase 1 slice 3 (design system)
+
+- shadcn on Base UI (`base-nova` style) lives in `packages/ui`; apps import
+  `@papertwig/ui/components/<name>`, `/bird`, `/theme.css`. Run `shadcn add` from
+  `packages/ui` (its `components.json`), then review the diff.
+- `cn` 0.5.2 (shadcn's own) instead of `clsx` + `tailwind-merge`, because current shadcn
+  components import it (owner). `shadcn` 4.23.1 is a dev dependency of `packages/ui` only
+  for `shadcn/tailwind.css` (state variants such as `data-open`), read at build time.
+- shadcn added `next-themes`; removed (light only), the toaster is fixed to light.
+- `lucide-react` 1.86.0, not 1.87.0: pnpm's one-day `minimumReleaseAge` rejected 1.87.0
+  and `pnpm add` wrote a `minimumReleaseAgeExclude` entry. Reverted; never add exclusions
+  to get a newer version. Wait a day instead.
+- Birds: WebP made once with `cwebp` (256 and 512 px long side, `-q 85`) from
+  `assets/illustrations/*.png`, served through `next/image` with `unoptimized` (owner chose
+  this over the Cloudflare Images binding). Why: vinext's `/_next/image` needs the Images
+  binding on Workers. Change if: customer uploads need resizing.
+- Newsreader not installed; added with the marketing pages (owner). Geist only.
+  Superseded the same day by the design direction above (Inter, Bricolage, Instrument).
+- Contrast fixes to shadcn defaults (tokens unchanged): destructive hover `/20` -> `/15`
+  (4.47 -> 4.85:1), inactive tab text `foreground/60` -> `muted-foreground` (4.26 ->
+  5.71:1), focus ring `ring-ring/50` -> `ring-ring` (2.16 -> 5.72:1). `--radius-xl` is
+  16px so cards and dialogs match DESIGN.md. Tokens, ring and radii later replaced by
+  the design direction above; the contrast checks stay.
+- `contrast.test.ts` checks every token pair, every tinted text, fill and ring class
+  used in `packages/ui/src/components`, and bans raw hex outside `theme.css`.
+- `/dev/ui` calls `notFound()` when `NODE_ENV` is `production`; an e2e test checks the
+  built app answers 404. Its code is still in the production bundle (unreachable).
+  Change if: bundle size matters; then exclude the route at build time.
+- Type scale from DESIGN.md as Tailwind tokens: `text-title`, `text-display(-sm)`,
+  `text-h2(-sm)`, `text-lead`.
+
 ## 2026-12-03: Phase 1 slice 2 (local data)
 
 - Local env per Worker in `secrets/<worker>/` (`app`, `pages`, `jobs`, `scripts`):

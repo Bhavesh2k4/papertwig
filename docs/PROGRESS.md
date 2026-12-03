@@ -3,10 +3,33 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 01-foundation
-**Current slice:** 2 (local data) done and committed (owner approved); next: plan slice 3
+**Current slice:** 3 (design system) done and committed; slice 4 (app shell) next
 
 ## Done (Phase 1)
 
+- Slice 3, 2026-12-04: design system, rebuilt on the
+  owner's landing design (`docs/design/landing-reference.html`, see DECISIONS).
+  `packages/ui`: `theme.css` (ink, cream, blue/yellow/pink/orange 50-900 OKLCH scales,
+  `data-tool` accents, hard shadows, viewport type scale, Inter + Bricolage Grotesque +
+  Instrument Serif self-hosted, reduced motion); 17 shadcn components on Base UI restyled
+  (pills, 2px ink edges, card variants default/flat/loud, `ButtonArrow`); new `typography`,
+  `sticker`, `section`; `marks` (twig logo, three bird marks); `Bird` sketches
+  (pre-made WebP, empty states only). `apps/app` `/dev/ui` shows colours and scales,
+  the three tools side by side (quiet), a loud sample, type, marks, every component and
+  state (404 in production). Added @base-ui/react 1.9.0, class-variance-authority 0.7.1,
+  cn 0.5.2, lucide-react 1.86.0, sonner 2.0.8, tw-animate-css 1.4.0, shadcn 4.23.1 (dev),
+  @fontsource-variable/inter, @fontsource-variable/bricolage-grotesque and
+  @fontsource/instrument-serif 5.3.0 (owner approved); Geist removed. Evidence: `pnpm
+  check`, `typecheck`, `test` (108, of which 92 contrast/hex, including every tool's
+  accent pairs), `build` and `e2e` (7) pass. Deliberate breaks caught: Forms link colour
+  set to blue-500 (4 contrast fails); earlier: weaker muted text, raw hex in a component,
+  faded focus ring, production guard removed. Headless Chromium on `/dev/ui` in dev at 390
+  and 1440 px: no horizontal overflow, no console errors, all sketches load, ink focus
+  ring on every control, dialog opens with Enter and Escape returns focus, reduced motion
+  collapses animation. Follow-ups from the owner's review: light only enforced (inputs had
+  gone grey under macOS dark mode; checked again with dark mode emulated), beak outlines on
+  the bird marks. Not tested: real phones, Safari and Firefox, a screen reader,
+  768 px on `/dev/ui`, page weight after the font change (not re-measured).
 - Slice 2, 2026-12-03: local data. `docker-compose.yml` runs
   `postgres:18` (18.7, same as Neon) on 127.0.0.1:5434. `packages/db`: Better Auth tables
   (option A, owner) with `timestamptz`, migration `0000_auth`, `migrate` and `seed`
@@ -215,7 +238,9 @@ Keep this short. Replace old detail with the current state.
 
 ## Next
 
-Plan Phase 1 slice 3 (design system) for owner approval.
+Plan slice 4 (app shell). Open with the owner: the logo (twig mark is a placeholder),
+"Start free" routing (DECISIONS, design direction), form branching (later). Phase 7 builds the landing page from the reference, with the
+flock selector above its panel.
 
 Spike resources deleted 2026-12-03 (owner ran the commands): Workers `papertwig-spike-01`
 and `-jobs`, queues `papertwig-spike-outbox` and `-dlq`, KV `papertwig-spike-snapshots`,
