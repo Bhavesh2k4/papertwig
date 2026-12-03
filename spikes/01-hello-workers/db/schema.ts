@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { check, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 // Spike-only table. Not part of the product schema.
 export const spikePing = pgTable(
@@ -54,3 +54,36 @@ export const spikeProject = pgTable("spike_project", {
 });
 
 export type SpikeProject = typeof spikeProject.$inferSelect;
+
+// Slice 7 (billing probe). One row per provider event, inserted in the same transaction as
+// the change it carries, so a replay or a concurrent duplicate changes nothing. Global: the
+// workspace is known only after the signature is verified. No payload, so no customer data.
+export const billingEvent = pgTable(
+  "billing_event",
+  {
+    id: uuid("id").primaryKey(),
+    provider: text("provider").notNull(),
+    eventId: text("event_id").notNull(),
+    type: text("type").notNull(),
+    eventTs: timestamp("event_ts", { withTimezone: true }).notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("billing_event_provider_event_unique").on(t.provider, t.eventId)],
+);
+
+// One subscription per workspace. last_event_at is the newest applied event's timestamp;
+// older events arriving later are ignored. workspace_id is text to match organization.id.
+export const subscription = pgTable("subscription", {
+  id: uuid("id").primaryKey(),
+  workspaceId: text("workspace_id").notNull().unique("subscription_workspace_unique"),
+  provider: text("provider").notNull(),
+  providerCustomerId: text("provider_customer_id").notNull(),
+  providerSubscriptionId: text("provider_subscription_id").notNull(),
+  status: text("status").notNull(),
+  currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+  lastEventAt: timestamp("last_event_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type Subscription = typeof subscription.$inferSelect;

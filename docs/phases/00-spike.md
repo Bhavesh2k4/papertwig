@@ -26,7 +26,7 @@ the pages domain. Slice 6 is tested locally with `Host` headers and deployed on
    - [x] `<project>.papertwig.link` serves only that project; app routes and cookies
          stay off pages hosts (local and deployed).
 7. **Billing probe.** Dodo test checkout; verify a webhook on the Worker.
-   - [ ] A tampered body is rejected; a replayed event changes nothing.
+   - [x] A tampered body is rejected; a replayed event changes nothing.
 8. **Budgets.** Measure Worker bundle size, CPU time, JavaScript sent and LCP for
    a sample public form.
 

@@ -40,6 +40,10 @@ export default defineConfig({
       // Slice 6. Customer pages live at <project slug>.PAGES_DOMAIN; the app host is the
       // host of BETTER_AUTH_URL. Locally, test with curl -H 'Host: demo.papertwig.link'.
       PAGES_DOMAIN: bindings.text("papertwig.link"),
+      // Slice 7 billing probe, Dodo test mode only (lib/billing/dodo.ts).
+      DODO_PAYMENTS_API_KEY: bindings.secret(),
+      DODO_PAYMENTS_WEBHOOK_KEY: bindings.secret(),
+      DODO_PRODUCT_ID: bindings.text("pdt_0NtHFSCzkHVNNYfC6o0Q1"),
     },
   }),
 });

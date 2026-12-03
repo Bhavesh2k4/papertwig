@@ -3,7 +3,7 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 00-spike
-**Current slice:** 6 (Host routing) done locally and deployed, pending owner review; next slice 7
+**Current slice:** 7 (Billing probe) done locally and deployed, pending owner review; next slice 8
 
 ## Done
 
@@ -112,9 +112,46 @@ Keep this short. Replace old detail with the current state.
   403. Gap for Phase 3: a visitor without JavaScript cannot pass Turnstile and is not told
   why until they submit; add a `<noscript>` note.
 
+- Slice 7 (local): Dodo test-mode probe. `lib/billing/` holds the `BillingProvider`
+  interface (createCheckout, verifyWebhook), the Dodo adapter and the webhook handler;
+  `POST /api/billing/webhook` reads the body once as text, verifies it with
+  `standardwebhooks`, then in one transaction inserts `billing_event` (unique provider +
+  event id) and upserts `subscription` only if the event is newer. Dashboard "Test
+  checkout" uses the session's active workspace. Migration `0004_spike_billing` on local
+  and Neon (5 rows in `__drizzle_migrations` after two runs). `db/billing-checks.ts`
+  49/49; three deliberate breaks (no timestamp guard, ignore duplicates, skip signature)
+  failed 4, 2 and 13 checks. Other suites: `checks` 14, `auth-checks` 41, `outbox-checks`
+  40, `edge-checks` 50 (slice 6 entry said 51; the file is unchanged since slice 5's
+  50/50, so 51 was a typo), `host-checks` 63, all PASS; typecheck and build pass for both
+  spikes. Local workerd via `vite preview`: tampered, re-serialised and unsigned bodies
+  401; valid 200 (stored once); replay 200 duplicate; valid signature with bad payload
+  400; GET 405; foreign `Origin` still 200 (server to server; the signature is the only
+  check). A test checkout session was created with the scoped key (Checkout Sessions
+  write, Subscriptions and Products read) in 247 ms. Added dodopayments 2.63.1,
+  standardwebhooks 1.3.0. Bundle upload 607.76 KiB gzipped (+23 KiB on slice 6).
+
+  Deployed 2026-12-03 (owner approved): `0004` on Neon, secrets `DODO_PAYMENTS_API_KEY`
+  and `DODO_PAYMENTS_WEBHOOK_KEY` set, endpoint added in Dodo test mode. Live checks with
+  the real secret: tampered, re-serialised and unsigned bodies 401; valid 200 stored once;
+  replay 200 duplicate; bad payload 400; GET 405; `demo.papertwig.link/api/billing/webhook`
+  404; dashboard and `/p/launch` unchanged. Owner's test checkouts: the international card
+  4242 fails for an Indian billing address (Dodo test mode wants its Indian test card, which
+  opens a simulator); two failed attempts sent `subscription.updated`, `subscription.failed`
+  and `payment.failed`; the successful one sent `payment.succeeded`, `subscription.renewed`,
+  `subscription.updated`, `subscription.active`, all within about 0.6 s, each received
+  0.4 to 1.5 s after the event. Checkout metadata reached the subscription webhook: the
+  workspace's row went `failed` -> `active` with period end a month out. 10 real events,
+  10 rows. Dodo "Replay this message" reuses the same `webhook-id` (`msg_...`); Dodo shows
+  the replay attempt Succeeded (our 200), with no new row and subscription `updated_at`
+  unchanged.
+  Found: Dodo gives every event from one action the same `timestamp`, so the same-timestamp
+  rule keeps whichever arrives first. Correct here (same snapshot), but Phase 6 should
+  refetch the subscription on equal timestamps. Dodo's dashboard IDs (`evt_...`) differ
+  from the `webhook-id` (`msg_...`) we key on.
+
 ## Next
 
-Owner reviews slice 6, then Phase 0 slice 7 (Billing probe): plan first. Key rotation
+Owner reviews slice 7, then Phase 0 slice 8 (Budgets): plan first. Key rotation
 (Neon, Resend, AE token) deferred by the owner; do it before Phase 0 closes.
 
 ## Open issues and blockers
@@ -149,7 +186,12 @@ Owner reviews slice 6, then Phase 0 slice 7 (Billing probe): plan first. Key rot
 - Domains bought 2026-12-03: `papertwig.com` (app), `papertwig.link` (pages). Owner's
   name check found only "papertwigs" (Etsy floral shop); no formal trademark search.
 - Papertwig logo and favicon not made (see `assets/README.md`).
-- Payment processor applications not confirmed.
+- Payment processor applications not confirmed (Dodo test mode works; apply to Creem).
+- Slice 7 leaves a Dodo test webhook endpoint pointing at the spike Worker and a test
+  subscription (active, renews 2027-01-03). Remove the endpoint and cancel the
+  subscription in Dodo test mode when Phase 0 closes.
+- `pg` 8.23.1 warns that `sslmode=require` will mean weaker checks in pg 9; set
+  `sslmode=verify-full` in the Neon URL in Phase 1.
 
 - Slice 4: right after the first jobs deploy nothing ran for about 6 minutes (the job
   stayed at 0 attempts); logs were off then, so the cause is unknown. After enabling

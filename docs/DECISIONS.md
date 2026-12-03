@@ -2,6 +2,24 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-03: Phase 0 slice 7 (billing probe)
+
+- Dodo stays the processor; apply to Creem as the second. Why: Dodo pays out to India,
+  takes UPI and signs with Standard Webhooks; Creem is about 1 to 2 points cheaper on
+  international subscriptions (vendor pages, not re-checked). Stripe is invite-only in
+  India. Change if: Dodo rejects the application or fees matter more than UPI.
+- Probe now, full billing in Phase 6. Slice 7 proves only raw-body verification and
+  once-only processing on vinext/Workers; plans, portal and enforcement wait.
+- `standardwebhooks` pinned to 1.3.0, not 1.4.x. Why: 1.4.0 and 1.4.1 were a day old and
+  pnpm wanted a `minimumReleaseAgeExclude` entry; we keep the policy instead. The
+  verify path is the same (1.4.x only made the ed25519 import lazy). Change if: needed.
+- The workspace travels as `metadata.workspace_id` on the checkout and is trusted only
+  after the signature is verified and the workspace exists; otherwise the event is stored
+  and acknowledged (`unknown_workspace`) and nothing else changes.
+- Order: a subscription change applies only if the event's `timestamp` is newer than the
+  last applied one (same timestamp counts as stale). Status values are Dodo's enum; an
+  unknown status is a 400 so it shows up rather than being guessed.
+
 ## 2026-12-03: Phase 0 slice 6 (host routing)
 
 - Domains: `papertwig.com` is `{APP_DOMAIN}`; `papertwig.link` is `{PAGES_DOMAIN}`. Both
