@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Install scripts are denied unless listed here. workerd needs its binary.
+allowBuilds:
+  workerd: true

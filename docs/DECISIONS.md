@@ -2,6 +2,27 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-03: Phase 1 slice 1 (workspace)
+
+- Full `ARCHITECTURE.md` layout now, empty packages as stubs with a README (owner). Why:
+  the owner wanted the structure visible from the start. Stubs export nothing.
+- Plain pnpm workspaces (`pnpm -r`), no Turborepo. Change if: builds get slow enough
+  that caching matters.
+- Each app's `typecheck` first runs `cf workers types` and (Next apps) `vinext typegen`,
+  so a fresh clone can typecheck before any build. Generated files stay in `.gitignore`.
+- Biome leaves out Markdown (`!**/*.md`). Why: Biome 2.6 formats Markdown and would
+  rewrite every doc's tables; reformatting docs is not this slice's job. Change if: the
+  owner wants docs formatted.
+- `biome migrate` (2.6.9) turned `"recommended": true` into `"preset": "none"`, which
+  switches lint off. Set to `"preset": "recommended"` by hand, plus `noExplicitAny` and
+  `noNonNullAssertion` as errors (AGENTS.md bans both). Recheck after any `biome migrate`.
+- Fixed ports: dev 5173 (app), 5174 (pages), 5175 (jobs); preview 4301, 4302; workerd
+  inspector 9241-9243 in dev, off in preview, so `pnpm e2e` runs while `pnpm dev` does.
+- `apps/jobs` has only a `fetch` handler (404). Queue and scheduled handlers come with
+  the outbox; empty ones now would be unused code.
+- No unit test for the Next apps yet: they hold only a placeholder page, covered by the
+  Playwright smoke test (home 200 and heading, unknown path 404).
+
 ## 2026-12-03: Hosting costs until launch
 
 - Keep Neon (free plan) and Resend (free plan) until launch (owner). Why: both cost $0

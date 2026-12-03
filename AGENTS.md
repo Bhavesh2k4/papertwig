@@ -19,6 +19,23 @@ Next.js + TypeScript on Cloudflare Workers, Postgres. Details: `docs/ARCHITECTUR
 5. Report honestly. Never say something works unless you ran it. Mark untested items.
 6. After two failed attempts at the same problem, stop, explain and propose options.
 
+## Commands
+
+Needs Node 24.22+ (`.nvmrc`) and pnpm 12.25.1 (`packageManager`). From the repo root:
+
+```sh
+pnpm install                              # once, and after pulling dependency changes
+pnpm exec playwright install chromium     # once, for pnpm e2e
+pnpm dev        # app :5173, pages :5174, jobs :5175
+pnpm check      # Biome lint and format check (pnpm exec biome check --write . fixes)
+pnpm typecheck  # generates Worker and route types, then tsc in every package
+pnpm test       # Vitest unit tests (*.test.ts next to the code)
+pnpm e2e        # builds app and pages, serves them on :4301 and :4302, runs Playwright
+pnpm build      # builds every app
+```
+
+`spikes/` is Phase 0 reference code with its own installs; root commands ignore it.
+
 ## Your knowledge is probably out of date
 
 This stack includes recent releases: vinext 1.x, the Cloudflare `cloudflare.config.ts`

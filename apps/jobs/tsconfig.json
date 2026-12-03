@@ -1,0 +1,7 @@
+{
+  "extends": "@papertwig/config/tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "cloudflare.config.ts", "vite.config.ts", ".cloudflare/types"]
+}

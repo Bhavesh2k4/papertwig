@@ -2,10 +2,26 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 00-spike
-**Current slice:** Phase 0 exit gate approved by the owner (2026-12-03); cleanup partly done (see Next)
+**Current phase:** 01-foundation
+**Current slice:** 1 (workspace) done and committed (owner approved); next: plan slice 2
 
-## Done
+## Done (Phase 1)
+
+- Slice 1, 2026-12-03: pnpm workspace with the full `ARCHITECTURE.md` layout. `apps/app`
+  and `apps/pages` (create-vinext-app 1.1.0, then pinned to the Phase 0 versions, demo
+  content and `/api/hello` removed, placeholder page), `apps/jobs` (Worker, `fetch` -> 404,
+  no bindings), and empty stubs with a README for `apps/widget`, `packages/core`, `db`, `ui`,
+  `email`, `platform`. `packages/config`: strict tsconfigs (`noUncheckedIndexedAccess`).
+  Added Biome 2.6.9, Vitest 5.1.2, Playwright 1.65.1 (owner approved). vinext advisories
+  rechecked: still only GHSA-8969-277p-8rrm and GHSA-2956-r8mj-w5c4, both fixed below our
+  floor. Evidence: `pnpm check && pnpm typecheck && pnpm test && pnpm build` pass; a planted
+  lint error (`any`, `!`, `==`, `debugger`), a type error and a failing test each made the
+  command exit non-zero; `pnpm e2e` 4/4 (each app: home 200 with its heading, unknown path
+  404), also while `pnpm dev` was running; `pnpm dev` served 200/200/404 on 5173/5174/5175.
+  Fresh copy (tracked and new files only, no `node_modules`) in a temp folder: frozen
+  install, check, typecheck, test, build and e2e all pass. Not tested: Linux or CI (slice 5).
+
+## Done (Phase 0)
 
 - Slice 0: git repo, `.gitignore`, doc fixes from the Phase 0 review.
 - Slice 1: `spikes/01-hello-workers` deployed to
@@ -183,7 +199,8 @@ Keep this short. Replace old detail with the current state.
 
 ## Next
 
-Phase 1 plan (first slice), for owner approval before any code. Still open from Phase 0:
+Plan Phase 1 slice 2 (local data) for owner approval.
+Still open from Phase 0:
 owner rotates the Neon password, Resend key and AE token; owner removes the Dodo test
 webhook endpoint and cancels the test subscription in the Dodo dashboard (our API key is
 read-only for subscriptions and cannot manage webhooks).
@@ -199,8 +216,6 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
 - The first Server Action call right after the first deploy took tens of seconds;
   every later call, including after reload, took about 200 ms. Not explained.
 - Not tested: the Server Action form with JavaScript disabled.
-- The spike scaffold uses `"latest"` for react, react-dom, tailwind and types; the
-  lockfile pins them. Pin exact versions when moving to `apps/`.
 - Requests from India run in Marseille and each Neon query is a ~150 ms round trip
   (slice 8). Submit p95 722 ms leaves only 78 ms. Phase 1: try Smart Placement or a
   database region nearer the Workers that serve our users, and measure again.
@@ -212,8 +227,10 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
 - Cloudflare's Web Analytics beacon is injected on `papertwig.link` pages (10 KiB, and it
   reports visits to Cloudflare). Decide whether to turn it off for customer pages.
 - Local Docker runs Postgres 17; Neon runs 18.7. Match them in Phase 1 slice 2.
-- `drizzle-kit` pulls in esbuild; its install scripts are denied in
-  `pnpm-workspace.yaml` (`esbuild: false`). drizzle-kit works without them.
+- `drizzle-kit` pulls in esbuild; its install scripts were denied in the spike's
+  `pnpm-workspace.yaml` (`esbuild: false`). drizzle-kit works without them. The root
+  workspace dropped that line (pnpm warns when it matches nothing); add it back with
+  drizzle-kit in slice 2.
 - Neon password was pasted in chat on 2026-12-02: owner to reset it, then update
   `.env.neon` and the Hyperdrive config (`cf hyperdrive edit`).
 - Resend API key was also pasted in chat on 2026-12-02: rotate it with the Neon password,
@@ -223,7 +240,9 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
 - Deployed, a POST to `/api/auth/sign-in/magic-link` with a foreign `Origin` returns
   vinext's 404 page; locally Better Auth returns 403. Both reject; the layer is unconfirmed.
 - An older `vite preview` of this spike (started 19:25 on 2026-12-02) still holds local
-  port 4173, so the local auth URL uses 4180. Stop it by hand if not needed.
+  port 4173, so the local auth URL uses 4180. Stop it by hand if not needed. On
+  2026-12-03 it also held the default workerd inspector port 9229; the new apps use fixed
+  inspector ports 9241-9243 in dev, so it no longer blocks them.
 
 - Domains bought 2026-12-03: `papertwig.com` (app), `papertwig.link` (pages). Owner's
   name check found only "papertwigs" (Etsy floral shop); no formal trademark search.

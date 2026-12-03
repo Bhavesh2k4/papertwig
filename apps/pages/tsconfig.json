@@ -1,0 +1,10 @@
+{
+  "extends": "@papertwig/config/tsconfig.next.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./*"]
+    }
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".cloudflare/types"],
+  "exclude": ["node_modules", "dist"]
+}

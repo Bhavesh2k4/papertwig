@@ -6,7 +6,7 @@
 
 1. **Workspace.** Layout from `ARCHITECTURE.md`; strict TypeScript; Biome; scripts
    `dev`, `check`, `typecheck`, `test`, `e2e`, `build`.
-   - [ ] A fresh clone runs with documented commands. Add them to `AGENTS.md`.
+   - [x] A fresh clone runs with documented commands. Add them to `AGENTS.md`.
 2. **Local data.** Docker Postgres, migrations, seed script, `.env.example`,
    env validation.
 3. **Design system.** Tokens, fonts, shadcn components, Lucide icons, the bird

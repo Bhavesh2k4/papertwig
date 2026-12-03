@@ -1,0 +1,19 @@
+{
+  "name": "@papertwig/jobs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "typecheck": "cf workers types --quiet && tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.0-rc.8",
+    "@papertwig/config": "workspace:*",
+    "@types/node": "26.6.11",
+    "cf": "1.0.0-rc.7",
+    "typescript": "6.0.3",
+    "vite": "8.3.0"
+  }
+}
