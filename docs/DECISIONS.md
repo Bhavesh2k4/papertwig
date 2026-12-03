@@ -2,6 +2,16 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-03: Hosting costs until launch
+
+- Keep Neon (free plan) and Resend (free plan) until launch (owner). Why: both cost $0
+  while there is no traffic, and switching later is cheap (Postgres dump and restore plus a
+  Hyperdrive config; email already goes through one send function and the outbox).
+- Revisit at launch: production database on Neon, DigitalOcean managed Postgres or AWS RDS
+  (Mumbai), chosen by where customers are and by cost; email on Amazon SES (about $0.10
+  per 1,000) instead of Resend Pro ($20/month). The owner has $100 AWS credits expiring
+  December 2027. Do not run the business on another person's student credits.
+
 ## 2026-12-03: Phase 0 exit
 
 - Stay on vinext (owner). Why: all eight slices passed on it; no open advisories against
