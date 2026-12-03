@@ -101,3 +101,26 @@ KV snapshot, Turnstile check, Analytics Engine write and query.
 - Secret changes took up to about 2 minutes to reach the edge; wait before testing a new
   value. Workers Logs is on: `pnpm exec cf observability tail --worker papertwig-spike-01`.
 - Jobs Worker deploy: `pnpm build && pnpm exec cf deploy` in `spikes/02-jobs`.
+
+## Slice 6: host routing
+
+- `lib/host.ts` sorts a request by its `Host` header: the app host (host of
+  `BETTER_AUTH_URL`), `<project>.PAGES_DOMAIN` (`papertwig.link`, one label deep, reserved
+  names refused) or unknown. vinext ignores `X-Forwarded-Host` unless
+  `VINEXT_TRUSTED_HOSTS` is set; we do not set it.
+- `proxy.ts` (vinext runs it before every Worker request): pages hosts serve only `/p/*`;
+  the app host serves everything except `/p/*`; unknown hosts get 404.
+- `/p/<slug>` resolves the project from the subdomain in Postgres (`db/projects.ts`,
+  migration `0003_spike_project`), then reads the KV snapshot under that host and serves it
+  only if its workspace matches the project's.
+- `POST /api/publish` now takes `{ "project", "slug", "title" }`; workspace and host come
+  from the project row (404 for an unknown project).
+- `node --env-file=.env db/host-checks.ts`: host parsing, the route gate, lookup and
+  isolation (local Postgres).
+- Local HTTP checks: Vite's preview refuses unknown hosts, so start it with
+  `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=.papertwig.link,evil.example.com pnpm start --port 4180`
+  and use `curl -H 'Host: demo.papertwig.link' http://localhost:4180/p/launch`. Seed a
+  project with `insert into spike_project ...` and a snapshot with `cf kv keys put`.
+- Deployed: proxied `AAAA *.papertwig.link -> 100::` (placeholder; only the Worker answers)
+  and the route `*.papertwig.link/*` in `cloudflare.config.ts`. The workers.dev URL stays
+  the app host. Try https://demo.papertwig.link/p/launch.

@@ -43,3 +43,14 @@ export const spikeEffect = pgTable("spike_effect", {
   outboxId: uuid("outbox_id").primaryKey(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Spike-only stand-in for the product `project` table (slice 6). slug is globally unique
+// and is the subdomain under PAGES_DOMAIN. workspace_id is text to match the outbox.
+export const spikeProject = pgTable("spike_project", {
+  id: uuid("id").primaryKey(),
+  workspaceId: text("workspace_id").notNull(),
+  slug: text("slug").notNull().unique("spike_project_slug_unique"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type SpikeProject = typeof spikeProject.$inferSelect;

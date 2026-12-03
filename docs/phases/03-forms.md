@@ -9,7 +9,7 @@
 2. **Renderer.** Single-page and step layouts in `ui`, keyboard friendly.
 3. **Builder.** Three panes, add, edit, reorder, delete, autosave draft.
    - [ ] Reorder works by keyboard. Preview uses the same renderer as the live page.
-4. **Publish.** Immutable versions, KV snapshot, hosted page on `*.{PAGES_DOMAIN}`.
+4. **Publish.** Immutable versions, KV snapshot, hosted page on `*.papertwig.link`.
    - [ ] Editing after publish does not alter old responses.
 5. **Submit.** The flow in `ARCHITECTURE.md`, with Turnstile, honeypot, rate limit.
    - [ ] Double submit stores one response. Over-cap responses are kept and hidden.

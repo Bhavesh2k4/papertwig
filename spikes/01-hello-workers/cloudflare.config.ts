@@ -1,4 +1,4 @@
-import { bindings, defineConfig, defineWorker } from "cf/config";
+import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
 
 export default defineConfig({
   worker: defineWorker({
@@ -8,6 +8,10 @@ export default defineConfig({
     compatibilityFlags: ["nodejs_compat"],
     // Workers Logs, so log lines can be read with `cf observability tail`.
     observability: { enabled: true },
+    // Slice 6: the workers.dev URL is the app host; customer pages arrive on the wildcard
+    // route (proxied AAAA 100:: record for *.papertwig.link). proxy.ts sorts the two.
+    workersDev: true,
+    triggers: [triggers.fetch({ pattern: "*.papertwig.link/*", zone: "papertwig.link" })],
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
@@ -33,6 +37,9 @@ export default defineConfig({
       TURNSTILE_SITE_KEY: bindings.text("1x00000000000000000000AA"),
       TURNSTILE_HOSTNAME: bindings.text("example.com"),
       TURNSTILE_SECRET_KEY: bindings.secret(),
+      // Slice 6. Customer pages live at <project slug>.PAGES_DOMAIN; the app host is the
+      // host of BETTER_AUTH_URL. Locally, test with curl -H 'Host: demo.papertwig.link'.
+      PAGES_DOMAIN: bindings.text("papertwig.link"),
     },
   }),
 });

@@ -64,3 +64,15 @@ export async function readSnapshot(kv: SnapshotKv, host: unknown, slug: unknown)
   const snap = parseStored(await kv.get(key));
   return snap && snap.host === host && snap.slug === slug ? snap : null;
 }
+
+// Public read for a resolved project: the key comes from the project's own subdomain, and a
+// snapshot that names a different workspace is never served.
+export async function readProjectSnapshot(
+  kv: SnapshotKv,
+  project: { slug: string; workspaceId: string },
+  pagesDomain: string,
+  slug: unknown,
+): Promise<Snapshot | null> {
+  const snap = await readSnapshot(kv, `${project.slug}.${pagesDomain}`, slug);
+  return snap && snap.workspaceId === project.workspaceId ? snap : null;
+}

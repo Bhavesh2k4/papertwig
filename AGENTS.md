@@ -57,7 +57,7 @@ format, shadcn/ui on Base UI, Better Auth 1.7, Zod 4, Tailwind 4.
   and a queue. Consumers are idempotent.
 - Incoming webhooks: verify the signature on the raw body, then process once per
   event ID inside one transaction.
-- Customer content is served only from `{PAGES_DOMAIN}` or a customer domain.
+- Customer content is served only from `papertwig.link` (the pages domain) or a customer domain.
   The app's session cookies never reach those hosts.
 - Cloudflare bindings are accessed only through `packages/platform`.
 - Do not use Cache Components, `"use cache"` or Partial Prerendering.

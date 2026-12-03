@@ -2,7 +2,7 @@
 
 This kit turns an AI coding tool into a planned, reviewed build. You never ask it to "build the app". You ask it to plan one small slice, you approve, it builds, you check, you commit.
 
-The product is **Papertwig**. `{APP_DOMAIN}` and `{PAGES_DOMAIN}` are placeholders for your two domains: replace them once you buy them. The app domain is where people sign in. The pages domain serves customer pages and must be a different domain.
+The product is **Papertwig**. The app domain is `papertwig.com` and the pages domain is `papertwig.link` (bought 2026-12-03). The app domain is where people sign in. The pages domain serves customer pages and must be a different domain.
 
 ## What is in the folder
 

@@ -2,6 +2,23 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-03: Phase 0 slice 6 (host routing)
+
+- Domains: `papertwig.com` is `{APP_DOMAIN}`; `papertwig.link` is `{PAGES_DOMAIN}`. Both
+  bought by the owner on Cloudflare Registrar. Supersedes "Domains bought later" (slice 0
+  entry): slice 6 can now be tested deployed. Name check: owner found only "papertwigs",
+  a floral shop on Etsy; no formal trademark search done.
+- A subdomain resolves to its project through Postgres (`spike_project.slug`, globally
+  unique), not a KV host map. Owner's choice. Why: matches the `project` table in
+  ARCHITECTURE.md; costs one query per page view. Change if: slice 8 shows the public page
+  budget cannot take it; then cache the host lookup in KV.
+- Pages hosts are one label deep (`<project>.papertwig.link`). Why: Cloudflare's free
+  certificate covers one level; deeper names need a paid certificate.
+- Reserved subdomains: www, app, api, admin, mail, docs, blog, status; `xn--` labels are
+  refused (lookalikes). The spike serves both hosts from one Worker; `proxy.ts` keeps the
+  app's routes off pages hosts and public pages off the app host. In apps/, the separate
+  `apps/pages` Worker replaces that gate.
+
 ## 2026-12-02: Phase 0 slice 5 (edge pieces)
 
 - The spike proves the KV snapshot path only; no Postgres fallback on a KV miss. Why: no

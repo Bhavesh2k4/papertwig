@@ -3,7 +3,7 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 00-spike
-**Current slice:** 5 done (Edge pieces), pending owner review; next slice 6
+**Current slice:** 6 (Host routing) done locally and deployed, pending owner review; next slice 7
 
 ## Done
 
@@ -75,9 +75,46 @@ Keep this short. Replace old detail with the current state.
   `rejected` with `timeout-or-duplicate`, and after restoring `1x` the log showed `ok`.
   Secret changes took up to about 2 minutes to reach the edge.
 
+- Slice 6 (local): `lib/host.ts` sorts requests by `Host`; `proxy.ts` keeps app routes off
+  `*.papertwig.link` and `/p/*` off the app host; `/p/<slug>` resolves the project from the
+  subdomain in Postgres (`0003_spike_project`, local only so far) and serves the KV
+  snapshot only if its workspace matches. Publish derives workspace and host from the
+  project row. `db/host-checks.ts` 63/63 PASS; three deliberate breaks tried, the first
+  run missed one (loose app-host match), a check was added and now catches it.
+  `checks.ts` 14/14, `auth-checks.ts` 41/41, `outbox-checks.ts` 40/40, `edge-checks.ts`
+  51/51; typecheck and build pass for both spikes. Local `vite preview` with `Host`
+  headers: `demo.papertwig.link/p/launch` 200 (also uppercase plus port); unknown project,
+  unknown page, `www`, nested name, pages `/`, `/dashboard`, `/sign-in`, `/api/auth/*`,
+  `/api/publish`, app-host `/p/launch`, unknown host and both `X-Forwarded-Host` spoofs
+  404; no `Set-Cookie` on any pages-host reply; CSS loads on the pages host. Publish: 401
+  without token, 202 for `demo`, 404 unknown project, 400 bad body, body
+  `workspaceId`/`host` ignored. No new dependencies.
+
+  Deployed 2026-12-03 (owner approved): `0003` on Neon (4 rows in `__drizzle_migrations`
+  after two runs), `demo` project row, proxied `AAAA *.papertwig.link -> 100::` and route
+  `*.papertwig.link/*` to `papertwig-spike-01` (workers.dev kept as the app host). HTTPS
+  certificate valid on `demo.papertwig.link` at once. Live publish of `demo` -> queue ->
+  jobs Worker -> KV: page served 63 s after publish. Same checks as locally, live: 200 for
+  the page (also uppercase host); 404 for unknown page, unknown project, `www`, pages `/`,
+  `/dashboard`, `/sign-in`, `/api/auth/*`, `/api/publish`, app-host `/p/launch` and both
+  `X-Forwarded-Host` spoofs; no `Set-Cookie` on any reply; a `Host` header naming the app
+  on the pages address got Cloudflare's 403 before the Worker. `a.demo.papertwig.link`
+  fails TLS (free certificate is one level), as designed. Turnstile Server Action on
+  `demo.papertwig.link` in Chrome: "Verified." Bundle upload 585 KB gzipped (wrangler-style
+  report, not the earlier `gzip -9` method).
+
+  Also checked 2026-12-03 on `demo.papertwig.link/p/launch` (headless Chrome, page inside a
+  frame of exact width, because desktop Chrome will not size a window below about 500 px):
+  390 px and 1440 px with JavaScript on, and 390 px with JavaScript off (profile setting):
+  all content server-rendered and styled, nothing overflows. JavaScript off: no Turnstile
+  widget; the form still posts as plain HTML (the same fields sent with curl) and the server
+  answers "Verification failed" (fails closed); the same post from a foreign `Origin` gets
+  403. Gap for Phase 3: a visitor without JavaScript cannot pass Turnstile and is not told
+  why until they submit; add a `<noscript>` note.
+
 ## Next
 
-Owner reviews slice 5, then Phase 0 slice 6 (Host routing): plan first. Key rotation
+Owner reviews slice 6, then Phase 0 slice 7 (Billing probe): plan first. Key rotation
 (Neon, Resend, AE token) deferred by the owner; do it before Phase 0 closes.
 
 ## Open issues and blockers
@@ -109,7 +146,8 @@ Owner reviews slice 5, then Phase 0 slice 6 (Host routing): plan first. Key rota
 - `/api/ping` stays deployed behind `SPIKE_TOKEN`. Remove it or the Hyperdrive config
   when Phase 0 closes.
 
-- Two domains not bought; name and trademark not checked.
+- Domains bought 2026-12-03: `papertwig.com` (app), `papertwig.link` (pages). Owner's
+  name check found only "papertwigs" (Etsy floral shop); no formal trademark search.
 - Papertwig logo and favicon not made (see `assets/README.md`).
 - Payment processor applications not confirmed.
 
@@ -123,6 +161,10 @@ Owner reviews slice 5, then Phase 0 slice 6 (Host routing): plan first. Key rota
   rotation.
 - The Neon connection string, password included, was printed in this session's tool
   output on 2026-12-02 (`.env.neon` value is quoted): one more reason to rotate it.
+
+- Slice 6: the wildcard route sends every `*.papertwig.link` host to the spike Worker.
+  Repoint it to `apps/pages` (or remove it) when Phase 0 closes. Local preview needed `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS` (Vite's host
+  check, local only).
 
 - Slice 5: a KV miss is cached at the edge for about 60 s, so a page that 404'd just
   before publish can stay 404 for a minute. Phase 3 previews read Postgres; keep it in

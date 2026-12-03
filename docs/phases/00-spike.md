@@ -6,8 +6,9 @@ features. Spike code lives in `spikes/` and may be thrown away.
 **Owner provides:** Cloudflare account (logged in with `cf`), Neon free-tier
 Postgres, Resend free account (magic links), Dodo test-mode keys, a Cloudflare API
 token for the Analytics Engine query. Turnstile uses Cloudflare's public test keys.
-No domain yet: slice 6 is tested locally with `Host` headers and marked
-"not tested deployed" until a domain is bought.
+Domains (bought 2026-12-03): `papertwig.com` is the app domain, `papertwig.link`
+the pages domain. Slice 6 is tested locally with `Host` headers and deployed on
+`*.papertwig.link`.
 
 ## Slices
 
@@ -22,6 +23,8 @@ No domain yet: slice 6 is tested locally with `Host` headers and marked
    - [x] A forced consumer failure retries and does not repeat the side effect.
 5. **Edge pieces.** KV snapshot, Turnstile check, one Analytics Engine write and query.
 6. **Host routing.** Resolve a project from a wildcard subdomain.
+   - [x] `<project>.papertwig.link` serves only that project; app routes and cookies
+         stay off pages hosts (local and deployed).
 7. **Billing probe.** Dodo test checkout; verify a webhook on the Worker.
    - [ ] A tampered body is rejected; a replayed event changes nothing.
 8. **Budgets.** Measure Worker bundle size, CPU time, JavaScript sent and LCP for

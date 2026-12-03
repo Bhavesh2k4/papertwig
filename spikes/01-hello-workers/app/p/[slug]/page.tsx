@@ -1,17 +1,26 @@
 import { env } from "cloudflare:workers";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { readSnapshot } from "@/lib/snapshot.ts";
-import { SPIKE_HOST } from "@/lib/spike.ts";
+import { withDb } from "@/db/client.ts";
+import { resolveProjectBySlug } from "@/db/projects.ts";
+import { classifyHost } from "@/lib/host.ts";
+import { readProjectSnapshot } from "@/lib/snapshot.ts";
+import { hostConfig } from "@/lib/spike.ts";
 import { recordView, viewDataPoint } from "@/lib/views.ts";
 import { TurnstileForm } from "./turnstile-form";
 
 export const dynamic = "force-dynamic";
 
-// Public page: reads the KV snapshot only (no Postgres fallback in this spike, see
-// docs/PROGRESS.md). The host is fixed until slice 6 resolves it from the request.
+// Public page on <project>.PAGES_DOMAIN (proxy.ts already rejected other hosts). The
+// project, and so the workspace, comes from the Host header via Postgres; the page itself
+// from the KV snapshot only (no Postgres fallback in this spike, see docs/PROGRESS.md).
 export default async function PublicPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const snap = await readSnapshot(env.SNAPSHOTS, SPIKE_HOST, slug);
+  const cfg = hostConfig();
+  const site = classifyHost((await headers()).get("host"), cfg);
+  if (site.kind !== "pages") notFound();
+  const project = await withDb((db) => resolveProjectBySlug(db, site.projectSlug));
+  const snap = project ? await readProjectSnapshot(env.SNAPSHOTS, project, cfg.pagesDomain, slug) : null;
   if (!snap) {
     console.log(JSON.stringify({ op: "snapshot.miss", requestId: crypto.randomUUID() }));
     notFound();

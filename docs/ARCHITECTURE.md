@@ -44,7 +44,7 @@ Phase 0 proves it with our real needs. To keep an exit:
 ## Deployables
 
 ```
-                {APP_DOMAIN}                    *.{PAGES_DOMAIN} and customer domains
+               papertwig.com                    *.papertwig.link and customer domains
                      |                                      |
               apps/app (Next.js)                     apps/pages (Next.js)
         marketing, dashboard, auth,          hosted forms, waitlist, board, wall,
