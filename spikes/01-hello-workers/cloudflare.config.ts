@@ -1,4 +1,4 @@
-import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
+import { bindings, defineConfig, defineWorker } from "cf/config";
 
 export default defineConfig({
   worker: defineWorker({
@@ -8,10 +8,9 @@ export default defineConfig({
     compatibilityFlags: ["nodejs_compat"],
     // Workers Logs, so log lines can be read with `cf observability tail`.
     observability: { enabled: true },
-    // Slice 6: the workers.dev URL is the app host; customer pages arrive on the wildcard
-    // route (proxied AAAA 100:: record for *.papertwig.link). proxy.ts sorts the two.
+    // Slice 6: the workers.dev URL is the app host. The *.papertwig.link route was removed
+    // when Phase 0 closed (owner, 2026-12-03); apps/pages takes it in Phase 3.
     workersDev: true,
-    triggers: [triggers.fetch({ pattern: "*.papertwig.link/*", zone: "papertwig.link" })],
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",

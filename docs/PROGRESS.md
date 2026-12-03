@@ -186,8 +186,8 @@ Keep this short. Replace old detail with the current state.
 Phase 1 plan (first slice), for owner approval before any code. Still open from Phase 0:
 owner rotates the Neon password, Resend key and AE token; owner removes the Dodo test
 webhook endpoint and cancels the test subscription in the Dodo dashboard (our API key is
-read-only for subscriptions and cannot manage webhooks); owner decides about the
-`*.papertwig.link` route (see open issues).
+read-only for subscriptions and cannot manage webhooks); owner deletes the live
+`*.papertwig.link/*` route in the Cloudflare dashboard (see open issues).
 
 Cleanup done 2026-12-03 (owner approved): `/api/ping` route and `smoke-db.mjs` removed and
 redeployed (GET and POST now 404; `SPIKE_TOKEN` kept for `/api/publish`); 100 Neon and 21
@@ -205,9 +205,12 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
 - Requests from India run in Marseille and each Neon query is a ~150 ms round trip
   (slice 8). Submit p95 722 ms leaves only 78 ms. Phase 1: try Smart Placement or a
   database region nearer the Workers that serve our users, and measure again.
-- The spike form on `demo.papertwig.link` still uses Turnstile's always-pass test keys, so
-  anyone can write rows into `spike_submission` on Neon. Remove the route or switch to
-  real Turnstile keys if it stays up.
+- Owner chose to remove the `*.papertwig.link/*` route. It is gone from
+  `cloudflare.config.ts` and the Worker was redeployed, but deploy does not delete an
+  existing route and `cf` 1.0.0-rc.7 has no command for zone routes, so
+  `demo.papertwig.link` still serves the spike form (always-pass test Turnstile keys:
+  anyone can write rows to Neon). Delete it in the dashboard (Worker -> Settings ->
+  Domains & Routes). The domain and its DNS record stay.
 - Workers plan not confirmed. If it is Free, CPU p50 15-18 ms is over the 10 ms limit
   (no errors seen so far).
 - Cloudflare's Web Analytics beacon is injected on `papertwig.link` pages (10 KiB, and it
@@ -245,8 +248,7 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
 - The Neon connection string, password included, was printed in this session's tool
   output on 2026-12-02 (`.env.neon` value is quoted): one more reason to rotate it.
 
-- Slice 6: the wildcard route sends every `*.papertwig.link` host to the spike Worker.
-  Repoint it to `apps/pages` (or remove it) when Phase 0 closes. Local preview needed `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS` (Vite's host
+- Slice 6: `apps/pages` takes the `*.papertwig.link/*` route in Phase 3. Local preview needed `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS` (Vite's host
   check, local only).
 
 - Slice 5: a KV miss is cached at the edge for about 60 s, so a page that 404'd just
