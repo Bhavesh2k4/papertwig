@@ -5,6 +5,8 @@ import { defineConfig } from "vite";
 // Fixed ports so the apps run side by side (see AGENTS.md, Commands). The workerd
 // inspector is on in dev only, so `pnpm e2e` (preview) can run while `pnpm dev` does.
 export default defineConfig(({ isPreview }) => ({
+  // Local env values come from secrets/pages/.env (see secrets/pages/.env.example).
+  envDir: "../../secrets/pages",
   server: { port: 5174, strictPort: true },
   preview: { port: 4302, strictPort: true },
   plugins: [

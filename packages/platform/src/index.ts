@@ -1,2 +1,1 @@
-// Empty until a slice needs this package. See README.md.
-export {};
+export { type EnvResult, parseEnv } from "./env.ts";

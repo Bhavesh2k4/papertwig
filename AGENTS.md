@@ -21,16 +21,22 @@ Next.js + TypeScript on Cloudflare Workers, Postgres. Details: `docs/ARCHITECTUR
 
 ## Commands
 
-Needs Node 24.22+ (`.nvmrc`) and pnpm 12.25.1 (`packageManager`). From the repo root:
+Needs Node 24.22+ (`.nvmrc`), pnpm 12.25.1 (`packageManager`) and Docker. Full list with
+setup and database commands: `docs/COMMANDS.md`. From the repo root:
 
 ```sh
 pnpm install                              # once, and after pulling dependency changes
 pnpm exec playwright install chromium     # once, for pnpm e2e
+# once: copy each secrets/<worker>/.env.example to .env and fill in (see packages/db/README.md)
 pnpm dev        # app :5173, pages :5174, jobs :5175
 pnpm check      # Biome lint and format check (pnpm exec biome check --write . fixes)
 pnpm typecheck  # generates Worker and route types, then tsc in every package
 pnpm test       # Vitest unit tests (*.test.ts next to the code)
 pnpm e2e        # builds app and pages, serves them on :4301 and :4302, runs Playwright
+pnpm db:up      # local Postgres 18 in Docker on :5434
+pnpm db:migrate # apply migrations (local only); pnpm db:generate after a schema change
+pnpm db:seed    # two seed users and workspaces (local only)
+pnpm test:db    # database tests; needs pnpm db:up
 pnpm build      # builds every app
 ```
 

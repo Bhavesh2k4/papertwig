@@ -2,6 +2,8 @@ packages:
   - apps/*
   - packages/*
 
-# Install scripts are denied unless listed here. workerd needs its binary.
+# Install scripts are denied unless listed here. workerd needs its binary. drizzle-kit
+# pulls in esbuild and works without its install script (proven in Phase 0).
 allowBuilds:
   workerd: true
+  esbuild: false

@@ -1,2 +1,1 @@
-// Empty until a slice needs this package. See README.md.
-export {};
+export * as schema from "./schema/auth.ts";

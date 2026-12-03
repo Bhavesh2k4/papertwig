@@ -2,4 +2,20 @@
 
 Drizzle schema, migrations and repositories. Every repository function takes workspaceId first.
 
-Empty until a slice needs it. See `docs/ARCHITECTURE.md`.
+## Local database
+
+1. `cp secrets/scripts/.env.example secrets/scripts/.env` and set
+   `DATABASE_URL=postgres://postgres:postgres@localhost:5434/papertwig`
+   (the Docker dev password; not a secret, but `.env` stays out of git).
+2. `pnpm db:up` starts Postgres 18 in Docker on 127.0.0.1:5434.
+3. `pnpm db:migrate`, then `pnpm db:seed` (both safe to repeat).
+
+Wipe everything with `docker compose down -v`.
+
+- Schema change: edit `src/schema/`, then `pnpm db:generate` writes the next file in
+  `drizzle/`. Commit it. Never edit an applied migration.
+- Migrate and seed refuse any host other than localhost, 127.0.0.1 or ::1.
+- Seed: two users (`seed-a@example.test`, `seed-b@example.test`), each owning one
+  workspace (`seed-a`, `seed-b`), for A-cannot-reach-B tests.
+- `pnpm test:db` (from the root) runs `*.db.test.ts` against a throwaway database on
+  the same server and drops it afterwards.

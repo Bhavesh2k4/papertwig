@@ -1,0 +1,22 @@
+# Local development database only. Start with `pnpm db:up`; wipe with `docker compose down -v`.
+name: papertwig
+services:
+  postgres:
+    # Same major version as Neon (18).
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: papertwig
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql/18/docker.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d papertwig"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+volumes:
+  pgdata:

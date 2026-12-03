@@ -13,6 +13,7 @@
       "!**/.cloudflare",
       "!**/.next",
       "!**/next-env.d.ts",
+      "!packages/db/drizzle",
       "!**/*.md"
     ]
   },

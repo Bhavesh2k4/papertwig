@@ -3,10 +3,26 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 01-foundation
-**Current slice:** 1 (workspace) done and committed (owner approved); next: plan slice 2
+**Current slice:** 2 (local data) done and committed (owner approved); next: plan slice 3
 
 ## Done (Phase 1)
 
+- Slice 2, 2026-12-03: local data. `docker-compose.yml` runs
+  `postgres:18` (18.7, same as Neon) on 127.0.0.1:5434. `packages/db`: Better Auth tables
+  (option A, owner) with `timestamptz`, migration `0000_auth`, `migrate` and `seed`
+  (two users, two workspaces, one owner each), both refusing non-local hosts.
+  `packages/platform`: `parseEnv` (Zod; error lists names only). Env lives in
+  `secrets/<worker>/` (`.env.example` committed with names only, `.env` git-ignored);
+  each app's Vite `envDir` points there. Added drizzle-orm 0.45.4, pg 8.23.1, zod 4.6.7,
+  uuidv7 1.2.1, drizzle-kit 0.31.11, @types/pg 8.23.1 (owner approved). Evidence: `pnpm
+  check`, `typecheck`, `test` (16), `test:db` (5), `build` and `e2e` (4) pass. Migrate and
+  seed each run twice by hand: 1 row in `__drizzle_migrations`, 2 users, 2 workspaces,
+  2 members. Deliberate breaks caught: loose host match (unit), duplicate members on
+  re-seed (db), a value in an `.env.example` (unit). Missing `.env`, a non-postgres URL,
+  a Neon-like host and Docker stopped each give a one-line error with no secret in it.
+  Not tested: that a Worker actually receives a value from `secrets/<worker>/.env` (no
+  Worker reads a variable yet; checked by reading `@cloudflare/vite-plugin` 2.0.0-rc.8,
+  which loads `.env` and `.env.local` from `envDir`). Linux or CI (slice 5).
 - Slice 1, 2026-12-03: pnpm workspace with the full `ARCHITECTURE.md` layout. `apps/app`
   and `apps/pages` (create-vinext-app 1.1.0, then pinned to the Phase 0 versions, demo
   content and `/api/hello` removed, placeholder page), `apps/jobs` (Worker, `fetch` -> 404,
@@ -199,7 +215,7 @@ Keep this short. Replace old detail with the current state.
 
 ## Next
 
-Plan Phase 1 slice 2 (local data) for owner approval.
+Plan Phase 1 slice 3 (design system) for owner approval.
 
 Spike resources deleted 2026-12-03 (owner ran the commands): Workers `papertwig-spike-01`
 and `-jobs`, queues `papertwig-spike-outbox` and `-dlq`, KV `papertwig-spike-snapshots`,
@@ -230,11 +246,9 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
   (no errors seen so far).
 - Cloudflare's Web Analytics beacon is injected on `papertwig.link` pages (10 KiB, and it
   reports visits to Cloudflare). Decide whether to turn it off for customer pages.
-- Local Docker runs Postgres 17; Neon runs 18.7. Match them in Phase 1 slice 2.
-- `drizzle-kit` pulls in esbuild; its install scripts were denied in the spike's
-  `pnpm-workspace.yaml` (`esbuild: false`). drizzle-kit works without them. The root
-  workspace dropped that line (pnpm warns when it matches nothing); add it back with
-  drizzle-kit in slice 2.
+- `drizzle-kit` 0.31.11 depends on deprecated `@esbuild-kit/core-utils` and
+  `esm-loader` (pnpm warns; dev only). Its esbuild install script is denied
+  (`esbuild: false`) and `generate` works. Recheck on drizzle-kit upgrades.
 - Neon password was pasted in chat on 2026-12-02: owner to reset it, then update
   `.env.neon` and the Hyperdrive config (`cf hyperdrive edit`).
 - Resend API key was also pasted in chat on 2026-12-02: rotate it with the Neon password,

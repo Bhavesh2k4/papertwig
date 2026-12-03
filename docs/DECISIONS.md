@@ -2,6 +2,24 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-03: Phase 1 slice 2 (local data)
+
+- Local env per Worker in `secrets/<worker>/` (`app`, `pages`, `jobs`, `scripts`):
+  `.env.example` committed with names only (a test enforces empty values), `.env`
+  git-ignored. No `.dev.vars`, no `.env.local`. Apps set Vite `envDir` there; scripts use
+  Node's `process.loadEnvFile`, so no `dotenv`. Replaces the single `.env.example` in
+  `ARCHITECTURE.md` (owner).
+- First migration is the Better Auth tables (owner chose A), hand-kept in Drizzle from the
+  Phase 0 CLI output; all timestamps `timestamptz`, IDs stay uuidv7 `text` (closes the
+  slice 1 revisit). Relations left out until Better Auth is wired in Phase 2.
+- Migrations applied by our script (drizzle-orm migrator), not `drizzle-kit migrate`, so
+  the local-host guard runs first. `drizzle-kit` only generates. Production migrations get
+  their own path in slice 5.
+- Database tests are `*.db.test.ts`, run by `pnpm test:db` against a throwaway database;
+  `pnpm test` stays Docker-free. Change if: CI (slice 5) runs Postgres for every job.
+- Docker Postgres on host port 5434, bound to 127.0.0.1 (5433 is the spike's).
+- Generated `packages/db/drizzle/` is excluded from Biome (never hand-edited).
+
 ## 2026-12-03: Phase 1 slice 1 (workspace)
 
 - Full `ARCHITECTURE.md` layout now, empty packages as stubs with a README (owner). Why:

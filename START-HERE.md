@@ -89,9 +89,9 @@ Plan only. List: files to add or change, database changes, libraries to reuse
 (check docs/REUSE.md first), tests you will write, edge cases, security risks,
 and what is out of scope. Keep it under 60 lines. Wait for my approval.
 Env and secrets: each Worker reads local values from secrets/<worker>/
-(app, pages, jobs; scripts for migrations and seed). .env is committed and holds
-only safe local defaults; .env.local is git-ignored and holds real secrets.
-Never put a real secret in .env, never use a .dev.vars file or a VITE_ prefix.
+(app, pages, jobs; scripts for migrations and seed). Each folder has .env.example
+(committed, variable names only, no values) and .env (git-ignored, real local values).
+Never put a value in .env.example, never use a .dev.vars file or a VITE_ prefix.
 Production secrets go on the Worker with cf, never in a file. List every new
 variable, which Worker needs it and which file it goes in.
 ```
