@@ -200,10 +200,14 @@ Keep this short. Replace old detail with the current state.
 ## Next
 
 Plan Phase 1 slice 2 (local data) for owner approval.
-Still open from Phase 0:
-owner rotates the Neon password, Resend key and AE token; owner removes the Dodo test
-webhook endpoint and cancels the test subscription in the Dodo dashboard (our API key is
-read-only for subscriptions and cannot manage webhooks).
+
+Spike resources deleted 2026-12-03 (owner ran the commands): Workers `papertwig-spike-01`
+and `-jobs`, queues `papertwig-spike-outbox` and `-dlq`, KV `papertwig-spike-snapshots`,
+Hyperdrive `papertwig-spike-01`; re-listed, the account has none of these left. Owner also
+deleted the AE read token, the Dodo test webhook and the Dodo test subscription. Kept: the
+Neon database (slice 2 region test), the AE dataset (no delete command; test data only),
+and `spikes/` for reference.
+Still open from Phase 0: owner rotates the Neon password and the Resend key.
 
 Cleanup done 2026-12-03 (owner approved): `/api/ping` route and `smoke-db.mjs` removed and
 redeployed (GET and POST now 404; `SPIKE_TOKEN` kept for `/api/publish`); 100 Neon and 21
@@ -248,9 +252,6 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
   name check found only "papertwigs" (Etsy floral shop); no formal trademark search.
 - Papertwig logo and favicon not made (see `assets/README.md`).
 - Payment processor applications not confirmed (Dodo test mode works; apply to Creem).
-- Slice 7 leaves a Dodo test webhook endpoint pointing at the spike Worker and a test
-  subscription (active, renews 2027-01-03). Remove the endpoint and cancel the
-  subscription in Dodo test mode when Phase 0 closes.
 - `pg` 8.23.1 warns that `sslmode=require` will mean weaker checks in pg 9; set
   `sslmode=verify-full` in the Neon URL in Phase 1.
 
@@ -274,8 +275,6 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
   production account too.
 - Slice 5: deployed `SPIKE_TOKEN` did not match local `.env`; with the owner's OK it was
   set to the local value on 2026-12-02 (the old deployed value is gone).
-- The AE read token (`papertwig-spike-ae-read`, no expiry) was pasted in chat on
-  2026-12-02: roll it with the Neon and Resend keys.
 - Not yet tried: the `analytics-sql` Worker binding (query AE without an API token);
   possible fit for the Phase 1 rollup job.
 
