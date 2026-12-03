@@ -2,6 +2,46 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-03: Phase 0 exit
+
+- Stay on vinext (owner). Why: all eight slices passed on it; no open advisories against
+  our versions (GitHub advisories checked 2026-12-03: GHSA-8969-277p-8rrm and
+  GHSA-2956-r8mj-w5c4, both fixed below our floor). Known rough edges: build warnings from
+  inside vinext, one unexplained slow first Server Action after the first deploy, and a
+  foreign-Origin sign-in rejected with 404 rather than 403. Change if: a blocker appears;
+  then OpenNext, as ARCHITECTURE.md describes.
+- Database host: Neon (Postgres 18) through Hyperdrive. Region not chosen (owner unsure
+  where customers will be). Phase 1 slice 2 measures query round trips from Workers to two
+  or three Neon regions and picks one, with Smart Placement tried alongside. Why it
+  matters: each query is one round trip (~150 ms Marseille to Singapore today), and the
+  submit budget is 800 ms at p95.
+- Exact versions proven in Phase 0 (pin these in `apps/`): vinext 1.4.7,
+  @vinext/cloudflare 1.5.0, @vitejs/plugin-rsc 0.5.41, @vitejs/plugin-react 6.3.0,
+  vite 8.3.0, @cloudflare/vite-plugin 2.0.0-rc.8, cf 1.0.0-rc.7, react and react-dom
+  19.3.1, react-server-dom-webpack 19.3.1, typescript 6.0.3, tailwindcss and
+  @tailwindcss/postcss 4.3.5, better-auth 1.7.29, resend 6.41.0, drizzle-orm 0.45.4,
+  drizzle-kit 0.31.11, pg 8.23.1, zod 4.6.7, uuidv7 1.2.1, dodopayments 2.63.1,
+  standardwebhooks 1.3.0, @types/node 26.6.11, @types/react 19.3.3, @types/react-dom
+  19.3.0, @types/pg 8.23.1. Node 24.23.0, pnpm 12.25.1. Not yet installed (Phase 1+):
+  shadcn, Base UI, Biome, Vitest, Playwright, react-hook-form, react-email.
+
+## 2026-12-03: Phase 0 slice 8 (budgets)
+
+- The 150 KB JavaScript limit for public forms is dropped (owner). Why: the product aims
+  for rich, customisable forms in the Typeform class, and React plus vinext alone take
+  about 145 KiB. LCP under 2.5 s and submit p95 under 800 ms stay. We still record the
+  gzipped size (first-party scripts the page loads; Turnstile and Cloudflare's beacon
+  listed separately). Change if: the owner finds forms feel slow.
+- Client components never import a module that builds a Zod schema. Shared constants go
+  in files with no imports (`lib/topics.ts`). Why: one shared import put Zod in the
+  browser and cost 22 KiB gzipped (form chunk 23.3 KB -> 1.0 KB).
+- The host lookup stays in Postgres for now. Slice 6's "change if" is not triggered:
+  LCP is 966 ms against 2.5 s. It costs one round trip per view (about 150 ms here,
+  because requests from India run in Marseille and Neon is in Singapore). Revisit
+  together with Worker placement and the database region in Phase 1.
+- Lighthouse is run as `pnpm dlx lighthouse@13.6.0`, not installed. Why: 13.7.0 was one
+  day old; we keep the two-week rule for tools too.
+
 ## 2026-12-03: Phase 0 slice 7 (billing probe)
 
 - Dodo stays the processor; apply to Creem as the second. Why: Dodo pays out to India,

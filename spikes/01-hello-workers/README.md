@@ -33,7 +33,8 @@ Proves Drizzle + `pg` through Hyperdrive (caching disabled) with read-after-writ
   direct (non-pooler) URL first: `set -a; . ./.env.neon; set +a`.
 - `node --env-file=.env db/checks.ts` checks input validation and tenant isolation
   against local Postgres.
-- `SPIKE_TOKEN=... node smoke-db.mjs <base-url>` checks `/api/ping`.
+- `/api/ping` and `smoke-db.mjs` were removed when Phase 0 closed (`app/api/ping/input.ts`
+  stays for `db/checks.ts`).
 
 Hyperdrive config `papertwig-spike-01` (id in `cloudflare.config.ts`). `cf hyperdrive
 create` has no caching option; caching was turned off afterwards with
@@ -124,3 +125,27 @@ KV snapshot, Turnstile check, Analytics Engine write and query.
 - Deployed: proxied `AAAA *.papertwig.link -> 100::` (placeholder; only the Worker answers)
   and the route `*.papertwig.link/*` in `cloudflare.config.ts`. The workers.dev URL stays
   the app host. Try https://demo.papertwig.link/p/launch.
+
+## Slice 8: budgets
+
+The `/p/<slug>` form is now a sample public form (email, name, topic, message, Turnstile).
+Its Server Action validates with Zod, verifies Turnstile, then resolves the project from the
+host and inserts into `spike_submission` (migration `0005_spike_submission`) under the
+project's workspace. It logs `submit.sample` with step timings only, never field values.
+
+- `lib/submission.ts`: schema and `handleSubmit` (validate, then Turnstile, then store).
+  Server only: the client form imports `lib/topics.ts` so Zod stays out of the browser.
+- `db/submissions.ts`: `insertSubmission` writes only if the project belongs to the
+  workspace (INSERT ... SELECT); `listSubmissions`.
+- `node --env-file=.env db/submission-checks.ts`: validation, submit order, isolation.
+- `node scripts/budget-submit.mjs <page-url> [count] [gapMs] [hostHeader]` posts the form as
+  plain HTML with the Turnstile test token and prints client-side p50/p95. Locally:
+  `node scripts/budget-submit.mjs http://localhost:4180/p/launch 20 50 demo.papertwig.link`.
+- `node --env-file=.env scripts/budget-cpu.mjs <fromISO> <toISO>` prints Worker CPU and
+  wall-time quantiles for a window (GraphQL Analytics, same token as `ae-query.mjs`). It
+  cannot split by path, so run page loads and submits in separate windows.
+- LCP and JS: `pnpm dlx lighthouse@13.6.0 <url> --only-categories=performance
+  --output=json --chrome-flags="--headless=new"` (mobile preset, simulated throttling),
+  five runs, median.
+- Server step timings: `cf o11y telemetry query --body @q.json` with a `view: "events"`
+  query and `parameters.needle.value: "submit.sample"`.

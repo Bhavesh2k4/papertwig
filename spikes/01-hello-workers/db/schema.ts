@@ -87,3 +87,21 @@ export const subscription = pgTable("subscription", {
 });
 
 export type Subscription = typeof subscription.$inferSelect;
+
+// Slice 8 (budgets): one row per sample-form submit, so the submit timing includes a real
+// write. Spike-only: answers are stored unsealed (dummy data); Phase 3 decides the real design.
+export const spikeSubmission = pgTable(
+  "spike_submission",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: text("workspace_id").notNull(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => spikeProject.id),
+    answers: jsonb("answers").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("spike_submission_workspace_created_idx").on(t.workspaceId, t.createdAt)],
+);
+
+export type SpikeSubmission = typeof spikeSubmission.$inferSelect;

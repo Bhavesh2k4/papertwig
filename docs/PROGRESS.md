@@ -3,7 +3,7 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 00-spike
-**Current slice:** 7 (Billing probe) done locally and deployed, pending owner review; next slice 8
+**Current slice:** Phase 0 exit gate approved by the owner (2026-12-03); cleanup partly done (see Next)
 
 ## Done
 
@@ -149,10 +149,49 @@ Keep this short. Replace old detail with the current state.
   refetch the subscription on equal timestamps. Dodo's dashboard IDs (`evt_...`) differ
   from the `webhook-id` (`msg_...`) we key on.
 
+- Slice 8 (budgets): `/p/<slug>` is now a sample form (email, name, topic, message,
+  Turnstile). The Server Action does Zod, then Turnstile, then host lookup and insert into
+  `spike_submission` (`0005_spike_submission`, local and Neon, 6 rows in
+  `__drizzle_migrations` after two runs). `db/submission-checks.ts` 25/25. One deliberate
+  break (no workspace check on insert) failed 5 checks. Other suites unchanged and PASS
+  (14, 41, 40, 50, 63, 49). Typecheck and build pass for both spikes. Local HTTP: foreign
+  `Origin` 403 with no row; invalid input shows an error with no row; a `workspaceId` form
+  field is ignored; unknown project 404 (`no_project`); logs hold timings only. No new
+  dependencies. Owner chose "measure, fix, measure": the first deploy shipped Zod to the
+  browser through a shared import, then `lib/topics.ts` fixed it (one file not in the plan).
+
+  Deployed 2026-12-03, measured from India against `demo.papertwig.link/p/launch`:
+
+  | Item | Budget | Result | Verdict |
+  |---|---|---|---|
+  | Worker bundle | none set | upload 608.57 KiB gzipped (2173 KiB raw), +0.8 KiB on slice 7; startup 62 ms (42 ms on the first deploy) | recorded |
+  | Worker CPU (Analytics API, sampled) | none set | page p50 15.2 ms, p99 31.5 ms (49 req); submit p50 18.1 ms, p99 27.8 ms (100 sent) | recorded |
+  | Our JS, gzip -9 of the scripts loaded | none (150 KB dropped by owner) | 144.2 KiB (147.7 kB); 166.0 KiB before the Zod fix. Wire (zstd plus headers): 153.8 KiB | recorded |
+  | Third-party JS (wire) | not counted | Turnstile 27.6 KiB, Cloudflare beacon 10.2 KiB (zone-injected) | recorded (~182 KiB total) |
+  | LCP, Lighthouse 13.6.0 mobile, median of 5 | < 2.5 s | 966 ms (915-1876); 958 ms before the fix | PASS |
+  | Submit, 100 plain-HTML posts one at a time | p95 < 800 ms | p50 631, p95 722, max 845 ms; 100/100 stored | PASS, 78 ms margin |
+
+  Where the submit time goes (Workers Logs, 100 events): server total p50 304 ms, p95 326;
+  host lookup p50 150 ms, insert p50 147 ms, Turnstile (test keys) 4 ms. The rest (~330 ms)
+  is the network: requests from India run in Marseille (`colo=MRS`), and Neon is in
+  Singapore, so every query is a ~150 ms round trip. Page TTFB (curl, 50) p50 631 ms. This
+  also explains the `/api/ping` latency noted in slice 2. Our JS is ~145 KiB of vinext and
+  React runtime (react-dom 66, vinext runtime and router 68, RSC client 8) plus 1 KiB of
+  form, so the framework alone sits at the budget.
+  Not measured: a true cold start (the first submit, 663 ms, came minutes after the deploy);
+  a real phone (Lighthouse simulates one). The demo page is tiny, so LCP is a best case.
+
 ## Next
 
-Owner reviews slice 7, then Phase 0 slice 8 (Budgets): plan first. Key rotation
-(Neon, Resend, AE token) deferred by the owner; do it before Phase 0 closes.
+Phase 1 plan (first slice), for owner approval before any code. Still open from Phase 0:
+owner rotates the Neon password, Resend key and AE token; owner removes the Dodo test
+webhook endpoint and cancels the test subscription in the Dodo dashboard (our API key is
+read-only for subscriptions and cannot manage webhooks); owner decides about the
+`*.papertwig.link` route (see open issues).
+
+Cleanup done 2026-12-03 (owner approved): `/api/ping` route and `smoke-db.mjs` removed and
+redeployed (GET and POST now 404; `SPIKE_TOKEN` kept for `/api/publish`); 100 Neon and 21
+local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Worker.
 
 ## Open issues and blockers
 
@@ -163,10 +202,16 @@ Owner reviews slice 7, then Phase 0 slice 8 (Budgets): plan first. Key rotation
 - Not tested: the Server Action form with JavaScript disabled.
 - The spike scaffold uses `"latest"` for react, react-dom, tailwind and types; the
   lockfile pins them. Pin exact versions when moving to `apps/`.
-- Deployed `/api/ping` calls take about 355 ms median, 445-835 ms p95 (one connect
-  plus one query each); locally 12 ms. The first call after deploy took about 1.1 s.
-  Not explained yet: Worker location versus Neon in Singapore, per-request connect.
-  Measure again in slice 8 against the 800 ms submit budget.
+- Requests from India run in Marseille and each Neon query is a ~150 ms round trip
+  (slice 8). Submit p95 722 ms leaves only 78 ms. Phase 1: try Smart Placement or a
+  database region nearer the Workers that serve our users, and measure again.
+- The spike form on `demo.papertwig.link` still uses Turnstile's always-pass test keys, so
+  anyone can write rows into `spike_submission` on Neon. Remove the route or switch to
+  real Turnstile keys if it stays up.
+- Workers plan not confirmed. If it is Free, CPU p50 15-18 ms is over the 10 ms limit
+  (no errors seen so far).
+- Cloudflare's Web Analytics beacon is injected on `papertwig.link` pages (10 KiB, and it
+  reports visits to Cloudflare). Decide whether to turn it off for customer pages.
 - Local Docker runs Postgres 17; Neon runs 18.7. Match them in Phase 1 slice 2.
 - `drizzle-kit` pulls in esbuild; its install scripts are denied in
   `pnpm-workspace.yaml` (`esbuild: false`). drizzle-kit works without them.
@@ -180,8 +225,6 @@ Owner reviews slice 7, then Phase 0 slice 8 (Budgets): plan first. Key rotation
   vinext's 404 page; locally Better Auth returns 403. Both reject; the layer is unconfirmed.
 - An older `vite preview` of this spike (started 19:25 on 2026-12-02) still holds local
   port 4173, so the local auth URL uses 4180. Stop it by hand if not needed.
-- `/api/ping` stays deployed behind `SPIKE_TOKEN`. Remove it or the Hyperdrive config
-  when Phase 0 closes.
 
 - Domains bought 2026-12-03: `papertwig.com` (app), `papertwig.link` (pages). Owner's
   name check found only "papertwigs" (Etsy floral shop); no formal trademark search.
@@ -199,8 +242,6 @@ Owner reviews slice 7, then Phase 0 slice 8 (Budgets): plan first. Key rotation
 - Slice 4 not tested: the dead-letter queue on Cloudflare, a queue send failing inside
   the sign-in request (the sweeper should pick the row up within about 3 minutes), and
   the Resend idempotency key actually suppressing a duplicate (checked by design only).
-- The web Worker still holds an unused `RESEND_API_KEY` secret; remove it with the key
-  rotation.
 - The Neon connection string, password included, was printed in this session's tool
   output on 2026-12-02 (`.env.neon` value is quoted): one more reason to rotate it.
 

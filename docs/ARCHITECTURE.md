@@ -8,23 +8,23 @@
 | Runtime (local) | Node.js (`cf` needs 22.23+ or 24.22+) | 24.23.0 |
 | Framework | Next.js App Router API, implemented by vinext (no `next` package) | |
 | UI runtime | React | 19.3.1 |
-| Build and Workers runtime | vinext and `@vinext/cloudflare` on Vite | 1.4.7, 1.5.0, 8.3.0 |
+| Build and Workers runtime | vinext and `@vinext/cloudflare` on Vite, `@vitejs/plugin-rsc`, `@cloudflare/vite-plugin` | 1.4.7, 1.5.0, 8.3.0, 0.5.41, 2.0.0-rc.8 |
 | Hosting | Cloudflare Workers | Paid plan for production |
 | Styling | Tailwind CSS | 4.3.5 |
 | Components | shadcn/ui on Base UI | CLI 4.23.1, Base UI 1.9.0 |
 | Auth | Better Auth + organization plugin | 1.7.29 |
-| Database | PostgreSQL via Cloudflare Hyperdrive | |
+| Database | Neon PostgreSQL via Cloudflare Hyperdrive (region chosen in Phase 1) | 18 |
 | ORM | Drizzle ORM with `pg` (node-postgres) | 0.45.4, 8.23.1 |
 | Validation | Zod | 4.6.7 |
 | Forms in React | react-hook-form | 7.92.0 |
-| Payments | `dodopayments` SDK behind our own interface | 2.63.1 |
+| Payments | `dodopayments` SDK behind our own interface; `standardwebhooks` | 2.63.1, 1.3.0 |
 | Email | Resend + react-email | 6.41.0, 6.11.18 |
 | Tests | Vitest, Playwright | 5.1.2, 1.65.1 |
 | Lint and format | Biome | 2.6.9 |
 | Packages | pnpm workspaces | 12.25.1 |
 | Cloudflare CLI | `cf` with `cloudflare.config.ts` (release candidate) | 1.0.0-rc.7 |
 
-Record the exact installed versions in `DECISIONS.md` after Phase 0.
+Exact versions proven in Phase 0 are in `DECISIONS.md` (2026-12-03, Phase 0 exit).
 
 `create-vinext-app` installs `typescript@latest` (7.x). Pin 6.0.3 right after
 scaffolding. `cloudflare.config.ts` has no environment blocks: preview and
@@ -141,8 +141,10 @@ exponential backoff, dead-letter after the last attempt.
 **Billing.** `BillingProvider` offers createCheckout, createPortal and
 verifyWebhook. Dodo signs with Standard Webhooks headers. Verify the raw body;
 in one transaction store `webhook-id` and apply the change, so a failure is
-retried. Events can arrive out of order: compare timestamps or refetch the
-subscription. Entitlements are read from our database, never live from Dodo.
+retried. Events can arrive out of order: compare timestamps, and refetch the
+subscription when they are equal (Dodo gives every event from one action the same
+timestamp). Key on the `webhook-id` header (`msg_...`), not Dodo's dashboard `evt_...` id.
+Entitlements are read from our database, never live from Dodo.
 
 ## Cloudflare notes
 
@@ -155,6 +157,14 @@ subscription. Entitlements are read from our database, never live from Dodo.
 - Custom domains use Cloudflare for SaaS. Apex domains need an Enterprise add-on.
 - Embed loader: stable `/w.js` that loads versioned files, so rollback is a
   pointer change.
+- Every database query is one round trip from the Worker's location to the database.
+  In Phase 0, requests from India ran in Marseille and each Neon (Singapore) query took
+  ~150 ms. Keep public routes to one or two round trips (one transaction).
+- A KV miss is cached at the edge for about 60 s, so a page read just before publish can
+  404 for a minute.
+- Analytics Engine must be switched on once per account in the dashboard before its SQL
+  API answers. Secret changes take up to about 2 minutes to reach the edge.
+- Pages hosts are one label deep: the free certificate covers `*.papertwig.link` only.
 
 ## Security checklist
 
@@ -173,10 +183,13 @@ subscription. Entitlements are read from our database, never live from Dodo.
 ## Performance budgets (measure from Phase 0)
 
 - Loader script under 5 KB gzipped.
-- Public form: under 150 KB of JavaScript gzipped, LCP under 2.5 s on a mid-range phone.
+- Public form: LCP under 2.5 s on a mid-range phone. No hard JavaScript limit (owner,
+  2026-12-03): record the gzipped size on each release; the owner judges whether a form
+  feels slow. Load heavy question types (file upload, date picker, signature) only on
+  forms that use them. Client components never import modules that build Zod schemas.
 - Submit response under 800 ms at the 95th percentile.
 
-If Next.js cannot meet the public page budget, record it and decide whether
+If Next.js cannot meet the LCP or submit budget, record it and decide whether
 public pages need a lighter renderer.
 
 ## Scale later, not now

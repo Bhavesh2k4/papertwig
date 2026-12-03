@@ -7,7 +7,7 @@ import { classifyHost } from "@/lib/host.ts";
 import { readProjectSnapshot } from "@/lib/snapshot.ts";
 import { hostConfig } from "@/lib/spike.ts";
 import { recordView, viewDataPoint } from "@/lib/views.ts";
-import { TurnstileForm } from "./turnstile-form";
+import { SampleForm } from "./sample-form";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +33,7 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
       <p data-testid="snapshot-version">
         version {snap.version}, published {snap.publishedAt}
       </p>
-      <TurnstileForm siteKey={env.TURNSTILE_SITE_KEY} />
+      <SampleForm siteKey={env.TURNSTILE_SITE_KEY} />
     </main>
   );
 }
