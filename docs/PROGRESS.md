@@ -5,7 +5,7 @@ Keep this short. Replace old detail with the current state.
 **Current phase:** 01-foundation
 **Current slice:** 6 (observability) done on preview (PR #3, fix PR #4). Phase 1 complete
 on preview; production still runs slice 5 until the owner starts a production deploy.
-Next: owner decides on IPs in Cloudflare's invocation logs (Open issues), then Phase 2.
+Next: Phase 2, after the owner approves its plan.
 
 ## Done (Phase 1)
 
@@ -383,10 +383,9 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
 
 ## Open issues and blockers
 
-- Workers Logs invocation entries keep visitor IPs and non-sensitive-looking query values
-  for seven days (slice 6). Owner to decide: accept, or turn invocation logs off
-  (`observability.logs.invocationLogs: false`, losing per-request CPU and status). Phase
-  2 must not put secrets in query strings other than names Cloudflare redacts.
+- Before launch: decide again about invocation logs (visitor IPs, seven days) with the
+  privacy policy. Kept on for now (DECISIONS, slice 6). Phase 2 must not put secrets in
+  query strings.
 - Cold-start CPU (21-141 ms) is above the Free plan's 10 ms per request. Watch for error
   1102 on preview; a reason to move to Workers Paid before launch (DECISIONS).
 

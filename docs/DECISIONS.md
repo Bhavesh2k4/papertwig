@@ -24,6 +24,12 @@ Newest first. Format: date, decision, why, what would make us change it.
 - Health route is `GET /api/health` on app and pages: `{"status":"ok"}`, `no-store`, no
   version, environment or database state. `/api/*` on the pages host is reserved for our
   routes. Change if: a database binding arrives (Phase 2); add a readiness check then.
+- Cloudflare's invocation logs stay on (owner). They keep visitor IPs and query values
+  other than names Cloudflare redacts (`token`, `email`) for seven days. Why: request
+  context and per-route CPU while the product is new; before launch only the owner and
+  agents visit. Never put secrets in query strings. Change if: before launch, decide again
+  with the privacy policy (disclose short-term IP logging, or set
+  `observability.logs.invocationLogs: false`).
 - No Sentry yet (`docs/REUSE.md` lists it as optional). Change if: Workers Logs is not
   enough to find production errors.
 
