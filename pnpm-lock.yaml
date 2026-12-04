@@ -231,6 +231,9 @@ importers:
       '@papertwig/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@papertwig/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5
@@ -270,6 +273,9 @@ importers:
       '@papertwig/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@papertwig/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -310,6 +316,9 @@ importers:
       '@papertwig/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@papertwig/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5

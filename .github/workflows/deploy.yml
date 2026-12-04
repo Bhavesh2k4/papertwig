@@ -1,0 +1,88 @@
+# Preview: deploys automatically after CI passes on a push to main.
+# Production: started by hand (Actions -> Deploy -> Run workflow, branch main) and waits
+# for the owner's approval in the `production` GitHub environment.
+# Order: migrate first, then jobs, pages, app. Migrations must stay backwards compatible
+# with the code already running (expand, then contract), because a rollback restores
+# code, not the schema.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy ${{ github.event_name == 'workflow_dispatch' && 'production' || 'preview' }}
+    # Preview only after a green CI run on a push to main; production only from main.
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'preview' }}
+    concurrency:
+      group: deploy-${{ github.event_name == 'workflow_dispatch' && 'production' || 'preview' }}
+      cancel-in-progress: false
+    env:
+      MODE: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'preview' }}
+      SUFFIX: ${{ github.event_name == 'workflow_dispatch' && '' || '-preview' }}
+      WORKERS_DEV: bhavesh-oct2k4.workers.dev
+      CF_SEND_TELEMETRY: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Preview deploys exactly the commit CI tested.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build (mode ${{ env.MODE }})
+        run: |
+          for app in jobs pages app; do
+            pnpm --filter "@papertwig/$app" exec cf build --mode "$MODE"
+          done
+
+      - name: Migrate the ${{ env.MODE }} database
+        run: pnpm db:migrate:remote
+        env:
+          MIGRATE_TARGET: ${{ env.MODE }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Deploy jobs, pages, app
+        run: |
+          commit=$(git rev-parse --short HEAD)
+          for app in jobs pages app; do
+            pnpm --filter "@papertwig/$app" exec cf deploy --prebuilt --mode "$MODE" \
+              --message "$commit run $GITHUB_RUN_ID"
+          done
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Smoke check (home 200, unknown path 404)
+        run: |
+          check() {
+            for i in 1 2 3 4 5 6; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "$1") || code=000
+              [ "$code" = "$2" ] && { echo "$1 -> $code"; return 0; }
+              sleep 10
+            done
+            echo "$1 -> $code, expected $2"; return 1
+          }
+          for app in app pages; do
+            base="https://papertwig-$app$SUFFIX.$WORKERS_DEV"
+            check "$base/" 200
+            check "$base/no-such-page-$GITHUB_RUN_ID" 404
+          done

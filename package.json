@@ -17,6 +17,7 @@
     "db:up": "docker compose up -d --wait",
     "db:generate": "pnpm --filter @papertwig/db generate",
     "db:migrate": "pnpm --filter @papertwig/db migrate",
+    "db:migrate:remote": "pnpm --filter @papertwig/db migrate:remote",
     "db:seed": "pnpm --filter @papertwig/db seed"
   },
   "devDependencies": {

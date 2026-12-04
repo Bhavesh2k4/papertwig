@@ -3,9 +3,59 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 01-foundation
-**Current slice:** 4 (app shell) done and committed; slice 5 (CI and environments) next
+**Current slice:** 5 (CI and environments) in progress: step 0 (region test) and step 1 (CI)
+and step 2 (environments, deploy workflow) done on branch `phase1-slice5` (PR #1, not
+merged); next: owner merges, first preview deploy, first production deploy, rollback once
 
 ## Done (Phase 1)
+
+- Slice 5 step 2, 2026-12-04: `workerName` (`packages/platform`) gives each
+  `cloudflare.config.ts` a `-preview` name in preview mode and throws on unknown modes;
+  app and pages set `workersDev: true`. `db:migrate:remote` (`packages/db/src/remote.ts`,
+  `scripts/migrate-remote.ts`): CI only, `MIGRATE_TARGET` preview or production, pinned
+  Neon endpoint per target, direct host, `sslmode=verify-full`; messages never hold the
+  URL. `runMigrations` split so the local guard and the remote guard are separate.
+  `.github/workflows/deploy.yml`: preview after green CI on a push to `main`, production by
+  hand with approval; build, migrate, deploy jobs/pages/app, smoke 200/404. Docs: COMMANDS
+  (CI, environments, rollback), ARCHITECTURE (environments, placement). No new
+  dependencies. Evidence: `pnpm check`, `typecheck`, `test` (172: +3 `workerName`, +7
+  remote guard), `build`, `test:db` (5) pass. `cf build --mode preview` gives
+  `papertwig-{app,pages,jobs}-preview`, `production` the plain names, `--mode prod` fails;
+  `cf deploy --prebuilt --dry-run` passes for all three in preview; a preview build deployed
+  with `--mode production` is refused. Remote migrate refused outside CI and against
+  localhost. Deliberate break: host pin removed, 2 tests failed (swapped secrets,
+  look-alike host). Not tested yet: the deploy workflow itself (`workflow_run` only fires
+  from `main`), real migrations on Neon, the API token's permissions, rollback.
+
+- Slice 5 databases, 2026-12-04 (owner): Neon projects in Frankfurt, Postgres 18.
+  Preview = endpoint `ep-jolly-darkness-bgkt7d7l`, production = `ep-restless-sunset-bhfp72yh`.
+  Direct hosts with `sslmode=verify-full`, stored only as `DATABASE_URL` in the GitHub
+  environments `preview` and `production` (production needs the owner's approval, both
+  limited to `main`), with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+- Slice 5 step 1, 2026-12-04: `.github/workflows/ci.yml`. Three jobs on Ubuntu 24.04 for
+  every pull request and push to `main`: lint, types, unit tests, build; database tests
+  (`postgres:18` service on 5434, passwordless `trust`, migrate, seed, `test:db`); e2e
+  (Playwright Chromium `--with-deps`). No secrets, `contents: read`. Actions pinned by SHA
+  (owner approved, all MIT): checkout v7.0.1, setup-node v7.1.0 (v7.2.0 was two days old),
+  pnpm/action-setup v6.1.1. Evidence on PR #1: all three jobs green on Linux on `1973e9b`
+  and `91f859e`; a deliberately failing unit test (`bbaec3b`) failed only the unit job with
+  `expected 2 to be 3`, then reverted. Owner created a `main` ruleset (PR required, the
+  three checks required, no force push or deletion, no bypass) and saw the PR show merging
+  blocked. GitGuardian (owner's GitHub app, not required) flagged the CI Postgres password
+  in `1973e9b` as a generic password: false positive, password removed in `91f859e`;
+  GitGuardian passed on `289b923`. Not tested: CI on a fork PR.
+
+- Slice 5 step 0, 2026-12-04: database region test (`spikes/03-region`, results in its
+  README). Three Neon test projects (Singapore, Frankfurt, US East), one Worker and one
+  Hyperdrive config (caching off, direct host) each, measured from the owner's machine in
+  India with placement off and with targeted placement (`placement.region`). Placement cut
+  each query from 24-144 ms to about 5 ms in every region; the region then only changes
+  the hop from the visitor's entry point (MRS for the owner) to the Worker. Owner chose
+  Frankfurt (DECISIONS). Deleted after the test, confirmed: the three Workers (URLs 404),
+  the three Hyperdrive configs (`cf hyperdrive list` empty), the local `.env`; the owner
+  deleted the spike Neon database before the test. Not tested: visitors entering at other
+  locations (Mumbai, Delhi, US, Europe), Smart Placement (`mode: "smart"`).
 
 - Slice 4, 2026-12-04: app shell. `packages/ui`: `sidebar` and `sheet` (shadcn base-nova,
   copied by hand, sidebar trimmed, existing tokens), `hooks/use-mobile`,
@@ -275,7 +325,8 @@ Hyperdrive `papertwig-spike-01`; re-listed, the account has none of these left. 
 deleted the AE read token, the Dodo test webhook and the Dodo test subscription. Kept: the
 Neon database (slice 2 region test), the AE dataset (no delete command; test data only),
 and `spikes/` for reference.
-Still open from Phase 0: owner rotates the Neon password and the Resend key.
+Still open from Phase 0: owner rotates the Resend key. (The Neon spike database whose
+password leaked was deleted by the owner on 2026-12-04.)
 
 Cleanup done 2026-12-03 (owner approved): `/api/ping` route and `smoke-db.mjs` removed and
 redeployed (GET and POST now 404; `SPIKE_TOKEN` kept for `/api/publish`); 100 Neon and 21
@@ -288,9 +339,8 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
 - The first Server Action call right after the first deploy took tens of seconds;
   every later call, including after reload, took about 200 ms. Not explained.
 - Not tested: the Server Action form with JavaScript disabled.
-- Requests from India run in Marseille and each Neon query is a ~150 ms round trip
-  (slice 8). Submit p95 722 ms leaves only 78 ms. Phase 1: try Smart Placement or a
-  database region nearer the Workers that serve our users, and measure again.
+- Requests from India run in Marseille (MRS). Resolved for the database by Frankfurt plus
+  targeted placement (slice 5 step 0, ~5 ms per query). Submit p95 not re-measured yet.
 - `*.papertwig.link/*` route removed 2026-12-03 (owner deleted it in the dashboard; `cf`
   has no zone-route command and deploy does not delete routes). Checked: subdomains now get
   Cloudflare 522/523, the app host still serves. The domain and its DNS record stay.
@@ -301,8 +351,10 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
 - `drizzle-kit` 0.31.11 depends on deprecated `@esbuild-kit/core-utils` and
   `esm-loader` (pnpm warns; dev only). Its esbuild install script is denied
   (`esbuild: false`) and `generate` works. Recheck on drizzle-kit upgrades.
-- Neon password was pasted in chat on 2026-12-02: owner to reset it, then update
-  `.env.neon` and the Hyperdrive config (`cf hyperdrive edit`).
+- Neon spike password leak (2026-12-02): closed; the owner deleted that database on
+  2026-12-04, and `spikes/01-hello-workers/.env.neon` was deleted the same day.
+- The three region-test Neon URLs were pasted in chat on 2026-12-04 (owner's choice,
+  throwaway). Owner to delete those three Neon projects.
 - Resend API key was also pasted in chat on 2026-12-02: rotate it with the Neon password,
   then update `.env`, `.dev.vars` and the Worker secret.
 - Slice 3 not tested: cookie flags on the deployed host (checked locally only);

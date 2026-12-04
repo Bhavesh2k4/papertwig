@@ -146,7 +146,17 @@ subscription when they are equal (Dodo gives every event from one action the sam
 timestamp). Key on the `webhook-id` header (`msg_...`), not Dodo's dashboard `evt_...` id.
 Entitlements are read from our database, never live from Dodo.
 
+## Environments
+
+Local (Docker Postgres), preview and production. Preview and production are separate
+Workers (`-preview` suffix, chosen by build mode in `cloudflare.config.ts`), separate Neon
+projects in Frankfurt and separate GitHub environments. Preview deploys after CI passes on
+`main`; production deploys by hand with the owner's approval. Details: `COMMANDS.md`.
+
 ## Cloudflare notes
+
+- Workers that query Postgres run next to it with targeted placement
+  (`placement: { region: "aws:eu-central-1" }`): about 5 ms per query instead of 24-144 ms.
 
 - Hyperdrive **caches read queries by default** (60 seconds). Turn caching off
   (`cf hyperdrive edit <id> --caching-disabled true`; create has no option for it)

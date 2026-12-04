@@ -2,6 +2,47 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-04: CI and environments (Phase 1 slice 5)
+
+- CI is GitHub Actions on the public repo (free); the repo goes private at launch (owner;
+  another repo already uses about 1,800 of the 2,000 private minutes). Actions pinned by
+  commit SHA. CI holds no secrets, so fork pull requests are safe to run.
+- `pnpm/action-setup` plus `actions/setup-node`, not the newer `pnpm/setup`: the plan named
+  them and they read `packageManager` and `.nvmrc`.
+- The CI Postgres service uses `trust` with no password: GitGuardian flagged
+  `POSTGRES_PASSWORD: postgres` as a generic password (false positive; owner resolved it).
+- Preview and production are separate Workers named by build mode (`workerName` in
+  `packages/platform`); unknown modes throw. Why: `cloudflare.config.ts` has no
+  environment blocks, and `cf deploy --prebuilt` refuses a build made for another mode.
+- Preview deploys after CI passes on a push to `main` (`workflow_run`); production is
+  started by hand and waits for the owner's approval in its GitHub environment. Neither
+  runs for pull requests.
+- Remote migrations (`db:migrate:remote`) are a separate script from local `db:migrate`;
+  each target is pinned to its Neon endpoint ID, so a `DATABASE_URL` in the wrong GitHub
+  environment is refused. Change if: databases move; update `REMOTE_TARGETS`.
+- Migrations run before the new code is deployed and must stay compatible with the old
+  code. Change if: we need a migration that cannot be made backwards compatible.
+
+## 2026-12-04: Database region and Worker placement (Phase 1 slice 5, step 0)
+
+- **Neon region: Frankfurt (`aws-eu-central-1`)** (owner), for both preview and production.
+  Measured in `spikes/03-region` (README has the table). Closes the "region not chosen"
+  item from Phase 0 exit, which was planned for slice 2 but not done there.
+- **Workers that query Postgres use targeted placement** next to the database
+  (`placement: { region: "aws:eu-central-1" }` in `cloudflare.config.ts`), added when a
+  Worker first gets its Hyperdrive binding. Why: per query 24 ms (Frankfurt, Worker in
+  Marseille) or 144 ms (Singapore) became about 5 ms; Smart Placement would need traffic
+  to learn first.
+- Why Frankfurt: with placement on, every region ran queries in about 5 ms, so the region
+  only sets the hop from a visitor's Cloudflare entry point to the Worker. From the owner's
+  connection (entering at MRS) Frankfurt was fastest (round trip p50 190-209 ms against
+  270-284 US East and 324-330 Singapore), and it sits between US, European and Indian
+  founders. Measured from one connection only; not a measurement of customers.
+- Change if: sign-ups show most customers in one other region (likely US East), at launch
+  at the latest; moving is a dump and restore plus a Hyperdrive edit. Recheck for
+  `apps/pages` in Phase 3: placement moves the whole Worker, and public pages are served
+  worldwide from KV.
+
 ## 2026-12-04: App shell
 
 - **Dashboard lives under `/dashboard`** (`/dashboard/forms`, `/feedback`, `/testimonials`,
