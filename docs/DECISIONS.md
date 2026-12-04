@@ -4,7 +4,8 @@ Newest first. Format: date, decision, why, what would make us change it.
 
 ## 2026-12-04: observability (Phase 1 slice 6)
 
-- Request ID is Cloudflare's `cf-ray` (format-checked), else a random UUID locally.
+- Request ID is Cloudflare's `cf-ray` (format-checked: 16 hex digits, the `-MRS` style
+  suffix optional because a Worker receives it without one), else a random UUID locally.
   `proxy.ts` in app and pages sets it as `x-request-id` on the request and the response;
   a client's own `x-request-id` is replaced and never logged. Why: `cf-ray` is already on
   each Workers Logs invocation entry, so our lines and Cloudflare's join on one value.
