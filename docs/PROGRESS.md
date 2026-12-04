@@ -3,17 +3,21 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 01-foundation
-**Current slice:** 6 (observability) merged (PR #3) and on preview. One fix pending
-(`cf-ray` format, below). Phase 1 is complete once it is on preview and checked.
+**Current slice:** 6 (observability) done on preview (PR #3, fix PR #4). Phase 1 complete
+on preview; production still runs slice 5 until the owner starts a production deploy.
 Next: owner decides on IPs in Cloudflare's invocation logs (Open issues), then Phase 2.
 
 ## Done (Phase 1)
+
+- Slice 6 fix on preview, 2026-12-04 (`f972b90`): `x-request-id` equals `cf-ray` without
+  its suffix on app and pages (health, home, 404). A client-sent `cf-ray` is replaced by
+  Cloudflare before the Worker sees it, and a client `x-request-id` is ignored.
 
 - Slice 6 on preview, 2026-12-04 (`78c6eab`): `/api/health` 200 with `no-store` on app and
   pages, HEAD 200; a forged `x-request-id` or `cf-ray` is replaced; 404s carry an ID. Bug:
   every ID was a UUID, because a Worker receives `cf-ray` as 16 hex digits without the
   `-MRS` suffix the response shows (seen in the invocation log). Fix: suffix optional,
-  test added; not yet deployed. CPU time from Workers Logs (25 requests, all `ok`): warm
+  test added; deployed in `f972b90` (entry above). CPU time from Workers Logs (25 requests, all `ok`): warm
   3-13 ms, the first request on a fresh isolate 21-141 ms (above the Free plan's 10 ms;
   no errors seen). Cloudflare's invocation log stores the full URL and request headers:
   it redacts `Cookie`, `Authorization` and the query values `token` and `email`, but keeps
@@ -358,8 +362,7 @@ Next: owner decides on IPs in Cloudflare's invocation logs (Open issues), then P
 
 ## Next
 
-After the `cf-ray` fix reaches preview: `curl -sI <app-preview>/api/health` should show
-`x-request-id` equal to the `cf-ray` without its `-MRS` suffix. Then Phase 2. Phase 2 replaces the production 404 in
+Phase 2. Phase 2 replaces the production 404 in
 `apps/app/app/dashboard/layout.tsx` with the session check and adds a database readiness
 check next to `/api/health`. Open with the owner: the logo (twig mark is a placeholder),
 "Start free" routing (DECISIONS, design direction), form branching (later). Phase 7 builds
