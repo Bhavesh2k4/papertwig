@@ -3,11 +3,32 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 01-foundation
-**Current slice:** 5 (CI and environments) done; PR #1 merged. Exit gate items met (CI
-green, preview deployed, rollback tried); slice 6 still to do.
-Next: slice 6 (observability), after the owner approves its plan
+**Current slice:** 6 (observability) built and tested locally, not yet merged or deployed.
+Next: owner reviews and opens the PR; after the preview deploy, run the checks under Next.
+Then Phase 1 is complete.
 
 ## Done (Phase 1)
+
+- Slice 6, 2026-12-04: observability. `packages/platform`: `requestId`/`cfRay`
+  (`cf-ray` if well formed, else UUID), `log` (one JSON line; primitives only, strings cut
+  at 200, sensitive keys redacted), `logRequestError`. App and pages: `proxy.ts` sets
+  `x-request-id` on request and response (client value replaced); `instrumentation.ts`
+  `onRequestError` logs `request.error` (cf-ray, method, route pattern, error name,
+  digest; no message, stack or path); `GET /api/health` `{"status":"ok"}`, `no-store`;
+  Workers Logs on; `VINEXT_QUIET=1` in built Workers so vinext stops printing raw errors.
+  Deploy smoke also checks `/api/health`. No new dependencies or secrets. Evidence:
+  `pnpm check`, `typecheck`, `test` (187: +16 platform), `build`, `e2e` (29: +6) pass.
+  On a local build (workerd) with two temporary throwing routes, since deleted: error lines
+  carried route, `TypeError`/`RangeError` and the digest shown on the page; the error text,
+  an email, and a `?token=` value appeared nowhere in the log; a sent `cf-ray` became both
+  the response `x-request-id` and the logged `requestId`. Found on the way: vinext gives
+  `onRequestError` the raw headers, so the first version logged a client's forged
+  `x-request-id` (seen in the log); fixed by reading only `cf-ray`, then re-checked.
+  Deliberate break: dropping `email` from the redaction list failed its test. Not tested:
+  anything on Cloudflare (Workers Logs entries, `cf-ray` overwriting a client's value,
+  `VINEXT_QUIET` on a deployed Worker), `onRequestError` for server actions, and the
+  local dev line for `/dev/error` (the owner's dev server held :5173, so its console was
+  not visible).
 
 - Slice 5 deploys, 2026-12-04: PR #1 merged (`6c960ef`). CI on `main` green, then preview
   deployed by itself (run 47347397041, 70 s): migrate, three Workers, smoke 200/404 all
@@ -325,12 +346,14 @@ Next: slice 6 (observability), after the owner approves its plan
 
 ## Next
 
-Plan slice 5 (CI and environments). CI must install Chromium and can let Playwright start
-the app dev server on :5173 (no `pnpm dev` to reuse there). Phase 2 replaces the
-production 404 in `apps/app/app/dashboard/layout.tsx` with the session check. Open with
-the owner: the logo (twig mark is a placeholder), "Start free" routing (DECISIONS, design
-direction), form branching (later). Phase 7 builds the landing page from the reference, with the
-flock selector above its panel.
+After slice 6 reaches preview: `curl -i <app-preview>/api/health` (200, `x-request-id` is
+a cf-ray); send `x-request-id: forged` and `cf-ray: 0000000000000000-XXX` and check both
+are replaced; confirm the request's entry in Workers Logs (`cf observability tail
+--worker papertwig-app-preview`). Then Phase 2. Phase 2 replaces the production 404 in
+`apps/app/app/dashboard/layout.tsx` with the session check and adds a database readiness
+check next to `/api/health`. Open with the owner: the logo (twig mark is a placeholder),
+"Start free" routing (DECISIONS, design direction), form branching (later). Phase 7 builds
+the landing page from the reference, with the flock selector above its panel.
 
 Spike resources deleted 2026-12-03 (owner ran the commands): Workers `papertwig-spike-01`
 and `-jobs`, queues `papertwig-spike-outbox` and `-dlq`, KV `papertwig-spike-snapshots`,

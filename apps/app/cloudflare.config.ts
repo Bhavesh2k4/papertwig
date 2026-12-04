@@ -9,6 +9,7 @@ export default defineConfig({
     compatibilityFlags: ["nodejs_compat"],
     // Until custom domains (Phase 2 and 3), the workers.dev URL is how each environment is reached.
     workersDev: true,
+    observability: { enabled: true },
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
@@ -16,6 +17,10 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
+      // vinext prints every request error's message and stack unless this is set. Built
+      // Workers keep it on so only logRequestError's redacted line reaches Workers Logs;
+      // `vite dev` leaves it off to keep full stack traces locally.
+      ...(mode === "development" ? {} : { VINEXT_QUIET: bindings.text("1") }),
     },
   })),
 });
