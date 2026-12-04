@@ -22,6 +22,12 @@ Newest first. Format: date, decision, why, what would make us change it.
   environment is refused. Change if: databases move; update `REMOTE_TARGETS`.
 - Migrations run before the new code is deployed and must stay compatible with the old
   code. Change if: we need a migration that cannot be made backwards compatible.
+- Production waits for the owner in the GitHub environment (required reviewer, self-review
+  allowed). Environment reviewers are free only on public repos: when the repo goes private
+  on GitHub Free, the approval step disappears. Change if: the repo goes private; then
+  upgrade to GitHub Pro or replace the gate (for example a manual `confirm` input).
+- Rollback is `cf workers deployments create` per Worker (tried on preview); no rollback
+  script yet. Change if: rollbacks become frequent or need all three Workers at once.
 
 ## 2026-12-04: Database region and Worker placement (Phase 1 slice 5, step 0)
 

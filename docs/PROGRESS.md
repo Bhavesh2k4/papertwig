@@ -3,11 +3,25 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 01-foundation
-**Current slice:** 5 (CI and environments) in progress: step 0 (region test) and step 1 (CI)
-and step 2 (environments, deploy workflow) done on branch `phase1-slice5` (PR #1, not
-merged); next: owner merges, first preview deploy, first production deploy, rollback once
+**Current slice:** 5 (CI and environments) done; PR #1 merged. Exit gate items met (CI
+green, preview deployed, rollback tried); slice 6 still to do.
+Next: slice 6 (observability), after the owner approves its plan
 
 ## Done (Phase 1)
+
+- Slice 5 deploys, 2026-12-04: PR #1 merged (`6c960ef`). CI on `main` green, then preview
+  deployed by itself (run 47347397041, 70 s): migrate, three Workers, smoke 200/404 all
+  passed; app-preview and pages-preview `/` 200, unknown path 404, `/dashboard` 404.
+  Production started by the owner (run 47348194979, 70 s), same checks on `papertwig-app`
+  and `papertwig-pages`. Owner saw the auth tables in both Neon databases. Found: the
+  `production` environment had no required reviewer, so that run did not wait; the owner
+  added it and the API now shows `required_reviewers: Bhavesh2k4`. The approval gate itself
+  has not yet held a run. Rollback tried once on preview: after a re-run (second version
+  `468d759a`), `cf workers deployments create --strategy percentage` pointed
+  `papertwig-app-preview` at `7de98da8` (3 s, `/` 200 at once), then forward to `468d759a`
+  (`/` 200, `/nope` 404). The first attempt failed: `--strategy` is required. Both versions
+  are the same commit, so the rollback proves the pointer moves, not a visible change. Not
+  tested: rollback in production, rolling back pages or jobs, a deploy that fails halfway.
 
 - Slice 5 step 2, 2026-12-04: `workerName` (`packages/platform`) gives each
   `cloudflare.config.ts` a `-preview` name in preview mode and throws on unknown modes;
@@ -24,8 +38,7 @@ merged); next: owner merges, first preview deploy, first production deploy, roll
   `cf deploy --prebuilt --dry-run` passes for all three in preview; a preview build deployed
   with `--mode production` is refused. Remote migrate refused outside CI and against
   localhost. Deliberate break: host pin removed, 2 tests failed (swapped secrets,
-  look-alike host). Not tested yet: the deploy workflow itself (`workflow_run` only fires
-  from `main`), real migrations on Neon, the API token's permissions, rollback.
+  look-alike host). Deploys, migrations and rollback: see the entry above.
 
 - Slice 5 databases, 2026-12-04 (owner): Neon projects in Frankfurt, Postgres 18.
   Preview = endpoint `ep-jolly-darkness-bgkt7d7l`, production = `ep-restless-sunset-bhfp72yh`.
