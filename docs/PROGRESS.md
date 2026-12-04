@@ -3,9 +3,21 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 01-foundation
-**Current slice:** 4 (app shell) done and committed; slice 5 (CI and environments) next
+**Current slice:** 5 (CI and environments) in progress: step 0 (region test) done; next the
+preview and production databases (owner), then CI and deploy workflows
 
 ## Done (Phase 1)
+
+- Slice 5 step 0, 2026-12-04: database region test (`spikes/03-region`, results in its
+  README). Three Neon test projects (Singapore, Frankfurt, US East), one Worker and one
+  Hyperdrive config (caching off, direct host) each, measured from the owner's machine in
+  India with placement off and with targeted placement (`placement.region`). Placement cut
+  each query from 24-144 ms to about 5 ms in every region; the region then only changes
+  the hop from the visitor's entry point (MRS for the owner) to the Worker. Owner chose
+  Frankfurt (DECISIONS). Deleted after the test, confirmed: the three Workers (URLs 404),
+  the three Hyperdrive configs (`cf hyperdrive list` empty), the local `.env`; the owner
+  deleted the spike Neon database before the test. Not tested: visitors entering at other
+  locations (Mumbai, Delhi, US, Europe), Smart Placement (`mode: "smart"`).
 
 - Slice 4, 2026-12-04: app shell. `packages/ui`: `sidebar` and `sheet` (shadcn base-nova,
   copied by hand, sidebar trimmed, existing tokens), `hooks/use-mobile`,
@@ -275,7 +287,8 @@ Hyperdrive `papertwig-spike-01`; re-listed, the account has none of these left. 
 deleted the AE read token, the Dodo test webhook and the Dodo test subscription. Kept: the
 Neon database (slice 2 region test), the AE dataset (no delete command; test data only),
 and `spikes/` for reference.
-Still open from Phase 0: owner rotates the Neon password and the Resend key.
+Still open from Phase 0: owner rotates the Resend key. (The Neon spike database whose
+password leaked was deleted by the owner on 2026-12-04.)
 
 Cleanup done 2026-12-03 (owner approved): `/api/ping` route and `smoke-db.mjs` removed and
 redeployed (GET and POST now 404; `SPIKE_TOKEN` kept for `/api/publish`); 100 Neon and 21
@@ -288,9 +301,8 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
 - The first Server Action call right after the first deploy took tens of seconds;
   every later call, including after reload, took about 200 ms. Not explained.
 - Not tested: the Server Action form with JavaScript disabled.
-- Requests from India run in Marseille and each Neon query is a ~150 ms round trip
-  (slice 8). Submit p95 722 ms leaves only 78 ms. Phase 1: try Smart Placement or a
-  database region nearer the Workers that serve our users, and measure again.
+- Requests from India run in Marseille (MRS). Resolved for the database by Frankfurt plus
+  targeted placement (slice 5 step 0, ~5 ms per query). Submit p95 not re-measured yet.
 - `*.papertwig.link/*` route removed 2026-12-03 (owner deleted it in the dashboard; `cf`
   has no zone-route command and deploy does not delete routes). Checked: subdomains now get
   Cloudflare 522/523, the app host still serves. The domain and its DNS record stay.
@@ -301,8 +313,10 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
 - `drizzle-kit` 0.31.11 depends on deprecated `@esbuild-kit/core-utils` and
   `esm-loader` (pnpm warns; dev only). Its esbuild install script is denied
   (`esbuild: false`) and `generate` works. Recheck on drizzle-kit upgrades.
-- Neon password was pasted in chat on 2026-12-02: owner to reset it, then update
-  `.env.neon` and the Hyperdrive config (`cf hyperdrive edit`).
+- Neon spike password leak (2026-12-02): closed; the owner deleted that database on
+  2026-12-04, and `spikes/01-hello-workers/.env.neon` was deleted the same day.
+- The three region-test Neon URLs were pasted in chat on 2026-12-04 (owner's choice,
+  throwaway). Owner to delete those three Neon projects.
 - Resend API key was also pasted in chat on 2026-12-02: rotate it with the Neon password,
   then update `.env`, `.dev.vars` and the Worker secret.
 - Slice 3 not tested: cookie flags on the deployed host (checked locally only);
