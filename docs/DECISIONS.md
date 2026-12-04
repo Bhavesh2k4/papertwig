@@ -2,6 +2,28 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-04: App shell
+
+- **Dashboard lives under `/dashboard`** (`/dashboard/forms`, `/feedback`, `/testimonials`,
+  `/settings`) (owner). Why: DESIGN.md gives `/forms`, `/feedback` and `/testimonials` to
+  the public tool landing pages in the same app. Change if: the app and marketing split
+  onto separate hosts.
+- **`/dashboard` is a 404 in production until Phase 2** (owner): there is no sign-in yet,
+  so the layout calls `notFound()` like `/dev/ui`. Phase 2 replaces it with the session
+  check. Because of this, `pnpm e2e` also runs the app's dev server (:5173) for the shell
+  tests; the production build is only checked for the 404.
+- shadcn `sidebar` and `sheet` (base-nova) copied by hand from `shadcn view`, not `shadcn
+  add`, so the CLI could not overwrite our restyled button, input and tooltip. The sidebar
+  is trimmed to the parts we use and styled with existing tokens (no `--sidebar-*` tokens
+  added). No new dependencies.
+- The sidebar remembers collapsed or open in a `sidebar_state` cookie (`true`/`false`,
+  `Path=/`, `SameSite=Lax`, 7 days, app host only); anything but `false` means open.
+- Error pages never show `error.message`, only the digest. Links styled as buttons use
+  `buttonVariants` on a plain link: Base UI's `Button` with `nativeButton={false}` gives
+  the link `role="button"`.
+- Page titles use a root template (`%s · Papertwig`): vinext did not apply a template set
+  in `dashboard/layout.tsx` to `dashboard/page.tsx`.
+
 ## 2026-12-03: Design direction from the owner's landing design
 
 - The owner's landing design (`docs/design/landing-reference.html`) replaces "warm, calm"

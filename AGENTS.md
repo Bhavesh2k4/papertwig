@@ -32,7 +32,8 @@ pnpm dev        # app :5173, pages :5174, jobs :5175
 pnpm check      # Biome lint and format check (pnpm exec biome check --write . fixes)
 pnpm typecheck  # generates Worker and route types, then tsc in every package
 pnpm test       # Vitest unit tests (*.test.ts next to the code)
-pnpm e2e        # builds app and pages, serves them on :4301 and :4302, runs Playwright
+pnpm e2e        # builds app and pages, serves them on :4301 and :4302, plus app dev on
+                # :5173 for dev-only routes (reused if pnpm dev runs), runs Playwright
 pnpm db:up      # local Postgres 18 in Docker on :5434
 pnpm db:migrate # apply migrations (local only); pnpm db:generate after a schema change
 pnpm db:seed    # two seed users and workspaces (local only)

@@ -30,7 +30,7 @@ committed and never holds values. `.env` holds the values and is git-ignored.
 | `pnpm typecheck` | Generates Worker and route types, then runs `tsc` in every package |
 | `pnpm test` | Vitest unit tests (`*.test.ts`); no Docker needed |
 | `pnpm test:db` | Database tests (`*.db.test.ts`) on a throwaway database; needs `pnpm db:up` |
-| `pnpm e2e` | Builds app and pages, serves them on :4301 and :4302, runs Playwright |
+| `pnpm e2e` | Builds app and pages, serves them on :4301 and :4302, also starts the app dev server on :5173 (or reuses a running `pnpm dev`) for dev-only routes such as `/dashboard` until Phase 2, runs Playwright |
 | `pnpm build` | Builds every app |
 
 Before calling a slice done, run:

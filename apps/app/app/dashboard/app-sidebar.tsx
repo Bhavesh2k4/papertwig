@@ -1,0 +1,89 @@
+"use client";
+
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from "@papertwig/ui/components/sidebar";
+import { BirdMark, birdOfTool, Logo, LogoMark } from "@papertwig/ui/marks";
+import { HouseIcon, SettingsIcon } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { homeItem, isActive, type NavItem, settingsItem, toolItems } from "./nav";
+
+function NavLink({ item }: { item: NavItem }) {
+  const pathname = usePathname();
+  const { setOpenMobile } = useSidebar();
+  const active = isActive(item.href, pathname);
+  let icon = <SettingsIcon aria-hidden />;
+  if (item.tool) icon = <BirdMark bird={birdOfTool[item.tool]} size={16} />;
+  else if (item.href === homeItem.href) icon = <HouseIcon aria-hidden />;
+
+  return (
+    <SidebarMenuItem data-tool={item.tool}>
+      <SidebarMenuButton
+        isActive={active}
+        tooltip={item.label}
+        aria-current={active ? "page" : undefined}
+        // Close the mobile sheet once a page is chosen.
+        onClick={() => setOpenMobile(false)}
+        render={<Link href={item.href} />}
+      >
+        {icon}
+        <span>{item.label}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+export function AppSidebar() {
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader className="h-16 justify-center px-3 group-data-[collapsible=icon]:px-2">
+        <Link
+          href={homeItem.href}
+          aria-label="Papertwig home"
+          className="w-fit rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          <Logo size={26} className="group-data-[collapsible=icon]:hidden" />
+          <LogoMark size={26} className="hidden group-data-[collapsible=icon]:inline-flex" />
+        </Link>
+      </SidebarHeader>
+      <SidebarContent>
+        <nav aria-label="Dashboard">
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <NavLink item={homeItem} />
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+          <SidebarGroup>
+            <SidebarGroupLabel>Tools</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {toolItems.map((item) => (
+                  <NavLink key={item.href} item={item} />
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <NavLink item={settingsItem} />
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </nav>
+      </SidebarContent>
+    </Sidebar>
+  );
+}

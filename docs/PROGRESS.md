@@ -3,9 +3,33 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 01-foundation
-**Current slice:** 3 (design system) done and committed; slice 4 (app shell) next
+**Current slice:** 4 (app shell) done and committed; slice 5 (CI and environments) next
 
 ## Done (Phase 1)
+
+- Slice 4, 2026-12-04: app shell. `packages/ui`: `sidebar` and `sheet` (shadcn base-nova,
+  copied by hand, sidebar trimmed, existing tokens), `hooks/use-mobile`,
+  `lib/sidebar-state` (cookie), `page-header`, `empty-state`. `apps/app`: `/dashboard`
+  layout (sidebar, collapsible to icons with tooltips, a sheet below 768 px, 44 px trigger
+  and rows on mobile), Home (three tool cards), `/dashboard/forms|feedback|testimonials`
+  (their `data-tool`, sketch, honest "coming soon" empty state with a disabled action),
+  `/dashboard/settings`, `loading.tsx`, `error.tsx` (root and dashboard), `global-error.tsx`,
+  `not-found.tsx`, `/dev/error` (throws; 404 in production). `/dashboard` is a 404 in
+  production until Phase 2 (owner). Root title template `%s · Papertwig`. No new
+  dependencies, no schema change, no new env variables. Evidence: `pnpm check`,
+  `typecheck`, `test` (162: +2 cookie, +4 nav, rest the contrast and raw-hex scans picking up the new
+  components), `build` and `e2e` (23: +16 in `shell.spec.ts`) pass; shell spec also passed
+  twice more on its own. Deliberate breaks caught: production guard removed (3 e2e),
+  `error.message` rendered (1 e2e), Home matching every page (1 unit). The e2e run also
+  caught `Button nativeButton={false}` giving links `role="button"`; fixed with
+  `buttonVariants`. Headless Chromium on the dev server at 390, 768 and 1440 px (dark mode
+  emulated): no sideways scroll, no console errors on shell pages, collapsed tooltip shows,
+  Escape closes the sheet and focus returns to the trigger. A temporary throw and delay in
+  Settings (reverted) showed the skeleton and the dashboard error page with the sidebar
+  kept and no message shown. Not tested: `global-error.tsx` (needs the root layout to
+  fail), real phones, Safari and Firefox, a screen reader, the shell in a production build
+  (it is a 404 there by design), Cmd/Ctrl+B conflicting with editors later (Phase 3
+  builder).
 
 - Slice 3, 2026-12-04: design system, rebuilt on the
   owner's landing design (`docs/design/landing-reference.html`, see DECISIONS).
@@ -238,8 +262,11 @@ Keep this short. Replace old detail with the current state.
 
 ## Next
 
-Plan slice 4 (app shell). Open with the owner: the logo (twig mark is a placeholder),
-"Start free" routing (DECISIONS, design direction), form branching (later). Phase 7 builds the landing page from the reference, with the
+Plan slice 5 (CI and environments). CI must install Chromium and can let Playwright start
+the app dev server on :5173 (no `pnpm dev` to reuse there). Phase 2 replaces the
+production 404 in `apps/app/app/dashboard/layout.tsx` with the session check. Open with
+the owner: the logo (twig mark is a placeholder), "Start free" routing (DECISIONS, design
+direction), form branching (later). Phase 7 builds the landing page from the reference, with the
 flock selector above its panel.
 
 Spike resources deleted 2026-12-03 (owner ran the commands): Workers `papertwig-spike-01`

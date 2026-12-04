@@ -13,6 +13,11 @@ marks, and the bird sketches. Rules: `docs/DESIGN.md`.
 - Components: `import { Button } from "@papertwig/ui/components/button";`. Papertwig
   pieces: `components/typography` (`Display`, `Accent`, `Highlight`, `Eyebrow`),
   `components/sticker`, `components/section`.
+- Dashboard: `components/sidebar` (shadcn, sheet below 768px), `components/page-header`,
+  `components/empty-state` (tool sketch, one action). The full shell is in
+  `apps/app/app/dashboard/layout.tsx`.
+- Links that look like buttons: `<Link className={buttonVariants()}>`, not
+  `<Button render={<Link />}>` (that gives the link `role="button"`).
 - Marks: `import { Logo, BirdMark } from "@papertwig/ui/marks";` for nav, landing and tool
   pages, favicons.
 - Sketches (in-app moments only): `<Bird bird="owl" size={128} alt="" />` from

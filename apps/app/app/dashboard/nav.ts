@@ -1,0 +1,45 @@
+import type { ToolName } from "@papertwig/ui/marks";
+
+// Dashboard navigation. Bird names in the labels, plain words in the routes (AGENTS.md).
+export type NavItem = {
+  label: string;
+  href: string;
+  /** Sets the item's data-tool, so its active colour and mark follow the tool. */
+  tool?: ToolName;
+  /** One line under the tool's name (home cards, the tool's page header). */
+  description?: string;
+};
+
+export const homeItem: NavItem = { label: "Home", href: "/dashboard" };
+
+export const toolItems: NavItem[] = [
+  {
+    label: "Magpie Forms",
+    href: "/dashboard/forms",
+    tool: "forms",
+    description: "Forms and waitlists.",
+  },
+  {
+    label: "Owl Board",
+    href: "/dashboard/feedback",
+    tool: "feedback",
+    description: "Ideas, roadmap and changelog.",
+  },
+  {
+    label: "Parrot Wall",
+    href: "/dashboard/testimonials",
+    tool: "testimonials",
+    description: "Testimonials on a wall.",
+  },
+];
+
+export const settingsItem: NavItem = { label: "Settings", href: "/dashboard/settings" };
+
+export const navItems: NavItem[] = [homeItem, ...toolItems, settingsItem];
+
+/** Home matches only itself; every other item also matches the pages below it. */
+export function isActive(href: string, pathname: string): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (href === homeItem.href) return path === href;
+  return path === href || path.startsWith(`${href}/`);
+}

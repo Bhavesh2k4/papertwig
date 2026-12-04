@@ -8,6 +8,7 @@
     "./theme.css": "./theme.css",
     "./bird": "./src/bird.tsx",
     "./components/*": "./src/components/*.tsx",
+    "./hooks/*": "./src/hooks/*.ts",
     "./lib/*": "./src/lib/*.ts",
     "./contrast": "./src/contrast.ts",
     "./marks": "./src/marks.tsx"

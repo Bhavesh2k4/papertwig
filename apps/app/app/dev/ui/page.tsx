@@ -10,8 +10,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@papertwig/ui/components/card";
+import { EmptyState } from "@papertwig/ui/components/empty-state";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
+import { PageHeader } from "@papertwig/ui/components/page-header";
 import { Separator } from "@papertwig/ui/components/separator";
 import { Skeleton } from "@papertwig/ui/components/skeleton";
 import { Sticker } from "@papertwig/ui/components/sticker";
@@ -254,6 +256,27 @@ export default function DevUiPage() {
       </Section>
 
       <Section
+        id="shell"
+        title="Dashboard shell"
+        note="Sidebar (a sheet below 768px), page header and empty state. See the full shell at /dashboard."
+      >
+        <div className="rounded-xl border bg-background p-6">
+          <PageHeader
+            title="Magpie Forms"
+            description="Forms and waitlists."
+            action={
+              <Button>
+                <PlusIcon /> New form
+              </Button>
+            }
+          />
+        </div>
+        <a href="/dashboard" className="w-fit text-tool-ink underline underline-offset-4">
+          Open /dashboard
+        </a>
+      </Section>
+
+      <Section
         id="states"
         title="States"
         note="The hand-drawn sketches live here: empty states and other in-app moments."
@@ -267,14 +290,12 @@ export default function DevUiPage() {
           </div>
           <div className="grid gap-2" data-tool="forms">
             <h3 className="font-semibold">Empty</h3>
-            <div className="grid justify-items-center gap-3 rounded-xl border-2 border-dashed border-foreground bg-tool-muted p-8 text-center">
-              <Bird bird="magpie" size={96} alt="" />
-              <p className="font-display text-lg font-bold">No forms yet</p>
-              <p className="max-w-xs text-muted-foreground">
-                Start from the waitlist template and publish in a minute.
-              </p>
-              <Button>Create a form</Button>
-            </div>
+            <EmptyState
+              bird="magpie"
+              title="No forms yet"
+              description="Start from the waitlist template and publish in a minute."
+              action={<Button>Create a form</Button>}
+            />
           </div>
           <Alert variant="destructive">
             <CircleAlertIcon />
