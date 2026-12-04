@@ -5,6 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./log": "./src/log.ts",
+    "./request-error": "./src/request-error.ts",
+    "./request-id": "./src/request-id.ts",
     "./worker-name": "./src/worker-name.ts"
   },
   "scripts": {

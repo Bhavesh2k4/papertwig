@@ -153,6 +153,15 @@ Workers (`-preview` suffix, chosen by build mode in `cloudflare.config.ts`), sep
 projects in Frankfurt and separate GitHub environments. Preview deploys after CI passes on
 `main`; production deploys by hand with the owner's approval. Details: `COMMANDS.md`.
 
+## Observability
+
+Workers Logs is on for every Worker. Each request gets an ID (`cf-ray` on Cloudflare,
+else a UUID), returned as `x-request-id`. Server code logs with `log` from
+`packages/platform` (one JSON line, no personal data); unhandled request errors go
+through `instrumentation.ts` (`onRequestError`) as one `request.error` line with the
+digest shown on the error page. `GET /api/health` answers `{"status":"ok"}` on app and
+pages. Rules and reasons: `DECISIONS.md` (slice 6).
+
 ## Cloudflare notes
 
 - Workers that query Postgres run next to it with targeted placement

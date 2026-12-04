@@ -2,6 +2,30 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-04: observability (Phase 1 slice 6)
+
+- Request ID is Cloudflare's `cf-ray` (format-checked), else a random UUID locally.
+  `proxy.ts` in app and pages sets it as `x-request-id` on the request and the response;
+  a client's own `x-request-id` is replaced and never logged. Why: `cf-ray` is already on
+  each Workers Logs invocation entry, so our lines and Cloudflare's join on one value.
+- `onRequestError` reads only `cf-ray`, because vinext passes it the raw incoming headers,
+  not the ones `proxy.ts` sets. Locally its error lines therefore carry no ID.
+- Logs are one JSON object per line (`log` in `packages/platform`): primitive values only,
+  strings cut at 200 characters, keys like email, token, secret, password, cookie,
+  authorization and answer redacted. Request errors log the route pattern, error class
+  name and digest; never the message, stack or path (query strings can hold tokens).
+- Built Workers set `VINEXT_QUIET=1` (a plain text var in `cloudflare.config.ts`, not a
+  secret): without it vinext prints every request error's message and stack. `vite dev`
+  leaves it off so local stack traces stay. Change if: vinext changes this switch.
+- Workers Logs on for app and pages (jobs already had it), default sampling. Pricing since
+  1 December 2026: Free plan 0.5 GB/day then ingestion stops; Paid 50 GB per cycle included,
+  then $0.25/GB. Change if: volume nears the allowance; lower `headSamplingRate`.
+- Health route is `GET /api/health` on app and pages: `{"status":"ok"}`, `no-store`, no
+  version, environment or database state. `/api/*` on the pages host is reserved for our
+  routes. Change if: a database binding arrives (Phase 2); add a readiness check then.
+- No Sentry yet (`docs/REUSE.md` lists it as optional). Change if: Workers Logs is not
+  enough to find production errors.
+
 ## 2026-12-04: CI and environments (Phase 1 slice 5)
 
 - CI is GitHub Actions on the public repo (free); the repo goes private at launch (owner;

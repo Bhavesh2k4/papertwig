@@ -76,7 +76,8 @@ requires a pull request and all three checks, so a red run blocks the merge.
 
 `.github/workflows/deploy.yml` builds with `cf build --mode <preview|production>`, migrates
 that database (`pnpm db:migrate:remote`), deploys jobs, pages and app with `cf deploy
---prebuilt --mode <same>`, then checks home 200 and an unknown path 404 on app and pages.
+--prebuilt --mode <same>`, then checks home and `/api/health` 200 and an unknown path 404 on
+app and pages.
 
 - Production: GitHub, Actions, Deploy, Run workflow (branch `main`), then approve.
 - Any mode other than `preview` or `production` fails the build (`workerName`), and a build
@@ -87,6 +88,18 @@ that database (`pnpm db:migrate:remote`), deploys jobs, pages and app with `cf d
   restores Worker code, not the schema.
 - Secrets live in the GitHub environments (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
   `DATABASE_URL`) and, once Workers read them, on the Worker with `cf`. Never in a file.
+
+## Logs
+
+Workers Logs keeps seven days. Dashboard: Workers & Pages, the Worker, Observability. Or
+stream with your own `cf` login:
+
+```sh
+cf observability tail --worker papertwig-app-preview
+```
+
+To find an error a person reports, search for the `x-request-id` they quote (the `cf-ray`)
+or the digest on their error page; `request.error` lines carry both.
 
 ## Roll back
 

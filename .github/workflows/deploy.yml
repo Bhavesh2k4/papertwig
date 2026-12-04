@@ -71,7 +71,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Smoke check (home 200, unknown path 404)
+      - name: Smoke check (home and health 200, unknown path 404)
         run: |
           check() {
             for i in 1 2 3 4 5 6; do
@@ -84,5 +84,6 @@ jobs:
           for app in app pages; do
             base="https://papertwig-$app$SUFFIX.$WORKERS_DEV"
             check "$base/" 200
+            check "$base/api/health" 200
             check "$base/no-such-page-$GITHUB_RUN_ID" 404
           done
