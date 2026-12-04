@@ -90,6 +90,15 @@ that database (`pnpm db:migrate:remote`), deploys jobs, pages and app with `cf d
 
 ## Roll back
 
-Every deploy is a Worker version tagged with its commit (`--message`). To go back, point the
-Worker at an earlier version, one Worker at a time (exact commands recorded in PROGRESS
-after the first rollback). Rolling back does not undo migrations.
+Every deploy is a Worker version tagged `<commit> run <run id>` (`--message`). Rolling back
+points a Worker at an earlier version; nothing is rebuilt. One Worker at a time, with your
+own `cf` login:
+
+```sh
+cf workers deployments list --worker papertwig-app          # newest first; find the version_id
+cf workers deployments create --worker papertwig-app --strategy percentage \
+  --versions '[{"version_id":"<earlier version_id>","percentage":100}]'
+```
+
+Roll forward the same way with the newer `version_id`. Rolling back does not undo
+migrations, and the next deploy from `main` replaces the rolled-back version.

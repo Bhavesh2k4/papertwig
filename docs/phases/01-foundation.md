@@ -16,11 +16,11 @@
 4. **App shell.** Sidebar layout, page header, empty state, error and not-found pages.
 5. **CI and environments.** GitHub Actions runs all checks; preview and production
    are separate, with separate databases and secrets.
-   - [ ] A failing test blocks the pipeline.
+   - [x] A failing test blocks the pipeline.
 6. **Observability.** Request IDs, structured logs, health route.
 
 ## Exit gate
 
-- [ ] CI green, preview deployed, rollback tried once.
+- [x] CI green, preview deployed, rollback tried once.
 
 **Not now:** auth screens, product tables, landing page.
