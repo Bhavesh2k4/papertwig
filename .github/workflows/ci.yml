@@ -38,11 +38,12 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        # Same image and port as docker-compose.yml.
+        # Same image and port as docker-compose.yml. No password: the database lives only
+        # inside this job and is reachable only from the runner.
         image: postgres:18
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: papertwig
         ports:
           - 5434:5432
@@ -57,8 +58,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The local Docker value from packages/db/README.md; not a secret.
-      - run: echo "DATABASE_URL=postgres://postgres:postgres@localhost:5434/papertwig" > secrets/scripts/.env
+      - run: echo "DATABASE_URL=postgres://postgres@localhost:5434/papertwig" > secrets/scripts/.env
       - run: pnpm db:migrate
       - run: pnpm db:seed
       - run: pnpm test:db
