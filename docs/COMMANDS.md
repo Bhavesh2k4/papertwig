@@ -95,10 +95,11 @@ Workers Logs keeps seven days. Dashboard: Workers & Pages, the Worker, Observabi
 stream with your own `cf` login:
 
 ```sh
-cf observability tail --worker papertwig-app-preview
+cf observability tail --all     # --worker <name> received nothing in two tries on 2026-12-04
 ```
 
-To find an error a person reports, search for the `x-request-id` they quote (the `cf-ray`)
+To find an error a person reports, search for the `x-request-id` they quote (the `cf-ray`,
+without the `-MRS` suffix the response header shows)
 or the digest on their error page; `request.error` lines carry both.
 
 ## Roll back

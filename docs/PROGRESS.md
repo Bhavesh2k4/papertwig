@@ -3,11 +3,23 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 01-foundation
-**Current slice:** 6 (observability) built and tested locally, not yet merged or deployed.
-Next: owner reviews and opens the PR; after the preview deploy, run the checks under Next.
-Then Phase 1 is complete.
+**Current slice:** 6 (observability) merged (PR #3) and on preview. One fix pending
+(`cf-ray` format, below). Phase 1 is complete once it is on preview and checked.
+Next: owner decides on IPs in Cloudflare's invocation logs (Open issues), then Phase 2.
 
 ## Done (Phase 1)
+
+- Slice 6 on preview, 2026-12-04 (`78c6eab`): `/api/health` 200 with `no-store` on app and
+  pages, HEAD 200; a forged `x-request-id` or `cf-ray` is replaced; 404s carry an ID. Bug:
+  every ID was a UUID, because a Worker receives `cf-ray` as 16 hex digits without the
+  `-MRS` suffix the response shows (seen in the invocation log). Fix: suffix optional,
+  test added; not yet deployed. CPU time from Workers Logs (25 requests, all `ok`): warm
+  3-13 ms, the first request on a fresh isolate 21-141 ms (above the Free plan's 10 ms;
+  no errors seen). Cloudflare's invocation log stores the full URL and request headers:
+  it redacts `Cookie`, `Authorization` and the query values `token` and `email`, but keeps
+  other query values (`code`, `q`) and the visitor IP (`cf-connecting-ip`, `x-real-ip`).
+  `cf observability tail --worker` received nothing twice; `--all` worked. Not tested:
+  a `request.error` line on Cloudflare (no erroring route in a build).
 
 - Slice 6, 2026-12-04: observability. `packages/platform`: `requestId`/`cfRay`
   (`cf-ray` if well formed, else UUID), `log` (one JSON line; primitives only, strings cut
@@ -346,10 +358,8 @@ Then Phase 1 is complete.
 
 ## Next
 
-After slice 6 reaches preview: `curl -i <app-preview>/api/health` (200, `x-request-id` is
-a cf-ray); send `x-request-id: forged` and `cf-ray: 0000000000000000-XXX` and check both
-are replaced; confirm the request's entry in Workers Logs (`cf observability tail
---worker papertwig-app-preview`). Then Phase 2. Phase 2 replaces the production 404 in
+After the `cf-ray` fix reaches preview: `curl -sI <app-preview>/api/health` should show
+`x-request-id` equal to the `cf-ray` without its `-MRS` suffix. Then Phase 2. Phase 2 replaces the production 404 in
 `apps/app/app/dashboard/layout.tsx` with the session check and adds a database readiness
 check next to `/api/health`. Open with the owner: the logo (twig mark is a placeholder),
 "Start free" routing (DECISIONS, design direction), form branching (later). Phase 7 builds
@@ -369,6 +379,13 @@ redeployed (GET and POST now 404; `SPIKE_TOKEN` kept for `/api/publish`); 100 Ne
 local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Worker.
 
 ## Open issues and blockers
+
+- Workers Logs invocation entries keep visitor IPs and non-sensitive-looking query values
+  for seven days (slice 6). Owner to decide: accept, or turn invocation logs off
+  (`observability.logs.invocationLogs: false`, losing per-request CPU and status). Phase
+  2 must not put secrets in query strings other than names Cloudflare redacts.
+- Cold-start CPU (21-141 ms) is above the Free plan's 10 ms per request. Watch for error
+  1102 on preview; a reason to move to Workers Paid before launch (DECISIONS).
 
 - Build prints warnings from inside vinext (INEFFECTIVE_DYNAMIC_IMPORT,
   SOURCEMAP_BROKEN). Not from our code; recheck on vinext upgrades.
