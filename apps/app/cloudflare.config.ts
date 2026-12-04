@@ -1,11 +1,14 @@
+import { workerName } from "@papertwig/platform/worker-name";
 import { bindings, defineConfig, defineWorker } from "cf/config";
 
 export default defineConfig({
-  worker: defineWorker({
-    name: "papertwig-app",
+  worker: defineWorker(({ mode }) => ({
+    name: workerName("papertwig-app", mode),
     entrypoint: "vinext/server/fetch-handler",
     compatibilityDate: "2026-12-03",
     compatibilityFlags: ["nodejs_compat"],
+    // Until custom domains (Phase 2 and 3), the workers.dev URL is how each environment is reached.
+    workersDev: true,
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
@@ -14,5 +17,5 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
     },
-  }),
+  })),
 });

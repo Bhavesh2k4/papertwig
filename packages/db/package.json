@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "generate": "drizzle-kit generate",
     "migrate": "node scripts/migrate.ts",
-    "seed": "node scripts/seed.ts"
+    "seed": "node scripts/seed.ts",
+    "migrate:remote": "node scripts/migrate-remote.ts"
   },
   "devDependencies": {
     "@papertwig/config": "workspace:*",

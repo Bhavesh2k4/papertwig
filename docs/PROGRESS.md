@@ -3,10 +3,48 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 01-foundation
-**Current slice:** 5 (CI and environments) in progress: step 0 (region test) done; next the
-preview and production databases (owner), then CI and deploy workflows
+**Current slice:** 5 (CI and environments) in progress: step 0 (region test) and step 1 (CI)
+and step 2 (environments, deploy workflow) done on branch `phase1-slice5` (PR #1, not
+merged); next: owner merges, first preview deploy, first production deploy, rollback once
 
 ## Done (Phase 1)
+
+- Slice 5 step 2, 2026-12-04: `workerName` (`packages/platform`) gives each
+  `cloudflare.config.ts` a `-preview` name in preview mode and throws on unknown modes;
+  app and pages set `workersDev: true`. `db:migrate:remote` (`packages/db/src/remote.ts`,
+  `scripts/migrate-remote.ts`): CI only, `MIGRATE_TARGET` preview or production, pinned
+  Neon endpoint per target, direct host, `sslmode=verify-full`; messages never hold the
+  URL. `runMigrations` split so the local guard and the remote guard are separate.
+  `.github/workflows/deploy.yml`: preview after green CI on a push to `main`, production by
+  hand with approval; build, migrate, deploy jobs/pages/app, smoke 200/404. Docs: COMMANDS
+  (CI, environments, rollback), ARCHITECTURE (environments, placement). No new
+  dependencies. Evidence: `pnpm check`, `typecheck`, `test` (172: +3 `workerName`, +7
+  remote guard), `build`, `test:db` (5) pass. `cf build --mode preview` gives
+  `papertwig-{app,pages,jobs}-preview`, `production` the plain names, `--mode prod` fails;
+  `cf deploy --prebuilt --dry-run` passes for all three in preview; a preview build deployed
+  with `--mode production` is refused. Remote migrate refused outside CI and against
+  localhost. Deliberate break: host pin removed, 2 tests failed (swapped secrets,
+  look-alike host). Not tested yet: the deploy workflow itself (`workflow_run` only fires
+  from `main`), real migrations on Neon, the API token's permissions, rollback.
+
+- Slice 5 databases, 2026-12-04 (owner): Neon projects in Frankfurt, Postgres 18.
+  Preview = endpoint `ep-jolly-darkness-bgkt7d7l`, production = `ep-restless-sunset-bhfp72yh`.
+  Direct hosts with `sslmode=verify-full`, stored only as `DATABASE_URL` in the GitHub
+  environments `preview` and `production` (production needs the owner's approval, both
+  limited to `main`), with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+- Slice 5 step 1, 2026-12-04: `.github/workflows/ci.yml`. Three jobs on Ubuntu 24.04 for
+  every pull request and push to `main`: lint, types, unit tests, build; database tests
+  (`postgres:18` service on 5434, passwordless `trust`, migrate, seed, `test:db`); e2e
+  (Playwright Chromium `--with-deps`). No secrets, `contents: read`. Actions pinned by SHA
+  (owner approved, all MIT): checkout v7.0.1, setup-node v7.1.0 (v7.2.0 was two days old),
+  pnpm/action-setup v6.1.1. Evidence on PR #1: all three jobs green on Linux on `1973e9b`
+  and `91f859e`; a deliberately failing unit test (`bbaec3b`) failed only the unit job with
+  `expected 2 to be 3`, then reverted. Owner created a `main` ruleset (PR required, the
+  three checks required, no force push or deletion, no bypass) and saw the PR show merging
+  blocked. GitGuardian (owner's GitHub app, not required) flagged the CI Postgres password
+  in `1973e9b` as a generic password: false positive, password removed in `91f859e`;
+  GitGuardian passed on `289b923`. Not tested: CI on a fork PR.
 
 - Slice 5 step 0, 2026-12-04: database region test (`spikes/03-region`, results in its
   README). Three Neon test projects (Singapore, Frankfurt, US East), one Worker and one

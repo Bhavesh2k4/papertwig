@@ -59,7 +59,37 @@ pnpm --filter @papertwig/pages dev      # or build, start (preview), typecheck
 pnpm --filter @papertwig/jobs dev       # or build, typecheck
 ```
 
-## Not yet
+## CI (GitHub Actions)
 
-Deploy, preview environments, production migrations and CI arrive in Phase 1 slice 5.
-`spikes/` is Phase 0 reference code with its own installs; root commands ignore it.
+`.github/workflows/ci.yml` runs on every pull request and push to `main`: lint, types, unit
+tests and build; database tests (Postgres 18 service); e2e. No secrets. The `main` ruleset
+requires a pull request and all three checks, so a red run blocks the merge.
+
+## Environments and deploys
+
+| | Preview | Production |
+|---|---|---|
+| Workers | `papertwig-app-preview`, `-pages-preview`, `-jobs-preview` | `papertwig-app`, `-pages`, `-jobs` |
+| Database | Neon Frankfurt, endpoint `ep-jolly-darkness-bgkt7d7l` | Neon Frankfurt, endpoint `ep-restless-sunset-bhfp72yh` |
+| Secrets | GitHub environment `preview` | GitHub environment `production` |
+| Deploys | automatically, after CI passes on a push to `main` | by hand, after the owner approves |
+
+`.github/workflows/deploy.yml` builds with `cf build --mode <preview|production>`, migrates
+that database (`pnpm db:migrate:remote`), deploys jobs, pages and app with `cf deploy
+--prebuilt --mode <same>`, then checks home 200 and an unknown path 404 on app and pages.
+
+- Production: GitHub, Actions, Deploy, Run workflow (branch `main`), then approve.
+- Any mode other than `preview` or `production` fails the build (`workerName`), and a build
+  made for one mode cannot be deployed with the other.
+- `db:migrate:remote` runs only in CI, only with `MIGRATE_TARGET` set, and only against that
+  environment's Neon endpoint with `sslmode=verify-full`. Seed never runs remotely.
+- Migrations must work with the code already running (add first, remove later): a rollback
+  restores Worker code, not the schema.
+- Secrets live in the GitHub environments (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
+  `DATABASE_URL`) and, once Workers read them, on the Worker with `cf`. Never in a file.
+
+## Roll back
+
+Every deploy is a Worker version tagged with its commit (`--message`). To go back, point the
+Worker at an earlier version, one Worker at a time (exact commands recorded in PROGRESS
+after the first rollback). Rolling back does not undo migrations.
