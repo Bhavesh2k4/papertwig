@@ -4,6 +4,6 @@ import { defineConfig } from "vitest/config";
 // secrets/scripts/.env. Run with pnpm test:db.
 export default defineConfig({
   test: {
-    include: ["packages/*/src/**/*.db.test.ts"],
+    include: ["apps/*/lib/**/*.db.test.ts", "packages/*/src/**/*.db.test.ts"],
   },
 });

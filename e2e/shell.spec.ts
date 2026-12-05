@@ -1,7 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
+import { STATE_FILE } from "./sign-in-helpers";
 
-// Phase 1 slice 4: app shell. The dashboard is dev only until Phase 2 adds sign-in, so
-// the shell is tested on the dev server and the 404 on the production build.
+// Phase 1 slice 4: app shell, on the production build since Phase 2 added sign-in (the
+// session comes from auth.setup.ts). /dev/* stays dev only, so the error page is tested
+// on the dev server.
 const prod = "http://localhost:4301";
 const dev = "http://localhost:5173";
 
@@ -17,14 +19,11 @@ const tools = [
 ];
 
 test.describe("production build", () => {
-  for (const path of ["/dashboard", "/dashboard/forms", "/dashboard/settings", "/dev/error"]) {
-    test(`${path} is a 404`, async ({ page }) => {
-      const res = await page.goto(`${prod}${path}`);
-      expect(res?.status()).toBe(404);
-      await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
-      await expect(page.getByRole("navigation", { name: "Dashboard" })).toHaveCount(0);
-    });
-  }
+  test("/dev/error is a 404", async ({ page }) => {
+    const res = await page.goto(`${prod}/dev/error`);
+    expect(res?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  });
 
   test("unknown path shows the not-found page with a way home", async ({ page }) => {
     const res = await page.goto(`${prod}/no-such-page`);
@@ -40,13 +39,12 @@ test.describe("production build", () => {
   });
 });
 
-test.describe("dashboard shell (dev server)", () => {
-  test.slow(); // the dev server compiles each route on first visit
+test.describe("dashboard shell (signed in)", () => {
+  test.use({ storageState: STATE_FILE });
 
   const nav = (page: Page) => page.getByRole("navigation", { name: "Dashboard" });
-  // The dev server loads client code module by module; wait for it before clicking.
   const open = (page: Page, path: string) =>
-    page.goto(`${dev}${path}`, { waitUntil: "networkidle" });
+    page.goto(`${prod}${path}`, { waitUntil: "networkidle" });
 
   test("home shows the sidebar, page title and tool cards", async ({ page }) => {
     const res = await open(page, `/dashboard`);
@@ -89,8 +87,7 @@ test.describe("dashboard shell (dev server)", () => {
   test("nav links move between pages", async ({ page }) => {
     await open(page, `/dashboard`);
     await nav(page).getByRole("link", { name: "Settings" }).click();
-    // First visit compiles the route on the dev server, which can take a while.
-    await expect(page).toHaveURL(`${dev}/dashboard/settings`, { timeout: 30_000 });
+    await expect(page).toHaveURL(`${prod}/dashboard/settings`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
   });
 
@@ -134,7 +131,7 @@ test.describe("dashboard shell (dev server)", () => {
   });
 
   test("a garbage sidebar cookie leaves the sidebar open", async ({ page, context }) => {
-    await context.addCookies([{ name: "sidebar_state", value: "%%junk", url: dev }]);
+    await context.addCookies([{ name: "sidebar_state", value: "%%junk", url: prod }]);
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, `/dashboard`);
     await expect(page.locator('[data-slot="sidebar"][data-state]')).toHaveAttribute(
@@ -157,16 +154,20 @@ test.describe("dashboard shell (dev server)", () => {
     // Choosing a page closes the sheet.
     await trigger.click();
     await nav(page).getByRole("link", { name: "Owl Board" }).click();
-    await expect(page).toHaveURL(`${dev}/dashboard/feedback`, { timeout: 30_000 });
+    await expect(page).toHaveURL(`${prod}/dashboard/feedback`);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
     expect(overflow).toBe(false);
   });
+});
+
+test.describe("error page (dev server)", () => {
+  test.slow(); // the dev server compiles each route on first visit
 
   test("error page hides the error message and offers a retry", async ({ page }) => {
-    await open(page, `/dev/error`);
+    await page.goto(`${dev}/dev/error`, { waitUntil: "networkidle" });
     // vinext's dev overlay shows the message to the developer; production has none.
     await page.getByRole("button", { name: "Dismiss" }).click();
     await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();

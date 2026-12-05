@@ -4,17 +4,19 @@ import { Logo } from "@papertwig/ui/marks";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/server.ts";
 import { AppSidebar } from "./app-sidebar";
 
 export const metadata: Metadata = { robots: { index: false } };
 
-// App shell (Phase 1 slice 4). No sign-in exists yet, so the dashboard is a 404 in
-// production until Phase 2 puts the session check here (owner, 2026-12-04).
+// App shell. Signed-out visitors go to /sign-in. A layout may not re-render on client
+// navigation, so this is a convenience, not the guard: every page that reads data, every
+// Server Action and every route handler checks the session itself (AGENTS.md).
 export default async function DashboardLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (!(await getSession())) redirect("/sign-in");
 
   const store = await cookies();
   const defaultOpen = sidebarOpenFromCookie(store.get(SIDEBAR_COOKIE)?.value);

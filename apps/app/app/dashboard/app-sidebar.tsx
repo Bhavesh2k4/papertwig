@@ -3,6 +3,7 @@
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -13,7 +14,7 @@ import {
   useSidebar,
 } from "@papertwig/ui/components/sidebar";
 import { BirdMark, birdOfTool, Logo, LogoMark } from "@papertwig/ui/marks";
-import { HouseIcon, SettingsIcon } from "lucide-react";
+import { HouseIcon, LogOutIcon, SettingsIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { homeItem, isActive, type NavItem, settingsItem, toolItems } from "./nav";
@@ -84,6 +85,19 @@ export function AppSidebar() {
           </SidebarGroup>
         </nav>
       </SidebarContent>
+      <SidebarFooter>
+        {/* A plain form post: /sign-out refuses posts from other sites. */}
+        <form method="post" action="/sign-out">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton type="submit" tooltip="Sign out">
+                <LogOutIcon aria-hidden />
+                <span>Sign out</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </form>
+      </SidebarFooter>
     </Sidebar>
   );
 }

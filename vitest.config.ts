@@ -4,7 +4,12 @@ import { configDefaults, defineConfig } from "vitest/config";
 // Database tests (*.db.test.ts) need Docker and run with pnpm test:db instead.
 export default defineConfig({
   test: {
-    include: ["apps/*/app/**/*.test.ts", "apps/*/src/**/*.test.ts", "packages/*/src/**/*.test.ts"],
+    include: [
+      "apps/*/app/**/*.test.ts",
+      "apps/*/lib/**/*.test.ts",
+      "apps/*/src/**/*.test.ts",
+      "packages/*/src/**/*.test.ts",
+    ],
     exclude: [...configDefaults.exclude, "**/*.db.test.ts"],
   },
 });

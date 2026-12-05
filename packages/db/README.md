@@ -18,4 +18,6 @@ Wipe everything with `docker compose down -v`.
 - Seed: two users (`seed-a@example.test`, `seed-b@example.test`), each owning one
   workspace (`seed-a`, `seed-b`), for A-cannot-reach-B tests.
 - `pnpm test:db` (from the root) runs `*.db.test.ts` against a throwaway database on
-  the same server and drops it afterwards.
+  the same server and drops it afterwards (`createTestDatabase` in `src/test-database.ts`).
+- `outbox.ts`: `insertOutbox`, `processOutboxMessage`, `findStaleOutbox`. System
+  functions (the row carries the workspace), not tenant repositories.

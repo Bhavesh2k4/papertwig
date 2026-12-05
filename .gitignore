@@ -17,3 +17,6 @@ next-env.d.ts
 *.tsbuildinfo
 test-results/
 playwright-report/
+
+# Playwright session saved by e2e/auth.setup.ts
+e2e/.auth/

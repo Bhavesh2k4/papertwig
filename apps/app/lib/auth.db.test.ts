@@ -1,0 +1,255 @@
+import { schema } from "@papertwig/db";
+import { createTestDatabase } from "@papertwig/db/test-database";
+import { eq, sql } from "drizzle-orm";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { Client } from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { type Auth, createAuth } from "./auth.ts";
+
+// The whole sign-in flow through auth.handler (the HTTP entry, where Better Auth applies
+// rate limits and origin checks), against a throwaway local database.
+
+const BASE = "https://app.example";
+const sent: { email: string; url: string }[] = [];
+let client: Client;
+let db: NodePgDatabase;
+let auth: Auth;
+let drop: () => Promise<void>;
+let ipCounter = 0;
+let ip: string;
+
+beforeAll(async () => {
+  const t = await createTestDatabase();
+  drop = t.drop;
+  client = new Client({ connectionString: t.url });
+  await client.connect();
+  db = drizzle(client);
+  auth = createAuth(db, {
+    baseURL: BASE,
+    secret: "test-secret-that-is-at-least-32-characters-long",
+    google: { clientId: "test-client-id", clientSecret: "test-client-secret" },
+    sendMagicLink: async (data) => {
+      sent.push(data);
+    },
+  });
+});
+
+afterAll(async () => {
+  await client.end();
+  await drop();
+});
+
+beforeEach(() => {
+  sent.length = 0;
+  // A fresh client IP per test, so rate limits from one test never leak into another.
+  ip = `203.0.113.${++ipCounter}`;
+});
+
+function post(path: string, body: unknown, headers: Record<string, string> = {}) {
+  return auth.handler(
+    new Request(`${BASE}/api/auth${path}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: BASE,
+        "cf-connecting-ip": ip,
+        ...headers,
+      },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+function get(url: string, headers: Record<string, string> = {}) {
+  return auth.handler(new Request(url, { headers: { "cf-connecting-ip": ip, ...headers } }));
+}
+
+const linkBody = (email: string) => ({
+  email,
+  callbackURL: "/dashboard",
+  errorCallbackURL: "/sign-in?via=link",
+});
+
+async function requestLink(email: string): Promise<string> {
+  const res = await post("/sign-in/magic-link", linkBody(email));
+  expect(res.status).toBe(200);
+  const link = sent.at(-1);
+  if (!link) throw new Error("no link sent");
+  return link.url;
+}
+
+function sessionCookie(res: Response): string | undefined {
+  return res.headers
+    .getSetCookie()
+    .find((c) => c.startsWith("__Secure-better-auth.session_token="));
+}
+
+describe("magic link", () => {
+  it("sends a link on the app's own host that expires in 10 minutes", async () => {
+    const url = new URL(await requestLink("new-person@example.test"));
+    expect(url.origin).toBe(BASE);
+    expect(url.pathname).toBe("/api/auth/magic-link/verify");
+    const token = url.searchParams.get("token");
+    expect(token).toBeTruthy();
+
+    // Stored hashed: the raw token appears nowhere in the database.
+    const rows = await db.select().from(schema.verification);
+    expect(JSON.stringify(rows)).not.toContain(token);
+    const minutes = rows.map((r) => (r.expiresAt.getTime() - Date.now()) / 60_000);
+    expect(Math.max(...minutes)).toBeGreaterThan(9);
+    expect(Math.max(...minutes)).toBeLessThanOrEqual(10);
+  });
+
+  it("signs in once with a host-only, HttpOnly, Secure, Lax cookie", async () => {
+    const url = await requestLink("once@example.test");
+    const res = await get(url);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(`${BASE}/dashboard`);
+    const cookie = sessionCookie(res);
+    expect(cookie).toBeDefined();
+    const attrs = (cookie ?? "").toLowerCase();
+    expect(attrs).toContain("httponly");
+    expect(attrs).toContain("secure");
+    expect(attrs).toContain("samesite=lax");
+    expect(attrs).toContain("path=/");
+    expect(attrs).not.toContain("domain=");
+
+    const [user] = await db
+      .select()
+      .from(schema.user)
+      .where(eq(schema.user.email, "once@example.test"));
+    expect(user?.emailVerified).toBe(true);
+
+    const again = await get(url);
+    expect(again.headers.get("location")).toBe(`${BASE}/sign-in?via=link&error=INVALID_TOKEN`);
+    expect(sessionCookie(again)).toBeUndefined();
+  });
+
+  it("refuses an expired link", async () => {
+    const url = await requestLink("late@example.test");
+    await db.update(schema.verification).set({ expiresAt: sql`now() - interval '1 second'` });
+    const res = await get(url);
+    expect(res.headers.get("location")).toMatch(
+      /^https:\/\/app\.example\/sign-in\?via=link&error=/,
+    );
+    expect(sessionCookie(res)).toBeUndefined();
+  });
+
+  it("refuses a made-up token", async () => {
+    const res = await get(
+      `${BASE}/api/auth/magic-link/verify?token=nope&callbackURL=%2Fdashboard&errorCallbackURL=%2Fsign-in`,
+    );
+    expect(res.headers.get("location")).toMatch(/error=INVALID_TOKEN/);
+    expect(sessionCookie(res)).toBeUndefined();
+  });
+
+  it("maps differently cased addresses to one user", async () => {
+    await get(await requestLink("case@example.test"));
+    await get(await requestLink("CASE@Example.TEST"));
+    const users = await db
+      .select()
+      .from(schema.user)
+      .where(sql`lower(${schema.user.email}) = 'case@example.test'`);
+    expect(users).toHaveLength(1);
+  });
+
+  it("allows five requests a minute from one IP, then answers 429", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      statuses.push((await post("/sign-in/magic-link", linkBody(`rate${i}@example.test`))).status);
+    }
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
+    expect(sent).toHaveLength(5);
+  });
+
+  it("refuses another site's origin and a foreign callback", async () => {
+    // Better Auth checks Origin when cookies come with the request (the CSRF case).
+    const foreign = await post("/sign-in/magic-link", linkBody("x@example.test"), {
+      origin: "https://evil.example",
+      cookie: "a=b",
+    });
+    expect(foreign.status).toBe(403);
+    const missing = await auth.handler(
+      new Request(`${BASE}/api/auth/sign-out`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: "a=b", "cf-connecting-ip": ip },
+        body: "{}",
+      }),
+    );
+    expect(missing.status).toBe(403);
+    const callback = await post("/sign-in/magic-link", {
+      ...linkBody("x@example.test"),
+      callbackURL: "https://evil.example/steal",
+    });
+    expect(callback.status).toBe(403);
+    expect(sent).toHaveLength(0);
+  });
+});
+
+describe("session", () => {
+  it("is read from the cookie and ends on sign-out", async () => {
+    const res = await get(await requestLink("session@example.test"));
+    const cookie = (sessionCookie(res) ?? "").split(";")[0] ?? "";
+    const headers = new Headers({ cookie });
+    expect((await auth.api.getSession({ headers }))?.user.email).toBe("session@example.test");
+
+    const out = await post("/sign-out", {}, { cookie });
+    expect(out.status).toBe(200);
+    expect(await auth.api.getSession({ headers })).toBeNull();
+    const [row] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.session)
+      .innerJoin(schema.user, eq(schema.user.id, schema.session.userId))
+      .where(eq(schema.user.email, "session@example.test"));
+    expect(row?.n).toBe(0);
+  });
+
+  it("ignores a forged cookie", async () => {
+    const headers = new Headers({ cookie: "__Secure-better-auth.session_token=forged.value" });
+    expect(await auth.api.getSession({ headers })).toBeNull();
+  });
+});
+
+describe("Google", () => {
+  it("starts at Google with our callback and sets the state cookie", async () => {
+    const res = await post("/sign-in/social", {
+      provider: "google",
+      callbackURL: "/dashboard",
+      errorCallbackURL: "/sign-in?via=google",
+    });
+    expect(res.status).toBe(200);
+    const { url } = (await res.json()) as { url: string };
+    const google = new URL(url);
+    expect(google.hostname).toBe("accounts.google.com");
+    expect(google.searchParams.get("redirect_uri")).toBe(`${BASE}/api/auth/callback/google`);
+    expect(google.searchParams.get("state")).toBeTruthy();
+    expect(google.searchParams.get("prompt")).toBe("select_account");
+    expect(res.headers.getSetCookie().length).toBeGreaterThan(0);
+  });
+
+  it("refuses a callback without a valid state", async () => {
+    const res = await get(`${BASE}/api/auth/callback/google?code=abc&state=forged`);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toContain("error=");
+    expect(sessionCookie(res)).toBeUndefined();
+  });
+});
+
+describe("user creation", () => {
+  it("refuses to create a user whose email is not verified", async () => {
+    const ctx = await auth.$context;
+    const created = await ctx.internalAdapter
+      // As a Google sign-up with an unverified address would reach it.
+      .createUser(
+        { email: "unverified@example.test", name: "", emailVerified: false },
+        { method: "oauth", oauth: { providerId: "google" } },
+      )
+      .catch(() => null);
+    expect(created).toBeNull();
+    const rows = await db
+      .select()
+      .from(schema.user)
+      .where(eq(schema.user.email, "unverified@example.test"));
+    expect(rows).toHaveLength(0);
+  });
+});

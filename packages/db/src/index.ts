@@ -1,1 +1,1 @@
-export * as schema from "./schema/auth.ts";
+export * as schema from "./schema/index.ts";

@@ -8,6 +8,13 @@
       "when": 1796309621342,
       "tag": "0000_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796443704795,
+      "tag": "0001_outbox",
+      "breakpoints": true
     }
   ]
 }
