@@ -11,6 +11,8 @@ export default defineConfig({
     // Until custom domains (Phase 2 and 3), the workers.dev URL is how each environment is reached.
     workersDev: true,
     observability: { enabled: true },
+    // Run next to the Neon database in Frankfurt (DECISIONS.md, 2026-12-04: ~5 ms a query).
+    placement: { region: "aws:eu-central-1" },
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",

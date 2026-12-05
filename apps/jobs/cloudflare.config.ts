@@ -14,6 +14,8 @@ export default defineConfig({
       compatibilityFlags: ["nodejs_compat"],
       workersDev: false,
       observability: { enabled: true },
+      // Run next to the Neon database in Frankfurt (DECISIONS.md, 2026-12-04: ~5 ms a query).
+      placement: { region: "aws:eu-central-1" },
       env: {
         HYPERDRIVE: bindings.hyperdrive({
           id: hyperdriveId(mode),
