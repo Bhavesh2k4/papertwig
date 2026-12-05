@@ -2,10 +2,40 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 01-foundation
-**Current slice:** 6 (observability) done on preview (PR #3, fix PR #4). Phase 1 complete
-on preview; production still runs slice 5 until the owner starts a production deploy.
-Next: Phase 2, after the owner approves its plan.
+**Current phase:** 02-accounts
+**Current slice:** 1 (sign-in) built and tested locally on branch `phase2-slice1`, not
+merged or deployed. Before merging (a merge deploys preview): the owner creates the
+Hyperdrive configs, queues, Google OAuth client and Worker secrets listed under Open.
+
+## Done (Phase 2)
+
+- Slice 1 (local), 2026-12-05: magic link and Google sign-in. `apps/app`: `lib/auth.ts`
+  (Better Auth 1.7.29, magic link 10 min hashed, Google, rate limits in Postgres,
+  unverified-email users refused, Google tokens encrypted), `lib/server.ts` (env check,
+  `withAuth`, `getSession`, outbox enqueue), `lib/forward.ts` (Origin check, form post to
+  `auth.handler`, 303 with cookies); routes `/api/auth/[...all]`, `/sign-in/email`,
+  `/sign-in/google`, `/sign-out`; pages `/sign-in`, `/sign-in/check-email`; dashboard
+  layout redirects signed-out visitors (replaces the production 404); sign-out in the
+  sidebar. Outbox: `0001_outbox` migration, `packages/db/outbox.ts`, `packages/core`
+  (seal, topics, sign-in input), `packages/email` (template, Resend send), `apps/jobs`
+  queue consumer and per-minute sweeper. `packages/platform`: `withDb`, resource names
+  per mode. CI e2e job now has Postgres and throwaway env values. Our own form instead of
+  Better Auth UI (owner). Dependencies: better-auth 1.7.29, resend 6.41.0 (approved in
+  Phase 0); existing pg, drizzle-orm, uuidv7, zod, @types/node added to more packages.
+  Evidence: `pnpm check`, `typecheck`, `test` (244), `build`, `test:db` (27: +16 auth,
+  +11 outbox), `e2e` 36/36 (owner ran it after restarting `pnpm dev`). On the
+  local build with curl: foreign or missing Origin 403 on all three form routes; bad email
+  back with an error; outbox row sealed (no plain email or token); link signs in (302,
+  `__Secure-` cookie, HttpOnly, Secure, SameSite=Lax, no Domain, 7 days); reused link
+  `INVALID_TOKEN`; sign-out clears the cookie and the old cookie no longer opens the
+  dashboard; Google start redirects to accounts.google.com with our callback, PKCE and a
+  5-minute state cookie; no email or token in the server log; secret values absent from
+  the build output. Deliberate breaks caught: row lock removed (concurrency test), plain
+  token storage, no unverified-user hook, origin check off (one test each).
+  Not tested: Google sign-in completed (no real OAuth client yet); a real email through
+  Resend and the jobs Worker consuming the app's message locally or deployed; anything on
+  Cloudflare, including Cloudflare replacing a client's `cf-connecting-ip`; Safari,
+  Firefox, real phones, a screen reader.
 
 ## Done (Phase 1)
 
@@ -362,9 +392,9 @@ Next: Phase 2, after the owner approves its plan.
 
 ## Next
 
-Phase 2. Phase 2 replaces the production 404 in
-`apps/app/app/dashboard/layout.tsx` with the session check and adds a database readiness
-check next to `/api/health`. Open with the owner: the logo (twig mark is a placeholder),
+Phase 2 slice 1 on preview (after the owner's setup above), then slice 2 (workspaces and
+projects). Still to place in Phase 2: a database readiness check next to `/api/health`.
+Open with the owner: the logo (twig mark is a placeholder),
 "Start free" routing (DECISIONS, design direction), form branching (later). Phase 7 builds
 the landing page from the reference, with the flock selector above its panel.
 
@@ -382,6 +412,20 @@ redeployed (GET and POST now 404; `SPIKE_TOKEN` kept for `/api/publish`); 100 Ne
 local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Worker.
 
 ## Open issues and blockers
+
+- Owner, before slice 1 merges (preview) and again for production:
+  - Hyperdrive config per environment (caching off, direct Neon host), IDs into
+    `HYPERDRIVE_IDS` in `packages/platform/src/resources.ts` (placeholders now; a deploy
+    with them fails).
+  - Queues `papertwig-outbox-preview` and `-preview-dlq` (production: without `-preview`).
+  - Google OAuth client (Google Cloud Console): redirect URIs
+    `https://papertwig-app-preview.<subdomain>.workers.dev/api/auth/callback/google`, the
+    production one, and `http://localhost:5173/api/auth/callback/google` for local.
+  - Worker secrets with `cf`: app `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
+    `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`; jobs `OUTBOX_KEY` (same
+    value), `RESEND_API_KEY` (rotated, see below).
+  - Resend's test sender delivers only to the account owner's address until a sending
+    domain is verified.
 
 - Before launch: decide again about invocation logs (visitor IPs, seven days) with the
   privacy policy. Kept on for now (DECISIONS, slice 6). Phase 2 must not put secrets in

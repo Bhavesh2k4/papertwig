@@ -67,6 +67,19 @@ jobs:
     name: End-to-end tests
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    services:
+      postgres:
+        # Sign-in tests need the database (same setup as the db job).
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: papertwig
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d papertwig"
+          --health-interval 2s --health-timeout 3s --health-retries 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -76,4 +89,18 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      - name: Local env files (throwaway values made for this run)
+        run: |
+          echo "DATABASE_URL=postgres://postgres@localhost:5434/papertwig" > secrets/scripts/.env
+          key=$(openssl rand -base64 32)
+          {
+            echo "BETTER_AUTH_SECRET=$(openssl rand -base64 48)"
+            echo "GOOGLE_CLIENT_ID=ci-placeholder"
+            echo "GOOGLE_CLIENT_SECRET=ci-placeholder"
+            echo "OUTBOX_KEY=$key"
+          } > secrets/app/.env
+          echo "BETTER_AUTH_URL=http://localhost:5173" > secrets/app/.env.development
+          echo "BETTER_AUTH_URL=http://localhost:4301" > secrets/app/.env.production
+          printf 'OUTBOX_KEY=%s\nRESEND_API_KEY=ci-placeholder\n' "$key" > secrets/jobs/.env
+      - run: pnpm db:migrate
       - run: pnpm e2e

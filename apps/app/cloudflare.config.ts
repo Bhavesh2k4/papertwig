@@ -1,3 +1,4 @@
+import { hyperdriveId, LOCAL_DATABASE_URL, outboxQueue } from "@papertwig/platform/resources";
 import { workerName } from "@papertwig/platform/worker-name";
 import { bindings, defineConfig, defineWorker } from "cf/config";
 
@@ -17,6 +18,17 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
+      HYPERDRIVE: bindings.hyperdrive({
+        id: hyperdriveId(mode),
+        dev: { connectionString: LOCAL_DATABASE_URL },
+      }),
+      // Producer only: the jobs Worker consumes the outbox queue.
+      QUEUE: bindings.queue({ name: outboxQueue(mode).name }),
+      BETTER_AUTH_URL: bindings.secret(),
+      BETTER_AUTH_SECRET: bindings.secret(),
+      GOOGLE_CLIENT_ID: bindings.secret(),
+      GOOGLE_CLIENT_SECRET: bindings.secret(),
+      OUTBOX_KEY: bindings.secret(),
       // vinext prints every request error's message and stack unless this is set. Built
       // Workers keep it on so only logRequestError's redacted line reaches Workers Logs;
       // `vite dev` leaves it off to keep full stack traces locally.

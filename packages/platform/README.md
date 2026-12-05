@@ -10,4 +10,11 @@ Typed wrappers for Cloudflare bindings, and env validation. The only place bindi
   values, long strings cut, sensitive keys redacted.
 - `logRequestError`: the body of each app's `onRequestError`.
 
-No bindings yet. See `docs/ARCHITECTURE.md`.
+- `withDb(hyperdrive, waitUntil, fn)` (`/db`): one `pg` client per request through
+  Hyperdrive, closed after the response.
+- `hyperdriveId(mode)`, `outboxQueue(mode)`, `LOCAL_DATABASE_URL` (`/resources`): the
+  Cloudflare resources each `cloudflare.config.ts` binds, per build mode.
+
+Bindings come from `cloudflare:workers`, whose types exist only inside each app, so each
+app has one file that reads them and hands them here (`apps/app/lib/server.ts`,
+`apps/jobs/src/index.ts`). No other file reads `env`.

@@ -222,7 +222,7 @@ bursts; archive old rows to R2. These are estimates: load test first.
 `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `TURNSTILE_SITE_KEY`,
 `TURNSTILE_SECRET_KEY`, `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`,
-`IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY`, `CLOUDFLARE_ACCOUNT_ID`,
+`IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY`, `OUTBOX_KEY`, `CLOUDFLARE_ACCOUNT_ID`,
 `CLOUDFLARE_API_TOKEN`. Local values live in `secrets/<worker>/` (`app`, `pages`,
 `jobs`, and `scripts` for migrations and seed): `.env.example` is committed with names
 only, `.env` is git-ignored and holds the values. Production secrets go on the Worker

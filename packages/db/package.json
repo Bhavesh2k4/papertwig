@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./outbox": "./src/outbox.ts",
+    "./test-database": "./src/test-database.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -21,6 +23,7 @@
     "typescript": "6.0.3"
   },
   "dependencies": {
+    "@papertwig/core": "workspace:*",
     "@papertwig/platform": "workspace:*",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1",

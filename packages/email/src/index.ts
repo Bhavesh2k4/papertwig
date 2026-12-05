@@ -1,2 +1,2 @@
-// Empty until a slice needs this package. See README.md.
-export {};
+export { type EmailContent, escapeHtml, magicLinkEmail } from "./magic-link.ts";
+export { isPermanentStatus, type SendResult, sendEmail } from "./send.ts";
