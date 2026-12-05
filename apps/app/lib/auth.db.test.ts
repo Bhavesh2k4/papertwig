@@ -239,7 +239,11 @@ describe("user creation", () => {
   it("refuses to create a user whose email is not verified", async () => {
     const ctx = await auth.$context;
     const created = await ctx.internalAdapter
-      .createUser({ email: "unverified@example.test", name: "", emailVerified: false })
+      // As a Google sign-up with an unverified address would reach it.
+      .createUser(
+        { email: "unverified@example.test", name: "", emailVerified: false },
+        { method: "oauth", oauth: { providerId: "google" } },
+      )
       .catch(() => null);
     expect(created).toBeNull();
     const rows = await db
