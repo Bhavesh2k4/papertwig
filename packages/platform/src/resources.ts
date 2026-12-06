@@ -3,13 +3,11 @@ import { workerName } from "./worker-name.ts";
 // Cloudflare resources per build mode, used by the cloudflare.config.ts files. Preview and
 // production never share a database or a queue.
 
-// Hyperdrive config IDs (caching off, direct Neon host; ARCHITECTURE.md). Not secrets: an
-// ID is useless without the account's API token.
-// TODO(owner): replace both placeholders with the IDs from `cf hyperdrive create`. A
-// deploy with a placeholder fails, because no such config exists.
+// Hyperdrive configs `papertwig-preview` and `papertwig-production` (caching off, direct
+// Neon host; ARCHITECTURE.md). Not secrets: an ID is useless without the account's token.
 const HYPERDRIVE_IDS = {
-  preview: "00000000000000000000000000000001",
-  production: "00000000000000000000000000000002",
+  preview: "d995f7bdeaac4102a18c00848174f443",
+  production: "6a42e68e68d2467f9b7b92588643c1e4",
 } as const;
 
 // `vite dev`, `cf workers types` and local builds connect to the Docker database through

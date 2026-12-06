@@ -414,10 +414,9 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
 ## Open issues and blockers
 
 - Owner, before slice 1 merges (preview) and again for production:
-  - Hyperdrive config per environment (caching off, direct Neon host), IDs into
-    `HYPERDRIVE_IDS` in `packages/platform/src/resources.ts` (placeholders now; a deploy
-    with them fails).
-  - Queues `papertwig-outbox-preview` and `-preview-dlq` (production: without `-preview`).
+  - Done 2026-12-07: Hyperdrive `papertwig-preview` and `papertwig-production` (direct
+    hosts, caching off, confirmed with `cf hyperdrive get`; IDs in `resources.ts`); queues
+    `papertwig-outbox-preview` and `-preview-dlq`. Production queues still to create.
   - Google OAuth client (Google Cloud Console): redirect URIs
     `https://papertwig-app-preview.<subdomain>.workers.dev/api/auth/callback/google`, the
     production one, and `http://localhost:5173/api/auth/callback/google` for local.
