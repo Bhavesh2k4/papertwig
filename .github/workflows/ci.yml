@@ -58,7 +58,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: echo "DATABASE_URL=postgres://postgres@localhost:5434/papertwig" > secrets/scripts/.env
+      - run: echo "DATABASE_URL=postgres://postgres@localhost:5434/papertwig" > secrets/.env
       - run: pnpm db:migrate
       - run: pnpm db:seed
       - run: pnpm test:db
@@ -89,18 +89,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - name: Local env files (throwaway values made for this run)
+      - name: Local env file (throwaway values made for this run)
         run: |
-          echo "DATABASE_URL=postgres://postgres@localhost:5434/papertwig" > secrets/scripts/.env
-          key=$(openssl rand -base64 32)
           {
+            echo "DATABASE_URL=postgres://postgres@localhost:5434/papertwig"
+            echo "BETTER_AUTH_URL=http://localhost:4301"
             echo "BETTER_AUTH_SECRET=$(openssl rand -base64 48)"
             echo "GOOGLE_CLIENT_ID=ci-placeholder"
             echo "GOOGLE_CLIENT_SECRET=ci-placeholder"
-            echo "OUTBOX_KEY=$key"
-          } > secrets/app/.env
-          echo "BETTER_AUTH_URL=http://localhost:5173" > secrets/app/.env.development
-          echo "BETTER_AUTH_URL=http://localhost:4301" > secrets/app/.env.production
-          printf 'OUTBOX_KEY=%s\nRESEND_API_KEY=ci-placeholder\n' "$key" > secrets/jobs/.env
+            echo "OUTBOX_KEY=$(openssl rand -base64 32)"
+            echo "RESEND_API_KEY=ci-placeholder"
+          } > secrets/.env
       - run: pnpm db:migrate
       - run: pnpm e2e

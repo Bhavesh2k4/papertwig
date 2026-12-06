@@ -8,30 +8,31 @@ Every command runs from the repo root unless a section says otherwise. You need 
 ```sh
 pnpm install                              # also after pulling dependency changes
 pnpm exec playwright install chromium     # browser for pnpm e2e
-cp secrets/app/.env.example secrets/app/.env
-cp secrets/pages/.env.example secrets/pages/.env
-cp secrets/jobs/.env.example secrets/jobs/.env
-cp secrets/scripts/.env.example secrets/scripts/.env
-# then in secrets/scripts/.env set:
-# DATABASE_URL=postgres://postgres:postgres@localhost:5434/papertwig
+cp secrets/.env.example secrets/.env   # then fill in, see below
 pnpm db:up && pnpm db:migrate && pnpm db:seed
 ```
 
-Each `secrets/<worker>/.env.example` lists the variable names that Worker needs. It is
-committed and never holds values. `.env` holds the values and is git-ignored.
+All local values live in one git-ignored file, `secrets/.env`. `secrets/.env.example`
+(committed, names only, a test enforces it) is the only other file in `secrets/`. Every
+app's Vite `envDir` and the database scripts read it. A Worker gets only the secrets its
+`cloudflare.config.ts` declares, so the pages Worker sees none of them and the jobs
+Worker only `OUTBOX_KEY` and `RESEND_API_KEY`. Deployed Workers never read it.
 
-Local sign-in values (all git-ignored, never reused anywhere else):
+Local values (never reused anywhere else):
 
-- `secrets/app/.env`: `BETTER_AUTH_SECRET=` from `openssl rand -base64 48`; `OUTBOX_KEY=`
-  from `openssl rand -base64 32` (the same value goes in `secrets/jobs/.env`);
-  `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a Google OAuth client with the
+- `DATABASE_URL=postgres://postgres:postgres@localhost:5434/papertwig` (the Docker dev
+  password; not a secret).
+- `BETTER_AUTH_URL=http://localhost:4301`: the local build that `pnpm e2e` serves.
+  `pnpm dev` always uses `http://localhost:5173` (set in the app's config).
+- `BETTER_AUTH_SECRET=` from `openssl rand -base64 48`; `OUTBOX_KEY=` from
+  `openssl rand -base64 32` (the app and jobs Workers share it).
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a Google OAuth client with the
   redirect URI `http://localhost:5173/api/auth/callback/google` (any placeholder works if
   you only use email links).
-- `secrets/app/.env.development`: `BETTER_AUTH_URL=http://localhost:5173`.
-  `secrets/app/.env.production`: `BETTER_AUTH_URL=http://localhost:4301` (the local build
-  that `pnpm e2e` serves; Vite picks the file by mode).
-- `secrets/jobs/.env`: `OUTBOX_KEY` as above, `RESEND_API_KEY` (a placeholder makes every
-  email fail as permanent, which is fine unless you need a real inbox).
+- `RESEND_API_KEY` (a placeholder makes every email fail as permanent, which is fine
+  unless you need a real inbox).
+- The `PREVIEW_*` and `PRODUCTION_*` lines are the owner's copies of remote values.
+  Nothing reads them; the deployed Workers get theirs with `cf`.
 
 Locally no email is needed to sign in: the link is in the outbox row, sealed with
 `OUTBOX_KEY`. The e2e tests read it that way (`e2e/sign-in-helpers.ts`).

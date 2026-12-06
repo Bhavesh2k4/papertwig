@@ -5,13 +5,13 @@ import { Client } from "pg";
 
 // Sign-in helpers for the e2e tests. They run against the local build (:4301), which
 // writes magic links to the outbox; nothing sends email here. A test reads its link from
-// the local database and opens it with the outbox key from secrets/app/.env.
+// the local database and opens it with the outbox key from secrets/.env.
 
 export const app = "http://localhost:4301";
 export const STATE_FILE = "e2e/.auth/user.json";
 
-function envFile(name: string): Record<string, string> {
-  return parseEnv(readFileSync(new URL(`../secrets/${name}/.env`, import.meta.url), "utf8"));
+function localEnv(): Record<string, string> {
+  return parseEnv(readFileSync(new URL("../secrets/.env", import.meta.url), "utf8"));
 }
 
 export function uniqueEmail(prefix: string): string {
@@ -40,12 +40,12 @@ async function unseal(key: CryptoKey, id: string, payload: { iv: string; ct: str
 export async function magicLinkFor(email: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
-    b64(envFile("app").OUTBOX_KEY ?? ""),
+    b64(localEnv().OUTBOX_KEY ?? ""),
     "AES-GCM",
     false,
     ["decrypt"],
   );
-  const client = new Client({ connectionString: envFile("scripts").DATABASE_URL });
+  const client = new Client({ connectionString: localEnv().DATABASE_URL });
   await client.connect();
   try {
     for (let attempt = 0; attempt < 20; attempt++) {

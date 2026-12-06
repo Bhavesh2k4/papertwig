@@ -3,16 +3,16 @@ import { fileURLToPath } from "node:url";
 import { parseEnv } from "@papertwig/platform";
 import { scriptsEnvSchema } from "../src/local.ts";
 
-const envFile = fileURLToPath(new URL("../../../secrets/scripts/.env", import.meta.url));
+const envFile = fileURLToPath(new URL("../../../secrets/.env", import.meta.url));
 
-// Reads secrets/scripts/.env (git-ignored). Values already in the shell win.
+// Reads DATABASE_URL from secrets/.env (git-ignored). Values already in the shell win.
 export function loadScriptsEnv(): { DATABASE_URL: string } {
   if (!existsSync(envFile)) {
-    throw new Error("secrets/scripts/.env not found: copy secrets/scripts/.env.example to it.");
+    throw new Error("secrets/.env not found: copy secrets/.env.example to it.");
   }
   process.loadEnvFile(envFile);
   const result = parseEnv(scriptsEnvSchema, process.env);
-  if (!result.ok) throw new Error(`${result.error} (in secrets/scripts/.env)`);
+  if (!result.ok) throw new Error(`${result.error} (in secrets/.env)`);
   return result.env;
 }
 

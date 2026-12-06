@@ -36,6 +36,11 @@ Hyperdrive configs, queues, Google OAuth client and Worker secrets listed under 
   Resend and the jobs Worker consuming the app's message locally or deployed; anything on
   Cloudflare, including Cloudflare replacing a client's `cf-connecting-ip`; Safari,
   Firefox, real phones, a screen reader.
+- Slice 1, 2026-12-07: local env is now one `secrets/.env` plus `secrets/.env.example`
+  (owner); the per-Worker folders are gone. Vite `envDir`, the database scripts, e2e
+  helpers and CI read the one file; `vite dev` sets `BETTER_AUTH_URL` to :5173 in the
+  app's config. Cloudflare resources for preview are created (Hyperdrive with caching
+  off, queue and dead-letter queue, `RESEND_API_KEY` on the jobs Worker).
 
 ## Done (Phase 1)
 

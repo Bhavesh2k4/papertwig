@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 // Builds each app and serves it with `vite preview` (workerd) on its fixed port. Dev-only
 // routes (/dev/*) are 404 in a build, so the app's dev server (:5173, reused if `pnpm dev`
 // is already running) serves the tests that need them. Sign-in needs the local database
-// (pnpm db:up, pnpm db:migrate) and secrets/app/.env, .env.production and scripts/.env.
+// (pnpm db:up, pnpm db:migrate) and secrets/.env.
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: !!process.env.CI,

@@ -27,7 +27,7 @@ setup and database commands: `docs/COMMANDS.md`. From the repo root:
 ```sh
 pnpm install                              # once, and after pulling dependency changes
 pnpm exec playwright install chromium     # once, for pnpm e2e
-# once: copy each secrets/<worker>/.env.example to .env and fill in (see packages/db/README.md)
+# once: copy secrets/.env.example to secrets/.env and fill in (see docs/COMMANDS.md)
 pnpm dev        # app :5173, pages :5174, jobs :5175
 pnpm check      # Biome lint and format check (pnpm exec biome check --write . fixes)
 pnpm typecheck  # generates Worker and route types, then tsc in every package

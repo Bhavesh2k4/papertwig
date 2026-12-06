@@ -26,7 +26,10 @@ export default defineConfig({
       }),
       // Producer only: the jobs Worker consumes the outbox queue.
       QUEUE: bindings.queue({ name: outboxQueue(mode).name }),
-      BETTER_AUTH_URL: bindings.secret(),
+      // `vite dev` is always on :5173. The local build (pnpm e2e, :4301) and deployed
+      // Workers take it as a secret: secrets/.env locally, cf for deployed Workers.
+      BETTER_AUTH_URL:
+        mode === "development" ? bindings.text("http://localhost:5173") : bindings.secret(),
       BETTER_AUTH_SECRET: bindings.secret(),
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),

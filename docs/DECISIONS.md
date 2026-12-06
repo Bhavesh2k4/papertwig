@@ -29,10 +29,16 @@ Newest first. Format: date, decision, why, what would make us change it.
   10 s on other `/sign-in/*`, stored in Postgres. Not per address: someone using many IPs
   can still send many links to one inbox. Change if: abuse shows up; add a per-address
   limit.
-- `BETTER_AUTH_URL` is a secret in production (as ARCHITECTURE lists it), and locally comes
-  from `secrets/app/.env.development` (:5173) or `.env.production` (:4301, the local build
-  for e2e). Why: dev and the e2e build run on different ports, and the Vite plugin loads
-  `.env.<mode>` from `envDir`. The `.production` name means the build mode, not production.
+- `BETTER_AUTH_URL` is a secret on deployed Workers (as ARCHITECTURE lists it) and for the
+  local build (`secrets/.env`, :4301 for e2e). Under `vite dev` it is a text binding,
+  `http://localhost:5173`, in the app's config. Why: dev and the e2e build run on
+  different ports, and one env file cannot hold both.
+- One local env file, `secrets/.env`, plus `secrets/.env.example`; replaces the
+  per-Worker folders of 2026-12-03 (owner). Why: the same values (`OUTBOX_KEY`, Resend,
+  database URLs) were spread over several files. Safe because the Cloudflare plugin fills
+  only the secrets a Worker's config declares; other names in the file never reach it. It
+  also holds the owner's copies of preview and production values, which nothing reads.
+  Change if: a Worker needs a different local value under the same name.
 - The outbox moved from the spike into `packages/db/outbox.ts` and `apps/jobs` unchanged
   in design (DECISIONS 2026-12-02), plus: a payload that cannot be unsealed is permanent
   (`permanent:unsealable`), not retried. Why: retrying cannot fix a key mismatch. Cost: a

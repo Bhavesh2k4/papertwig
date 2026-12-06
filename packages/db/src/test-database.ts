@@ -4,7 +4,7 @@ import { loadScriptsEnv } from "../scripts/env.ts";
 import { runMigrations } from "./migrate.ts";
 
 // For *.db.test.ts only: a throwaway, migrated database on the local Docker server
-// (pnpm db:up), so development data is never touched. Needs secrets/scripts/.env.
+// (pnpm db:up), so development data is never touched. Needs secrets/.env.
 
 async function run(url: string, statement: string): Promise<void> {
   const client = new Client({ connectionString: url });

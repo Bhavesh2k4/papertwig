@@ -4,7 +4,7 @@ Drizzle schema, migrations and repositories. Every repository function takes wor
 
 ## Local database
 
-1. `cp secrets/scripts/.env.example secrets/scripts/.env` and set
+1. `cp secrets/.env.example secrets/.env` and set
    `DATABASE_URL=postgres://postgres:postgres@localhost:5434/papertwig`
    (the Docker dev password; not a secret, but `.env` stays out of git).
 2. `pnpm db:up` starts Postgres 18 in Docker on 127.0.0.1:5434.
