@@ -422,14 +422,20 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
   - Done 2026-12-07: Hyperdrive `papertwig-preview` and `papertwig-production` (direct
     hosts, caching off, confirmed with `cf hyperdrive get`; IDs in `resources.ts`); queues
     `papertwig-outbox-preview` and `-preview-dlq`. Production queues still to create.
-  - Google OAuth client (Google Cloud Console): redirect URIs
-    `https://papertwig-app-preview.<subdomain>.workers.dev/api/auth/callback/google`, the
-    production one, and `http://localhost:5173/api/auth/callback/google` for local.
+  - Google OAuth: project `papertwig-dev` (consent screen in Testing) with clients
+    `Papertwig local` (`http://localhost:5173/api/auth/callback/google`) and
+    `Papertwig preview`
+    (`https://papertwig-app-preview.<subdomain>.workers.dev/api/auth/callback/google`).
+    Production gets its own project `papertwig` after the domain step below.
+  - Before production (owner, 2026-12-07: later): attach `papertwig.com` (or
+    `app.papertwig.com`, undecided) to the production app Worker; no phase file has this
+    step yet. Then the production Google client, a verified Resend sending domain on it,
+    production queues and production Worker secrets.
   - Worker secrets with `cf`: app `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
     `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`; jobs `OUTBOX_KEY` (same
     value), `RESEND_API_KEY` (rotated, see below).
   - Resend's test sender delivers only to the account owner's address until a sending
-    domain is verified.
+    domain is verified (part of the domain step).
 
 - Before launch: decide again about invocation logs (visitor IPs, seven days) with the
   privacy policy. Kept on for now (DECISIONS, slice 6). Phase 2 must not put secrets in
