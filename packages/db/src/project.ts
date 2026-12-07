@@ -2,6 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import type { Db } from "./outbox.ts";
 import { project } from "./schema/project.ts";
+import type { WorkspaceId } from "./tenant.ts";
 
 // Tenant repository for projects. Every function takes the workspace id first and scopes
 // every statement by it, so a project id from another workspace reads as not found and
@@ -22,7 +23,7 @@ const columns = {
   createdAt: project.createdAt,
 };
 
-export async function listProjects(workspaceId: string, db: Db): Promise<Project[]> {
+export async function listProjects(workspaceId: WorkspaceId, db: Db): Promise<Project[]> {
   return db
     .select(columns)
     .from(project)
@@ -30,7 +31,11 @@ export async function listProjects(workspaceId: string, db: Db): Promise<Project
     .orderBy(asc(project.createdAt), asc(project.id));
 }
 
-export async function getProject(workspaceId: string, db: Db, id: string): Promise<Project | null> {
+export async function getProject(
+  workspaceId: WorkspaceId,
+  db: Db,
+  id: string,
+): Promise<Project | null> {
   const [row] = await db
     .select(columns)
     .from(project)
@@ -39,7 +44,7 @@ export async function getProject(workspaceId: string, db: Db, id: string): Promi
 }
 
 export async function createProject(
-  workspaceId: string,
+  workspaceId: WorkspaceId,
   db: Db,
   input: { name: string; slug: string },
 ): Promise<CreateProjectResult> {
@@ -59,7 +64,7 @@ export async function createProject(
 }
 
 export async function renameProject(
-  workspaceId: string,
+  workspaceId: WorkspaceId,
   db: Db,
   id: string,
   name: string,
@@ -73,7 +78,7 @@ export async function renameProject(
 }
 
 export async function deleteProject(
-  workspaceId: string,
+  workspaceId: WorkspaceId,
   db: Db,
   id: string,
 ): Promise<ChangeProjectResult> {

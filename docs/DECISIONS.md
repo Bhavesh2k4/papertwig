@@ -2,6 +2,26 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-07: tenant guard (Phase 2 slice 3)
+
+- The guard is a branded `WorkspaceId` type, a unit test over the schema and the
+  repository sources, and a Biome import fence on `apps/` (ARCHITECTURE.md, "Tenant
+  guard"). No new runtime code: `withWorkspace` stays the one authorisation helper. Why:
+  slice 2 already scoped every query; what was missing was a way for the next tables to
+  fail loudly when they skip it. Owner approved the plan, including the source check.
+- The source check reads files with regular expressions, so it is brittle by design: it
+  fails closed (modules and tables are tenant unless named, with a reason, in
+  `tenant.test.ts`; a stale exemption fails too) and bans exported arrow functions in
+  repositories so they cannot slip past. Change if: it gets in the way; then move to the
+  TypeScript compiler API.
+- Tests may cast to `WorkspaceId` (to try an unknown workspace); app and package code may
+  not, except `workspace.ts`.
+- `insertOutbox` takes `WorkspaceId | null`; `outbox` stays a global table (system topics
+  have no workspace, and jobs read rows by id).
+- Not done: Postgres row-level security as a second layer; roles (`requireRole`), since
+  only owners exist. Change if: invites arrive, or a review finds a query path the three
+  checks miss.
+
 ## 2026-12-07: workspaces and projects (Phase 2 slice 2)
 
 - Workspaces are written by our own `ensureWorkspace`, not the Better Auth organization

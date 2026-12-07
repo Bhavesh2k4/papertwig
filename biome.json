@@ -45,5 +45,33 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["apps/**", "!apps/app/lib/auth.ts", "!**/*.db.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@papertwig/db": "Apps reach the database only through repository functions in @papertwig/db (AGENTS.md, tenant guard).",
+                  "@papertwig/db/test-database": "Apps reach the database only through repository functions in @papertwig/db (AGENTS.md, tenant guard).",
+                  "drizzle-orm": "Apps reach the database only through repository functions in @papertwig/db (AGENTS.md, tenant guard).",
+                  "pg": "Apps reach the database only through repository functions in @papertwig/db (AGENTS.md, tenant guard)."
+                },
+                "patterns": [
+                  {
+                    "group": ["drizzle-orm/*"],
+                    "message": "Apps reach the database only through repository functions in @papertwig/db (AGENTS.md, tenant guard)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

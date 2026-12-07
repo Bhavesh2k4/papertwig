@@ -3,11 +3,36 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 02-accounts
-**Current slice:** 2 (workspaces and projects) merged (PR #6) and working on preview.
-Slice 3 (tenant guard) is next. Production waits for the domain step under Open.
+**Current slice:** 3 (tenant guard) done locally on branch `phase2-slice3`, not merged.
+Slice 4 (entitlements) is next. Production waits for the domain step under Open.
 
 ## Done (Phase 2)
 
+- Slice 3 (local), 2026-12-07: tenant guard. Most of the slice came with slice 2 (scoped
+  project repository, `withWorkspace`, A/B tests); this slice enforces the rule.
+  `packages/db/src/tenant.ts`: branded `WorkspaceId`, made only in `workspace.ts`;
+  `project.ts` and `insertOutbox` take it first; `withWorkspace` passes it on.
+  `tenant.test.ts` (unit, no database): every table not on its global list has a
+  non-null `workspace_id` referencing `organization` with cascade delete and non-unique
+  indexes led by it; every exported function in a repository module takes
+  `workspaceId: WorkspaceId` first (no exported arrows); no `as WorkspaceId` outside
+  `workspace.ts` in app or package code (tests may cast); stale exemptions fail; each
+  check has fixtures proving it catches a break; a `@ts-expect-error` shows a plain string
+  is refused. `biome.json`: `noRestrictedImports` in `apps/` for `drizzle-orm(/*)`, `pg`,
+  `@papertwig/db` and `test-database`, except `apps/app/lib/auth.ts` and `*.db.test.ts`.
+  e2e: user B replaying A's held-back delete gets "That project no longer exists." and
+  A's project stays. No schema change, dependencies or variables.
+  Evidence: `pnpm check`, `typecheck`, `test` (271: +11), `test:db` (44), `build`, `e2e`
+  43/43 (+1). Deliberate breaks on real code, each caught then reverted: a repository
+  function taking `id` first (source check), `as WorkspaceId` in `lib/server.ts` (cast
+  check), a schema table without `workspace_id` (schema check), `deleteProject` fed a form
+  field (tsc), drizzle and schema imports in `apps/app/lib` (Biome, 3 errors), and
+  `deleteProject` without the workspace filter (new e2e test failed).
+  Build also prints `FILE_NAME_CONFLICT` for fonts and CSS (not listed before); this
+  slice touched no CSS, fonts or UI, so it is not from here, but not compared with a
+  build of `main`.
+  Not tested: anything on preview (no runtime change beyond types); the source check
+  against unusual formatting (multi-line generics, overloads).
 - Slice 2 (local), 2026-12-07: workspaces and projects. A first dashboard visit creates
   "My workspace" with the user as owner (`packages/db/src/workspace.ts`, our own rows in
   Better Auth's `organization` and `member`; plugin not enabled, owner chose this).
@@ -438,7 +463,7 @@ Slice 3 (tenant guard) is next. Production waits for the domain step under Open.
 
 ## Next
 
-Phase 2 slice 2 (workspaces and projects), when the owner says go. Still to place in Phase 2: a database readiness check next to `/api/health`.
+Phase 2 slice 4 (entitlements), when the owner says go. Still to place in Phase 2: a database readiness check next to `/api/health`.
 Open with the owner: the logo (twig mark is a placeholder),
 "Start free" routing (DECISIONS, design direction), form branching (later). Phase 7 builds
 the landing page from the reference, with the flock selector above its panel.

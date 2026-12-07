@@ -1,8 +1,9 @@
 import { expect, type Page, type Request, test } from "@playwright/test";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
-// Phase 2 slice 2: workspace on first sign-in, project create, rename, delete. Each test
-// signs in a new user, so it starts with an empty workspace.
+// Phase 2 slices 2 and 3: workspace on first sign-in, project create, rename, delete, and
+// another user replaying A's rename or delete. Each test signs in a new user, so it starts
+// with an empty workspace.
 
 const PROJECTS = `${app}/dashboard/projects`;
 
@@ -173,6 +174,40 @@ test("another user's project id reads as not found and is not changed", async ({
   await page.reload();
   await expect(list(page)).toContainText("A renamed");
   await expect(list(page)).not.toContainText("Taken by B");
+});
+
+test("another user replaying a delete of A's project gets not found; the project stays", async ({
+  page,
+  browser,
+}) => {
+  // User A asks to delete their project; the request is held back, so it never runs.
+  await signIn(page);
+  await page.goto(PROJECTS);
+  await create(page, "A keeps this", newSlug());
+  await expect(list(page)).toContainText("A keeps this");
+  let held: Request | undefined;
+  await page.route(`${PROJECTS}**`, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    held = route.request();
+    await route.abort();
+  });
+  await page.getByRole("button", { name: "Delete A keeps this" }).click();
+  await page.getByRole("button", { name: "Delete project" }).click();
+  await expect.poll(() => held).toBeDefined();
+  await page.unrouteAll();
+  if (!held) throw new Error("Delete request was not captured");
+
+  // User B sends that delete (A's project id) with B's own session.
+  const other = await browser.newContext();
+  const pageB = await other.newPage();
+  await signIn(pageB);
+  const res = await replay(pageB, held, app);
+  expect(res.status()).toBe(200);
+  expect(await res.text()).toContain("That project no longer exists.");
+  await other.close();
+
+  await page.goto(PROJECTS);
+  await expect(list(page)).toContainText("A keeps this");
 });
 
 test("390px: the page fits without sideways scrolling", async ({ page }) => {

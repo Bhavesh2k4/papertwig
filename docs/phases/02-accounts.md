@@ -9,7 +9,7 @@
 2. **Workspaces and projects.** Workspace created on first sign-in; project CRUD
    with unique slug and reserved words (`www`, `app`, `api`, `admin` and similar).
 3. **Tenant guard.** Repository pattern and authorisation helper.
-   - [ ] Tests: user A gets "not found" for every read and write of B's records.
+   - [x] Tests: user A gets "not found" for every read and write of B's records.
 4. **Entitlements.** `plans.ts`, usage counters, `can(workspace, action)`.
    - [ ] Boundary tests at limit minus one, limit and limit plus one.
    - [ ] Owner has confirmed the open numbers in `PRODUCT.md`.
