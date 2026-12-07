@@ -2,18 +2,56 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 01-foundation
-**Current slice:** 6 (observability) merged (PR #3) and on preview. One fix pending
-(`cf-ray` format, below). Phase 1 is complete once it is on preview and checked.
-Next: owner decides on IPs in Cloudflare's invocation logs (Open issues), then Phase 2.
+**Current phase:** 02-accounts
+**Current slice:** 1 (sign-in) built and tested locally on branch `phase2-slice1`, not
+merged or deployed. Before merging (a merge deploys preview): the owner creates the
+Hyperdrive configs, queues, Google OAuth client and Worker secrets listed under Open.
+
+## Done (Phase 2)
+
+- Slice 1 (local), 2026-12-05: magic link and Google sign-in. `apps/app`: `lib/auth.ts`
+  (Better Auth 1.7.29, magic link 10 min hashed, Google, rate limits in Postgres,
+  unverified-email users refused, Google tokens encrypted), `lib/server.ts` (env check,
+  `withAuth`, `getSession`, outbox enqueue), `lib/forward.ts` (Origin check, form post to
+  `auth.handler`, 303 with cookies); routes `/api/auth/[...all]`, `/sign-in/email`,
+  `/sign-in/google`, `/sign-out`; pages `/sign-in`, `/sign-in/check-email`; dashboard
+  layout redirects signed-out visitors (replaces the production 404); sign-out in the
+  sidebar. Outbox: `0001_outbox` migration, `packages/db/outbox.ts`, `packages/core`
+  (seal, topics, sign-in input), `packages/email` (template, Resend send), `apps/jobs`
+  queue consumer and per-minute sweeper. `packages/platform`: `withDb`, resource names
+  per mode. CI e2e job now has Postgres and throwaway env values. Our own form instead of
+  Better Auth UI (owner). Dependencies: better-auth 1.7.29, resend 6.41.0 (approved in
+  Phase 0); existing pg, drizzle-orm, uuidv7, zod, @types/node added to more packages.
+  Evidence: `pnpm check`, `typecheck`, `test` (244), `build`, `test:db` (27: +16 auth,
+  +11 outbox), `e2e` 36/36 (owner ran it after restarting `pnpm dev`). On the
+  local build with curl: foreign or missing Origin 403 on all three form routes; bad email
+  back with an error; outbox row sealed (no plain email or token); link signs in (302,
+  `__Secure-` cookie, HttpOnly, Secure, SameSite=Lax, no Domain, 7 days); reused link
+  `INVALID_TOKEN`; sign-out clears the cookie and the old cookie no longer opens the
+  dashboard; Google start redirects to accounts.google.com with our callback, PKCE and a
+  5-minute state cookie; no email or token in the server log; secret values absent from
+  the build output. Deliberate breaks caught: row lock removed (concurrency test), plain
+  token storage, no unverified-user hook, origin check off (one test each).
+  Not tested: the jobs Worker consuming the app's message deployed; anything on
+  Cloudflare, including Cloudflare replacing a client's `cf-connecting-ip`; Safari,
+  Firefox, real phones, a screen reader.
+- Slice 1, 2026-12-07: local env is now one `secrets/.env` plus `secrets/.env.example`
+  (owner); the per-Worker folders are gone. Vite `envDir`, the database scripts, e2e
+  helpers and CI read the one file; `vite dev` sets `BETTER_AUTH_URL` to :5173 in the
+  app's config. Cloudflare resources for preview are created (Hyperdrive with caching
+  off, queue and dead-letter queue, `RESEND_API_KEY` on the jobs Worker).
 
 ## Done (Phase 1)
+
+- Slice 6 fix on preview, 2026-12-04 (`f972b90`): `x-request-id` equals `cf-ray` without
+  its suffix on app and pages (health, home, 404). A client-sent `cf-ray` is replaced by
+  Cloudflare before the Worker sees it, and a client `x-request-id` is ignored.
 
 - Slice 6 on preview, 2026-12-04 (`78c6eab`): `/api/health` 200 with `no-store` on app and
   pages, HEAD 200; a forged `x-request-id` or `cf-ray` is replaced; 404s carry an ID. Bug:
   every ID was a UUID, because a Worker receives `cf-ray` as 16 hex digits without the
   `-MRS` suffix the response shows (seen in the invocation log). Fix: suffix optional,
-  test added; not yet deployed. CPU time from Workers Logs (25 requests, all `ok`): warm
+  test added; deployed in `f972b90` (entry above). CPU time from Workers Logs (25 requests, all `ok`): warm
   3-13 ms, the first request on a fresh isolate 21-141 ms (above the Free plan's 10 ms;
   no errors seen). Cloudflare's invocation log stores the full URL and request headers:
   it redacts `Cookie`, `Authorization` and the query values `token` and `email`, but keeps
@@ -358,10 +396,9 @@ Next: owner decides on IPs in Cloudflare's invocation logs (Open issues), then P
 
 ## Next
 
-After the `cf-ray` fix reaches preview: `curl -sI <app-preview>/api/health` should show
-`x-request-id` equal to the `cf-ray` without its `-MRS` suffix. Then Phase 2. Phase 2 replaces the production 404 in
-`apps/app/app/dashboard/layout.tsx` with the session check and adds a database readiness
-check next to `/api/health`. Open with the owner: the logo (twig mark is a placeholder),
+Phase 2 slice 1 on preview (after the owner's setup above), then slice 2 (workspaces and
+projects). Still to place in Phase 2: a database readiness check next to `/api/health`.
+Open with the owner: the logo (twig mark is a placeholder),
 "Start free" routing (DECISIONS, design direction), form branching (later). Phase 7 builds
 the landing page from the reference, with the flock selector above its panel.
 
@@ -380,10 +417,37 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
 
 ## Open issues and blockers
 
-- Workers Logs invocation entries keep visitor IPs and non-sensitive-looking query values
-  for seven days (slice 6). Owner to decide: accept, or turn invocation logs off
-  (`observability.logs.invocationLogs: false`, losing per-request CPU and status). Phase
-  2 must not put secrets in query strings other than names Cloudflare redacts.
+- Owner, before slice 1 merges (preview) and again for production:
+  - Done 2026-12-07: Hyperdrive `papertwig-preview` and `papertwig-production` (direct
+    hosts, caching off, confirmed with `cf hyperdrive get`; IDs in `resources.ts`); queues
+    `papertwig-outbox-preview` and `-preview-dlq`. Production queues still to create.
+  - Google OAuth: project `papertwig-dev` (consent screen in Testing) with clients
+    `Papertwig local` (`http://localhost:5173/api/auth/callback/google`) and
+    `Papertwig preview`
+    (`https://papertwig-app-preview.<subdomain>.workers.dev/api/auth/callback/google`).
+    Production gets its own project `papertwig` after the domain step below.
+  - Before production (owner, 2026-12-07: later): attach `papertwig.com` (or
+    `app.papertwig.com`, undecided) to the production app Worker; no phase file has this
+    step yet. Then the production Google client, a verified Resend sending domain on it,
+    production queues and production Worker secrets.
+  - Done 2026-12-07: `papertwig-dev` Google project with local and preview clients;
+    preview Worker secrets set (app: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, Google pair,
+    `OUTBOX_KEY`; jobs: `OUTBOX_KEY`, `RESEND_API_KEY`), owner's copies in `secrets/.env`.
+  - Done 2026-12-07, local `pnpm dev` (owner, in Chrome): Google sign-in with the
+    `papertwig-dev` client lands on the dashboard; a magic link arrived in Gmail through
+    Resend and the local jobs Worker and signed in. Database: Google account row with an
+    encrypted access token, user email verified, outbox row processed with payload cleared.
+- Sign-in UI and the logo are a bare working version; refactor both later (owner,
+  2026-12-07).
+  - Worker secrets with `cf`: app `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
+    `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`; jobs `OUTBOX_KEY` (same
+    value), `RESEND_API_KEY` (rotated, see below).
+  - Resend's test sender delivers only to the account owner's address until a sending
+    domain is verified (part of the domain step).
+
+- Before launch: decide again about invocation logs (visitor IPs, seven days) with the
+  privacy policy. Kept on for now (DECISIONS, slice 6). Phase 2 must not put secrets in
+  query strings.
 - Cold-start CPU (21-141 ms) is above the Free plan's 10 ms per request. Watch for error
   1102 on preview; a reason to move to Workers Paid before launch (DECISIONS).
 

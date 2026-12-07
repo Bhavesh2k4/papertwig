@@ -8,17 +8,34 @@ Every command runs from the repo root unless a section says otherwise. You need 
 ```sh
 pnpm install                              # also after pulling dependency changes
 pnpm exec playwright install chromium     # browser for pnpm e2e
-cp secrets/app/.env.example secrets/app/.env
-cp secrets/pages/.env.example secrets/pages/.env
-cp secrets/jobs/.env.example secrets/jobs/.env
-cp secrets/scripts/.env.example secrets/scripts/.env
-# then in secrets/scripts/.env set:
-# DATABASE_URL=postgres://postgres:postgres@localhost:5434/papertwig
+cp secrets/.env.example secrets/.env   # then fill in, see below
 pnpm db:up && pnpm db:migrate && pnpm db:seed
 ```
 
-Each `secrets/<worker>/.env.example` lists the variable names that Worker needs. It is
-committed and never holds values. `.env` holds the values and is git-ignored.
+All local values live in one git-ignored file, `secrets/.env`. `secrets/.env.example`
+(committed, names only, a test enforces it) is the only other file in `secrets/`. Every
+app's Vite `envDir` and the database scripts read it. A Worker gets only the secrets its
+`cloudflare.config.ts` declares, so the pages Worker sees none of them and the jobs
+Worker only `OUTBOX_KEY` and `RESEND_API_KEY`. Deployed Workers never read it.
+
+Local values (never reused anywhere else):
+
+- `DATABASE_URL=postgres://postgres:postgres@localhost:5434/papertwig` (the Docker dev
+  password; not a secret).
+- `BETTER_AUTH_URL=http://localhost:4301`: the local build that `pnpm e2e` serves.
+  `pnpm dev` always uses `http://localhost:5173` (set in the app's config).
+- `BETTER_AUTH_SECRET=` from `openssl rand -base64 48`; `OUTBOX_KEY=` from
+  `openssl rand -base64 32` (the app and jobs Workers share it).
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a Google OAuth client with the
+  redirect URI `http://localhost:5173/api/auth/callback/google` (any placeholder works if
+  you only use email links).
+- `RESEND_API_KEY` (a placeholder makes every email fail as permanent, which is fine
+  unless you need a real inbox).
+- The `PREVIEW_*` and `PRODUCTION_*` lines are the owner's copies of remote values.
+  Nothing reads them; the deployed Workers get theirs with `cf`.
+
+Locally no email is needed to sign in: the link is in the outbox row, sealed with
+`OUTBOX_KEY`. The e2e tests read it that way (`e2e/sign-in-helpers.ts`).
 
 ## Daily work
 
@@ -62,7 +79,8 @@ pnpm --filter @papertwig/jobs dev       # or build, typecheck
 ## CI (GitHub Actions)
 
 `.github/workflows/ci.yml` runs on every pull request and push to `main`: lint, types, unit
-tests and build; database tests (Postgres 18 service); e2e. No secrets. The `main` ruleset
+tests and build; database tests (Postgres 18 service); e2e (Postgres 18 service and
+throwaway local env values made in the job). No secrets. The `main` ruleset
 requires a pull request and all three checks, so a red run blocks the merge.
 
 ## Environments and deploys
@@ -87,7 +105,13 @@ app and pages.
 - Migrations must work with the code already running (add first, remove later): a rollback
   restores Worker code, not the schema.
 - Secrets live in the GitHub environments (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
-  `DATABASE_URL`) and, once Workers read them, on the Worker with `cf`. Never in a file.
+  `DATABASE_URL`) and on each Worker with `cf workers secrets update <name>` (see its
+  `--help`). Never in a file. App Worker: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
+  `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`. Jobs Worker: `OUTBOX_KEY` (same
+  value as the app's in that environment), `RESEND_API_KEY`.
+- Per environment, the Workers also need a Hyperdrive config (caching off, direct Neon
+  host; its ID goes in `HYPERDRIVE_IDS` in `packages/platform/src/resources.ts`) and the
+  queues `papertwig-outbox[-preview]` and `papertwig-outbox[-preview]-dlq`.
 
 ## Logs
 

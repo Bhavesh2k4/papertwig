@@ -4,6 +4,6 @@ import { defineConfig } from "drizzle-kit";
 // Migrations are applied by scripts/migrate.ts.
 export default defineConfig({
   dialect: "postgresql",
-  schema: "./src/schema/auth.ts",
+  schema: "./src/schema",
   out: "./drizzle",
 });

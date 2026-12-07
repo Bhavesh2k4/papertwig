@@ -11,6 +11,10 @@
   },
   "devDependencies": {
     "@papertwig/config": "workspace:*",
+    "@types/node": "26.6.11",
     "typescript": "6.0.3"
+  },
+  "dependencies": {
+    "resend": "6.41.0"
   }
 }

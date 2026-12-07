@@ -1,14 +1,19 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // Builds each app and serves it with `vite preview` (workerd) on its fixed port. Dev-only
-// routes (/dashboard until Phase 2, /dev/*) are 404 in a build, so the app's dev server
-// (:5173, reused if `pnpm dev` is already running) serves the tests that need them.
+// routes (/dev/*) are 404 in a build, so the app's dev server (:5173, reused if `pnpm dev`
+// is already running) serves the tests that need them. Sign-in needs the local database
+// (pnpm db:up, pnpm db:migrate) and secrets/.env.
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   use: { trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    // Signs in once and saves the session for the dashboard tests (e2e/.auth, git-ignored).
+    { name: "setup", testMatch: /auth\.setup\.ts/ },
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, dependencies: ["setup"] },
+  ],
   webServer: [
     {
       command: "pnpm --filter @papertwig/app build && pnpm --filter @papertwig/app start",

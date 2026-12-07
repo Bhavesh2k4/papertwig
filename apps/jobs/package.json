@@ -16,5 +16,12 @@
     "cf": "1.0.0-rc.7",
     "typescript": "6.0.3",
     "vite": "8.3.0"
+  },
+  "dependencies": {
+    "@papertwig/core": "workspace:*",
+    "@papertwig/db": "workspace:*",
+    "@papertwig/email": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "zod": "4.6.7"
   }
 }

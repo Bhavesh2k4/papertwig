@@ -2,6 +2,59 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-05: sign-in (Phase 2 slice 1)
+
+- Our own sign-in form, not Better Auth UI (owner). Why: `@better-auth-ui/react` 1.7.34 is
+  MIT in its repo but ships no licence file, and needs `@better-auth/passkey`,
+  `@better-auth/api-key`, `@better-auth/agent-auth`, TanStack Query and more as required
+  peers for features we do not use. One page from our shadcn parts. No react-email yet:
+  the email is plain HTML and text. Change if: account screens grow (settings, invites).
+- Sign-in and sign-out are plain HTML form posts to route handlers (`/sign-in/email`,
+  `/sign-in/google`, `/sign-out`) that call `auth.handler` and pass on its cookies in a 303.
+  Why: works without JavaScript, keeps Better Auth's rate limits, and copies the OAuth
+  state and session cookies without `nextCookies()` (which imports `next/headers` from
+  Better Auth's side; untried on vinext). Each handler checks `Origin` equals
+  `BETTER_AUTH_URL` first, because Better Auth checks Origin only on requests that carry
+  cookies.
+- Better Auth's origin and CSRF checks are set explicitly (`disableOriginCheck: false`,
+  `disableCSRFCheck: false`). Why: it turns them off under `NODE_ENV=test`, so without this
+  the tests passed for the wrong reason (found while writing them).
+- No user row without a verified email (`databaseHooks.user.create.before`). Why: a Google
+  account with an unverified address could otherwise create a user in someone else's
+  name, whom the real owner would later be signed in to by magic link. Linking a Google
+  sign-in to an existing user also needs Google's `email_verified` and a verified local
+  user (Better Auth defaults, written out). Google tokens are encrypted at rest
+  (`encryptOAuthTokens`); we only use Google to prove identity.
+- Rate limits are Better Auth's: 5 link requests and verifies per IP per minute, 3 per
+  10 s on other `/sign-in/*`, stored in Postgres. Not per address: someone using many IPs
+  can still send many links to one inbox. Change if: abuse shows up; add a per-address
+  limit.
+- `BETTER_AUTH_URL` is a secret on deployed Workers (as ARCHITECTURE lists it) and for the
+  local build (`secrets/.env`, :4301 for e2e). Under `vite dev` it is a text binding,
+  `http://localhost:5173`, in the app's config. Why: dev and the e2e build run on
+  different ports, and one env file cannot hold both.
+- One local env file, `secrets/.env`, plus `secrets/.env.example`; replaces the
+  per-Worker folders of 2026-12-03 (owner). Why: the same values (`OUTBOX_KEY`, Resend,
+  database URLs) were spread over several files. Safe because the Cloudflare plugin fills
+  only the secrets a Worker's config declares; other names in the file never reach it. It
+  also holds the owner's copies of preview and production values, which nothing reads.
+  Change if: a Worker needs a different local value under the same name.
+- The outbox moved from the spike into `packages/db/outbox.ts` and `apps/jobs` unchanged
+  in design (DECISIONS 2026-12-02), plus: a payload that cannot be unsealed is permanent
+  (`permanent:unsealable`), not retried. Why: retrying cannot fix a key mismatch. Cost: a
+  wrong `OUTBOX_KEY` on one Worker drops sign-in emails until fixed.
+- Bindings: platform holds the typed helpers (`withDb`, resource names), but each app has
+  one file that imports `cloudflare:workers` (`apps/app/lib/server.ts`,
+  `apps/jobs/src/index.ts`). Why: the runtime types exist only inside each app (generated
+  by `cf workers types`), so platform cannot import that module and still typecheck.
+  Change if: platform gets the Workers types.
+- The e2e tests run the dashboard on the production build, signed in once by a Playwright
+  setup project; the session is saved under `e2e/.auth/` (git-ignored). The tests send
+  their own `cf-connecting-ip` to avoid the per-IP limit; workerd keeps it locally,
+  Cloudflare replaces it.
+- No session cookie cache: every `getSession` reads Postgres. Change if: dashboard latency
+  needs it.
+
 ## 2026-12-04: observability (Phase 1 slice 6)
 
 - Request ID is Cloudflare's `cf-ray` (format-checked: 16 hex digits, the `-MRS` style
@@ -24,6 +77,12 @@ Newest first. Format: date, decision, why, what would make us change it.
 - Health route is `GET /api/health` on app and pages: `{"status":"ok"}`, `no-store`, no
   version, environment or database state. `/api/*` on the pages host is reserved for our
   routes. Change if: a database binding arrives (Phase 2); add a readiness check then.
+- Cloudflare's invocation logs stay on (owner). They keep visitor IPs and query values
+  other than names Cloudflare redacts (`token`, `email`) for seven days. Why: request
+  context and per-route CPU while the product is new; before launch only the owner and
+  agents visit. Never put secrets in query strings. Change if: before launch, decide again
+  with the privacy policy (disclose short-term IP logging, or set
+  `observability.logs.invocationLogs: false`).
 - No Sentry yet (`docs/REUSE.md` lists it as optional). Change if: Workers Logs is not
   enough to find production errors.
 

@@ -6,7 +6,7 @@ import { runMigrations } from "./migrate.ts";
 import { seed, seedAccounts } from "./seed.ts";
 
 // Runs against a throwaway database on the local Docker server (pnpm db:up), so the
-// development data is never touched. Needs secrets/scripts/.env.
+// development data is never touched. Needs secrets/.env.
 const baseUrl = loadScriptsEnv().DATABASE_URL;
 const testDb = `papertwig_test_${uuidv7().replaceAll("-", "")}`;
 const testUrl = withDatabase(baseUrl, testDb);
@@ -61,6 +61,7 @@ describe("migrations and seed on local Postgres", () => {
       "invitation",
       "member",
       "organization",
+      "outbox",
       "rate_limit",
       "session",
       "user",

@@ -5,8 +5,9 @@ import { defineConfig } from "vite";
 // Fixed ports so the apps run side by side (see AGENTS.md, Commands). The workerd
 // inspector is on in dev only, so `pnpm e2e` (preview) can run while `pnpm dev` does.
 export default defineConfig(({ isPreview }) => ({
-  // Local env values come from secrets/app/.env (see secrets/app/.env.example).
-  envDir: "../../secrets/app",
+  // Local env values come from secrets/.env (see secrets/.env.example). The Worker gets
+  // only the secrets its cloudflare.config.ts declares.
+  envDir: "../../secrets",
   server: { port: 5173, strictPort: true },
   preview: { port: 4301, strictPort: true },
   plugins: [

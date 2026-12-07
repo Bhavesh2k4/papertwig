@@ -1,4 +1,8 @@
 {
   "extends": "@papertwig/config/tsconfig.base.json",
+  "compilerOptions": {
+    // Only for runtime globals shared by Node and workerd (crypto, btoa, TextEncoder).
+    "types": ["node"]
+  },
   "include": ["src"]
 }
