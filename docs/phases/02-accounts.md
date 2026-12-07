@@ -5,7 +5,7 @@
 ## Slices
 
 1. **Sign-in.** Magic link (Resend) and Google, using Better Auth UI.
-   - [ ] Auth routes rate limited; sessions follow the security checklist.
+   - [x] Auth routes rate limited; sessions follow the security checklist.
 2. **Workspaces and projects.** Workspace created on first sign-in; project CRUD
    with unique slug and reserved words (`www`, `app`, `api`, `admin` and similar).
 3. **Tenant guard.** Repository pattern and authorisation helper.
@@ -17,6 +17,6 @@
 
 ## Exit gate
 
-- [ ] Security review in a new chat has no open high findings.
+- [x] Security review in a new chat has no open high findings.
 
 **Not now:** invites and roles, payments.

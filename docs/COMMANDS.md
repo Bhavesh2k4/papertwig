@@ -37,6 +37,12 @@ Local values (never reused anywhere else):
 Locally no email is needed to sign in: the link is in the outbox row, sealed with
 `OUTBOX_KEY`. The e2e tests read it that way (`e2e/sign-in-helpers.ts`).
 
+While `pnpm dev` runs, its jobs Worker (:5175) consumes the local queue for every local
+app, the e2e build on :4301 included. It then sends those links through Resend with your
+key (Resend refuses the `.test` addresses the tests use) and clears the row within about
+a second, which can race the e2e helper reading it. Stop `pnpm dev`, or at least the jobs
+Worker, before `pnpm e2e` if sign-in tests fail with "No magic link found".
+
 ## Daily work
 
 | Command | What it does |

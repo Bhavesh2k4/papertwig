@@ -3,12 +3,50 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 02-accounts
-**Current slice:** 5 (settings) done locally on branch `phase2-slice5`, not committed or
-deployed. Then the Phase 2 exit gate (security review in a new chat). Production waits for
-the domain step under Open.
+**Current slice:** Phase 2 exit gate passed locally (security review, no high findings; all
+findings fixed on `phase2-slice5-wrapup`, not pushed). Next: owner reviews, then merge and
+deploy to preview. Production waits for the domain step under Open.
 
 ## Done (Phase 2)
 
+- Exit gate, 2026-12-07: security review (report in chat). No high findings: 2 medium, 3
+  low, 4 info. Owner approved fixing all (DECISIONS, "Phase 2 security review").
+  Fixes: security headers on every app response (`proxy.ts`: CSP `frame-ancestors 'none'`
+  and more, `X-Frame-Options: DENY`, referrer policy, nosniff); at most 3 sign-in emails
+  per address per 15 minutes from any IP (HMAC key in Better Auth's `rate_limit` table, no
+  migration; check-email page states it); Better Auth database hooks hold `/update-user`
+  and new users to our name and image rules (core `isProfileImage`, `newAccountName`), and
+  a magic-link request's `name` is ignored; Vite 8.3.0 to 8.3.8; notes on the preview
+  same-site issue (DECISIONS) and on `pnpm dev`'s jobs Worker consuming e2e links
+  (COMMANDS). Confirmed by running, before the fixes, on the local build: cross-workspace
+  project rename and delete and workspace delete refused; foreign, `null` and missing
+  Origin refused on the form routes (Server Actions allow a missing Origin, as recorded);
+  open redirects refused; unused Better Auth endpoints off; no secret values in any build
+  output; vinext, plugin-rsc, @vinext/cloudflare and better-auth versions have no
+  advisories. Evidence after the fixes: `pnpm check`, `typecheck`, `test` 318/318 (+4
+  core), `test:db` 73/73 (+7: address limit across IPs, letter case, window reset and 8
+  parallel connections; `/update-user` refusing 9 bad bodies and accepting good ones;
+  ignored magic-link name; Google profile cut), `build`, `e2e` 55/55 (+3: headers on pages,
+  route handlers, Better Auth, redirects, dashboard and export; Chrome refuses to frame
+  `/sign-in`). Deliberate breaks caught: limit off (3 tests), case-sensitive key, update
+  hook off, requester name kept, create image check off, headers removed (3 e2e tests).
+  Check-email page checked by screenshot at 390 and 1440 px. `pnpm audit`: 3 left, dev
+  tools only (esbuild, ws, fflate). Not checked: anything on preview (headers, cookie
+  flags, Cloudflare's `cf-connecting-ip`), real Google sign-in, Host-header poisoning and
+  link reuse by hand (read from code; db tests cover reuse). A running `pnpm dev` keeps
+  Vite 8.3.0 until restarted.
+
+- Slice 5 follow-up (local, `phase2-slice5-wrapup`, not pushed), 2026-12-07: export is
+  JSON only, one "Export everything" button (owner); per-table CSV, the `format` and
+  `table` query and `papaparse` removed. Evidence: `pnpm check`, `typecheck`, `test`
+  314/314 (CSV tests gone), `test:db` 66/66, `build`, `e2e` 52/52 (export test now also
+  checks that user B's export has none of A's data). 390 px screenshot checked.
+- Slice 5 on preview, 2026-12-07: PR #11 merged (CI green; one earlier run was cancelled
+  by the workflow's concurrency rule when a second run started), deploy run green at
+  `07f9fca` (no migration in this slice). Checked signed out from outside: `/api/health`
+  200; `/dashboard/settings` and both export formats 307 to `/sign-in`; a bad export
+  format 404. Not checked on preview: anything signed in (rename, export download,
+  delete, avatar).
 - Slice 5 (local), 2026-12-07: settings. `/dashboard/settings` has Profile (avatar, email,
   name), Workspace (name, plan), Export and Delete workspace. Owner decisions: deleting
   keeps the account (a new empty workspace follows); export as JSON plus one CSV per
@@ -520,8 +558,10 @@ the domain step under Open.
 
 ## Next
 
-Owner reviews slice 5, then commit, PR and preview deploy; then the Phase 2 exit gate
-(security review in a new chat). Still to place in Phase 2: a database readiness check next to `/api/health`.
+Merge the exit-gate fixes and deploy to preview; check the new headers there. Still to
+place in Phase 2: a database readiness check next to `/api/health`. Before Phase 3 serves
+customer content on preview: give preview pages their own registrable domain (DECISIONS,
+security review).
 Open with the owner: the logo (twig mark is a placeholder),
 "Start free" routing (DECISIONS, design direction), form branching (later). Phase 7 builds
 the landing page from the reference, with the flock selector above its panel.
@@ -540,6 +580,10 @@ redeployed (GET and POST now 404; `SPIKE_TOKEN` kept for `/api/publish`); 100 Ne
 local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Worker.
 
 ## Open issues and blockers
+
+- `pnpm test:db` prints one pg warning ("client.query() when the client is already
+  executing a query"); it was there before the security review fixes. Find which test
+  shares a client across parallel queries.
 
 - Production sign-in (owner, 2026-12-07: later): attach `papertwig.com` (or
   `app.papertwig.com`, undecided) to the production app Worker; no phase file has this
