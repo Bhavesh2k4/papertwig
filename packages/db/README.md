@@ -21,3 +21,9 @@ Wipe everything with `docker compose down -v`.
   the same server and drops it afterwards (`createTestDatabase` in `src/test-database.ts`).
 - `outbox.ts`: `insertOutbox`, `processOutboxMessage`, `findStaleOutbox`. System
   functions (the row carries the workspace), not tenant repositories.
+- `workspace.ts`: `ensureWorkspace` and `findWorkspace`, by user (how a session finds its
+  workspace). `ensureWorkspace` creates "My workspace" with the user as owner on first
+  use, under a per-user advisory lock.
+- `project.ts`: tenant repository (`listProjects`, `getProject`, `createProject`,
+  `renameProject`, `deleteProject`), workspace id first; typed `not_found` and
+  `slug_taken` results.

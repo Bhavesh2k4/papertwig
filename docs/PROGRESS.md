@@ -3,11 +3,35 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 02-accounts
-**Current slice:** 1 (sign-in) merged (PR #5) and working on preview. Production waits
-for the domain step under Open. Slice 2 not started.
+**Current slice:** 2 (workspaces and projects) done locally on branch
+`phase2-slice2`, committed, not pushed or deployed. Slice 1 is on preview; production
+waits for the domain step under Open.
 
 ## Done (Phase 2)
 
+- Slice 2 (local), 2026-12-07: workspaces and projects. A first dashboard visit creates
+  "My workspace" with the user as owner (`packages/db/src/workspace.ts`, our own rows in
+  Better Auth's `organization` and `member`; plugin not enabled, owner chose this).
+  `project` table (`0002_project`: uuid id, workspace_id cascade, name 1-60, slug unique
+  with a format check). Slug rules in `packages/core/src/project.ts` (Zod) and
+  `project-rules.ts` (constants, no Zod, for client components): 3-40 characters, `a-z`
+  `0-9` and single inner hyphens, 20 reserved words, fixed once created. Tenant
+  repository `packages/db/src/project.ts`. App: `withWorkspace` in `lib/server.ts`
+  (session, redirect, workspace) used by the dashboard layout, the page and every action;
+  `/dashboard/projects` with create form, rename and delete dialogs, empty state; nav item
+  "Projects". No new dependencies or variables.
+  Evidence: `pnpm check`, `typecheck`, `test` (260: +16 core), `build`, `test:db` (44:
+  +17), `e2e` 42/42 (+6: create, errors keep input, rename and delete, foreign-Origin
+  action 403 with no row, user B replaying A's rename gets "no longer exists" and A's row
+  is unchanged, 390 px no overflow). Deliberate breaks caught: rename without the
+  workspace filter (isolation test), no advisory lock (concurrency test, 3 of 3 runs).
+  Browser assets hold no Zod. Screens checked by screenshot at 390 and 1440 px.
+  New build warning, from vinext itself: `INEFFECTIVE_DYNAMIC_IMPORT` for
+  `vinext/dist/shims/slot.js`, appeared with the first Server Action page; harmless
+  notice, not fixable in our code.
+  Not tested: no-JavaScript use of the dialogs (they need JavaScript), a screen reader,
+  Safari, Firefox, real phones; preview deploy (needs `0002` on preview Neon first).
+  Not done here: plan limits on projects (slice 4), the shared tenant guard (slice 3).
 - Slice 1 (local), 2026-12-05: magic link and Google sign-in. `apps/app`: `lib/auth.ts`
   (Better Auth 1.7.29, magic link 10 min hashed, Google, rate limits in Postgres,
   unverified-email users refused, Google tokens encrypted), `lib/server.ts` (env check,

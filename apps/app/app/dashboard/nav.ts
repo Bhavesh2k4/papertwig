@@ -33,9 +33,11 @@ export const toolItems: NavItem[] = [
   },
 ];
 
+export const projectsItem: NavItem = { label: "Projects", href: "/dashboard/projects" };
+
 export const settingsItem: NavItem = { label: "Settings", href: "/dashboard/settings" };
 
-export const navItems: NavItem[] = [homeItem, ...toolItems, settingsItem];
+export const navItems: NavItem[] = [homeItem, ...toolItems, projectsItem, settingsItem];
 
 /** Home matches only itself; every other item also matches the pages below it. */
 export function isActive(href: string, pathname: string): boolean {

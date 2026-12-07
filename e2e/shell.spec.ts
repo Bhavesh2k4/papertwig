@@ -57,6 +57,7 @@ test.describe("dashboard shell (signed in)", () => {
       "Magpie Forms",
       "Owl Board",
       "Parrot Wall",
+      "Projects",
       "Settings",
     ]);
     await expect(nav(page).getByRole("link", { name: "Home" })).toHaveAttribute(
@@ -95,7 +96,7 @@ test.describe("dashboard shell (signed in)", () => {
     await open(page, `/dashboard`);
     await expect(nav(page)).toBeVisible();
     const seen: string[] = [];
-    for (let i = 0; i < 12 && seen.length < 5; i++) {
+    for (let i = 0; i < 14 && seen.length < 6; i++) {
       await page.keyboard.press("Tab");
       const info = await page.evaluate(() => {
         const el = document.activeElement;
@@ -107,7 +108,14 @@ test.describe("dashboard shell (signed in)", () => {
         seen.push(info.text);
       }
     }
-    expect(seen).toEqual(["Home", "Magpie Forms", "Owl Board", "Parrot Wall", "Settings"]);
+    expect(seen).toEqual([
+      "Home",
+      "Magpie Forms",
+      "Owl Board",
+      "Parrot Wall",
+      "Projects",
+      "Settings",
+    ]);
   });
 
   test("desktop: the trigger collapses the sidebar and the choice survives a reload", async ({
@@ -147,7 +155,7 @@ test.describe("dashboard shell (signed in)", () => {
     const trigger = page.getByRole("button", { name: "Toggle sidebar" });
     await trigger.click();
     await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
-    await expect(nav(page).getByRole("link")).toHaveCount(5);
+    await expect(nav(page).getByRole("link")).toHaveCount(6);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(trigger).toBeFocused();

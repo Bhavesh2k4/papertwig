@@ -4,19 +4,19 @@ import { Logo } from "@papertwig/ui/marks";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getSession } from "@/lib/server.ts";
+import { withWorkspace } from "@/lib/server.ts";
 import { AppSidebar } from "./app-sidebar";
 
 export const metadata: Metadata = { robots: { index: false } };
 
-// App shell. Signed-out visitors go to /sign-in. A layout may not re-render on client
-// navigation, so this is a convenience, not the guard: every page that reads data, every
-// Server Action and every route handler checks the session itself (AGENTS.md).
+// App shell. Signed-out visitors go to /sign-in; a first visit creates the user's
+// workspace. A layout may not re-render on client navigation, so this is a convenience,
+// not the guard: every page that reads data, every Server Action and every route handler
+// checks the session itself (AGENTS.md).
 export default async function DashboardLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  if (!(await getSession())) redirect("/sign-in");
+  await withWorkspace(async () => undefined);
 
   const store = await cookies();
   const defaultOpen = sidebarOpenFromCookie(store.get(SIDEBAR_COOKIE)?.value);

@@ -90,7 +90,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 
 | Table | Key columns and rules |
 |---|---|
-| `project` | workspace_id, name, slug (globally unique, used as subdomain), branding |
+| `project` | workspace_id, name, slug (globally unique, used as subdomain, fixed once created), branding (added when pages use it) |
 | `custom_domain` | workspace_id, project_id, hostname (unique), status, provider_id |
 | `form` | workspace_id, project_id, kind (form, waitlist), slug, status, draft_schema, published_version_id |
 | `form_version` | workspace_id, form_id, number, schema; immutable |

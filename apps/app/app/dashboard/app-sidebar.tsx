@@ -14,10 +14,10 @@ import {
   useSidebar,
 } from "@papertwig/ui/components/sidebar";
 import { BirdMark, birdOfTool, Logo, LogoMark } from "@papertwig/ui/marks";
-import { HouseIcon, LogOutIcon, SettingsIcon } from "lucide-react";
+import { FolderIcon, HouseIcon, LogOutIcon, SettingsIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { homeItem, isActive, type NavItem, settingsItem, toolItems } from "./nav";
+import { homeItem, isActive, type NavItem, projectsItem, settingsItem, toolItems } from "./nav";
 
 function NavLink({ item }: { item: NavItem }) {
   const pathname = usePathname();
@@ -26,6 +26,7 @@ function NavLink({ item }: { item: NavItem }) {
   let icon = <SettingsIcon aria-hidden />;
   if (item.tool) icon = <BirdMark bird={birdOfTool[item.tool]} size={16} />;
   else if (item.href === homeItem.href) icon = <HouseIcon aria-hidden />;
+  else if (item.href === projectsItem.href) icon = <FolderIcon aria-hidden />;
 
   return (
     <SidebarMenuItem data-tool={item.tool}>
@@ -79,6 +80,7 @@ export function AppSidebar() {
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
+                <NavLink item={projectsItem} />
                 <NavLink item={settingsItem} />
               </SidebarMenu>
             </SidebarGroupContent>
