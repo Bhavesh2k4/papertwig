@@ -1,7 +1,11 @@
+import { isProfileImage, newAccountName, UpdateProfileInput } from "@papertwig/core";
 import { schema } from "@papertwig/db";
+import { log } from "@papertwig/platform/log";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError } from "better-auth/api";
 import { magicLink } from "better-auth/plugins/magic-link";
+import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { uuidv7 } from "uuidv7";
 
@@ -14,6 +18,55 @@ export type AuthConfig = {
 };
 
 export const MAGIC_LINK_MINUTES = 10;
+
+// At most this many sign-in emails to one address per window, whatever the client IP
+// (security review, 2026-12-07). Over it, the request looks the same but no email is sent,
+// so the answer never says anything about the address.
+export const MAGIC_LINK_ADDRESS_LIMIT = { max: 3, windowMinutes: 15 } as const;
+
+async function addressKey(secret: string, email: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const mac = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(email.trim().toLowerCase()),
+  );
+  const hex = Array.from(new Uint8Array(mac), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `magic-link-address:${hex}`;
+}
+
+// Counts one request for the address in Better Auth's rate_limit table (keyed by an HMAC
+// of the address, never the address itself) in one statement, so parallel requests cannot
+// slip past. The window starts at the first request. True while within the limit.
+async function withinAddressLimit(
+  db: NodePgDatabase,
+  secret: string,
+  email: string,
+): Promise<boolean> {
+  const { rateLimit } = schema;
+  const now = Date.now();
+  const expired = sql`${rateLimit.lastRequest} <= ${now - MAGIC_LINK_ADDRESS_LIMIT.windowMinutes * 60_000}::bigint`;
+  const [row] = await db
+    .insert(rateLimit)
+    .values({ id: uuidv7(), key: await addressKey(secret, email), count: 1, lastRequest: now })
+    .onConflictDoUpdate({
+      target: rateLimit.key,
+      set: {
+        count: sql`case when ${expired} then 1 else ${rateLimit.count} + 1 end`,
+        lastRequest: sql`case when ${expired} then ${now}::bigint else ${rateLimit.lastRequest} end`,
+      },
+    })
+    .returning({ count: rateLimit.count });
+  return (row?.count ?? 1) <= MAGIC_LINK_ADDRESS_LIMIT.max;
+}
+
+const invalidProfile = (message: string) => new APIError("BAD_REQUEST", { message });
 
 // Built per request, because the pg client behind `db` lives for one request. Takes its
 // config as arguments so the database tests can run it outside workerd.
@@ -50,7 +103,30 @@ export function createAuth(db: NodePgDatabase, config: AuthConfig) {
           // No user with an unproven address: otherwise someone could create an account
           // in another person's name (through a Google account with an unverified email)
           // that the real owner would later be signed in to by magic link.
-          before: async (user) => user.emailVerified === true,
+          before: async (user, ctx) => {
+            if (user.emailVerified !== true) return false;
+            // A name sent with a magic-link request was chosen by whoever asked for the
+            // link, who need not own the inbox; only a Google profile name is kept.
+            const name = ctx?.path === "/magic-link/verify" ? "" : newAccountName(user.name);
+            const image = isProfileImage(user.image ?? null) ? (user.image ?? null) : null;
+            return { data: { ...user, name, image } };
+          },
+        },
+        // Better Auth's own /update-user takes any name and image; hold it to the rules our
+        // profile form uses. Undefined means "not changing"; other updates pass untouched.
+        update: {
+          before: async (data) => {
+            const changes: { name?: string } = {};
+            if (data.name !== undefined) {
+              const parsed = UpdateProfileInput.safeParse({ name: data.name });
+              if (!parsed.success) throw invalidProfile("Invalid name");
+              changes.name = parsed.data.name;
+            }
+            if (data.image !== undefined && !isProfileImage(data.image)) {
+              throw invalidProfile("Invalid image");
+            }
+            return { data: { ...data, ...changes } };
+          },
         },
       },
     },
@@ -71,7 +147,13 @@ export function createAuth(db: NodePgDatabase, config: AuthConfig) {
       magicLink({
         expiresIn: MAGIC_LINK_MINUTES * 60,
         storeToken: "hashed",
-        sendMagicLink: ({ email, url }) => config.sendMagicLink({ email, url }),
+        sendMagicLink: async ({ email, url }) => {
+          if (!(await withinAddressLimit(db, config.secret, email))) {
+            log.warn("auth.magic_link_address_limited", {});
+            return;
+          }
+          await config.sendMagicLink({ email, url });
+        },
       }),
     ],
   });

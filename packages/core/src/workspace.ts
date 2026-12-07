@@ -19,6 +19,28 @@ const Name = z
 export const RenameWorkspaceInput = z.object({ name: Name });
 export const UpdateProfileInput = z.object({ name: Name });
 
+// A user's name and image can also arrive through Better Auth's own routes (its
+// /update-user endpoint, a Google profile), so lib/auth.ts checks them with these too.
+
+export const PROFILE_IMAGE_MAX = 2048;
+
+// No image, or an https URL of sensible length (Google's photo). Anything else is refused.
+export function isProfileImage(value: unknown): value is string | null {
+  if (value === null) return true;
+  if (typeof value !== "string" || value.length > PROFILE_IMAGE_MAX) return false;
+  return URL.parse(value)?.protocol === "https:";
+}
+
+// The name a new account starts with: trimmed and cut to fit, so an odd Google profile
+// never blocks sign-up. A cut never leaves half of an emoji behind.
+export function newAccountName(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value
+    .trim()
+    .slice(0, NAME_MAX)
+    .replace(/[\uD800-\uDBFF]$/, "");
+}
+
 // Renaming, exporting and deleting a workspace. Only owners exist until invites, but the
 // rule is written now so a later "member" role cannot delete a workspace by default.
 export function canManageWorkspace(role: string): boolean {

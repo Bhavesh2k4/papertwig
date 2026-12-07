@@ -2,6 +2,45 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-07: Phase 2 security review (exit gate)
+
+Review found no high findings; the owner approved fixing all of them.
+
+- Every app response carries `Content-Security-Policy: frame-ancestors 'none';
+  base-uri 'self'; object-src 'none'`, `X-Frame-Options: DENY`, `Referrer-Policy:
+  strict-origin-when-cross-origin` and `nosniff`, set in `apps/app/proxy.ts`. No
+  `form-action`: Chrome applies it to the redirect after a form post, which would block the
+  `/sign-in/google` hop to Google. No `script-src` yet: vinext writes inline RSC scripts,
+  so it needs nonces. Change if: a nonce path through vinext is proven (before any
+  user-written HTML or markdown reaches the app). HSTS is not sent by the Worker:
+  `workers.dev` is HSTS-preloaded, and the production domain gets it at the zone.
+  The pages app gets its own headers in Phase 3, where embed routes must allow framing.
+- At most 3 sign-in emails per address per 15 minutes, from any IP (on top of Better
+  Auth's 5 per minute per IP). Counted in Better Auth's `rate_limit` table under an HMAC
+  of the lower-cased address (keyed with `BETTER_AUTH_SECRET`; never the address), in one
+  upsert, so parallel requests cannot pass it; no migration. Over the limit the answer is
+  the same and no email is sent, so it says nothing about the address; the check-email
+  page states the limit. Change if: real people hit it, or abuse needs a daily cap.
+- A user's name and image are checked by Better Auth database hooks as well as our form,
+  because its `/update-user` endpoint accepted any value (a 1 MB name, an object, an
+  `http:` or `javascript:` image). Updates: name as `UpdateProfileInput`, image null or an
+  https URL up to 2,048 characters, else 400. New users: a Google name is trimmed and cut
+  to 60 characters, a non-https image dropped; a name sent with a magic-link request is
+  ignored, since whoever asks for a link need not own the inbox.
+- Vite 8.3.0 to 8.3.8 (patch; fixes dev-server advisories, MIT). Remaining `pnpm audit`
+  items are dev tools only (esbuild through drizzle-kit, ws through miniflare, fflate
+  through @vercel/og); wait for upstream.
+- Preview shares a site between app and pages: `workers.dev` is a public suffix, so
+  `papertwig-app-preview.<sub>.workers.dev` and `papertwig-pages-preview.<sub>.workers.dev`
+  are the same site and SameSite=Lax does not separate them. Harmless while pages has no
+  customer content (Origin checks hold). Before Phase 3 serves customer content on
+  preview, give preview pages a separate registrable domain (for example a host under
+  `papertwig.link`).
+- Accepted as they are: Server Actions let a request without Origin through (the cookie is
+  SameSite=Lax); a magic link sent to someone else signs them in to the sender's account
+  (inherent to links); Better Auth's `list-sessions` returns session tokens to the page,
+  which the CSP and React's escaping guard.
+
 ## 2026-12-07: settings (Phase 2 slice 5)
 
 - Deleting a workspace keeps the user's account (owner). The next dashboard visit makes a
@@ -141,9 +180,8 @@ Newest first. Format: date, decision, why, what would make us change it.
   user (Better Auth defaults, written out). Google tokens are encrypted at rest
   (`encryptOAuthTokens`); we only use Google to prove identity.
 - Rate limits are Better Auth's: 5 link requests and verifies per IP per minute, 3 per
-  10 s on other `/sign-in/*`, stored in Postgres. Not per address: someone using many IPs
-  can still send many links to one inbox. Change if: abuse shows up; add a per-address
-  limit.
+  10 s on other `/sign-in/*`, stored in Postgres. A per-address limit was added after the
+  Phase 2 security review (see that entry).
 - `BETTER_AUTH_URL` is a secret on deployed Workers (as ARCHITECTURE lists it) and for the
   local build (`secrets/.env`, :4301 for e2e). Under `vite dev` it is a text binding,
   `http://localhost:5173`, in the app's config. Why: dev and the e2e build run on

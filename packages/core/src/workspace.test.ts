@@ -4,10 +4,57 @@ import {
   canManageWorkspace,
   deleteConfirmed,
   exportFileName,
+  isProfileImage,
+  newAccountName,
+  PROFILE_IMAGE_MAX,
   RenameWorkspaceInput,
   UpdateProfileInput,
   type WorkspaceRecords,
 } from "./workspace.ts";
+
+describe("isProfileImage", () => {
+  it("allows no image or an https URL up to the limit", () => {
+    expect(isProfileImage(null)).toBe(true);
+    expect(isProfileImage("https://lh3.googleusercontent.com/a/abc=s96-c")).toBe(true);
+    const long = `https://example.test/${"a".repeat(PROFILE_IMAGE_MAX)}`.slice(
+      0,
+      PROFILE_IMAGE_MAX,
+    );
+    expect(isProfileImage(long)).toBe(true);
+    expect(isProfileImage(`${long}a`)).toBe(false);
+  });
+
+  it("refuses other schemes, non-URLs and non-strings", () => {
+    for (const value of [
+      "http://example.test/a.png",
+      "javascript:alert(1)",
+      "data:image/svg+xml,<svg/>",
+      "//example.test/a.png",
+      "",
+      "not a url",
+      undefined,
+      42,
+      { url: "https://example.test" },
+    ]) {
+      expect(isProfileImage(value)).toBe(false);
+    }
+  });
+});
+
+describe("newAccountName", () => {
+  it("trims, cuts to 60 characters and never fails", () => {
+    expect(newAccountName("  Ada Lovelace  ")).toBe("Ada Lovelace");
+    expect(newAccountName("a".repeat(500))).toBe("a".repeat(60));
+    expect(newAccountName(undefined)).toBe("");
+    expect(newAccountName({ a: 1 })).toBe("");
+  });
+
+  it("does not leave half of an emoji at the cut", () => {
+    const name = newAccountName(`${"a".repeat(59)}🐦`);
+    expect(name).toBe("a".repeat(59));
+    expect(UpdateProfileInput.safeParse({ name: `${"a".repeat(58)}🐦` }).success).toBe(true);
+  });
+});
 
 const at = new Date("2026-12-07T10:00:00.000Z");
 

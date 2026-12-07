@@ -1,7 +1,7 @@
 import { buttonVariants } from "@papertwig/ui/components/button";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { MAGIC_LINK_MINUTES } from "@/lib/auth.ts";
+import { MAGIC_LINK_ADDRESS_LIMIT, MAGIC_LINK_MINUTES } from "@/lib/auth.ts";
 import { StatusPanel } from "../../status-panel";
 
 export const metadata: Metadata = { title: "Check your email" };
@@ -21,6 +21,10 @@ export default function CheckEmailPage() {
         <p>We sent you a sign-in link.</p>
         <p>
           It works once and expires in {MAGIC_LINK_MINUTES} minutes. Check spam if it is not there.
+        </p>
+        <p>
+          We send at most {MAGIC_LINK_ADDRESS_LIMIT.max} links to one address every{" "}
+          {MAGIC_LINK_ADDRESS_LIMIT.windowMinutes} minutes.
         </p>
       </StatusPanel>
     </main>

@@ -15,16 +15,23 @@ let client: Client;
 let db: NodePgDatabase;
 let auth: Auth;
 let drop: () => Promise<void>;
+let dbUrl: string;
 let ipCounter = 0;
 let ip: string;
 
 beforeAll(async () => {
   const t = await createTestDatabase();
   drop = t.drop;
+  dbUrl = t.url;
   client = new Client({ connectionString: t.url });
   await client.connect();
   db = drizzle(client);
-  auth = createAuth(db, {
+  auth = testAuth(db);
+});
+
+// As in the Worker: one Better Auth per database client.
+function testAuth(database: NodePgDatabase): Auth {
+  return createAuth(database, {
     baseURL: BASE,
     secret: "test-secret-that-is-at-least-32-characters-long",
     google: { clientId: "test-client-id", clientSecret: "test-client-secret" },
@@ -32,7 +39,7 @@ beforeAll(async () => {
       sent.push(data);
     },
   });
-});
+}
 
 afterAll(async () => {
   await client.end();
@@ -186,6 +193,128 @@ describe("magic link", () => {
   });
 });
 
+describe("per-address limit", () => {
+  const otherIp = () => `198.51.100.${++ipCounter % 250}`;
+
+  it("sends at most three links to one address in 15 minutes, from any IP", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      ip = otherIp();
+      statuses.push((await post("/sign-in/magic-link", linkBody("flood@example.test"))).status);
+    }
+    // Every answer looks the same; only three emails go out.
+    expect(statuses).toEqual([200, 200, 200, 200, 200]);
+    expect(sent).toHaveLength(3);
+
+    // The stored key is an HMAC, never the address.
+    const rows = await db
+      .select()
+      .from(schema.rateLimit)
+      .where(sql`${schema.rateLimit.key} like 'magic-link-address:%'`);
+    expect(rows.some((r) => r.key.includes("flood"))).toBe(false);
+
+    // Once the window has passed, the address gets a link again.
+    await db
+      .update(schema.rateLimit)
+      .set({ lastRequest: sql`${schema.rateLimit.lastRequest} - ${15 * 60_000}` })
+      .where(sql`${schema.rateLimit.key} like 'magic-link-address:%'`);
+    ip = otherIp();
+    await requestLink("flood@example.test");
+    expect(sent).toHaveLength(4);
+  });
+
+  it("counts differently cased addresses as one", async () => {
+    for (const email of ["Mixed@example.test", "mixed@EXAMPLE.test", "MIXED@example.test"]) {
+      ip = otherIp();
+      await post("/sign-in/magic-link", linkBody(email));
+    }
+    ip = otherIp();
+    await post("/sign-in/magic-link", linkBody("mixed@example.test"));
+    expect(sent).toHaveLength(3);
+  });
+
+  it("holds under parallel requests on separate connections", async () => {
+    const clients = Array.from({ length: 8 }, () => new Client({ connectionString: dbUrl }));
+    await Promise.all(clients.map((c) => c.connect()));
+    try {
+      await Promise.all(
+        clients.map((c) =>
+          testAuth(drizzle(c)).handler(
+            new Request(`${BASE}/api/auth/sign-in/magic-link`, {
+              method: "POST",
+              headers: {
+                "content-type": "application/json",
+                origin: BASE,
+                "cf-connecting-ip": otherIp(),
+              },
+              body: JSON.stringify(linkBody("burst@example.test")),
+            }),
+          ),
+        ),
+      );
+    } finally {
+      await Promise.all(clients.map((c) => c.end()));
+    }
+    expect(sent).toHaveLength(3);
+  });
+});
+
+describe("profile through Better Auth's own routes", () => {
+  async function signedIn(email: string): Promise<string> {
+    const res = await get(await requestLink(email));
+    return (sessionCookie(res) ?? "").split(";")[0] ?? "";
+  }
+
+  async function stored(email: string) {
+    const [row] = await db.select().from(schema.user).where(eq(schema.user.email, email));
+    return row;
+  }
+
+  it("refuses a name or image our profile form would refuse", async () => {
+    const cookie = await signedIn("profile@example.test");
+    for (const body of [
+      { name: "" },
+      { name: "   " },
+      { name: "N".repeat(61) },
+      { name: "N".repeat(1_000_000) },
+      { name: { a: 1 } },
+      { name: 42 },
+      { image: "http://example.test/a.png" },
+      { image: "javascript:alert(1)" },
+      { image: `https://example.test/${"a".repeat(2048)}` },
+    ]) {
+      const res = await post("/update-user", body, { cookie });
+      expect(res.status, JSON.stringify(body).slice(0, 40)).toBe(400);
+    }
+    const user = await stored("profile@example.test");
+    expect(user?.name).toBe("");
+    expect(user?.image).toBeNull();
+  });
+
+  it("accepts a valid name (trimmed), an https image and clearing the image", async () => {
+    const cookie = await signedIn("profile-ok@example.test");
+    expect((await post("/update-user", { name: "  Ada  " }, { cookie })).status).toBe(200);
+    expect((await stored("profile-ok@example.test"))?.name).toBe("Ada");
+    const image = "https://lh3.googleusercontent.com/a/abc=s96-c";
+    expect((await post("/update-user", { image }, { cookie })).status).toBe(200);
+    expect((await stored("profile-ok@example.test"))?.image).toBe(image);
+    expect((await post("/update-user", { image: null }, { cookie })).status).toBe(200);
+    expect((await stored("profile-ok@example.test"))?.image).toBeNull();
+  });
+
+  it("ignores a name sent with a magic-link request", async () => {
+    const res = await post("/sign-in/magic-link", {
+      ...linkBody("named@example.test"),
+      name: "Set by whoever asked",
+    });
+    expect(res.status).toBe(200);
+    const link = sent.at(-1);
+    if (!link) throw new Error("no link sent");
+    await get(link.url);
+    expect((await stored("named@example.test"))?.name).toBe("");
+  });
+});
+
 describe("session", () => {
   it("is read from the cookie and ends on sign-out", async () => {
     const res = await get(await requestLink("session@example.test"));
@@ -251,5 +380,25 @@ describe("user creation", () => {
       .from(schema.user)
       .where(eq(schema.user.email, "unverified@example.test"));
     expect(rows).toHaveLength(0);
+  });
+
+  it("cuts an over-long profile name and drops a non-https image", async () => {
+    const ctx = await auth.$context;
+    // As a Google sign-up with an odd profile would reach it.
+    await ctx.internalAdapter.createUser(
+      {
+        email: "odd-profile@example.test",
+        name: `  ${"G".repeat(200)}  `,
+        image: "http://example.test/photo.png",
+        emailVerified: true,
+      },
+      { method: "oauth", oauth: { providerId: "google" } },
+    );
+    const [row] = await db
+      .select()
+      .from(schema.user)
+      .where(eq(schema.user.email, "odd-profile@example.test"));
+    expect(row?.name).toBe("G".repeat(60));
+    expect(row?.image).toBeNull();
   });
 });
