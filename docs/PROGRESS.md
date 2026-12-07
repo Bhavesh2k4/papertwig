@@ -3,12 +3,24 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 02-accounts
-**Current slice:** Phase 2 exit gate passed locally (security review, no high findings; all
-findings fixed on `phase2-slice5-wrapup`, not pushed). Next: owner reviews, then merge and
-deploy to preview. Production waits for the domain step under Open.
+**Current slice:** Phase 2 exit gate passed (security review, no high findings, all
+findings fixed); merged as PR #12 and deployed to preview. Production waits for the domain
+step under Open.
 
 ## Done (Phase 2)
 
+- Exit gate on preview, 2026-12-07: PR #12 merged (`3a1716f`); CI and Deploy preview (run
+  47889042891) green. Checked signed out from outside: the four security headers on `/`,
+  `/sign-in`, `/sign-in/check-email`, `/api/health`, `/api/auth/ok`, a 404 and the Google
+  start's 303; `/dashboard` and the export 307 to `/sign-in`; `/sign-in/email`,
+  `/sign-in/google` and `/sign-out` 403 for a foreign, `null` or missing Origin; Google state
+  cookie `__Secure-`, HttpOnly, Secure, SameSite=Lax, 5 minutes, no Domain; per-IP limit
+  holds (sixth link request and sixth bogus verify from one IP get 429). A client-sent
+  `cf-connecting-ip` is refused at Cloudflare's edge (403, error code 1000; the Worker
+  never runs), so it cannot be used to dodge the per-IP limit; `x-forwarded-for`,
+  `x-real-ip` and `true-client-ip` are not read. Not checked on preview (need the owner
+  signed in): session cookie flags, the per-address limit (a fourth link within 15 minutes
+  should not arrive), rename, export and delete.
 - Exit gate, 2026-12-07: security review (report in chat). No high findings: 2 medium, 3
   low, 4 info. Owner approved fixing all (DECISIONS, "Phase 2 security review").
   Fixes: security headers on every app response (`proxy.ts`: CSP `frame-ancestors 'none'`
@@ -185,8 +197,7 @@ deploy to preview. Production waits for the domain step under Open.
   5-minute state cookie; no email or token in the server log; secret values absent from
   the build output. Deliberate breaks caught: row lock removed (concurrency test), plain
   token storage, no unverified-user hook, origin check off (one test each).
-  Not tested: Cloudflare replacing a client's `cf-connecting-ip` (so the per-IP limit on
-  preview); the sweeper re-sending a stuck row deployed; Safari, Firefox, real phones, a
+  Not tested: the sweeper re-sending a stuck row deployed; Safari, Firefox, real phones, a
   screen reader.
 - Slice 1, 2026-12-07: local env is now one `secrets/.env` plus `secrets/.env.example`
   (owner); the per-Worker folders are gone. Vite `envDir`, the database scripts, e2e
@@ -558,8 +569,8 @@ deploy to preview. Production waits for the domain step under Open.
 
 ## Next
 
-Merge the exit-gate fixes and deploy to preview; check the new headers there. Still to
-place in Phase 2: a database readiness check next to `/api/health`. Before Phase 3 serves
+Owner: on preview, sign in and check the session cookie flags, the per-address limit,
+and rename, export and delete. Still to place in Phase 2: a database readiness check next to `/api/health`. Before Phase 3 serves
 customer content on preview: give preview pages their own registrable domain (DECISIONS,
 security review).
 Open with the owner: the logo (twig mark is a placeholder),
