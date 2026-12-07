@@ -431,6 +431,9 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
     `app.papertwig.com`, undecided) to the production app Worker; no phase file has this
     step yet. Then the production Google client, a verified Resend sending domain on it,
     production queues and production Worker secrets.
+  - Done 2026-12-07: `papertwig-dev` Google project with local and preview clients;
+    preview Worker secrets set (app: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, Google pair,
+    `OUTBOX_KEY`; jobs: `OUTBOX_KEY`, `RESEND_API_KEY`), owner's copies in `secrets/.env`.
   - Worker secrets with `cf`: app `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
     `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`; jobs `OUTBOX_KEY` (same
     value), `RESEND_API_KEY` (rotated, see below).
