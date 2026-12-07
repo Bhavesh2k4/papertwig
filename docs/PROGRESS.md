@@ -3,9 +3,8 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 02-accounts
-**Current slice:** 2 (workspaces and projects) done locally on branch
-`phase2-slice2`, committed, not pushed or deployed. Slice 1 is on preview; production
-waits for the domain step under Open.
+**Current slice:** 2 (workspaces and projects) merged (PR #6) and working on preview.
+Slice 3 (tenant guard) is next. Production waits for the domain step under Open.
 
 ## Done (Phase 2)
 
@@ -30,8 +29,19 @@ waits for the domain step under Open.
   `vinext/dist/shims/slot.js`, appeared with the first Server Action page; harmless
   notice, not fixable in our code.
   Not tested: no-JavaScript use of the dialogs (they need JavaScript), a screen reader,
-  Safari, Firefox, real phones; preview deploy (needs `0002` on preview Neon first).
-  Not done here: plan limits on projects (slice 4), the shared tenant guard (slice 3).
+  Safari, Firefox, real phones.
+  Not done here: plan limits on projects (slice 4), the shared tenant guard (slice 3),
+  showing or renaming the workspace (slice 5; the UI does not name it yet).
+- Slice 2 on preview, 2026-12-07: merged as PR #6 (`3c5085f`). CI green; Deploy preview
+  ran build, "Migrate the preview database" (`0002_project`; 3 migrations applied),
+  deploy and smoke check, all success. In the owner's Chrome, signed in on
+  `papertwig-app-preview.<subdomain>.workers.dev/dashboard/projects`: reserved address
+  `admin` refused with the field error and input kept; project created (address shown
+  as `<slug>.papertwig.link`), renamed (address unchanged), deleted through the dialog;
+  page back to the empty state. Read-only query on the preview database: one user, one
+  workspace "My workspace" with that user as `owner`, created at the first dashboard
+  visit after the deploy, 0 projects. Not checked on preview: 390 px, "address taken".
+  Production not deployed (no production sign-in yet).
 - Slice 1 (local), 2026-12-05: magic link and Google sign-in. `apps/app`: `lib/auth.ts`
   (Better Auth 1.7.29, magic link 10 min hashed, Google, rate limits in Postgres,
   unverified-email users refused, Google tokens encrypted), `lib/server.ts` (env check,
