@@ -3,10 +3,10 @@
 import { NAME_MAX, PAGES_DOMAIN, SLUG_MAX } from "@papertwig/core/project-rules";
 import { Button } from "@papertwig/ui/components/button";
 import { useActionState } from "react";
+import { Field } from "../field";
+import { FormError } from "../form-error";
+import { initialState } from "../form-state";
 import { createProjectAction } from "./actions";
-import { Field } from "./field";
-import { FormError } from "./form-error";
-import { initialState } from "./form-state";
 
 export function CreateProjectForm() {
   const [state, action, pending] = useActionState(createProjectAction, initialState);

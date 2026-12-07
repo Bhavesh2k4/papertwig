@@ -3,10 +3,37 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 02-accounts
-**Current slice:** 4 (entitlements) merged (PR #9) and deployed to preview.
-Slice 5 (settings) is next, not started (owner: wait). Production waits for the domain step under Open.
+**Current slice:** 5 (settings) done locally on branch `phase2-slice5`, not committed or
+deployed. Then the Phase 2 exit gate (security review in a new chat). Production waits for
+the domain step under Open.
 
 ## Done (Phase 2)
+
+- Slice 5 (local), 2026-12-07: settings. `/dashboard/settings` has Profile (avatar, email,
+  name), Workspace (name, plan), Export and Delete workspace. Owner decisions: deleting
+  keeps the account (a new empty workspace follows); export as JSON plus one CSV per
+  table; DiceBear Thumbs avatars (DECISIONS). `packages/core/src/workspace.ts` (name
+  schemas, `canManageWorkspace`, `deleteConfirmed`, `buildExport`, `exportCsv` with our
+  formula rule), `packages/db/src/workspace-data.ts` (tenant module: `renameWorkspace`,
+  `readWorkspaceExport`, `deleteWorkspace`), `settings/actions.ts`, `settings/export/
+  route.ts`, `lib/avatar.ts`, sidebar shows the avatar, name (or email) and workspace.
+  `withWorkspace` now also gives `user`, `auth` and `headers`. Shared form parts moved
+  from `projects/` to `dashboard/`. `buttonVariants` merges classes (fixes borderless
+  outline links). New dependencies (owner approved): `papaparse` 5.7.1 (+ `@types`),
+  `@dicebear/core` and `@dicebear/styles` 11.2.0. AGENTS.md allows CC0 for artwork. No
+  migration, no new variables.
+  Evidence: `pnpm check`, `typecheck`, `test` 319/319 (+11 core, +2 ui), `test:db` 66/66
+  (+8: A/B isolation for rename, export and delete; cascade; outbox rows; freed slug;
+  create waiting on a delete fails with no orphan), `build`, `e2e` 52/52 (+9 settings:
+  names and sidebar, email fallback, JSON and CSV export with a formula cell, bad export
+  query 404, signed-out export redirects, delete with wrong then right name, B replaying
+  A's rename and delete, foreign-Origin delete 403, 390 and 1440 px with no sideways
+  scroll). Deliberate breaks caught: outbox delete removed and rename without the
+  workspace filter (db tests), server confirm check skipped (2 e2e tests). Screens checked
+  by screenshot at 390 and 1440 px. The browser bundle has neither papaparse nor DiceBear.
+  Not tested: JavaScript disabled; a Google account's photo (e2e has no Google sign-in);
+  opening the CSV in Excel or Numbers; a role other than owner (none exists yet);
+  anything deployed.
 
 - Slice 4 (local), 2026-12-07: entitlements. Research first (owner asked):
   `docs/research/limits-and-costs.md` (competitors' free tiers, cost per view, response
@@ -493,7 +520,8 @@ Slice 5 (settings) is next, not started (owner: wait). Production waits for the 
 
 ## Next
 
-Phase 2 slice 5 (settings), when the owner says go. Still to place in Phase 2: a database readiness check next to `/api/health`.
+Owner reviews slice 5, then commit, PR and preview deploy; then the Phase 2 exit gate
+(security review in a new chat). Still to place in Phase 2: a database readiness check next to `/api/health`.
 Open with the owner: the logo (twig mark is a placeholder),
 "Start free" routing (DECISIONS, design direction), form branching (later). Phase 7 builds
 the landing page from the reference, with the flock selector above its panel.

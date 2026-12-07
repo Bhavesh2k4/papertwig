@@ -10,6 +10,8 @@
     "typecheck": "cf workers types --quiet && vinext typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@dicebear/core": "11.2.0",
+    "@dicebear/styles": "11.2.0",
     "@papertwig/core": "workspace:*",
     "@papertwig/db": "workspace:*",
     "@papertwig/ui": "workspace:*",

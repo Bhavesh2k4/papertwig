@@ -13,10 +13,10 @@ import {
   DialogTrigger,
 } from "@papertwig/ui/components/dialog";
 import { useActionState, useEffect, useState } from "react";
+import { Field } from "../field";
+import { FormError } from "../form-error";
+import { type FormState, initialState } from "../form-state";
 import { deleteProjectAction, renameProjectAction } from "./actions";
-import { Field } from "./field";
-import { FormError } from "./form-error";
-import { type FormState, initialState } from "./form-state";
 
 type Props = { id: string; name: string; host: string };
 

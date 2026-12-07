@@ -18,6 +18,9 @@ import { FolderIcon, HouseIcon, LogOutIcon, SettingsIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { homeItem, isActive, type NavItem, projectsItem, settingsItem, toolItems } from "./nav";
+import { UserAvatar } from "./user-avatar";
+
+export type SidebarAccount = { name: string; workspaceName: string; avatar: string };
 
 function NavLink({ item }: { item: NavItem }) {
   const pathname = usePathname();
@@ -45,7 +48,7 @@ function NavLink({ item }: { item: NavItem }) {
   );
 }
 
-export function AppSidebar() {
+export function AppSidebar({ account }: { account: SidebarAccount }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="h-16 justify-center px-3 group-data-[collapsible=icon]:px-2">
@@ -88,6 +91,21 @@ export function AppSidebar() {
         </nav>
       </SidebarContent>
       <SidebarFooter>
+        <div
+          data-testid="sidebar-account"
+          className="flex min-w-0 items-center gap-2 px-2 py-1 group-data-[collapsible=icon]:px-0"
+        >
+          <UserAvatar src={account.avatar} size={32} className="size-8" />
+          <div className="grid min-w-0 text-sm leading-tight group-data-[collapsible=icon]:hidden">
+            <span className="truncate font-semibold">{account.name}</span>
+            <span
+              className="truncate text-xs text-muted-foreground"
+              data-testid="sidebar-workspace"
+            >
+              {account.workspaceName}
+            </span>
+          </div>
+        </div>
         {/* A plain form post: /sign-out refuses posts from other sites. */}
         <form method="post" action="/sign-out">
           <SidebarMenu>

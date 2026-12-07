@@ -38,6 +38,7 @@ Run each command from the app that needs it and follow its current docs.
 | QR codes (later) | `qrcode` | MIT |
 | RSS | `feed` | MIT |
 | IDs | `uuidv7`, `nanoid` | Apache-2.0, MIT |
+| Default avatars | `@dicebear/core` (lite) and `@dicebear/styles` (Thumbs), drawn on the server | MIT, artwork CC0-1.0 |
 | Disposable email list | `disposable-email-domains` | MIT |
 | Database | `drizzle-orm`, `drizzle-kit`, `pg` | Apache-2.0, MIT, MIT |
 | Payments | `dodopayments` | Apache-2.0 |

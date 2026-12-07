@@ -1,0 +1,97 @@
+import type { WorkspaceRecords } from "@papertwig/core";
+import { asc, eq } from "drizzle-orm";
+import type { Db } from "./outbox.ts";
+import { member, organization, user } from "./schema/auth.ts";
+import { outbox } from "./schema/outbox.ts";
+import { project } from "./schema/project.ts";
+import { usageCounter } from "./schema/usage.ts";
+import type { WorkspaceId } from "./tenant.ts";
+
+// Tenant repository for a workspace's own settings (Phase 2 slice 5): rename, export and
+// delete. Callers check the role (core canManageWorkspace); these scope every statement
+// to the workspace id they are given.
+
+export type ChangeWorkspaceResult = { ok: true } | { ok: false; error: "not_found" };
+
+export async function renameWorkspace(
+  workspaceId: WorkspaceId,
+  db: Db,
+  name: string,
+): Promise<ChangeWorkspaceResult> {
+  const rows = await db
+    .update(organization)
+    .set({ name })
+    .where(eq(organization.id, workspaceId))
+    .returning({ id: organization.id });
+  return rows.length > 0 ? { ok: true } : { ok: false, error: "not_found" };
+}
+
+// Everything the workspace holds, for the export. Leaves out sessions, sign-in accounts,
+// rate limits and the outbox: those are about signing in and delivery, not the
+// workspace's content. Read in one transaction so the parts agree with each other.
+export async function readWorkspaceExport(
+  workspaceId: WorkspaceId,
+  db: Db,
+): Promise<WorkspaceRecords | null> {
+  return db.transaction(
+    async (tx) => {
+      const [workspace] = await tx
+        .select({ id: organization.id, name: organization.name, createdAt: organization.createdAt })
+        .from(organization)
+        .where(eq(organization.id, workspaceId));
+      if (!workspace) return null;
+      const members = await tx
+        .select({
+          name: user.name,
+          email: user.email,
+          role: member.role,
+          joinedAt: member.createdAt,
+        })
+        .from(member)
+        .innerJoin(user, eq(user.id, member.userId))
+        .where(eq(member.organizationId, workspaceId))
+        .orderBy(asc(member.createdAt), asc(member.id));
+      const projects = await tx
+        .select({
+          id: project.id,
+          name: project.name,
+          slug: project.slug,
+          createdAt: project.createdAt,
+        })
+        .from(project)
+        .where(eq(project.workspaceId, workspaceId))
+        .orderBy(asc(project.createdAt), asc(project.id));
+      const usage = await tx
+        .select({
+          metric: usageCounter.metric,
+          period: usageCounter.period,
+          count: usageCounter.count,
+        })
+        .from(usageCounter)
+        .where(eq(usageCounter.workspaceId, workspaceId))
+        .orderBy(asc(usageCounter.period), asc(usageCounter.metric));
+      return { workspace, members, projects, usage };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
+}
+
+// Deletes the workspace and everything in it. The organization row's foreign keys cascade
+// to members, invitations, projects and usage counters; outbox rows have no foreign key
+// (auth.* rows have no workspace), so they go first in the same transaction, sealed
+// payloads included. A project created at the same moment either commits first and is
+// cascaded, or waits on the organization row and then fails its foreign key check.
+// Later phases add their own cleanup here (DECISIONS.md, slice 5).
+export async function deleteWorkspace(
+  workspaceId: WorkspaceId,
+  db: Db,
+): Promise<ChangeWorkspaceResult> {
+  return db.transaction(async (tx) => {
+    await tx.delete(outbox).where(eq(outbox.workspaceId, workspaceId));
+    const rows = await tx
+      .delete(organization)
+      .where(eq(organization.id, workspaceId))
+      .returning({ id: organization.id });
+    return rows.length > 0 ? { ok: true } : { ok: false, error: "not_found" };
+  });
+}

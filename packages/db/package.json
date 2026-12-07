@@ -8,6 +8,7 @@
     "./outbox": "./src/outbox.ts",
     "./project": "./src/project.ts",
     "./workspace": "./src/workspace.ts",
+    "./workspace-data": "./src/workspace-data.ts",
     "./test-database": "./src/test-database.ts"
   },
   "scripts": {
