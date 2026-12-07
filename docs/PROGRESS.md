@@ -32,8 +32,7 @@ Hyperdrive configs, queues, Google OAuth client and Worker secrets listed under 
   5-minute state cookie; no email or token in the server log; secret values absent from
   the build output. Deliberate breaks caught: row lock removed (concurrency test), plain
   token storage, no unverified-user hook, origin check off (one test each).
-  Not tested: Google sign-in completed (no real OAuth client yet); a real email through
-  Resend and the jobs Worker consuming the app's message locally or deployed; anything on
+  Not tested: the jobs Worker consuming the app's message deployed; anything on
   Cloudflare, including Cloudflare replacing a client's `cf-connecting-ip`; Safari,
   Firefox, real phones, a screen reader.
 - Slice 1, 2026-12-07: local env is now one `secrets/.env` plus `secrets/.env.example`
@@ -434,6 +433,12 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
   - Done 2026-12-07: `papertwig-dev` Google project with local and preview clients;
     preview Worker secrets set (app: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, Google pair,
     `OUTBOX_KEY`; jobs: `OUTBOX_KEY`, `RESEND_API_KEY`), owner's copies in `secrets/.env`.
+  - Done 2026-12-07, local `pnpm dev` (owner, in Chrome): Google sign-in with the
+    `papertwig-dev` client lands on the dashboard; a magic link arrived in Gmail through
+    Resend and the local jobs Worker and signed in. Database: Google account row with an
+    encrypted access token, user email verified, outbox row processed with payload cleared.
+- Sign-in UI and the logo are a bare working version; refactor both later (owner,
+  2026-12-07).
   - Worker secrets with `cf`: app `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
     `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`; jobs `OUTBOX_KEY` (same
     value), `RESEND_API_KEY` (rotated, see below).
