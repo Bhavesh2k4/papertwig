@@ -2,6 +2,7 @@ import { asc, eq, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import type { Db } from "./outbox.ts";
 import { member, organization } from "./schema/auth.ts";
+import type { WorkspaceId } from "./tenant.ts";
 
 // Our workspace is Better Auth's `organization`; membership is its `member` table. We write
 // both ourselves instead of enabling the organization plugin, which would expose create,
@@ -15,7 +16,7 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export const DEFAULT_WORKSPACE_NAME = "My workspace";
 
-export type Workspace = { id: string; name: string; role: string };
+export type Workspace = { id: WorkspaceId; name: string; role: string };
 
 // The user's workspace. With one workspace per user (no invites yet) this is the one they
 // own; the oldest membership wins once there can be more.
@@ -27,7 +28,8 @@ export async function findWorkspace(db: Db | Tx, userId: string): Promise<Worksp
     .where(eq(member.userId, userId))
     .orderBy(asc(member.createdAt), asc(member.id))
     .limit(1);
-  return row ?? null;
+  // The one place a membership row becomes a WorkspaceId (see tenant.ts).
+  return row ? { ...row, id: row.id as WorkspaceId } : null;
 }
 
 // Returns the user's workspace, creating it (with the user as owner) the first time. A
@@ -48,6 +50,6 @@ export async function ensureWorkspace(db: Db, userId: string): Promise<Workspace
     await tx
       .insert(member)
       .values({ id: uuidv7(), organizationId: id, userId, role: "owner", createdAt: now });
-    return { id, name: DEFAULT_WORKSPACE_NAME, role: "owner" };
+    return { id: id as WorkspaceId, name: DEFAULT_WORKSPACE_NAME, role: "owner" };
   });
 }

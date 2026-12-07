@@ -1,6 +1,8 @@
 # @papertwig/db
 
-Drizzle schema, migrations and repositories. Every repository function takes workspaceId first.
+Drizzle schema, migrations and repositories. Every tenant repository function takes a
+`WorkspaceId` first (`src/tenant.ts`); `src/tenant.test.ts` enforces it. See
+`docs/ARCHITECTURE.md`, "Tenant guard".
 
 ## Local database
 

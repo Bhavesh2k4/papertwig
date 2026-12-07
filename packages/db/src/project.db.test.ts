@@ -14,6 +14,7 @@ import {
 } from "./project.ts";
 import { user } from "./schema/auth.ts";
 import { project } from "./schema/project.ts";
+import type { WorkspaceId } from "./tenant.ts";
 import { createTestDatabase } from "./test-database.ts";
 import { ensureWorkspace } from "./workspace.ts";
 
@@ -21,8 +22,8 @@ let drop: () => Promise<void>;
 let url: string;
 const clients: Client[] = [];
 let db: Db;
-let wsA: string;
-let wsB: string;
+let wsA: WorkspaceId;
+let wsB: WorkspaceId;
 let n = 0;
 
 async function connect(): Promise<Db> {
@@ -32,7 +33,7 @@ async function connect(): Promise<Db> {
   return drizzle(client);
 }
 
-async function workspace(): Promise<string> {
+async function workspace(): Promise<WorkspaceId> {
   const id = uuidv7();
   await db
     .insert(user)
@@ -42,7 +43,7 @@ async function workspace(): Promise<string> {
 
 const slug = () => `site-${++n}-${uuidv7().slice(-6)}`;
 
-async function make(workspaceId: string, name = "Site"): Promise<Project> {
+async function make(workspaceId: WorkspaceId, name = "Site"): Promise<Project> {
   const r = await createProject(workspaceId, db, { name, slug: slug() });
   if (!r.ok) throw new Error(r.error);
   return r.project;
@@ -131,7 +132,9 @@ describe("project repository", () => {
   });
 
   it("needs an existing workspace", async () => {
-    await expect(createProject(uuidv7(), db, { name: "Orphan", slug: slug() })).rejects.toThrow();
+    await expect(
+      createProject(uuidv7() as WorkspaceId, db, { name: "Orphan", slug: slug() }),
+    ).rejects.toThrow();
   });
 });
 
@@ -158,7 +161,8 @@ describe("project isolation between workspaces", () => {
   });
 
   it("an unknown workspace sees nothing", async () => {
-    expect(await listProjects(uuidv7(), db)).toEqual([]);
+    // A test may cast; tenant.test.ts allows casts only in workspace.ts among app code.
+    expect(await listProjects(uuidv7() as WorkspaceId, db)).toEqual([]);
     const [{ count } = { count: 0 }] = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(project);

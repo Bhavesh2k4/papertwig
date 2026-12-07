@@ -11,6 +11,7 @@ import { and, asc, eq, isNull, lt, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { uuidv7 } from "uuidv7";
 import { outbox } from "./schema/outbox.ts";
+import type { WorkspaceId } from "./tenant.ts";
 
 // Delivery is at least once. A row is processed under a row lock, so two consumers never
 // run the same job at the same time; handlers must still be idempotent by job id (email
@@ -39,7 +40,7 @@ export type ProcessResult =
 
 // `workspaceId` is null only for `auth.*` topics; a check constraint enforces it.
 export async function insertOutbox(
-  workspaceId: string | null,
+  workspaceId: WorkspaceId | null,
   db: Db | Tx,
   key: CryptoKey,
   topic: OutboxTopic,

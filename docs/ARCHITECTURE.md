@@ -114,6 +114,23 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 Every index on a tenant table starts with `workspace_id`, except uniqueness rules
 shown above and global lookups (host, slug, ref code). Create each table in the phase that needs it.
 
+**Tenant guard** (Phase 2 slice 3). Three checks, so a new table or query cannot skip the
+rule unnoticed:
+
+- Type: `WorkspaceId` (`packages/db/src/tenant.ts`) is a branded string. Only
+  `workspace.ts` makes one, from the signed-in user's membership; `withWorkspace`
+  (`apps/app/lib/server.ts`) hands it to pages and actions. Tenant repository functions
+  take it first, so an id from request input does not type-check.
+- Test: `packages/db/src/tenant.test.ts` fails if a table not on its global list lacks a
+  non-null `workspace_id` referencing `organization` with cascade delete, or has a
+  non-unique index not led by it; if a repository module's exported function does not
+  take `workspaceId: WorkspaceId` first; or if app or package code outside `workspace.ts`
+  casts to `WorkspaceId` (tests may). Tables and modules are tenant unless listed.
+- Lint: Biome refuses `drizzle-orm`, `pg` and `@papertwig/db` (the schema) in `apps/`,
+  except Better Auth's adapter (`apps/app/lib/auth.ts`) and database tests.
+
+Each tenant table still needs its own A-cannot-reach-B database test.
+
 ## Key flows
 
 **Publish.** Dashboard writes an immutable `form_version` and an outbox row. The
