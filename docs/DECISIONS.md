@@ -15,16 +15,15 @@ Newest first. Format: date, decision, why, what would make us change it.
   test). Every later phase that keeps workspace data outside these tables (KV snapshots,
   custom domains, Analytics Engine, billing) must add its cleanup to `deleteWorkspace` or
   to an outbox job it starts.
-- Export is a GET route (`/dashboard/settings/export`) with JSON (everything) or CSV (one
-  file per table: members, projects, usage, no zip) (owner). It runs synchronously while
-  the data is small; move it to an outbox job with an emailed link when responses make
-  it large (Phase 3 or later). It leaves out sessions, sign-in accounts, rate limits and
-  the outbox. A GET is safe here: another site can start a download but cannot read it;
-  `no-store` keeps it out of caches.
-- CSV through `papaparse` (MIT, REUSE.md) with our own formula rule `^[=+\-@\t\r]`.
-  papaparse's built-in rule (`^[=+\-@\t\r].*$`) misses a value with a line break after
-  the sign (unit test). Files start with a UTF-8 byte order mark for Excel and end every
-  line with CRLF.
+- Export is one GET route (`/dashboard/settings/export`) and one button: everything as a
+  single JSON file (owner, after trying JSON plus a CSV per table: fewer options). It
+  runs synchronously while the data is small; move it to an outbox job with an emailed
+  link when responses make it large (Phase 3 or later). It leaves out sessions, sign-in
+  accounts, rate limits and the outbox. A GET is safe here: another site can start a
+  download but cannot read it; `no-store` keeps it out of caches. The per-table CSV and
+  `papaparse` were removed with it. When CSV comes back (Phase 3 responses), papaparse's
+  built-in formula rule (`^[=+\-@\t\r].*$`) misses a value with a line break after the
+  sign; pass `^[=+\-@\t\r]` instead.
 - Profile name changes go through Better Auth's `auth.api.updateUser` with our Zod check
   in front, so its hooks run. Only the name is sent. Better Auth's own
   `/api/auth/update-user` endpoint was already live and also accepts `image`; we show an

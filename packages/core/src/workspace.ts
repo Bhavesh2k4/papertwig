@@ -1,4 +1,3 @@
-import Papa from "papaparse";
 import { z } from "zod";
 import type { PlanKey } from "./plans.ts";
 import { NAME_MAX, projectHost } from "./project-rules.ts";
@@ -63,43 +62,7 @@ export function buildExport(records: WorkspaceRecords, plan: PlanKey, now: Date)
   };
 }
 
-export const EXPORT_TABLES = ["members", "projects", "usage"] as const;
-export type ExportTable = (typeof EXPORT_TABLES)[number];
-
-export const ExportQuery = z.discriminatedUnion("format", [
-  z.object({ format: z.literal("json") }),
-  z.object({ format: z.literal("csv"), table: z.enum(EXPORT_TABLES) }),
-]);
-export type ExportQuery = z.infer<typeof ExportQuery>;
-
-const CSV_COLUMNS = {
-  members: ["name", "email", "role", "joinedAt"],
-  projects: ["id", "name", "address", "createdAt"],
-  usage: ["metric", "period", "count"],
-} as const satisfies Record<ExportTable, readonly string[]>;
-
-// A cell starting with one of these can run as a formula in a spreadsheet. papaparse's
-// own rule (`^[=+\-@\t\r].*$`) misses a value with a line break after the sign, so we
-// pass a stricter one. It prefixes such cells with a single quote.
-const FORMULA_START = /^[=+\-@\t\r]/;
-
-// One table as CSV, with the header row even when there are no rows, and every line ended
-// by CRLF (papaparse ends only an empty table with one). The byte order mark makes Excel
-// read the file as UTF-8.
-export function exportCsv(data: WorkspaceExport, table: ExportTable): string {
-  const fields: readonly string[] = CSV_COLUMNS[table];
-  const rows: readonly Record<string, string | number>[] = data[table];
-  const csv = Papa.unparse(
-    { fields: [...fields], data: rows.map((row) => fields.map((f) => row[f] ?? "")) },
-    { escapeFormulae: FORMULA_START, newline: "\r\n" },
-  );
-  return `\uFEFF${csv.endsWith("\r\n") ? csv : `${csv}\r\n`}`;
-}
-
-// papertwig-export-2026-12-07.json, papertwig-projects-2026-12-07.csv
-export function exportFileName(query: ExportQuery, now: Date): string {
-  const day = now.toISOString().slice(0, 10);
-  return query.format === "json"
-    ? `papertwig-export-${day}.json`
-    : `papertwig-${query.table}-${day}.csv`;
+// papertwig-export-2026-12-07.json
+export function exportFileName(now: Date): string {
+  return `papertwig-export-${now.toISOString().slice(0, 10)}.json`;
 }

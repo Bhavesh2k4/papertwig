@@ -1,4 +1,4 @@
-import { canManageWorkspace, EXPORT_TABLES, PLANS } from "@papertwig/core";
+import { canManageWorkspace, PLANS } from "@papertwig/core";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import {
   Card,
@@ -18,7 +18,6 @@ export const metadata: Metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
 
 const EXPORT = "/dashboard/settings/export";
-const TABLE_LABELS = { members: "Members", projects: "Projects", usage: "Usage" } as const;
 
 export default async function SettingsPage() {
   const { user, workspace } = await withWorkspace(async ({ user, workspace }) => ({
@@ -76,24 +75,13 @@ export default async function SettingsPage() {
                 <h2>Export</h2>
               </CardTitle>
               <CardDescription>
-                Download your workspace's data: everything as one JSON file, or one table as CSV for
-                a spreadsheet.
+                Download everything in your workspace as one JSON file.
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
-              <a href={`${EXPORT}?format=json`} download className={buttonVariants()}>
-                Everything (JSON)
+            <CardContent>
+              <a href={EXPORT} download className={buttonVariants()}>
+                Export everything
               </a>
-              {EXPORT_TABLES.map((table) => (
-                <a
-                  key={table}
-                  href={`${EXPORT}?format=csv&table=${table}`}
-                  download
-                  className={buttonVariants({ variant: "outline" })}
-                >
-                  {TABLE_LABELS[table]} (CSV)
-                </a>
-              ))}
             </CardContent>
           </Card>
 

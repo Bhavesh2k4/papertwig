@@ -8,6 +8,11 @@ exit gate (security review in a new chat). Production waits for the domain step 
 
 ## Done (Phase 2)
 
+- Slice 5 follow-up (local, `phase2-slice5-wrapup`, not pushed), 2026-12-07: export is
+  JSON only, one "Export everything" button (owner); per-table CSV, the `format` and
+  `table` query and `papaparse` removed. Evidence: `pnpm check`, `typecheck`, `test`
+  314/314 (CSV tests gone), `test:db` 66/66, `build`, `e2e` 52/52 (export test now also
+  checks that user B's export has none of A's data). 390 px screenshot checked.
 - Slice 5 on preview, 2026-12-07: PR #11 merged (CI green; one earlier run was cancelled
   by the workflow's concurrency rule when a second run started), deploy run green at
   `07f9fca` (no migration in this slice). Checked signed out from outside: `/api/health`

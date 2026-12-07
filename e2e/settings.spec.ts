@@ -1,7 +1,7 @@
 import { expect, type Page, type Request, test } from "@playwright/test";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
-// Phase 2 slice 5: profile name, workspace name, export (JSON and CSV), delete workspace,
+// Phase 2 slice 5: profile name, workspace name, export (JSON), delete workspace,
 // and another user or another site replaying those requests. Each test signs in a new
 // user, so it starts with an empty "My workspace".
 
@@ -92,45 +92,47 @@ test("profile and workspace names save, show in the sidebar and survive a reload
   await expect(page.getByTestId("sidebar-account")).toContainText("Ada Lovelace");
 });
 
-test("export downloads JSON and CSV of this workspace only", async ({ page }) => {
+test("export downloads this workspace's data as JSON, and only this workspace's", async ({
+  page,
+  browser,
+}) => {
   const email = await signIn(page);
   const slug = newSlug();
-  await createProject(page, "=HYPERLINK(1)", slug);
+  await createProject(page, "Launch page", slug);
   await page.goto(SETTINGS);
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("link", { name: "Everything (JSON)" }).click(),
+    page.getByRole("link", { name: "Export everything" }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/^papertwig-export-\d{4}-\d{2}-\d{2}\.json$/);
 
-  const json = await page.request.get(`${EXPORT}?format=json`);
-  expect(json.status()).toBe(200);
-  expect(json.headers()["cache-control"]).toBe("no-store");
-  expect(json.headers()["content-disposition"]).toMatch(/^attachment; filename="papertwig-/);
-  const data = await json.json();
+  const res = await page.request.get(EXPORT);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("application/json");
+  expect(res.headers()["cache-control"]).toBe("no-store");
+  expect(res.headers()["content-disposition"]).toMatch(/^attachment; filename="papertwig-/);
+  const data = await res.json();
   expect(data.workspace).toMatchObject({ name: "My workspace", plan: "free" });
   expect(data.members).toEqual([expect.objectContaining({ email, role: "owner" })]);
   expect(data.projects).toEqual([
-    expect.objectContaining({ name: "=HYPERLINK(1)", address: `${slug}.papertwig.link` }),
+    expect.objectContaining({ name: "Launch page", address: `${slug}.papertwig.link` }),
   ]);
   expect(JSON.stringify(data)).not.toMatch(/token|session|password/i);
 
-  const csv = await page.request.get(`${EXPORT}?format=csv&table=projects`);
-  expect(csv.headers()["content-type"]).toContain("text/csv");
-  const lines = (await csv.text()).replace(/^\uFEFF/, "").split("\r\n");
-  expect(lines[0]).toBe("id,name,address,createdAt");
-  expect(lines[1]).toContain(`,"'=HYPERLINK(1)",${slug}.papertwig.link,`);
-
-  const members = await page.request.get(`${EXPORT}?format=csv&table=members`);
-  expect(await members.text()).toContain(email);
-  expect((await page.request.get(`${EXPORT}?format=csv&table=user`)).status()).toBe(404);
-  expect((await page.request.get(`${EXPORT}?format=xml`)).status()).toBe(404);
+  // Another user's export has none of A's data.
+  const other = await browser.newContext();
+  const pageB = await other.newPage();
+  await signIn(pageB);
+  const theirs = await (await pageB.request.get(EXPORT)).text();
+  expect(theirs).not.toContain(slug);
+  expect(theirs).not.toContain(email);
+  await other.close();
 });
 
 test("export needs a session", async ({ playwright }) => {
   const anon = await playwright.request.newContext();
-  const res = await anon.get(`${EXPORT}?format=json`, { maxRedirects: 0 });
+  const res = await anon.get(EXPORT, { maxRedirects: 0 });
   expect([302, 303, 307]).toContain(res.status());
   expect(res.headers().location).toMatch(/\/sign-in$/);
   await anon.dispose();
