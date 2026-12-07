@@ -4,6 +4,7 @@ import { Logo } from "@papertwig/ui/marks";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import { avatarSrc } from "@/lib/avatar.ts";
 import { withWorkspace } from "@/lib/server.ts";
 import { AppSidebar } from "./app-sidebar";
 
@@ -16,14 +17,19 @@ export const metadata: Metadata = { robots: { index: false } };
 export default async function DashboardLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  await withWorkspace(async () => undefined);
+  const account = await withWorkspace(async ({ user, workspace }) => ({
+    // Magic-link accounts start without a name.
+    name: user.name || user.email,
+    workspaceName: workspace.name,
+    avatar: avatarSrc(user),
+  }));
 
   const store = await cookies();
   const defaultOpen = sidebarOpenFromCookie(store.get(SIDEBAR_COOKIE)?.value);
 
   return (
     <SidebarProvider defaultOpen={defaultOpen}>
-      <AppSidebar />
+      <AppSidebar account={account} />
       <SidebarInset>
         <div className="sticky top-0 z-10 flex h-16 items-center gap-2 border-b bg-background px-4 md:px-6">
           <SidebarTrigger className="-ml-2" />

@@ -38,3 +38,18 @@ export {
 } from "./project-rules.ts";
 export { importSealKey, type Sealed, seal, unseal } from "./seal.ts";
 export { SIGN_IN_ERRORS, type SignInError, SignInInput, signInErrorMessage } from "./sign-in.ts";
+export {
+  buildExport,
+  canManageWorkspace,
+  deleteConfirmed,
+  EXPORT_TABLES,
+  ExportQuery,
+  type ExportTable,
+  exportCsv,
+  exportFileName,
+  RenameWorkspaceInput,
+  UpdateProfileInput,
+  WORKSPACE_ERRORS,
+  type WorkspaceExport,
+  type WorkspaceRecords,
+} from "./workspace.ts";

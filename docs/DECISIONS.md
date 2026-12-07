@@ -2,6 +2,47 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-07: settings (Phase 2 slice 5)
+
+- Deleting a workspace keeps the user's account (owner). The next dashboard visit makes a
+  new empty "My workspace". Account deletion is not built yet. The person must type the
+  workspace's current name, and the server checks it again. Project addresses are free
+  at once, as with project delete.
+- Deletion is one transaction: the workspace's outbox rows first (no foreign key, sealed
+  payloads are customer data), then `organization`, which cascades to members,
+  invitations, projects and usage. No extra lock: a project create running at the same
+  time waits on the organization row and then fails its foreign key check (database
+  test). Every later phase that keeps workspace data outside these tables (KV snapshots,
+  custom domains, Analytics Engine, billing) must add its cleanup to `deleteWorkspace` or
+  to an outbox job it starts.
+- Export is a GET route (`/dashboard/settings/export`) with JSON (everything) or CSV (one
+  file per table: members, projects, usage, no zip) (owner). It runs synchronously while
+  the data is small; move it to an outbox job with an emailed link when responses make
+  it large (Phase 3 or later). It leaves out sessions, sign-in accounts, rate limits and
+  the outbox. A GET is safe here: another site can start a download but cannot read it;
+  `no-store` keeps it out of caches.
+- CSV through `papaparse` (MIT, REUSE.md) with our own formula rule `^[=+\-@\t\r]`.
+  papaparse's built-in rule (`^[=+\-@\t\r].*$`) misses a value with a line break after
+  the sign (unit test). Files start with a UTF-8 byte order mark for Excel and end every
+  line with CRLF.
+- Profile name changes go through Better Auth's `auth.api.updateUser` with our Zod check
+  in front, so its hooks run. Only the name is sent. Better Auth's own
+  `/api/auth/update-user` endpoint was already live and also accepts `image`; we show an
+  image only if it is an https URL, with no referrer.
+- Avatars (owner): DiceBear "Thumbs" for accounts without an https image, using
+  `@dicebear/core` 11 and `@dicebear/styles` 11 (code MIT, Thumbs artwork CC0 1.0).
+  Drawn on the server from the user id (never the email, which would end up in the SVG).
+  Nothing is fetched from DiceBear's API, so no visitor data reaches a third party. We
+  use the `lite` entry (no schema validator, about 15 kB gzip in the Worker), which is
+  safe only because the style comes from the pinned package and the seed is ours. The
+  owner allowed CC0 for artwork; added to AGENTS.md. The v9 `@dicebear/thumbs` package
+  is not used, because it needs core 9.
+- Rename, export and delete require `canManageWorkspace(role)` (owner only). Every member
+  is an owner until invites exist, but a future "member" role cannot delete by default.
+- `buttonVariants` now merges its classes (cn), as `Button` already did. Before, an
+  outline link kept the base's transparent border (the error, 404 and check-email pages
+  had the same bug; their outline links now show a border).
+
 ## 2026-12-07: entitlements (Phase 2 slice 4)
 
 - Limits (owner, after `docs/research/limits-and-costs.md`): see PRODUCT.md "Plans".

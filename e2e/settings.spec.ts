@@ -1,0 +1,239 @@
+import { expect, type Page, type Request, test } from "@playwright/test";
+import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
+
+// Phase 2 slice 5: profile name, workspace name, export (JSON and CSV), delete workspace,
+// and another user or another site replaying those requests. Each test signs in a new
+// user, so it starts with an empty "My workspace".
+
+const SETTINGS = `${app}/dashboard/settings`;
+const PROJECTS = `${app}/dashboard/projects`;
+const EXPORT = `${SETTINGS}/export`;
+
+async function signIn(page: Page): Promise<string> {
+  const ip = uniqueIp();
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": ip });
+  const email = uniqueEmail("e2e-settings");
+  expect((await requestLink(page.request, email, ip)).status()).toBe(303);
+  await page.goto(await magicLinkFor(email));
+  await expect(page).toHaveURL(`${app}/dashboard`);
+  return email;
+}
+
+const newSlug = () => `e2e-${crypto.randomUUID().slice(0, 8)}`;
+
+async function createProject(page: Page, name: string, slug: string): Promise<void> {
+  await page.goto(PROJECTS);
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByLabel("Address").fill(slug);
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByRole("list", { name: "Projects" })).toContainText(name);
+}
+
+async function saveName(page: Page, label: string, value: string): Promise<void> {
+  const form = page.locator("form").filter({ has: page.getByLabel(label) });
+  await form.getByLabel(label).fill(value);
+  await form.getByRole("button", { name: "Save" }).click();
+}
+
+const sidebarWorkspace = (page: Page) => page.getByTestId("sidebar-workspace");
+
+// Holds back the next Server Action post from this page, so it never runs, and returns it.
+async function holdNextPost(page: Page, act: () => Promise<void>): Promise<Request> {
+  let held: Request | undefined;
+  await page.route(`${SETTINGS}**`, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    held = route.request();
+    await route.abort();
+  });
+  await act();
+  await expect.poll(() => held).toBeDefined();
+  await page.unrouteAll();
+  if (!held) throw new Error("Request was not captured");
+  return held;
+}
+
+async function replay(page: Page, req: Request, origin: string, body?: Buffer) {
+  const headers = { ...(await req.allHeaders()), origin };
+  delete headers.cookie;
+  delete headers["content-length"];
+  return page.request.post(req.url(), {
+    headers,
+    data: body ?? req.postDataBuffer() ?? undefined,
+    maxRedirects: 0,
+  });
+}
+
+test("profile and workspace names save, show in the sidebar and survive a reload", async ({
+  page,
+}) => {
+  const email = await signIn(page);
+  await page.goto(SETTINGS);
+  await expect(page).toHaveTitle("Settings · Papertwig");
+  await expect(sidebarWorkspace(page)).toHaveText("My workspace");
+  // A magic-link account has no name yet, so the sidebar shows the email.
+  await expect(page.getByTestId("sidebar-account")).toContainText(email);
+
+  // Every account has a picture: a DiceBear avatar drawn on the server, no outside fetch.
+  const avatar = page.getByTestId("sidebar-account").locator("img");
+  await expect(avatar).toHaveAttribute("src", /^data:image\/svg\+xml/);
+
+  await saveName(page, "Your name", "   ");
+  await expect(page.getByText("Enter a name.")).toBeVisible();
+  await expect(page.getByLabel("Your name")).toHaveAttribute("aria-invalid", "true");
+
+  await saveName(page, "Your name", "Ada Lovelace");
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  await saveName(page, "Workspace name", "Analytical Engines 🐦");
+  await expect(sidebarWorkspace(page)).toHaveText("Analytical Engines 🐦");
+
+  await page.reload();
+  await expect(page.getByLabel("Your name")).toHaveValue("Ada Lovelace");
+  await expect(page.getByLabel("Workspace name")).toHaveValue("Analytical Engines 🐦");
+  await expect(page.getByTestId("sidebar-account")).toContainText("Ada Lovelace");
+});
+
+test("export downloads JSON and CSV of this workspace only", async ({ page }) => {
+  const email = await signIn(page);
+  const slug = newSlug();
+  await createProject(page, "=HYPERLINK(1)", slug);
+  await page.goto(SETTINGS);
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Everything (JSON)" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^papertwig-export-\d{4}-\d{2}-\d{2}\.json$/);
+
+  const json = await page.request.get(`${EXPORT}?format=json`);
+  expect(json.status()).toBe(200);
+  expect(json.headers()["cache-control"]).toBe("no-store");
+  expect(json.headers()["content-disposition"]).toMatch(/^attachment; filename="papertwig-/);
+  const data = await json.json();
+  expect(data.workspace).toMatchObject({ name: "My workspace", plan: "free" });
+  expect(data.members).toEqual([expect.objectContaining({ email, role: "owner" })]);
+  expect(data.projects).toEqual([
+    expect.objectContaining({ name: "=HYPERLINK(1)", address: `${slug}.papertwig.link` }),
+  ]);
+  expect(JSON.stringify(data)).not.toMatch(/token|session|password/i);
+
+  const csv = await page.request.get(`${EXPORT}?format=csv&table=projects`);
+  expect(csv.headers()["content-type"]).toContain("text/csv");
+  const lines = (await csv.text()).replace(/^\uFEFF/, "").split("\r\n");
+  expect(lines[0]).toBe("id,name,address,createdAt");
+  expect(lines[1]).toContain(`,"'=HYPERLINK(1)",${slug}.papertwig.link,`);
+
+  const members = await page.request.get(`${EXPORT}?format=csv&table=members`);
+  expect(await members.text()).toContain(email);
+  expect((await page.request.get(`${EXPORT}?format=csv&table=user`)).status()).toBe(404);
+  expect((await page.request.get(`${EXPORT}?format=xml`)).status()).toBe(404);
+});
+
+test("export needs a session", async ({ playwright }) => {
+  const anon = await playwright.request.newContext();
+  const res = await anon.get(`${EXPORT}?format=json`, { maxRedirects: 0 });
+  expect([302, 303, 307]).toContain(res.status());
+  expect(res.headers().location).toMatch(/\/sign-in$/);
+  await anon.dispose();
+});
+
+test("delete needs the exact name, then leaves a new empty workspace", async ({ page }) => {
+  await signIn(page);
+  await page.goto(SETTINGS);
+  await saveName(page, "Workspace name", "Doomed Co");
+  await expect(sidebarWorkspace(page)).toHaveText("Doomed Co");
+  const slug = newSlug();
+  await createProject(page, "Doomed project", slug);
+  await page.goto(SETTINGS);
+
+  await page.getByRole("button", { name: "Delete workspace" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete Doomed Co?" });
+  await dialog.getByLabel("Type “Doomed Co” to confirm").fill("doomed co");
+  await dialog.getByRole("button", { name: "Delete workspace" }).click();
+  await expect(dialog.getByText("Type the workspace name exactly as shown")).toBeVisible();
+  await expect(dialog.getByLabel("Type “Doomed Co” to confirm")).toHaveValue("doomed co");
+
+  await dialog.getByLabel("Type “Doomed Co” to confirm").fill("Doomed Co");
+  await dialog.getByRole("button", { name: "Delete workspace" }).click();
+  await expect(page).toHaveURL(`${app}/dashboard`);
+  await expect(sidebarWorkspace(page)).toHaveText("My workspace");
+
+  await page.goto(PROJECTS);
+  await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+  // The address is free again at once.
+  await createProject(page, "Reborn", slug);
+});
+
+test("another user replaying A's rename or delete changes only their own workspace", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  await page.goto(SETTINGS);
+  await saveName(page, "Workspace name", "A Corp");
+  await expect(sidebarWorkspace(page)).toHaveText("A Corp");
+  await createProject(page, "A keeps this", newSlug());
+  await page.goto(SETTINGS);
+
+  const rename = await holdNextPost(page, () => saveName(page, "Workspace name", "Renamed by A"));
+  await page.reload();
+  await page.getByRole("button", { name: "Delete workspace" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete A Corp?" });
+  await dialog.getByLabel("Type “A Corp” to confirm").fill("A Corp");
+  const del = await holdNextPost(page, () =>
+    dialog.getByRole("button", { name: "Delete workspace" }).click(),
+  );
+
+  const other = await browser.newContext();
+  const pageB = await other.newPage();
+  await signIn(pageB);
+  await createProject(pageB, "B's project", newSlug());
+
+  // A's delete, sent with B's session: B's workspace is not called "A Corp", so nothing goes.
+  const delRes = await replay(pageB, del, app);
+  expect(delRes.status()).toBe(200);
+  expect(await delRes.text()).toContain("Type the workspace name exactly as shown");
+  await pageB.goto(PROJECTS);
+  await expect(pageB.getByRole("list", { name: "Projects" })).toContainText("B's project");
+
+  // A's rename, sent with B's session, renames B's own workspace, never A's.
+  expect((await replay(pageB, rename, app)).status()).toBe(200);
+  await pageB.goto(SETTINGS);
+  await expect(sidebarWorkspace(pageB)).toHaveText("Renamed by A");
+  await other.close();
+
+  await page.goto(SETTINGS);
+  await expect(sidebarWorkspace(page)).toHaveText("A Corp");
+  await page.goto(PROJECTS);
+  await expect(page.getByRole("list", { name: "Projects" })).toContainText("A keeps this");
+});
+
+test("a delete posted from another site is refused", async ({ page }) => {
+  await signIn(page);
+  await createProject(page, "Stays", newSlug());
+  await page.goto(SETTINGS);
+  await page.getByRole("button", { name: "Delete workspace" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete My workspace?" });
+  await dialog.getByLabel("Type “My workspace” to confirm").fill("My workspace");
+  const del = await holdNextPost(page, () =>
+    dialog.getByRole("button", { name: "Delete workspace" }).click(),
+  );
+
+  expect((await replay(page, del, "https://evil.example")).status()).toBe(403);
+  await page.goto(PROJECTS);
+  await expect(page.getByRole("list", { name: "Projects" })).toContainText("Stays");
+});
+
+for (const width of [390, 1440]) {
+  test(`${width}px: settings fit without sideways scrolling`, async ({ page }) => {
+    await signIn(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(SETTINGS);
+    await saveName(page, "Workspace name", "A workspace with a rather long name, to wrap");
+    await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflow).toBe(false);
+    await page.screenshot({ path: `test-results/settings-${width}.png`, fullPage: true });
+  });
+}

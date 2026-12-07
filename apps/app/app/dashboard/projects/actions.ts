@@ -12,7 +12,7 @@ import { createProject, deleteProject, renameProject } from "@papertwig/db/proje
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { withWorkspace } from "@/lib/server.ts";
-import type { FormState } from "./form-state.ts";
+import type { FormState } from "../form-state.ts";
 
 // Each action authorises itself: withWorkspace reads this request's session and returns
 // the caller's workspace. The workspace never comes from form fields, and a project id

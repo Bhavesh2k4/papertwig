@@ -65,7 +65,8 @@ format, shadcn/ui on Base UI, Better Auth 1.7, Zod 4, Tailwind 4.
 4. Only then write it yourself, and say why.
 
 - Ask before adding any dependency. State licence, size, last release and why.
-- Allowed licences: MIT, Apache-2.0, BSD, ISC, MPL-2.0, OFL (fonts), Unlicense.
+- Allowed licences: MIT, Apache-2.0, BSD, ISC, MPL-2.0, OFL (fonts), Unlicense, CC0-1.0
+  (artwork only, such as avatar styles).
 - Never copy code from AGPL, GPL, FSL, BSL or "source available" projects.
   Read them for product ideas only. Never paste their code into this repo.
 - Never copy another site's logo, illustrations, text or testimonials.

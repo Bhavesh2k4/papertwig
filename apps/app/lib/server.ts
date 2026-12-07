@@ -74,7 +74,17 @@ export async function getSession() {
   return withAuth((auth) => auth.api.getSession({ headers: h }));
 }
 
-export type WorkspaceContext = { db: Db; userId: string; workspace: Workspace };
+export type SessionUser = { id: string; name: string; email: string; image: string | null };
+
+export type WorkspaceContext = {
+  db: Db;
+  userId: string;
+  user: SessionUser;
+  workspace: Workspace;
+  /** Better Auth for this request, with the request's headers, for its own user API. */
+  auth: Auth;
+  headers: Headers;
+};
 
 // For dashboard pages and Server Actions: reads the session from this request's cookies,
 // sends a signed-out visitor to /sign-in, and finds (or on first use creates) the user's
@@ -86,6 +96,8 @@ export async function withWorkspace<T>(fn: (ctx: WorkspaceContext) => Promise<T>
     const session = await auth.api.getSession({ headers: h });
     if (!session) redirect("/sign-in");
     const workspace = await ensureWorkspace(db, session.user.id);
-    return fn({ db, userId: session.user.id, workspace });
+    const { id, name, email, image } = session.user;
+    const user = { id, name, email, image: image ?? null };
+    return fn({ db, userId: id, user, workspace, auth, headers: h });
   });
 }

@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { ArrowRightIcon } from "lucide-react";
 
 // Pills in ink, from the landing design. Hover lifts a little (reduced motion turns it off).
-const buttonVariants = cva(
+const buttonStyles = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-full border-2 border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-[translate,background-color,box-shadow] outline-none select-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
@@ -61,14 +61,21 @@ function Button({
   variant = "default",
   size = "default",
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: ButtonPrimitive.Props & VariantProps<typeof buttonStyles>) {
   return (
     <ButtonPrimitive
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonStyles({ variant, size, className }))}
       {...props}
     />
   );
+}
+
+// Button classes for elements that are not buttons, such as links (Base UI: links keep their
+// own semantics, so style the <a> rather than render it through Button). Merged with cn, so
+// a variant's border or colour wins over the base's.
+function buttonVariants(props?: Parameters<typeof buttonStyles>[0]) {
+  return cn(buttonStyles(props));
 }
 
 export { Button, ButtonArrow, buttonVariants };
