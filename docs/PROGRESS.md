@@ -3,8 +3,8 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 02-accounts
-**Current slice:** 4 (entitlements) done locally on branch `phase2-slice4`, not merged.
-Slice 5 (settings) is next. Production waits for the domain step under Open.
+**Current slice:** 4 (entitlements) merged (PR #9) and deployed to preview.
+Slice 5 (settings) is next, not started (owner: wait). Production waits for the domain step under Open.
 
 ## Done (Phase 2)
 
@@ -30,6 +30,11 @@ Slice 5 (settings) is next. Production waits for the domain step under Open.
   and 1440 px, no sideways scroll.
   Not tested: anything on preview yet (the migration runs on deploy); the limit with
   JavaScript off; a screen reader.
+- Slice 4 on preview, 2026-12-07: merged as PR #9 (`11490df`). CI green; Deploy preview
+  (run 47861363998): build, "Migrate the preview database" ("Migrations applied to
+  preview"), deploy and smoke check all success. Not checked: that `usage_counter`
+  exists on the preview database (needs a read-only query), and the project limit by
+  hand on the preview dashboard.
 - Slice 3 on preview, 2026-12-07: merged as PR #8 (`a0933aa`). CI green; Deploy preview
   (run 47832164835): build, migrate (no new migration), deploy, smoke check all success.
   Not clicked through on preview (types-only change).
