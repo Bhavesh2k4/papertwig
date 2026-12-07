@@ -2,6 +2,35 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-07: workspaces and projects (Phase 2 slice 2)
+
+- Workspaces are written by our own `ensureWorkspace`, not the Better Auth organization
+  plugin (owner). Why: the plugin exposes create, invite and member endpoints to every
+  signed-in user, and invites are "not now". Rows match the plugin's (`organization`,
+  `member` with role `owner`), so it can be enabled later without moving data. Change
+  if: invites or roles are brought into scope.
+- The workspace is created on the first dashboard request (layout and every action call
+  `withWorkspace`), not in a Better Auth hook. Why: Better Auth runs `after` hooks after
+  its transaction commits, so a failure there would leave a user with no workspace;
+  creating on demand repairs that case. A per-user advisory lock stops two first
+  requests from making two workspaces. One workspace per user; the oldest membership wins.
+- Project slug: 3-40 characters, `a-z0-9` in groups joined by single hyphens (no `xn--`),
+  stored lower case, reserved: www, app, api, admin, mail, docs, blog, status, auth,
+  login, dashboard, billing, support, help, abuse, security, cdn, static, assets,
+  papertwig. Set at creation and never changed. The database repeats the format and
+  length rule; reserved words are checked in core only. Owner approved.
+- A deleted project's slug is free at once. Risk: someone else can take it and serve
+  content at links that pointed to the old project. Nothing is public yet. Change if:
+  Phase 3 publishes pages; then add a cooldown before a slug can be reused.
+- No limit on projects per workspace yet. AGENTS.md puts limits only in `plans.ts`,
+  which is slice 4.
+- Projects list is a plain list on a flat card, not the shadcn data table DESIGN.md asks
+  for. Why: at most 20 rows and no sorting or filtering; the table needs
+  `@tanstack/react-table`. Change if: the list needs sorting, filtering or paging.
+- Server Actions rely on vinext's CSRF check (Origin must equal Host; a missing Origin
+  is let through, as in Next.js). The session cookie is SameSite=Lax, so a cross-site
+  post carries no session anyway. An e2e test checks the 403.
+
 ## 2026-12-05: sign-in (Phase 2 slice 1)
 
 - Our own sign-in form, not Better Auth UI (owner). Why: `@better-auth-ui/react` 1.7.34 is

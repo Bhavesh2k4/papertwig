@@ -1,10 +1,12 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { importSealKey, type OutboxMessage } from "@papertwig/core";
 import { type Db, insertOutbox } from "@papertwig/db/outbox";
+import { ensureWorkspace, type Workspace } from "@papertwig/db/workspace";
 import { parseEnv } from "@papertwig/platform";
 import { withDb } from "@papertwig/platform/db";
 import { log } from "@papertwig/platform/log";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { type Auth, createAuth } from "./auth.ts";
 
@@ -46,7 +48,7 @@ async function enqueueMagicLink(db: Db, outboxKey: string, data: { email: string
   }
 }
 
-export function withAuth<T>(fn: (auth: Auth, baseURL: string) => Promise<T>): Promise<T> {
+function withAuthDb<T>(fn: (auth: Auth, baseURL: string, db: Db) => Promise<T>): Promise<T> {
   const s = secrets();
   return withDb(env.HYPERDRIVE, waitUntil, (db) =>
     fn(
@@ -57,12 +59,33 @@ export function withAuth<T>(fn: (auth: Auth, baseURL: string) => Promise<T>): Pr
         sendMagicLink: (data) => enqueueMagicLink(db, s.OUTBOX_KEY, data),
       }),
       s.BETTER_AUTH_URL,
+      db,
     ),
   );
+}
+
+export function withAuth<T>(fn: (auth: Auth, baseURL: string) => Promise<T>): Promise<T> {
+  return withAuthDb((auth, baseURL) => fn(auth, baseURL));
 }
 
 // The signed-in user, or null. Reads the session from the database on every call.
 export async function getSession() {
   const h = await headers();
   return withAuth((auth) => auth.api.getSession({ headers: h }));
+}
+
+export type WorkspaceContext = { db: Db; userId: string; workspace: Workspace };
+
+// For dashboard pages and Server Actions: reads the session from this request's cookies,
+// sends a signed-out visitor to /sign-in, and finds (or on first use creates) the user's
+// workspace. Call it inside each action, never with values from an enclosing component.
+// Tenant queries take `workspace.id` from here, never from request input.
+export async function withWorkspace<T>(fn: (ctx: WorkspaceContext) => Promise<T>): Promise<T> {
+  const h = await headers();
+  return withAuthDb(async (auth, _baseURL, db) => {
+    const session = await auth.api.getSession({ headers: h });
+    if (!session) redirect("/sign-in");
+    const workspace = await ensureWorkspace(db, session.user.id);
+    return fn({ db, userId: session.user.id, workspace });
+  });
 }

@@ -1,0 +1,188 @@
+import { expect, type Page, type Request, test } from "@playwright/test";
+import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
+
+// Phase 2 slice 2: workspace on first sign-in, project create, rename, delete. Each test
+// signs in a new user, so it starts with an empty workspace.
+
+const PROJECTS = `${app}/dashboard/projects`;
+
+async function signIn(page: Page): Promise<void> {
+  const ip = uniqueIp();
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": ip });
+  const email = uniqueEmail("e2e-projects");
+  expect((await requestLink(page.request, email, ip)).status()).toBe(303);
+  await page.goto(await magicLinkFor(email));
+  await expect(page).toHaveURL(`${app}/dashboard`);
+}
+
+const newSlug = () => `e2e-${crypto.randomUUID().slice(0, 8)}`;
+
+async function create(page: Page, name: string, slug: string): Promise<void> {
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByLabel("Address").fill(slug);
+  await page.getByRole("button", { name: "Create project" }).click();
+}
+
+const list = (page: Page) => page.getByRole("list", { name: "Projects" });
+
+// The Server Action request the browser sent, so a test can replay it with other
+// credentials or another Origin.
+async function capture(page: Page, act: () => Promise<void>): Promise<Request> {
+  const [req] = await Promise.all([
+    page.waitForRequest((r) => r.method() === "POST" && r.url().startsWith(PROJECTS)),
+    act(),
+  ]);
+  return req;
+}
+
+// The captured request's headers with another Origin. Cookies come from the sending
+// page's own context, and Playwright sets the length of the new body.
+async function headersFrom(req: Request, origin: string): Promise<Record<string, string>> {
+  const headers = { ...(await req.allHeaders()), origin };
+  delete headers.cookie;
+  delete headers["content-length"];
+  return headers;
+}
+
+async function replay(page: Page, req: Request, origin: string, body?: Buffer) {
+  return page.request.post(req.url(), {
+    headers: await headersFrom(req, origin),
+    data: body ?? req.postDataBuffer() ?? undefined,
+    maxRedirects: 0,
+  });
+}
+
+test("a new user gets a workspace and can create a project", async ({ page }) => {
+  await signIn(page);
+  await page.goto(PROJECTS);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projects");
+  await expect(page).toHaveTitle("Projects · Papertwig");
+  await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+
+  const slug = newSlug();
+  await create(page, "Launch page", ` ${slug.toUpperCase()} `);
+  await expect(list(page).getByRole("listitem")).toHaveCount(1);
+  await expect(list(page)).toContainText("Launch page");
+  await expect(list(page)).toContainText(`${slug}.papertwig.link`);
+  await expect(page.getByRole("heading", { name: "No projects yet" })).toHaveCount(0);
+  // The form is empty again for the next project.
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("");
+
+  await page.reload();
+  await expect(list(page)).toContainText(`${slug}.papertwig.link`);
+});
+
+test("bad, reserved and taken addresses show an error and keep what was typed", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto(PROJECTS);
+  const slugInput = page.getByLabel("Address");
+
+  await create(page, "Admin", "admin");
+  await expect(page.getByText("That address is reserved. Choose another.")).toBeVisible();
+  await expect(slugInput).toHaveAttribute("aria-invalid", "true");
+  await expect(slugInput).toHaveValue("admin");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Admin");
+
+  await create(page, "Dashes", "a--b");
+  await expect(
+    page.getByText("Use letters, numbers and single hyphens, not at the start or end."),
+  ).toBeVisible();
+
+  const slug = newSlug();
+  await create(page, "First", slug);
+  await expect(list(page).getByRole("listitem")).toHaveCount(1);
+  await create(page, "Second", slug);
+  await expect(page.getByText("That address is taken. Choose another.")).toBeVisible();
+  await expect(list(page).getByRole("listitem")).toHaveCount(1);
+});
+
+test("rename and delete through their dialogs", async ({ page }) => {
+  await signIn(page);
+  await page.goto(PROJECTS);
+  const slug = newSlug();
+  await create(page, "Old name", slug);
+  await expect(list(page)).toContainText("Old name");
+
+  await page.getByRole("button", { name: "Rename Old name" }).click();
+  const rename = page.getByRole("dialog", { name: "Rename project" });
+  await expect(rename).toBeVisible();
+  await rename.getByLabel("Name").fill("   ");
+  await rename.getByRole("button", { name: "Save" }).click();
+  await expect(rename.getByText("Enter a name.")).toBeVisible();
+  await rename.getByLabel("Name").fill("New name");
+  await rename.getByRole("button", { name: "Save" }).click();
+  await expect(rename).toHaveCount(0);
+  await expect(list(page)).toContainText("New name");
+  await expect(list(page)).toContainText(`${slug}.papertwig.link`);
+
+  await page.getByRole("button", { name: "Delete New name" }).click();
+  const del = page.getByRole("dialog", { name: "Delete New name?" });
+  await expect(del).toContainText(`${slug}.papertwig.link becomes free`);
+  await del.getByRole("button", { name: "Cancel" }).click();
+  await expect(del).toHaveCount(0);
+  await expect(list(page)).toContainText("New name");
+
+  await page.getByRole("button", { name: "Delete New name" }).click();
+  await page.getByRole("button", { name: "Delete project" }).click();
+  await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+});
+
+test("a Server Action posted from another site is refused", async ({ page }) => {
+  await signIn(page);
+  await page.goto(PROJECTS);
+  const slug = newSlug();
+  const req = await capture(page, () => create(page, "Mine", slug));
+  await expect(list(page).getByRole("listitem")).toHaveCount(1);
+
+  const res = await replay(page, req, "https://evil.example");
+  expect(res.status()).toBe(403);
+  await page.reload();
+  await expect(list(page).getByRole("listitem")).toHaveCount(1);
+});
+
+test("another user's project id reads as not found and is not changed", async ({
+  page,
+  browser,
+}) => {
+  // User A makes a project and a rename request for it.
+  await signIn(page);
+  await page.goto(PROJECTS);
+  await create(page, "A's project", newSlug());
+  await page.getByRole("button", { name: "Rename A's project" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename project" });
+  await dialog.getByLabel("Name").fill("A renamed");
+  const renameReq = await capture(page, () => dialog.getByRole("button", { name: "Save" }).click());
+  await expect(list(page)).toContainText("A renamed");
+
+  // User B sends the same rename (A's project id) with B's own session.
+  const other = await browser.newContext();
+  const pageB = await other.newPage();
+  await signIn(pageB);
+  const body = (renameReq.postDataBuffer() ?? Buffer.alloc(0))
+    .toString("latin1")
+    .replace("A renamed", "Taken by B");
+  const res = await replay(pageB, renameReq, app, Buffer.from(body, "latin1"));
+  expect(res.status()).toBe(200);
+  expect(await res.text()).toContain("That project no longer exists.");
+  await pageB.goto(PROJECTS);
+  await expect(pageB.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+  await other.close();
+
+  await page.reload();
+  await expect(list(page)).toContainText("A renamed");
+  await expect(list(page)).not.toContainText("Taken by B");
+});
+
+test("390px: the page fits without sideways scrolling", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(PROJECTS);
+  await create(page, "A project with a fairly long name to wrap", newSlug());
+  await expect(list(page).getByRole("listitem")).toHaveCount(1);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(overflow).toBe(false);
+});

@@ -6,6 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./outbox": "./src/outbox.ts",
+    "./project": "./src/project.ts",
+    "./workspace": "./src/workspace.ts",
     "./test-database": "./src/test-database.ts"
   },
   "scripts": {
