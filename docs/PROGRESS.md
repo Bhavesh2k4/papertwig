@@ -3,11 +3,36 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 02-accounts
-**Current slice:** 3 (tenant guard) done locally on branch `phase2-slice3`, not merged.
-Slice 4 (entitlements) is next. Production waits for the domain step under Open.
+**Current slice:** 4 (entitlements) done locally on branch `phase2-slice4`, not merged.
+Slice 5 (settings) is next. Production waits for the domain step under Open.
 
 ## Done (Phase 2)
 
+- Slice 4 (local), 2026-12-07: entitlements. Research first (owner asked):
+  `docs/research/limits-and-costs.md` (competitors' free tiers, cost per view, response
+  and email, a 1,000-user model with 10 payers: about +$52/mo expected, break-even about
+  6 payers per 1,000). Owner set the limits (PRODUCT.md "Plans"; DECISIONS).
+  `packages/core/src/plans.ts` (prices, limits, email pack, extra-domain price, monthly
+  metrics, `currentPeriod` in UTC), `entitlements.ts` (`can(plan, action, used)`).
+  Migration `0003_usage_counter` (workspace, metric, period, count; checks on all three;
+  cascade). `packages/db/src/usage.ts` (`getUsage`, atomic `addUsage`). Workspaces carry
+  `plan` (always `free` until Phase 6). `createProject` takes the plan and refuses at the
+  limit under a per-workspace advisory lock. Projects page: "1 of 1 project on the Free
+  plan." and the limit message in the form (shared `form-error.tsx`). AGENTS.md path to
+  `plans.ts` corrected. No new dependencies or variables.
+  Evidence: `pnpm check`, `typecheck`, `test` (301: +30 core, every limit at limit - 1,
+  limit and limit + 1 on every plan, UTC month boundary), `test:db` (58: +6 project
+  limit, +8 usage including 20 concurrent adds and A/B isolation; the tenant check
+  covers `usage_counter` and `usage.ts` by itself), `build`, `e2e` 44/44 (+1 limit test;
+  the "taken" test now uses a second user's address). Deliberate breaks caught: lock
+  removed (concurrency test, 3 of 3 runs), action passing `pro` instead of the
+  workspace's plan (e2e limit test). Screens at the limit checked by screenshot at 390
+  and 1440 px, no sideways scroll.
+  Not tested: anything on preview yet (the migration runs on deploy); the limit with
+  JavaScript off; a screen reader.
+- Slice 3 on preview, 2026-12-07: merged as PR #8 (`a0933aa`). CI green; Deploy preview
+  (run 47832164835): build, migrate (no new migration), deploy, smoke check all success.
+  Not clicked through on preview (types-only change).
 - Slice 3 (local), 2026-12-07: tenant guard. Most of the slice came with slice 2 (scoped
   project repository, `withWorkspace`, A/B tests); this slice enforces the rule.
   `packages/db/src/tenant.ts`: branded `WorkspaceId`, made only in `workspace.ts`;
@@ -463,7 +488,7 @@ Slice 4 (entitlements) is next. Production waits for the domain step under Open.
 
 ## Next
 
-Phase 2 slice 4 (entitlements), when the owner says go. Still to place in Phase 2: a database readiness check next to `/api/health`.
+Phase 2 slice 5 (settings), when the owner says go. Still to place in Phase 2: a database readiness check next to `/api/health`.
 Open with the owner: the logo (twig mark is a placeholder),
 "Start free" routing (DECISIONS, design direction), form branching (later). Phase 7 builds
 the landing page from the reference, with the flock selector above its panel.

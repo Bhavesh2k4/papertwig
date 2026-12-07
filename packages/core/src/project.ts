@@ -10,6 +10,13 @@ export const PROJECT_ERRORS = {
   notFound: "That project no longer exists.",
 } as const;
 
+// Shown when a create is refused by the plan's project limit. No upgrade offer until
+// billing exists (Phase 6).
+export function projectLimitMessage(planName: string, limit: number): string {
+  const projects = limit === 1 ? "1 project" : `${limit} projects`;
+  return `The ${planName} plan includes ${projects}. Delete one to create another.`;
+}
+
 export const ProjectName = z
   .string()
   .trim()

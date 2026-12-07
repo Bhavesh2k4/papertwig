@@ -3,7 +3,9 @@
 import {
   CreateProjectInput,
   DeleteProjectInput,
+  PLANS,
   PROJECT_ERRORS,
+  projectLimitMessage,
   RenameProjectInput,
 } from "@papertwig/core";
 import { createProject, deleteProject, renameProject } from "@papertwig/db/project";
@@ -37,7 +39,11 @@ export async function createProjectAction(
   return withWorkspace(async ({ db, workspace }) => {
     const parsed = CreateProjectInput.safeParse(values);
     if (!parsed.success) return { status: "error", fields: fieldErrors(parsed.error), values };
-    const result = await createProject(workspace.id, db, parsed.data);
+    const result = await createProject(workspace.id, db, workspace.plan, parsed.data);
+    if (!result.ok && result.error === "limit_reached") {
+      const message = projectLimitMessage(PLANS[workspace.plan].name, result.limit);
+      return { status: "error", message, values };
+    }
     if (!result.ok) return { status: "error", fields: { slug: PROJECT_ERRORS.slugTaken }, values };
     revalidatePath(PATH);
     return { status: "done" };

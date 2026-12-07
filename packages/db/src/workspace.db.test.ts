@@ -80,7 +80,7 @@ describe("ensureWorkspace", () => {
   it("deleting the user leaves no membership; deleting the workspace removes its projects", async () => {
     const userId = await newUser();
     const ws = await ensureWorkspace(db, userId);
-    await createProject(ws.id, db, { name: "Gone", slug: `gone-${userId.slice(-8)}` });
+    await createProject(ws.id, db, ws.plan, { name: "Gone", slug: `gone-${userId.slice(-8)}` });
     await db.delete(user).where(eq(user.id, userId));
     expect(await findWorkspace(db, userId)).toBeNull();
     await db.delete(organization).where(eq(organization.id, ws.id));

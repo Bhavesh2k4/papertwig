@@ -11,8 +11,8 @@
 3. **Tenant guard.** Repository pattern and authorisation helper.
    - [x] Tests: user A gets "not found" for every read and write of B's records.
 4. **Entitlements.** `plans.ts`, usage counters, `can(workspace, action)`.
-   - [ ] Boundary tests at limit minus one, limit and limit plus one.
-   - [ ] Owner has confirmed the open numbers in `PRODUCT.md`.
+   - [x] Boundary tests at limit minus one, limit and limit plus one.
+   - [x] Owner has confirmed the open numbers in `PRODUCT.md`.
 5. **Settings.** Profile, workspace name, export and delete workspace.
 
 ## Exit gate

@@ -5,12 +5,16 @@ import { Button } from "@papertwig/ui/components/button";
 import { useActionState } from "react";
 import { createProjectAction } from "./actions";
 import { Field } from "./field";
+import { FormError } from "./form-error";
 import { initialState } from "./form-state";
 
 export function CreateProjectForm() {
   const [state, action, pending] = useActionState(createProjectAction, initialState);
   return (
     <form action={action} className="grid gap-4 md:grid-cols-2 md:items-start">
+      <div className="md:col-span-2 empty:hidden">
+        <FormError message={state.message} />
+      </div>
       <Field
         id="project-name"
         name="name"

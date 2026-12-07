@@ -44,7 +44,7 @@ async function workspace(): Promise<WorkspaceId> {
 const slug = () => `site-${++n}-${uuidv7().slice(-6)}`;
 
 async function make(workspaceId: WorkspaceId, name = "Site"): Promise<Project> {
-  const r = await createProject(workspaceId, db, { name, slug: slug() });
+  const r = await createProject(workspaceId, db, "pro", { name, slug: slug() });
   if (!r.ok) throw new Error(r.error);
   return r.project;
 }
@@ -95,11 +95,11 @@ describe("project repository", () => {
 
   it("returns slug_taken for a slug used in any workspace", async () => {
     const p = await make(wsA);
-    expect(await createProject(wsA, db, { name: "Again", slug: p.slug })).toEqual({
+    expect(await createProject(wsA, db, "pro", { name: "Again", slug: p.slug })).toEqual({
       ok: false,
       error: "slug_taken",
     });
-    expect(await createProject(wsB, db, { name: "Theirs", slug: p.slug })).toEqual({
+    expect(await createProject(wsB, db, "pro", { name: "Theirs", slug: p.slug })).toEqual({
       ok: false,
       error: "slug_taken",
     });
@@ -109,8 +109,8 @@ describe("project repository", () => {
     const s = slug();
     const [c1, c2] = await Promise.all([connect(), connect()]);
     const results = await Promise.all([
-      createProject(wsA, c1, { name: "A", slug: s }),
-      createProject(wsB, c2, { name: "B", slug: s }),
+      createProject(wsA, c1, "pro", { name: "A", slug: s }),
+      createProject(wsB, c2, "pro", { name: "B", slug: s }),
     ]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, error: "slug_taken" }]);
@@ -119,21 +119,23 @@ describe("project repository", () => {
   it("frees the slug when the project is deleted", async () => {
     const p = await make(wsA);
     await deleteProject(wsA, db, p.id);
-    const r = await createProject(wsB, db, { name: "Reuse", slug: p.slug });
+    const r = await createProject(wsB, db, "pro", { name: "Reuse", slug: p.slug });
     expect(r.ok).toBe(true);
   });
 
   it("database refuses a bad slug or name even without the core checks", async () => {
     for (const bad of ["ab", "-abc", "abc-", "a--b", "ABC", "café", "a_b", "x".repeat(41)]) {
-      await expect(createProject(wsA, db, { name: "Bad", slug: bad })).rejects.toThrow();
+      await expect(createProject(wsA, db, "pro", { name: "Bad", slug: bad })).rejects.toThrow();
     }
-    await expect(createProject(wsA, db, { name: "", slug: slug() })).rejects.toThrow();
-    await expect(createProject(wsA, db, { name: "x".repeat(61), slug: slug() })).rejects.toThrow();
+    await expect(createProject(wsA, db, "pro", { name: "", slug: slug() })).rejects.toThrow();
+    await expect(
+      createProject(wsA, db, "pro", { name: "x".repeat(61), slug: slug() }),
+    ).rejects.toThrow();
   });
 
   it("needs an existing workspace", async () => {
     await expect(
-      createProject(uuidv7() as WorkspaceId, db, { name: "Orphan", slug: slug() }),
+      createProject(uuidv7() as WorkspaceId, db, "pro", { name: "Orphan", slug: slug() }),
     ).rejects.toThrow();
   });
 });
@@ -167,5 +169,55 @@ describe("project isolation between workspaces", () => {
       .select({ count: sql<number>`count(*)::int` })
       .from(project);
     expect(count).toBeGreaterThan(0);
+  });
+});
+
+// Plan limits (PRODUCT.md): Free 1 project, Starter 3. Each test uses a fresh workspace.
+describe("project limit", () => {
+  const create = (ws: WorkspaceId, plan: "free" | "starter", conn: Db = db) =>
+    createProject(ws, conn, plan, { name: "Site", slug: slug() });
+
+  it("Free: the first project is allowed, the second is refused and not stored", async () => {
+    const ws = await workspace();
+    expect((await create(ws, "free")).ok).toBe(true);
+    expect(await create(ws, "free")).toEqual({ ok: false, error: "limit_reached", limit: 1 });
+    expect(await listProjects(ws, db)).toHaveLength(1);
+  });
+
+  it("Starter: 2 and 3 are allowed, 4 is refused", async () => {
+    const ws = await workspace();
+    for (let i = 0; i < 3; i++) expect((await create(ws, "starter")).ok).toBe(true);
+    expect(await create(ws, "starter")).toEqual({ ok: false, error: "limit_reached", limit: 3 });
+    expect(await listProjects(ws, db)).toHaveLength(3);
+  });
+
+  it("deleting a project frees its place", async () => {
+    const ws = await workspace();
+    const first = await create(ws, "free");
+    if (!first.ok) throw new Error(first.error);
+    await deleteProject(ws, db, first.project.id);
+    expect((await create(ws, "free")).ok).toBe(true);
+  });
+
+  it("another workspace's projects do not count", async () => {
+    const [ws1, ws2] = [await workspace(), await workspace()];
+    expect((await create(ws1, "free")).ok).toBe(true);
+    expect((await create(ws2, "free")).ok).toBe(true);
+  });
+
+  it("a workspace already over its limit keeps its projects but cannot add", async () => {
+    const ws = await workspace();
+    for (let i = 0; i < 3; i++) expect((await create(ws, "starter")).ok).toBe(true);
+    expect(await create(ws, "free")).toEqual({ ok: false, error: "limit_reached", limit: 1 });
+    expect(await listProjects(ws, db)).toHaveLength(3);
+  });
+
+  it("five creates at once on Free make exactly one project", async () => {
+    const ws = await workspace();
+    const conns = await Promise.all(Array.from({ length: 5 }, () => connect()));
+    const results = await Promise.all(conns.map((c) => create(ws, "free", c)));
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok && r.error === "limit_reached")).toHaveLength(4);
+    expect(await listProjects(ws, db)).toHaveLength(1);
   });
 });

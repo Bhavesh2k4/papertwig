@@ -2,6 +2,32 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-07: entitlements (Phase 2 slice 4)
+
+- Limits (owner, after `docs/research/limits-and-costs.md`): see PRODUCT.md "Plans".
+  Responses, views and testimonials cost us close to nothing, so their caps are generous
+  and exist for abuse and upgrades. Email is the cost that grows, so it has its own
+  allowance: Free gets a daily digest plus 100 verification emails; Starter 5,000, Pro
+  20,000, plus $5 per 5,000 more (Phase 6). Every plan gets a daily digest instead of an
+  email per response. Over the email allowance, signups are kept but stay unverified.
+  Extra domains ($2) on Pro only; Pro keeps 5. Months are calendar months in UTC.
+  Change if: Phase 3 measurements of CPU and bytes per event differ much from the
+  estimates, or the email bill grows faster than paying customers.
+- Prices and limits live only in `packages/core/src/plans.ts`, not in env variables
+  (owner asked). Why: one typed source read by every Worker, reviewed and tested like
+  code; an env value would be per Worker, untyped and could drift. A unit test pins the
+  numbers to PRODUCT.md.
+- `can(plan, action, used)` is pure; the caller counts and holds the lock. Only
+  `project.create` is enforced now (inside `createProject`, under a per-workspace advisory
+  lock); the other actions are checked when their features exist.
+- Every workspace is Free until subscriptions exist (Phase 6); `workspace.ts` is the one
+  place that sets the plan. A workspace already over a limit keeps what it has and
+  cannot add more.
+- `usage_counter` and `addUsage` exist before anything adds to them (the phase asked for
+  usage counters here); Phase 3 submissions and emails are the first writers.
+- At the limit the projects page says so and offers no upgrade button; billing is
+  Phase 6.
+
 ## 2026-12-07: tenant guard (Phase 2 slice 3)
 
 - The guard is a branded `WorkspaceId` type, a unit test over the schema and the
