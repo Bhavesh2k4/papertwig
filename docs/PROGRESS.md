@@ -3,12 +3,17 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 02-accounts
-**Current slice:** 5 (settings) done locally on branch `phase2-slice5`, not committed or
-deployed. Then the Phase 2 exit gate (security review in a new chat). Production waits for
-the domain step under Open.
+**Current slice:** 5 (settings) merged (PR #11) and deployed to preview. Next: the Phase 2
+exit gate (security review in a new chat). Production waits for the domain step under Open.
 
 ## Done (Phase 2)
 
+- Slice 5 on preview, 2026-12-07: PR #11 merged (CI green; one earlier run was cancelled
+  by the workflow's concurrency rule when a second run started), deploy run green at
+  `07f9fca` (no migration in this slice). Checked signed out from outside: `/api/health`
+  200; `/dashboard/settings` and both export formats 307 to `/sign-in`; a bad export
+  format 404. Not checked on preview: anything signed in (rename, export download,
+  delete, avatar).
 - Slice 5 (local), 2026-12-07: settings. `/dashboard/settings` has Profile (avatar, email,
   name), Workspace (name, plan), Export and Delete workspace. Owner decisions: deleting
   keeps the account (a new empty workspace follows); export as JSON plus one CSV per
@@ -520,8 +525,7 @@ the domain step under Open.
 
 ## Next
 
-Owner reviews slice 5, then commit, PR and preview deploy; then the Phase 2 exit gate
-(security review in a new chat). Still to place in Phase 2: a database readiness check next to `/api/health`.
+The Phase 2 exit gate: security review in a new chat. Still to place in Phase 2: a database readiness check next to `/api/health`.
 Open with the owner: the logo (twig mark is a placeholder),
 "Start free" routing (DECISIONS, design direction), form branching (later). Phase 7 builds
 the landing page from the reference, with the flock selector above its panel.
