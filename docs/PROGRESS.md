@@ -3,9 +3,8 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 02-accounts
-**Current slice:** 1 (sign-in) built and tested locally on branch `phase2-slice1`, not
-merged or deployed. Before merging (a merge deploys preview): the owner creates the
-Hyperdrive configs, queues, Google OAuth client and Worker secrets listed under Open.
+**Current slice:** 1 (sign-in) merged (PR #5) and working on preview. Production waits
+for the domain step under Open. Slice 2 not started.
 
 ## Done (Phase 2)
 
@@ -32,14 +31,23 @@ Hyperdrive configs, queues, Google OAuth client and Worker secrets listed under 
   5-minute state cookie; no email or token in the server log; secret values absent from
   the build output. Deliberate breaks caught: row lock removed (concurrency test), plain
   token storage, no unverified-user hook, origin check off (one test each).
-  Not tested: the jobs Worker consuming the app's message deployed; anything on
-  Cloudflare, including Cloudflare replacing a client's `cf-connecting-ip`; Safari,
-  Firefox, real phones, a screen reader.
+  Not tested: Cloudflare replacing a client's `cf-connecting-ip` (so the per-IP limit on
+  preview); the sweeper re-sending a stuck row deployed; Safari, Firefox, real phones, a
+  screen reader.
 - Slice 1, 2026-12-07: local env is now one `secrets/.env` plus `secrets/.env.example`
   (owner); the per-Worker folders are gone. Vite `envDir`, the database scripts, e2e
   helpers and CI read the one file; `vite dev` sets `BETTER_AUTH_URL` to :5173 in the
   app's config. Cloudflare resources for preview are created (Hyperdrive with caching
   off, queue and dead-letter queue, `RESEND_API_KEY` on the jobs Worker).
+- Slice 1 checked with real keys, 2026-12-07 (owner, in Chrome). Google project
+  `papertwig-dev` (consent screen in Testing) with clients `Papertwig local` and
+  `Papertwig preview`; preview Worker secrets set with `cf`, owner's copies in
+  `secrets/.env`. Local `pnpm dev`: Google sign-in lands on the dashboard; a magic link
+  arrived in Gmail through Resend and the jobs Worker and signed in; database shows one
+  user for both methods, a Google account row with an encrypted access token, and the
+  outbox row processed with its payload cleared. Merged as PR #5 (CI green), which
+  deployed preview; Google and email-link sign-in both work on
+  `papertwig-app-preview.<subdomain>.workers.dev`.
 
 ## Done (Phase 1)
 
@@ -396,8 +404,7 @@ Hyperdrive configs, queues, Google OAuth client and Worker secrets listed under 
 
 ## Next
 
-Phase 2 slice 1 on preview (after the owner's setup above), then slice 2 (workspaces and
-projects). Still to place in Phase 2: a database readiness check next to `/api/health`.
+Phase 2 slice 2 (workspaces and projects), when the owner says go. Still to place in Phase 2: a database readiness check next to `/api/health`.
 Open with the owner: the logo (twig mark is a placeholder),
 "Start free" routing (DECISIONS, design direction), form branching (later). Phase 7 builds
 the landing page from the reference, with the flock selector above its panel.
@@ -417,33 +424,16 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
 
 ## Open issues and blockers
 
-- Owner, before slice 1 merges (preview) and again for production:
-  - Done 2026-12-07: Hyperdrive `papertwig-preview` and `papertwig-production` (direct
-    hosts, caching off, confirmed with `cf hyperdrive get`; IDs in `resources.ts`); queues
-    `papertwig-outbox-preview` and `-preview-dlq`. Production queues still to create.
-  - Google OAuth: project `papertwig-dev` (consent screen in Testing) with clients
-    `Papertwig local` (`http://localhost:5173/api/auth/callback/google`) and
-    `Papertwig preview`
-    (`https://papertwig-app-preview.<subdomain>.workers.dev/api/auth/callback/google`).
-    Production gets its own project `papertwig` after the domain step below.
-  - Before production (owner, 2026-12-07: later): attach `papertwig.com` (or
-    `app.papertwig.com`, undecided) to the production app Worker; no phase file has this
-    step yet. Then the production Google client, a verified Resend sending domain on it,
-    production queues and production Worker secrets.
-  - Done 2026-12-07: `papertwig-dev` Google project with local and preview clients;
-    preview Worker secrets set (app: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, Google pair,
-    `OUTBOX_KEY`; jobs: `OUTBOX_KEY`, `RESEND_API_KEY`), owner's copies in `secrets/.env`.
-  - Done 2026-12-07, local `pnpm dev` (owner, in Chrome): Google sign-in with the
-    `papertwig-dev` client lands on the dashboard; a magic link arrived in Gmail through
-    Resend and the local jobs Worker and signed in. Database: Google account row with an
-    encrypted access token, user email verified, outbox row processed with payload cleared.
+- Production sign-in (owner, 2026-12-07: later): attach `papertwig.com` (or
+  `app.papertwig.com`, undecided) to the production app Worker; no phase file has this
+  step yet. Then a Google project `papertwig` (consent screen published, `papertwig.com`
+  authorised) with client `Papertwig production`, a verified Resend sending domain
+  (`onboarding@resend.dev` delivers only to the Resend account owner), production queues
+  `papertwig-outbox` and `-dlq`, and production Worker secrets (app: `BETTER_AUTH_URL`,
+  `BETTER_AUTH_SECRET`, Google pair, `OUTBOX_KEY`; jobs: `OUTBOX_KEY`,
+  `RESEND_API_KEY`). Hyperdrive `papertwig-production` already exists.
 - Sign-in UI and the logo are a bare working version; refactor both later (owner,
   2026-12-07).
-  - Worker secrets with `cf`: app `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
-    `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`; jobs `OUTBOX_KEY` (same
-    value), `RESEND_API_KEY` (rotated, see below).
-  - Resend's test sender delivers only to the account owner's address until a sending
-    domain is verified (part of the domain step).
 
 - Before launch: decide again about invocation logs (visitor IPs, seven days) with the
   privacy policy. Kept on for now (DECISIONS, slice 6). Phase 2 must not put secrets in
