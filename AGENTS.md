@@ -85,7 +85,7 @@ format, shadcn/ui on Base UI, Better Auth 1.7, Zod 4, Tailwind 4.
   The app's session cookies never reach those hosts.
 - Cloudflare bindings are accessed only through `packages/platform`.
 - Do not use Cache Components, `"use cache"` or Partial Prerendering.
-- Plan limits come from `packages/core/plans.ts`. No hard-coded limits elsewhere.
+- Plan limits come from `packages/core/src/plans.ts`. No hard-coded limits elsewhere.
 - Billing code goes through the `BillingProvider` interface.
 
 ## Code standards

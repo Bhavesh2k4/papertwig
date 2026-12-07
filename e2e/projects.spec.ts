@@ -75,6 +75,7 @@ test("a new user gets a workspace and can create a project", async ({ page }) =>
 
 test("bad, reserved and taken addresses show an error and keep what was typed", async ({
   page,
+  browser,
 }) => {
   await signIn(page);
   await page.goto(PROJECTS);
@@ -91,12 +92,44 @@ test("bad, reserved and taken addresses show an error and keep what was typed", 
     page.getByText("Use letters, numbers and single hyphens, not at the start or end."),
   ).toBeVisible();
 
+  // Another user owns the address (Free allows one project, so it cannot be our own).
   const slug = newSlug();
-  await create(page, "First", slug);
-  await expect(list(page).getByRole("listitem")).toHaveCount(1);
-  await create(page, "Second", slug);
+  const other = await browser.newContext();
+  const pageB = await other.newPage();
+  await signIn(pageB);
+  await pageB.goto(PROJECTS);
+  await create(pageB, "Theirs", slug);
+  await expect(list(pageB).getByRole("listitem")).toHaveCount(1);
+  await other.close();
+
+  await create(page, "Mine", slug);
   await expect(page.getByText("That address is taken. Choose another.")).toBeVisible();
+  await expect(slugInput).toHaveValue(slug);
+  await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+});
+
+test("Free plan: a second project is refused with the limit, and what was typed stays", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto(PROJECTS);
+  await expect(page.getByText("0 of 1 project on the Free plan.")).toBeVisible();
+  await create(page, "First", newSlug());
   await expect(list(page).getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByText("1 of 1 project on the Free plan.")).toBeVisible();
+
+  const second = newSlug();
+  await create(page, "Second", second);
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "The Free plan includes 1 project. Delete one to create another." }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Address")).toHaveValue(second);
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Second");
+  await page.reload();
+  await expect(list(page).getByRole("listitem")).toHaveCount(1);
+  await expect(list(page)).not.toContainText("Second");
 });
 
 test("rename and delete through their dialogs", async ({ page }) => {

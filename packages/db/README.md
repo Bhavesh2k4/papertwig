@@ -26,6 +26,8 @@ Wipe everything with `docker compose down -v`.
 - `workspace.ts`: `ensureWorkspace` and `findWorkspace`, by user (how a session finds its
   workspace). `ensureWorkspace` creates "My workspace" with the user as owner on first
   use, under a per-user advisory lock.
+- `usage.ts`: tenant repository for monthly usage (`getUsage`, `addUsage`, one atomic
+  upsert). Metrics and periods come from `@papertwig/core` plans.
 - `project.ts`: tenant repository (`listProjects`, `getProject`, `createProject`,
   `renameProject`, `deleteProject`), workspace id first; typed `not_found` and
   `slug_taken` results.

@@ -1,6 +1,12 @@
-import { projectHost } from "@papertwig/core";
+import { PLANS, projectHost } from "@papertwig/core";
 import { listProjects } from "@papertwig/db/project";
-import { Card, CardContent, CardHeader, CardTitle } from "@papertwig/ui/components/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@papertwig/ui/components/card";
 import { EmptyState } from "@papertwig/ui/components/empty-state";
 import { PageHeader } from "@papertwig/ui/components/page-header";
 import type { Metadata } from "next";
@@ -12,7 +18,11 @@ export const metadata: Metadata = { title: "Projects" };
 export const dynamic = "force-dynamic";
 
 export default async function ProjectsPage() {
-  const projects = await withWorkspace(({ db, workspace }) => listProjects(workspace.id, db));
+  const { projects, plan } = await withWorkspace(async ({ db, workspace }) => ({
+    projects: await listProjects(workspace.id, db),
+    plan: PLANS[workspace.plan],
+  }));
+  const limit = plan.limits.projects;
 
   return (
     <>
@@ -26,6 +36,10 @@ export default async function ProjectsPage() {
           <CardTitle>
             <h2>New project</h2>
           </CardTitle>
+          <CardDescription>
+            {projects.length} of {limit} {limit === 1 ? "project" : "projects"} on the {plan.name}{" "}
+            plan.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <CreateProjectForm />

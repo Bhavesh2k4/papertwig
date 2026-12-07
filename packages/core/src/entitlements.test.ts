@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import { type Action, can } from "./entitlements.ts";
+import {
+  currentPeriod,
+  type Limits,
+  PERIOD_PATTERN,
+  PLANS,
+  type PlanKey,
+  USAGE_METRICS,
+} from "./plans.ts";
+
+const plans = Object.keys(PLANS) as PlanKey[];
+const actions: [Action, keyof Limits][] = [
+  ["project.create", "projects"],
+  ["response.accept", "responses"],
+  ["view.count", "views"],
+  ["email.send", "emails"],
+  ["testimonial.create", "testimonials"],
+  ["domain.add", "customDomains"],
+  ["webhook.create", "webhooks"],
+];
+
+describe("plans", () => {
+  // The owner's numbers (PRODUCT.md, 2026-12-07). A change here should be deliberate.
+  it("match PRODUCT.md", () => {
+    const table = Object.fromEntries(plans.map((k) => [k, PLANS[k].limits]));
+    expect(table).toEqual({
+      free: {
+        projects: 1,
+        responses: 1_000,
+        views: 50_000,
+        emails: 100,
+        testimonials: 15,
+        customDomains: 0,
+        webhooks: 0,
+      },
+      starter: {
+        projects: 3,
+        responses: 10_000,
+        views: 250_000,
+        emails: 5_000,
+        testimonials: 1_000,
+        customDomains: 1,
+        webhooks: 1,
+      },
+      pro: {
+        projects: 20,
+        responses: 100_000,
+        views: 2_000_000,
+        emails: 20_000,
+        testimonials: 10_000,
+        customDomains: 5,
+        webhooks: 5,
+      },
+    });
+    expect(plans.map((k) => PLANS[k].price)).toEqual([
+      { monthly: 0, yearly: 0 },
+      { monthly: 900, yearly: 8_400 },
+      { monthly: 1_900, yearly: 18_000 },
+    ]);
+    expect(plans.map((k) => PLANS[k].badgeRemovable)).toEqual([false, true, true]);
+    expect(PLANS.free.emailPack).toBeNull();
+    expect(PLANS.starter.emailPack).toEqual({ emails: 5_000, price: 500 });
+    expect(PLANS.pro.emailPack).toEqual({ emails: 5_000, price: 500 });
+    expect(plans.map((k) => PLANS[k].extraDomainPrice)).toEqual([null, null, 200]);
+  });
+
+  it("each plan's key matches its entry", () => {
+    for (const k of plans) expect(PLANS[k].key).toBe(k);
+  });
+
+  it("monthly metrics are limits", () => {
+    for (const m of USAGE_METRICS) expect(PLANS.free.limits).toHaveProperty(m);
+  });
+});
+
+describe("can", () => {
+  for (const plan of plans) {
+    for (const [action, key] of actions) {
+      const limit = PLANS[plan].limits[key];
+      it(`${plan} ${action}: allowed below ${limit}, refused at and above it`, () => {
+        if (limit > 0) expect(can(plan, action, limit - 1)).toEqual({ ok: true });
+        expect(can(plan, action, limit)).toEqual({
+          ok: false,
+          reason: "limit_reached",
+          limit,
+          used: limit,
+        });
+        expect(can(plan, action, limit + 1)).toEqual({
+          ok: false,
+          reason: "limit_reached",
+          limit,
+          used: limit + 1,
+        });
+      });
+    }
+  }
+
+  it("a limit of 0 refuses the first one", () => {
+    expect(can("free", "domain.add", 0)).toMatchObject({ ok: false, limit: 0 });
+    expect(can("free", "webhook.create", 0)).toMatchObject({ ok: false, limit: 0 });
+  });
+
+  it("refuses a count that is not a count", () => {
+    for (const used of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => can("pro", "project.create", used)).toThrow(RangeError);
+    }
+  });
+});
+
+describe("currentPeriod", () => {
+  it("is the UTC calendar month", () => {
+    expect(currentPeriod(new Date("2026-12-07T10:00:00Z"))).toBe("2026-12");
+    expect(currentPeriod(new Date("2026-01-01T00:00:00Z"))).toBe("2026-01");
+  });
+
+  it("changes at midnight UTC, not local time", () => {
+    expect(currentPeriod(new Date("2026-12-31T23:59:59.999Z"))).toBe("2026-12");
+    expect(currentPeriod(new Date("2027-01-01T00:00:00Z"))).toBe("2027-01");
+    // 05:30 on 1 January in India is still December in UTC.
+    expect(currentPeriod(new Date("2027-01-01T05:29:59+05:30"))).toBe("2026-12");
+  });
+
+  it("matches the pattern the database checks", () => {
+    for (const p of ["2026-01", "2026-09", "2026-12"]) expect(p).toMatch(PERIOD_PATTERN);
+    for (const p of ["2026-00", "2026-13", "2026-1", "26-01"])
+      expect(p).not.toMatch(PERIOD_PATTERN);
+  });
+});

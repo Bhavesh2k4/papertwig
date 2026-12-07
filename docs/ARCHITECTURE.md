@@ -107,7 +107,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `outbox` | workspace_id, topic, payload, attempts, processed_at |
 | `subscription` | workspace_id (unique), provider, provider ids, plan_key, status, current_period_end |
 | `billing_event` | unique (provider, event_id) |
-| `usage_counter` | unique (workspace_id, metric, period) |
+| `usage_counter` | primary key (workspace_id, metric, period); metric responses, views or emails; period `YYYY-MM` (UTC) |
 | `stats_daily` | unique (workspace_id, resource_type, resource_id, day) |
 | `abuse_report` | target, reason, reporter, status |
 

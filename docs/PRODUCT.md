@@ -102,24 +102,42 @@ disposable email domains.
 
 ## Plans
 
-These are the prices recommended in the audit. To keep your original $7 and $15,
-change only `plans.ts`. Counting per calendar month (UTC) is an assumption;
-confirm it before Phase 2.
+Prices from the audit; to change them, change only `plans.ts`. Limits set by the owner on
+2026-12-07 from `docs/research/limits-and-costs.md` (costs, competitors, a 1,000-user
+model). Responses, views and testimonials cost us close to nothing, so their caps are
+generous and exist to limit abuse and to nudge upgrades. Email is the cost that grows
+with use, so it has its own allowance.
 
 | | Free | Starter | Pro |
 |---|---|---|---|
 | Price | $0 | $9/mo or $84/yr | $19/mo or $180/yr |
 | Projects | 1 | 3 | 20 |
-| Responses per month | 100 | 5,000 | 50,000 |
-| Page and widget views per month | fair use | 50,000 | 500,000 |
-| Testimonials | 15 | fair use | fair use |
+| Responses per month (waitlist signups included) | 1,000 | 10,000 | 100,000 |
+| Page and widget views per month | 50,000 | 250,000 | 2,000,000 |
+| Emails per month | 100 (verification only) | 5,000 | 20,000 |
+| Extra emails | none | $5 per 5,000/mo | $5 per 5,000/mo |
+| Testimonials | 15 | 1,000 | 10,000 |
 | Custom domains | 0 | 1 | 5, then $2 each |
 | Webhooks | 0 | 1 | 5 |
 | Badge | yes | removable | removable |
 
-"Fair use" and the Free view cap need real numbers, and Pro's five webhooks is a
-placeholder. Propose them for `plans.ts` in Phase 2. Going over a view cap prompts an upgrade; it never takes
-a customer's page offline without notice. No lifetime deal at launch.
+**Emails.** Every plan gets a daily digest of new responses instead of an email per
+response; digests and sign-in links do not count against the allowance. Free's 100 are
+for waitlist and voter verification only. Paid plans can also switch on instant
+response emails, which count. Owl Board does not send a voter a second verification if
+they are already verified on the same project's waitlist. Over the allowance, new
+signups are saved but stay unverified until the next month, an upgrade or an email pack;
+nothing is refused and there is no surprise bill (owner confirmed). Email packs and extra domains are
+billing add-ons (Phase 6); until then paid workspaces stop at their allowance.
+
+**Views.** One load of a public page (form, waitlist, board, changelog, wall) or of an
+embedded widget's content. Not counted: the owner's dashboard, previews, known bots,
+quick reloads. Proposed for Phase 5: a widget counts when its content is shown (drawer
+opened, wall on screen), not when only its launcher button loads. Counts are approximate.
+
+Months are calendar months in UTC (owner confirmed). Pro's five webhooks is
+still a placeholder. Going over a view cap prompts an upgrade; it never takes a
+customer's page offline without notice. No lifetime deal at launch.
 
 ## Not in V1
 

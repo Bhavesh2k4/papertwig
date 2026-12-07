@@ -1,3 +1,4 @@
+export { type Action, can, type Decision } from "./entitlements.ts";
 export {
   errorCode,
   MAX_ATTEMPTS,
@@ -7,12 +8,23 @@ export {
   PermanentError,
 } from "./outbox.ts";
 export {
+  currentPeriod,
+  type Limits,
+  PERIOD_PATTERN,
+  PLANS,
+  type Plan,
+  type PlanKey,
+  USAGE_METRICS,
+  type UsageMetric,
+} from "./plans.ts";
+export {
   CreateProjectInput,
   DeleteProjectInput,
   PROJECT_ERRORS,
   ProjectId,
   ProjectName,
   ProjectSlug,
+  projectLimitMessage,
   RenameProjectInput,
 } from "./project.ts";
 export {

@@ -1,7 +1,6 @@
 "use client";
 
 import { NAME_MAX } from "@papertwig/core/project-rules";
-import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Button } from "@papertwig/ui/components/button";
 import {
   Dialog,
@@ -16,6 +15,7 @@ import {
 import { useActionState, useEffect, useState } from "react";
 import { deleteProjectAction, renameProjectAction } from "./actions";
 import { Field } from "./field";
+import { FormError } from "./form-error";
 import { type FormState, initialState } from "./form-state";
 
 type Props = { id: string; name: string; host: string };
@@ -30,15 +30,6 @@ function useDialogAction(
     if (state.status === "done") setOpen(false);
   }, [state, setOpen]);
   return { state, action, pending };
-}
-
-function FormError({ message }: { message: string | undefined }) {
-  if (!message) return null;
-  return (
-    <Alert variant="destructive">
-      <AlertDescription>{message}</AlertDescription>
-    </Alert>
-  );
 }
 
 function RenameForm({ id, name, setOpen }: Props & { setOpen: (open: boolean) => void }) {

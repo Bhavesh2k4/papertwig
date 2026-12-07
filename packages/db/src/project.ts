@@ -1,4 +1,5 @@
-import { and, asc, eq } from "drizzle-orm";
+import { can, type PlanKey } from "@papertwig/core";
+import { and, asc, count, eq, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import type { Db } from "./outbox.ts";
 import { project } from "./schema/project.ts";
@@ -13,7 +14,8 @@ export type Project = { id: string; name: string; slug: string; createdAt: Date 
 
 export type CreateProjectResult =
   | { ok: true; project: Project }
-  | { ok: false; error: "slug_taken" };
+  | { ok: false; error: "slug_taken" }
+  | { ok: false; error: "limit_reached"; limit: number };
 export type ChangeProjectResult = { ok: true } | { ok: false; error: "not_found" };
 
 const columns = {
@@ -43,18 +45,32 @@ export async function getProject(
   return row ?? null;
 }
 
+// The plan's project limit is checked here, not only in the UI. A per-workspace lock
+// makes count-then-insert safe: two creates at once at the limit make one project.
 export async function createProject(
   workspaceId: WorkspaceId,
   db: Db,
+  plan: PlanKey,
   input: { name: string; slug: string },
 ): Promise<CreateProjectResult> {
   try {
-    const [row] = await db
-      .insert(project)
-      .values({ id: uuidv7(), workspaceId, name: input.name, slug: input.slug })
-      .returning(columns);
-    if (!row) throw new Error("Project insert returned no row");
-    return { ok: true, project: row };
+    return await db.transaction(async (tx): Promise<CreateProjectResult> => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`project.create:${workspaceId}`}, 0))`,
+      );
+      const [{ used } = { used: 0 }] = await tx
+        .select({ used: count() })
+        .from(project)
+        .where(eq(project.workspaceId, workspaceId));
+      const decision = can(plan, "project.create", used);
+      if (!decision.ok) return { ok: false, error: "limit_reached", limit: decision.limit };
+      const [row] = await tx
+        .insert(project)
+        .values({ id: uuidv7(), workspaceId, name: input.name, slug: input.slug })
+        .returning(columns);
+      if (!row) throw new Error("Project insert returned no row");
+      return { ok: true, project: row };
+    });
   } catch (err) {
     // Checking first would race another workspace taking the same slug; the unique
     // constraint decides.
