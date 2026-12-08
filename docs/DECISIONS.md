@@ -2,6 +2,44 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-08: Phase 3 slice 2 (form logic)
+
+- Calculations are a JSON expression tree the builder makes from menus, never typed
+  formulas (owner, option A). Operators: add, subtract, multiply, divide, min, max,
+  round. Why: nothing to parse, nothing to mistype, no `eval`. A typed formula box could
+  later compile to the same tree in the builder. Change if: owners ask for formulas.
+- Third layout `sections`: pages of questions, as in Google Forms (owner). Every question
+  is in a section, a section's questions sit together in section order, and a jump in
+  this layout lands on a section's first question. The walker is the same for all
+  layouts. Why: owners want static (single, sections) and dynamic (steps) forms.
+- Caps (owner): 10 rules per question, 10 conditions per group, 10 calculations per rule
+  (same as conditions, not asked separately), 20 variables, 10 endings, 20 hidden
+  fields, 20 sections, expression depth 8 and 50 nodes, hidden value 200 characters.
+- Jumps go to a later question or an ending; conditions, calculations and recall use
+  earlier questions, and a question's own rules may also use its own answer. This
+  corrects the 2026-12-08 scope note ("jumps and references point to later questions"),
+  which conflicted with the phase file.
+- Walk: a question whose `showIf` fails is skipped and its rules do not run; on a shown
+  question every matching rule's calculations apply in order and the first matching
+  jump wins. With no jump to an ending, the first ending shows. Why: deterministic and
+  one step per question at most.
+- Conditions on a missing answer are false, except `not_answered`. Text compares without
+  case after trimming. Conditions are one group (all or any), not nested. Why: simple to
+  build and read; nesting can come later.
+- Variables are numbers only. Missing or non-number answers count as 0; division by zero
+  gives 0; results stay within the safe-integer range. Quiz scoring is a variable plus
+  rules. Why: no NaN or Infinity can reach storage or the page.
+- Recall `{{q:id}}`, `{{h:id}}` works in question labels, help and endings; `{{v:id}}`
+  only in endings (a variable's value mid-form depends on where the visitor is). Matrix,
+  file and signature answers cannot be recalled. Recall returns plain text; the renderer
+  escapes it. Section titles do not recall.
+- Questions, hidden fields and variables share one id namespace; sections and endings
+  each have their own.
+- Server: `checkSubmission` walks with only the answers valid for their own question, so
+  a bad value cannot pick the path, then validates against that path. Hidden values from
+  the client must be text of at most 200 characters without control characters (the
+  renderer's `hiddenFromLink` cleans the link); keys the form lacks are dropped.
+
 ## 2026-12-08: Phase 3 slice 1 (form schema)
 
 - `fast-check` 4.11.0 as a dev dependency of core, for property tests (owner). MIT, one
@@ -47,7 +85,8 @@ Newest first. Format: date, decision, why, what would make us change it.
   abuse; AI adds cost, a subprocessor and sends answers to a model provider.
 - Show/hide moves from Phase 5 into Phase 3 (logic slice). Why: `ARCHITECTURE.md`'s submit
   flow already applied it in Phase 3, and published versions cannot change shape later.
-- Logic only moves forward: jumps and references point to later questions. Why: every
+- Logic only moves forward: jumps point to later questions (references look back; see
+  slice 2 above). Why: every
   path ends, which keeps the server walk simple and bounded. Change if: owners need
   loops.
 - Uploads go to Cloudflare R2 through the Worker binding, not AWS S3 (owner). Why: no

@@ -47,7 +47,7 @@ contact information (name, email, phone), single choice, multiple choice, dropdo
 picture choice, rating, opinion scale, NPS, slider, ranking, matrix, file upload and
 signature (a drawn signature; not a legally binding e-signature).
 
-**Layouts:** single page, or one question per step.
+**Layouts:** single page, one question per step, or sections (pages of questions).
 
 **Logic** (owner, 2026-12-08): show/hide rules with several conditions, jumps to a later
 question (dynamic paths), hidden fields filled from the link, answer recall in labels,

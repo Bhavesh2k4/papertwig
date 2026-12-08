@@ -4,11 +4,30 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
-**Current slice:** 1 (schema) done locally, not committed; owner to review. Next: slice 2
-(logic).
+**Current slice:** 2 (logic) in review on branch `phase3-slice2` (slice 1 merged, PR #14).
+Next: slice 3 (renderer).
 
 ## Done (Phase 3)
 
+- Slice 2, logic, 2026-12-08 (branch `phase3-slice2`). In
+  `packages/core/src`: `form-logic.ts` (no Zod: condition operators per answer kind,
+  expression evaluator over a JSON tree, `walk(def, answers, hidden)` returning path,
+  path answers, variables and ending), `form-recall.ts` (no Zod: `recall`, `hiddenFromLink`),
+  `form-logic-schema.ts` (Zod schemas, `checkLogic`: references exist, jumps forward,
+  conditions and recall backward, operator and value fit the answer, sections grouped),
+  `form-submission.ts` (`checkSubmission`: lenient `readAnswers`, server walk, then
+  `buildAnswerValidator(def, path)`). `form.ts` gains `sections`, `hiddenFields`,
+  `variables`, `endings`; questions gain `section`, `showIf`, `rules`. New `sections`
+  layout. Subpaths `./form-logic`, `./form-recall`. No migration, env or dependency.
+  Evidence: `pnpm check && pnpm typecheck && pnpm test && pnpm build` exit 0; 394 tests
+  pass (39 new, 7 of them property tests over random forms with logic); five more runs
+  with fresh seeds pass. In 1,000 generated forms 370 end by a jump, 425 change a
+  variable, 327 use sections. Property: a client walking one question at a time gets the
+  server's path, and answers it holds for unshown questions change nothing. Mutation
+  check: allowing a jump to the same question, requiring skipped questions, ignoring
+  showIf, or letting a condition use its own question each fails the tests. Build
+  warnings are only the known vinext lines. Not done here: the builder's menus for
+  conditions and calculations (slice 4), storing hidden values (slice 7).
 - Slice 1, schema, 2026-12-08. In `packages/core/src`: `form-rules.ts` (types, layouts,
   caps, id rule; imports only `plans.ts`, no Zod, for client code), `form-questions.ts`
   (one schema per type, 20 types), `form.ts` (`FormDefinition`: layout and questions,

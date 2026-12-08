@@ -144,10 +144,22 @@ export const question: fc.Arbitrary<Question> = fc
       }) as Question,
   );
 
-export const definition: fc.Arbitrary<FormDefinition> = fc.record({
-  layout: fc.constantFrom(...LAYOUTS),
-  questions: fc.uniqueArray(question, { selector: (q) => q.id, maxLength: 10 }),
-});
+const questions = fc.uniqueArray(question, { selector: (q) => q.id, maxLength: 10 });
+
+/** In the sections layout, split the questions in order into 1-4 sections. */
+export const definition: fc.Arbitrary<FormDefinition> = fc
+  .tuple(fc.constantFrom(...LAYOUTS), questions, fc.array(fc.nat(), { maxLength: 10 }))
+  .map(([layout, qs, cuts]): FormDefinition => {
+    if (layout !== "sections") return { layout, questions: qs };
+    const count = 1 + ((cuts[0] ?? 0) % 4);
+    const sections = Array.from({ length: count }, (_, k) => ({ id: `s${k}`, title: `Part ${k}` }));
+    let k = 0;
+    const placed = qs.map((q, i) => {
+      if (i > 0 && k < count - 1 && (cuts[i] ?? 0) % 3 === 0) k++;
+      return { ...q, section: `s${k}` };
+    });
+    return { layout, questions: placed, sections };
+  });
 
 const ids = (list: readonly { id: string }[]) => list.map((o) => o.id);
 const text = fc.stringMatching(/^[A-Za-z0-9][A-Za-z0-9 .,]{0,30}$/).map((s) => s.trim());

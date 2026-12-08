@@ -29,7 +29,8 @@ export const QUESTION_TYPES = [
 ] as const;
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 
-export const LAYOUTS = ["single", "steps"] as const;
+/** single: every question on one page; steps: one per screen; sections: pages of questions. */
+export const LAYOUTS = ["single", "steps", "sections"] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
 export const ADDRESS_PARTS = ["line1", "line2", "city", "region", "postcode", "country"] as const;
@@ -63,6 +64,20 @@ export const FORM_LIMITS = {
   answerBytes: 64 * 1024,
   /** Slider positions; keeps step arithmetic exact enough. */
   sliderSteps: 1_000,
+  // Logic (DECISIONS, 2026-12-08, slice 2).
+  rulesPerQuestion: 10,
+  conditionsPerGroup: 10,
+  calculationsPerRule: 10,
+  variables: 20,
+  endings: 10,
+  hiddenFields: 20,
+  sections: 20,
+  /** Levels in one expression tree; a plain number or reference is one level. */
+  expressionDepth: 8,
+  /** Numbers, references and operators in one expression tree. */
+  expressionNodes: 50,
+  /** A hidden field's value from the link. */
+  hiddenChars: 200,
 } as const;
 
 /** The largest file any plan allows; the workspace's own plan is checked at publish. */
