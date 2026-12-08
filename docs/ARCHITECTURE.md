@@ -92,8 +92,8 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 |---|---|
 | `project` | workspace_id, name, slug (globally unique, used as subdomain, fixed once created), branding (added when pages use it) |
 | `custom_domain` | workspace_id, project_id, hostname (unique), status, provider_id |
-| `form` | workspace_id, project_id, kind (form, waitlist), name, slug, status, draft_schema, draft_revision, published_version_id (from Phase 3 slice 5) |
-| `form_version` | workspace_id, form_id, number, schema; immutable |
+| `form` | workspace_id, project_id, kind (form, waitlist), name, slug, status (draft, published), draft_schema, draft_revision, published_version_id (one of its own versions) |
+| `form_version` | workspace_id, form_id, number (1, 2, 3 per form), schema; immutable (trigger) |
 | `submission` | primary key (workspace_id, created_at, id); form_id, version_id, answers (jsonb), email, status (accepted, over_quota, spam) |
 | `upload` | workspace_id, form_id, submission_id (null until submitted), object key, size, content type; storage used is the sum of `size` |
 | `submission_key` | workspace_id; unique (form_id, idempotency_key); stops duplicates, survives later partitioning |
@@ -134,10 +134,14 @@ Each tenant table still needs its own A-cannot-reach-B database test.
 
 ## Key flows
 
-**Publish.** Dashboard writes an immutable `form_version` and an outbox row. The
-job writes a KV snapshot keyed by host and slug. KV can take 60 seconds or more
-to update elsewhere, so previews read Postgres. Pages fall back to Postgres on a
-KV miss.
+**Publish.** Dashboard writes an immutable `form_version` (a trigger refuses updates)
+and an outbox row. The job copies the version to KV, keyed by version id
+(`form-version/<id>`). Each view asks Postgres, in one query from host and slug, which
+version is live, then reads that version from KV, falling back to Postgres on a miss.
+So a publish, unpublish or delete shows at once, and a KV copy is never stale (KV can
+take 60 seconds or more to update elsewhere). Deleting a form, project or workspace adds
+a job that deletes its versions' copies. `PAGES_URL` (`https://{project}.papertwig.link`;
+preview `https://{project}--preview.papertwig.link`) says where pages live.
 
 **Submit.** Rate limit, Turnstile, load published schema, build the Zod validator
 from it, walk the logic path on the server (the same `core` walker the renderer uses;
@@ -263,8 +267,8 @@ bursts; archive old rows to R2. These are estimates: load test first.
 `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `TURNSTILE_SITE_KEY`,
 `TURNSTILE_SECRET_KEY`, `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`,
-`IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY`, `OUTBOX_KEY`, `FILE_LINK_KEY` (app and
-pages, Phase 3 uploads slice), `CLOUDFLARE_ACCOUNT_ID`,
+`IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY`, `OUTBOX_KEY`, `PAGES_URL` (app and pages,
+not secret), `FILE_LINK_KEY` (app and pages, Phase 3 uploads slice), `CLOUDFLARE_ACCOUNT_ID`,
 `CLOUDFLARE_API_TOKEN`. Local values live in one git-ignored file, `secrets/.env`,
 read by every app's Vite `envDir` and the database scripts; `secrets/.env.example` is
 committed with names only. Each Worker gets only the secrets its config declares.

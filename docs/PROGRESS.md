@@ -4,12 +4,55 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
-**Current slice:** 4 (builder) in review on branch `phase3-slice4` (slice 3 merged,
-PR #16). Next: slice 5 (publish).
+**Current slice:** 5 (publish) in review on branch `phase3-slice5`. Preview `PAGES_URL`
+secrets are set; the preview route waits for the deploy (Next).
 
 ## Done (Phase 3)
 
-- Slice 4, builder, 2026-12-08 (branch `phase3-slice4`, in review). Table `form`
+- Slice 5, publish, 2026-12-08 (branch `phase3-slice5`, in review). Migration
+  `0005_form_version.sql`: table `form_version` (workspace, form, number unique per form,
+  schema; composite FK to `form(workspace_id, id)`, cascade; trigger refuses UPDATE);
+  `form` gains `published_version_id` (FK to one of its own versions), status
+  `published`, check that status and version agree. Repository: `publishForm` (lock,
+  revision check, core `publishProblems` against the plan, next number, outbox
+  `form.snapshot`; unchanged draft makes no version), deletes of form, project and
+  workspace add a `snapshot.delete` job with their version ids; `public-form.ts` (global
+  module: `findLiveForm`, `readLiveDefinition`, `readSnapshotSource` with FOR SHARE);
+  versions in the export. Core: `pages-url.ts` (`PAGES_URL` parse, host to project,
+  addresses), `form-publish.ts`, reserved form paths, two outbox topics. Platform:
+  `snapshots.ts` (KV by version id), `snapshotsKvId`. Jobs: handlers for both topics,
+  handlers get the outbox transaction. Pages: `/[formSlug]` (Postgres says which version
+  is live, KV or Postgres gives it; renderer; submit says "not taking responses yet"),
+  not-found and error pages, security headers, Hyperdrive, KV, Frankfurt placement. App:
+  Publish button, live version and link, "Unpublished changes", Live badge in the list,
+  addresses from `PAGES_URL`. KV namespaces `papertwig-snapshots-preview` and
+  `papertwig-snapshots` created with cf (owner approved). New variable `PAGES_URL` (app
+  and pages, not secret; `secrets/.env` has the local value, CI writes its own). No new
+  dependencies.
+  Evidence: `pnpm check`, `typecheck`, `test` 531/531 (+28: pages-url, publish checks,
+  snapshots, jobs handlers, pages loader, resources), `test:db` 103/103 (+18: versions 1
+  and 2, unchanged draft, stale revision, empty form, concurrent publishes, trigger and
+  constraints, live reads, delete waits for a snapshot job's lock, delete jobs list
+  versions, export, A cannot publish or read B's), `build` (only the known vinext
+  warnings), `e2e` 79/79 (+4: publish, live page on `<project>.localhost:4302`, no app
+  cookie there, security headers, edit keeps v1 live, republish v2; draft, unknown
+  project and slug 404; delete takes the page down; 390 and 1440 px no sideways scroll),
+  publish spec 3/3 repeats. Deliberate breaks caught: no revision check, no share lock,
+  always a new version, lock not scoped by workspace, no plan file check, serving an
+  unpublished form, KV keyed by form. The concurrent-publish test found a real bug
+  (duplicate version 3), fixed. No Zod in pages client chunks. Screens checked by
+  screenshot at 390 and 1440 px. Existing e2e updated: addresses now come from
+  `PAGES_URL` (projects, export); the stale-tab test waits for the list after reload
+  (it raced the streamed page 3 times in 5).
+  Not tested: the KV path end to end (no jobs Worker in e2e; unit tested), the preview
+  deploy and its routes, Safari, Firefox, real phones, screen readers.
+
+- Slice 4 on preview, 2026-12-08: PR #17 merged (`d0ee62f`); CI (run 48088724069) and
+  Deploy (run 48089417584, migration `0004_form` applied to the preview database by its
+  migrate step) green. Checked signed out from outside on the preview app: `/api/health`
+  200; `/dashboard/forms` and `/dashboard/forms/<random id>` 307 to `/sign-in`;
+  `/dev/form` and `/dev/ui` 404. Not checked on preview: building a form signed in.
+- Slice 4, builder, 2026-12-08 (merged, PR #17). Table `form`
   (migration `0004_form.sql`: workspace, project, kind, name, slug unique per project,
   status `draft`, `draft_schema`, `draft_revision`; composite FK to `project(workspace_id,
   id)`, cascade on project or workspace delete). Repository `packages/db/src/form.ts`
@@ -679,12 +722,15 @@ PR #16). Next: slice 5 (publish).
 ## Next
 
 Phase 3 scope widened by the owner on 2026-12-08 (DECISIONS, "Magpie Forms V1 scope").
-Slice 4 waits for owner review, then slice 5 (publish) plan.
+Slice 5 waits for owner review. Done 2026-12-08: `PAGES_URL=https://{project}--preview.papertwig.link`
+set on `papertwig-app-preview` and `papertwig-pages-preview` (both still answer
+`/api/health` 200). At deploy: owner adds the route `*--preview.papertwig.link/*` to
+`papertwig-pages-preview` in the dashboard; then check a published form opens there. Production `PAGES_URL` and the
+`*.papertwig.link/*` route wait for launch. Then slice 6 (uploads) plan.
 
 Owner: on preview, sign in and check the session cookie flags, the per-address limit,
-and rename, export and delete. Still to place in Phase 2: a database readiness check next to `/api/health`. Before Phase 3 serves
-customer content on preview: give preview pages their own registrable domain (DECISIONS,
-security review).
+and rename, export and delete. Still to place in Phase 2: a database readiness check next to `/api/health`. Preview pages get
+their own site (`*--preview.papertwig.link`) in slice 5 (DECISIONS, slice 5).
 Open with the owner: the logo (twig mark is a placeholder),
 "Start free" routing (DECISIONS, design direction). Phase 7 builds
 the landing page from the reference, with the flock selector above its panel.

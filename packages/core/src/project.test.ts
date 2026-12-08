@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CreateProjectInput, ProjectName, ProjectSlug, RenameProjectInput } from "./project.ts";
-import { projectHost, RESERVED_SLUGS } from "./project-rules.ts";
+import { RESERVED_SLUGS } from "./project-rules.ts";
 
 const slugError = (value: unknown) => {
   const r = ProjectSlug.safeParse(value);
@@ -98,9 +98,5 @@ describe("inputs", () => {
       name: "New",
     });
     expect(RenameProjectInput.safeParse({ id: "1 or 1=1", name: "New" }).success).toBe(false);
-  });
-
-  it("builds the public host", () => {
-    expect(projectHost("launch")).toBe("launch.papertwig.link");
   });
 });

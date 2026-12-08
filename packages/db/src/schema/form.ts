@@ -5,6 +5,7 @@ import {
   index,
   integer,
   jsonb,
+  type PgTableExtraConfigValue,
   pgTable,
   text,
   timestamp,
@@ -15,10 +16,11 @@ import { organization } from "./auth.ts";
 import { project } from "./project.ts";
 
 // A Magpie form (Phase 3 slice 4). The builder saves `draft_schema`, checked by core's
-// FormDraft before it gets here; publish (slice 5) adds form_version and
-// published_version_id. `draft_revision` goes up by one on every save, so a save from a
-// stale tab is refused instead of overwriting newer work. The project key includes
-// workspace_id, so a form can only be in its own workspace's project.
+// FormDraft before it gets here. `draft_revision` goes up by one on every save, so a save
+// from a stale tab is refused instead of overwriting newer work. The project key includes
+// workspace_id, so a form can only be in its own workspace's project. Publishing (slice 5)
+// freezes the draft into a form_version and points `published_version_id` at it; the
+// composite key means it can only point at one of this form's own versions.
 export const form = pgTable(
   "form",
   {
@@ -32,27 +34,39 @@ export const form = pgTable(
       .default("form"),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
-    status: text("status", { enum: ["draft"] })
+    status: text("status", { enum: ["draft", "published"] })
       .notNull()
       .default("draft"),
     draftSchema: jsonb("draft_schema").notNull(),
     draftRevision: integer("draft_revision").notNull().default(0),
+    publishedVersionId: uuid("published_version_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (t) => [
+  // Annotated: form and form_version refer to each other, which TypeScript cannot infer.
+  (t): PgTableExtraConfigValue[] => [
     foreignKey({
       name: "form_project_fk",
       columns: [t.workspaceId, t.projectId],
       foreignColumns: [project.workspaceId, project.id],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "form_published_version_fk",
+      columns: [t.workspaceId, t.id, t.publishedVersionId],
+      foreignColumns: [formVersion.workspaceId, formVersion.formId, formVersion.id],
+    }),
     unique("form_project_slug_unique").on(t.projectId, t.slug),
+    unique("form_workspace_id_unique").on(t.workspaceId, t.id),
     index("form_workspace_created_idx").on(t.workspaceId, t.createdAt),
     check("form_kind", sql`${t.kind} in ('form', 'waitlist')`),
-    check("form_status", sql`${t.status} in ('draft')`),
+    check("form_status", sql`${t.status} in ('draft', 'published')`),
+    check(
+      "form_status_published",
+      sql`(${t.status} = 'published') = (${t.publishedVersionId} is not null)`,
+    ),
     check("form_name_length", sql`char_length(${t.name}) between 1 and 60`),
     check(
       "form_slug_format",
@@ -60,5 +74,35 @@ export const form = pgTable(
     ),
     check("form_draft_object", sql`jsonb_typeof(${t.draftSchema}) = 'object'`),
     check("form_draft_revision", sql`${t.draftRevision} >= 0`),
+  ],
+);
+
+// A published version of a form (Phase 3 slice 5): the draft as it was when the owner
+// published, numbered 1, 2, 3 per form. Never changed: a trigger in migration 0005 refuses
+// any UPDATE, so a response always points at exactly the questions it answered. Deleted
+// only with its form.
+export const formVersion = pgTable(
+  "form_version",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    formId: uuid("form_id").notNull(),
+    number: integer("number").notNull(),
+    schema: jsonb("schema").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t): PgTableExtraConfigValue[] => [
+    foreignKey({
+      name: "form_version_form_fk",
+      columns: [t.workspaceId, t.formId],
+      foreignColumns: [form.workspaceId, form.id],
+    }).onDelete("cascade"),
+    unique("form_version_number_unique").on(t.formId, t.number),
+    unique("form_version_workspace_form_id_unique").on(t.workspaceId, t.formId, t.id),
+    index("form_version_workspace_form_idx").on(t.workspaceId, t.formId),
+    check("form_version_number", sql`${t.number} >= 1`),
+    check("form_version_schema_object", sql`jsonb_typeof(${t.schema}) = 'object'`),
   ],
 );

@@ -40,11 +40,14 @@ async function row(id: string) {
 
 function recording(fn?: (job: OutboxJob) => Promise<void>) {
   const jobs: OutboxJob[] = [];
+  const record = async (job: OutboxJob) => {
+    jobs.push(job);
+    await fn?.(job);
+  };
   const handlers: OutboxHandlers = {
-    "auth.magic_link": async (job) => {
-      jobs.push(job);
-      await fn?.(job);
-    },
+    "auth.magic_link": record,
+    "form.snapshot": record,
+    "snapshot.delete": record,
   };
   return { jobs, handlers };
 }

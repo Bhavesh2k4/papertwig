@@ -1,6 +1,6 @@
 "use client";
 
-import { NAME_MAX, PAGES_DOMAIN, SLUG_MAX } from "@papertwig/core/project-rules";
+import { NAME_MAX, SLUG_MAX } from "@papertwig/core/project-rules";
 import { Button } from "@papertwig/ui/components/button";
 import { useActionState } from "react";
 import { Field } from "../field";
@@ -8,7 +8,8 @@ import { FormError } from "../form-error";
 import { initialState } from "../form-state";
 import { createProjectAction } from "./actions";
 
-export function CreateProjectForm() {
+/** `exampleHost`: where a project called "your-address" would live, from PAGES_URL. */
+export function CreateProjectForm({ exampleHost }: { exampleHost: string }) {
   const [state, action, pending] = useActionState(createProjectAction, initialState);
   return (
     <form action={action} className="grid gap-4 md:grid-cols-2 md:items-start">
@@ -30,7 +31,7 @@ export function CreateProjectForm() {
         maxLength={SLUG_MAX}
         error={state.fields?.slug}
         defaultValue={state.values?.slug}
-        hint={`Becomes your-address.${PAGES_DOMAIN}. Letters, numbers and hyphens. You cannot change it later.`}
+        hint={`Becomes ${exampleHost}. Letters, numbers and hyphens. You cannot change it later.`}
       />
       <div className="md:col-span-2">
         <Button type="submit" disabled={pending} aria-busy={pending}>

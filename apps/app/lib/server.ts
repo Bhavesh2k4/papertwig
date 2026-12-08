@@ -1,5 +1,5 @@
 import { env, waitUntil } from "cloudflare:workers";
-import { importSealKey, type OutboxMessage } from "@papertwig/core";
+import { importSealKey, type OutboxMessage, type PagesSite, parsePagesUrl } from "@papertwig/core";
 import { type Db, insertOutbox } from "@papertwig/db/outbox";
 import { ensureWorkspace, type Workspace } from "@papertwig/db/workspace";
 import { parseEnv } from "@papertwig/platform";
@@ -18,6 +18,7 @@ const Secrets = z.object({
   GOOGLE_CLIENT_ID: z.string(),
   GOOGLE_CLIENT_SECRET: z.string(),
   OUTBOX_KEY: z.string(),
+  PAGES_URL: z.string().refine((v) => parsePagesUrl(v) !== null),
 });
 type Secrets = z.infer<typeof Secrets>;
 
@@ -28,6 +29,7 @@ export function secrets(): Secrets {
     GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET,
     OUTBOX_KEY: env.OUTBOX_KEY,
+    PAGES_URL: env.PAGES_URL,
   });
   if (!result.ok) {
     log.error("app.env", { error: result.error });
@@ -36,16 +38,36 @@ export function secrets(): Secrets {
   return result.env;
 }
 
-// The email is sent by the jobs Worker. If the queue send fails, the row stays and the
-// sweeper re-enqueues it within about three minutes.
+/** Where published pages live (PAGES_URL, checked by secrets()). */
+export function pagesSite(): PagesSite {
+  const site = parsePagesUrl(secrets().PAGES_URL);
+  if (!site) throw new Error("PAGES_URL is invalid");
+  return site;
+}
+
+export function outboxKey(): Promise<CryptoKey> {
+  return importSealKey(secrets().OUTBOX_KEY);
+}
+
+/**
+ * Hands an outbox row to the queue. If the send fails, the row stays and the jobs
+ * Worker's sweeper enqueues it within about three minutes, so a failure here is logged
+ * and not shown to the person.
+ */
+export async function enqueue(jobId: string | null): Promise<void> {
+  if (!jobId) return;
+  try {
+    await env.QUEUE.send({ id: jobId } satisfies OutboxMessage);
+  } catch (err) {
+    log.warn("outbox.enqueue", { jobId, error: err instanceof Error ? err.name : "unknown" });
+  }
+}
+
+// The email is sent by the jobs Worker.
 async function enqueueMagicLink(db: Db, outboxKey: string, data: { email: string; url: string }) {
   const key = await importSealKey(outboxKey);
   const { id } = await insertOutbox(null, db, key, "auth.magic_link", data);
-  try {
-    await env.QUEUE.send({ id } satisfies OutboxMessage);
-  } catch (err) {
-    log.warn("outbox.enqueue", { jobId: id, error: err instanceof Error ? err.name : "unknown" });
-  }
+  await enqueue(id);
 }
 
 function withAuthDb<T>(fn: (auth: Auth, baseURL: string, db: Db) => Promise<T>): Promise<T> {

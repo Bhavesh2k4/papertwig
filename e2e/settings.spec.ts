@@ -116,7 +116,7 @@ test("export downloads this workspace's data as JSON, and only this workspace's"
   expect(data.workspace).toMatchObject({ name: "My workspace", plan: "free" });
   expect(data.members).toEqual([expect.objectContaining({ email, role: "owner" })]);
   expect(data.projects).toEqual([
-    expect.objectContaining({ name: "Launch page", address: `${slug}.papertwig.link` }),
+    expect.objectContaining({ name: "Launch page", address: `${slug}.localhost:4302` }),
   ]);
   expect(JSON.stringify(data)).not.toMatch(/token|session|password/i);
 

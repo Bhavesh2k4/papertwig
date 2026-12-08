@@ -1,4 +1,4 @@
-import { projectHost } from "@papertwig/core";
+import { pagesHost } from "@papertwig/core";
 import { listForms } from "@papertwig/db/form";
 import { listProjects } from "@papertwig/db/project";
 import { Badge } from "@papertwig/ui/components/badge";
@@ -14,7 +14,7 @@ import { EmptyState } from "@papertwig/ui/components/empty-state";
 import { PageHeader } from "@papertwig/ui/components/page-header";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { withWorkspace } from "@/lib/server.ts";
+import { pagesSite, withWorkspace } from "@/lib/server.ts";
 import { toolItems } from "../nav";
 import { CreateForm } from "./create-form";
 import { FormRowActions } from "./form-row-actions";
@@ -34,6 +34,7 @@ export default async function FormsPage() {
     projects: await listProjects(workspace.id, db),
   }));
   const item = toolItems.find((t) => t.tool === "forms");
+  const site = pagesSite();
 
   return (
     <div data-tool="forms" className="grid gap-8">
@@ -96,10 +97,14 @@ export default async function FormsPage() {
                       >
                         {f.name}
                       </Link>
-                      <Badge variant="outline">Draft</Badge>
+                      {f.status === "published" ? (
+                        <Badge variant="tool">Live</Badge>
+                      ) : (
+                        <Badge variant="outline">Draft</Badge>
+                      )}
                     </span>
                     <span className="truncate text-sm text-muted-foreground">
-                      {projectHost(f.projectSlug)}/{f.slug} ·{" "}
+                      {pagesHost(site, f.projectSlug)}/{f.slug} ·{" "}
                       {f.questionCount === 1 ? "1 question" : `${f.questionCount} questions`} ·
                       Edited {updated.format(f.updatedAt)} UTC
                     </span>

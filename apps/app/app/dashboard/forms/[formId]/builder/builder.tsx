@@ -10,11 +10,12 @@ import { cn } from "@papertwig/ui/lib/utils";
 import { ArrowLeftIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
-import { saveDraftAction } from "../../actions";
+import { publishFormAction, saveDraftAction } from "../../actions";
 import { FormSettings } from "./form-settings";
 import { LogicMapButton } from "./logic-map-button";
 import { Preview } from "./preview";
 import { Problems } from "./problems";
+import { type Live, LiveStatus, PublishButton } from "./publish";
 import { QuestionList } from "./question-list";
 import { QuestionSettings } from "./question-settings";
 import { SaveIndicator } from "./save-indicator";
@@ -39,12 +40,15 @@ const narrow = () => window.matchMedia("(max-width: 1023px)").matches;
 export function Builder({
   id,
   initial,
-  address,
+  url,
+  published,
   problems: initialProblems,
 }: {
   id: string;
   initial: Doc & { revision: number };
-  address: string;
+  /** The form's public address (it 404s until published). */
+  url: string;
+  published: Live;
   problems: FormProblem[];
 }) {
   const [doc, setDoc] = useState<Doc>({ name: initial.name, draft: initial.draft });
@@ -52,8 +56,16 @@ export function Builder({
   const [selected, setSelected] = useState<string | null>(initial.draft.questions[0]?.id ?? null);
   const [view, setView] = useState<"question" | "form">("question");
   const [pane, setPane] = useState<Pane>("questions");
-  const { status, problems, change } = useAutosave(id, initial.revision, saveDraftAction);
-  const shown = problems ?? initialProblems;
+  const { status, problems, change, savedRevision } = useAutosave(
+    id,
+    initial.revision,
+    saveDraftAction,
+  );
+  const [live, setLive] = useState<Live>(published);
+  // Problems only the publish check finds (an empty form, a file over the plan); cleared
+  // by the next edit, which the next save checks again.
+  const [refused, setRefused] = useState<FormProblem[] | null>(null);
+  const shown = refused ?? problems ?? initialProblems;
 
   const commit = useCallback(
     (next: Doc) => {
@@ -61,6 +73,8 @@ export function Builder({
       current.current = next;
       setDoc(next);
       change(next);
+      setRefused(null);
+      setLive((l) => (l ? { ...l, upToDate: false } : l));
     },
     [change],
   );
@@ -93,13 +107,20 @@ export function Builder({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="grid min-w-0 gap-0.5">
             <h1 className="truncate font-display text-title font-extrabold">{doc.name}</h1>
-            <p className="truncate text-sm text-muted-foreground">
-              Draft · will publish at {address}
-            </p>
+            <LiveStatus url={url} live={live} />
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <SaveIndicator status={status} />
             <LogicMapButton draft={doc.draft} />
+            <PublishButton
+              id={id}
+              ready={status.state === "saved" && shown.length === 0}
+              revision={savedRevision}
+              live={live}
+              publish={publishFormAction}
+              onPublished={(number) => setLive({ number, upToDate: true })}
+              onProblems={setRefused}
+            />
           </div>
         </div>
       </header>

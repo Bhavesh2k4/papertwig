@@ -1,3 +1,4 @@
+import { importSealKey } from "@papertwig/core";
 import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
@@ -17,6 +18,9 @@ import { project } from "./schema/project.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { createTestDatabase } from "./test-database.ts";
 import { ensureWorkspace } from "./workspace.ts";
+
+// Any 32-byte key: these tests read no payloads back.
+const key = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(7))));
 
 let drop: () => Promise<void>;
 let url: string;
@@ -87,9 +91,9 @@ describe("project repository", () => {
 
   it("deletes, then the id is not found", async () => {
     const p = await make(wsA);
-    expect(await deleteProject(wsA, db, p.id)).toEqual({ ok: true });
+    expect(await deleteProject(wsA, db, key, p.id)).toEqual({ ok: true, jobId: null });
     expect(await getProject(wsA, db, p.id)).toBeNull();
-    expect(await deleteProject(wsA, db, p.id)).toEqual({ ok: false, error: "not_found" });
+    expect(await deleteProject(wsA, db, key, p.id)).toEqual({ ok: false, error: "not_found" });
     expect(await renameProject(wsA, db, p.id, "x")).toEqual({ ok: false, error: "not_found" });
   });
 
@@ -118,7 +122,7 @@ describe("project repository", () => {
 
   it("frees the slug when the project is deleted", async () => {
     const p = await make(wsA);
-    await deleteProject(wsA, db, p.id);
+    await deleteProject(wsA, db, key, p.id);
     const r = await createProject(wsB, db, "pro", { name: "Reuse", slug: p.slug });
     expect(r.ok).toBe(true);
   });
@@ -157,7 +161,7 @@ describe("project isolation between workspaces", () => {
       ok: false,
       error: "not_found",
     });
-    expect(await deleteProject(wsA, db, theirs.id)).toEqual({ ok: false, error: "not_found" });
+    expect(await deleteProject(wsA, db, key, theirs.id)).toEqual({ ok: false, error: "not_found" });
     expect(await raw(theirs.id)).toEqual(before);
     expect(await getProject(wsB, db, theirs.id)).toEqual(theirs);
   });
@@ -195,7 +199,7 @@ describe("project limit", () => {
     const ws = await workspace();
     const first = await create(ws, "free");
     if (!first.ok) throw new Error(first.error);
-    await deleteProject(ws, db, first.project.id);
+    await deleteProject(ws, db, key, first.project.id);
     expect((await create(ws, "free")).ok).toBe(true);
   });
 

@@ -4,7 +4,7 @@ import { z } from "zod";
 // (processes them). The queue message carries only the row id; everything else is read
 // from the row, so a forged message can at most trigger a row that already exists.
 
-export const OutboxTopic = z.enum(["auth.magic_link"]);
+export const OutboxTopic = z.enum(["auth.magic_link", "form.snapshot", "snapshot.delete"]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 
 export const OutboxMessage = z.object({ id: z.uuid() });
@@ -17,6 +17,16 @@ export const MAX_ATTEMPTS = 6;
 // Payload of `auth.magic_link`. Sealed in the row (it holds a live sign-in link).
 export const MagicLinkPayload = z.object({ email: z.email(), url: z.url() });
 export type MagicLinkPayload = z.infer<typeof MagicLinkPayload>;
+
+// Payload of `form.snapshot` (Phase 3 slice 5): write the form's live version to KV. The
+// job reads the version from the database, so a late or repeated job writes what is live.
+export const FormSnapshotPayload = z.object({ formId: z.uuid() });
+export type FormSnapshotPayload = z.infer<typeof FormSnapshotPayload>;
+
+// Payload of `snapshot.delete`: versions whose form, project or workspace was deleted.
+// Their KV copies go; deleting a key that was never written is harmless.
+export const SnapshotDeletePayload = z.object({ versionIds: z.array(z.uuid()) });
+export type SnapshotDeletePayload = z.infer<typeof SnapshotDeletePayload>;
 
 // Thrown by a handler when retrying cannot help (for example a 4xx from the email API).
 export class PermanentError extends Error {

@@ -6,14 +6,16 @@ import {
   FORM_ERRORS,
   type FormProblem,
   formProblems,
+  PublishFormInput,
   SaveDraftInput,
 } from "@papertwig/core";
 import { emptyForm } from "@papertwig/core/form-edit";
-import { createForm, deleteForm, saveDraft } from "@papertwig/db/form";
+import { createForm, deleteForm, publishForm, saveDraft } from "@papertwig/db/form";
+import { log } from "@papertwig/platform/log";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { withWorkspace } from "@/lib/server.ts";
+import { enqueue, outboxKey, withWorkspace } from "@/lib/server.ts";
 import type { FormState } from "../form-state.ts";
 
 // Each action authorises itself: withWorkspace reads this request's session and returns
@@ -56,8 +58,9 @@ export async function deleteFormAction(_prev: FormState, formData: FormData): Pr
   return withWorkspace(async ({ db, workspace }) => {
     const parsed = DeleteFormInput.safeParse({ id: field(formData, "id") });
     if (!parsed.success) return { status: "error", message: FORM_ERRORS.notFound };
-    const result = await deleteForm(workspace.id, db, parsed.data.id);
+    const result = await deleteForm(workspace.id, db, await outboxKey(), parsed.data.id);
     if (!result.ok) return { status: "error", message: FORM_ERRORS.notFound };
+    await enqueue(result.jobId); // removes its published versions' KV copies
     revalidatePath(LIST);
     return { status: "done" };
   });
@@ -91,5 +94,45 @@ export async function saveDraftAction(input: unknown): Promise<SaveResult> {
       return { ok: false, error: result.error, message };
     }
     return { ok: true, revision: result.revision, problems: formProblems(parsed.data.draft) };
+  });
+}
+
+export type PublishActionResult =
+  | { ok: true; number: number }
+  | { ok: false; error: "not_found" | "conflict"; message: string }
+  /** What stops the draft from being published, as the builder's problems list shows it. */
+  | { ok: false; error: "invalid"; message: string; problems: FormProblem[] };
+
+// Publishes the saved draft at `revision` (the builder saves first). The draft is read and
+// checked again inside the publish transaction, against the workspace's plan; nothing from
+// the browser but the form id and revision is used. The live page reads the version from
+// Postgres at once; the snapshot job copies it to KV for later views.
+export async function publishFormAction(input: unknown): Promise<PublishActionResult> {
+  return withWorkspace(async ({ db, workspace }): Promise<PublishActionResult> => {
+    const parsed = PublishFormInput.safeParse(input);
+    if (!parsed.success) return { ok: false, error: "not_found", message: FORM_ERRORS.notFound };
+    const result = await publishForm(
+      workspace.id,
+      db,
+      await outboxKey(),
+      workspace.plan,
+      parsed.data,
+    );
+    if (!result.ok) {
+      if (result.error === "invalid") {
+        return {
+          ok: false,
+          error: "invalid",
+          message: "Fix the problems listed, then publish.",
+          problems: result.problems,
+        };
+      }
+      const message = result.error === "conflict" ? FORM_ERRORS.conflict : FORM_ERRORS.notFound;
+      return { ok: false, error: result.error, message };
+    }
+    await enqueue(result.jobId);
+    log.info("form.published", { formId: parsed.data.id, version: result.number });
+    revalidatePath(LIST);
+    return { ok: true, number: result.number };
   });
 }

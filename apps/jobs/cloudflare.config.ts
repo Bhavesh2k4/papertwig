@@ -1,4 +1,9 @@
-import { hyperdriveId, LOCAL_DATABASE_URL, outboxQueue } from "@papertwig/platform/resources";
+import {
+  hyperdriveId,
+  LOCAL_DATABASE_URL,
+  outboxQueue,
+  snapshotsKvId,
+} from "@papertwig/platform/resources";
 import { workerName } from "@papertwig/platform/worker-name";
 import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
 
@@ -22,6 +27,8 @@ export default defineConfig({
           dev: { connectionString: LOCAL_DATABASE_URL },
         }),
         QUEUE: bindings.queue({ name: queue.name }),
+        // Copies of published form versions; the pages Worker reads them.
+        SNAPSHOTS: bindings.kv({ id: snapshotsKvId(mode) }),
         OUTBOX_KEY: bindings.secret(),
         RESEND_API_KEY: bindings.secret(),
         // Resend's shared test sender until a sending domain is verified (Phase 7).

@@ -1,7 +1,9 @@
 import { can, type PlanKey } from "@papertwig/core";
 import { and, asc, count, eq, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
+import { lockForms, queueSnapshotDelete, versionIdsOf } from "./form.ts";
 import type { Db } from "./outbox.ts";
+import { form } from "./schema/form.ts";
 import { project } from "./schema/project.ts";
 import type { WorkspaceId } from "./tenant.ts";
 
@@ -17,6 +19,10 @@ export type CreateProjectResult =
   | { ok: false; error: "slug_taken" }
   | { ok: false; error: "limit_reached"; limit: number };
 export type ChangeProjectResult = { ok: true } | { ok: false; error: "not_found" };
+/** `jobId`: the outbox row to enqueue, or null when there is nothing to clean up. */
+export type DeleteProjectResult =
+  | { ok: true; jobId: string | null }
+  | { ok: false; error: "not_found" };
 
 const columns = {
   id: project.id,
@@ -93,16 +99,24 @@ export async function renameProject(
   return rows.length > 0 ? { ok: true } : { ok: false, error: "not_found" };
 }
 
+// Deleting a project cascades to its forms and their versions. Their KV copies go by a
+// snapshot.delete job (`jobId`); the forms are locked first, as deleteForm does.
 export async function deleteProject(
   workspaceId: WorkspaceId,
   db: Db,
+  key: CryptoKey,
   id: string,
-): Promise<ChangeProjectResult> {
-  const rows = await db
-    .delete(project)
-    .where(and(eq(project.workspaceId, workspaceId), eq(project.id, id)))
-    .returning({ id: project.id });
-  return rows.length > 0 ? { ok: true } : { ok: false, error: "not_found" };
+): Promise<DeleteProjectResult> {
+  return db.transaction(async (tx): Promise<DeleteProjectResult> => {
+    const forms = await lockForms(workspaceId, tx, eq(form.projectId, id));
+    const versionIds = await versionIdsOf(workspaceId, tx, forms);
+    const rows = await tx
+      .delete(project)
+      .where(and(eq(project.workspaceId, workspaceId), eq(project.id, id)))
+      .returning({ id: project.id });
+    if (rows.length === 0) return { ok: false, error: "not_found" };
+    return { ok: true, jobId: await queueSnapshotDelete(workspaceId, tx, key, versionIds) };
+  });
 }
 
 // drizzle wraps the pg error; look through `cause` for Postgres's unique_violation.

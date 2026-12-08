@@ -68,11 +68,15 @@ const records: WorkspaceRecords = {
       projectId: "p-1",
       name: "Sign up",
       slug: "sign-up",
-      status: "draft",
+      status: "published",
       draft: { layout: "steps", questions: [] },
+      publishedVersionId: "v-1",
       createdAt: at,
       updatedAt: at,
     },
+  ],
+  formVersions: [
+    { id: "v-1", formId: "f-1", number: 1, schema: { layout: "single" }, createdAt: at },
   ],
   usage: [{ metric: "responses", period: "2026-12", count: 3 }],
 };
@@ -110,7 +114,8 @@ describe("deleteConfirmed", () => {
 
 describe("buildExport", () => {
   it("has exactly the listed fields and ISO dates", () => {
-    const data = buildExport(records, "free", at);
+    const site = { protocol: "https:", hostSuffix: ".papertwig.link" } as const;
+    const data = buildExport(records, "free", at, site);
     expect(data).toEqual({
       exportedAt: "2026-12-07T10:00:00.000Z",
       workspace: { id: "ws-1", name: "Acme", plan: "free", createdAt: "2026-12-07T10:00:00.000Z" },
@@ -131,10 +136,20 @@ describe("buildExport", () => {
           projectId: "p-1",
           name: "Sign up",
           slug: "sign-up",
-          status: "draft",
+          status: "published",
           draft: { layout: "steps", questions: [] },
+          publishedVersionId: "v-1",
           createdAt: at.toISOString(),
           updatedAt: at.toISOString(),
+        },
+      ],
+      formVersions: [
+        {
+          id: "v-1",
+          formId: "f-1",
+          number: 1,
+          schema: { layout: "single" },
+          createdAt: at.toISOString(),
         },
       ],
       usage: [{ metric: "responses", period: "2026-12", count: 3 }],

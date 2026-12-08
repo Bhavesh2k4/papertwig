@@ -355,6 +355,12 @@ importers:
 
   apps/pages:
     dependencies:
+      '@papertwig/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@papertwig/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@papertwig/ui':
         specifier: workspace:*
         version: link:../../packages/ui

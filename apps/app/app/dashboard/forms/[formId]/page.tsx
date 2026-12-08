@@ -1,8 +1,8 @@
-import { FormId, formProblems, projectHost } from "@papertwig/core";
+import { FormId, formProblems, formUrl } from "@papertwig/core";
 import { getForm } from "@papertwig/db/form";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { withWorkspace } from "@/lib/server.ts";
+import { pagesSite, withWorkspace } from "@/lib/server.ts";
 import { Builder } from "./builder/builder";
 
 export const metadata: Metadata = { title: "Form builder" };
@@ -21,7 +21,8 @@ export default async function FormBuilderPage({ params }: { params: Promise<{ fo
       <Builder
         id={form.id}
         initial={{ name: form.name, draft: form.draft, revision: form.revision }}
-        address={`${projectHost(form.projectSlug)}/${form.slug}`}
+        url={formUrl(pagesSite(), form.projectSlug, form.slug)}
+        published={form.published}
         problems={formProblems(form.draft)}
       />
     </div>

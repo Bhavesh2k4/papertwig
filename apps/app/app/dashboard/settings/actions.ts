@@ -12,7 +12,7 @@ import { log } from "@papertwig/platform/log";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { withWorkspace } from "@/lib/server.ts";
+import { enqueue, outboxKey, withWorkspace } from "@/lib/server.ts";
 import type { FormState } from "../form-state.ts";
 
 // Each action authorises itself: withWorkspace reads this request's session and returns
@@ -80,7 +80,8 @@ export async function deleteWorkspaceAction(
     if (!deleteConfirmed(values.confirm, workspace.name)) {
       return { status: "error", fields: { confirm: WORKSPACE_ERRORS.confirmMismatch }, values };
     }
-    await deleteWorkspace(workspace.id, db);
+    const result = await deleteWorkspace(workspace.id, db, await outboxKey());
+    if (result.ok) await enqueue(result.jobId); // removes published forms' KV copies
     log.info("workspace.deleted", { workspaceId: workspace.id });
     return null;
   });

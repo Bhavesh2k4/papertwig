@@ -1,16 +1,49 @@
-import { MagicLinkPayload, PermanentError } from "@papertwig/core";
-import type { OutboxHandlers } from "@papertwig/db/outbox";
+import {
+  FormSnapshotPayload,
+  MagicLinkPayload,
+  PermanentError,
+  SnapshotDeletePayload,
+} from "@papertwig/core";
+import type { OutboxHandlers, Tx } from "@papertwig/db/outbox";
 import { magicLinkEmail, type SendResult } from "@papertwig/email";
 import { log } from "@papertwig/platform/log";
+import { deleteSnapshots, type SnapshotStore, writeSnapshot } from "@papertwig/platform/snapshots";
 
 type Send = (
   message: { from: string; to: string; subject: string; text: string; html: string },
   idempotencyKey: string,
 ) => Promise<SendResult>;
 
+/** The form's live version, read with the form locked; null when gone or unpublished. */
+type ReadLive = (
+  tx: Tx,
+  workspaceId: string,
+  formId: string,
+) => Promise<{ versionId: string; schema: unknown } | null>;
+
 // One handler per outbox topic. Each must be safe to run twice for the same job id.
-export function createHandlers(deps: { send: Send; from: string }): OutboxHandlers {
+export function createHandlers(deps: {
+  send: Send;
+  from: string;
+  kv: SnapshotStore;
+  readLive: ReadLive;
+}): OutboxHandlers {
   return {
+    // Copies whatever version is live now, so a late, repeated or out-of-order job still
+    // writes the right thing. The form stays locked until the outbox transaction commits,
+    // after the write (see readSnapshotSource).
+    "form.snapshot": async (job, tx) => {
+      const parsed = FormSnapshotPayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      const live = await deps.readLive(tx, job.workspaceId, parsed.data.formId);
+      if (!live) return; // deleted or never published: its delete job cleans up
+      await writeSnapshot(deps.kv, live.versionId, live.schema);
+    },
+    "snapshot.delete": async (job) => {
+      const parsed = SnapshotDeletePayload.safeParse(job.data);
+      if (!parsed.success) throw new PermanentError("invalid_payload");
+      await deleteSnapshots(deps.kv, parsed.data.versionIds);
+    },
     "auth.magic_link": async (job) => {
       const parsed = MagicLinkPayload.safeParse(job.data);
       if (!parsed.success) throw new PermanentError("invalid_payload");

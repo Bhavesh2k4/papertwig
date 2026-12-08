@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 import { FormDraft } from "./form.ts";
-import { NAME_MAX, SLUG_PATTERN } from "./project-rules.ts";
+import { FORM_SLUG_MAX, NAME_MAX, SLUG_PATTERN } from "./project-rules.ts";
 
 export const FORM_ERRORS = {
   notFound: "That form no longer exists.",
@@ -12,8 +12,19 @@ export const FORM_ERRORS = {
   invalid: "This draft could not be saved. Undo your last change and try again.",
 } as const;
 
-/** A form's slug: its path on the project's address, unique within the project. */
-export const FORM_SLUG_MAX = 60;
+export { FORM_SLUG_MAX };
+
+/**
+ * Paths the pages Worker keeps for its own routes (`/api/health` now; uploads, files and
+ * embeds later). A form never gets one of these as its slug.
+ */
+export const RESERVED_FORM_SLUGS: ReadonlySet<string> = new Set([
+  "api",
+  "embed",
+  "files",
+  "uploads",
+  "w",
+]);
 
 export const FormName = z
   .string()
@@ -41,8 +52,8 @@ export const DeleteFormInput = z.object({ id: FormId });
 
 /**
  * A slug from a form's name: lower-case ASCII letters and digits joined by single hyphens,
- * accents dropped. "form" when nothing is left (a name in another script). The database
- * adds -2, -3 when the slug is taken in the project.
+ * accents dropped. "form" when nothing is left (a name in another script); "-form" added
+ * to a reserved path. The database adds -2, -3 when the slug is taken in the project.
  */
 export function formSlug(name: string): string {
   const slug = name
@@ -53,5 +64,6 @@ export function formSlug(name: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, FORM_SLUG_MAX - 4)
     .replace(/-+$/, "");
-  return slug && SLUG_PATTERN.test(slug) ? slug : "form";
+  if (!slug || !SLUG_PATTERN.test(slug)) return "form";
+  return RESERVED_FORM_SLUGS.has(slug) ? `${slug}-form` : slug;
 }

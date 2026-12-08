@@ -64,13 +64,13 @@ test("a new user gets a workspace and can create a project", async ({ page }) =>
   await create(page, "Launch page", ` ${slug.toUpperCase()} `);
   await expect(list(page).getByRole("listitem")).toHaveCount(1);
   await expect(list(page)).toContainText("Launch page");
-  await expect(list(page)).toContainText(`${slug}.papertwig.link`);
+  await expect(list(page)).toContainText(`${slug}.localhost:4302`);
   await expect(page.getByRole("heading", { name: "No projects yet" })).toHaveCount(0);
   // The form is empty again for the next project.
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("");
 
   await page.reload();
-  await expect(list(page)).toContainText(`${slug}.papertwig.link`);
+  await expect(list(page)).toContainText(`${slug}.localhost:4302`);
 });
 
 test("bad, reserved and taken addresses show an error and keep what was typed", async ({
@@ -149,11 +149,11 @@ test("rename and delete through their dialogs", async ({ page }) => {
   await rename.getByRole("button", { name: "Save" }).click();
   await expect(rename).toHaveCount(0);
   await expect(list(page)).toContainText("New name");
-  await expect(list(page)).toContainText(`${slug}.papertwig.link`);
+  await expect(list(page)).toContainText(`${slug}.localhost:4302`);
 
   await page.getByRole("button", { name: "Delete New name" }).click();
   const del = page.getByRole("dialog", { name: "Delete New name?" });
-  await expect(del).toContainText(`${slug}.papertwig.link becomes free`);
+  await expect(del).toContainText(`${slug}.localhost:4302 becomes free`);
   await del.getByRole("button", { name: "Cancel" }).click();
   await expect(del).toHaveCount(0);
   await expect(list(page)).toContainText("New name");

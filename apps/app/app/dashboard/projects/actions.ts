@@ -11,7 +11,7 @@ import {
 import { createProject, deleteProject, renameProject } from "@papertwig/db/project";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { withWorkspace } from "@/lib/server.ts";
+import { enqueue, outboxKey, withWorkspace } from "@/lib/server.ts";
 import type { FormState } from "../form-state.ts";
 
 // Each action authorises itself: withWorkspace reads this request's session and returns
@@ -76,8 +76,9 @@ export async function deleteProjectAction(
   return withWorkspace(async ({ db, workspace }) => {
     const parsed = DeleteProjectInput.safeParse({ id: field(formData, "id") });
     if (!parsed.success) return { status: "error", message: PROJECT_ERRORS.notFound };
-    const result = await deleteProject(workspace.id, db, parsed.data.id);
+    const result = await deleteProject(workspace.id, db, await outboxKey(), parsed.data.id);
     if (!result.ok) return { status: "error", message: PROJECT_ERRORS.notFound };
+    await enqueue(result.jobId); // removes its published forms' KV copies
     revalidatePath(PATH);
     return { status: "done" };
   });

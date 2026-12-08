@@ -1,4 +1,4 @@
-import { PLANS, projectHost } from "@papertwig/core";
+import { PLANS, pagesHost } from "@papertwig/core";
 import { listProjects } from "@papertwig/db/project";
 import {
   Card,
@@ -10,7 +10,7 @@ import {
 import { EmptyState } from "@papertwig/ui/components/empty-state";
 import { PageHeader } from "@papertwig/ui/components/page-header";
 import type { Metadata } from "next";
-import { withWorkspace } from "@/lib/server.ts";
+import { pagesSite, withWorkspace } from "@/lib/server.ts";
 import { CreateProjectForm } from "./create-project-form";
 import { ProjectActions } from "./project-actions";
 
@@ -23,6 +23,7 @@ export default async function ProjectsPage() {
     plan: PLANS[workspace.plan],
   }));
   const limit = plan.limits.projects;
+  const site = pagesSite();
 
   return (
     <>
@@ -42,7 +43,7 @@ export default async function ProjectsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <CreateProjectForm />
+          <CreateProjectForm exampleHost={pagesHost(site, "your-address")} />
         </CardContent>
       </Card>
 
@@ -68,10 +69,10 @@ export default async function ProjectsPage() {
                   <div className="grid min-w-0 gap-0.5">
                     <span className="truncate font-semibold">{p.name}</span>
                     <span className="truncate text-sm text-muted-foreground">
-                      {projectHost(p.slug)}
+                      {pagesHost(site, p.slug)}
                     </span>
                   </div>
-                  <ProjectActions id={p.id} name={p.name} host={projectHost(p.slug)} />
+                  <ProjectActions id={p.id} name={p.name} host={pagesHost(site, p.slug)} />
                 </li>
               ))}
             </ul>

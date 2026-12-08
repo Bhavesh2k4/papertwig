@@ -197,6 +197,8 @@ test("a save from a stale tab is refused, not merged", async ({ page, context })
   await expect(other.getByRole("button", { name: "Reload" })).toBeVisible();
 
   await page.reload();
+  // The dashboard streams in after a reload; wait for the list before reading it.
+  await expect(order(page).getByRole("listitem")).toHaveCount(1);
   expect(await labels(page)).toEqual(["Untitled question"]);
   await expect(order(page)).toContainText("Email");
 });
