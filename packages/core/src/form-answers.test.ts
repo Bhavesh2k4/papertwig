@@ -2,9 +2,9 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { filledForm, wrongAnswerFor } from "./form.arbitraries.ts";
 import type { FormDefinition } from "./form.ts";
-import { buildAnswerValidator, REQUIRED_MESSAGE } from "./form-answers.ts";
+import { buildAnswerValidator } from "./form-answers.ts";
 import type { Question } from "./form-questions.ts";
-import { FORM_LIMITS as L } from "./form-rules.ts";
+import { FORM_LIMITS as L, REQUIRED_MESSAGE } from "./form-rules.ts";
 
 const form = (...questions: Question[]): FormDefinition => ({ layout: "single", questions });
 const q = <T extends Question>(extra: Omit<T, "id" | "label" | "required"> & Partial<Question>) =>

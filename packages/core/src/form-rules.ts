@@ -99,3 +99,20 @@ export const PHONE_PATTERN = /^\+[1-9]\d{6,14}$/;
 export function compactPhone(value: string): string {
   return value.replace(/[\s.()-]/g, "");
 }
+
+export const REQUIRED_MESSAGE = "This question needs an answer.";
+
+/** True when n is a whole number, allowing for floating-point error (0.3 / 0.1). */
+export function isWhole(n: number): boolean {
+  return Math.abs(n - Math.round(n)) < 1e-9;
+}
+
+/** Size of a value as UTF-8 JSON; Infinity if it cannot be turned into JSON. */
+export function jsonBytes(value: unknown): number {
+  try {
+    const json = JSON.stringify(value);
+    return json === undefined ? 0 : new TextEncoder().encode(json).length;
+  } catch {
+    return Number.POSITIVE_INFINITY;
+  }
+}

@@ -4,12 +4,43 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
-**Current slice:** 2 (logic) in review on branch `phase3-slice2` (slice 1 merged, PR #14).
-Next: slice 3 (renderer).
+**Current slice:** 3 (renderer) in review on branch `phase3-slice3` (slice 2 merged,
+PR #15). Next: slice 4 (builder).
 
 ## Done (Phase 3)
 
-- Slice 2, logic, 2026-12-08 (branch `phase3-slice2`). In
+- Slice 3, renderer, 2026-12-08 (branch `phase3-slice3`). `packages/ui/src/form/`
+  (`@papertwig/ui/form`): `FormRenderer` (single, steps and sections; walks the logic with
+  core's `walk()` on every change; Enter or Ctrl/Cmd+Enter in long text continues; focus
+  moves to the new page's first control; progress; Back; ending with recall; submit button
+  disabled until hydrated), one component per question type. Date, phone, signature and file
+  load with `React.lazy`. Ranking uses up and down buttons. Radios are native inputs
+  (DECISIONS). Submit, upload and picture-choice image URLs are props (slices 6 and 7 wire
+  them). Core: `form-check.ts` (Zod-free answer checks, `validAnswers`), `form-flow.ts`
+  (pages per layout, page problems, progress); `jsonBytes`, `isWhole` and `REQUIRED_MESSAGE`
+  moved to `form-rules.ts`. shadcn calendar, popover, progress and slider added by hand.
+  Dev-only `/dev/form` with four samples. New dependencies in ui (owner approved):
+  `react-day-picker` 10.0.2, `libphonenumber-js` 1.13.18, `signature_pad` 5.1.8 (all MIT).
+  No migration, no new variables.
+  Evidence: `pnpm check`, `typecheck`, `test` 434/434 (new: 12 core, form-check property tests
+  agree with `buildAnswerValidator` and `readAnswers` on valid, wrong, blank and random
+  values for every type; form-flow; +3 ui import-graph test), three more runs of the new
+  property tests pass, `test:db` 73/73, `build` (warnings: the known vinext SOURCEMAP_BROKEN
+  lines and 4 vinext INEFFECTIVE_DYNAMIC_IMPORT lines, also present on HEAD before this
+  slice), `e2e` 67/67 (+12: steps by keyboard alone with recall, score and hidden field;
+  jump to an ending; required message announced and focused; Tab into a question mounted
+  after page 1; back and change path; sections jump; recall shown as text; heavy chunks not
+  requested on a light form; every type answered and submitted; no sideways scroll at 390
+  and 1440 px; `/dev/form` 404 in production). Deliberate breaks caught: skipping the
+  required-row, required-part, phone-compaction, range or NUL checks in form-check; a
+  runtime import of core's root in the renderer. Screens checked by screenshot at 390 and
+  1440 px. No Zod in any client chunk of the app build. Gzipped client chunks (app build):
+  renderer 18.7 KB, phone 36.3 KB, date 24.6 KB, signature 5.8 KB, file 1.6 KB (React and
+  shared Base UI chunks not counted). Not tested: Safari, Firefox and real phones; drawing a
+  signature with a pointer (e2e uses the typed name); screen readers (checked only through
+  the accessibility tree); JavaScript disabled; real uploads and submit (stubs).
+
+- Slice 2, logic, 2026-12-08 (merged, PR #15). In
   `packages/core/src`: `form-logic.ts` (no Zod: condition operators per answer kind,
   expression evaluator over a JSON tree, `walk(def, answers, hidden)` returning path,
   path answers, variables and ending), `form-recall.ts` (no Zod: `recall`, `hiddenFromLink`),

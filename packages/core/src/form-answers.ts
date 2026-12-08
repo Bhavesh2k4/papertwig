@@ -4,11 +4,16 @@
 // shown questions can be required.
 
 import { z } from "zod";
-import { type FormDefinition, jsonBytes } from "./form.ts";
-import { isWhole, type Question } from "./form-questions.ts";
-import { compactPhone, FORM_LIMITS as L, PHONE_PATTERN } from "./form-rules.ts";
-
-export const REQUIRED_MESSAGE = "This question needs an answer.";
+import type { FormDefinition } from "./form.ts";
+import type { Question } from "./form-questions.ts";
+import {
+  compactPhone,
+  isWhole,
+  jsonBytes,
+  FORM_LIMITS as L,
+  PHONE_PATTERN,
+  REQUIRED_MESSAGE,
+} from "./form-rules.ts";
 
 export type Answers = Record<string, unknown>;
 

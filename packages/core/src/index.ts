@@ -3,7 +3,6 @@ export { FormDefinition } from "./form.ts";
 export {
   type Answers,
   buildAnswerValidator,
-  REQUIRED_MESSAGE,
   readAnswers,
 } from "./form-answers.ts";
 export {
@@ -37,6 +36,7 @@ export {
   MAX_FILE_BYTES,
   QUESTION_TYPES,
   type QuestionType,
+  REQUIRED_MESSAGE,
 } from "./form-rules.ts";
 export {
   type CheckedSubmission,

@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./form-check": "./src/form-check.ts",
+    "./form-flow": "./src/form-flow.ts",
     "./form-logic": "./src/form-logic.ts",
     "./form-recall": "./src/form-recall.ts",
     "./form-rules": "./src/form-rules.ts",

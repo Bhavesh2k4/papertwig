@@ -9,6 +9,7 @@ import {
   CONTACT_PARTS,
   FILE_KINDS,
   isSafeId,
+  isWhole,
   FORM_LIMITS as L,
   MAX_FILE_BYTES,
 } from "./form-rules.ts";
@@ -290,8 +291,3 @@ export const Question = z.discriminatedUnion("type", [
   Signature,
 ]);
 export type Question = z.infer<typeof Question>;
-
-/** True when n is a whole number, allowing for floating-point error (0.3 / 0.1). */
-export function isWhole(n: number): boolean {
-  return Math.abs(n - Math.round(n)) < 1e-9;
-}

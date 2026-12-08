@@ -2,10 +2,9 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { answersFor } from "./form.arbitraries.ts";
 import { FormDefinition } from "./form.ts";
-import { REQUIRED_MESSAGE } from "./form-answers.ts";
 import { hiddenValues, logicForm } from "./form-logic.arbitraries.ts";
 import { walk } from "./form-logic.ts";
-import { FORM_LIMITS as L } from "./form-rules.ts";
+import { FORM_LIMITS as L, REQUIRED_MESSAGE } from "./form-rules.ts";
 import { checkSubmission } from "./form-submission.ts";
 
 const def = FormDefinition.parse({
