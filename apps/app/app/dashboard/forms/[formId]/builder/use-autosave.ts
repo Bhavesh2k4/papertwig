@@ -100,5 +100,8 @@ export function useAutosave(id: string, revision: number, save: Save) {
     };
   }, []);
 
-  return { status, problems, change, flush };
+  /** The last saved revision: what a publish sends once everything is saved. */
+  const savedRevision = useCallback(() => rev.current, []);
+
+  return { status, problems, change, flush, savedRevision };
 }

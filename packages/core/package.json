@@ -13,6 +13,7 @@
     "./form-recall": "./src/form-recall.ts",
     "./form-refs": "./src/form-refs.ts",
     "./form-rules": "./src/form-rules.ts",
+    "./pages-url": "./src/pages-url.ts",
     "./project-rules": "./src/project-rules.ts"
   },
   "scripts": {

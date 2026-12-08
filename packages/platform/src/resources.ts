@@ -26,3 +26,17 @@ export function outboxQueue(mode: string | undefined): { name: string; deadLette
   const name = workerName("papertwig-outbox", mode);
   return { name, deadLetter: `${name}-dlq` };
 }
+
+// KV namespaces `papertwig-snapshots-preview` and `papertwig-snapshots` (Phase 3 slice 5),
+// created by cf on 2026-12-08. They hold copies of published form versions, written by the
+// jobs Worker and read by the pages Worker. Not secrets, like the Hyperdrive IDs. Local dev
+// and local builds use Miniflare's local KV under the same ID; nothing remote is touched.
+const SNAPSHOTS_KV_IDS = {
+  preview: "dc292fc8c4ad46dab16e8a4758c32c29",
+  production: "9bc77d0917614a3bab39a86a8e4ddc14",
+} as const;
+
+export function snapshotsKvId(mode: string | undefined): string {
+  workerName("check", mode);
+  return mode === "preview" ? SNAPSHOTS_KV_IDS.preview : SNAPSHOTS_KV_IDS.production;
+}

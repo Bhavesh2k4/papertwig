@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hyperdriveId, outboxQueue } from "./resources.ts";
+import { hyperdriveId, outboxQueue, snapshotsKvId } from "./resources.ts";
 
 describe("hyperdriveId", () => {
   it("gives preview and production different databases", () => {
@@ -24,5 +24,14 @@ describe("outboxQueue", () => {
       deadLetter: "papertwig-outbox-preview-dlq",
     });
     expect(outboxQueue(undefined).name).toBe("papertwig-outbox");
+  });
+});
+
+describe("snapshotsKvId", () => {
+  it("gives preview and production different namespaces", () => {
+    expect(snapshotsKvId("preview")).not.toBe(snapshotsKvId("production"));
+    expect(snapshotsKvId("preview")).toMatch(/^[0-9a-f]{32}$/);
+    expect(snapshotsKvId("production")).toMatch(/^[0-9a-f]{32}$/);
+    expect(() => snapshotsKvId("prod")).toThrow(/Unknown build mode/);
   });
 });

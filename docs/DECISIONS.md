@@ -2,6 +2,44 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-08: Phase 3 slice 5 (publish)
+
+- Addresses (owner): production forms at `<project>.papertwig.link`, preview forms at
+  `<project>--preview.papertwig.link`, dashboards on `papertwig.com` (production) and
+  `workers.dev` (preview). Why: preview needs per-project hosts, which `workers.dev`
+  cannot give; one label deep keeps the free certificate; a project slug never has `--`,
+  so the two can never clash; preview pages are a different site from the preview
+  dashboard (the security review's concern). `bhavesh-budharaju.in` is only for testing
+  custom domains in Phase 6. Change if: a routing conflict between the two
+  `papertwig.link` routes shows up; then preview takes `*.papertwig.link` until launch.
+- One setting, `PAGES_URL` (`https://{project}.papertwig.link`), not a domain plus a
+  suffix as planned. It is a secret binding outside `vite dev`, like `BETTER_AUTH_URL`,
+  though not secret. Why: the local build and production share a build mode, so a
+  per-mode text value cannot tell the local build (:4302) from production. App and pages
+  read it; `projectHost` and `PAGES_DOMAIN` are gone from core.
+- KV is keyed by version id, not by host and slug as `ARCHITECTURE.md` said (updated).
+  Every view asks Postgres which version is live (one query, which the Phase 0 host
+  lookup cost anyway), then reads the version from KV. Why: publish, unpublish and
+  delete show at once; a copy is never stale; a freed project slug can never serve the
+  old project's form. Cost: one query per view even when KV has the copy. Change if:
+  the public page budget cannot take the query; then cache host and slug in KV with a
+  short TTL.
+- The snapshot job reads the live version with the form row locked (FOR SHARE) inside
+  the outbox transaction, and deletes lock the forms (FOR UPDATE) first, so a KV copy
+  cannot outlive its form. Outbox handlers now receive that transaction. Workspace
+  delete removes outbox rows before locking forms, the job's lock order, to avoid a
+  deadlock.
+- Publish locks the form, then reads the live version in a second statement. Why: read
+  in the locking statement, a publish that waited saw a stale joined row and made a
+  duplicate version (caught by the concurrent-publish test).
+- Publishing an unchanged draft makes no new version. The pages Worker checks a version's
+  shape only lightly (layout and a questions array) on each view, not with the full Zod
+  schema: every version passed `publishProblems` at publish, and Zod's logic checks on
+  every view would cost CPU the Free plan lacks. Its read path imports no Zod.
+- Reserved form paths: `api`, `embed`, `files`, `uploads`, `w` (a form named "API" gets
+  `api-form`). Pages Worker placed in Frankfurt like app and jobs, since every view
+  queries Postgres. The live page says "not taking responses yet" on submit until slice 7.
+
 ## 2026-12-08: Phase 3 slice 4 (form builder)
 
 - Allow and flag (owner): the builder saves any draft that has the right shape

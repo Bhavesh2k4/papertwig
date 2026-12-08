@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { type PagesSite, pagesHost } from "./pages-url.ts";
 import type { PlanKey } from "./plans.ts";
-import { NAME_MAX, projectHost } from "./project-rules.ts";
+import { NAME_MAX } from "./project-rules.ts";
 
 // Settings rules (Phase 2 slice 5): profile and workspace names, who may manage a
 // workspace, and the shape of a workspace export.
@@ -58,7 +59,17 @@ export type WorkspaceRecords = {
   members: { name: string; email: string; role: string; joinedAt: Date }[];
   projects: { id: string; name: string; slug: string; createdAt: Date }[];
   forms: FormRecord[];
+  formVersions: FormVersionRecord[];
   usage: { metric: string; period: string; count: number }[];
+};
+
+/** A published version: frozen when the owner published it (Phase 3 slice 5). */
+type FormVersionRecord = {
+  id: string;
+  formId: string;
+  number: number;
+  schema: unknown;
+  createdAt: Date;
 };
 
 type FormRecord = {
@@ -68,6 +79,7 @@ type FormRecord = {
   slug: string;
   status: string;
   draft: unknown;
+  publishedVersionId: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -78,11 +90,17 @@ export type WorkspaceExport = {
   members: { name: string; email: string; role: string; joinedAt: string }[];
   projects: { id: string; name: string; address: string; createdAt: string }[];
   forms: (Omit<FormRecord, "createdAt" | "updatedAt"> & { createdAt: string; updatedAt: string })[];
+  formVersions: (Omit<FormVersionRecord, "createdAt"> & { createdAt: string })[];
   usage: { metric: string; period: string; count: number }[];
 };
 
-export function buildExport(records: WorkspaceRecords, plan: PlanKey, now: Date): WorkspaceExport {
-  const { workspace, members, projects, forms, usage } = records;
+export function buildExport(
+  records: WorkspaceRecords,
+  plan: PlanKey,
+  now: Date,
+  site: PagesSite,
+): WorkspaceExport {
+  const { workspace, members, projects, forms, formVersions, usage } = records;
   return {
     exportedAt: now.toISOString(),
     workspace: { ...workspace, plan, createdAt: workspace.createdAt.toISOString() },
@@ -90,7 +108,7 @@ export function buildExport(records: WorkspaceRecords, plan: PlanKey, now: Date)
     projects: projects.map((p) => ({
       id: p.id,
       name: p.name,
-      address: projectHost(p.slug),
+      address: pagesHost(site, p.slug),
       createdAt: p.createdAt.toISOString(),
     })),
     forms: forms.map((f) => ({
@@ -98,6 +116,7 @@ export function buildExport(records: WorkspaceRecords, plan: PlanKey, now: Date)
       createdAt: f.createdAt.toISOString(),
       updatedAt: f.updatedAt.toISOString(),
     })),
+    formVersions: formVersions.map((v) => ({ ...v, createdAt: v.createdAt.toISOString() })),
     usage: usage.map((u) => ({ ...u })),
   };
 }

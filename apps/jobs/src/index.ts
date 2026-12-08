@@ -1,6 +1,7 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { importSealKey, type OutboxMessage } from "@papertwig/core";
 import { findStaleOutbox, processOutboxMessage } from "@papertwig/db/outbox";
+import { readSnapshotSource } from "@papertwig/db/public-form";
 import { sendEmail } from "@papertwig/email";
 import { parseEnv } from "@papertwig/platform";
 import { withDb } from "@papertwig/platform/db";
@@ -40,6 +41,8 @@ export default {
     const handlers = createHandlers({
       from: env.EMAIL_FROM,
       send: (message, idempotencyKey) => sendEmail(RESEND_API_KEY, message, idempotencyKey),
+      kv: env.SNAPSHOTS,
+      readLive: readSnapshotSource,
     });
     await withDb(env.HYPERDRIVE, waitUntil, (db) =>
       consume(batch.messages, (body) => processOutboxMessage(db, key, body, handlers)),

@@ -31,6 +31,13 @@ export default defineConfig({
       BETTER_AUTH_URL:
         mode === "development" ? bindings.text("http://localhost:5173") : bindings.secret(),
       BETTER_AUTH_SECRET: bindings.secret(),
+      // Where published pages live, with {project} for the project's slug (core
+      // pages-url.ts). Not secret; set like BETTER_AUTH_URL because the local build and
+      // production share a build mode: secrets/.env locally, cf for deployed Workers.
+      PAGES_URL:
+        mode === "development"
+          ? bindings.text("http://{project}.localhost:5174")
+          : bindings.secret(),
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       OUTBOX_KEY: bindings.secret(),

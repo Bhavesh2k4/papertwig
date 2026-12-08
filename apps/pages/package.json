@@ -10,6 +10,8 @@
     "typecheck": "cf workers types --quiet && vinext typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@papertwig/core": "workspace:*",
+    "@papertwig/db": "workspace:*",
     "@papertwig/ui": "workspace:*",
     "@vinext/cloudflare": "1.5.0",
     "react": "19.3.1",

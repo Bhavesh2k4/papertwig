@@ -1,3 +1,4 @@
+import { importSealKey } from "@papertwig/core";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
@@ -16,6 +17,9 @@ import { createTestDatabase } from "./test-database.ts";
 import { addUsage } from "./usage.ts";
 import { ensureWorkspace } from "./workspace.ts";
 import { deleteWorkspace, readWorkspaceExport, renameWorkspace } from "./workspace-data.ts";
+
+// Any 32-byte key: these tests read no payloads back.
+const key = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(7))));
 
 let drop: () => Promise<void>;
 let url: string;
@@ -88,7 +92,7 @@ describe("renameWorkspace", () => {
 
   it("is not found once the workspace is gone", async () => {
     const a = await filled();
-    await deleteWorkspace(a.ws, db);
+    await deleteWorkspace(a.ws, db, key);
     expect(await renameWorkspace(a.ws, db, "Late")).toEqual({ ok: false, error: "not_found" });
   });
 });
@@ -118,7 +122,7 @@ describe("readWorkspaceExport", () => {
 
   it("is null for a deleted workspace", async () => {
     const a = await filled();
-    await deleteWorkspace(a.ws, db);
+    await deleteWorkspace(a.ws, db, key);
     expect(await readWorkspaceExport(a.ws, db)).toBeNull();
   });
 });
@@ -131,7 +135,7 @@ describe("deleteWorkspace", () => {
     await db.insert(outbox).values({ id: authRow, workspaceId: null, topic: "auth.magic_link" });
     expect(await counts(a.ws)).toEqual(ALL_ONE);
 
-    expect(await deleteWorkspace(a.ws, db)).toEqual({ ok: true });
+    expect(await deleteWorkspace(a.ws, db, key)).toEqual({ ok: true, jobId: null });
     expect(await counts(a.ws)).toEqual(ALL_ZERO);
     expect(await counts(b.ws)).toEqual(ALL_ONE);
     expect(await db.select().from(user).where(eq(user.id, a.userId))).toHaveLength(1);
@@ -141,14 +145,14 @@ describe("deleteWorkspace", () => {
   it("frees the project address at once", async () => {
     const a = await filled();
     const b = await filled();
-    await deleteWorkspace(a.ws, db);
+    await deleteWorkspace(a.ws, db, key);
     expect((await createProject(b.ws, db, "pro", { name: "Taken", slug: a.slug })).ok).toBe(true);
   });
 
   it("is not found the second time, and the user gets a new empty workspace", async () => {
     const a = await filled();
-    expect(await deleteWorkspace(a.ws, db)).toEqual({ ok: true });
-    expect(await deleteWorkspace(a.ws, db)).toEqual({ ok: false, error: "not_found" });
+    expect(await deleteWorkspace(a.ws, db, key)).toEqual({ ok: true, jobId: null });
+    expect(await deleteWorkspace(a.ws, db, key)).toEqual({ ok: false, error: "not_found" });
     const fresh = await ensureWorkspace(db, a.userId);
     expect(fresh.id).not.toBe(a.ws);
     expect(await counts(fresh.id)).toEqual({ ...ALL_ZERO, organization: 1, member: 1 });

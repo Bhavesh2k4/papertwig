@@ -1,4 +1,5 @@
 import type { FormDefinition } from "@papertwig/core";
+import { importSealKey } from "@papertwig/core";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
@@ -13,6 +14,9 @@ import type { WorkspaceId } from "./tenant.ts";
 import { createTestDatabase } from "./test-database.ts";
 import { ensureWorkspace } from "./workspace.ts";
 import { deleteWorkspace } from "./workspace-data.ts";
+
+// Any 32-byte key: these tests read no payloads back.
+const key = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(7))));
 
 let drop: () => Promise<void>;
 let url: string;
@@ -153,9 +157,9 @@ describe("form repository", () => {
 
   it("deletes, then the id is not found", async () => {
     const id = await make(wsA, projectA);
-    expect(await deleteForm(wsA, db, id)).toEqual({ ok: true });
+    expect(await deleteForm(wsA, db, key, id)).toEqual({ ok: true, jobId: null });
     expect(await getForm(wsA, db, id)).toBeNull();
-    expect(await deleteForm(wsA, db, id)).toEqual({ ok: false, error: "not_found" });
+    expect(await deleteForm(wsA, db, key, id)).toEqual({ ok: false, error: "not_found" });
     expect(await saveDraft(wsA, db, { id, revision: 0, name: "x", draft: empty })).toEqual({
       ok: false,
       error: "not_found",
@@ -165,13 +169,13 @@ describe("form repository", () => {
   it("deleting the project or the workspace deletes its forms", async () => {
     const p = await newProject(wsA);
     const id = await make(wsA, p);
-    await deleteProject(wsA, db, p);
+    await deleteProject(wsA, db, key, p);
     expect(await raw(id)).toBeUndefined();
 
     const ws = await workspace();
     const wp = await newProject(ws);
     const wid = await make(ws, wp);
-    await deleteWorkspace(ws, db);
+    await deleteWorkspace(ws, db, key);
     expect(await raw(wid)).toBeUndefined();
   });
 
@@ -212,7 +216,7 @@ describe("form isolation between workspaces", () => {
     expect(
       await saveDraft(wsA, db, { id: theirs, revision: 0, name: "Taken", draft: withQuestion }),
     ).toEqual({ ok: false, error: "not_found" });
-    expect(await deleteForm(wsA, db, theirs)).toEqual({ ok: false, error: "not_found" });
+    expect(await deleteForm(wsA, db, key, theirs)).toEqual({ ok: false, error: "not_found" });
     expect(await raw(theirs)).toEqual(before);
   });
 

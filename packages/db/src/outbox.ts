@@ -21,7 +21,7 @@ import type { WorkspaceId } from "./tenant.ts";
 // id, and the workspace always comes from the row.
 
 export type Db = NodePgDatabase;
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export type OutboxJob = {
   id: string;
@@ -30,7 +30,9 @@ export type OutboxJob = {
   attempts: number;
   data: unknown;
 };
-export type OutboxHandlers = Record<OutboxTopic, (job: OutboxJob) => Promise<void>>;
+// A handler gets the transaction that holds the outbox row's lock, so what it reads stays
+// locked until its side effect is done (form.snapshot relies on this; see public-form.ts).
+export type OutboxHandlers = Record<OutboxTopic, (job: OutboxJob, tx: Tx) => Promise<void>>;
 export type ProcessResult =
   | "done"
   | "skipped_processed"
@@ -79,7 +81,7 @@ export async function processOutboxMessage(
           throw new PermanentError("unsealable");
         }
         const job = { id: row.id, workspaceId: row.workspaceId, topic: topic.data, attempts, data };
-        await handlers[topic.data](job);
+        await handlers[topic.data](job, tx);
       } catch (err) {
         if (!(err instanceof PermanentError)) throw err;
         await tx

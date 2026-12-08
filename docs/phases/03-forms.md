@@ -20,7 +20,9 @@
    a read-only flowchart of the logic.
    - [x] Reorder works by keyboard. Preview uses the same renderer as the live page.
 5. **Publish.** Immutable versions, KV snapshot, hosted page on `*.papertwig.link`.
-   - [ ] Editing after publish does not alter old responses.
+   - [ ] Editing after publish does not alter old responses. (Half proven in slice 5:
+         versions cannot change and the live page keeps the published one. Slice 7 proves
+         each response points at its version.)
 6. **Uploads.** File upload, signature and picture-choice images in R2 through the
    binding: size and type limits checked on the file's bytes, storage counted per plan.
    - [ ] SVG, HTML and type-mismatched files are refused. Files are served only from the

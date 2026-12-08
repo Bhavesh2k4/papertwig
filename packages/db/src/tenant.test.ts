@@ -31,6 +31,7 @@ const GLOBAL_MODULES = new Set([
   "local.ts",
   "migrate.ts",
   "outbox.ts", // system functions; insertOutbox still takes WorkspaceId | null first
+  "public-form.ts", // public pages and jobs: the workspace comes from the host's project
   "remote.ts",
   "seed.ts",
   "tenant.ts",

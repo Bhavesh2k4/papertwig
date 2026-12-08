@@ -15,7 +15,7 @@ pnpm db:up && pnpm db:migrate && pnpm db:seed
 All local values live in one git-ignored file, `secrets/.env`. `secrets/.env.example`
 (committed, names only, a test enforces it) is the only other file in `secrets/`. Every
 app's Vite `envDir` and the database scripts read it. A Worker gets only the secrets its
-`cloudflare.config.ts` declares, so the pages Worker sees none of them and the jobs
+`cloudflare.config.ts` declares, so the pages Worker sees only `PAGES_URL` and the jobs
 Worker only `OUTBOX_KEY` and `RESEND_API_KEY`. Deployed Workers never read it.
 
 Local values (never reused anywhere else):
@@ -24,6 +24,10 @@ Local values (never reused anywhere else):
   password; not a secret).
 - `BETTER_AUTH_URL=http://localhost:4301`: the local build that `pnpm e2e` serves.
   `pnpm dev` always uses `http://localhost:5173` (set in the app's config).
+- `PAGES_URL=http://{project}.localhost:4302`: where the local build serves published
+  forms (app and pages read it). `pnpm dev` uses `http://{project}.localhost:5174`. Not a
+  secret; deployed values: `https://{project}--preview.papertwig.link` (preview) and
+  `https://{project}.papertwig.link` (production).
 - `BETTER_AUTH_SECRET=` from `openssl rand -base64 48`; `OUTBOX_KEY=` from
   `openssl rand -base64 32` (the app and jobs Workers share it).
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a Google OAuth client with the
@@ -113,11 +117,13 @@ app and pages.
 - Secrets live in the GitHub environments (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
   `DATABASE_URL`) and on each Worker with `cf workers secrets update <name>` (see its
   `--help`). Never in a file. App Worker: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
-  `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`. Jobs Worker: `OUTBOX_KEY` (same
-  value as the app's in that environment), `RESEND_API_KEY`.
+  `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`, `PAGES_URL`. Pages Worker:
+  `PAGES_URL` (same value as the app's). Jobs Worker: `OUTBOX_KEY` (same value as the
+  app's in that environment), `RESEND_API_KEY`.
 - Per environment, the Workers also need a Hyperdrive config (caching off, direct Neon
   host; its ID goes in `HYPERDRIVE_IDS` in `packages/platform/src/resources.ts`) and the
-  queues `papertwig-outbox[-preview]` and `papertwig-outbox[-preview]-dlq`.
+  queues `papertwig-outbox[-preview]` and `papertwig-outbox[-preview]-dlq`, and the KV
+  namespace `papertwig-snapshots[-preview]` (its ID in `SNAPSHOTS_KV_IDS`, same file).
 
 ## Logs
 

@@ -1,8 +1,9 @@
 import type { WorkspaceRecords } from "@papertwig/core";
 import { asc, eq } from "drizzle-orm";
+import { lockForms, queueSnapshotDelete, versionIdsOf } from "./form.ts";
 import type { Db } from "./outbox.ts";
 import { member, organization, user } from "./schema/auth.ts";
-import { form } from "./schema/form.ts";
+import { form, formVersion } from "./schema/form.ts";
 import { outbox } from "./schema/outbox.ts";
 import { project } from "./schema/project.ts";
 import { usageCounter } from "./schema/usage.ts";
@@ -13,6 +14,10 @@ import type { WorkspaceId } from "./tenant.ts";
 // to the workspace id they are given.
 
 export type ChangeWorkspaceResult = { ok: true } | { ok: false; error: "not_found" };
+/** `jobId`: the outbox row to enqueue, or null when there is nothing to clean up. */
+export type DeleteWorkspaceResult =
+  | { ok: true; jobId: string | null }
+  | { ok: false; error: "not_found" };
 
 export async function renameWorkspace(
   workspaceId: WorkspaceId,
@@ -70,12 +75,24 @@ export async function readWorkspaceExport(
           slug: form.slug,
           status: form.status,
           draft: form.draftSchema,
+          publishedVersionId: form.publishedVersionId,
           createdAt: form.createdAt,
           updatedAt: form.updatedAt,
         })
         .from(form)
         .where(eq(form.workspaceId, workspaceId))
         .orderBy(asc(form.createdAt), asc(form.id));
+      const formVersions = await tx
+        .select({
+          id: formVersion.id,
+          formId: formVersion.formId,
+          number: formVersion.number,
+          schema: formVersion.schema,
+          createdAt: formVersion.createdAt,
+        })
+        .from(formVersion)
+        .where(eq(formVersion.workspaceId, workspaceId))
+        .orderBy(asc(formVersion.formId), asc(formVersion.number));
       const usage = await tx
         .select({
           metric: usageCounter.metric,
@@ -85,28 +102,37 @@ export async function readWorkspaceExport(
         .from(usageCounter)
         .where(eq(usageCounter.workspaceId, workspaceId))
         .orderBy(asc(usageCounter.period), asc(usageCounter.metric));
-      return { workspace, members, projects, forms, usage };
+      return { workspace, members, projects, forms, formVersions, usage };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );
 }
 
 // Deletes the workspace and everything in it. The organization row's foreign keys cascade
-// to members, invitations, projects and usage counters; outbox rows have no foreign key
-// (auth.* rows have no workspace), so they go first in the same transaction, sealed
-// payloads included. A project created at the same moment either commits first and is
-// cascaded, or waits on the organization row and then fails its foreign key check.
-// Later phases add their own cleanup here (DECISIONS.md, slice 5).
+// to members, invitations, projects, forms, versions and usage counters; outbox rows have
+// no foreign key (auth.* rows have no workspace), so they go first in the same
+// transaction, sealed payloads included. A project created at the same moment either
+// commits first and is cascaded, or waits on the organization row and then fails its
+// foreign key check. Later phases add their own cleanup here (DECISIONS.md, slice 5):
+// published versions' KV copies go by one snapshot.delete job (`jobId`), added after the
+// workspace's other outbox rows are gone. Its row keeps the deleted workspace's id, which
+// has no foreign key, and holds only version ids.
 export async function deleteWorkspace(
   workspaceId: WorkspaceId,
   db: Db,
-): Promise<ChangeWorkspaceResult> {
-  return db.transaction(async (tx) => {
+  key: CryptoKey,
+): Promise<DeleteWorkspaceResult> {
+  return db.transaction(async (tx): Promise<DeleteWorkspaceResult> => {
+    // Outbox rows before forms: a form.snapshot job locks its outbox row and then its form,
+    // so taking them in the same order cannot deadlock with it.
     await tx.delete(outbox).where(eq(outbox.workspaceId, workspaceId));
+    const forms = await lockForms(workspaceId, tx, eq(form.workspaceId, workspaceId));
+    const versionIds = await versionIdsOf(workspaceId, tx, forms);
     const rows = await tx
       .delete(organization)
       .where(eq(organization.id, workspaceId))
       .returning({ id: organization.id });
-    return rows.length > 0 ? { ok: true } : { ok: false, error: "not_found" };
+    if (rows.length === 0) return { ok: false, error: "not_found" };
+    return { ok: true, jobId: await queueSnapshotDelete(workspaceId, tx, key, versionIds) };
   });
 }

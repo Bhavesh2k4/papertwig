@@ -1,11 +1,11 @@
 // Project rules with no Zod import, so client components can show them without shipping
 // Zod to the browser (ARCHITECTURE.md, performance budgets). project.ts builds the schemas.
 
-export const PAGES_DOMAIN = "papertwig.link";
-
 export const SLUG_MIN = 3;
 export const SLUG_MAX = 40;
 export const NAME_MAX = 60;
+/** A form's slug: its path on the project's address, unique within the project. */
+export const FORM_SLUG_MAX = 60;
 
 // Lower-case letters and digits in groups joined by single hyphens: no hyphen at either
 // end and no `--`, which also refuses punycode (`xn--`) lookalikes. The database has the
@@ -35,7 +35,3 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "assets",
   "papertwig",
 ]);
-
-export function projectHost(slug: string): string {
-  return `${slug}.${PAGES_DOMAIN}`;
-}

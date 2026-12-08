@@ -10,6 +10,7 @@
     "./request-error": "./src/request-error.ts",
     "./request-id": "./src/request-id.ts",
     "./resources": "./src/resources.ts",
+    "./snapshots": "./src/snapshots.ts",
     "./worker-name": "./src/worker-name.ts"
   },
   "scripts": {

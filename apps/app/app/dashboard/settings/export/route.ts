@@ -1,7 +1,7 @@
 import { buildExport, canManageWorkspace, exportFileName } from "@papertwig/core";
 import { readWorkspaceExport } from "@papertwig/db/workspace-data";
 import { log } from "@papertwig/platform/log";
-import { withWorkspace } from "@/lib/server.ts";
+import { pagesSite, withWorkspace } from "@/lib/server.ts";
 
 // Workspace export: everything as one JSON file (owner: JSON only). A GET, so a link from
 // another site can start a download, but only into the signed-in person's own browser:
@@ -13,7 +13,7 @@ export async function GET(): Promise<Response> {
     const records = await readWorkspaceExport(workspace.id, db);
     if (!records) return new Response("Not found", { status: 404 });
     const now = new Date();
-    const data = buildExport(records, workspace.plan, now);
+    const data = buildExport(records, workspace.plan, now, pagesSite());
     log.info("workspace.exported", { workspaceId: workspace.id });
     return new Response(JSON.stringify(data, null, 2), {
       headers: {
