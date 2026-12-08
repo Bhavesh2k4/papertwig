@@ -2,6 +2,13 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-08: CI installs Chromium without system packages
+
+- The e2e job caches Playwright's browser per Playwright version and drops `--with-deps`.
+  Why: the apt step took 18 seconds on one run and 8 minutes on the next; the Ubuntu
+  runner image already has the libraries Chromium needs. Change if: a run fails on a
+  missing library; then install only that package.
+
 ## 2026-12-08: Phase 3 slice 5 (publish)
 
 - Addresses (owner): production forms at `<project>.papertwig.link`, preview forms at
