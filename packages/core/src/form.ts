@@ -1,35 +1,75 @@
 // A form's definition: what the builder saves as a draft and what publish freezes into a
-// version. Logic (rules, jumps, endings) joins it in slice 2. Publish adds its own checks
+// version. Logic lives on the questions (showIf, rules) plus the form's hidden fields,
+// variables and endings; form-logic-schema.ts checks it. Publish adds its own checks
 // (at least one question, file sizes within the workspace's plan) in slice 5.
 
 import { z } from "zod";
-import { Question } from "./form-questions.ts";
-import { FORM_LIMITS, LAYOUTS, type QuestionType } from "./form-rules.ts";
+import { checkLogic } from "./form-logic-schema.ts";
+import { FormItemId, Help, line, Question } from "./form-questions.ts";
+import { FORM_LIMITS as L, LAYOUTS, type QuestionType } from "./form-rules.ts";
+
+const Section = z.strictObject({ id: FormItemId, title: line(L.labelChars), description: Help });
+/** Filled from the form's link (?id=value) and stored with the response. */
+const HiddenField = z.strictObject({ id: FormItemId });
+/** A number the rules calculate, such as a quiz score. */
+const Variable = z.strictObject({
+  id: FormItemId,
+  initial: z
+    .number()
+    .refine(
+      (n) => Number.isFinite(n) && Math.abs(n) <= Number.MAX_SAFE_INTEGER,
+      "Number too large.",
+    ),
+});
+/** A closing screen. A jump picks one; otherwise the first one shows. */
+const Ending = z.strictObject({ id: FormItemId, title: line(L.labelChars), body: Help });
+
+const capped = <T extends z.ZodType>(item: T, max: number, what: string) =>
+  z.array(item).max(max, `Use ${max} ${what} or fewer.`).optional();
 
 export const FormDefinition = z
   .strictObject({
     layout: z.enum(LAYOUTS),
-    questions: z
-      .array(Question)
-      .max(FORM_LIMITS.questions, `Use ${FORM_LIMITS.questions} questions or fewer.`),
+    questions: z.array(Question).max(L.questions, `Use ${L.questions} questions or fewer.`),
+    sections: capped(Section, L.sections, "sections"),
+    hiddenFields: capped(HiddenField, L.hiddenFields, "hidden fields"),
+    variables: capped(Variable, L.variables, "variables"),
+    endings: capped(Ending, L.endings, "endings"),
   })
   .superRefine((def, ctx) => {
-    const seen = new Set<string>();
-    def.questions.forEach((q, i) => {
-      if (seen.has(q.id)) {
-        ctx.addIssue({
-          code: "custom",
-          message: "Question ids must be unique.",
-          path: ["questions", i, "id"],
-        });
-      }
-      seen.add(q.id);
-    });
-    if (jsonBytes(def) > FORM_LIMITS.definitionBytes) {
+    // Questions, hidden fields and variables share one set of names, so a reference or
+    // {{recall}} can never mean two things. Sections and endings have their own.
+    unique(
+      [
+        ...def.questions.map((q, i) => ({ id: q.id, path: ["questions", i, "id"] })),
+        ...(def.hiddenFields ?? []).map((h, i) => ({ id: h.id, path: ["hiddenFields", i, "id"] })),
+        ...(def.variables ?? []).map((v, i) => ({ id: v.id, path: ["variables", i, "id"] })),
+      ],
+      ctx,
+    );
+    unique(
+      (def.sections ?? []).map((s, i) => ({ id: s.id, path: ["sections", i, "id"] })),
+      ctx,
+    );
+    unique(
+      (def.endings ?? []).map((e, i) => ({ id: e.id, path: ["endings", i, "id"] })),
+      ctx,
+    );
+    if (jsonBytes(def) > L.definitionBytes) {
       ctx.addIssue({ code: "custom", message: "This form is too large to save." });
+      return;
     }
+    checkLogic(def, ctx);
   });
 export type FormDefinition = z.infer<typeof FormDefinition>;
+
+function unique(items: { id: string; path: (string | number)[] }[], ctx: z.RefinementCtx) {
+  const seen = new Set<string>();
+  for (const { id, path } of items) {
+    if (seen.has(id)) ctx.addIssue({ code: "custom", message: "Ids must be unique.", path });
+    seen.add(id);
+  }
+}
 
 /** Size of a value as UTF-8 JSON; Infinity if it cannot be turned into JSON. */
 export function jsonBytes(value: unknown): number {

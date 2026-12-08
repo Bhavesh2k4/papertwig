@@ -147,9 +147,10 @@ submission's uploads. Respond, then enqueue. A cron job re-enqueues unprocessed 
 rows.
 
 **Logic.** A form's logic is part of its versioned schema: rules with conditions,
-forward jumps, variables and calculations, scores and endings. Jumps and references
-only point forward, so every path ends. Expressions use our own small evaluator over a
-fixed set of operators, never `eval` or `Function`.
+forward jumps, variables and calculations, scores and endings. Jumps only point
+forward and conditions only look back, so every path ends. Expressions are JSON trees
+from the builder, evaluated by our own code over a fixed set of operators, never `eval`
+or `Function`.
 
 **Upload.** The visitor's browser sends a file to a pages route. The Worker checks the
 form allows it, the size, the type from the file's first bytes (no SVG or HTML) and the

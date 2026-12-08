@@ -1,7 +1,29 @@
 export { type Action, can, type Decision } from "./entitlements.ts";
 export { FormDefinition } from "./form.ts";
-export { type Answers, buildAnswerValidator, REQUIRED_MESSAGE } from "./form-answers.ts";
+export {
+  type Answers,
+  buildAnswerValidator,
+  REQUIRED_MESSAGE,
+  readAnswers,
+} from "./form-answers.ts";
+export {
+  type AnswerKind,
+  type Calc,
+  type Condition,
+  type ConditionGroup,
+  type ConditionOp,
+  type Expr,
+  evaluate,
+  kindOf,
+  OPERATORS,
+  type Rule,
+  type Target,
+  VARIABLE_OPS,
+  type Walk,
+  walk,
+} from "./form-logic.ts";
 export { Question } from "./form-questions.ts";
+export { hiddenFromLink, recall } from "./form-recall.ts";
 export {
   ADDRESS_PARTS,
   type AddressPart,
@@ -16,6 +38,12 @@ export {
   QUESTION_TYPES,
   type QuestionType,
 } from "./form-rules.ts";
+export {
+  type CheckedSubmission,
+  checkSubmission,
+  type SubmissionIssue,
+  type SubmissionResult,
+} from "./form-submission.ts";
 export {
   errorCode,
   MAX_ATTEMPTS,

@@ -12,10 +12,10 @@
    answer recall, variables and calculations, quiz scoring and endings, in `core`. One
    path walker used by the renderer and the server; our own expression evaluator (no
    `eval`).
-   - [ ] Backward jumps and references to later questions are refused. Hidden or skipped
+   - [x] Backward jumps and references to later questions are refused. Hidden or skipped
          questions are never required. The server's path matches the client's.
-3. **Renderer.** Single-page and step layouts in `ui`, keyboard friendly. Heavy question
-   types (date, phone, signature, file upload) load only on forms that use them.
+3. **Renderer.** Single-page, step and sections layouts in `ui`, keyboard friendly. Heavy
+   question types (date, phone, signature, file upload) load only on forms that use them.
 4. **Builder.** Three panes, add, edit, reorder, delete, autosave draft, logic editor and
    a read-only flowchart of the logic.
    - [ ] Reorder works by keyboard. Preview uses the same renderer as the live page.

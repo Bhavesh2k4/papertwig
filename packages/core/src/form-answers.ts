@@ -1,6 +1,7 @@
 // Builds the Zod validator for a submission from a form definition. The server runs it on
-// every submit (ARCHITECTURE.md, Submit). Slice 2's logic walk passes `shown`: answers to
-// questions the visitor never saw are dropped, and only shown questions can be required.
+// every submit (ARCHITECTURE.md, Submit) with `shown` set to the logic walk's path
+// (form-submission.ts): answers to questions the visitor never saw are dropped, and only
+// shown questions can be required.
 
 import { z } from "zod";
 import { type FormDefinition, jsonBytes } from "./form.ts";
@@ -51,6 +52,25 @@ export function buildAnswerValidator(
     }
     return Object.fromEntries(out);
   });
+}
+
+/**
+ * Every answer that is valid for its own question, and nothing else: invalid, blank or
+ * unknown values are left out rather than refused. Only for walking the logic before the
+ * real check; buildAnswerValidator then refuses what was wrong on the path.
+ */
+export function readAnswers(def: FormDefinition, input: unknown): Answers {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return {};
+  if (jsonBytes(input) > L.answerBytes) return {};
+  const raw = input as Record<string, unknown>;
+  const out: [string, unknown][] = [];
+  for (const q of def.questions) {
+    const value = clean(Object.hasOwn(raw, q.id) ? raw[q.id] : undefined);
+    if (value === undefined) continue;
+    const result = answerSchema(q).safeParse(value);
+    if (result.success) out.push([q.id, result.data]);
+  }
+  return Object.fromEntries(out);
 }
 
 /** Trim strings; turn blank strings, null, empty lists and all-blank objects into undefined. */

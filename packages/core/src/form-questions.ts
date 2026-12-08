@@ -1,7 +1,9 @@
 // One Zod schema per question type (PRODUCT.md, Magpie Forms). Each checks only itself:
-// its own ids, ranges and lists. Checks across questions are in form.ts.
+// its own ids, ranges and lists. Checks across questions are in form.ts and
+// form-logic-schema.ts.
 
 import { z } from "zod";
+import { ConditionGroupSchema, RuleSchema } from "./form-logic-schema.ts";
 import {
   ADDRESS_PARTS,
   CONTACT_PARTS,
@@ -12,7 +14,7 @@ import {
 } from "./form-rules.ts";
 
 /** True if s has a control character (U+0000-U+001F or U+007F), other than allowed ones. */
-function hasControl(s: string, allowNewline: boolean): boolean {
+export function hasControl(s: string, allowNewline: boolean): boolean {
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
     if ((c < 0x20 || c === 0x7f) && !(allowNewline && c === 0x0a)) return true;
@@ -28,7 +30,7 @@ export const FormItemId = z
   );
 
 /** One line of plain text shown to visitors: trimmed, no control characters. */
-const line = (max: number) =>
+export const line = (max: number) =>
   z
     .string()
     .trim()
@@ -36,7 +38,7 @@ const line = (max: number) =>
     .max(max, `Use ${max} characters or fewer.`)
     .refine((s) => !hasControl(s, false), "Remove line breaks and control characters.");
 
-const Help = z
+export const Help = z
   .string()
   .trim()
   .max(L.helpChars, `Use ${L.helpChars} characters or fewer.`)
@@ -60,6 +62,15 @@ const base = {
   label: line(L.labelChars),
   help: Help,
   required: z.boolean(),
+  /** Sections layout only: the section this question is in. */
+  section: FormItemId.optional(),
+  /** Shown only when this holds; it may use earlier questions only. */
+  showIf: ConditionGroupSchema.optional(),
+  /** Run after this question, in order (form-logic.ts, walk). */
+  rules: z
+    .array(RuleSchema)
+    .max(L.rulesPerQuestion, `Use ${L.rulesPerQuestion} rules or fewer.`)
+    .optional(),
 };
 
 function uniqueIds(items: readonly { id: string }[], ctx: z.RefinementCtx, path: string) {
