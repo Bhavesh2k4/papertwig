@@ -15,6 +15,12 @@ export type Limits = {
   testimonials: number;
   customDomains: number;
   webhooks: number;
+  /** Bytes of uploads and signatures kept, in total. */
+  storageBytes: number;
+  /** Bytes, largest single uploaded file. */
+  fileBytes: number;
+  /** Bytes, all files in one submission together. */
+  submissionFileBytes: number;
 };
 
 export type Plan = {
@@ -32,6 +38,9 @@ export type Plan = {
 
 const EMAIL_PACK = { emails: 5_000, price: 500 };
 
+const MB = 1024 * 1024;
+const GB = 1024 * MB;
+
 export const PLANS: Readonly<Record<PlanKey, Plan>> = {
   free: {
     key: "free",
@@ -45,6 +54,9 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
       testimonials: 15,
       customDomains: 0,
       webhooks: 0,
+      storageBytes: 1 * GB,
+      fileBytes: 10 * MB,
+      submissionFileBytes: 25 * MB,
     },
     badgeRemovable: false,
     emailPack: null,
@@ -62,6 +74,9 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
       testimonials: 1_000,
       customDomains: 1,
       webhooks: 1,
+      storageBytes: 10 * GB,
+      fileBytes: 25 * MB,
+      submissionFileBytes: 100 * MB,
     },
     badgeRemovable: true,
     emailPack: EMAIL_PACK,
@@ -79,6 +94,9 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
       testimonials: 10_000,
       customDomains: 5,
       webhooks: 5,
+      storageBytes: 100 * GB,
+      fileBytes: 25 * MB,
+      submissionFileBytes: 100 * MB,
     },
     badgeRemovable: true,
     emailPack: EMAIL_PACK,

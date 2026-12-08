@@ -1,4 +1,21 @@
 export { type Action, can, type Decision } from "./entitlements.ts";
+export { FormDefinition } from "./form.ts";
+export { type Answers, buildAnswerValidator, REQUIRED_MESSAGE } from "./form-answers.ts";
+export { Question } from "./form-questions.ts";
+export {
+  ADDRESS_PARTS,
+  type AddressPart,
+  CONTACT_PARTS,
+  type ContactPart,
+  FILE_KINDS,
+  type FileKind,
+  FORM_LIMITS,
+  LAYOUTS,
+  type Layout,
+  MAX_FILE_BYTES,
+  QUESTION_TYPES,
+  type QuestionType,
+} from "./form-rules.ts";
 export {
   errorCode,
   MAX_ATTEMPTS,

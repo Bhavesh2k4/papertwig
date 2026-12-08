@@ -42,19 +42,35 @@ illustrations. The tools live under the main domain (`/forms`, `/feedback`,
 
 ## 1. Magpie Forms (with a waitlist template)
 
-**Question types:** short text, long text, email, single choice, multiple choice,
-rating, dropdown.
+**Question types:** short text, long text, email, phone, number, date, address,
+contact information (name, email, phone), single choice, multiple choice, dropdown,
+picture choice, rating, opinion scale, NPS, slider, ranking, matrix, file upload and
+signature (a drawn signature; not a legally binding e-signature).
 
 **Layouts:** single page, or one question per step.
 
-**One show/hide rule per question:** "show this if question X equals Y". Only
-earlier questions can be referenced. No branching trees.
+**Logic** (owner, 2026-12-08): show/hide rules with several conditions, jumps to a later
+question (dynamic paths), hidden fields filled from the link, answer recall in labels,
+variables and calculations, quiz scoring and different endings chosen by rules. Logic
+only moves forward, so a form can never loop. The builder also shows the logic as a
+flowchart.
+
+**Look:** themes and a short list of fonts, logo, colours; custom domains and badge
+removal on paid plans.
+
+**Templates:** the waitlist template plus a small set of ready-made forms.
 
 **Publishing:** draft and published versions; editing a live form never breaks old
-responses; hosted URL; inline and popup embed.
+responses.
 
 **Responses:** table, detail view, search, CSV export, delete, email alert on new
-response, one signed webhook (Starter and above).
+response, one signed webhook (Starter and above). Uploaded files and signatures are kept
+in R2 and opened from the dashboard by short-lived links.
+
+**Form analytics:** views, starts, completions, completion rate and drop-off per
+question.
+
+**Sharing:** hosted link, inline and popup embed, QR code.
 
 **Spam:** Turnstile, honeypot, rate limit, spam folder.
 
@@ -119,6 +135,9 @@ with use, so it has its own allowance.
 | Testimonials | 15 | 1,000 | 10,000 |
 | Custom domains | 0 | 1 | 5, then $2 each |
 | Webhooks | 0 | 1 | 5 |
+| File storage (uploads and signatures) | 1 GB | 10 GB | 100 GB |
+| Largest file | 10 MB | 25 MB | 25 MB |
+| Files per submission, in total | 25 MB | 100 MB | 100 MB |
 | Badge | yes | removable | removable |
 
 **Emails.** Every plan gets a daily digest of new responses instead of an email per
@@ -141,8 +160,12 @@ customer's page offline without notice. No lifetime deal at launch.
 
 ## Not in V1
 
-Short links and bio pages, booking, e-signatures, newsletter, analytics suite,
-file uploads in forms, multi-rule branching, payments inside forms, comments,
-video uploads, team roles, public API, AI features, dark mode.
+Short links and bio pages, booking, legally binding e-signatures, newsletter,
+comments, team roles, public API, dark mode.
+
+**Later, decided after launch** (owner, 2026-12-08): payments inside forms (first confirm
+a processor can pay out to our customers), video and audio questions (storage, streaming
+cost and abuse), sentiment and topic analysis of responses (AI cost, privacy, new
+subprocessor), native integrations (Google Sheets, Slack, Zapier, Make, scheduling).
 
 If a request adds one of these, stop and ask.

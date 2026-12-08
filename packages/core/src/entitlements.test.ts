@@ -9,6 +9,8 @@ import {
   USAGE_METRICS,
 } from "./plans.ts";
 
+const MB = 1024 * 1024;
+const GB = 1024 * MB;
 const plans = Object.keys(PLANS) as PlanKey[];
 const actions: [Action, keyof Limits][] = [
   ["project.create", "projects"],
@@ -21,7 +23,7 @@ const actions: [Action, keyof Limits][] = [
 ];
 
 describe("plans", () => {
-  // The owner's numbers (PRODUCT.md, 2026-12-07). A change here should be deliberate.
+  // The owner's numbers (PRODUCT.md, 2026-12-07; upload limits 2026-12-08, MB = 2^20 bytes). A change here should be deliberate.
   it("match PRODUCT.md", () => {
     const table = Object.fromEntries(plans.map((k) => [k, PLANS[k].limits]));
     expect(table).toEqual({
@@ -33,6 +35,9 @@ describe("plans", () => {
         testimonials: 15,
         customDomains: 0,
         webhooks: 0,
+        storageBytes: 1 * GB,
+        fileBytes: 10 * MB,
+        submissionFileBytes: 25 * MB,
       },
       starter: {
         projects: 3,
@@ -42,6 +47,9 @@ describe("plans", () => {
         testimonials: 1_000,
         customDomains: 1,
         webhooks: 1,
+        storageBytes: 10 * GB,
+        fileBytes: 25 * MB,
+        submissionFileBytes: 100 * MB,
       },
       pro: {
         projects: 20,
@@ -51,6 +59,9 @@ describe("plans", () => {
         testimonials: 10_000,
         customDomains: 5,
         webhooks: 5,
+        storageBytes: 100 * GB,
+        fileBytes: 25 * MB,
+        submissionFileBytes: 100 * MB,
       },
     });
     expect(plans.map((k) => PLANS[k].price)).toEqual([
