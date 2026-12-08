@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { hyperdriveId, outboxQueue, snapshotsKvId } from "./resources.ts";
+import {
+  hyperdriveId,
+  outboxQueue,
+  snapshotsKvId,
+  uploadRateLimitNamespace,
+  uploadsBucket,
+} from "./resources.ts";
 
 describe("hyperdriveId", () => {
   it("gives preview and production different databases", () => {
@@ -33,5 +39,15 @@ describe("snapshotsKvId", () => {
     expect(snapshotsKvId("preview")).toMatch(/^[0-9a-f]{32}$/);
     expect(snapshotsKvId("production")).toMatch(/^[0-9a-f]{32}$/);
     expect(() => snapshotsKvId("prod")).toThrow(/Unknown build mode/);
+  });
+});
+
+describe("uploadsBucket and uploadRateLimitNamespace", () => {
+  it("keep preview and production apart", () => {
+    expect(uploadsBucket("production")).toBe("papertwig-uploads");
+    expect(uploadsBucket("preview")).toBe("papertwig-uploads-preview");
+    expect(uploadRateLimitNamespace("preview")).not.toBe(uploadRateLimitNamespace("production"));
+    expect(() => uploadsBucket("prod")).toThrow(/Unknown build mode/);
+    expect(() => uploadRateLimitNamespace("prod")).toThrow(/Unknown build mode/);
   });
 });

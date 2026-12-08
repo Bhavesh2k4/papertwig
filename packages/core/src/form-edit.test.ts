@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { FormDefinition, FormDraft, formProblems } from "./form.ts";
+import { FormDefinition, FormDraft, formProblems, pictureMissing } from "./form.ts";
 import {
   addEnding,
   addHiddenField,
@@ -70,7 +70,15 @@ describe("blank questions", () => {
     expect(Question.safeParse(blankQuestion(type, "q1")).success).toBe(true);
     for (const layout of LAYOUTS) {
       const def = addQuestion(setLayout(emptyForm(), layout), type).def;
-      expect(formProblems(def)).toEqual([]);
+      // A new picture question waits for its pictures; nothing else is wrong with it.
+      const expected =
+        type === "picture_choice"
+          ? [0, 1].map((j) => ({
+              path: ["questions", 0, "options", j, "imageId"],
+              message: pictureMissing(j + 1),
+            }))
+          : [];
+      expect(formProblems(def)).toEqual(expected);
     }
   });
 });

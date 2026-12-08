@@ -40,3 +40,19 @@ export function snapshotsKvId(mode: string | undefined): string {
   workerName("check", mode);
   return mode === "preview" ? SNAPSHOTS_KV_IDS.preview : SNAPSHOTS_KV_IDS.production;
 }
+
+// R2 buckets `papertwig-uploads-preview` and `papertwig-uploads` (Phase 3 slice 6) for
+// visitors' files, signatures and picture-choice images. Local dev and local builds use
+// Miniflare's local R2 under the same name (shared by the apps through one persist folder,
+// see vite.config.ts); nothing remote is touched.
+export function uploadsBucket(mode: string | undefined): string {
+  return workerName("papertwig-uploads", mode);
+}
+
+// Workers rate limiting namespaces are numbers we choose per account; nothing is created
+// for them. One for visitor uploads on the pages Worker, separate for preview so preview
+// traffic never uses production's budget.
+export function uploadRateLimitNamespace(mode: string | undefined): string {
+  workerName("check", mode);
+  return mode === "preview" ? "3602" : "3601";
+}

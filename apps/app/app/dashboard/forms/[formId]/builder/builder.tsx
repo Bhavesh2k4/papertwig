@@ -9,8 +9,9 @@ import { Button } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
 import { ArrowLeftIcon } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { publishFormAction, saveDraftAction } from "../../actions";
+import { FilesProvider } from "./files";
 import { FormSettings } from "./form-settings";
 import { LogicMapButton } from "./logic-map-button";
 import { Preview } from "./preview";
@@ -41,6 +42,7 @@ export function Builder({
   id,
   initial,
   url,
+  filesOrigin,
   published,
   problems: initialProblems,
 }: {
@@ -48,6 +50,8 @@ export function Builder({
   initial: Doc & { revision: number };
   /** The form's public address (it 404s until published). */
   url: string;
+  /** Where the form's pictures are served: its project's pages host. */
+  filesOrigin: string;
   published: Live;
   problems: FormProblem[];
 }) {
@@ -94,9 +98,10 @@ export function Builder({
   };
 
   const question = doc.draft.questions.find((q) => q.id === selected);
+  const files = useMemo(() => ({ formId: id, filesOrigin }), [id, filesOrigin]);
 
   return (
-    <>
+    <FilesProvider value={files}>
       <header className="grid gap-3">
         <Link
           href="/dashboard/forms"
@@ -197,6 +202,6 @@ export function Builder({
           )}
         </section>
       </div>
-    </>
+    </FilesProvider>
   );
 }

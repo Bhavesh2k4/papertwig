@@ -1,4 +1,19 @@
 export { type Action, can, type Decision } from "./entitlements.ts";
+export {
+  checkFileLink,
+  FILE_LINK_SECONDS,
+  type FileLinkQuery,
+  importFileLinkKey,
+  signFileLink,
+} from "./file-link.ts";
+export {
+  fileKindAllowed,
+  isPictureFile,
+  isSignatureFile,
+  type SniffedFile,
+  servedFileName,
+  sniffFile,
+} from "./file-sniff.ts";
 export { FormDefinition, FormDraft, type FormProblem, formProblems } from "./form.ts";
 export {
   type Answers,
@@ -58,6 +73,7 @@ export {
 } from "./form-submission.ts";
 export {
   errorCode,
+  FilesDeletePayload,
   FormSnapshotPayload,
   MAX_ATTEMPTS,
   MagicLinkPayload,

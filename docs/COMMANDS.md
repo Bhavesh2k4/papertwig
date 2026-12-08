@@ -15,8 +15,9 @@ pnpm db:up && pnpm db:migrate && pnpm db:seed
 All local values live in one git-ignored file, `secrets/.env`. `secrets/.env.example`
 (committed, names only, a test enforces it) is the only other file in `secrets/`. Every
 app's Vite `envDir` and the database scripts read it. A Worker gets only the secrets its
-`cloudflare.config.ts` declares, so the pages Worker sees only `PAGES_URL` and the jobs
-Worker only `OUTBOX_KEY` and `RESEND_API_KEY`. Deployed Workers never read it.
+`cloudflare.config.ts` declares, so the pages Worker sees only `PAGES_URL` and
+`FILE_LINK_KEY`, and the jobs Worker only `OUTBOX_KEY` and `RESEND_API_KEY`. Deployed
+Workers never read it.
 
 Local values (never reused anywhere else):
 
@@ -29,7 +30,9 @@ Local values (never reused anywhere else):
   secret; deployed values: `https://{project}--preview.papertwig.link` (preview) and
   `https://{project}.papertwig.link` (production).
 - `BETTER_AUTH_SECRET=` from `openssl rand -base64 48`; `OUTBOX_KEY=` from
-  `openssl rand -base64 32` (the app and jobs Workers share it).
+  `openssl rand -base64 32` (the app and jobs Workers share it); `FILE_LINK_KEY=` from
+  `openssl rand -base64 32` (the app signs file links with it, the pages Worker checks
+  them).
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a Google OAuth client with the
   redirect URI `http://localhost:5173/api/auth/callback/google` (any placeholder works if
   you only use email links).
@@ -37,6 +40,11 @@ Local values (never reused anywhere else):
   unless you need a real inbox).
 - The `PREVIEW_*` and `PRODUCTION_*` lines are the owner's copies of remote values.
   Nothing reads them; the deployed Workers get theirs with `cf`.
+
+Local Cloudflare state (R2 files, KV copies, queues) for app, pages and jobs, in dev and in
+the local build, is one git-ignored folder: `.cloudflare/state` at the repo root. They share
+it as the deployed Workers share the real resources: a picture the dashboard stores is
+served by the pages Worker.
 
 Locally no email is needed to sign in: the link is in the outbox row, sealed with
 `OUTBOX_KEY`. The e2e tests read it that way (`e2e/sign-in-helpers.ts`).
@@ -115,15 +123,19 @@ app and pages.
 - Migrations must work with the code already running (add first, remove later): a rollback
   restores Worker code, not the schema.
 - Secrets live in the GitHub environments (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
-  `DATABASE_URL`) and on each Worker with `cf workers secrets update <name>` (see its
-  `--help`). Never in a file. App Worker: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
-  `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`, `PAGES_URL`. Pages Worker:
-  `PAGES_URL` (same value as the app's). Jobs Worker: `OUTBOX_KEY` (same value as the
-  app's in that environment), `RESEND_API_KEY`.
+  `DATABASE_URL`) and on each Worker with
+  `cf workers secrets update <name> --worker <worker> --type secret_text` (`--type` is
+  required without a terminal; see its `--help`). Never in a file. App Worker: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
+  `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`, `PAGES_URL`, `FILE_LINK_KEY`.
+  Pages Worker: `PAGES_URL` and `FILE_LINK_KEY` (same values as the app's). Jobs Worker:
+  `OUTBOX_KEY` (same value as the app's in that environment), `RESEND_API_KEY`.
 - Per environment, the Workers also need a Hyperdrive config (caching off, direct Neon
   host; its ID goes in `HYPERDRIVE_IDS` in `packages/platform/src/resources.ts`) and the
   queues `papertwig-outbox[-preview]` and `papertwig-outbox[-preview]-dlq`, and the KV
-  namespace `papertwig-snapshots[-preview]` (its ID in `SNAPSHOTS_KV_IDS`, same file).
+  namespace `papertwig-snapshots[-preview]` (its ID in `SNAPSHOTS_KV_IDS`, same file), and
+  the R2 bucket `papertwig-uploads[-preview]` (bound by name; R2 must be enabled on the
+  account in the dashboard first). The upload rate limiter needs nothing created: its
+  namespace number is in `uploadRateLimitNamespace`, same file.
 
 ## Logs
 

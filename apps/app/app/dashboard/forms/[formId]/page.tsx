@@ -1,4 +1,4 @@
-import { FormId, formProblems, formUrl } from "@papertwig/core";
+import { FormId, formProblems, formUrl, pagesHost } from "@papertwig/core";
 import { getForm } from "@papertwig/db/form";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -15,13 +15,15 @@ export default async function FormBuilderPage({ params }: { params: Promise<{ fo
   if (!parsed.success) notFound();
   const form = await withWorkspace(({ db, workspace }) => getForm(workspace.id, db, parsed.data));
   if (!form) notFound();
+  const site = pagesSite();
 
   return (
     <div data-tool="forms" className="grid gap-6">
       <Builder
         id={form.id}
         initial={{ name: form.name, draft: form.draft, revision: form.revision }}
-        url={formUrl(pagesSite(), form.projectSlug, form.slug)}
+        url={formUrl(site, form.projectSlug, form.slug)}
+        filesOrigin={`${site.protocol}//${pagesHost(site, form.projectSlug)}`}
         published={form.published}
         problems={formProblems(form.draft)}
       />

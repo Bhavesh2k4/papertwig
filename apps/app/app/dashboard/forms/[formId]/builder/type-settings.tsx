@@ -15,9 +15,11 @@ import { Label } from "@papertwig/ui/components/label";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
 import { useId } from "react";
 import { Group, NumberField, SelectField, SwitchField, TextField } from "./controls";
+import { PictureSlot } from "./picture-slot";
 import type { Update } from "./question-settings";
 
-type Option = { id: string; label: string };
+/** An option, row or column; picture-choice options also have their picture's upload id. */
+type Option = { id: string; label: string; imageId?: string };
 
 const PART_NAMES: Record<string, string> = {
   line1: "Address line 1",
@@ -145,9 +147,23 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
       );
     case "picture_choice":
       return (
-        <p className="text-sm text-muted-foreground">
-          Picture options are edited once uploads arrive. This question keeps its pictures.
-        </p>
+        <>
+          <OptionsEditor
+            title="Options"
+            items={q.options}
+            min={1}
+            max={L.options}
+            pictures
+            onChange={(options) => update({ options })}
+          />
+          <Group title="Picks">
+            <SwitchField
+              label="Several picks"
+              checked={q.multiple}
+              onChange={(multiple) => update({ multiple })}
+            />
+          </Group>
+        </>
       );
     case "rating":
       return (
@@ -336,23 +352,31 @@ function KindsField({
   );
 }
 
-/** Options, rows or columns: rename, add, remove (down to `min`) and reorder with buttons. */
+/**
+ * Options, rows or columns: rename, add, remove (down to `min`) and reorder with buttons.
+ * With `pictures`, each option also has a picture to upload (picture choice).
+ */
 function OptionsEditor({
   title,
   items,
   min,
   max,
+  pictures = false,
   onChange,
 }: {
   title: string;
   items: Option[];
   min: number;
   max: number;
+  pictures?: boolean;
   onChange: (items: Option[]) => void;
 }) {
   const one = title === "Options" ? "option" : title === "Rows" ? "row" : "column";
   const set = (k: number, label: string) =>
     onChange(items.map((o, j) => (j === k ? { ...o, label } : o)));
+  // By id, not position: an upload can finish after the owner has moved or removed options.
+  const setImage = (id: string, imageId: string) =>
+    onChange(items.map((o) => (o.id === id ? { ...o, imageId } : o)));
   const swap = (a: number, b: number) => {
     const next = [...items];
     const [x, y] = [next[a], next[b]];
@@ -389,6 +413,13 @@ function OptionsEditor({
       <ol className="grid gap-2">
         {items.map((o, k) => (
           <li key={o.id} className="flex items-center gap-1">
+            {pictures ? (
+              <PictureSlot
+                label={`${title.slice(0, -1)} ${k + 1}`}
+                imageId={o.imageId}
+                onUploaded={(imageId) => setImage(o.id, imageId)}
+              />
+            ) : null}
             <OptionInput
               label={`${title.slice(0, -1)} ${k + 1}`}
               value={o.label}

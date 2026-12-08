@@ -81,7 +81,7 @@ export async function deleteWorkspaceAction(
       return { status: "error", fields: { confirm: WORKSPACE_ERRORS.confirmMismatch }, values };
     }
     const result = await deleteWorkspace(workspace.id, db, await outboxKey());
-    if (result.ok) await enqueue(result.jobId); // removes published forms' KV copies
+    if (result.ok) for (const id of result.jobIds) await enqueue(id); // KV copies, files
     log.info("workspace.deleted", { workspaceId: workspace.id });
     return null;
   });

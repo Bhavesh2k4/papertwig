@@ -1,4 +1,10 @@
-import { hyperdriveId, LOCAL_DATABASE_URL, snapshotsKvId } from "@papertwig/platform/resources";
+import {
+  hyperdriveId,
+  LOCAL_DATABASE_URL,
+  snapshotsKvId,
+  uploadRateLimitNamespace,
+  uploadsBucket,
+} from "@papertwig/platform/resources";
 import { workerName } from "@papertwig/platform/worker-name";
 import { bindings, defineConfig, defineWorker } from "cf/config";
 
@@ -27,6 +33,17 @@ export default defineConfig({
       }),
       // Copies of published form versions, written by the jobs Worker.
       SNAPSHOTS: bindings.kv({ id: snapshotsKvId(mode) }),
+      // Visitors' files and picture-choice images (Phase 3 slice 6).
+      UPLOADS: bindings.r2({ name: uploadsBucket(mode) }),
+      // Uploads per visitor address: 20 a minute (owner, DECISIONS slice 6). Counted at the
+      // edge only; the address is never stored.
+      UPLOAD_LIMIT: bindings.rateLimit({
+        namespace: uploadRateLimitNamespace(mode),
+        simple: { limit: 20, period: 60 },
+      }),
+      // Checks the app's short-lived links to visitors' files (core file-link.ts). Same
+      // value as the app's: secrets/.env locally, cf for deployed Workers.
+      FILE_LINK_KEY: bindings.secret(),
       // Where published pages live, with {project} for the project's slug (core
       // pages-url.ts): the host of each request is read against it. Not secret; set like
       // the app's BETTER_AUTH_URL because the local build and production share a build

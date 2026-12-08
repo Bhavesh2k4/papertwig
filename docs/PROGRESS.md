@@ -4,10 +4,64 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
-**Current slice:** 5 (publish) in review on branch `phase3-slice5`. Preview `PAGES_URL`
-secrets are set; the preview route waits for the deploy (Next).
+**Current slice:** 6 (uploads) in review on branch `phase3-slice6`. Slice 5 merged (PR #18).
+Before its deploy: R2 enabled on the account, buckets created, `FILE_LINK_KEY` set (Next).
 
 ## Done (Phase 3)
+
+- Slice 6, uploads, 2026-12-08 (branch `phase3-slice6`, in review). Migration
+  `0006_upload.sql`: table `upload` (workspace, form with composite FK and cascade,
+  purpose `answer` or `picture`, question id for answers, served name, size, sniffed type,
+  `submission_id` without FK until slice 7; checks; global partial index for the cleanup
+  sweep, listed in the tenant guard's new global-index list). Core: `file-sniff.ts` (types
+  from bytes, ZIP central directory for DOCX, ODT `mimetype`, text that is not markup,
+  served names), `file-link.ts` (HMAC links, 5 minutes), `upload.ts` (query schema, rules
+  per question and for pictures, `storeUpload` shared by both Workers), caps in
+  `form-rules.ts`, topic `files.delete`, picture options may wait for their picture in a
+  draft and `FormDefinition` flags them ("Add a picture to option N"). Platform: `files.ts`
+  (R2 wrapper, keys `w/<ws>/f/<form>/<id>`, delete by form prefix), bucket and rate-limit
+  names. DB: `public-upload.ts` (record within storage under a per-workspace advisory lock,
+  file by host, cleanup sweep), `upload.ts` (pictures, link lookup, `files.delete` job),
+  delete results carry `jobIds`, publish refuses pictures that are not the form's own,
+  `workspacePlan`. Pages: `POST /uploads` (origin, host, query, rate limit, live form and
+  question, size, bytes), `GET /files/<id>` (pictures public on their own host; answers
+  by signed link; attachment, nosniff, sandbox CSP), proxy leaves those headers to the
+  route, public form wired to upload and show pictures. App: `POST /api/forms/<id>/images`
+  (origin, session), `GET /dashboard/files/<id>` (owner check, 303 to a signed link),
+  picture choice back in Add question with a picture slot per option, builder preview
+  shows pictures. Jobs: `files.delete` handler, unattached-file sweep every ten minutes.
+  App, pages and jobs share one local state folder. New variable `FILE_LINK_KEY` (secret,
+  app and pages; `secrets/.env` has a local value, CI makes its own). No new dependencies.
+  Evidence: `pnpm check`, `typecheck`, `test` 582/582 (+51: sniffing of every format,
+  SVG/HTML/XML with BOM and spaces, executables, broken text, JAR and XLSX ZIPs, broken
+  archives, a property test that no bytes throw; served names; links expired, tampered,
+  other id, other key; rules per question and plan; upload handler: origin, host, query,
+  rate limit, not live, wrong question, declared and actual size, empty, type, storage and
+  deleted form remove the stored file, database error; file handler: link, picture,
+  hosts, headers; R2 wrapper paging and prefix guard; jobs `files.delete`), `test:db`
+  119/119 (+16: record, storage limit, six uploads at once take turns, A cannot add to B's
+  form, checks, pictures only in own form, links only in own workspace, files only on
+  own host, sweep takes only old unattached answers and keeps rows when R2 fails, deletes
+  of form, project and workspace add `files.delete` for forms with files only, B cannot
+  delete A's, publish refuses missing, foreign and answer-file pictures), `build` (only
+  the known vinext warnings), `e2e` 85/85 (+6: upload on a live page, SVG named .pdf
+  refused, no file without a link, other host 404, dashboard 303 to a signed link that
+  downloads with the headers above, tampered link 403, signed out goes to sign-in;
+  uploads from another origin or none 403, to a text question 400, unknown form 404, SVG
+  415; typed signature stored as PNG; pictures uploaded in the builder, SVG refused,
+  problems until both have pictures, preview and live page load them from the pages
+  host; picture slots at 390 px without sideways scroll; picture cards in the builder's preview at
+  1440 px at least 10rem wide, which failed at 81 px on the old viewport-based grid), uploads spec 3/3 repeats.
+  Deliberate breaks caught: no advisory lock, no type check, no link check, no origin
+  check; the e2e caught the proxy replacing the files' CSP. No Zod in pages client
+  assets. Screens checked by screenshot at 390 and 1440 px (builder picture slots and
+  error, live picture page). Picture cards now take their columns from the form's width
+  (auto-fill, 10 to 12rem a card): one in the builder's preview, two at 390 px, three on a
+  wide live page; long words in labels wrap.
+  Not tested: the rate limiter binding itself (unit tested through a stand-in); the
+  cleanup cron and `files.delete` job in a running Worker (no jobs Worker in e2e;
+  database and unit tested); real R2 (Miniflare only; buckets now exist, nothing deployed); uploads
+  near 25 MB; Safari, Firefox, real phones, screen readers.
 
 - Slice 5, publish, 2026-12-08 (branch `phase3-slice5`, in review). Migration
   `0005_form_version.sql`: table `form_version` (workspace, form, number unique per form,
@@ -721,12 +775,15 @@ secrets are set; the preview route waits for the deploy (Next).
 
 ## Next
 
-Phase 3 scope widened by the owner on 2026-12-08 (DECISIONS, "Magpie Forms V1 scope").
-Slice 5 waits for owner review. Done 2026-12-08: `PAGES_URL=https://{project}--preview.papertwig.link`
-set on `papertwig-app-preview` and `papertwig-pages-preview` (both still answer
-`/api/health` 200). At deploy: owner adds the route `*--preview.papertwig.link/*` to
-`papertwig-pages-preview` in the dashboard; then check a published form opens there. Production `PAGES_URL` and the
-`*.papertwig.link/*` route wait for launch. Then slice 6 (uploads) plan.
+Slice 6 waits for owner review. R2 is on and the buckets `papertwig-uploads-preview` and
+`papertwig-uploads` exist (WEUR, created 2026-12-08). `FILE_LINK_KEY` is set on
+`papertwig-app-preview` and `papertwig-pages-preview` (2026-12-08, `--type secret_text`; copy
+in `secrets/.env` as `PREVIEW_FILE_LINK_KEY`). After merge and deploy: upload a file and a
+picture on preview and open the file from the dashboard.
+Slice 5 leftovers: the route `*--preview.papertwig.link/*` on `papertwig-pages-preview`
+(dashboard), then check a published form opens there. Production `PAGES_URL`,
+`FILE_LINK_KEY` and the `*.papertwig.link/*` route wait for launch. Then slice 7 (submit)
+plan.
 
 Owner: on preview, sign in and check the session cookie flags, the per-address limit,
 and rename, export and delete. Still to place in Phase 2: a database readiness check next to `/api/health`. Preview pages get

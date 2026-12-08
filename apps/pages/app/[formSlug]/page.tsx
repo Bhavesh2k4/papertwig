@@ -35,7 +35,8 @@ export default async function FormPage({
   params,
   searchParams,
 }: Params & { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const form = await load((await params).formSlug);
+  const { formSlug } = await params;
+  const form = await load(formSlug);
   if (!form) notFound();
   const link = new URLSearchParams();
   for (const [k, v] of Object.entries(await searchParams))
@@ -44,7 +45,11 @@ export default async function FormPage({
   return (
     <main data-tool="forms" className="mx-auto grid max-w-2xl gap-8 px-4 py-10 sm:px-8">
       <h1 className="font-display text-h3 font-extrabold">{form.name}</h1>
-      <PublicForm definition={form.definition} hidden={hiddenFromLink(form.definition, link)} />
+      <PublicForm
+        formSlug={formSlug}
+        definition={form.definition}
+        hidden={hiddenFromLink(form.definition, link)}
+      />
     </main>
   );
 }

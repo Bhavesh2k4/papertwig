@@ -38,7 +38,7 @@ export type AddressPart = (typeof ADDRESS_PARTS)[number];
 export const CONTACT_PARTS = ["name", "email", "phone"] as const;
 export type ContactPart = (typeof CONTACT_PARTS)[number];
 
-/** Kinds of file an owner can allow. Slice 6 maps each to the file signatures it accepts. */
+/** Kinds of file an owner can allow. file-sniff.ts says which formats each kind takes. */
 export const FILE_KINDS = ["image", "pdf", "document"] as const;
 export type FileKind = (typeof FILE_KINDS)[number];
 
@@ -58,6 +58,10 @@ export const FORM_LIMITS = {
   partChars: 200,
   emailChars: 254,
   filesPerQuestion: 5,
+  /** A drawn signature, saved as a PNG (DECISIONS, 2026-12-08, slice 6). */
+  signatureBytes: 512 * 1024,
+  /** A picture-choice image the owner uploads (DECISIONS, 2026-12-08, slice 6). */
+  pictureBytes: 2 * 1024 * 1024,
   /** Whole definition as JSON, UTF-8. */
   definitionBytes: 256 * 1024,
   /** All answers of one submission as JSON, UTF-8. Files are counted separately. */

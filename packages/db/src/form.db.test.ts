@@ -157,7 +157,7 @@ describe("form repository", () => {
 
   it("deletes, then the id is not found", async () => {
     const id = await make(wsA, projectA);
-    expect(await deleteForm(wsA, db, key, id)).toEqual({ ok: true, jobId: null });
+    expect(await deleteForm(wsA, db, key, id)).toEqual({ ok: true, jobIds: [] });
     expect(await getForm(wsA, db, id)).toBeNull();
     expect(await deleteForm(wsA, db, key, id)).toEqual({ ok: false, error: "not_found" });
     expect(await saveDraft(wsA, db, { id, revision: 0, name: "x", draft: empty })).toEqual({

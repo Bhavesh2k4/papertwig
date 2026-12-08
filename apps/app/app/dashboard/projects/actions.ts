@@ -78,7 +78,7 @@ export async function deleteProjectAction(
     if (!parsed.success) return { status: "error", message: PROJECT_ERRORS.notFound };
     const result = await deleteProject(workspace.id, db, await outboxKey(), parsed.data.id);
     if (!result.ok) return { status: "error", message: PROJECT_ERRORS.notFound };
-    await enqueue(result.jobId); // removes its published forms' KV copies
+    for (const id of result.jobIds) await enqueue(id); // KV copies and files
     revalidatePath(PATH);
     return { status: "done" };
   });

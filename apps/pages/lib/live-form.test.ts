@@ -28,7 +28,14 @@ describe("loadLiveForm", () => {
   it("reads the live version from KV, after asking Postgres which version is live", async () => {
     const d = deps();
     const loaded = await loadLiveForm(site, "acme.papertwig.link", "wait-list", d);
-    expect(loaded).toEqual({ name: "Wait list", definition: def, versionId: "v2", source: "kv" });
+    expect(loaded).toEqual({
+      workspaceId: "ws",
+      formId: "f",
+      name: "Wait list",
+      definition: def,
+      versionId: "v2",
+      source: "kv",
+    });
     expect(d.findLive).toHaveBeenCalledWith("acme", "wait-list");
     expect(d.readFromKv).toHaveBeenCalledWith("v2");
     expect(d.readFromDb).not.toHaveBeenCalled();

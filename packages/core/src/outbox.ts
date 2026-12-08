@@ -4,7 +4,12 @@ import { z } from "zod";
 // (processes them). The queue message carries only the row id; everything else is read
 // from the row, so a forged message can at most trigger a row that already exists.
 
-export const OutboxTopic = z.enum(["auth.magic_link", "form.snapshot", "snapshot.delete"]);
+export const OutboxTopic = z.enum([
+  "auth.magic_link",
+  "form.snapshot",
+  "snapshot.delete",
+  "files.delete",
+]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 
 export const OutboxMessage = z.object({ id: z.uuid() });
@@ -27,6 +32,12 @@ export type FormSnapshotPayload = z.infer<typeof FormSnapshotPayload>;
 // Their KV copies go; deleting a key that was never written is harmless.
 export const SnapshotDeletePayload = z.object({ versionIds: z.array(z.uuid()) });
 export type SnapshotDeletePayload = z.infer<typeof SnapshotDeletePayload>;
+
+// Payload of `files.delete` (Phase 3 slice 6): forms whose form, project or workspace was
+// deleted. Their stored files go (by key prefix, under the row's workspace); their upload
+// rows already went with the form. Deleting what is already gone is harmless.
+export const FilesDeletePayload = z.object({ formIds: z.array(z.uuid()).min(1) });
+export type FilesDeletePayload = z.infer<typeof FilesDeletePayload>;
 
 // Thrown by a handler when retrying cannot help (for example a 4xx from the email API).
 export class PermanentError extends Error {

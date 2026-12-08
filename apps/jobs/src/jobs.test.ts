@@ -1,6 +1,7 @@
 import { PermanentError } from "@papertwig/core";
 import type { OutboxJob, Tx } from "@papertwig/db/outbox";
 import type { SendResult } from "@papertwig/email";
+import type { FileStore } from "@papertwig/platform/files";
 import type { SnapshotStore } from "@papertwig/platform/snapshots";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { consume, type QueueMessage } from "./consume.ts";
@@ -21,7 +22,13 @@ const noKv: SnapshotStore = {
   put: async () => {},
   delete: async () => {},
 };
-const deps = { kv: noKv, readLive: async () => null };
+const noFiles: FileStore = {
+  put: async () => undefined,
+  get: async () => null,
+  delete: async () => {},
+  list: async () => ({ objects: [], truncated: false }),
+};
+const deps = { kv: noKv, readLive: async () => null, files: noFiles };
 
 const link = { email: "person@example.test", url: "https://app.example/verify?token=t0k3n" };
 
@@ -98,6 +105,7 @@ describe("snapshot handlers", () => {
         reads.push(args);
         return live;
       },
+      files: noFiles,
     });
     const at = (topic: OutboxJob["topic"], payload: unknown, workspaceId: string | null = ws) =>
       handlers[topic]({ ...job(payload), topic, workspaceId }, tx);
@@ -138,6 +146,50 @@ describe("snapshot handlers", () => {
     await expect(at("snapshot.delete", { versionIds: ["x"] })).rejects.toBeInstanceOf(
       PermanentError,
     );
+  });
+});
+
+describe("files.delete handler", () => {
+  const ws = "ws-1";
+  const f1 = "0190a000-0000-7000-8000-0000000000f1";
+  const f2 = "0190a000-0000-7000-8000-0000000000f2";
+
+  function setup() {
+    const keys = new Set([
+      `w/${ws}/f/${f1}/a`,
+      `w/${ws}/f/${f1}/b`,
+      `w/${ws}/f/${f2}/c`,
+      `w/other/f/${f1}/d`,
+    ]);
+    const files: FileStore = {
+      ...noFiles,
+      list: async ({ prefix }) => ({
+        objects: [...keys].filter((k) => k.startsWith(prefix)).map((key) => ({ key })),
+        truncated: false,
+      }),
+      delete: async (k) => {
+        for (const x of typeof k === "string" ? [k] : k) keys.delete(x);
+      },
+    };
+    const handlers = createHandlers({ send: vi.fn(), from: "x", ...deps, files });
+    const at = (payload: unknown, workspaceId: string | null = ws) =>
+      handlers["files.delete"]({ ...job(payload), topic: "files.delete", workspaceId }, tx);
+    return { keys, at };
+  }
+
+  it("deletes the listed forms' files under the job's own workspace, and a repeat is harmless", async () => {
+    const { keys, at } = setup();
+    await at({ formIds: [f1] });
+    await at({ formIds: [f1] });
+    expect([...keys].sort()).toEqual([`w/other/f/${f1}/d`, `w/${ws}/f/${f2}/c`]);
+  });
+
+  it("refuses a malformed payload and a job with no workspace", async () => {
+    const { keys, at } = setup();
+    await expect(at({ formIds: ["../x"] })).rejects.toBeInstanceOf(PermanentError);
+    await expect(at({ formIds: [] })).rejects.toBeInstanceOf(PermanentError);
+    await expect(at({ formIds: [f1] }, null)).rejects.toBeInstanceOf(PermanentError);
+    expect(keys.size).toBe(4);
   });
 });
 

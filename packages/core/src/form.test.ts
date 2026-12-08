@@ -174,7 +174,10 @@ describe("Question: settings", () => {
       }),
     ).toBe(true);
     expect(okQ({ ...p, options: [{ id: "a", label: "A", imageId: "../etc/passwd" }] })).toBe(false);
-    expect(okQ({ ...p, options: [{ id: "a", label: "A" }] })).toBe(false);
+    // A draft may wait for its picture; a definition (what publish needs) may not.
+    const waiting = { ...p, id: "q1", options: [{ id: "a", label: "A" }] };
+    expect(okQ(waiting)).toBe(true);
+    expect(ok({ layout: "steps", questions: [waiting] })).toBe(false);
   });
 });
 

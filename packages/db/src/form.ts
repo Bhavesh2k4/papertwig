@@ -10,7 +10,9 @@ import { uuidv7 } from "uuidv7";
 import { type Db, insertOutbox, type Tx } from "./outbox.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { project } from "./schema/project.ts";
+import { upload } from "./schema/upload.ts";
 import type { WorkspaceId } from "./tenant.ts";
+import { queueFilesDelete } from "./upload.ts";
 
 // Tenant repository for forms (Phase 3 slices 4 and 5). Every function takes the workspace
 // id first and scopes every statement by it, so a form or project id from another
@@ -42,10 +44,8 @@ export type CreateFormResult = { ok: true; id: string } | { ok: false; error: "p
 export type SaveDraftResult =
   | { ok: true; revision: number }
   | { ok: false; error: "not_found" | "conflict" };
-/** `jobId`: the outbox row to enqueue, or null when there is nothing to clean up. */
-export type DeleteFormResult =
-  | { ok: true; jobId: string | null }
-  | { ok: false; error: "not_found" };
+/** `jobIds`: outbox rows to enqueue (KV copies and stored files to remove); often none. */
+export type DeleteFormResult = { ok: true; jobIds: string[] } | { ok: false; error: "not_found" };
 export type PublishResult =
   /** `jobId` is the form.snapshot outbox row to enqueue. */
   | { ok: true; number: number; versionId: string; jobId: string }
@@ -246,6 +246,11 @@ export async function publishForm(
     if (!row) return { ok: false, error: "not_found" };
     if (row.revision !== input.revision) return { ok: false, error: "conflict" };
     const problems = publishProblems(row.draft, row.slug, plan);
+    if (problems.length === 0) {
+      problems.push(
+        ...(await missingPictures(workspaceId, tx, input.id, row.draft as FormDefinition)),
+      );
+    }
     if (problems.length > 0) return { ok: false, error: "invalid", problems };
 
     let versionId = row.liveId;
@@ -272,11 +277,56 @@ export async function publishForm(
   });
 }
 
+export const PICTURE_GONE = "This picture is missing. Upload it again.";
+
 /**
- * Deletes the form and its versions. Their KV copies are removed by a snapshot.delete job
- * (`jobId`, null when the form was never published). The row is locked before its versions
- * are listed, so a publish running at the same time either finishes first and is listed,
- * or waits and then finds no form.
+ * Picture-choice options whose image is not one of this form's own uploaded pictures: an
+ * id typed into a draft by hand, or a picture of another form or workspace. A published
+ * form only ever shows pictures its owner uploaded to it.
+ */
+async function missingPictures(
+  workspaceId: WorkspaceId,
+  tx: Tx,
+  formId: string,
+  def: FormDefinition,
+): Promise<FormProblem[]> {
+  const wanted = def.questions.flatMap((q, i) =>
+    q.type === "picture_choice"
+      ? q.options.map((o, j) => ({
+          imageId: o.imageId ?? "",
+          path: ["questions", i, "options", j, "imageId"],
+        }))
+      : [],
+  );
+  if (wanted.length === 0) return [];
+  const ids = wanted.map((w) => w.imageId).filter((id) => id !== "");
+  const found = new Set(
+    ids.length === 0
+      ? []
+      : (
+          await tx
+            .select({ id: upload.id })
+            .from(upload)
+            .where(
+              and(
+                eq(upload.workspaceId, workspaceId),
+                eq(upload.formId, formId),
+                eq(upload.purpose, "picture"),
+                inArray(upload.id, ids),
+              ),
+            )
+        ).map((r) => r.id),
+  );
+  return wanted
+    .filter((w) => !found.has(w.imageId))
+    .map((w) => ({ path: w.path, message: PICTURE_GONE }));
+}
+
+/**
+ * Deletes the form, its versions and its uploads. Their KV copies and R2 files are removed
+ * by jobs (`jobIds`; none when it was never published and has no files). The row is locked
+ * before its versions are listed, so a publish running at the same time either finishes
+ * first and is listed, or waits and then finds no form.
  */
 export async function deleteForm(
   workspaceId: WorkspaceId,
@@ -287,9 +337,9 @@ export async function deleteForm(
   return db.transaction(async (tx): Promise<DeleteFormResult> => {
     const locked = await lockForms(workspaceId, tx, eq(form.id, id));
     if (locked.length === 0) return { ok: false, error: "not_found" };
-    const versionIds = await versionIdsOf(workspaceId, tx, locked);
+    const jobIds = await queueFormCleanup(workspaceId, tx, key, locked);
     await tx.delete(form).where(and(eq(form.workspaceId, workspaceId), eq(form.id, id)));
-    return { ok: true, jobId: await queueSnapshotDelete(workspaceId, tx, key, versionIds) };
+    return { ok: true, jobIds };
   });
 }
 
@@ -324,16 +374,27 @@ export async function versionIdsOf(
   return rows.map((r) => r.id);
 }
 
-/** Adds a snapshot.delete job for these versions; null when there are none. */
-export async function queueSnapshotDelete(
+/**
+ * Before locked forms are deleted: adds the jobs that remove what lives outside Postgres,
+ * their versions' KV copies (snapshot.delete) and their stored files (files.delete), and
+ * returns the jobs' ids. Called before the delete, while the versions and uploads that
+ * cascade with the forms can still be listed.
+ */
+export async function queueFormCleanup(
   workspaceId: WorkspaceId,
   tx: Tx,
   key: CryptoKey,
-  versionIds: string[],
-): Promise<string | null> {
-  if (versionIds.length === 0) return null;
-  const { id } = await insertOutbox(workspaceId, tx, key, "snapshot.delete", { versionIds });
-  return id;
+  formIds: string[],
+): Promise<string[]> {
+  const ids: string[] = [];
+  const versionIds = await versionIdsOf(workspaceId, tx, formIds);
+  if (versionIds.length > 0) {
+    const { id } = await insertOutbox(workspaceId, tx, key, "snapshot.delete", { versionIds });
+    ids.push(id);
+  }
+  const files = await queueFilesDelete(workspaceId, tx, key, formIds);
+  if (files) ids.push(files);
+  return ids;
 }
 
 // drizzle wraps the pg error; look through `cause` for Postgres's code and constraint.

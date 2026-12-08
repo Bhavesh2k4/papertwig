@@ -1,4 +1,9 @@
-import { hyperdriveId, LOCAL_DATABASE_URL, outboxQueue } from "@papertwig/platform/resources";
+import {
+  hyperdriveId,
+  LOCAL_DATABASE_URL,
+  outboxQueue,
+  uploadsBucket,
+} from "@papertwig/platform/resources";
 import { workerName } from "@papertwig/platform/worker-name";
 import { bindings, defineConfig, defineWorker } from "cf/config";
 
@@ -41,6 +46,12 @@ export default defineConfig({
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       OUTBOX_KEY: bindings.secret(),
+      // Picture-choice images the owner uploads go here (Phase 3 slice 6); visitors' files
+      // are written by the pages Worker. The app never serves files itself.
+      UPLOADS: bindings.r2({ name: uploadsBucket(mode) }),
+      // Signs short-lived links to visitors' files, checked by the pages Worker (core
+      // file-link.ts). Same value as the pages Worker's.
+      FILE_LINK_KEY: bindings.secret(),
       // vinext prints every request error's message and stack unless this is set. Built
       // Workers keep it on so only logRequestError's redacted line reaches Workers Logs;
       // `vite dev` leaves it off to keep full stack traces locally.

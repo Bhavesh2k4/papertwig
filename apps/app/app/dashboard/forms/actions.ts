@@ -60,7 +60,7 @@ export async function deleteFormAction(_prev: FormState, formData: FormData): Pr
     if (!parsed.success) return { status: "error", message: FORM_ERRORS.notFound };
     const result = await deleteForm(workspace.id, db, await outboxKey(), parsed.data.id);
     if (!result.ok) return { status: "error", message: FORM_ERRORS.notFound };
-    await enqueue(result.jobId); // removes its published versions' KV copies
+    for (const id of result.jobIds) await enqueue(id); // KV copies and files
     revalidatePath(LIST);
     return { status: "done" };
   });

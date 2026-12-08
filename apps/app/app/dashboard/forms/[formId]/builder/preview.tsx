@@ -5,9 +5,11 @@ import { Button } from "@papertwig/ui/components/button";
 import { FormRenderer, type Submit, type Upload } from "@papertwig/ui/form";
 import { RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
+import { pictureUrl, useBuilderFiles } from "./files";
 
 // The same renderer as the live page (slice 4 acceptance), with nothing sent anywhere:
-// submit and uploads are stand-ins until slices 6 and 7.
+// submit is a stand-in until slice 7, and visitors' uploads work only on the live page.
+// Pictures come from the form's pages host, as on the live page.
 const submit: Submit = async () => ({ ok: true });
 const upload: Upload = async () => ({
   ok: false,
@@ -16,6 +18,7 @@ const upload: Upload = async () => ({
 
 export function Preview({ draft }: { draft: FormDefinition }) {
   const [run, setRun] = useState(0);
+  const files = useBuilderFiles();
   return (
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
@@ -29,7 +32,13 @@ export function Preview({ draft }: { draft: FormDefinition }) {
         {draft.questions.length === 0 ? (
           <p className="text-sm text-muted-foreground">Add a question to see it here.</p>
         ) : (
-          <FormRenderer key={run} definition={draft} onSubmit={submit} upload={upload} />
+          <FormRenderer
+            key={run}
+            definition={draft}
+            onSubmit={submit}
+            upload={upload}
+            imageUrl={(imageId) => pictureUrl(files, imageId)}
+          />
         )}
       </div>
     </div>

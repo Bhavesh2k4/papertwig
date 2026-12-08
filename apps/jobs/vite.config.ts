@@ -7,5 +7,11 @@ export default defineConfig({
   // only the secrets its cloudflare.config.ts declares.
   envDir: "../../secrets",
   server: { port: 5175, strictPort: true },
-  plugins: [cloudflare({ inspectorPort: 9243 })],
+  plugins: [
+    cloudflare({
+      // Shared with app and pages (their vite.config.ts): local R2 and KV in one place.
+      persistState: { path: "../../.cloudflare/state" },
+      inspectorPort: 9243,
+    }),
+  ],
 });

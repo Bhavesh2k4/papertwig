@@ -1,9 +1,16 @@
 import { env, waitUntil } from "cloudflare:workers";
-import { importSealKey, type OutboxMessage, type PagesSite, parsePagesUrl } from "@papertwig/core";
+import {
+  importFileLinkKey,
+  importSealKey,
+  type OutboxMessage,
+  type PagesSite,
+  parsePagesUrl,
+} from "@papertwig/core";
 import { type Db, insertOutbox } from "@papertwig/db/outbox";
 import { ensureWorkspace, type Workspace } from "@papertwig/db/workspace";
 import { parseEnv } from "@papertwig/platform";
 import { withDb } from "@papertwig/platform/db";
+import type { FileStore } from "@papertwig/platform/files";
 import { log } from "@papertwig/platform/log";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -19,6 +26,7 @@ const Secrets = z.object({
   GOOGLE_CLIENT_SECRET: z.string(),
   OUTBOX_KEY: z.string(),
   PAGES_URL: z.string().refine((v) => parsePagesUrl(v) !== null),
+  FILE_LINK_KEY: z.string(),
 });
 type Secrets = z.infer<typeof Secrets>;
 
@@ -30,6 +38,7 @@ export function secrets(): Secrets {
     GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET,
     OUTBOX_KEY: env.OUTBOX_KEY,
     PAGES_URL: env.PAGES_URL,
+    FILE_LINK_KEY: env.FILE_LINK_KEY,
   });
   if (!result.ok) {
     log.error("app.env", { error: result.error });
@@ -47,6 +56,21 @@ export function pagesSite(): PagesSite {
 
 export function outboxKey(): Promise<CryptoKey> {
   return importSealKey(secrets().OUTBOX_KEY);
+}
+
+/** Signs short-lived links to visitors' files (core file-link.ts). */
+export function fileLinkKey(): Promise<CryptoKey> {
+  return importFileLinkKey(secrets().FILE_LINK_KEY);
+}
+
+/** Where the owner's picture-choice images are stored (R2, through the binding). */
+export function uploads(): FileStore {
+  return env.UPLOADS;
+}
+
+/** The app's own origin, for checking that a request came from its pages. */
+export function appOrigin(): string {
+  return new URL(secrets().BETTER_AUTH_URL).origin;
 }
 
 /**

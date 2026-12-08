@@ -91,7 +91,7 @@ describe("project repository", () => {
 
   it("deletes, then the id is not found", async () => {
     const p = await make(wsA);
-    expect(await deleteProject(wsA, db, key, p.id)).toEqual({ ok: true, jobId: null });
+    expect(await deleteProject(wsA, db, key, p.id)).toEqual({ ok: true, jobIds: [] });
     expect(await getProject(wsA, db, p.id)).toBeNull();
     expect(await deleteProject(wsA, db, key, p.id)).toEqual({ ok: false, error: "not_found" });
     expect(await renameProject(wsA, db, p.id, "x")).toEqual({ ok: false, error: "not_found" });
