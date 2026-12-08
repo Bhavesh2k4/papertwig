@@ -2,10 +2,27 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 02-accounts
-**Current slice:** Phase 2 exit gate passed (security review, no high findings, all
-findings fixed); merged as PR #12 and deployed to preview. Production waits for the domain
-step under Open.
+**Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
+for the domain step under Open)
+**Current slice:** 1 (schema) done locally, not committed; owner to review. Next: slice 2
+(logic).
+
+## Done (Phase 3)
+
+- Slice 1, schema, 2026-12-08. In `packages/core/src`: `form-rules.ts` (types, layouts,
+  caps, id rule; imports only `plans.ts`, no Zod, for client code), `form-questions.ts`
+  (one schema per type, 20 types), `form.ts` (`FormDefinition`: layout and questions,
+  unique ids, 256 KB cap), `form-answers.ts` (`buildAnswerValidator(def, shown)`; slice 2
+  passes `shown`). `plans.ts` gains `storageBytes`, `fileBytes`, `submissionFileBytes`.
+  Dev dependency `fast-check` 4.11.0 in core (owner approved).
+  Evidence: `pnpm check && pnpm typecheck && pnpm test && pnpm build` exit 0; 355 tests
+  pass (37 new form tests, 10 of them property tests); five more runs with fresh seeds
+  pass. Mutation check: removing the required check, letting a ranking skip options or
+  allowing duplicate option ids each fails the tests. Build warnings are only the known
+  vinext SOURCEMAP_BROKEN lines. vinext advisories checked: two known, both fixed in our
+  versions (vinext 1.4.7, `@vinext/cloudflare` 1.5.0, `plugin-rsc` 0.5.41); none new.
+  Not done here (later slices): publish-time checks (at least one question, file size
+  within the workspace's plan), upload ids belonging to the form, logic.
 
 ## Done (Phase 2)
 
@@ -569,12 +586,15 @@ step under Open.
 
 ## Next
 
+Phase 3 scope widened by the owner on 2026-12-08 (DECISIONS, "Magpie Forms V1 scope").
+Slice 1 waits for owner review, then slice 2 (logic) plan.
+
 Owner: on preview, sign in and check the session cookie flags, the per-address limit,
 and rename, export and delete. Still to place in Phase 2: a database readiness check next to `/api/health`. Before Phase 3 serves
 customer content on preview: give preview pages their own registrable domain (DECISIONS,
 security review).
 Open with the owner: the logo (twig mark is a placeholder),
-"Start free" routing (DECISIONS, design direction), form branching (later). Phase 7 builds
+"Start free" routing (DECISIONS, design direction). Phase 7 builds
 the landing page from the reference, with the flock selector above its panel.
 
 Spike resources deleted 2026-12-03 (owner ran the commands): Workers `papertwig-spike-01`

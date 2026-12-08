@@ -1,6 +1,7 @@
 # Reuse, don't rebuild
 
-Licences were checked on npm or the project's licence file on 2 December 2026.
+Licences were checked on npm or the project's licence file on 2 December 2026 (rows
+added for the forms scope on 8 December 2026). Listed is not installed: ask first.
 Check again when you install.
 
 ## Starting points
@@ -25,7 +26,12 @@ Run each command from the app that needs it and follow its current docs.
 | Data tables | `@tanstack/react-table` with shadcn table (match the major version the examples use) | MIT |
 | Charts | shadcn chart (`recharts`) | MIT |
 | Forms and validation | `react-hook-form`, `zod`, `@hookform/resolvers` | MIT |
-| Drag to reorder questions | `@dnd-kit/core`, `@dnd-kit/sortable` | MIT |
+| Drag to reorder questions, ranking question | `@dnd-kit/core`, `@dnd-kit/sortable` | MIT |
+| Phone numbers (format and check) | `libphonenumber-js` (min metadata) | MIT |
+| Date question | shadcn calendar (`react-day-picker`) | MIT |
+| Signature pad | `signature_pad` | MIT |
+| Logic flowchart (builder only) | `@xyflow/react` | MIT |
+| Form fonts, self-hosted | `@fontsource-variable/*` (fonts under OFL) | OFL-1.1 |
 | URL state | `nuqs` | MIT |
 | Markdown editor | `@mdxeditor/editor` | MIT |
 | Markdown display | `react-markdown`, `remark-gfm`, `rehype-sanitize` | MIT |
@@ -35,7 +41,7 @@ Run each command from the app that needs it and follow its current docs.
 | Email | `resend`, `react-email` | MIT |
 | Webhook signing and checking | `standardwebhooks` | MIT |
 | CSV | `papaparse` plus our formula escaping | MIT |
-| QR codes (later) | `qrcode` | MIT |
+| QR codes | `qrcode` | MIT |
 | RSS | `feed` | MIT |
 | IDs | `uuidv7`, `nanoid` | Apache-2.0, MIT |
 | Default avatars | `@dicebear/core` (lite) and `@dicebear/styles` (Thumbs), drawn on the server | MIT, artwork CC0-1.0 |
@@ -49,7 +55,8 @@ bill workspaces rather than users and want to be able to change processor.
 
 ## We do write ourselves
 
-Form schema and show/hide rules, public form renderer (from shadcn parts),
+Form schema, logic (rules, jumps, calculations, scoring, endings) and its expression
+evaluator, public form renderer (from shadcn parts), upload checks,
 waitlist ranking, plan entitlements, tenant repositories, the embed loader.
 These are the product.
 

@@ -1,25 +1,43 @@
 # Phase 3: forms
 
-**Goal:** build, publish, answer and read a form.
+**Goal:** build, publish, answer and read a form, with every V1 question type and logic
+(scope set by the owner on 2026-12-08, `PRODUCT.md`).
 
 ## Slices
 
-1. **Schema.** Zod definition of a form in `core`; validator generated from it.
+1. **Schema.** Zod definition of a form in `core`, covering every V1 question type;
+   answer validator generated from it.
    - [ ] Property-style tests: invalid schemas and answers are rejected.
-2. **Renderer.** Single-page and step layouts in `ui`, keyboard friendly.
-3. **Builder.** Three panes, add, edit, reorder, delete, autosave draft.
+2. **Logic.** Show/hide rules with several conditions, forward jumps, hidden fields,
+   answer recall, variables and calculations, quiz scoring and endings, in `core`. One
+   path walker used by the renderer and the server; our own expression evaluator (no
+   `eval`).
+   - [ ] Backward jumps and references to later questions are refused. Hidden or skipped
+         questions are never required. The server's path matches the client's.
+3. **Renderer.** Single-page and step layouts in `ui`, keyboard friendly. Heavy question
+   types (date, phone, signature, file upload) load only on forms that use them.
+4. **Builder.** Three panes, add, edit, reorder, delete, autosave draft, logic editor and
+   a read-only flowchart of the logic.
    - [ ] Reorder works by keyboard. Preview uses the same renderer as the live page.
-4. **Publish.** Immutable versions, KV snapshot, hosted page on `*.papertwig.link`.
+5. **Publish.** Immutable versions, KV snapshot, hosted page on `*.papertwig.link`.
    - [ ] Editing after publish does not alter old responses.
-5. **Submit.** The flow in `ARCHITECTURE.md`, with Turnstile, honeypot, rate limit.
+6. **Uploads.** File upload, signature and picture-choice images in R2 through the
+   binding: size and type limits checked on the file's bytes, storage counted per plan.
+   - [ ] SVG, HTML and type-mismatched files are refused. Files are served only from the
+         pages domain; the dashboard opens them by short-lived links. Unattached uploads
+         are cleaned up.
+7. **Submit.** The flow in `ARCHITECTURE.md`, with Turnstile, honeypot, rate limit.
    - [ ] Double submit stores one response. Over-cap responses are kept and hidden.
-6. **Inbox.** Table, detail, search, spam, delete.
-7. **Email alert** on new response, grouped when many arrive together.
+8. **Inbox.** Table, detail, search, spam, delete.
+9. **Email alert** on new response, grouped when many arrive together.
    - [ ] A mail failure retries and never loses the response.
 
 ## Exit gate
 
 - [ ] End-to-end test: sign up, create, publish, submit on a phone viewport, read.
+- [ ] End-to-end test: a branching form with a file upload takes the right path and the
+      owner can open the file.
 - [ ] Public page budgets met or the miss is recorded and accepted.
 
-**Not now:** embeds, webhooks, themes beyond logo and one colour.
+**Not now:** embeds, QR codes, themes and fonts, form analytics, more templates
+(Phase 5); payments, video and audio, sentiment analysis (later, `PRODUCT.md`).

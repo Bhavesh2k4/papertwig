@@ -2,6 +2,70 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-08: Phase 3 slice 1 (form schema)
+
+- `fast-check` 4.11.0 as a dev dependency of core, for property tests (owner). MIT, one
+  dependency, nothing ships. Change if: it slows the test run noticeably.
+- Input caps (owner): 100 questions; 50 options, 250 for dropdowns, 15 for ranking;
+  matrix 20 rows by 7 columns; label 300, help 1,000, option 200, short answer 500, long
+  answer 10,000, address or contact part 200; 5 files per question; definition 256 KB
+  and answers 64 KB as JSON; slider at most 1,000 steps. Plan upload sizes use MB =
+  2^20 bytes.
+- Ids of questions, options, rows and columns: 1-32 of `a-z 0-9 _ -`, starting with a
+  letter or digit, and never a name `Object.prototype` has (`constructor`). Why: they
+  become answer keys; this rules out prototype tricks.
+- Answers: strings are trimmed; blank text, null, empty lists and all-blank objects
+  count as no answer. Answers to questions not shown are dropped, not refused (the
+  client may hold an old value); an answer to a question the form lacks is refused.
+  Text may not contain U+0000 (Postgres jsonb cannot store it).
+- Phone answers are stored in E.164 (`+` and 7-15 digits) after removing spaces, dots,
+  dashes and brackets. No per-country check yet (`libphonenumber-js` can come with the
+  renderer). Email uses Zod's `z.email()`, which refuses rare RFC forms on purpose.
+- Address and contact: each shown part is optional or required; required parts apply
+  once any part is filled, and the question's own `required` decides whether it may be
+  left blank. A required matrix needs every row; an optional one takes any rows.
+  Ranking places every option (owner).
+- Picture-choice images, file and signature answers are upload ids (UUIDs); the schema
+  checks only their shape. Slice 6 checks they exist, Submit that they belong to the form.
+- A draft may have no questions; publish (slice 5) refuses an empty form and checks file
+  sizes against the workspace's plan. The schema allows files up to the largest plan's
+  `fileBytes`.
+
+## 2026-12-08: Magpie Forms V1 scope (owner)
+
+- V1 forms grow to every question type in `PRODUCT.md` (phone, number, date, address,
+  contact, picture choice, opinion scale, NPS, slider, ranking, matrix, file upload,
+  signature), full logic (multi-condition show/hide, forward jumps, hidden fields,
+  answer recall, variables, calculations, quiz scoring, endings, flowchart view), form
+  analytics (starts, completions, drop-off), themes and fonts, more templates and QR
+  codes. Replaces "one show/hide rule per question" (2026-12-03). Why: the owner wants a
+  Typeform-class product at launch; a feasibility check rated these easy or medium on
+  our stack. Cost: Phases 3 and 5 grow, so launch moves later.
+- Later, decided after launch: payments inside forms, video and audio questions,
+  sentiment and topic analysis, native integrations. Why: payments may need a processor
+  that pays out to customers (unconfirmed); video costs money per minute and invites
+  abuse; AI adds cost, a subprocessor and sends answers to a model provider.
+- Show/hide moves from Phase 5 into Phase 3 (logic slice). Why: `ARCHITECTURE.md`'s submit
+  flow already applied it in Phase 3, and published versions cannot change shape later.
+- Logic only moves forward: jumps and references point to later questions. Why: every
+  path ends, which keeps the server walk simple and bounded. Change if: owners need
+  loops.
+- Uploads go to Cloudflare R2 through the Worker binding, not AWS S3 (owner). Why: no
+  egress fees, no access keys, same account; R2 speaks the S3 API, so moving to S3 later
+  changes only the platform wrapper. Change if: files need to be larger than a Worker
+  request allows, then direct uploads by signed link (adds R2 access keys).
+- Signature is a drawn image, not a legally binding e-signature. Why: that needs consent
+  wording, an audit trail and legal review.
+- Upload limits per plan (owner): storage 1 / 10 / 100 GB, largest file 10 / 25 / 25 MB,
+  files per submission 25 / 100 / 100 MB (Free / Starter / Pro), all in `plans.ts`. Why:
+  10 MB fits phone photos and documents; the per-submission cap stops several file
+  questions piling up; storage stops slow filling. R2 at about $0.015 per GB-month
+  (unverified) makes a full Pro workspace about $1.50 a month.
+- Input caps that are the same on every plan (questions per form, options, text lengths,
+  matrix size, definition and answer totals) live as named constants in
+  `packages/core/src/form-rules.ts`, not `plans.ts`. Why: they guard input, they are not
+  what a plan sells. AGENTS.md's "plan limits come from plans.ts" still holds.
+
 ## 2026-12-07: Phase 2 security review (exit gate)
 
 Review found no high findings; the owner approved fixing all of them.

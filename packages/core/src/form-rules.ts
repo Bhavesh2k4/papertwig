@@ -1,0 +1,86 @@
+// Form rules with no Zod import, so client components (renderer, builder) can use them
+// without shipping Zod to the browser (ARCHITECTURE.md, performance budgets).
+// form-questions.ts and form.ts build the schemas. Caps here are the same on every plan
+// and guard input; limits that differ by plan live in plans.ts (DECISIONS, 2026-12-08).
+
+import { PLANS } from "./plans.ts";
+
+export const QUESTION_TYPES = [
+  "short_text",
+  "long_text",
+  "email",
+  "phone",
+  "number",
+  "date",
+  "address",
+  "contact",
+  "single_choice",
+  "multiple_choice",
+  "dropdown",
+  "picture_choice",
+  "rating",
+  "opinion_scale",
+  "nps",
+  "slider",
+  "ranking",
+  "matrix",
+  "file_upload",
+  "signature",
+] as const;
+export type QuestionType = (typeof QUESTION_TYPES)[number];
+
+export const LAYOUTS = ["single", "steps"] as const;
+export type Layout = (typeof LAYOUTS)[number];
+
+export const ADDRESS_PARTS = ["line1", "line2", "city", "region", "postcode", "country"] as const;
+export type AddressPart = (typeof ADDRESS_PARTS)[number];
+export const CONTACT_PARTS = ["name", "email", "phone"] as const;
+export type ContactPart = (typeof CONTACT_PARTS)[number];
+
+/** Kinds of file an owner can allow. Slice 6 maps each to the file signatures it accepts. */
+export const FILE_KINDS = ["image", "pdf", "document"] as const;
+export type FileKind = (typeof FILE_KINDS)[number];
+
+export const FORM_LIMITS = {
+  questions: 100,
+  options: 50,
+  dropdownOptions: 250,
+  rankingOptions: 15,
+  matrixRows: 20,
+  matrixColumns: 7,
+  labelChars: 300,
+  helpChars: 1_000,
+  optionChars: 200,
+  shortAnswerChars: 500,
+  longAnswerChars: 10_000,
+  /** Each part of an address or contact answer. */
+  partChars: 200,
+  emailChars: 254,
+  filesPerQuestion: 5,
+  /** Whole definition as JSON, UTF-8. */
+  definitionBytes: 256 * 1024,
+  /** All answers of one submission as JSON, UTF-8. Files are counted separately. */
+  answerBytes: 64 * 1024,
+  /** Slider positions; keeps step arithmetic exact enough. */
+  sliderSteps: 1_000,
+} as const;
+
+/** The largest file any plan allows; the workspace's own plan is checked at publish. */
+export const MAX_FILE_BYTES = Math.max(...Object.values(PLANS).map((p) => p.limits.fileBytes));
+
+// Ids of questions, options, rows and columns. They become object keys in answers, so
+// they start with a letter or digit (no `__proto__`) and may not be a name Object
+// already has (`constructor`, `toString`): see isSafeId.
+export const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+
+export function isSafeId(id: string): boolean {
+  return ID_PATTERN.test(id) && !(id in Object.prototype);
+}
+
+/** E.164: plus, country code, at most 15 digits. */
+export const PHONE_PATTERN = /^\+[1-9]\d{6,14}$/;
+
+/** Drop the spaces, dots, dashes and brackets people type in phone numbers. */
+export function compactPhone(value: string): string {
+  return value.replace(/[\s.()-]/g, "");
+}

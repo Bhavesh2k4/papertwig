@@ -1,4 +1,4 @@
-# Phase 5: embed, badge, export and webhook
+# Phase 5: embed, badge, export, webhook, look and analytics
 
 **Goal:** customers use it on their own sites.
 
@@ -12,7 +12,14 @@
 3. **CSV export** for large forms, streamed, formula-safe.
 4. **Webhooks.** Endpoint settings, signing, retries, delivery log, replay.
    - [ ] Private and local addresses are blocked, including via redirects.
-5. **Show/hide rule.** One per question, enforced on client and server.
+5. **QR code** for each published form's hosted link.
+6. **Themes and fonts.** A few themes, colours and a short list of self-hosted OFL
+   fonts; only the chosen font loads.
+   - [ ] Text contrast stays at least 4.5:1 for every theme and colour choice.
+7. **Form analytics.** Views, starts, completions, completion rate and drop-off per
+   question: Analytics Engine events and daily rollups into `stats_daily`.
+   - [ ] No raw events in Postgres. Previews and the owner's own visits are not counted.
+8. **Templates.** A small gallery of ready-made forms next to the waitlist template.
 
 ## Exit gate
 

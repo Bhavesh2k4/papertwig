@@ -55,7 +55,7 @@ Phase 0 proves it with our real needs. To keep an exit:
                                    PostgreSQL
                      outbox -> Queue -> apps/jobs (Worker: queue + cron)
                                          email, webhooks, KV snapshots, rollups
-   KV: published snapshots   R2: avatars   Analytics Engine: views
+   KV: published snapshots   R2: uploads, avatars   Analytics Engine: views, form funnel
 ```
 
 `apps/widget` is a tiny vanilla TypeScript loader. It injects iframes that point
@@ -95,6 +95,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `form` | workspace_id, project_id, kind (form, waitlist), slug, status, draft_schema, published_version_id |
 | `form_version` | workspace_id, form_id, number, schema; immutable |
 | `submission` | primary key (workspace_id, created_at, id); form_id, version_id, answers (jsonb), email, status (accepted, over_quota, spam) |
+| `upload` | workspace_id, form_id, submission_id (null until submitted), object key, size, content type; storage used is the sum of `size` |
 | `submission_key` | workspace_id; unique (form_id, idempotency_key); stops duplicates, survives later partitioning |
 | `waitlist_entry` | workspace_id; unique (form_id, email_normalised); ref_code (unique), referred_by, join_seq, verified_at, referral_count, position |
 | `changelog_post` | workspace_id, project_id, slug, title, body_md, status, published_at |
@@ -139,17 +140,37 @@ to update elsewhere, so previews read Postgres. Pages fall back to Postgres on a
 KV miss.
 
 **Submit.** Rate limit, Turnstile, load published schema, build the Zod validator
-from it, apply show/hide rules on the server, then in one transaction insert the
-idempotency key, submission, usage counter and outbox row. Respond, then enqueue.
-A cron job re-enqueues unprocessed outbox rows.
+from it, walk the logic path on the server (the same `core` walker the renderer uses;
+never trust which questions the client says it showed), then in one transaction insert
+the idempotency key, submission, usage counter and outbox row, and attach the
+submission's uploads. Respond, then enqueue. A cron job re-enqueues unprocessed outbox
+rows.
+
+**Logic.** A form's logic is part of its versioned schema: rules with conditions,
+forward jumps, variables and calculations, scores and endings. Jumps and references
+only point forward, so every path ends. Expressions use our own small evaluator over a
+fixed set of operators, never `eval` or `Function`.
+
+**Upload.** The visitor's browser sends a file to a pages route. The Worker checks the
+form allows it, the size, the type from the file's first bytes (no SVG or HTML) and the
+workspace's storage limit, then streams it into R2 through the binding (wrapper in
+`packages/platform`) and records an `upload` row with no submission. Submit attaches it.
+A cron job deletes uploads never attached after a day. Files are private: the app
+Worker, after checking the signed-in owner, signs a short-lived link (HMAC with
+`FILE_LINK_KEY`); the pages Worker checks it and serves the file with
+`Content-Disposition: attachment` and `nosniff`. The app's session never reaches the
+pages domain. Picture-choice images are uploaded by
+the owner in the dashboard and served publicly from the pages domain. Through the
+binding no R2 access keys are needed; direct browser-to-R2 uploads would add them.
 
 **Waitlist position.** `join_seq` comes from a per-form counter. Rank by
 `join_seq - boost * verified_referrals`, then `join_seq`. A debounced job (at most
 once a minute per waitlist) recalculates and writes only changed positions. Never
 count rows on each page view.
 
-**Views.** Write one Analytics Engine data point per view. A cron job rolls it
-into `stats_daily` and usage counters. Counts are approximate soft limits.
+**Views and form funnel.** Write one Analytics Engine data point per view, form
+start, step reached and completion. A cron job rolls them into `stats_daily` and usage
+counters. Counts are approximate; view caps are soft limits.
 
 **Outgoing webhooks.** Sign with the Standard Webhooks scheme. HTTPS only, no
 redirects, reject private, loopback and link-local targets, 10-second timeout,
@@ -207,6 +228,8 @@ pages. Rules and reasons: `DECISIONS.md` (slice 6).
 - Host-only, `HttpOnly`, `Secure` session cookies on the app domain.
 - App pages forbid framing. Only embed routes allow it, with a strict CSP.
 - Sanitise rendered markdown; no raw HTML. No SVG uploads.
+- Uploads: type checked on the bytes, size and storage limits, served only from the
+  pages domain as attachments, never from the app domain.
 - `postMessage` checks origin and message shape on both sides.
 - Escape CSV cells starting with `= + - @`, tab or carriage return.
 - Hash IP identifiers with a rotating secret; do not store raw IPs. Voter
@@ -239,7 +262,8 @@ bursts; archive old rows to R2. These are estimates: load test first.
 `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `TURNSTILE_SITE_KEY`,
 `TURNSTILE_SECRET_KEY`, `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`,
-`IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY`, `OUTBOX_KEY`, `CLOUDFLARE_ACCOUNT_ID`,
+`IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY`, `OUTBOX_KEY`, `FILE_LINK_KEY` (app and
+pages, Phase 3 uploads slice), `CLOUDFLARE_ACCOUNT_ID`,
 `CLOUDFLARE_API_TOKEN`. Local values live in one git-ignored file, `secrets/.env`,
 read by every app's Vite `envDir` and the database scripts; `secrets/.env.example` is
 committed with names only. Each Worker gets only the secrets its config declares.
