@@ -1,0 +1,57 @@
+// Inputs of the dashboard's form actions (Phase 3 slice 4): create, save draft, delete.
+// Server side; the builder's client code uses form-edit.ts and form-rules.ts.
+
+import { z } from "zod";
+import { FormDraft } from "./form.ts";
+import { NAME_MAX, SLUG_PATTERN } from "./project-rules.ts";
+
+export const FORM_ERRORS = {
+  notFound: "That form no longer exists.",
+  projectNotFound: "That project no longer exists.",
+  conflict: "This form was changed in another tab or by someone else. Reload to see it.",
+  invalid: "This draft could not be saved. Undo your last change and try again.",
+} as const;
+
+/** A form's slug: its path on the project's address, unique within the project. */
+export const FORM_SLUG_MAX = 60;
+
+export const FormName = z
+  .string()
+  .trim()
+  .min(1, "Enter a name.")
+  .max(NAME_MAX, `Use ${NAME_MAX} characters or fewer.`);
+
+export const FormId = z.uuid(FORM_ERRORS.notFound);
+
+export const CreateFormInput = z.object({
+  projectId: z.uuid(FORM_ERRORS.projectNotFound),
+  name: FormName,
+});
+
+export const SaveDraftInput = z.object({
+  id: FormId,
+  /** The revision the builder last loaded or saved; a different one is a conflict. */
+  revision: z.int().min(0),
+  name: FormName,
+  draft: FormDraft,
+});
+export type SaveDraftInput = z.infer<typeof SaveDraftInput>;
+
+export const DeleteFormInput = z.object({ id: FormId });
+
+/**
+ * A slug from a form's name: lower-case ASCII letters and digits joined by single hyphens,
+ * accents dropped. "form" when nothing is left (a name in another script). The database
+ * adds -2, -3 when the slug is taken in the project.
+ */
+export function formSlug(name: string): string {
+  const slug = name
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, FORM_SLUG_MAX - 4)
+    .replace(/-+$/, "");
+  return slug && SLUG_PATTERN.test(slug) ? slug : "form";
+}

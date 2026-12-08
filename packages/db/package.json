@@ -5,11 +5,12 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./form": "./src/form.ts",
     "./outbox": "./src/outbox.ts",
     "./project": "./src/project.ts",
+    "./test-database": "./src/test-database.ts",
     "./workspace": "./src/workspace.ts",
-    "./workspace-data": "./src/workspace-data.ts",
-    "./test-database": "./src/test-database.ts"
+    "./workspace-data": "./src/workspace-data.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

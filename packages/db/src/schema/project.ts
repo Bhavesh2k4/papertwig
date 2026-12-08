@@ -23,6 +23,9 @@ export const project = pgTable(
   },
   (t) => [
     unique("project_slug_unique").on(t.slug),
+    // Target of tenant tables' composite foreign keys (form), so a row cannot point at
+    // another workspace's project.
+    unique("project_workspace_id_unique").on(t.workspaceId, t.id),
     index("project_workspace_created_idx").on(t.workspaceId, t.createdAt),
     check(
       "project_slug_format",

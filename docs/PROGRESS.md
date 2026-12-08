@@ -4,12 +4,54 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
-**Current slice:** 3 (renderer) in review on branch `phase3-slice3` (slice 2 merged,
-PR #15). Next: slice 4 (builder).
+**Current slice:** 4 (builder) in review on branch `phase3-slice4` (slice 3 merged,
+PR #16). Next: slice 5 (publish).
 
 ## Done (Phase 3)
 
-- Slice 3, renderer, 2026-12-08 (branch `phase3-slice3`). `packages/ui/src/form/`
+- Slice 4, builder, 2026-12-08 (branch `phase3-slice4`, in review). Table `form`
+  (migration `0004_form.sql`: workspace, project, kind, name, slug unique per project,
+  status `draft`, `draft_schema`, `draft_revision`; composite FK to `project(workspace_id,
+  id)`, cascade on project or workspace delete). Repository `packages/db/src/form.ts`
+  (list, get, create with a free slug, save with a revision check, delete); forms are in
+  the workspace export. Core: `form-edit.ts` (add, edit, move, duplicate, delete,
+  sections, endings, variables, hidden fields, rename; deleting removes every reference),
+  `form-refs.ts`, `form-graph.ts` (the logic as nodes and edges, same rules as `walk()`),
+  `form-meta.ts` (inputs, slug), `FormDraft` and `formProblems`. App: Magpie Forms list
+  (create, edit, delete), builder at `/dashboard/forms/[formId]` with three panes (tabs
+  on a phone): questions (drag, or keyboard with Space and arrows, announced), settings
+  (per type, show-if, rules with conditions, calculations and jumps; form settings),
+  preview (the slice 3 `FormRenderer`), autosave (800 ms, one save in flight, retries,
+  stops on a stale tab), problems list, and a read-only logic map (xyflow, lazy) with a
+  text list of every path. Drafts that break logic are saved and flagged (owner: allow
+  and flag); publish (slice 5) will refuse them. Picture choice is not in Add question
+  until uploads (slice 6). New dependencies in app (owner approved, MIT, exact pins):
+  `@dnd-kit/core` 6.3.1, `@dnd-kit/sortable` 10.0.0, `@dnd-kit/utilities` 3.2.2,
+  `@xyflow/react` 13.0.3. No new variables or secrets.
+  Evidence: `pnpm check`, `typecheck`, `test` 503/503 (+69: form-edit property tests that
+  delete leaves no reference, move keeps the questions and rename keeps the form valid;
+  every blank question passes its schema; graph examples and a property test that every
+  walk's path and ending are edges of the graph; slug), `test:db` 85/85 (+12: create, slug
+  clash and racing creates, revision conflict and concurrent saves, delete, cascades,
+  database checks, workspace A cannot list, read, save, delete or create in B's project),
+  `build` (warnings only the known vinext lines), `e2e` 75/75 from a cold dev cache (+8:
+  signed out, no project, build with keyboard reorder and reload, logic with map and a
+  flagged move, stale tab refused, other workspace sees Not found and a replayed save
+  gets `not_found`, phone panes and no sideways scroll at 390 and 1440 px, delete from the
+  list). Deliberate breaks caught: no revision check, save not scoped by workspace, delete
+  keeping jumps, graph dropping the skip edge, the definition skipping the logic check.
+  No Zod in any client chunk; xyflow only in its lazy chunk (84.5 KB gzip); builder chunk
+  with dnd-kit about 30 KB gzip. Screens checked by screenshot at 390 and 1440 px.
+  Not tested: Safari, Firefox and real phones; dragging with a pointer (e2e uses the
+  keyboard); screen readers (accessibility tree only); preview deploy. Another
+  workspace's builder URL is a soft 404 (status 200, "Page not found"), as in Next.js,
+  because the dashboard has a loading boundary.
+
+- Slice 3 on preview, 2026-12-08: PR #16 merged (`28262c8`); CI (run 48071673026) and
+  Deploy (run 48072306552) green. Checked signed out from outside on the preview app:
+  `/api/health` 200; `/dev/form` (with and without `?form=every`) and `/dev/ui` 404. The
+  renderer has no public page yet (slice 5), so nothing else to check there.
+- Slice 3, renderer, 2026-12-08 (merged, PR #16). `packages/ui/src/form/`
   (`@papertwig/ui/form`): `FormRenderer` (single, steps and sections; walks the logic with
   core's `walk()` on every change; Enter or Ctrl/Cmd+Enter in long text continues; focus
   moves to the new page's first control; progress; Back; ending with recall; submit button
@@ -637,7 +679,7 @@ PR #15). Next: slice 4 (builder).
 ## Next
 
 Phase 3 scope widened by the owner on 2026-12-08 (DECISIONS, "Magpie Forms V1 scope").
-Slice 1 waits for owner review, then slice 2 (logic) plan.
+Slice 4 waits for owner review, then slice 5 (publish) plan.
 
 Owner: on preview, sign in and check the session cookie flags, the per-address limit,
 and rename, export and delete. Still to place in Phase 2: a database readiness check next to `/api/health`. Before Phase 3 serves

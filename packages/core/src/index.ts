@@ -1,5 +1,5 @@
 export { type Action, can, type Decision } from "./entitlements.ts";
-export { FormDefinition } from "./form.ts";
+export { FormDefinition, FormDraft, type FormProblem, formProblems } from "./form.ts";
 export {
   type Answers,
   buildAnswerValidator,
@@ -21,6 +21,16 @@ export {
   type Walk,
   walk,
 } from "./form-logic.ts";
+export {
+  CreateFormInput,
+  DeleteFormInput,
+  FORM_ERRORS,
+  FORM_SLUG_MAX,
+  FormId,
+  FormName,
+  formSlug,
+  SaveDraftInput,
+} from "./form-meta.ts";
 export { Question } from "./form-questions.ts";
 export { hiddenFromLink, recall } from "./form-recall.ts";
 export {
