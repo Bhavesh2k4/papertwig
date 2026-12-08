@@ -6,7 +6,7 @@ import {
   uploadsBucket,
 } from "@papertwig/platform/resources";
 import { workerName } from "@papertwig/platform/worker-name";
-import { bindings, defineConfig, defineWorker } from "cf/config";
+import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
 
 export default defineConfig({
   worker: defineWorker(({ mode }) => ({
@@ -16,6 +16,13 @@ export default defineConfig({
     compatibilityFlags: ["nodejs_compat"],
     // Until custom domains (Phase 2 and 3), the workers.dev URL is how each environment is reached.
     workersDev: true,
+    // Preview forms live on <project>--preview.papertwig.link (DECISIONS, slice 5). The
+    // production route *.papertwig.link/* is added at launch. Only fetch routes: cf leaves
+    // a Worker's routes alone when the config lists none.
+    triggers:
+      mode === "preview"
+        ? [triggers.fetch({ pattern: "*--preview.papertwig.link/*", zone: "papertwig.link" })]
+        : [],
     observability: { enabled: true },
     // Next to the database, like app and jobs: every form view asks Postgres which version
     // is live (DECISIONS.md, 2026-12-08, slice 5).
