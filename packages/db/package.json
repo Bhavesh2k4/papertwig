@@ -9,6 +9,8 @@
     "./outbox": "./src/outbox.ts",
     "./project": "./src/project.ts",
     "./public-form": "./src/public-form.ts",
+    "./public-upload": "./src/public-upload.ts",
+    "./upload": "./src/upload.ts",
     "./test-database": "./src/test-database.ts",
     "./workspace": "./src/workspace.ts",
     "./workspace-data": "./src/workspace-data.ts"

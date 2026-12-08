@@ -15,7 +15,7 @@ type Section = NonNullable<FormDefinition["sections"]>[number];
 type Ending = NonNullable<FormDefinition["endings"]>[number];
 type Variable = NonNullable<FormDefinition["variables"]>[number];
 
-/** Types the builder offers. Picture choice waits for uploads (slice 6). */
+/** Types the builder offers: every type. */
 export const BUILDER_TYPES = [
   "short_text",
   "long_text",
@@ -28,6 +28,7 @@ export const BUILDER_TYPES = [
   "single_choice",
   "multiple_choice",
   "dropdown",
+  "picture_choice",
   "rating",
   "opinion_scale",
   "nps",
@@ -115,6 +116,9 @@ export function blankQuestion(type: BuilderType, id: string): Question {
       return { ...base, type, options: opts("Option 1", "Option 2") };
     case "ranking":
       return { ...base, type, options: opts("First", "Second", "Third") };
+    case "picture_choice":
+      // Pictures are uploaded next; until each option has one, the form cannot be published.
+      return { ...base, type, options: opts("Option 1", "Option 2"), multiple: false };
     case "rating":
       return { ...base, type, scale: 5 };
     case "opinion_scale":

@@ -1,0 +1,79 @@
+import { type PagesSite, projectFromHost } from "@papertwig/core/pages-url";
+import type { ServedFile } from "@papertwig/db/public-upload";
+
+// Serves a stored file from the pages domain (Phase 3 slice 6; ARCHITECTURE.md, Upload).
+// Its own file, with database, storage and link check passed in, so it is tested without
+// Workers.
+//
+// - A picture-choice image is public on its own project's host: forms show it to anyone.
+// - A visitor's file opens only with a short-lived link the app Worker signed after
+//   checking the owner, and is always a download.
+// Either way the file must belong to a form of the host's project, and it is sent with
+// headers that stop a browser from running it as a page: nosniff, a sandboxing CSP and the
+// type its bytes were found to be.
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export type FileDeps = {
+  site: PagesSite;
+  find: (projectSlug: string, uploadId: string) => Promise<ServedFile | null>;
+  checkLink: (
+    uploadId: string,
+    query: { expires: string | null; sig: string | null },
+  ) => Promise<boolean>;
+  get: (file: ServedFile) => Promise<{ body: ReadableStream; size: number } | null>;
+};
+
+const text = (status: number, body: string) =>
+  new Response(body, {
+    status,
+    headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+  });
+
+export async function handleFile(
+  request: Request,
+  uploadId: string,
+  deps: FileDeps,
+): Promise<Response> {
+  const host = request.headers.get("host");
+  const projectSlug = host ? projectFromHost(deps.site, host) : null;
+  if (!projectSlug || !UUID.test(uploadId)) return text(404, "File not found.");
+  const file = await deps.find(projectSlug, uploadId);
+  if (!file) return text(404, "File not found.");
+
+  const isPicture = file.purpose === "picture";
+  if (!isPicture) {
+    const url = new URL(request.url);
+    const query = { expires: url.searchParams.get("expires"), sig: url.searchParams.get("sig") };
+    if (!(await deps.checkLink(file.id, query))) {
+      return text(403, "This link has expired. Open the file again from your dashboard.");
+    }
+  }
+  const stored = await deps.get(file);
+  if (!stored) return text(404, "File not found.");
+
+  return new Response(stored.body, {
+    headers: {
+      "content-type": file.contentType,
+      "content-length": String(stored.size),
+      "content-disposition": contentDisposition(isPicture ? "inline" : "attachment", file.name),
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; frame-ancestors 'none'; sandbox",
+      "referrer-policy": "no-referrer",
+      // Pictures show in forms and in the dashboard's preview (another site); a visitor's
+      // file is only ever opened here, by the owner, and never kept in a shared cache.
+      "cross-origin-resource-policy": isPicture ? "cross-origin" : "same-origin",
+      "cache-control": isPicture ? "public, max-age=3600" : "private, no-store",
+    },
+  });
+}
+
+/** RFC 6266 with an ASCII fallback and the full name in RFC 5987 encoding. */
+export function contentDisposition(type: "inline" | "attachment", name: string): string {
+  const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+  const encoded = encodeURIComponent(name).replace(
+    /['()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `${type}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}

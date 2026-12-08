@@ -135,7 +135,7 @@ describe("deleteWorkspace", () => {
     await db.insert(outbox).values({ id: authRow, workspaceId: null, topic: "auth.magic_link" });
     expect(await counts(a.ws)).toEqual(ALL_ONE);
 
-    expect(await deleteWorkspace(a.ws, db, key)).toEqual({ ok: true, jobId: null });
+    expect(await deleteWorkspace(a.ws, db, key)).toEqual({ ok: true, jobIds: [] });
     expect(await counts(a.ws)).toEqual(ALL_ZERO);
     expect(await counts(b.ws)).toEqual(ALL_ONE);
     expect(await db.select().from(user).where(eq(user.id, a.userId))).toHaveLength(1);
@@ -151,7 +151,7 @@ describe("deleteWorkspace", () => {
 
   it("is not found the second time, and the user gets a new empty workspace", async () => {
     const a = await filled();
-    expect(await deleteWorkspace(a.ws, db, key)).toEqual({ ok: true, jobId: null });
+    expect(await deleteWorkspace(a.ws, db, key)).toEqual({ ok: true, jobIds: [] });
     expect(await deleteWorkspace(a.ws, db, key)).toEqual({ ok: false, error: "not_found" });
     const fresh = await ensureWorkspace(db, a.userId);
     expect(fresh.id).not.toBe(a.ws);

@@ -92,7 +92,7 @@ async function versions(formId: string) {
     .orderBy(formVersion.number);
 }
 
-async function job(id: string | null) {
+async function job(id: string | null | undefined) {
   if (!id) throw new Error("no job");
   const [row] = await db.select().from(outbox).where(eq(outbox.id, id));
   if (!row) throw new Error("job row missing");
@@ -299,7 +299,8 @@ describe("deleting removes the KV copies", () => {
     const ids = (await versions(f.id)).map((v) => v.id);
     const r = await deleteForm(wsA, db, key, f.id);
     if (!r.ok) throw new Error(r.error);
-    const j = await job(r.jobId);
+    expect(r.jobIds).toHaveLength(1);
+    const j = await job(r.jobIds[0]);
     expect(j.topic).toBe("snapshot.delete");
     expect(SnapshotDeletePayload.parse(j.data).versionIds.sort()).toEqual(ids.sort());
     expect(await versions(f.id)).toHaveLength(0);
@@ -310,7 +311,7 @@ describe("deleting removes the KV copies", () => {
     const r = await publish(wsA, f.id, f.revision);
     const p = await deleteProject(wsA, db, key, f.project.id);
     if (!p.ok) throw new Error(p.error);
-    expect(SnapshotDeletePayload.parse((await job(p.jobId)).data).versionIds).toEqual([
+    expect(SnapshotDeletePayload.parse((await job(p.jobIds[0])).data).versionIds).toEqual([
       r.versionId,
     ]);
 
@@ -319,7 +320,7 @@ describe("deleting removes the KV copies", () => {
     const gv = await publish(ws, g.id, g.revision);
     const w = await deleteWorkspace(ws, db, key);
     if (!w.ok) throw new Error(w.error);
-    const wj = await job(w.jobId);
+    const wj = await job(w.jobIds[0]);
     expect(wj.workspaceId).toBe(ws);
     expect(SnapshotDeletePayload.parse(wj.data).versionIds).toEqual([gv.versionId]);
     expect(await versions(g.id)).toHaveLength(0);
@@ -327,7 +328,7 @@ describe("deleting removes the KV copies", () => {
 
   it("a never-published form, project or workspace adds no job", async () => {
     const f = await saved(wsA);
-    expect(await deleteForm(wsA, db, key, f.id)).toEqual({ ok: true, jobId: null });
+    expect(await deleteForm(wsA, db, key, f.id)).toEqual({ ok: true, jobIds: [] });
   });
 });
 

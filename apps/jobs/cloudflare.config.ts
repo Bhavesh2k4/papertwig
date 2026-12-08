@@ -3,6 +3,7 @@ import {
   LOCAL_DATABASE_URL,
   outboxQueue,
   snapshotsKvId,
+  uploadsBucket,
 } from "@papertwig/platform/resources";
 import { workerName } from "@papertwig/platform/worker-name";
 import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
@@ -29,6 +30,9 @@ export default defineConfig({
         QUEUE: bindings.queue({ name: queue.name }),
         // Copies of published form versions; the pages Worker reads them.
         SNAPSHOTS: bindings.kv({ id: snapshotsKvId(mode) }),
+        // Uploaded files: the jobs Worker deletes those of deleted forms and those never
+        // attached to a response.
+        UPLOADS: bindings.r2({ name: uploadsBucket(mode) }),
         OUTBOX_KEY: bindings.secret(),
         RESEND_API_KEY: bindings.secret(),
         // Resend's shared test sender until a sending domain is verified (Phase 7).

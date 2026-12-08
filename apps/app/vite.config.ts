@@ -13,6 +13,10 @@ export default defineConfig(({ isPreview }) => ({
   plugins: [
     vinext(),
     cloudflare({
+      // One local state folder for app, pages and jobs, so they share local R2 and KV as
+      // the deployed Workers share the real ones (an image the dashboard stores is served
+      // by the pages Worker). Git-ignored.
+      persistState: { path: "../../.cloudflare/state" },
       inspectorPort: isPreview ? false : 9241,
       viteEnvironment: {
         name: "rsc",

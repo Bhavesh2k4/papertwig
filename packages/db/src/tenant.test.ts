@@ -25,6 +25,11 @@ const GLOBAL_TABLES = new Set([
   "outbox", // workspace_id is null for auth.* topics; system functions read by row id
 ]);
 
+// Non-unique indexes on tenant tables that are global lookups, not led by workspace_id.
+const GLOBAL_INDEXES = new Set([
+  "upload_unattached_idx", // the jobs Worker's daily sweep of unattached files, all workspaces
+]);
+
 // Modules in packages/db/src that are not tenant repositories.
 const GLOBAL_MODULES = new Set([
   "index.ts",
@@ -32,6 +37,7 @@ const GLOBAL_MODULES = new Set([
   "migrate.ts",
   "outbox.ts", // system functions; insertOutbox still takes WorkspaceId | null first
   "public-form.ts", // public pages and jobs: the workspace comes from the host's project
+  "public-upload.ts", // public pages and jobs: the workspace comes from the host's project
   "remote.ts",
   "seed.ts",
   "tenant.ts",
@@ -62,6 +68,7 @@ function tableProblems(table: PgTable): string[] {
   }
   for (const idx of config.indexes) {
     if (idx.config.unique) continue; // uniqueness rules and global lookups (ARCHITECTURE.md)
+    if (GLOBAL_INDEXES.has(idx.config.name ?? "")) continue;
     const first = idx.config.columns[0];
     const name = first && "name" in first ? first.name : undefined;
     if (name !== "workspace_id") {
@@ -135,6 +142,13 @@ describe("tenant tables", () => {
   it("every global table name still exists (no stale exemptions)", () => {
     const names = new Set<string>(tables.map((t) => getTableName(t)));
     expect([...GLOBAL_TABLES].filter((n) => !names.has(n))).toEqual([]);
+  });
+
+  it("every global index name still exists (no stale exemptions)", () => {
+    const names = new Set(
+      tables.flatMap((t) => getTableConfig(t).indexes.map((i) => i.config.name)),
+    );
+    expect([...GLOBAL_INDEXES].filter((n) => !names.has(n))).toEqual([]);
   });
 
   it("catches a table without workspace_id, a loose reference and a bad index", () => {

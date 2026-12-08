@@ -1,4 +1,5 @@
 import {
+  FilesDeletePayload,
   FormSnapshotPayload,
   MagicLinkPayload,
   PermanentError,
@@ -6,6 +7,7 @@ import {
 } from "@papertwig/core";
 import type { OutboxHandlers, Tx } from "@papertwig/db/outbox";
 import { magicLinkEmail, type SendResult } from "@papertwig/email";
+import { deleteFilesUnder, type FileStore, formFilesPrefix } from "@papertwig/platform/files";
 import { log } from "@papertwig/platform/log";
 import { deleteSnapshots, type SnapshotStore, writeSnapshot } from "@papertwig/platform/snapshots";
 
@@ -27,6 +29,7 @@ export function createHandlers(deps: {
   from: string;
   kv: SnapshotStore;
   readLive: ReadLive;
+  files: FileStore;
 }): OutboxHandlers {
   return {
     // Copies whatever version is live now, so a late, repeated or out-of-order job still
@@ -43,6 +46,15 @@ export function createHandlers(deps: {
       const parsed = SnapshotDeletePayload.safeParse(job.data);
       if (!parsed.success) throw new PermanentError("invalid_payload");
       await deleteSnapshots(deps.kv, parsed.data.versionIds);
+    },
+    // The forms' rows are gone; their files in R2 go by prefix, under the workspace the
+    // outbox row names (never one from the payload).
+    "files.delete": async (job) => {
+      const parsed = FilesDeletePayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      for (const formId of parsed.data.formIds) {
+        await deleteFilesUnder(deps.files, formFilesPrefix(job.workspaceId, formId));
+      }
     },
     "auth.magic_link": async (job) => {
       const parsed = MagicLinkPayload.safeParse(job.data);

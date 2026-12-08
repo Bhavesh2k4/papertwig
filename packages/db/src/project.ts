@@ -1,7 +1,7 @@
 import { can, type PlanKey } from "@papertwig/core";
 import { and, asc, count, eq, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
-import { lockForms, queueSnapshotDelete, versionIdsOf } from "./form.ts";
+import { lockForms, queueFormCleanup } from "./form.ts";
 import type { Db } from "./outbox.ts";
 import { form } from "./schema/form.ts";
 import { project } from "./schema/project.ts";
@@ -19,9 +19,9 @@ export type CreateProjectResult =
   | { ok: false; error: "slug_taken" }
   | { ok: false; error: "limit_reached"; limit: number };
 export type ChangeProjectResult = { ok: true } | { ok: false; error: "not_found" };
-/** `jobId`: the outbox row to enqueue, or null when there is nothing to clean up. */
+/** `jobIds`: outbox rows to enqueue (KV copies and stored files to remove); often none. */
 export type DeleteProjectResult =
-  | { ok: true; jobId: string | null }
+  | { ok: true; jobIds: string[] }
   | { ok: false; error: "not_found" };
 
 const columns = {
@@ -99,8 +99,8 @@ export async function renameProject(
   return rows.length > 0 ? { ok: true } : { ok: false, error: "not_found" };
 }
 
-// Deleting a project cascades to its forms and their versions. Their KV copies go by a
-// snapshot.delete job (`jobId`); the forms are locked first, as deleteForm does.
+// Deleting a project cascades to its forms, their versions and uploads. Their KV copies and
+// files go by jobs (`jobIds`); the forms are locked first, as deleteForm does.
 export async function deleteProject(
   workspaceId: WorkspaceId,
   db: Db,
@@ -109,13 +109,14 @@ export async function deleteProject(
 ): Promise<DeleteProjectResult> {
   return db.transaction(async (tx): Promise<DeleteProjectResult> => {
     const forms = await lockForms(workspaceId, tx, eq(form.projectId, id));
-    const versionIds = await versionIdsOf(workspaceId, tx, forms);
+    // A project of another workspace has no forms here, so no job is added for it.
+    const jobIds = await queueFormCleanup(workspaceId, tx, key, forms);
     const rows = await tx
       .delete(project)
       .where(and(eq(project.workspaceId, workspaceId), eq(project.id, id)))
       .returning({ id: project.id });
     if (rows.length === 0) return { ok: false, error: "not_found" };
-    return { ok: true, jobId: await queueSnapshotDelete(workspaceId, tx, key, versionIds) };
+    return { ok: true, jobIds };
   });
 }
 

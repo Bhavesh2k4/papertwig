@@ -25,9 +25,10 @@
          each response points at its version.)
 6. **Uploads.** File upload, signature and picture-choice images in R2 through the
    binding: size and type limits checked on the file's bytes, storage counted per plan.
-   - [ ] SVG, HTML and type-mismatched files are refused. Files are served only from the
+   - [x] SVG, HTML and type-mismatched files are refused. Files are served only from the
          pages domain; the dashboard opens them by short-lived links. Unattached uploads
-         are cleaned up.
+         are cleaned up. (Cleanup proven by database and unit tests; the cron has not run
+         in a deployed Worker yet.)
 7. **Submit.** The flow in `ARCHITECTURE.md`, with Turnstile, honeypot, rate limit.
    - [ ] Double submit stores one response. Over-cap responses are kept and hidden.
 8. **Inbox.** Table, detail, search, spam, delete.

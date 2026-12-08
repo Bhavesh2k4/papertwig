@@ -2,6 +2,70 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-08: Phase 3 slice 6 (uploads)
+
+- Caps (owner): a drawn signature up to 512 KB, a picture-choice image up to 2 MB (both in
+  `form-rules.ts`, the same on every plan), visitors' uploads 20 a minute per address
+  (Workers rate limiting binding in the pages config). The address is the rate limiter's
+  key at the edge only, never stored, so no `IP_HASH_SECRET` yet (owner). Change if: the
+  key must be stored or logged; then hash it.
+- `upload.submission_id` has no foreign key until Submit (slice 7) creates `submission`
+  (owner).
+- File types are decided by our own byte checks (`core/file-sniff.ts`; REUSE.md lists
+  upload checks as ours), not a library: PNG, JPEG, GIF, WebP, PDF, Word 97-2003 (any
+  Compound File), DOCX (a ZIP whose central directory has `[Content_Types].xml` and
+  `word/document.xml`), ODT (stored `mimetype` entry first), RTF, and UTF-8 text with no
+  control characters whose first visible character is not `<`. Everything else is
+  refused, so SVG, HTML and XML never get in. The served name keeps the visitor's name but
+  takes the extension of what the bytes are (`invoice.pdf.exe` that is a PNG is served as
+  `invoice.pdf.png`). Change if: owners need other formats.
+- A file is read whole into memory (at most 25 MB, under the 128 MB Worker limit), stored
+  in R2, then recorded; if the row cannot be recorded (storage full, form deleted, database
+  error) the object is deleted. Why: no row ever points at a missing object. Cost: a
+  Worker that dies between the two leaves an object with no row; not swept. The pages
+  upload route holds its database connection while the body arrives. Change if: uploads
+  must be larger (then direct uploads by signed link, DECISIONS "Uploads go to R2").
+- Storage is the sum of `size` over the workspace's rows, checked under a per-workspace
+  advisory lock (`pg_advisory_xact_lock`), so uploads arriving together cannot overshoot
+  (database test with six at once; it fails without the lock). Change if: the sum gets
+  slow; then keep a running total.
+- Visitors' files open only by a five-minute link: `/dashboard/files/<id>` checks the
+  owner's workspace and answers 303 to `<project host>/files/<id>?expires=&sig=` (HMAC-SHA256
+  over id and expiry with `FILE_LINK_KEY`). They are served as attachments with `nosniff`,
+  CSP `default-src 'none'; frame-ancestors 'none'; sandbox`, `no-referrer` and
+  `private, no-store`. The pages proxy leaves CSP and referrer policy on `/files/*` to the
+  route (it was replacing them; caught by e2e).
+- Picture-choice images are public on their own project's host (any other host 404s),
+  inline, same sandbox and `nosniff`, cached an hour. They are uploaded through the app
+  (`/api/forms/<id>/images`, a route because Server Actions are capped at 1 MB), which
+  checks the request's `Origin` and the session's workspace.
+- Picture options may be saved without a picture (a draft); `FormDefinition` lists
+  "Add a picture to option N", so the builder flags it and publish refuses it. Publish
+  also refuses a picture that is not one of the form's own uploaded pictures. Why: the
+  owner adds an option before its picture; a published form shows only its owner's
+  images. Picture choice is back in Add question.
+- Cleanup: every ten minutes the jobs cron deletes up to 200 answer files left unattached
+  for a day: rows deleted, R2 objects deleted, then commit, so a failure keeps the rows
+  for the next run and Submit cannot attach a file that is being deleted. Pictures are
+  not swept: they stay until their form is deleted, even if no option uses them any more.
+  Change if: unused pictures add up.
+- Deleting a form, project or workspace adds a `files.delete` job (forms with files only)
+  that deletes each form's R2 prefix under the job row's workspace. Delete results now
+  carry `jobIds` (KV copies and files) instead of one `jobId`.
+- The tenant guard has a named list of global indexes; `upload_unattached_idx` (the
+  cleanup sweep across workspaces) is the only one.
+- App, pages and jobs share one local state folder (`persistState`, `.cloudflare/state`
+  at the repo root), so local R2 and KV behave as one account. Why: the dashboard stores a
+  picture that the pages Worker serves.
+- R2 buckets `papertwig-uploads[-preview]` were created with cf once the owner enabled R2
+  (the first try failed with 10042, "Please enable R2 through the Cloudflare Dashboard").
+  Location hint `weur`, next to the Frankfurt Workers.
+- Picture cards take their columns from the form's width, not the viewport (CSS grid
+  auto-fill, cards 10 to 12rem; the cap is on each card because auto-fill counts columns
+  by a fixed maximum). Why: the builder's preview is a narrow column on a wide screen, so
+  viewport breakpoints gave it three 81 px cards. Container queries would also work but
+  need a container on every place the renderer is used.
+
 ## 2026-12-08: CI installs Chromium without system packages
 
 - The e2e job caches Playwright's browser per Playwright version and drops `--with-deps`.

@@ -95,7 +95,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `form` | workspace_id, project_id, kind (form, waitlist), name, slug, status (draft, published), draft_schema, draft_revision, published_version_id (one of its own versions) |
 | `form_version` | workspace_id, form_id, number (1, 2, 3 per form), schema; immutable (trigger) |
 | `submission` | primary key (workspace_id, created_at, id); form_id, version_id, answers (jsonb), email, status (accepted, over_quota, spam) |
-| `upload` | workspace_id, form_id, submission_id (null until submitted), object key, size, content type; storage used is the sum of `size` |
+| `upload` | workspace_id, form_id, purpose (answer, picture), question_id (answers only), name, size, content type (from the bytes), submission_id (null until submitted; its foreign key comes with `submission`); R2 key `w/<workspace>/f/<form>/<id>`; storage used is the sum of `size` |
 | `submission_key` | workspace_id; unique (form_id, idempotency_key); stops duplicates, survives later partitioning |
 | `waitlist_entry` | workspace_id; unique (form_id, email_normalised); ref_code (unique), referred_by, join_seq, verified_at, referral_count, position |
 | `changelog_post` | workspace_id, project_id, slug, title, body_md, status, published_at |
@@ -156,17 +156,26 @@ forward and conditions only look back, so every path ends. Expressions are JSON 
 from the builder, evaluated by our own code over a fixed set of operators, never `eval`
 or `Function`.
 
-**Upload.** The visitor's browser sends a file to a pages route. The Worker checks the
-form allows it, the size, the type from the file's first bytes (no SVG or HTML) and the
-workspace's storage limit, then streams it into R2 through the binding (wrapper in
-`packages/platform`) and records an `upload` row with no submission. Submit attaches it.
-A cron job deletes uploads never attached after a day. Files are private: the app
-Worker, after checking the signed-in owner, signs a short-lived link (HMAC with
-`FILE_LINK_KEY`); the pages Worker checks it and serves the file with
-`Content-Disposition: attachment` and `nosniff`. The app's session never reaches the
-pages domain. Picture-choice images are uploaded by
-the owner in the dashboard and served publicly from the pages domain. Through the
-binding no R2 access keys are needed; direct browser-to-R2 uploads would add them.
+**Upload.** The visitor's browser sends a file to `/uploads?form=<slug>&question=<id>` on
+the form's pages host. The pages Worker refuses requests from another origin, rate limits
+by address, checks the live form has that file or signature question, then reads the body
+up to the size the question and plan allow (25 MB at most, held in memory), decides the
+type from the file's first bytes (core `file-sniff.ts`: images, PDF, Word, OpenDocument
+text, RTF, plain text; never SVG, HTML or XML; a signature is a PNG), stores it in R2
+through the binding (wrapper in `packages/platform`) under `w/<workspace>/f/<form>/<id>`,
+and records an `upload` row with no submission, within the workspace's storage limit (a
+per-workspace advisory lock makes uploads take turns). If the row cannot be recorded, the
+file is removed. Submit attaches it. The jobs Worker deletes answer files never attached
+after a day (every ten minutes, in batches); deleting a form, project or workspace adds a
+`files.delete` job that removes its forms' prefixes. Files are private: the app Worker,
+after checking the signed-in owner, signs a five-minute link (HMAC with `FILE_LINK_KEY`)
+and redirects to the pages Worker, which checks it and serves the file with
+`Content-Disposition: attachment`, `nosniff` and a sandboxing CSP. The app's session never
+reaches the pages domain, and the app never serves files. Picture-choice images are
+uploaded by the owner through the app (`/api/forms/<id>/images`, same checks, images up to
+2 MB) and served publicly, inline, from their own project's pages host; publish refuses a
+picture that is not one of the form's own. Through the binding no R2 access keys are
+needed; direct browser-to-R2 uploads would add them.
 
 **Waitlist position.** `join_seq` comes from a per-form counter. Rank by
 `join_seq - boost * verified_referrals`, then `join_seq`. A debounced job (at most
@@ -268,7 +277,7 @@ bursts; archive old rows to R2. These are estimates: load test first.
 `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `TURNSTILE_SITE_KEY`,
 `TURNSTILE_SECRET_KEY`, `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`,
 `IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY`, `OUTBOX_KEY`, `PAGES_URL` (app and pages,
-not secret), `FILE_LINK_KEY` (app and pages, Phase 3 uploads slice), `CLOUDFLARE_ACCOUNT_ID`,
+not secret), `FILE_LINK_KEY` (app and pages, secret), `CLOUDFLARE_ACCOUNT_ID`,
 `CLOUDFLARE_API_TOKEN`. Local values live in one git-ignored file, `secrets/.env`,
 read by every app's Vite `envDir` and the database scripts; `secrets/.env.example` is
 committed with names only. Each Worker gets only the secrets its config declares.

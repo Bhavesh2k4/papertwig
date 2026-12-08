@@ -10,6 +10,8 @@ const SECURITY_HEADERS = {
   "x-content-type-options": "nosniff",
 } as const;
 
+const FILE_OWN_HEADERS = new Set(["content-security-policy", "referrer-policy"]);
+
 // Gives every request an ID (cf-ray on Cloudflare, else a UUID). It is passed on as a
 // request header, so server code and onRequestError can log it, and returned to the
 // client, so a person reporting a problem can quote it. A client's own value is replaced.
@@ -19,6 +21,10 @@ export function proxy(request: NextRequest): NextResponse {
   headers.set(REQUEST_ID_HEADER, id);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set(REQUEST_ID_HEADER, id);
-  for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
+  // Stored files set a stricter policy of their own (lib/files.ts); this one would replace it.
+  const own = request.nextUrl.pathname.startsWith("/files/") ? FILE_OWN_HEADERS : new Set();
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    if (!own.has(name)) response.headers.set(name, value);
+  }
   return response;
 }

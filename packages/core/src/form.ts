@@ -46,8 +46,28 @@ export const FormDraft = FormShape.superRefine((def, ctx) => {
 });
 
 export const FormDefinition = FormShape.superRefine((def, ctx) => {
-  if (shapeChecks(def, ctx)) checkLogic(def, ctx);
+  if (!shapeChecks(def, ctx)) return;
+  checkLogic(def, ctx);
+  pictureChecks(def, ctx);
 });
+
+export const pictureMissing = (option: number) => `Add a picture to option ${option}.`;
+
+/** Every picture-choice option has its picture before the form can be published. */
+function pictureChecks(def: z.infer<typeof FormShape>, ctx: z.RefinementCtx) {
+  def.questions.forEach((q, i) => {
+    if (q.type !== "picture_choice") return;
+    q.options.forEach((o, j) => {
+      if (!o.imageId) {
+        ctx.addIssue({
+          code: "custom",
+          message: pictureMissing(j + 1),
+          path: ["questions", i, "options", j, "imageId"],
+        });
+      }
+    });
+  });
+}
 export type FormDefinition = z.infer<typeof FormDefinition>;
 
 /** Returns false when the form is too large, so the logic is not walked. */

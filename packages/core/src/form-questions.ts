@@ -47,10 +47,13 @@ export const Help = z
   .optional();
 
 const Option = z.strictObject({ id: FormItemId, label: line(L.optionChars) });
+// A picture option's image is an upload id. A draft may have options without one yet (the
+// owner adds the option, then its picture); a FormDefinition, and so a publish, needs
+// every picture (form.ts).
 const PictureOption = z.strictObject({
   id: FormItemId,
   label: line(L.optionChars),
-  imageId: z.uuid(),
+  imageId: z.uuid().optional(),
 });
 
 /** Finite and small enough that arithmetic on it stays exact. */

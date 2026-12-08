@@ -18,6 +18,8 @@ export type LoadDeps = {
 };
 
 export type Loaded = {
+  workspaceId: string;
+  formId: string;
   name: string;
   definition: FormDefinition;
   versionId: string;
@@ -41,7 +43,14 @@ export async function loadLiveForm(
     // Every version was checked in full when it was published (core publishProblems).
     throw new Error("Published version has no definition");
   }
-  return { name: live.name, definition, versionId: live.versionId, source };
+  return {
+    workspaceId: live.workspaceId,
+    formId: live.formId,
+    name: live.name,
+    definition,
+    versionId: live.versionId,
+    source,
+  };
 }
 
 function isFormSlug(slug: string): boolean {

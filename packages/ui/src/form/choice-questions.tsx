@@ -162,8 +162,9 @@ export function PictureChoice({
   imageUrl,
 }: QuestionProps<"picture_choice">) {
   const card = cn(optionRow, "flex-col items-stretch gap-2 p-2");
-  const picture = (imageId: string) =>
-    imageUrl ? (
+  // An option still waiting for its picture (only in the builder's preview) shows a blank.
+  const picture = (imageId: string | undefined) =>
+    imageUrl && imageId ? (
       <img
         src={imageUrl(imageId)}
         alt=""
@@ -173,7 +174,11 @@ export function PictureChoice({
     ) : (
       <span className="aspect-square w-full rounded-lg bg-muted" />
     );
-  const grid = "grid grid-cols-2 gap-2 sm:grid-cols-3";
+  // Columns follow the space the form has, not the viewport: the builder's preview is a
+  // narrow column on a wide screen. Cards of 10 to 12rem (the cap is on the card: auto-fill
+  // counts columns by a fixed maximum): one in the preview, two on a phone, three on a
+  // wide page.
+  const grid = "grid grid-cols-[repeat(auto-fill,minmax(min(10rem,100%),1fr))] gap-2 *:max-w-48";
 
   if (!q.multiple) {
     return (
@@ -181,7 +186,7 @@ export function PictureChoice({
         {q.options.map((o) => (
           <Label key={o.id} className={card}>
             {picture(o.imageId)}
-            <span className="flex items-center gap-2">
+            <span className="flex min-w-0 items-center gap-2 wrap-break-word">
               <Radio
                 name={inputId}
                 value={o.id}
@@ -203,7 +208,7 @@ export function PictureChoice({
       {q.options.map((o) => (
         <Label key={o.id} className={card}>
           {picture(o.imageId)}
-          <span className="flex items-center gap-2">
+          <span className="flex min-w-0 items-center gap-2 wrap-break-word">
             <Checkbox
               checked={picked.includes(o.id)}
               onCheckedChange={(on) => onChange(toggle(picked, o.id, on))}

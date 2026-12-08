@@ -23,6 +23,14 @@ export type Workspace = { id: WorkspaceId; name: string; role: string; plan: Pla
 // workspace's subscription will be read.
 const PLAN: PlanKey = "free";
 
+/**
+ * The plan of a workspace found without a session: from a public page's host (the pages
+ * Worker's upload checks). Same answer as `findWorkspace(...).plan`.
+ */
+export function workspacePlan(_workspaceId: string): PlanKey {
+  return PLAN;
+}
+
 // The user's workspace. With one workspace per user (no invites yet) this is the one they
 // own; the oldest membership wins once there can be more.
 export async function findWorkspace(db: Db | Tx, userId: string): Promise<Workspace | null> {

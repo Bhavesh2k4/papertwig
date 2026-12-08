@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./file-link": "./src/file-link.ts",
+    "./file-sniff": "./src/file-sniff.ts",
     "./form-check": "./src/form-check.ts",
     "./form-edit": "./src/form-edit.ts",
     "./form-flow": "./src/form-flow.ts",
@@ -14,7 +16,9 @@
     "./form-refs": "./src/form-refs.ts",
     "./form-rules": "./src/form-rules.ts",
     "./pages-url": "./src/pages-url.ts",
-    "./project-rules": "./src/project-rules.ts"
+    "./plans": "./src/plans.ts",
+    "./project-rules": "./src/project-rules.ts",
+    "./upload": "./src/upload.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

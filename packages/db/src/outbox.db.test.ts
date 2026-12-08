@@ -48,6 +48,7 @@ function recording(fn?: (job: OutboxJob) => Promise<void>) {
     "auth.magic_link": record,
     "form.snapshot": record,
     "snapshot.delete": record,
+    "files.delete": record,
   };
   return { jobs, handlers };
 }
