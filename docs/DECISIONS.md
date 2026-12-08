@@ -2,6 +2,36 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-08: Phase 3 slice 3 (form renderer)
+
+- The renderer lives in `packages/ui/src/form` and imports core only through Zod-free
+  subpaths (`form-check`, `form-flow`, `form-logic`, `form-recall`, `form-rules`); type
+  imports from the root are fine. `form-imports.test.ts` follows the import graph and
+  fails if Zod is reachable. Why: ARCHITECTURE.md bans Zod in client code.
+- Browser checks are a Zod-free copy (`form-check.ts`) of `buildAnswerValidator`, with
+  Zod 4's own email, UUID and date patterns. A property test holds the two to the same
+  verdict, so they cannot drift silently. The server stays the authority. Change if: Zod
+  ships a small browser build we accept.
+- Native radio inputs instead of Base UI's RadioGroup (single choice, picture choice,
+  matrix, rating, opinion scale, NPS). A RadioGroup mounted after hydration (every step
+  after the first) gave every radio tabindex -1, so Tab skipped the question; the first
+  arrow key did nothing. Native radios get Tab, arrows and Space from the browser and work
+  before hydration. The shadcn radio-group component is not added. Checkboxes stay on
+  Base UI (not affected). Change if: a Base UI release fixes it.
+- Ranking uses up and down buttons, not drag and drop (owner, plan); moves are announced,
+  and "Keep this order" answers with the order shown.
+- Submit stays disabled until the page hydrates: before that, Enter made the browser
+  reload the page and lose the visitor's typing (seen in e2e).
+- Phone: a country picker (guessed from the browser language after hydration) plus the
+  number; libphonenumber-js turns it into E.164. Its "is this a real number" check is not
+  used, so the browser never refuses what the server accepts.
+- Date: shadcn calendar in a popover, years as a dropdown (owner chose it over the native
+  input). Signature: drawn, or a typed name drawn on the pad, so it works by keyboard;
+  saved as a PNG through the upload prop. File `accept` lists PNG, JPEG, GIF, WebP, PDF and
+  office documents as a hint only; slice 6 decides by the file's bytes.
+- Country list: libphonenumber-js's 245 codes, named with `Intl.DisplayNames` in English.
+- Matrix rows stack (one group per row) so seven columns fit a 390 px screen.
+
 ## 2026-12-08: Phase 3 slice 2 (form logic)
 
 - Calculations are a JSON expression tree the builder makes from menus, never typed

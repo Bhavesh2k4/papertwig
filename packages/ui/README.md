@@ -24,6 +24,14 @@ marks, and the bird sketches. Rules: `docs/DESIGN.md`.
   `@papertwig/ui/bird`. Sizes 64 to 256. Below 64px use a Lucide icon.
 - Every component and state: `pnpm dev`, then http://localhost:5173/dev/ui (dev only).
 
+## Public form renderer
+
+`import { FormRenderer } from "@papertwig/ui/form";` with a parsed `FormDefinition`,
+`hidden` (from core's `hiddenFromLink`), `onSubmit`, and optionally `upload` and
+`imageUrl`. It is a client component; never import `@papertwig/core`'s root or `zod` at
+runtime under `src/form` (a test checks). Samples: `pnpm dev`, then
+http://localhost:5173/dev/form (dev only).
+
 ## Add a shadcn component
 
 ```sh

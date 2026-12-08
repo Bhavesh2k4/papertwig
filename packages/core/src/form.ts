@@ -6,7 +6,7 @@
 import { z } from "zod";
 import { checkLogic } from "./form-logic-schema.ts";
 import { FormItemId, Help, line, Question } from "./form-questions.ts";
-import { FORM_LIMITS as L, LAYOUTS, type QuestionType } from "./form-rules.ts";
+import { jsonBytes, FORM_LIMITS as L, LAYOUTS, type QuestionType } from "./form-rules.ts";
 
 const Section = z.strictObject({ id: FormItemId, title: line(L.labelChars), description: Help });
 /** Filled from the form's link (?id=value) and stored with the response. */
@@ -68,16 +68,6 @@ function unique(items: { id: string; path: (string | number)[] }[], ctx: z.Refin
   for (const { id, path } of items) {
     if (seen.has(id)) ctx.addIssue({ code: "custom", message: "Ids must be unique.", path });
     seen.add(id);
-  }
-}
-
-/** Size of a value as UTF-8 JSON; Infinity if it cannot be turned into JSON. */
-export function jsonBytes(value: unknown): number {
-  try {
-    const json = JSON.stringify(value);
-    return json === undefined ? 0 : new TextEncoder().encode(json).length;
-  } catch {
-    return Number.POSITIVE_INFINITY;
   }
 }
 
