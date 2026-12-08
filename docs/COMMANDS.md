@@ -134,7 +134,9 @@ app and pages.
   queues `papertwig-outbox[-preview]` and `papertwig-outbox[-preview]-dlq`, and the KV
   namespace `papertwig-snapshots[-preview]` (its ID in `SNAPSHOTS_KV_IDS`, same file), and
   the R2 bucket `papertwig-uploads[-preview]` (bound by name; R2 must be enabled on the
-  account in the dashboard first). The upload rate limiter needs nothing created: its
+  account in the dashboard first). Routes are in each Worker's `cloudflare.config.ts`
+  (`triggers.fetch`) and applied by `cf deploy`, or alone with
+  `cf workers triggers deploy --prebuilt --mode <mode>` after `cf build`. The upload rate limiter needs nothing created: its
   namespace number is in `uploadRateLimitNamespace`, same file.
 
 ## Logs

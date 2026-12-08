@@ -778,11 +778,14 @@ Before its deploy: R2 enabled on the account, buckets created, `FILE_LINK_KEY` s
 Slice 6 waits for owner review. R2 is on and the buckets `papertwig-uploads-preview` and
 `papertwig-uploads` exist (WEUR, created 2026-12-08). `FILE_LINK_KEY` is set on
 `papertwig-app-preview` and `papertwig-pages-preview` (2026-12-08, `--type secret_text`; copy
-in `secrets/.env` as `PREVIEW_FILE_LINK_KEY`). After merge and deploy: upload a file and a
-picture on preview and open the file from the dashboard.
-Slice 5 leftovers: the route `*--preview.papertwig.link/*` on `papertwig-pages-preview`
-(dashboard), then check a published form opens there. Production `PAGES_URL`,
-`FILE_LINK_KEY` and the `*.papertwig.link/*` route wait for launch. Then slice 7 (submit)
+in `secrets/.env` as `PREVIEW_FILE_LINK_KEY`). Slice 6 deployed to preview 2026-12-08
+(`744138c`): app health 200, signed-out file link goes to sign-in, image upload without
+Origin 403. The route `*--preview.papertwig.link/*` is now in the pages config (preview
+mode) and was applied with `cf workers triggers deploy` on 2026-12-09: an unknown project
+gets the Worker's 404 with its headers, `/uploads` and `/files/<id>` answer 404. Owner, on
+preview: publish a form with a file question and a picture choice, open it on
+`<project>--preview.papertwig.link`, upload a file, open it from the dashboard. Production
+`PAGES_URL`, `FILE_LINK_KEY` and the `*.papertwig.link/*` route wait for launch. Then slice 7 (submit)
 plan.
 
 Owner: on preview, sign in and check the session cookie flags, the per-address limit,
