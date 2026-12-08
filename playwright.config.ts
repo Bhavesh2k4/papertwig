@@ -29,7 +29,9 @@ export default defineConfig({
     },
     {
       command: "pnpm --filter @papertwig/app dev",
-      url: "http://localhost:5173",
+      // Wait on a dev route, not /: the dev server compiles a route on its first request,
+      // and a cold compile inside a test's 30 s budget made the first renderer test flaky.
+      url: "http://localhost:5173/dev/form",
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,
     },

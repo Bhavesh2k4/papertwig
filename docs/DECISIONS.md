@@ -2,6 +2,36 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-08: Phase 3 slice 4 (form builder)
+
+- Allow and flag (owner): the builder saves any draft that has the right shape
+  (`FormDraft`: fields, unique ids, 256 KB), even when its logic is broken, for example
+  after a move turns a jump backwards. `formProblems` lists what is wrong, and publish
+  (slice 5) requires the full `FormDefinition`. Why: refusing a move would leave the
+  owner stuck halfway through a rearrangement. Change if: owners publish less because
+  of it.
+- Autosave uses optimistic concurrency: `draft_revision` must match, or the save is
+  refused and the tab stops with a Reload button. Nothing is merged. Why: two tabs
+  silently overwriting each other loses work without anyone noticing.
+- `form` points at `project(workspace_id, id)` with a composite foreign key (a new unique
+  key on `project`). The database then refuses a form in another workspace's project,
+  even if a repository check is missed.
+- Forms are not limited per plan (owner); question count, size and logic caps come from
+  `FORM_LIMITS`. Forms are in the workspace export.
+- Dependencies (owner approved): dnd-kit (core, sortable, utilities) for drag and keyboard
+  reorder with announcements, and `@xyflow/react` for the read-only logic map, loaded
+  only when the map opens. The map numbers jumps ("Jump 1"), and a text list next to it
+  gives every path in full, so it can be read without the drawing.
+- Picture choice is left out of Add question until uploads (slice 6). Existing picture
+  choice questions keep their pictures.
+- Deleting a question, ending, variable or hidden field removes every reference to it.
+  A rule whose conditions all go is dropped, not made unconditional.
+- Another workspace's form id shows "Page not found" with status 200 (soft 404): the
+  dashboard's loading boundary has already streamed. Same as Next.js. No data leaks
+  (e2e checks); the action returns `not_found`.
+- e2e: the dev server counts as ready only when `/dev/form` answers, so its first
+  compile is not charged to a test's 30 s.
+
 ## 2026-12-08: Phase 3 slice 3 (form renderer)
 
 - The renderer lives in `packages/ui/src/form` and imports core only through Zod-free

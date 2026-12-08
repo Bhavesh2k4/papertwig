@@ -1,0 +1,277 @@
+import { expect, type Locator, type Page, type Request, test } from "@playwright/test";
+import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
+
+// Phase 3 slice 4: the form builder. Each test signs in a new user, so it starts with an
+// empty workspace (the Free plan allows one project).
+
+const FORMS = `${app}/dashboard/forms`;
+
+async function signIn(page: Page): Promise<void> {
+  const ip = uniqueIp();
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": ip });
+  const email = uniqueEmail("e2e-builder");
+  expect((await requestLink(page.request, email, ip)).status()).toBe(303);
+  await page.goto(await magicLinkFor(email));
+  await expect(page).toHaveURL(`${app}/dashboard`);
+}
+
+async function newForm(page: Page, name = "Contact us"): Promise<string> {
+  await page.goto(`${app}/dashboard/projects`);
+  await page.getByLabel("Name", { exact: true }).fill("Site");
+  await page.getByLabel("Address").fill(`e2e-${crypto.randomUUID().slice(0, 8)}`);
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByRole("list", { name: "Projects" }).getByRole("listitem")).toHaveCount(1);
+  await page.goto(FORMS);
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByRole("button", { name: "Create form" }).click();
+  await expect(page).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  return page.url();
+}
+
+const saveState = (page: Page) => page.locator("p[role=status][data-state]");
+const saved = (page: Page) => expect(saveState(page)).toHaveAttribute("data-state", "saved");
+const order = (page: Page) => page.getByRole("list", { name: "Questions in order" });
+const labels = async (page: Page) =>
+  (await order(page).getByRole("listitem").locator("span.truncate").allTextContents()).map((s) =>
+    s.trim(),
+  );
+
+async function add(page: Page, type: string): Promise<void> {
+  await page.getByRole("button", { name: "Add question" }).click();
+  await page.getByRole("menuitem", { name: type, exact: true }).click();
+}
+
+async function setLabel(page: Page, text: string): Promise<void> {
+  const box = page.getByLabel("Question text");
+  await box.fill(text);
+  await expect(order(page)).toContainText(text);
+}
+
+/** Keyboard only: focus the handle, Space to lift, arrows to move, Space to drop. Each key
+ * waits for dnd-kit's announcement, as a screen-reader user would hear it. dnd-kit starts
+ * listening for arrows a tick after the lift, so the first arrow is retried until it is
+ * heard (a person never presses that fast). */
+async function moveUp(page: Page, handle: string, steps: number, total: number): Promise<void> {
+  const live = page.locator(`[id^="DndLiveRegion"]`);
+  await page.getByRole("button", { name: handle }).focus();
+  await page.keyboard.press("Space");
+  await expect(live).toContainText(`over position ${total} of ${total}`);
+  await expect(async () => {
+    await page.keyboard.press("ArrowUp");
+    await expect(live).toContainText(`over position ${total - 1} of ${total}`, { timeout: 300 });
+  }).toPass();
+  for (let k = 2; k <= steps; k++) {
+    await page.keyboard.press("ArrowUp");
+    await expect(live).toContainText(`over position ${total - k} of ${total}`);
+  }
+  await page.keyboard.press("Space");
+  await expect(live).toContainText("Dropped");
+}
+
+const settings = (page: Page): Locator => page.getByRole("region", { name: "Settings" });
+
+test("signed out, the forms pages go to sign-in", async ({ page }) => {
+  for (const path of ["", `/${crypto.randomUUID()}`]) {
+    await page.goto(`${FORMS}${path}`);
+    await expect(page).toHaveURL(`${app}/sign-in`);
+  }
+});
+
+test("with no project, the forms page asks for one first", async ({ page }) => {
+  await signIn(page);
+  await page.goto(FORMS);
+  await expect(page.getByRole("heading", { name: "Create a project first" })).toBeVisible();
+  await page.getByRole("link", { name: "Go to Projects" }).click();
+  await expect(page).toHaveURL(`${app}/dashboard/projects`);
+});
+
+test("build a form: add, edit, reorder by keyboard, delete, autosave survives a reload", async ({
+  page,
+}) => {
+  await signIn(page);
+  const url = await newForm(page);
+  await expect(page.getByText("No questions yet. Use Add question to start.")).toBeVisible();
+
+  await add(page, "Short text");
+  await setLabel(page, "Your name");
+  await add(page, "Email");
+  await setLabel(page, "Your email");
+  await add(page, "Single choice");
+  await setLabel(page, "How did you hear of us?");
+  await settings(page).getByRole("textbox", { name: "Option 1" }).fill("A friend");
+  await saved(page);
+  expect(await labels(page)).toEqual(["Your name", "Your email", "How did you hear of us?"]);
+
+  // The preview is the public renderer, with the latest draft.
+  const preview = page.getByRole("region", { name: "Preview" });
+  await expect(preview.getByText("Your name")).toBeVisible();
+
+  await moveUp(page, "Move question 3, How did you hear of us?", 2, 3);
+  await expect
+    .poll(() => labels(page))
+    .toEqual(["How did you hear of us?", "Your name", "Your email"]);
+
+  await page.getByRole("button", { name: "Delete question 3" }).click();
+  await page.getByRole("button", { name: "Delete question", exact: true }).click();
+  await expect(order(page).getByRole("listitem")).toHaveCount(2);
+  await saved(page);
+
+  await page.reload();
+  await expect.poll(() => labels(page)).toEqual(["How did you hear of us?", "Your name"]);
+  await page.getByRole("button", { name: /^Edit question 1: How did you hear of us\?/ }).click();
+  await expect(settings(page).getByRole("textbox", { name: "Option 1" })).toHaveValue("A friend");
+
+  // The list shows the draft.
+  await page.goto(FORMS);
+  const row = page.getByRole("list", { name: "Forms" }).getByRole("listitem");
+  await expect(row).toContainText("Contact us");
+  await expect(row).toContainText("2 questions");
+  await row.getByRole("link", { name: "Edit Contact us" }).click();
+  await expect(page).toHaveURL(url);
+});
+
+test("logic: a rule jumps, the map shows it, and a move that breaks it is saved and flagged", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newForm(page, "Branching");
+  await add(page, "Single choice");
+  await setLabel(page, "Coming?");
+  await add(page, "Short text");
+  await setLabel(page, "Who with?");
+  await add(page, "Email");
+  await setLabel(page, "Email");
+
+  // On "Coming?", jump to Email when the answer is Option 2.
+  await page.getByRole("button", { name: /^Edit question 1: Coming\?/ }).click();
+  await settings(page).getByRole("button", { name: "Add rule" }).click();
+  await settings(page).getByLabel("Rule 1: then").selectOption({ label: "3. Email" });
+  await settings(page)
+    .getByRole("switch", { name: "Rule 1: only when conditions are met" })
+    .click();
+  await settings(page).getByLabel("Condition 1: check").selectOption({ label: "is any of" });
+  await settings(page).getByRole("checkbox", { name: "Option 2" }).click();
+  await saved(page);
+  await expect(page.getByRole("list", { name: "Problems" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Logic map" }).click();
+  const dialog = page.getByRole("dialog", { name: "Logic map" });
+  await expect(dialog.locator(".react-flow__node")).toHaveCount(4); // 3 questions and Submit
+  const paths = dialog.getByRole("list", { name: "Paths" });
+  await expect(paths).toContainText("Jump 1: Coming? → Email (if “Coming?” is any of Option 2)");
+  await expect(paths).toContainText("Coming? → Who with?");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  // Move Email to the top: the jump now points backwards. Saved anyway, and flagged.
+  await moveUp(page, "Move question 3, Email", 2, 3);
+  await expect.poll(() => labels(page)).toEqual(["Email", "Coming?", "Who with?"]);
+  await saved(page);
+  const problems = page.getByRole("list", { name: "Problems" });
+  await expect(problems).toContainText("Jumps can only go to a later question.");
+  await expect(page.getByText("1 problem to fix before publishing")).toBeVisible();
+
+  await page.reload();
+  await expect(problems).toContainText("Jumps can only go to a later question.");
+  await expect.poll(() => labels(page)).toEqual(["Email", "Coming?", "Who with?"]);
+});
+
+test("a save from a stale tab is refused, not merged", async ({ page, context }) => {
+  await signIn(page);
+  const url = await newForm(page);
+  const other = await context.newPage();
+  await other.goto(url);
+  await expect(other.getByRole("heading", { level: 1 })).toHaveText("Contact us");
+
+  // Wait for this tab's save to reach the server before the other tab edits.
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST" && r.url() === url),
+    add(page, "Email"),
+  ]);
+  await saved(page);
+
+  await add(other, "Short text");
+  await expect(saveState(other)).toHaveAttribute("data-state", "stopped");
+  await expect(other.getByText("This form was changed in another tab")).toBeVisible();
+  await expect(other.getByRole("button", { name: "Reload" })).toBeVisible();
+
+  await page.reload();
+  expect(await labels(page)).toEqual(["Untitled question"]);
+  await expect(order(page)).toContainText("Email");
+});
+
+test("another workspace gets 404 for the builder and cannot save over the draft", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const url = await newForm(page);
+  await add(page, "Email");
+  await setLabel(page, "Mine");
+  const [req]: Request[] = await Promise.all([
+    page.waitForRequest((r) => r.method() === "POST" && r.url() === url),
+    page.getByLabel("Question text").fill("Mine, edited"),
+  ]);
+  await saved(page);
+
+  const other = await browser.newContext();
+  const pageB = await other.newPage();
+  await signIn(pageB);
+  // A soft 404: the dashboard's loading boundary has started streaming (status 200, as in
+  // Next.js), and the page shows Not found with none of A's form.
+  await pageB.goto(url);
+  await expect(pageB.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(pageB.getByText("Contact us")).toHaveCount(0);
+
+  // Replay A's save with B's session: the action finds no such form.
+  const headers = { ...(await req.allHeaders()) };
+  delete headers.cookie;
+  delete headers["content-length"];
+  const replay = await pageB.request.post(url, {
+    headers,
+    data: req.postDataBuffer() ?? undefined,
+    maxRedirects: 0,
+  });
+  expect(await replay.text()).toContain("not_found");
+  await other.close();
+
+  await page.reload();
+  await expect(order(page)).toContainText("Mine, edited");
+});
+
+test("on a phone the panes are tabs, and nothing scrolls sideways at 390 or 1440", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newForm(page);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await add(page, "Matrix");
+    await saved(page);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  const panes = page.getByRole("navigation", { name: "Builder panes" });
+  await panes.getByRole("button", { name: "Preview" }).click();
+  await expect(page.getByRole("region", { name: "Preview" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Questions" })).toBeHidden();
+  await panes.getByRole("button", { name: "Questions" }).click();
+  await order(page)
+    .getByRole("button", { name: /^Edit question 1:/ })
+    .click();
+  // Picking a question on a phone opens its settings.
+  await expect(settings(page).getByLabel("Question text")).toBeVisible();
+});
+
+test("delete a form from the list", async ({ page }) => {
+  await signIn(page);
+  await newForm(page, "Short lived");
+  await page.goto(FORMS);
+  await page.getByRole("button", { name: "Delete Short lived" }).click();
+  await page.getByRole("button", { name: "Delete form" }).click();
+  await expect(page.getByRole("heading", { name: "No forms yet" })).toBeVisible();
+});

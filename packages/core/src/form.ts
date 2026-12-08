@@ -27,41 +27,67 @@ const Ending = z.strictObject({ id: FormItemId, title: line(L.labelChars), body:
 const capped = <T extends z.ZodType>(item: T, max: number, what: string) =>
   z.array(item).max(max, `Use ${max} ${what} or fewer.`).optional();
 
-export const FormDefinition = z
-  .strictObject({
-    layout: z.enum(LAYOUTS),
-    questions: z.array(Question).max(L.questions, `Use ${L.questions} questions or fewer.`),
-    sections: capped(Section, L.sections, "sections"),
-    hiddenFields: capped(HiddenField, L.hiddenFields, "hidden fields"),
-    variables: capped(Variable, L.variables, "variables"),
-    endings: capped(Ending, L.endings, "endings"),
-  })
-  .superRefine((def, ctx) => {
-    // Questions, hidden fields and variables share one set of names, so a reference or
-    // {{recall}} can never mean two things. Sections and endings have their own.
-    unique(
-      [
-        ...def.questions.map((q, i) => ({ id: q.id, path: ["questions", i, "id"] })),
-        ...(def.hiddenFields ?? []).map((h, i) => ({ id: h.id, path: ["hiddenFields", i, "id"] })),
-        ...(def.variables ?? []).map((v, i) => ({ id: v.id, path: ["variables", i, "id"] })),
-      ],
-      ctx,
-    );
-    unique(
-      (def.sections ?? []).map((s, i) => ({ id: s.id, path: ["sections", i, "id"] })),
-      ctx,
-    );
-    unique(
-      (def.endings ?? []).map((e, i) => ({ id: e.id, path: ["endings", i, "id"] })),
-      ctx,
-    );
-    if (jsonBytes(def) > L.definitionBytes) {
-      ctx.addIssue({ code: "custom", message: "This form is too large to save." });
-      return;
-    }
-    checkLogic(def, ctx);
-  });
+const FormShape = z.strictObject({
+  layout: z.enum(LAYOUTS),
+  questions: z.array(Question).max(L.questions, `Use ${L.questions} questions or fewer.`),
+  sections: capped(Section, L.sections, "sections"),
+  hiddenFields: capped(HiddenField, L.hiddenFields, "hidden fields"),
+  variables: capped(Variable, L.variables, "variables"),
+  endings: capped(Ending, L.endings, "endings"),
+});
+
+/**
+ * What the builder may save: the right shape, unique ids, within the size cap. Its logic
+ * may be broken while the owner edits (owner, slice 4: allow and flag); formProblems lists
+ * what is wrong, and publish needs a FormDefinition.
+ */
+export const FormDraft = FormShape.superRefine((def, ctx) => {
+  shapeChecks(def, ctx);
+});
+
+export const FormDefinition = FormShape.superRefine((def, ctx) => {
+  if (shapeChecks(def, ctx)) checkLogic(def, ctx);
+});
 export type FormDefinition = z.infer<typeof FormDefinition>;
+
+/** Returns false when the form is too large, so the logic is not walked. */
+function shapeChecks(def: z.infer<typeof FormShape>, ctx: z.RefinementCtx): boolean {
+  // Questions, hidden fields and variables share one set of names, so a reference or
+  // {{recall}} can never mean two things. Sections and endings have their own.
+  unique(
+    [
+      ...def.questions.map((q, i) => ({ id: q.id, path: ["questions", i, "id"] })),
+      ...(def.hiddenFields ?? []).map((h, i) => ({ id: h.id, path: ["hiddenFields", i, "id"] })),
+      ...(def.variables ?? []).map((v, i) => ({ id: v.id, path: ["variables", i, "id"] })),
+    ],
+    ctx,
+  );
+  unique(
+    (def.sections ?? []).map((s, i) => ({ id: s.id, path: ["sections", i, "id"] })),
+    ctx,
+  );
+  unique(
+    (def.endings ?? []).map((e, i) => ({ id: e.id, path: ["endings", i, "id"] })),
+    ctx,
+  );
+  if (jsonBytes(def) > L.definitionBytes) {
+    ctx.addIssue({ code: "custom", message: "This form is too large to save." });
+    return false;
+  }
+  return true;
+}
+
+export type FormProblem = { path: (string | number)[]; message: string };
+
+/** What stops a saved draft from being published: today, its logic. Empty when none. */
+export function formProblems(draft: FormDefinition): FormProblem[] {
+  const result = FormDefinition.safeParse(draft);
+  if (result.success) return [];
+  return result.error.issues.map((i) => ({
+    path: i.path.filter((p): p is string | number => typeof p !== "symbol"),
+    message: i.message,
+  }));
+}
 
 function unique(items: { id: string; path: (string | number)[] }[], ctx: z.RefinementCtx) {
   const seen = new Set<string>();

@@ -8,7 +8,13 @@ const prod = "http://localhost:4301";
 const dev = "http://localhost:5173";
 
 const tools = [
-  { path: "/dashboard/forms", tool: "forms", title: "Magpie Forms", empty: "No forms yet" },
+  // The shared user has no project, so Magpie Forms asks for one before its first form.
+  {
+    path: "/dashboard/forms",
+    tool: "forms",
+    title: "Magpie Forms",
+    empty: /^(Create a project first|No forms yet)$/,
+  },
   { path: "/dashboard/feedback", tool: "feedback", title: "Owl Board", empty: "No ideas yet" },
   {
     path: "/dashboard/testimonials",

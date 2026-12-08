@@ -57,7 +57,19 @@ export type WorkspaceRecords = {
   workspace: { id: string; name: string; createdAt: Date };
   members: { name: string; email: string; role: string; joinedAt: Date }[];
   projects: { id: string; name: string; slug: string; createdAt: Date }[];
+  forms: FormRecord[];
   usage: { metric: string; period: string; count: number }[];
+};
+
+type FormRecord = {
+  id: string;
+  projectId: string;
+  name: string;
+  slug: string;
+  status: string;
+  draft: unknown;
+  createdAt: Date;
+  updatedAt: Date;
 };
 
 export type WorkspaceExport = {
@@ -65,11 +77,12 @@ export type WorkspaceExport = {
   workspace: { id: string; name: string; plan: PlanKey; createdAt: string };
   members: { name: string; email: string; role: string; joinedAt: string }[];
   projects: { id: string; name: string; address: string; createdAt: string }[];
+  forms: (Omit<FormRecord, "createdAt" | "updatedAt"> & { createdAt: string; updatedAt: string })[];
   usage: { metric: string; period: string; count: number }[];
 };
 
 export function buildExport(records: WorkspaceRecords, plan: PlanKey, now: Date): WorkspaceExport {
-  const { workspace, members, projects, usage } = records;
+  const { workspace, members, projects, forms, usage } = records;
   return {
     exportedAt: now.toISOString(),
     workspace: { ...workspace, plan, createdAt: workspace.createdAt.toISOString() },
@@ -79,6 +92,11 @@ export function buildExport(records: WorkspaceRecords, plan: PlanKey, now: Date)
       name: p.name,
       address: projectHost(p.slug),
       createdAt: p.createdAt.toISOString(),
+    })),
+    forms: forms.map((f) => ({
+      ...f,
+      createdAt: f.createdAt.toISOString(),
+      updatedAt: f.updatedAt.toISOString(),
     })),
     usage: usage.map((u) => ({ ...u })),
   };

@@ -1,0 +1,314 @@
+// Pure edits the form builder makes to a draft (Phase 3 slice 4). No Zod import, so the
+// builder can run them in the browser. Each returns a new definition and leaves its input
+// alone. Moves may break logic (a rule using a question that is now later): the builder
+// allows that and flags it (owner, slice 4), and checkLogic lists it. Deletes remove what
+// pointed at the deleted thing, so a delete alone never leaves a dangling reference.
+
+import type { FormDefinition } from "./form.ts";
+import type { Question } from "./form-questions.ts";
+import { type Ref, renameRef, stripRef } from "./form-refs.ts";
+import { isSafeId, type Layout, type QuestionType } from "./form-rules.ts";
+
+export type { Ref } from "./form-refs.ts";
+
+type Section = NonNullable<FormDefinition["sections"]>[number];
+type Ending = NonNullable<FormDefinition["endings"]>[number];
+type Variable = NonNullable<FormDefinition["variables"]>[number];
+
+/** Types the builder offers. Picture choice waits for uploads (slice 6). */
+export const BUILDER_TYPES = [
+  "short_text",
+  "long_text",
+  "email",
+  "phone",
+  "number",
+  "date",
+  "address",
+  "contact",
+  "single_choice",
+  "multiple_choice",
+  "dropdown",
+  "rating",
+  "opinion_scale",
+  "nps",
+  "slider",
+  "ranking",
+  "matrix",
+  "file_upload",
+  "signature",
+] as const satisfies readonly QuestionType[];
+export type BuilderType = (typeof BUILDER_TYPES)[number];
+
+export const TYPE_NAMES: Record<QuestionType, string> = {
+  short_text: "Short text",
+  long_text: "Long text",
+  email: "Email",
+  phone: "Phone",
+  number: "Number",
+  date: "Date",
+  address: "Address",
+  contact: "Contact details",
+  single_choice: "Single choice",
+  multiple_choice: "Multiple choice",
+  dropdown: "Dropdown",
+  picture_choice: "Picture choice",
+  rating: "Rating",
+  opinion_scale: "Opinion scale",
+  nps: "Net Promoter Score",
+  slider: "Slider",
+  ranking: "Ranking",
+  matrix: "Matrix",
+  file_upload: "File upload",
+  signature: "Signature",
+};
+
+export function emptyForm(): FormDefinition {
+  return { layout: "steps", questions: [] };
+}
+
+/** All ids in the shared space (questions, hidden fields, variables). */
+export function sharedIds(def: FormDefinition): Set<string> {
+  return new Set([
+    ...def.questions.map((q) => q.id),
+    ...(def.hiddenFields ?? []).map((h) => h.id),
+    ...(def.variables ?? []).map((v) => v.id),
+  ]);
+}
+
+/** The first `prefix` + n not in `taken`. Always a safe id for short prefixes. */
+export function nextId(prefix: string, taken: Iterable<string>): string {
+  const used = new Set(taken);
+  for (let n = 1; ; n++) {
+    const id = `${prefix}${n}`;
+    if (!used.has(id)) return id;
+  }
+}
+
+const opts = (...labels: string[]) => labels.map((label, i) => ({ id: `o${i + 1}`, label }));
+
+/** A new question of `type` that passes its schema as it is. */
+export function blankQuestion(type: BuilderType, id: string): Question {
+  const base = { id, label: "Untitled question", required: false };
+  switch (type) {
+    case "short_text":
+    case "long_text":
+    case "email":
+    case "phone":
+    case "nps":
+    case "signature":
+      return { ...base, type };
+    case "number":
+      return { ...base, type, integer: false };
+    case "date":
+      return { ...base, type };
+    case "address":
+      return {
+        ...base,
+        type,
+        parts: { line1: "required", line2: "optional", city: "required", postcode: "required" },
+      };
+    case "contact":
+      return { ...base, type, parts: { name: "required", email: "required" } };
+    case "single_choice":
+    case "dropdown":
+    case "multiple_choice":
+      return { ...base, type, options: opts("Option 1", "Option 2") };
+    case "ranking":
+      return { ...base, type, options: opts("First", "Second", "Third") };
+    case "rating":
+      return { ...base, type, scale: 5 };
+    case "opinion_scale":
+      return { ...base, type, start: 1, end: 10 };
+    case "slider":
+      return { ...base, type, min: 0, max: 100, step: 1 };
+    case "matrix":
+      return {
+        ...base,
+        type,
+        rows: opts("Row 1", "Row 2"),
+        columns: opts("Poor", "Fair", "Good"),
+        multiple: false,
+      };
+    case "file_upload":
+      return {
+        ...base,
+        type,
+        maxFiles: 1,
+        maxFileBytes: 10 * 1024 * 1024,
+        kinds: ["image", "pdf"],
+      };
+  }
+}
+
+/** Adds a blank question after index `after` (at the end when absent). */
+export function addQuestion(
+  def: FormDefinition,
+  type: BuilderType,
+  after?: number,
+): { def: FormDefinition; id: string } {
+  const id = nextId("q", sharedIds(def));
+  const at = after === undefined ? def.questions.length : after + 1;
+  let q = blankQuestion(type, id);
+  let next = def;
+  if (def.layout === "sections") {
+    // Join the section of the question before it, or the first section.
+    next = ensureSection(def);
+    const before = next.questions[at - 1]?.section ?? next.sections?.[0]?.id;
+    if (before) q = { ...q, section: before };
+  }
+  const questions = [...next.questions];
+  questions.splice(at, 0, q);
+  return { def: { ...next, questions }, id };
+}
+
+export function replaceQuestion(def: FormDefinition, q: Question): FormDefinition {
+  return { ...def, questions: def.questions.map((x) => (x.id === q.id ? q : x)) };
+}
+
+/** Moves the question at `from` to index `to`. Logic it breaks is flagged, not fixed. */
+export function moveQuestion(def: FormDefinition, from: number, to: number): FormDefinition {
+  const n = def.questions.length;
+  if (from === to || from < 0 || from >= n || to < 0 || to >= n) return def;
+  const questions = [...def.questions];
+  const [q] = questions.splice(from, 1);
+  if (!q) return def;
+  questions.splice(to, 0, q);
+  return { ...def, questions };
+}
+
+/** A copy of the question right after it, with a new id and no logic of its own. */
+export function duplicateQuestion(
+  def: FormDefinition,
+  id: string,
+): { def: FormDefinition; id: string } {
+  const i = def.questions.findIndex((q) => q.id === id);
+  const q = def.questions[i];
+  if (!q) return { def, id };
+  const copyId = nextId("q", sharedIds(def));
+  const { rules: _r, showIf: _s, ...rest } = q;
+  const questions = [...def.questions];
+  questions.splice(i + 1, 0, { ...rest, id: copyId });
+  return { def: { ...def, questions }, id: copyId };
+}
+
+export function deleteQuestion(def: FormDefinition, id: string): FormDefinition {
+  const rest = { ...def, questions: def.questions.filter((q) => q.id !== id) };
+  return stripRef(rest, { kind: "answer", id });
+}
+
+// Layout ---------------------------------------------------------------------------------
+
+/** Changing to sections puts every question in one section; leaving it drops sections. */
+export function setLayout(def: FormDefinition, layout: Layout): FormDefinition {
+  if (layout === def.layout) return def;
+  if (layout === "sections") {
+    const withSection = ensureSection({ ...def, layout });
+    const first = withSection.sections?.[0]?.id;
+    return {
+      ...withSection,
+      questions: withSection.questions.map((q) => (q.section ? q : { ...q, section: first })),
+    };
+  }
+  const { sections: _s, ...rest } = def;
+  return {
+    ...rest,
+    layout,
+    questions: def.questions.map(({ section: _x, ...q }) => q as Question),
+  };
+}
+
+function ensureSection(def: FormDefinition): FormDefinition {
+  if ((def.sections?.length ?? 0) > 0) return def;
+  return { ...def, sections: [{ id: "s1", title: "Section 1" }] };
+}
+
+export function addSection(def: FormDefinition): FormDefinition {
+  const sections = def.sections ?? [];
+  const id = nextId(
+    "s",
+    sections.map((s) => s.id),
+  );
+  return { ...def, sections: [...sections, { id, title: `Section ${sections.length + 1}` }] };
+}
+
+export function replaceSection(def: FormDefinition, section: Section): FormDefinition {
+  return {
+    ...def,
+    sections: (def.sections ?? []).map((s) => (s.id === section.id ? section : s)),
+  };
+}
+
+/** Deletes a section; its questions join the section before it (or the next one). */
+export function deleteSection(def: FormDefinition, id: string): FormDefinition {
+  const sections = def.sections ?? [];
+  const k = sections.findIndex((s) => s.id === id);
+  if (k < 0 || sections.length <= 1) return def;
+  const heir = (sections[k - 1] ?? sections[k + 1])?.id;
+  return {
+    ...def,
+    sections: sections.filter((s) => s.id !== id),
+    questions: def.questions.map((q) => (q.section === id ? { ...q, section: heir } : q)),
+  };
+}
+
+// Hidden fields, variables, endings --------------------------------------------------------
+
+export function addHiddenField(def: FormDefinition): FormDefinition {
+  const id = nextId("h", sharedIds(def));
+  return { ...def, hiddenFields: [...(def.hiddenFields ?? []), { id }] };
+}
+
+export function addVariable(def: FormDefinition): FormDefinition {
+  const id = nextId("score", sharedIds(def));
+  return { ...def, variables: [...(def.variables ?? []), { id, initial: 0 }] };
+}
+
+export function replaceVariable(def: FormDefinition, v: Variable): FormDefinition {
+  return { ...def, variables: (def.variables ?? []).map((x) => (x.id === v.id ? v : x)) };
+}
+
+export function addEnding(def: FormDefinition): FormDefinition {
+  const endings = def.endings ?? [];
+  const id = nextId(
+    "end",
+    endings.map((e) => e.id),
+  );
+  return { ...def, endings: [...endings, { id, title: "Thank you!" }] };
+}
+
+export function replaceEnding(def: FormDefinition, ending: Ending): FormDefinition {
+  return { ...def, endings: (def.endings ?? []).map((e) => (e.id === ending.id ? ending : e)) };
+}
+
+/** Deletes a hidden field, variable or ending and everything that pointed at it. */
+export function deleteItem(def: FormDefinition, ref: Exclude<Ref, { kind: "answer" }>) {
+  const drop = <T extends { id: string }>(list: T[] | undefined) =>
+    list?.filter((x) => x.id !== ref.id);
+  const next: FormDefinition =
+    ref.kind === "hidden"
+      ? { ...def, hiddenFields: drop(def.hiddenFields) }
+      : ref.kind === "var"
+        ? { ...def, variables: drop(def.variables) }
+        : { ...def, endings: drop(def.endings) };
+  return stripRef(next, ref);
+}
+
+/**
+ * Renames a hidden field or variable and every use of it. Hidden-field ids are the names
+ * in the form's link (?plan=pro). Returns the definition unchanged when `to` is not a safe
+ * id or is taken.
+ */
+export function renameItem(
+  def: FormDefinition,
+  ref: Extract<Ref, { kind: "hidden" | "var" }>,
+  to: string,
+): FormDefinition {
+  if (to === ref.id || !isSafeId(to) || sharedIds(def).has(to)) return def;
+  const swap = <T extends { id: string }>(list: T[] | undefined) =>
+    list?.map((x) => (x.id === ref.id ? { ...x, id: to } : x));
+  const renamed =
+    ref.kind === "hidden"
+      ? { ...def, hiddenFields: swap(def.hiddenFields) }
+      : { ...def, variables: swap(def.variables) };
+  return renameRef(renamed, ref, to);
+}

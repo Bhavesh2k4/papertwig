@@ -3,9 +3,11 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createForm } from "./form.ts";
 import type { Db } from "./outbox.ts";
 import { createProject } from "./project.ts";
 import { member, organization, user } from "./schema/auth.ts";
+import { form } from "./schema/form.ts";
 import { outbox } from "./schema/outbox.ts";
 import { project } from "./schema/project.ts";
 import { usageCounter } from "./schema/usage.ts";
@@ -27,7 +29,7 @@ async function connect(): Promise<{ client: Client; db: Db }> {
   return { client, db: drizzle(client) };
 }
 
-// A user, their workspace, one project, one usage row and one outbox row.
+// A user, their workspace, one project with one form, one usage row and one outbox row.
 async function filled(): Promise<{ userId: string; ws: WorkspaceId; slug: string }> {
   const userId = uuidv7();
   await db
@@ -37,6 +39,12 @@ async function filled(): Promise<{ userId: string; ws: WorkspaceId; slug: string
   const slug = `ws-${uuidv7().slice(-8)}`;
   const made = await createProject(ws, db, "pro", { name: "Site", slug });
   if (!made.ok) throw new Error(made.error);
+  const formMade = await createForm(ws, db, {
+    projectId: made.project.id,
+    name: `Form ${slug}`,
+    draft: { layout: "steps", questions: [] },
+  });
+  if (!formMade.ok) throw new Error(formMade.error);
   await addUsage(ws, db, "responses", "2026-12", 4);
   await db.insert(outbox).values({ id: uuidv7(), workspaceId: ws, topic: "test.effect" });
   return { userId, ws, slug };
@@ -46,6 +54,7 @@ const rowsOf = async (ws: string) => ({
   organization: await db.select().from(organization).where(eq(organization.id, ws)),
   member: await db.select().from(member).where(eq(member.organizationId, ws)),
   project: await db.select().from(project).where(eq(project.workspaceId, ws)),
+  form: await db.select().from(form).where(eq(form.workspaceId, ws)),
   usage: await db.select().from(usageCounter).where(eq(usageCounter.workspaceId, ws)),
   outbox: await db.select().from(outbox).where(eq(outbox.workspaceId, ws)),
 });
@@ -53,8 +62,8 @@ const rowsOf = async (ws: string) => ({
 const counts = async (ws: string) =>
   Object.fromEntries(Object.entries(await rowsOf(ws)).map(([k, v]) => [k, v.length]));
 
-const ALL_ONE = { organization: 1, member: 1, project: 1, usage: 1, outbox: 1 };
-const ALL_ZERO = { organization: 0, member: 0, project: 0, usage: 0, outbox: 0 };
+const ALL_ONE = { organization: 1, member: 1, project: 1, form: 1, usage: 1, outbox: 1 };
+const ALL_ZERO = { organization: 0, member: 0, project: 0, form: 0, usage: 0, outbox: 0 };
 
 beforeAll(async () => {
   ({ url, drop } = await createTestDatabase());
@@ -94,6 +103,13 @@ describe("readWorkspaceExport", () => {
       expect.objectContaining({ email: `${a.userId}@example.test`, role: "owner" }),
     ]);
     expect(data?.projects.map((p) => p.slug)).toEqual([a.slug]);
+    expect(data?.forms).toEqual([
+      expect.objectContaining({
+        name: `Form ${a.slug}`,
+        status: "draft",
+        draft: { layout: "steps", questions: [] },
+      }),
+    ]);
     expect(data?.usage).toEqual([{ metric: "responses", period: "2026-12", count: 4 }]);
     expect(JSON.stringify(data)).not.toContain(b.ws);
     expect(JSON.stringify(data)).not.toContain(b.userId);

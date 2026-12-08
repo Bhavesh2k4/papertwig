@@ -18,7 +18,7 @@
    question types (date, phone, signature, file upload) load only on forms that use them.
 4. **Builder.** Three panes, add, edit, reorder, delete, autosave draft, logic editor and
    a read-only flowchart of the logic.
-   - [ ] Reorder works by keyboard. Preview uses the same renderer as the live page.
+   - [x] Reorder works by keyboard. Preview uses the same renderer as the live page.
 5. **Publish.** Immutable versions, KV snapshot, hosted page on `*.papertwig.link`.
    - [ ] Editing after publish does not alter old responses.
 6. **Uploads.** File upload, signature and picture-choice images in R2 through the

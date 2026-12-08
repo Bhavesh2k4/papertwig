@@ -62,6 +62,18 @@ const records: WorkspaceRecords = {
   workspace: { id: "ws-1", name: "Acme", createdAt: at },
   members: [{ name: "Ada", email: "ada@example.test", role: "owner", joinedAt: at }],
   projects: [{ id: "p-1", name: "Launch", slug: "launch", createdAt: at }],
+  forms: [
+    {
+      id: "f-1",
+      projectId: "p-1",
+      name: "Sign up",
+      slug: "sign-up",
+      status: "draft",
+      draft: { layout: "steps", questions: [] },
+      createdAt: at,
+      updatedAt: at,
+    },
+  ],
   usage: [{ metric: "responses", period: "2026-12", count: 3 }],
 };
 
@@ -111,6 +123,18 @@ describe("buildExport", () => {
           name: "Launch",
           address: "launch.papertwig.link",
           createdAt: at.toISOString(),
+        },
+      ],
+      forms: [
+        {
+          id: "f-1",
+          projectId: "p-1",
+          name: "Sign up",
+          slug: "sign-up",
+          status: "draft",
+          draft: { layout: "steps", questions: [] },
+          createdAt: at.toISOString(),
+          updatedAt: at.toISOString(),
         },
       ],
       usage: [{ metric: "responses", period: "2026-12", count: 3 }],

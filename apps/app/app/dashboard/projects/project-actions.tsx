@@ -97,7 +97,8 @@ export function ProjectActions(props: Props) {
           <DialogHeader>
             <DialogTitle>Delete {props.name}?</DialogTitle>
             <DialogDescription>
-              This cannot be undone. The address {props.host} becomes free for anyone to take.
+              This deletes its forms too and cannot be undone. The address {props.host} becomes free
+              for anyone to take.
             </DialogDescription>
           </DialogHeader>
           {deleteOpen ? <DeleteForm {...props} setOpen={setDeleteOpen} /> : null}

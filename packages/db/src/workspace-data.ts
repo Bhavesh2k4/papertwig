@@ -2,6 +2,7 @@ import type { WorkspaceRecords } from "@papertwig/core";
 import { asc, eq } from "drizzle-orm";
 import type { Db } from "./outbox.ts";
 import { member, organization, user } from "./schema/auth.ts";
+import { form } from "./schema/form.ts";
 import { outbox } from "./schema/outbox.ts";
 import { project } from "./schema/project.ts";
 import { usageCounter } from "./schema/usage.ts";
@@ -61,6 +62,20 @@ export async function readWorkspaceExport(
         .from(project)
         .where(eq(project.workspaceId, workspaceId))
         .orderBy(asc(project.createdAt), asc(project.id));
+      const forms = await tx
+        .select({
+          id: form.id,
+          projectId: form.projectId,
+          name: form.name,
+          slug: form.slug,
+          status: form.status,
+          draft: form.draftSchema,
+          createdAt: form.createdAt,
+          updatedAt: form.updatedAt,
+        })
+        .from(form)
+        .where(eq(form.workspaceId, workspaceId))
+        .orderBy(asc(form.createdAt), asc(form.id));
       const usage = await tx
         .select({
           metric: usageCounter.metric,
@@ -70,7 +85,7 @@ export async function readWorkspaceExport(
         .from(usageCounter)
         .where(eq(usageCounter.workspaceId, workspaceId))
         .orderBy(asc(usageCounter.period), asc(usageCounter.metric));
-      return { workspace, members, projects, usage };
+      return { workspace, members, projects, forms, usage };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );
