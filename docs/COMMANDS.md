@@ -15,9 +15,9 @@ pnpm db:up && pnpm db:migrate && pnpm db:seed
 All local values live in one git-ignored file, `secrets/.env`. `secrets/.env.example`
 (committed, names only, a test enforces it) is the only other file in `secrets/`. Every
 app's Vite `envDir` and the database scripts read it. A Worker gets only the secrets its
-`cloudflare.config.ts` declares, so the pages Worker sees only `PAGES_URL` and
-`FILE_LINK_KEY`, and the jobs Worker only `OUTBOX_KEY` and `RESEND_API_KEY`. Deployed
-Workers never read it.
+`cloudflare.config.ts` declares, so the pages Worker sees only `PAGES_URL`,
+`FILE_LINK_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, and the jobs Worker only
+`OUTBOX_KEY` and `RESEND_API_KEY`. Deployed Workers never read it.
 
 Local values (never reused anywhere else):
 
@@ -33,6 +33,10 @@ Local values (never reused anywhere else):
   `openssl rand -base64 32` (the app and jobs Workers share it); `FILE_LINK_KEY=` from
   `openssl rand -base64 32` (the app signs file links with it, the pages Worker checks
   them).
+- `TURNSTILE_SITE_KEY=1x00000000000000000000AA` and
+  `TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`: Cloudflare's public
+  always-pass test keys, for the local build and e2e (the widget then loads from
+  Cloudflare, so e2e needs the network). `pnpm dev` sets them itself.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a Google OAuth client with the
   redirect URI `http://localhost:5173/api/auth/callback/google` (any placeholder works if
   you only use email links).
@@ -127,7 +131,9 @@ app and pages.
   `cf workers secrets update <name> --worker <worker> --type secret_text` (`--type` is
   required without a terminal; see its `--help`). Never in a file. App Worker: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`, `PAGES_URL`, `FILE_LINK_KEY`.
-  Pages Worker: `PAGES_URL` and `FILE_LINK_KEY` (same values as the app's). Jobs Worker:
+  Pages Worker: `PAGES_URL` and `FILE_LINK_KEY` (same values as the app's),
+  `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (from that environment's Turnstile
+  widget, hostname `papertwig.link`, which covers its subdomains). Jobs Worker:
   `OUTBOX_KEY` (same value as the app's in that environment), `RESEND_API_KEY`.
 - Per environment, the Workers also need a Hyperdrive config (caching off, direct Neon
   host; its ID goes in `HYPERDRIVE_IDS` in `packages/platform/src/resources.ts`) and the
@@ -136,8 +142,9 @@ app and pages.
   the R2 bucket `papertwig-uploads[-preview]` (bound by name; R2 must be enabled on the
   account in the dashboard first). Routes are in each Worker's `cloudflare.config.ts`
   (`triggers.fetch`) and applied by `cf deploy`, or alone with
-  `cf workers triggers deploy --prebuilt --mode <mode>` after `cf build`. The upload rate limiter needs nothing created: its
-  namespace number is in `uploadRateLimitNamespace`, same file.
+  `cf workers triggers deploy --prebuilt --mode <mode>` after `cf build`. The upload and submit rate limiters need nothing
+  created: their namespace numbers are in `uploadRateLimitNamespace` and
+  `submitRateLimitNamespace`, same file.
 
 ## Logs
 

@@ -20,9 +20,9 @@
    a read-only flowchart of the logic.
    - [x] Reorder works by keyboard. Preview uses the same renderer as the live page.
 5. **Publish.** Immutable versions, KV snapshot, hosted page on `*.papertwig.link`.
-   - [ ] Editing after publish does not alter old responses. (Half proven in slice 5:
-         versions cannot change and the live page keeps the published one. Slice 7 proves
-         each response points at its version.)
+   - [x] Editing after publish does not alter old responses. (Slice 5: versions cannot
+         change and the live page keeps the published one. Slice 7: each response points at
+         the version it answered, also after a republish; database test.)
 6. **Uploads.** File upload, signature and picture-choice images in R2 through the
    binding: size and type limits checked on the file's bytes, storage counted per plan.
    - [x] SVG, HTML and type-mismatched files are refused. Files are served only from the
@@ -31,6 +31,8 @@
          in a deployed Worker yet.)
 7. **Submit.** The flow in `ARCHITECTURE.md`, with Turnstile, honeypot, rate limit.
    - [ ] Double submit stores one response. Over-cap responses are kept and hidden.
+         (Slice 7 proves one response per double submit, and over-cap responses kept and
+         counted as `over_quota`. Hidden waits for the inbox, slice 8.)
 8. **Inbox.** Table, detail, search, spam, delete.
 9. **Email alert** on new response, grouped when many arrive together.
    - [ ] A mail failure retries and never loses the response.

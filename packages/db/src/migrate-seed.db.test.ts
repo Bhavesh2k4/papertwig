@@ -67,6 +67,8 @@ describe("migrations and seed on local Postgres", () => {
       "project",
       "rate_limit",
       "session",
+      "submission",
+      "submission_key",
       "upload",
       "usage_counter",
       "user",

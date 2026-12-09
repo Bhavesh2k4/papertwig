@@ -4,12 +4,61 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
-**Current slice:** 6 (uploads) in review on branch `phase3-slice6`. Slice 5 merged (PR #18).
-Before its deploy: R2 enabled on the account, buckets created, `FILE_LINK_KEY` set (Next).
+**Current slice:** 7 (submit) in review on branch `phase3-slice7`. Slice 6 merged (PR #20)
+and on preview. Before slice 7's deploy: Turnstile widgets and their keys on the pages
+Workers (Next).
 
 ## Done (Phase 3)
 
-- Slice 6, uploads, 2026-12-08 (branch `phase3-slice6`, in review). Migration
+- Slice 7, submit, 2026-12-09 (branch `phase3-slice7`, in review). Migration
+  `0007_submission.sql`: `submission` (key workspace, created_at, id; form and version by
+  composite FKs with cascade; answers, hidden, email null, status accepted, over_quota or
+  spam; index workspace, form, created_at), `submission_key` (key form, idempotency key;
+  points at its submission), `upload.submission_created_at` with a composite FK to the
+  submission (no cascade) and a both-or-neither check. Core: `submit.ts` (body and query
+  schemas, 96 KB cap, errors, problems by question, uploads by question, honeypot),
+  `turnstile.ts` (siteverify, fails closed, host check except test secrets), `submit`
+  reserved as a form slug. DB: `public-submission.ts` (the version the page showed on that
+  host, key lookup, one transaction: usage, submission, key, attach uploads). Platform:
+  `submitRateLimitNamespace`. Pages: `POST /submit` (host, Origin, query, 10 a minute per
+  address, body, version, server walk, key before Turnstile, Turnstile, honeypot, store),
+  public form sends version, key, token and honeypot, Turnstile widget on the last page
+  (explicit render, reset after a failed send). UI: renderer slot `beforeSubmit`. No
+  outbox row yet (slice 9, owner). New variables (pages Worker only): `TURNSTILE_SITE_KEY`
+  (not secret; text test key in dev) and `TURNSTILE_SECRET_KEY` (secret); `secrets/.env`
+  has Cloudflare's always-pass test keys, CI writes the same. No new dependencies.
+  Evidence: `pnpm check`, `typecheck`, `test` 642/642 (+60: Turnstile success, other
+  host, ports and case, test secrets, rejected, missing or long tokens, no secret, 500,
+  redirect, broken body, network error; submit helpers; handler: stores with the plan's
+  limits, skipped question dropped, invalid answers 400 with problems and no Turnstile,
+  stored key 200 without Turnstile, duplicate 200, Turnstile fail 403, honeypot spam and
+  still checked, host, origin, query, rate limit, body shapes, over the cap, unknown
+  version, store refusals, database error; rate-limit namespaces), `test:db` 137/137 (+18:
+  target lookup incl. older version after republish, other project, other form, draft,
+  deleted; stored, counted and keyed; republish keeps the old response on v1; ten
+  concurrent with one key store and count one; over the cap `over_quota` and counted;
+  spam not counted; files attached; other form's, other question's, taken, missing and
+  half-missing files refused with nothing stored; bytes per response; form delete takes
+  responses, keys and files; form gone; A cannot store in or attach B's, cannot see B's
+  keys, cannot point rows across workspaces; checks), `build` (only the known vinext
+  warnings), `e2e` 88/88 (+3: phone submit with a file, double click and replay store one
+  and count one, version and upload attached, foreign origin 403; over the cap the
+  visitor sees Thank you and the row is `over_quota`; filled honeypot stored as spam, not
+  counted), submit spec 9/9 over 3 repeats. Deliberate breaks caught: no unattached check,
+  no duplicate rollback, no question filter, spam counted, no bytes check, key looked up
+  after Turnstile, no Origin check. Not caught: dropping the `published` filter (a form
+  with a version is always published until unpublish exists). No Zod in pages client
+  assets; Turnstile's loader is its own chunk. Screens at 390 and 1440 px: widget, error
+  after a failed send (widget resets and the retry succeeds), Thank you.
+  Existing e2e changed: helpers moved to `e2e/form-helpers.ts`; the publish test's
+  request listener now ignores other hosts (Turnstile's requests outlived the test); the
+  uploads test waits for hydration (a parallel run set the file before React) and its
+  tampered signature now always differs (it set "A", which matched 1 time in 64).
+  Not tested: real Turnstile keys and siteverify with a real secret (test keys only); the
+  rate limiter binding itself (stand-in); submit p95 on preview; Safari, Firefox, real
+  phones, screen readers.
+
+- Slice 6, uploads, 2026-12-08 (merged, PR #20). Migration
   `0006_upload.sql`: table `upload` (workspace, form with composite FK and cascade,
   purpose `answer` or `picture`, question id for answers, served name, size, sniffed type,
   `submission_id` without FK until slice 7; checks; global partial index for the cleanup
@@ -775,18 +824,16 @@ Before its deploy: R2 enabled on the account, buckets created, `FILE_LINK_KEY` s
 
 ## Next
 
-Slice 6 waits for owner review. R2 is on and the buckets `papertwig-uploads-preview` and
-`papertwig-uploads` exist (WEUR, created 2026-12-08). `FILE_LINK_KEY` is set on
-`papertwig-app-preview` and `papertwig-pages-preview` (2026-12-08, `--type secret_text`; copy
-in `secrets/.env` as `PREVIEW_FILE_LINK_KEY`). Slice 6 deployed to preview 2026-12-08
-(`744138c`): app health 200, signed-out file link goes to sign-in, image upload without
-Origin 403. The route `*--preview.papertwig.link/*` is now in the pages config (preview
-mode) and was applied with `cf workers triggers deploy` on 2026-12-09: an unknown project
-gets the Worker's 404 with its headers, `/uploads` and `/files/<id>` answer 404. Owner, on
-preview: publish a form with a file question and a picture choice, open it on
-`<project>--preview.papertwig.link`, upload a file, open it from the dashboard. Production
-`PAGES_URL`, `FILE_LINK_KEY` and the `*.papertwig.link/*` route wait for launch. Then slice 7 (submit)
-plan.
+Slice 7 waits for owner review. Before its deploy (owner's go needed, outward actions):
+create two Turnstile widgets (managed mode) for hostname `papertwig.link`, one for preview
+and one for production, and set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` on
+`papertwig-pages-preview` (and production at launch) with `cf workers secrets update
+... --type secret_text`; copies in `secrets/.env` as `PREVIEW_TURNSTILE_*` and
+`PRODUCTION_TURNSTILE_*`. After the deploy, measure submit p95 on preview. Slice 6 is on
+preview; still for the owner there: publish a form with a file question and a picture
+choice on `<project>--preview.papertwig.link`, upload a file, open it from the dashboard.
+Production `PAGES_URL`, `FILE_LINK_KEY`, Turnstile keys and the `*.papertwig.link/*`
+route wait for launch. Then slice 8 (inbox) plan.
 
 Owner: on preview, sign in and check the session cookie flags, the per-address limit,
 and rename, export and delete. Still to place in Phase 2: a database readiness check next to `/api/health`. Preview pages get

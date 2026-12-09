@@ -2,6 +2,48 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-09: Phase 3 slice 7 (submit)
+
+- Owner chose (plan approval): a filled honeypot is stored as `spam`, not counted, and the
+  visitor sees success; responses are rate limited at 10 a minute per address (Workers
+  rate limiting, namespace apart from uploads; address never stored); no Turnstile library
+  (`@marsidev/react-turnstile` is in REUSE.md, but the spike's explicit render does the
+  same in ~60 lines with no dependency).
+- No outbox row on submit yet. ARCHITECTURE.md puts one in the submit transaction, but no
+  topic consumes it until the email alert (slice 9), so slice 9 adds topic and row
+  together (owner). Change if: something else needs a side effect per response sooner.
+- `submission` is keyed `(workspace_id, created_at, id)` for later partitioning, so
+  `upload` gained `submission_created_at` and a composite foreign key to it (ON DELETE NO
+  ACTION: the inbox's delete, slice 8, must remove files first; deleting a form still
+  cascades both). `submission_key` is keyed `(form_id, idempotency_key)` and points at the
+  submission the same way (owner approved the plan).
+- One transaction per response: usage counter (unless spam), submission, idempotency key
+  with ON CONFLICT DO NOTHING (no row back means a duplicate: everything rolls back and the
+  visitor sees success), then the uploads are attached with one UPDATE limited to this
+  workspace, form, purpose `answer`, the same question and no submission yet. Fewer rows
+  than ids, or more bytes than the plan's `submissionFileBytes`, rolls back. Ten
+  concurrent submits with one key store and count one (database test).
+- Over the plan's monthly responses the response is stored as `over_quota` and counted;
+  the counter's new total decides (PRODUCT.md acceptance example). The visitor sees success.
+- The response is checked against, and points at, the version the page showed, if it is
+  a version of the published form on that host (`findSubmitTarget`); not only the live
+  one. Why: a republish while someone fills the form must not lose their answers. The
+  schema is read from Postgres (one query with the lookup), not KV.
+- Order in the handler: host, Origin, query, rate limit, body (96 KB cap), version,
+  `checkSubmission`, idempotency key lookup, Turnstile, honeypot, store. The key is looked
+  up before Turnstile because tokens work once: a retry after a lost reply would otherwise
+  fail. Siteverify's own `idempotency_key` is not used (a fresh token after a reset would
+  meet the first token's cached result). The page resets the widget after any failed send.
+- Turnstile's hostname must equal the request host, except with Cloudflare's three
+  documented test secrets, which always answer `example.com`. A widget for `papertwig.link`
+  covers its subdomains (Cloudflare docs, hostname management). Custom domains (Phase 6)
+  will need their hostnames on a widget, at most 10 per widget on the free plan.
+- The server's ending is not sent back: the renderer shows the ending from the same
+  `walk()` the server runs, so the `Submit` type did not change.
+- `submit` joined the reserved form slugs (the route `/submit` would hide such a form).
+- `TURNSTILE_SITE_KEY` is public but set like `PAGES_URL` (text with the test key in dev,
+  otherwise secrets/.env locally and `cf` deployed), because it differs per environment.
+
 ## 2026-12-08: Phase 3 slice 6 (uploads)
 
 - Caps (owner): a drawn signature up to 512 KB, a picture-choice image up to 2 MB (both in
@@ -10,7 +52,7 @@ Newest first. Format: date, decision, why, what would make us change it.
   key at the edge only, never stored, so no `IP_HASH_SECRET` yet (owner). Change if: the
   key must be stored or logged; then hash it.
 - `upload.submission_id` has no foreign key until Submit (slice 7) creates `submission`
-  (owner).
+  (owner). Added in slice 7, with `submission_created_at` (see slice 7).
 - File types are decided by our own byte checks (`core/file-sniff.ts`; REUSE.md lists
   upload checks as ours), not a library: PNG, JPEG, GIF, WebP, PDF, Word 97-2003 (any
   Compound File), DOCX (a ZIP whose central directory has `[Content_Types].xml` and

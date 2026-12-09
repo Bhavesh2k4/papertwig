@@ -18,6 +18,8 @@
     "./pages-url": "./src/pages-url.ts",
     "./plans": "./src/plans.ts",
     "./project-rules": "./src/project-rules.ts",
+    "./submit": "./src/submit.ts",
+    "./turnstile": "./src/turnstile.ts",
     "./upload": "./src/upload.ts"
   },
   "scripts": {

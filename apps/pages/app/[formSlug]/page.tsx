@@ -6,7 +6,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { loadLiveForm } from "@/lib/live-form.ts";
-import { pagesSite, snapshots, withPagesDb } from "@/lib/server.ts";
+import { pagesSite, snapshots, turnstileSiteKey, withPagesDb } from "@/lib/server.ts";
 import { PublicForm } from "./public-form";
 
 export const dynamic = "force-dynamic";
@@ -47,8 +47,10 @@ export default async function FormPage({
       <h1 className="font-display text-h3 font-extrabold">{form.name}</h1>
       <PublicForm
         formSlug={formSlug}
+        versionId={form.versionId}
         definition={form.definition}
         hidden={hiddenFromLink(form.definition, link)}
+        turnstileSiteKey={turnstileSiteKey()}
       />
     </main>
   );

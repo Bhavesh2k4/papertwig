@@ -8,8 +8,9 @@ import { log } from "@papertwig/platform/log";
 import type { SnapshotStore } from "@papertwig/platform/snapshots";
 
 // The pages Worker's only reader of Cloudflare bindings. Everything else asks here. It
-// holds no session and one secret, FILE_LINK_KEY, which only checks the app's file links.
-// The app's cookies never reach these hosts.
+// holds no session and two secrets: FILE_LINK_KEY, which only checks the app's file links,
+// and TURNSTILE_SECRET_KEY, which only checks visitors' Turnstile tokens. The app's cookies
+// never reach these hosts.
 
 /** Where published pages live: PAGES_URL. Throws (a 500, logged) when it is missing. */
 export function pagesSite(): PagesSite {
@@ -33,6 +34,28 @@ export function uploads(): FileStore {
 export async function allowUpload(key: string): Promise<boolean> {
   const { success } = await env.UPLOAD_LIMIT.limit({ key });
   return success;
+}
+
+/** True while this key (a visitor's address) is under the submit rate limit. */
+export async function allowSubmit(key: string): Promise<boolean> {
+  const { success } = await env.SUBMIT_LIMIT.limit({ key });
+  return success;
+}
+
+/** Turnstile's public site key for the form's page. Throws (a 500, logged) when missing. */
+export function turnstileSiteKey(): string {
+  return required("TURNSTILE_SITE_KEY", env.TURNSTILE_SITE_KEY);
+}
+
+/** Turnstile's secret, for checking tokens. Throws (a 500, logged) when missing. */
+export function turnstileSecret(): string {
+  return required("TURNSTILE_SECRET_KEY", env.TURNSTILE_SECRET_KEY);
+}
+
+function required(name: string, value: string | undefined): string {
+  if (value) return value;
+  log.error("pages.env", { error: `Missing or invalid environment variables: ${name}` });
+  throw new Error(`${name} is missing`);
 }
 
 /** The key that checks the app's short-lived file links. Throws (a 500, logged) when missing. */

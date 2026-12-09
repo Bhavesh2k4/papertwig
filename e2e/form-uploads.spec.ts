@@ -1,58 +1,17 @@
-import { expect, type Page, test } from "@playwright/test";
-import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
+import { expect, test } from "@playwright/test";
+import { addQuestion, newForm, PDF, publish, saved, signIn } from "./form-helpers";
+import { app } from "./sign-in-helpers";
 
 // Phase 3 slice 6: visitors' files and signatures, owners' picture-choice images. Files are
 // stored in local R2 (Miniflare, one state folder for app and pages) and served only from
 // the project's pages host: `http://<project>.localhost:4302` in the local build.
-
-const FORMS = `${app}/dashboard/forms`;
 
 // A real 1x1 PNG, so browsers can draw it.
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",
 );
-const PDF = Buffer.from("%PDF-1.7\n1 0 obj << >> endobj\n%%EOF\n");
 const SVG = Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>");
-
-async function signIn(page: Page): Promise<void> {
-  const ip = uniqueIp();
-  await page.setExtraHTTPHeaders({ "cf-connecting-ip": ip });
-  const email = uniqueEmail("e2e-uploads");
-  expect((await requestLink(page.request, email, ip)).status()).toBe(303);
-  await page.goto(await magicLinkFor(email));
-  await expect(page).toHaveURL(`${app}/dashboard`);
-}
-
-/** A new project and a form in it called `name`; ends in the builder. */
-async function newForm(page: Page, name: string): Promise<{ host: string; formUrl: string }> {
-  const project = `e2e-${crypto.randomUUID().slice(0, 8)}`;
-  await page.goto(`${app}/dashboard/projects`);
-  await page.getByLabel("Name", { exact: true }).fill("Site");
-  await page.getByLabel("Address").fill(project);
-  await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("list", { name: "Projects" })).toContainText(project);
-  await page.goto(FORMS);
-  await page.getByLabel("Name", { exact: true }).fill(name);
-  await page.getByRole("button", { name: "Create form" }).click();
-  await expect(page).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));
-  return { host: `http://${project}.localhost:4302`, formUrl: page.url() };
-}
-
-const saved = (page: Page) =>
-  expect(page.locator("p[role=status][data-state]")).toHaveAttribute("data-state", "saved");
-
-async function addQuestion(page: Page, type: string, label: string): Promise<void> {
-  await page.getByRole("button", { name: "Add question" }).click();
-  await page.getByRole("menuitem", { name: type, exact: true }).click();
-  await page.getByLabel("Question text").fill(label);
-  await saved(page);
-}
-
-async function publish(page: Page): Promise<void> {
-  await page.getByRole("button", { name: /^Publish/ }).click();
-  await expect(page.getByText(/Live · version \d+ at/)).toBeVisible();
-}
 
 test("a visitor uploads a file; the owner opens it by a short-lived link", async ({
   page,
@@ -65,6 +24,8 @@ test("a visitor uploads a file; the owner opens it by a short-lived link", async
 
   const visitor = await context.newPage();
   await visitor.goto(`${host}/apply`);
+  // Until React runs, the form ignores input (FormRenderer's data-ready).
+  await expect(visitor.locator("form[data-ready]")).toBeVisible();
   const input = visitor.getByLabel("Your CV");
 
   // An SVG named .pdf is refused by its bytes, and nothing is attached.
@@ -105,7 +66,8 @@ test("a visitor uploads a file; the owner opens it by a short-lived link", async
   );
   expect(file.headers()["referrer-policy"]).toBe("no-referrer");
   // A changed signature or another file's id does not open.
-  expect((await visitor.request.get(location.replace(/sig=./, "sig=A"))).status()).toBe(403);
+  const tampered = location.replace(/sig=(.)/, (_m, c: string) => `sig=${c === "A" ? "B" : "A"}`);
+  expect((await visitor.request.get(tampered)).status()).toBe(403);
 
   // Signed out, the app's link only asks for sign-in.
   const stranger = await context.browser()?.newContext();

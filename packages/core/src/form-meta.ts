@@ -15,13 +15,14 @@ export const FORM_ERRORS = {
 export { FORM_SLUG_MAX };
 
 /**
- * Paths the pages Worker keeps for its own routes (`/api/health` now; uploads, files and
- * embeds later). A form never gets one of these as its slug.
+ * Paths the pages Worker keeps for its own routes (`/api/health`, `/uploads`, `/files`,
+ * `/submit`; embeds later). A form never gets one of these as its slug.
  */
 export const RESERVED_FORM_SLUGS: ReadonlySet<string> = new Set([
   "api",
   "embed",
   "files",
+  "submit",
   "uploads",
   "w",
 ]);

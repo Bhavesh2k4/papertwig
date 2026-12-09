@@ -2,6 +2,7 @@ import {
   hyperdriveId,
   LOCAL_DATABASE_URL,
   snapshotsKvId,
+  submitRateLimitNamespace,
   uploadRateLimitNamespace,
   uploadsBucket,
 } from "@papertwig/platform/resources";
@@ -48,6 +49,21 @@ export default defineConfig({
         namespace: uploadRateLimitNamespace(mode),
         simple: { limit: 20, period: 60 },
       }),
+      // Responses per visitor address: 10 a minute (owner, DECISIONS slice 7). Counted at
+      // the edge only; the address is never stored.
+      SUBMIT_LIMIT: bindings.rateLimit({
+        namespace: submitRateLimitNamespace(mode),
+        simple: { limit: 10, period: 60 },
+      }),
+      // Turnstile (Phase 3 slice 7). The site key is public (the page sends it to the
+      // browser) but differs per environment, so it is set like PAGES_URL. In dev both are
+      // Cloudflare's always-pass test keys; elsewhere secrets/.env locally, cf deployed.
+      TURNSTILE_SITE_KEY:
+        mode === "development" ? bindings.text("1x00000000000000000000AA") : bindings.secret(),
+      TURNSTILE_SECRET_KEY:
+        mode === "development"
+          ? bindings.text("1x0000000000000000000000000000000AA")
+          : bindings.secret(),
       // Checks the app's short-lived links to visitors' files (core file-link.ts). Same
       // value as the app's: secrets/.env locally, cf for deployed Workers.
       FILE_LINK_KEY: bindings.secret(),

@@ -14,7 +14,15 @@ import { recall } from "@papertwig/core/form-recall";
 import { Button } from "@papertwig/ui/components/button";
 import { Progress, ProgressLabel } from "@papertwig/ui/components/progress";
 import { ArrowLeftIcon } from "lucide-react";
-import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { QuestionField } from "./question";
 import type { Submit, SubmitResult, Upload } from "./types";
 
@@ -28,6 +36,8 @@ type Props = {
   upload?: Upload;
   /** URL of a picture-choice image by upload id (slice 6 serves them from the pages domain). */
   imageUrl?: (imageId: string) => string;
+  /** Shown on the last page above the submit button: the live page's bot check. */
+  beforeSubmit?: ReactNode;
 };
 
 // The first control of a page or question. Base UI radios and checkboxes are spans with a
@@ -41,7 +51,14 @@ const FOCUSABLE = [
   '[tabindex="0"]',
 ].join(", ");
 
-export function FormRenderer({ definition: def, hidden, onSubmit, upload, imageUrl }: Props) {
+export function FormRenderer({
+  definition: def,
+  hidden,
+  onSubmit,
+  upload,
+  imageUrl,
+  beforeSubmit,
+}: Props) {
   const [raw, setRaw] = useState<Record<string, unknown>>({});
   const [page, setPage] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -189,6 +206,7 @@ export function FormRenderer({ definition: def, hidden, onSubmit, upload, imageU
           />
         ))}
       </div>
+      {last ? beforeSubmit : null}
       <p role="alert" className="text-sm font-medium text-destructive empty:hidden">
         {failure ||
           (errorCount > 0

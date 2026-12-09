@@ -3,6 +3,7 @@ import {
   hyperdriveId,
   outboxQueue,
   snapshotsKvId,
+  submitRateLimitNamespace,
   uploadRateLimitNamespace,
   uploadsBucket,
 } from "./resources.ts";
@@ -49,5 +50,18 @@ describe("uploadsBucket and uploadRateLimitNamespace", () => {
     expect(uploadRateLimitNamespace("preview")).not.toBe(uploadRateLimitNamespace("production"));
     expect(() => uploadsBucket("prod")).toThrow(/Unknown build mode/);
     expect(() => uploadRateLimitNamespace("prod")).toThrow(/Unknown build mode/);
+  });
+});
+
+describe("submitRateLimitNamespace", () => {
+  it("keeps preview and production apart, and apart from uploads", () => {
+    expect(submitRateLimitNamespace("preview")).not.toBe(submitRateLimitNamespace("production"));
+    for (const mode of ["preview", "production"]) {
+      expect(submitRateLimitNamespace(mode)).not.toBe(uploadRateLimitNamespace(mode));
+      expect(submitRateLimitNamespace(mode)).not.toBe(
+        uploadRateLimitNamespace(mode === "preview" ? "production" : "preview"),
+      );
+    }
+    expect(() => submitRateLimitNamespace("prod")).toThrow(/Unknown build mode/);
   });
 });

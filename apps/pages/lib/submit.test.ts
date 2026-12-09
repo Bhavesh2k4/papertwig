@@ -1,0 +1,267 @@
+import { FormDefinition } from "@papertwig/core";
+import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
+import { PLANS } from "@papertwig/core/plans";
+import { SUBMIT_BODY_BYTES, SUBMIT_ERRORS } from "@papertwig/core/submit";
+import type { StoreSubmissionResult, SubmitTarget } from "@papertwig/db/public-submission";
+import { describe, expect, it, vi } from "vitest";
+import { handleSubmit, type SubmitDeps } from "./submit.ts";
+
+const parsed = parsePagesUrl("https://{project}.papertwig.link");
+if (!parsed) throw new Error("bad setting");
+const site: PagesSite = parsed;
+
+// "skip" = yes jumps past "why" to "cv"; "why" is required when shown.
+const definition: FormDefinition = FormDefinition.parse({
+  layout: "single",
+  questions: [
+    {
+      id: "skip",
+      type: "single_choice",
+      label: "Skip?",
+      required: true,
+      options: [
+        { id: "yes", label: "Yes" },
+        { id: "no", label: "No" },
+      ],
+      rules: [
+        {
+          when: {
+            match: "all",
+            conditions: [{ left: { answer: "skip" }, op: "any_of", value: ["yes"] }],
+          },
+          jump: { question: "cv" },
+        },
+      ],
+    },
+    { id: "why", type: "short_text", label: "Why", required: true },
+    {
+      id: "cv",
+      type: "file_upload",
+      label: "CV",
+      required: false,
+      maxFiles: 2,
+      maxFileBytes: 1024,
+      kinds: ["pdf"],
+    },
+  ],
+});
+
+const VERSION = "0193b0a0-0000-7000-8000-0000000000a1";
+const KEY = "0193b0a0-0000-7000-8000-0000000000b1";
+const FILE = "0193b0a0-0000-7000-8000-0000000000c1";
+const target: SubmitTarget = {
+  workspaceId: "ws",
+  formId: "f",
+  versionId: VERSION,
+  schema: definition,
+};
+const NOW = new Date("2026-12-09T10:00:00Z");
+
+function deps(over: Partial<SubmitDeps> = {}) {
+  return {
+    site,
+    allow: vi.fn(async () => true),
+    findTarget: vi.fn(async (): Promise<SubmitTarget | null> => target),
+    exists: vi.fn(async () => false),
+    verify: vi.fn(async () => ({ ok: true }) as const),
+    plan: vi.fn(() => "free" as const),
+    store: vi.fn(
+      async (): Promise<StoreSubmissionResult> => ({
+        ok: true,
+        duplicate: false,
+        id: "s",
+        status: "accepted",
+      }),
+    ),
+    now: () => NOW,
+    ...over,
+  } satisfies SubmitDeps;
+}
+
+const valid = {
+  versionId: VERSION,
+  idempotencyKey: KEY,
+  answers: { skip: "no", why: "Because", cv: [FILE] },
+  turnstileToken: "token",
+};
+
+function request(
+  body: unknown,
+  {
+    host = "acme.papertwig.link",
+    origin = "https://acme.papertwig.link",
+    query = "form=apply",
+  }: Partial<Record<"host" | "origin" | "query", string | null>> = {},
+) {
+  const headers = new Headers({ "content-type": "application/json" });
+  if (host) headers.set("host", host);
+  if (origin) headers.set("origin", origin);
+  headers.set("cf-connecting-ip", "203.0.113.9");
+  return new Request(`https://acme.papertwig.link/submit?${query}`, {
+    method: "POST",
+    headers,
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+async function json(res: Response) {
+  return {
+    status: res.status,
+    body: (await res.json()) as { ok: boolean; message?: string; problems?: object },
+  };
+}
+
+describe("handleSubmit", () => {
+  it("stores a valid response under the version's workspace with the plan's limits", async () => {
+    const d = deps();
+    expect(await json(await handleSubmit(request(valid), d))).toEqual({
+      status: 201,
+      body: { ok: true },
+    });
+    expect(d.findTarget).toHaveBeenCalledWith("acme", "apply", VERSION);
+    expect(d.allow).toHaveBeenCalledWith("submit:203.0.113.9");
+    expect(d.verify).toHaveBeenCalledWith("token", "203.0.113.9", "acme.papertwig.link");
+    expect(d.store).toHaveBeenCalledWith(target, {
+      formId: "f",
+      versionId: VERSION,
+      idempotencyKey: KEY,
+      answers: { skip: "no", why: "Because", cv: [FILE] },
+      hidden: {},
+      spam: false,
+      uploads: [{ questionId: "cv", ids: [FILE] }],
+      responsesLimit: PLANS.free.limits.responses,
+      submissionFileBytes: PLANS.free.limits.submissionFileBytes,
+      now: NOW,
+    });
+  });
+
+  it("walks the logic on the server: a skipped question is dropped, not required", async () => {
+    const d = deps();
+    const body = { ...valid, answers: { skip: "yes", why: "sneaked in" } };
+    expect((await handleSubmit(request(body), d)).status).toBe(201);
+    expect(d.store).toHaveBeenCalledWith(
+      target,
+      expect.objectContaining({ answers: { skip: "yes" }, uploads: [] }),
+    );
+  });
+
+  it("refuses a missing required answer with its question's problem, before Turnstile", async () => {
+    const d = deps();
+    const res = await json(await handleSubmit(request({ ...valid, answers: { skip: "no" } }), d));
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe(SUBMIT_ERRORS.invalid);
+    expect(Object.keys(res.body.problems ?? {})).toEqual(["why"]);
+    expect(d.verify).not.toHaveBeenCalled();
+    expect(d.store).not.toHaveBeenCalled();
+  });
+
+  it("answers a response already stored under the key as success, without Turnstile", async () => {
+    const d = deps({ exists: vi.fn(async () => true) });
+    expect(await json(await handleSubmit(request(valid), d))).toEqual({
+      status: 200,
+      body: { ok: true },
+    });
+    expect(d.verify).not.toHaveBeenCalled();
+    expect(d.store).not.toHaveBeenCalled();
+  });
+
+  it("answers a key that arrived meanwhile (duplicate) as success", async () => {
+    const d = deps({ store: vi.fn(async () => ({ ok: true, duplicate: true }) as const) });
+    expect((await handleSubmit(request(valid), d)).status).toBe(200);
+  });
+
+  it("refuses when Turnstile fails, and stores nothing", async () => {
+    const d = deps({ verify: vi.fn(async () => ({ ok: false, reason: "rejected" }) as const) });
+    expect(await json(await handleSubmit(request(valid), d))).toEqual({
+      status: 403,
+      body: { ok: false, message: SUBMIT_ERRORS.human },
+    });
+    expect(d.store).not.toHaveBeenCalled();
+  });
+
+  it("stores a filled honeypot as spam and tells the visitor it worked", async () => {
+    const d = deps();
+    const res = await handleSubmit(request({ ...valid, website: "https://spam.example" }), d);
+    expect(res.status).toBe(201);
+    expect(d.store).toHaveBeenCalledWith(target, expect.objectContaining({ spam: true }));
+  });
+
+  it("still checks Turnstile when the honeypot is filled", async () => {
+    const d = deps({ verify: vi.fn(async () => ({ ok: false, reason: "rejected" }) as const) });
+    const res = await handleSubmit(request({ ...valid, website: "x" }), d);
+    expect(res.status).toBe(403);
+    expect(d.store).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["no host", { host: null }, 404],
+    ["a host outside the pages domain", { host: "evil.example" }, 404],
+    ["another origin", { origin: "https://evil.example" }, 403],
+    ["no origin", { origin: null }, 403],
+    ["another project's origin", { origin: "https://other.papertwig.link" }, 403],
+    ["plain http origin", { origin: "http://acme.papertwig.link" }, 403],
+    ["no form", { query: "" }, 400],
+    ["a bad form slug", { query: "form=Bad_Slug" }, 400],
+  ] as const)("refuses %s", async (_name, opts, status) => {
+    const d = deps();
+    expect((await handleSubmit(request(valid, opts), d)).status).toBe(status);
+    expect(d.store).not.toHaveBeenCalled();
+  });
+
+  it("refuses over the rate limit before reading the database", async () => {
+    const d = deps({ allow: vi.fn(async () => false) });
+    expect(await json(await handleSubmit(request(valid), d))).toEqual({
+      status: 429,
+      body: { ok: false, message: SUBMIT_ERRORS.tooMany },
+    });
+    expect(d.findTarget).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["broken JSON", "{"],
+    ["not an object", "[]"],
+    ["a bad version id", { ...valid, versionId: "v1" }],
+    ["a bad idempotency key", { ...valid, idempotencyKey: "x" }],
+    ["no idempotency key", { ...valid, idempotencyKey: undefined }],
+    ["a token too long", { ...valid, turnstileToken: "t".repeat(2049) }],
+  ])("refuses %s", async (_name, body) => {
+    const d = deps();
+    expect((await handleSubmit(request(body), d)).status).toBe(400);
+    expect(d.findTarget).not.toHaveBeenCalled();
+  });
+
+  it("refuses a body over the cap, whatever it declares", async () => {
+    const big = { ...valid, answers: { why: "x".repeat(SUBMIT_BODY_BYTES) } };
+    expect((await handleSubmit(request(big), deps())).status).toBe(413);
+  });
+
+  it("refuses a version that is not a published version of this form", async () => {
+    const d = deps({ findTarget: vi.fn(async () => null) });
+    expect(await json(await handleSubmit(request(valid), d))).toEqual({
+      status: 404,
+      body: { ok: false, message: SUBMIT_ERRORS.notTaking },
+    });
+    expect(d.verify).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["files", 409, SUBMIT_ERRORS.files],
+    ["files_too_big", 413, SUBMIT_ERRORS.tooBig],
+    ["form_not_found", 404, SUBMIT_ERRORS.notTaking],
+  ] as const)("maps a store refusal %s", async (error, status, message) => {
+    const d = deps({ store: vi.fn(async () => ({ ok: false, error }) as const) });
+    expect(await json(await handleSubmit(request(valid), d))).toEqual({
+      status,
+      body: { ok: false, message },
+    });
+  });
+
+  it("lets a database error through (logged by the Worker as a 500)", async () => {
+    const d = deps({
+      store: vi.fn(async () => {
+        throw new Error("db down");
+      }),
+    });
+    await expect(handleSubmit(request(valid), d)).rejects.toThrow("db down");
+  });
+});

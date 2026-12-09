@@ -94,9 +94,9 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `custom_domain` | workspace_id, project_id, hostname (unique), status, provider_id |
 | `form` | workspace_id, project_id, kind (form, waitlist), name, slug, status (draft, published), draft_schema, draft_revision, published_version_id (one of its own versions) |
 | `form_version` | workspace_id, form_id, number (1, 2, 3 per form), schema; immutable (trigger) |
-| `submission` | primary key (workspace_id, created_at, id); form_id, version_id, answers (jsonb), email, status (accepted, over_quota, spam) |
-| `upload` | workspace_id, form_id, purpose (answer, picture), question_id (answers only), name, size, content type (from the bytes), submission_id (null until submitted; its foreign key comes with `submission`); R2 key `w/<workspace>/f/<form>/<id>`; storage used is the sum of `size` |
-| `submission_key` | workspace_id; unique (form_id, idempotency_key); stops duplicates, survives later partitioning |
+| `submission` | primary key (workspace_id, created_at, id); form_id, version_id (the version the visitor answered), answers and hidden (jsonb), email (null until the waitlist), status (accepted, over_quota, spam) |
+| `upload` | workspace_id, form_id, purpose (answer, picture), question_id (answers only), name, size, content type (from the bytes), submission_id and submission_created_at (null until submitted; together a foreign key to `submission`'s key, no cascade); R2 key `w/<workspace>/f/<form>/<id>`; storage used is the sum of `size` |
+| `submission_key` | workspace_id; primary key (form_id, idempotency_key); points at its submission; stops duplicates, survives later partitioning |
 | `waitlist_entry` | workspace_id; unique (form_id, email_normalised); ref_code (unique), referred_by, join_seq, verified_at, referral_count, position |
 | `changelog_post` | workspace_id, project_id, slug, title, body_md, status, published_at |
 | `idea` | workspace_id, project_id, title, body, status, vote_count |
@@ -143,12 +143,20 @@ take 60 seconds or more to update elsewhere). Deleting a form, project or worksp
 a job that deletes its versions' copies. `PAGES_URL` (`https://{project}.papertwig.link`;
 preview `https://{project}--preview.papertwig.link`) says where pages live.
 
-**Submit.** Rate limit, Turnstile, load published schema, build the Zod validator
-from it, walk the logic path on the server (the same `core` walker the renderer uses;
-never trust which questions the client says it showed), then in one transaction insert
-the idempotency key, submission, usage counter and outbox row, and attach the
-submission's uploads. Respond, then enqueue. A cron job re-enqueues unprocessed outbox
-rows.
+**Submit.** The page posts JSON to `/submit?form=<slug>` on its own host with the
+version it showed, an idempotency key made once per fill, the Turnstile token and the
+honeypot. The pages Worker checks the Origin, rate limits by address, loads that version
+if it belongs to the published form on that host, builds the Zod validator from it and
+walks the logic path on the server (the same `core` walker the renderer uses; never trust
+which questions the client says it showed). A key already stored answers success before
+Turnstile (tokens work once, so a retry must not need a new one). Then Turnstile, then
+the honeypot (filled: stored as spam, not counted, visitor sees success). One
+transaction adds to the usage counter (past the plan's cap the response is stored as
+`over_quota`), inserts the submission and its key (a key already there rolls it all back
+and answers success), and attaches the response's uploads (only this form's unattached
+files for those questions, within the plan's bytes per response). From slice 9 the same
+transaction adds an outbox row; respond, then enqueue, and a cron job re-enqueues
+unprocessed outbox rows.
 
 **Logic.** A form's logic is part of its versioned schema: rules with conditions,
 forward jumps, variables and calculations, scores and endings. Jumps only point
@@ -274,10 +282,10 @@ bursts; archive old rows to R2. These are estimates: load test first.
 ## Environment variables
 
 `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
-`GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `TURNSTILE_SITE_KEY`,
-`TURNSTILE_SECRET_KEY`, `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`,
+`GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`,
 `IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY`, `OUTBOX_KEY`, `PAGES_URL` (app and pages,
-not secret), `FILE_LINK_KEY` (app and pages, secret), `CLOUDFLARE_ACCOUNT_ID`,
+not secret), `FILE_LINK_KEY` (app and pages, secret), `TURNSTILE_SITE_KEY` (pages, not
+secret) and `TURNSTILE_SECRET_KEY` (pages, secret), `CLOUDFLARE_ACCOUNT_ID`,
 `CLOUDFLARE_API_TOKEN`. Local values live in one git-ignored file, `secrets/.env`,
 read by every app's Vite `envDir` and the database scripts; `secrets/.env.example` is
 committed with names only. Each Worker gets only the secrets its config declares.

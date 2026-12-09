@@ -1,0 +1,68 @@
+import { expect, type Page } from "@playwright/test";
+import { Client } from "pg";
+import { app, localEnv, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
+
+// Building and publishing a form from the dashboard, for the uploads and submit tests.
+// Published forms live on the project's pages host: `http://<project>.localhost:4302` in
+// the local build.
+
+export const FORMS = `${app}/dashboard/forms`;
+
+export const PDF = Buffer.from("%PDF-1.7\n1 0 obj << >> endobj\n%%EOF\n");
+
+/** Signs in as a new user from a new address (each test its own workspace). */
+export async function signIn(page: Page): Promise<void> {
+  const ip = uniqueIp();
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": ip });
+  const email = uniqueEmail("e2e-forms");
+  expect((await requestLink(page.request, email, ip)).status()).toBe(303);
+  await page.goto(await magicLinkFor(email));
+  await expect(page).toHaveURL(`${app}/dashboard`);
+}
+
+/** A new project and a form in it called `name`; ends in the builder. */
+export async function newForm(
+  page: Page,
+  name: string,
+): Promise<{ host: string; formUrl: string }> {
+  const project = `e2e-${crypto.randomUUID().slice(0, 8)}`;
+  await page.goto(`${app}/dashboard/projects`);
+  await page.getByLabel("Name", { exact: true }).fill("Site");
+  await page.getByLabel("Address").fill(project);
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByRole("list", { name: "Projects" })).toContainText(project);
+  await page.goto(FORMS);
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByRole("button", { name: "Create form" }).click();
+  await expect(page).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));
+  return { host: `http://${project}.localhost:4302`, formUrl: page.url() };
+}
+
+export const saved = (page: Page) =>
+  expect(page.locator("p[role=status][data-state]")).toHaveAttribute("data-state", "saved");
+
+export async function addQuestion(page: Page, type: string, label: string): Promise<void> {
+  await page.getByRole("button", { name: "Add question" }).click();
+  await page.getByRole("menuitem", { name: type, exact: true }).click();
+  await page.getByLabel("Question text").fill(label);
+  await saved(page);
+}
+
+export async function publish(page: Page): Promise<void> {
+  await page.getByRole("button", { name: /^Publish/ }).click();
+  await expect(page.getByText(/Live · version \d+ at/)).toBeVisible();
+}
+
+/** Runs one query on the local database (the e2e builds use it). */
+export async function query<T extends Record<string, unknown>>(
+  text: string,
+  values: unknown[] = [],
+): Promise<T[]> {
+  const client = new Client({ connectionString: localEnv().DATABASE_URL });
+  await client.connect();
+  try {
+    return (await client.query<T>(text, values)).rows;
+  } finally {
+    await client.end();
+  }
+}

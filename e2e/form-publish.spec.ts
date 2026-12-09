@@ -80,9 +80,11 @@ test("publish, open the live page, edit, republish; old versions stay as they we
   // The live page, on its own host: the app's session cookie is not sent there.
   const visitor = await context.newPage();
   const cookies: string[] = [];
+  // Only the live host's requests: Turnstile's keep going after the test ends.
   visitor.on("request", async (r) => {
+    if (!r.url().startsWith(live)) return;
     const c = await r.headerValue("cookie");
-    if (c && r.url().startsWith(live)) cookies.push(c);
+    if (c) cookies.push(c);
   });
   const res = await visitor.goto(live);
   expect(res?.status()).toBe(200);
