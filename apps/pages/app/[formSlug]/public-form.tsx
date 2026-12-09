@@ -2,15 +2,12 @@
 
 import type { FormDefinition } from "@papertwig/core";
 import { FormRenderer, type Submit, type Upload } from "@papertwig/ui/form";
-
-// Answers are not stored until the Submit slice (Phase 3 slice 7). Until then the form
-// says so instead of pretending to send.
-const submit: Submit = async () => ({
-  ok: false,
-  message: "This form is not taking responses yet. Please try again later.",
-});
+import { useCallback, useRef, useState } from "react";
+import { Turnstile } from "./turnstile";
 
 const FAILED = "The file could not be saved. Please try again.";
+const NOT_SENT = "Your answers could not be sent. Check your connection and try again.";
+const WAIT = "Please wait for the check above to finish, then submit again.";
 
 // Files go to this host's /uploads (Phase 3 slice 6), which checks them again by their
 // bytes. The name travels URI-encoded because headers carry only Latin-1.
@@ -42,15 +39,64 @@ function uploader(formSlug: string): Upload {
 /** Picture-choice images are public on the form's own host. */
 const imageUrl = (imageId: string) => `/files/${imageId}`;
 
+type Reply = { ok?: unknown; message?: unknown; problems?: unknown };
+
 export function PublicForm({
   formSlug,
+  versionId,
   definition,
   hidden,
+  turnstileSiteKey,
 }: {
   formSlug: string;
+  versionId: string;
   definition: FormDefinition;
   hidden: Record<string, string>;
+  turnstileSiteKey: string;
 }) {
+  // One key per fill of the form: a double click or a retry stores one response (slice 7).
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const token = useRef<string | null>(null);
+  const resetCheck = useRef<() => void>(() => {});
+  const honeypot = useRef<HTMLInputElement>(null);
+  const onToken = useCallback((t: string | null) => {
+    token.current = t;
+  }, []);
+  const onReset = useCallback((reset: () => void) => {
+    resetCheck.current = reset;
+  }, []);
+
+  const submit: Submit = async ({ answers, hidden: hiddenValues }) => {
+    if (!token.current) return { ok: false, message: WAIT };
+    let body: Reply | null = null;
+    try {
+      const res = await fetch(`/submit?${new URLSearchParams({ form: formSlug })}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          versionId,
+          idempotencyKey,
+          answers,
+          hidden: hiddenValues,
+          turnstileToken: token.current,
+          website: honeypot.current?.value ?? "",
+        }),
+      });
+      body = (await res.json().catch(() => null)) as Reply | null;
+    } catch {
+      // A lost reply may still have been stored; the same key makes a retry safe.
+      return { ok: false, message: NOT_SENT };
+    }
+    if (body?.ok === true) return { ok: true };
+    // A token works once: get a fresh one before the visitor tries again.
+    resetCheck.current();
+    return {
+      ok: false,
+      message: typeof body?.message === "string" ? body.message : NOT_SENT,
+      problems: isProblems(body?.problems) ? body.problems : undefined,
+    };
+  };
+
   return (
     <FormRenderer
       definition={definition}
@@ -58,6 +104,27 @@ export function PublicForm({
       onSubmit={submit}
       upload={uploader(formSlug)}
       imageUrl={imageUrl}
+      beforeSubmit={
+        <>
+          {/* The honeypot: off screen, out of the tab order and hidden from assistive
+              technology, so only bots fill it. */}
+          <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+            <label>
+              Leave this empty
+              <input ref={honeypot} name="website" type="text" tabIndex={-1} autoComplete="off" />
+            </label>
+          </div>
+          <Turnstile siteKey={turnstileSiteKey} onToken={onToken} onReset={onReset} />
+        </>
+      }
     />
+  );
+}
+
+function isProblems(value: unknown): value is Record<string, string> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Object.values(value).every((v) => typeof v === "string")
   );
 }

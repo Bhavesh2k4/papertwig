@@ -10,7 +10,7 @@ import { Client } from "pg";
 export const app = "http://localhost:4301";
 export const STATE_FILE = "e2e/.auth/user.json";
 
-function localEnv(): Record<string, string> {
+export function localEnv(): Record<string, string> {
   return parseEnv(readFileSync(new URL("../secrets/.env", import.meta.url), "utf8"));
 }
 

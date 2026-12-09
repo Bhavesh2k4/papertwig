@@ -8,6 +8,7 @@ import { createForm, deleteForm, PICTURE_GONE, publishForm, saveDraft } from "./
 import type { Db } from "./outbox.ts";
 import { createProject, deleteProject } from "./project.ts";
 import { findLiveForm } from "./public-form.ts";
+import { storeSubmission } from "./public-submission.ts";
 import {
   findServedFile,
   insertUpload,
@@ -75,7 +76,7 @@ async function liveForm(ws: WorkspaceId) {
   if (!f.ok) throw new Error(f.error);
   const r = await publishForm(ws, db, key, "free", { id: f.id, revision: 0 });
   if (!r.ok) throw new Error(r.error);
-  return { id: f.id, projectId: p.project.id, projectSlug: slug };
+  return { id: f.id, projectId: p.project.id, projectSlug: slug, versionId: r.versionId };
 }
 
 const answer = (formId: string, size = 100): NewUpload => ({
@@ -224,7 +225,19 @@ describe("sweepUnattachedUploads", () => {
     const attached = answer(f.id);
     const picture = { ...answer(f.id), purpose: "picture" as const, questionId: null };
     for (const u of [old, fresh, attached, picture]) await insertUpload(db, wsA, u, GB);
-    await db.update(upload).set({ submissionId: uuidv7() }).where(eq(upload.id, attached.id));
+    const stored = await storeSubmission(db, wsA, {
+      formId: f.id,
+      versionId: f.versionId,
+      idempotencyKey: uuidv7(),
+      answers: { cv: [attached.id] },
+      hidden: {},
+      spam: false,
+      uploads: [{ questionId: "cv", ids: [attached.id] }],
+      responsesLimit: 1000,
+      submissionFileBytes: GB,
+      now: new Date(),
+    });
+    expect(stored).toMatchObject({ ok: true, duplicate: false });
     for (const u of [old, attached, picture]) await age(u.id, 25);
 
     const removed: string[] = [];

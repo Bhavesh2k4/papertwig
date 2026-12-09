@@ -1,0 +1,215 @@
+import { currentPeriod } from "@papertwig/core/plans";
+import type { AnswerUploads } from "@papertwig/core/submit";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { uuidv7 } from "uuidv7";
+import type { Db } from "./outbox.ts";
+import { form, formVersion } from "./schema/form.ts";
+import { project } from "./schema/project.ts";
+import { submission, submissionKey } from "./schema/submission.ts";
+import { upload } from "./schema/upload.ts";
+import { usageCounter } from "./schema/usage.ts";
+
+// Responses as the pages Worker stores them (Phase 3 slice 7; ARCHITECTURE.md, Submit).
+// Not a tenant repository: a visitor has no signed-in workspace. The workspace comes from
+// the published form the host and path resolve to (findSubmitTarget), never from request
+// input (AGENTS.md); every later statement is scoped by it. The inbox (slice 8) reads
+// responses through a tenant repository.
+
+export type SubmitTarget = {
+  workspaceId: string;
+  formId: string;
+  versionId: string;
+  schema: unknown;
+};
+
+/**
+ * The version `versionId` of the published form at `<projectSlug>`'s `/<formSlug>`: the
+ * version the visitor's page showed. It may be older than the live one (the owner
+ * republished meanwhile); the response is checked against it and points at it. Null when
+ * the project, the form or that version of it is not there, or the form is not published.
+ */
+export async function findSubmitTarget(
+  db: Db,
+  projectSlug: string,
+  formSlug: string,
+  versionId: string,
+): Promise<SubmitTarget | null> {
+  const [row] = await db
+    .select({
+      workspaceId: form.workspaceId,
+      formId: form.id,
+      versionId: formVersion.id,
+      schema: formVersion.schema,
+    })
+    .from(project)
+    .innerJoin(
+      form,
+      and(
+        eq(form.workspaceId, project.workspaceId),
+        eq(form.projectId, project.id),
+        eq(form.slug, formSlug),
+        eq(form.status, "published"),
+      ),
+    )
+    .innerJoin(
+      formVersion,
+      and(
+        eq(formVersion.workspaceId, form.workspaceId),
+        eq(formVersion.formId, form.id),
+        eq(formVersion.id, versionId),
+      ),
+    )
+    .where(eq(project.slug, projectSlug));
+  return row ?? null;
+}
+
+/** True when a response with this idempotency key is already stored for the form. */
+export async function submissionExists(
+  db: Db,
+  workspaceId: string,
+  formId: string,
+  idempotencyKey: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: submissionKey.submissionId })
+    .from(submissionKey)
+    .where(
+      and(
+        eq(submissionKey.workspaceId, workspaceId),
+        eq(submissionKey.formId, formId),
+        eq(submissionKey.idempotencyKey, idempotencyKey),
+      ),
+    );
+  return row !== undefined;
+}
+
+export type NewSubmission = {
+  formId: string;
+  versionId: string;
+  idempotencyKey: string;
+  answers: Record<string, unknown>;
+  hidden: Record<string, string>;
+  /** The honeypot was filled: stored as spam, not counted. */
+  spam: boolean;
+  uploads: AnswerUploads[];
+  /** The plan's responses per month; past it a response is stored as over_quota. */
+  responsesLimit: number;
+  /** The plan's bytes of files in one response. */
+  submissionFileBytes: number;
+  now: Date;
+};
+
+export type SubmissionStatus = "accepted" | "over_quota" | "spam";
+
+export type StoreSubmissionResult =
+  | { ok: true; duplicate: false; id: string; status: SubmissionStatus }
+  | { ok: true; duplicate: true }
+  | { ok: false; error: "files" | "files_too_big" | "form_not_found" };
+
+class Rollback extends Error {
+  constructor(readonly result: StoreSubmissionResult) {
+    super("rollback");
+  }
+}
+
+/**
+ * Stores one response in one transaction: counts it (unless spam), inserts it and its
+ * idempotency key, and attaches its uploads. A key already there (a double click, a retry)
+ * rolls everything back and is `duplicate`, so one response is stored and counted once.
+ * The uploads must be this form's unattached answer files for those very questions, all of
+ * them, within the plan's bytes per response; otherwise nothing is stored. Longer than
+ * usual on purpose: the steps share one transaction, and their order is the point.
+ */
+export async function storeSubmission(
+  db: Db,
+  workspaceId: string,
+  input: NewSubmission,
+): Promise<StoreSubmissionResult> {
+  try {
+    return await db.transaction(async (tx): Promise<StoreSubmissionResult> => {
+      let status: SubmissionStatus = "spam";
+      if (!input.spam) {
+        // One statement, so concurrent responses never lose a count (as usage.ts addUsage).
+        const [counted] = await tx
+          .insert(usageCounter)
+          .values({ workspaceId, metric: "responses", period: currentPeriod(input.now), count: 1 })
+          .onConflictDoUpdate({
+            target: [usageCounter.workspaceId, usageCounter.metric, usageCounter.period],
+            set: { count: sql`${usageCounter.count} + 1`, updatedAt: input.now },
+          })
+          .returning({ count: usageCounter.count });
+        status = (counted?.count ?? 0) > input.responsesLimit ? "over_quota" : "accepted";
+      }
+
+      const id = uuidv7();
+      const createdAt = input.now;
+      await tx.insert(submission).values({
+        id,
+        workspaceId,
+        createdAt,
+        formId: input.formId,
+        versionId: input.versionId,
+        answers: input.answers,
+        hidden: input.hidden,
+        status,
+      });
+      const keyed = await tx
+        .insert(submissionKey)
+        .values({
+          workspaceId,
+          formId: input.formId,
+          idempotencyKey: input.idempotencyKey,
+          submissionId: id,
+          submissionCreatedAt: createdAt,
+        })
+        .onConflictDoNothing()
+        .returning({ id: submissionKey.submissionId });
+      if (keyed.length === 0) throw new Rollback({ ok: true, duplicate: true });
+
+      const wanted = input.uploads.reduce((n, u) => n + u.ids.length, 0);
+      if (wanted > 0) {
+        const attached = await tx
+          .update(upload)
+          .set({ submissionId: id, submissionCreatedAt: createdAt })
+          .where(
+            and(
+              eq(upload.workspaceId, workspaceId),
+              eq(upload.formId, input.formId),
+              eq(upload.purpose, "answer"),
+              isNull(upload.submissionId),
+              or(
+                ...input.uploads.map((u) =>
+                  and(eq(upload.questionId, u.questionId), inArray(upload.id, u.ids)),
+                ),
+              ),
+            ),
+          )
+          .returning({ size: upload.size });
+        if (attached.length !== wanted) throw new Rollback({ ok: false, error: "files" });
+        const bytes = attached.reduce((n, a) => n + a.size, 0);
+        if (bytes > input.submissionFileBytes) {
+          throw new Rollback({ ok: false, error: "files_too_big" });
+        }
+      }
+      return { ok: true, duplicate: false, id, status };
+    });
+  } catch (err) {
+    if (err instanceof Rollback) return err.result;
+    if (isFormGone(err)) return { ok: false, error: "form_not_found" };
+    throw err;
+  }
+}
+
+// The form or version was deleted between the lookup and the insert (their foreign keys).
+function isFormGone(err: unknown): boolean {
+  for (let e: unknown = err; e instanceof Error; e = e.cause) {
+    const pg = e as Error & { code?: unknown; constraint?: unknown };
+    if (
+      pg.code === "23503" &&
+      (pg.constraint === "submission_form_fk" || pg.constraint === "submission_version_fk")
+    ) {
+      return true;
+    }
+  }
+  return false;
+}

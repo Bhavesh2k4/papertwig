@@ -56,3 +56,9 @@ export function uploadRateLimitNamespace(mode: string | undefined): string {
   workerName("check", mode);
   return mode === "preview" ? "3602" : "3601";
 }
+
+// Responses per visitor address on the pages Worker (Phase 3 slice 7), apart from uploads.
+export function submitRateLimitNamespace(mode: string | undefined): string {
+  workerName("check", mode);
+  return mode === "preview" ? "3604" : "3603";
+}
