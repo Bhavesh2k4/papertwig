@@ -4,12 +4,19 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
-**Current slice:** 8 (inbox) on branch `phase3-slice8`, waiting for owner review. Slice 7
-merged (PR #22) and on preview.
+**Current slice:** 8 (inbox) merged (PR #23) and on preview. Next: owner's check on
+preview, then the slice 9 (email alert) plan.
 
 ## Done (Phase 3)
 
-- Slice 8, inbox, 2026-12-10 (branch `phase3-slice8`, in review). Migration
+- Slice 8 on preview, 2026-12-10: PR #23 merged (`2d4ab52`). CI on `main` and Deploy run
+  48550302448 green: build, migrate (`0008_submission_counted` applied to the preview
+  database), deploy jobs, pages and app, smoke check. Checked from outside: the responses
+  route on the preview app redirects to `/sign-in` when signed out. Read-only check of the
+  preview database: 9 migrations, `submission.counted` NOT NULL, `submission_counted`
+  check present; no responses there yet, so the backfill had nothing to fill. Not checked
+  on preview: the inbox itself (needs a signed-in owner and a submitted response).
+- Slice 8, inbox, 2026-12-10 (merged, PR #23). Migration
   `0008_submission_counted.sql`: `submission.counted` (filled from status: accepted and
   over_quota true, spam false; then NOT NULL; check only spam may be false); submit
   writes it. Core: `inbox.ts` (URL query that falls back instead of failing, bulk input
@@ -876,13 +883,12 @@ merged (PR #22) and on preview.
 
 ## Next
 
-Owner: review slice 8 (branch `phase3-slice8`), then commit, PR and deploy with your go;
-the deploy applies migration `0008` to the preview database. On preview after that:
-publish a form with a file question on `<project>--preview.papertwig.link`, submit it
-(the Turnstile widget should pass by itself or with one click), read it in Responses and
-open its file; measure submit p95. Production `PAGES_URL`, `FILE_LINK_KEY`, a production
-Turnstile widget and its keys, and the `*.papertwig.link/*` route wait for launch. Then
-slice 9 (email alert) plan.
+Owner, on preview: publish a form with a file question on
+`<project>--preview.papertwig.link`, submit it (the Turnstile widget should pass by
+itself or with one click), then in Responses search for it, move it to Spam and back,
+open its file and delete it. After that, measure submit p95 on preview. Production
+`PAGES_URL`, `FILE_LINK_KEY`, a production Turnstile widget and its keys, and the
+`*.papertwig.link/*` route wait for launch. Then slice 9 (email alert) plan.
 
 Owner: on preview, sign in and check the session cookie flags, the per-address limit,
 and rename, export and delete. Still to place in Phase 2: a database readiness check next to `/api/health`. Preview pages get
