@@ -258,9 +258,9 @@ describe("storeSubmission", () => {
       status: "over_quota",
     });
     expect(await responses(ws)).toBe(4);
-    expect((await submissions(f.id)).map((s) => s.status).sort()).toEqual([
-      "accepted",
-      "over_quota",
+    expect((await submissions(f.id)).map((s) => `${s.status}:${s.counted}`).sort()).toEqual([
+      "accepted:true",
+      "over_quota:true",
     ]);
   });
 
@@ -271,6 +271,7 @@ describe("storeSubmission", () => {
       status: "spam",
     });
     expect(await responses(ws)).toBe(0);
+    expect((await submissions(f.id)).map((s) => s.counted)).toEqual([false]);
   });
 
   it("attaches the response's own files", async () => {
@@ -394,6 +395,7 @@ describe("workspace A cannot reach B", () => {
         answers: {},
         hidden: {},
         status: "accepted",
+        counted: true,
       }),
     ).rejects.toThrow();
     const out = await storeSubmission(db, wsB, response(b));
@@ -420,6 +422,25 @@ describe("workspace A cannot reach B", () => {
 });
 
 describe("database checks", () => {
+  it("refuses an uncounted response outside Spam; Spam may be either", async () => {
+    const f = await liveForm(wsA);
+    const base = {
+      workspaceId: wsA,
+      formId: f.id,
+      versionId: f.versionId,
+      answers: {},
+      hidden: {},
+    };
+    for (const status of ["accepted", "over_quota"] as const) {
+      await expect(
+        db.insert(submission).values({ ...base, id: uuidv7(), status, counted: false }),
+      ).rejects.toThrow();
+    }
+    for (const counted of [true, false]) {
+      await db.insert(submission).values({ ...base, id: uuidv7(), status: "spam", counted });
+    }
+  });
+
   it("refuses an unknown status, non-object answers and half a file link", async () => {
     const f = await liveForm(wsA);
     const base = {
@@ -429,6 +450,7 @@ describe("database checks", () => {
       answers: {},
       hidden: {},
       status: "accepted" as const,
+      counted: true,
     };
     await expect(
       db.insert(submission).values({ ...base, id: uuidv7(), status: sql`'maybe'` as never }),

@@ -1,0 +1,325 @@
+import { currentPeriod, type FormDefinition } from "@papertwig/core";
+import type { InboxView } from "@papertwig/core/inbox";
+import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import type { Db } from "./outbox.ts";
+import { form, formVersion } from "./schema/form.ts";
+import { submission } from "./schema/submission.ts";
+import { upload } from "./schema/upload.ts";
+import { usageCounter } from "./schema/usage.ts";
+import type { WorkspaceId } from "./tenant.ts";
+
+// Tenant repository for responses (Phase 3 slice 8, the inbox). Every function takes the
+// workspace id first and scopes every statement by it and by the form, so a form or
+// response of another workspace reads as not found and changes nothing. Responses past
+// the plan's cap (`over_quota`) are hidden (PRODUCT.md): never listed, opened, moved or
+// deleted here, only counted. Visitors' responses are stored by public-submission.ts.
+
+export type InboxRow = { id: string; createdAt: Date; answers: Record<string, unknown> };
+
+export type InboxPage = {
+  form: { id: string; name: string; live: FormDefinition | null };
+  rows: InboxRow[];
+  /** The id to pass as `before` for the next page, or null on the last one. */
+  next: string | null;
+  /** Responses kept past the plan's cap, which the owner cannot see. */
+  hidden: number;
+};
+
+export type InboxQueryInput = {
+  formId: string;
+  view: InboxView;
+  q: string;
+  before?: string | undefined;
+  limit: number;
+};
+
+const STATUS: Record<InboxView, "accepted" | "spam"> = { inbox: "accepted", spam: "spam" };
+
+/** `%` and `_` (and the escape itself) match only themselves in an ILIKE pattern. */
+function likePattern(q: string): string {
+  return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+/**
+ * One page of a form's responses, newest first. `q` matches the text of any answer or
+ * hidden field (choice answers match their option ids, not their labels). `before` is the
+ * last id of the previous page; an id that is gone (deleted meanwhile) gives an empty page.
+ * Null when the form is not the workspace's.
+ */
+export async function listSubmissions(
+  workspaceId: WorkspaceId,
+  db: Db,
+  input: InboxQueryInput,
+): Promise<InboxPage | null> {
+  const [found] = await db
+    .select({ id: form.id, name: form.name, live: formVersion.schema })
+    .from(form)
+    .leftJoin(
+      formVersion,
+      and(
+        eq(formVersion.workspaceId, form.workspaceId),
+        eq(formVersion.id, form.publishedVersionId),
+      ),
+    )
+    .where(and(eq(form.workspaceId, workspaceId), eq(form.id, input.formId)));
+  if (!found) return null;
+
+  const mine = and(eq(submission.workspaceId, workspaceId), eq(submission.formId, found.id));
+  const pattern = likePattern(input.q);
+  const search =
+    input.q === ""
+      ? undefined
+      : sql`(exists (select 1 from jsonb_each_text(${submission.answers}) a where a.value ilike ${pattern})
+          or exists (select 1 from jsonb_each_text(${submission.hidden}) h where h.value ilike ${pattern}))`;
+  const after =
+    input.before === undefined
+      ? undefined
+      : sql`(${submission.createdAt}, ${submission.id}) < (
+          select s.created_at, s.id from submission s
+          where s.workspace_id = ${workspaceId} and s.form_id = ${found.id} and s.id = ${input.before})`;
+
+  const rows = await db
+    .select({ id: submission.id, createdAt: submission.createdAt, answers: submission.answers })
+    .from(submission)
+    .where(and(mine, eq(submission.status, STATUS[input.view]), search, after))
+    .orderBy(desc(submission.createdAt), desc(submission.id))
+    .limit(input.limit + 1);
+  const [hidden] = await db
+    .select({ n: count() })
+    .from(submission)
+    .where(and(mine, eq(submission.status, "over_quota")));
+
+  const page = rows.slice(0, input.limit);
+  return {
+    form: { id: found.id, name: found.name, live: (found.live as FormDefinition | null) ?? null },
+    rows: page.map((r) => ({ ...r, answers: r.answers as Record<string, unknown> })),
+    next: rows.length > input.limit ? (page.at(-1)?.id ?? null) : null,
+    hidden: hidden?.n ?? 0,
+  };
+}
+
+export type ResponseFile = { id: string; questionId: string | null; name: string; size: number };
+
+export type ResponseRecord = {
+  id: string;
+  createdAt: Date;
+  status: "accepted" | "spam";
+  answers: Record<string, unknown>;
+  hidden: Record<string, string>;
+  form: { id: string; name: string };
+  /** The version the visitor answered, so the answers match their questions. */
+  version: { number: number; schema: FormDefinition };
+  files: ResponseFile[];
+};
+
+/** One response of the workspace's form, with its version and files; null if not visible. */
+export async function getSubmission(
+  workspaceId: WorkspaceId,
+  db: Db,
+  formId: string,
+  id: string,
+): Promise<ResponseRecord | null> {
+  const [row] = await db
+    .select({
+      id: submission.id,
+      createdAt: submission.createdAt,
+      status: submission.status,
+      answers: submission.answers,
+      hidden: submission.hidden,
+      formName: form.name,
+      number: formVersion.number,
+      schema: formVersion.schema,
+    })
+    .from(submission)
+    .innerJoin(
+      form,
+      and(eq(form.workspaceId, submission.workspaceId), eq(form.id, submission.formId)),
+    )
+    .innerJoin(
+      formVersion,
+      and(
+        eq(formVersion.workspaceId, submission.workspaceId),
+        eq(formVersion.formId, submission.formId),
+        eq(formVersion.id, submission.versionId),
+      ),
+    )
+    .where(
+      and(
+        eq(submission.workspaceId, workspaceId),
+        eq(submission.formId, formId),
+        eq(submission.id, id),
+      ),
+    );
+  if (!row || row.status === "over_quota") return null;
+  const files = await db
+    .select({ id: upload.id, questionId: upload.questionId, name: upload.name, size: upload.size })
+    .from(upload)
+    .where(
+      and(
+        eq(upload.workspaceId, workspaceId),
+        eq(upload.formId, formId),
+        eq(upload.submissionId, row.id),
+        eq(upload.submissionCreatedAt, row.createdAt),
+      ),
+    )
+    .orderBy(asc(upload.createdAt), asc(upload.id));
+  return {
+    id: row.id,
+    createdAt: row.createdAt,
+    status: row.status,
+    answers: row.answers as Record<string, unknown>,
+    hidden: row.hidden as Record<string, string>,
+    form: { id: formId, name: row.formName },
+    version: { number: row.number, schema: row.schema as FormDefinition },
+    files,
+  };
+}
+
+const visible = (workspaceId: WorkspaceId, formId: string, ids: string[]) =>
+  and(
+    eq(submission.workspaceId, workspaceId),
+    eq(submission.formId, formId),
+    inArray(submission.id, ids),
+    inArray(submission.status, ["accepted", "spam"]),
+  );
+
+/**
+ * Deletes the form's visible responses among `ids`; returns how many went. Their files
+ * are detached first (no cascade): the jobs Worker's sweep then deletes the rows and the
+ * stored objects, within a day. Their idempotency keys go with them (cascade). Usage is
+ * not given back: it counts responses received.
+ */
+export async function deleteSubmissions(
+  workspaceId: WorkspaceId,
+  db: Db,
+  formId: string,
+  ids: string[],
+): Promise<number> {
+  if (ids.length === 0) return 0;
+  return db.transaction(async (tx) => {
+    const gone = await tx
+      .select({ id: submission.id, createdAt: submission.createdAt })
+      .from(submission)
+      .where(visible(workspaceId, formId, ids))
+      .for("update");
+    if (gone.length === 0) return 0;
+    await tx
+      .update(upload)
+      .set({ submissionId: null, submissionCreatedAt: null })
+      .where(
+        and(
+          eq(upload.workspaceId, workspaceId),
+          eq(upload.formId, formId),
+          isNotNull(upload.submissionId),
+          inArray(
+            upload.submissionId,
+            gone.map((g) => g.id),
+          ),
+        ),
+      );
+    const deleted = await tx
+      .delete(submission)
+      .where(
+        visible(
+          workspaceId,
+          formId,
+          gone.map((g) => g.id),
+        ),
+      )
+      .returning({ id: submission.id });
+    return deleted.length;
+  });
+}
+
+/** Moves the form's Inbox responses among `ids` to Spam; returns how many moved. */
+export async function markSubmissionsSpam(
+  workspaceId: WorkspaceId,
+  db: Db,
+  formId: string,
+  ids: string[],
+): Promise<number> {
+  if (ids.length === 0) return 0;
+  const moved = await db
+    .update(submission)
+    .set({ status: "spam" })
+    .where(
+      and(
+        eq(submission.workspaceId, workspaceId),
+        eq(submission.formId, formId),
+        inArray(submission.id, ids),
+        eq(submission.status, "accepted"),
+      ),
+    )
+    .returning({ id: submission.id });
+  return moved.length;
+}
+
+export type RestoreResult = { restored: number; overQuota: number };
+
+/**
+ * Moves the form's Spam responses among `ids` back. One never counted (the honeypot's)
+ * is counted now, in this month, and past the plan's cap is kept hidden as `over_quota`,
+ * as if it had just arrived; one already counted goes back to the Inbox without counting
+ * again. Locked first, so two restores of the same response count it once.
+ */
+export async function restoreSubmissions(
+  workspaceId: WorkspaceId,
+  db: Db,
+  formId: string,
+  ids: string[],
+  rules: { responsesLimit: number; now: Date },
+): Promise<RestoreResult> {
+  if (ids.length === 0) return { restored: 0, overQuota: 0 };
+  return db.transaction(async (tx) => {
+    const spam = await tx
+      .select({ id: submission.id, counted: submission.counted })
+      .from(submission)
+      .where(
+        and(
+          eq(submission.workspaceId, workspaceId),
+          eq(submission.formId, formId),
+          inArray(submission.id, ids),
+          eq(submission.status, "spam"),
+        ),
+      )
+      .orderBy(asc(submission.createdAt), asc(submission.id))
+      .for("update");
+    const fresh = spam.filter((s) => !s.counted).map((s) => s.id);
+    const recounted = spam.filter((s) => s.counted).map((s) => s.id);
+
+    let overQuota: string[] = [];
+    if (fresh.length > 0) {
+      const [row] = await tx
+        .insert(usageCounter)
+        .values({
+          workspaceId,
+          metric: "responses",
+          period: currentPeriod(rules.now),
+          count: fresh.length,
+        })
+        .onConflictDoUpdate({
+          target: [usageCounter.workspaceId, usageCounter.metric, usageCounter.period],
+          set: { count: sql`${usageCounter.count} + ${fresh.length}`, updatedAt: rules.now },
+        })
+        .returning({ count: usageCounter.count });
+      const before = (row?.count ?? fresh.length) - fresh.length;
+      // The k-th newly counted response is number before + k this month.
+      overQuota = fresh.filter((_, k) => before + k + 1 > rules.responsesLimit);
+    }
+    const accepted = [...recounted, ...fresh.filter((id) => !overQuota.includes(id))];
+    const scope = and(eq(submission.workspaceId, workspaceId), eq(submission.formId, formId));
+    if (accepted.length > 0) {
+      await tx
+        .update(submission)
+        .set({ status: "accepted", counted: true })
+        .where(and(scope, inArray(submission.id, accepted)));
+    }
+    if (overQuota.length > 0) {
+      await tx
+        .update(submission)
+        .set({ status: "over_quota", counted: true })
+        .where(and(scope, inArray(submission.id, overQuota)));
+    }
+    return { restored: spam.length, overQuota: overQuota.length };
+  });
+}

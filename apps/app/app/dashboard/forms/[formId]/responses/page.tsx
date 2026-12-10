@@ -1,0 +1,237 @@
+import { FormId } from "@papertwig/core";
+import {
+  answerSummary,
+  INBOX_PAGE_SIZE,
+  InboxQuery,
+  inboxColumns,
+  SEARCH_MAX,
+} from "@papertwig/core/inbox";
+import { listSubmissions } from "@papertwig/db/submission";
+import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
+import { Button, buttonVariants } from "@papertwig/ui/components/button";
+import { Card, CardContent } from "@papertwig/ui/components/card";
+import { EmptyState } from "@papertwig/ui/components/empty-state";
+import { Input } from "@papertwig/ui/components/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@papertwig/ui/components/table";
+import { ArrowLeftIcon } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { withWorkspace } from "@/lib/server.ts";
+import { FormNav } from "../form-nav";
+import { ResponseActions, SelectAll } from "./response-actions";
+
+export const metadata: Metadata = { title: "Responses" };
+export const dynamic = "force-dynamic";
+
+const BULK = "responses-bulk";
+
+const when = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+
+// A form's responses (Phase 3 slice 8): Inbox and Spam, newest first, 50 a page, searched
+// on the server. Responses past the plan's cap are only counted here (PRODUCT.md).
+export default async function ResponsesPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ formId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const parsed = FormId.safeParse((await params).formId);
+  if (!parsed.success) notFound();
+  const query = InboxQuery.parse(await searchParams);
+  const page = await withWorkspace(({ db, workspace }) =>
+    listSubmissions(workspace.id, db, { formId: parsed.data, ...query, limit: INBOX_PAGE_SIZE }),
+  );
+  if (!page) notFound();
+
+  const base = `/dashboard/forms/${page.form.id}/responses`;
+  const href = (over: Partial<{ view: string; q: string; before: string }>) => {
+    const p = new URLSearchParams();
+    const view = over.view ?? query.view;
+    const q = over.q ?? query.q;
+    if (view !== "inbox") p.set("view", view);
+    if (q) p.set("q", q);
+    if (over.before) p.set("before", over.before);
+    const s = p.toString();
+    return s ? `${base}?${s}` : base;
+  };
+  const columns = inboxColumns(page.form.live);
+  const searching = query.q !== "";
+
+  return (
+    <div data-tool="forms" className="grid gap-6">
+      <header className="grid gap-3">
+        <Link
+          href="/dashboard/forms"
+          className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:underline"
+        >
+          <ArrowLeftIcon aria-hidden className="size-4" /> All forms
+        </Link>
+        <h1 className="truncate font-display text-title font-extrabold">{page.form.name}</h1>
+        <FormNav formId={page.form.id} current="responses" />
+      </header>
+
+      {page.hidden > 0 ? (
+        <Alert>
+          <AlertDescription>
+            {page.hidden === 1 ? "1 response is" : `${page.hidden} responses are`} hidden because
+            this workspace went past its plan's responses for the month. They are kept.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <nav aria-label="Folders" className="flex gap-1 rounded-full bg-muted p-1">
+          {(["inbox", "spam"] as const).map((v) => (
+            <Link
+              key={v}
+              href={href({ view: v, q: "" })}
+              aria-current={query.view === v ? "page" : undefined}
+              className={buttonVariants({
+                variant: query.view === v ? "default" : "ghost",
+                size: "sm",
+              })}
+            >
+              {v === "inbox" ? "Inbox" : "Spam"}
+            </Link>
+          ))}
+        </nav>
+        <search className="w-full sm:w-auto">
+          <form action={base} className="flex gap-2">
+            {query.view !== "inbox" ? <input type="hidden" name="view" value={query.view} /> : null}
+            <label htmlFor="response-search" className="sr-only">
+              Search answers
+            </label>
+            <Input
+              id="response-search"
+              type="search"
+              name="q"
+              defaultValue={query.q}
+              maxLength={SEARCH_MAX}
+              placeholder="Search answers"
+              className="sm:w-64"
+            />
+            <Button type="submit" variant="outline">
+              Search
+            </Button>
+          </form>
+        </search>
+      </div>
+
+      {page.rows.length === 0 ? (
+        <EmptyState
+          bird="magpie"
+          title={
+            searching
+              ? "No responses match"
+              : query.before
+                ? "No more responses"
+                : query.view === "spam"
+                  ? "No spam"
+                  : "No responses yet"
+          }
+          description={
+            searching
+              ? `Nothing in ${query.view === "spam" ? "Spam" : "the Inbox"} contains “${query.q}”.`
+              : query.before
+                ? "You have reached the end of the list."
+                : query.view === "spam"
+                  ? "Responses caught by the spam check, or that you move here, show up here."
+                  : "Responses show up here as soon as someone submits the published form."
+          }
+          action={
+            searching || query.before ? (
+              <Link href={href({ q: "" })} className={buttonVariants({ variant: "outline" })}>
+                {searching ? "Clear search" : "Back to newest"}
+              </Link>
+            ) : undefined
+          }
+        />
+      ) : (
+        <Card variant="flat">
+          <CardContent className="grid gap-4">
+            <ResponseActions formName={BULK} formId={page.form.id} view={query.view} />
+            <Table aria-label={query.view === "spam" ? "Spam" : "Responses"}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-8">
+                    <SelectAll formName={BULK} />
+                  </TableHead>
+                  <TableHead>Received (UTC)</TableHead>
+                  {columns.map((q) => (
+                    <TableHead key={q.id} className="max-w-48 truncate">
+                      {q.label}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page.rows.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell>
+                      <input
+                        type="checkbox"
+                        name="ids"
+                        value={r.id}
+                        form={BULK}
+                        aria-label={`Select the response of ${when.format(r.createdAt)}`}
+                        className="size-4 accent-primary"
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Link
+                        href={`${base}/${r.id}`}
+                        className="font-medium underline-offset-4 hover:underline"
+                      >
+                        {when.format(r.createdAt)}
+                      </Link>
+                    </TableCell>
+                    {columns.map((q) => (
+                      <TableCell key={q.id} className="max-w-48 truncate">
+                        {answerSummary(q, r.answers[q.id])}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            {page.next || query.before ? (
+              <nav aria-label="Pages" className="flex justify-between gap-2">
+                {query.before ? (
+                  <Link
+                    href={href({})}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    Newest
+                  </Link>
+                ) : (
+                  <span />
+                )}
+                {page.next ? (
+                  <Link
+                    href={href({ before: page.next })}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    Older
+                  </Link>
+                ) : null}
+              </nav>
+            ) : null}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

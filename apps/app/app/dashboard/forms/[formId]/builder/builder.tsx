@@ -9,7 +9,7 @@ import { Button } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
 import { ArrowLeftIcon } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { publishFormAction, saveDraftAction } from "../../actions";
 import { FilesProvider } from "./files";
 import { FormSettings } from "./form-settings";
@@ -45,6 +45,7 @@ export function Builder({
   filesOrigin,
   published,
   problems: initialProblems,
+  nav,
 }: {
   id: string;
   initial: Doc & { revision: number };
@@ -54,6 +55,8 @@ export function Builder({
   filesOrigin: string;
   published: Live;
   problems: FormProblem[];
+  /** Links to the form's other pages (its responses). */
+  nav?: ReactNode;
 }) {
   const [doc, setDoc] = useState<Doc>({ name: initial.name, draft: initial.draft });
   const current = useRef(doc);
@@ -128,6 +131,7 @@ export function Builder({
             />
           </div>
         </div>
+        {nav}
       </header>
 
       <nav aria-label="Builder panes" className="flex gap-1 rounded-full bg-muted p-1 lg:hidden">

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { pagesSite, withWorkspace } from "@/lib/server.ts";
 import { Builder } from "./builder/builder";
+import { FormNav } from "./form-nav";
 
 export const metadata: Metadata = { title: "Form builder" };
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function FormBuilderPage({ params }: { params: Promise<{ fo
         filesOrigin={`${site.protocol}//${pagesHost(site, form.projectSlug)}`}
         published={form.published}
         problems={formProblems(form.draft)}
+        nav={<FormNav formId={form.id} current="builder" />}
       />
     </div>
   );

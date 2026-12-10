@@ -2,6 +2,40 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-10: Phase 3 slice 8 (inbox)
+
+- Owner chose (plan approval): a deleted response's files are detached (submission set to
+  null) and left to the existing unattached-file sweep, which deletes rows and R2 objects
+  of answer files over a day old; no new job. So a deleted response's files can stay in
+  R2 for up to a day (at most ten minutes for files uploaded over a day before the
+  delete). The owner's `/dashboard/files/<id>` link still opens a detached file until it
+  is swept, if they kept its id. Change if: privacy requests need files gone at once
+  (add a `files.delete` payload by file id).
+- Owner chose: no double counting. Migration `0008_submission_counted` adds
+  `submission.counted` (backfilled from status; check: only `spam` may be uncounted).
+  Restoring an uncounted response counts it this month and, past the cap, stores it as
+  `over_quota` like a new response; restoring a counted one does not count again; marking
+  as spam never uncounts. Why: restoring must count (otherwise filling your own honeypot
+  bypasses the cap), and moving back and forth must not overcharge.
+- Owner agreed: no `@tanstack/react-table` or `nuqs` (both in REUSE.md). Paging and search
+  run on the server and the search box is a plain GET form, so the shadcn `table` markup
+  is enough. Change if: column picking, client sorting or resizing are wanted.
+- Pages are keyset (newest first, by `(created_at, id)`), 50 a page, cursor = the last
+  response's id, resolved by a subquery so the timestamp's precision never matters. A
+  cursor that is gone gives an empty page with "Back to newest".
+- Search is ILIKE over the text values of answers and hidden fields (`jsonb_each_text`),
+  with `%`, `_` and `\` escaped; no index yet (one form's rows are scanned). Choice answers
+  match their option ids, not labels. Change if: a form's search is slow (trigram index)
+  or owners search by option label.
+- `over_quota` responses are only counted on the inbox ("N responses are hidden"): not
+  listed, opened, moved or deleted. Showing them after an upgrade waits for billing.
+- Deleting does not give usage back (it counts responses received) and takes the
+  response's idempotency key with it, so a very late retry of that same fill would be
+  stored again.
+- The table's columns are the first three questions of the live version; the detail page
+  uses the version the visitor answered. Answers that do not match their question show as
+  plain text rather than failing the page.
+
 ## 2026-12-09: Phase 3 slice 7 (submit)
 
 - Owner chose (plan approval): a filled honeypot is stored as `spam`, not counted, and the
