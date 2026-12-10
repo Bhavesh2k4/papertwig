@@ -1,3 +1,4 @@
+import { RESPONSE_DIGEST_CRON } from "@papertwig/core";
 import {
   hyperdriveId,
   LOCAL_DATABASE_URL,
@@ -9,7 +10,7 @@ import { workerName } from "@papertwig/platform/worker-name";
 import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
 
 // Outbox queue consumer, plus a sweeper every minute that re-enqueues rows whose message
-// was lost (DECISIONS.md, 2026-12-02: 5 retries 30 s apart, then the dead-letter queue).
+// was lost, and the daily summary at 08:00 UTC (DECISIONS.md, 2026-12-02: 5 retries 30 s apart, then the dead-letter queue).
 export default defineConfig({
   worker: defineWorker(({ mode }) => {
     const queue = outboxQueue(mode);
@@ -37,6 +38,10 @@ export default defineConfig({
         RESEND_API_KEY: bindings.secret(),
         // Resend's shared test sender until a sending domain is verified (Phase 7).
         EMAIL_FROM: bindings.text("Papertwig <onboarding@resend.dev>"),
+        // The app's origin, for the links in the daily summary (Phase 3 slice 9). Not secret;
+        // pnpm dev's app is always on :5173; deployed Workers get it with cf, like PAGES_URL.
+        APP_URL:
+          mode === "development" ? bindings.text("http://localhost:5173") : bindings.secret(),
       },
       triggers: [
         triggers.queue({
@@ -47,6 +52,8 @@ export default defineConfig({
           retryDelay: 30,
         }),
         triggers.scheduled({ schedule: "* * * * *" }),
+        // The owners' daily summary of new responses, 08:00 UTC (owner, Phase 3 slice 9).
+        triggers.scheduled({ schedule: RESPONSE_DIGEST_CRON }),
       ],
     };
   }),

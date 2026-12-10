@@ -84,7 +84,8 @@ disposable email domains.
 **Acceptance examples**
 
 - Given a published form, when a visitor submits valid answers, then the owner
-  sees the response and gets one email within two minutes.
+  sees the response and it is in the next daily summary email (instantly on paid plans,
+  Phase 6).
 - Given a double click or retry, then only one response is stored.
 - Given a Free workspace over its cap, then the response is stored, hidden and
   counted, and the owner is asked to upgrade. The visitor sees success.

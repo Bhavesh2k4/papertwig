@@ -1,5 +1,6 @@
 import { PermanentError } from "@papertwig/core";
 import type { OutboxJob, Tx } from "@papertwig/db/outbox";
+import type { ResponseDigest } from "@papertwig/db/response-digest";
 import type { SendResult } from "@papertwig/email";
 import type { FileStore } from "@papertwig/platform/files";
 import type { SnapshotStore } from "@papertwig/platform/snapshots";
@@ -28,7 +29,13 @@ const noFiles: FileStore = {
   delete: async () => {},
   list: async () => ({ objects: [], truncated: false }),
 };
-const deps = { kv: noKv, readLive: async () => null, files: noFiles };
+const deps = {
+  kv: noKv,
+  readLive: async () => null,
+  files: noFiles,
+  claimDigest: async () => null,
+  appUrl: "https://app.example",
+};
 
 const link = { email: "person@example.test", url: "https://app.example/verify?token=t0k3n" };
 
@@ -80,6 +87,130 @@ describe("auth.magic_link handler", () => {
   });
 });
 
+describe("workspace.response_digest handler", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const digestJob: OutboxJob = {
+    ...job({ day: "2026-12-10" }),
+    topic: "workspace.response_digest",
+    workspaceId: "ws-1",
+  };
+  const owners = [
+    { userId: "u1", email: "one@example.test" },
+    { userId: "u2", email: "two@example.test" },
+  ];
+  const forms = [
+    { formId: "f1", name: "Contact us", count: 9 },
+    { formId: "f2", name: "Apply", count: 5 },
+  ];
+  const digest = (recipients = owners): ResponseDigest => ({ total: 14, forms, recipients });
+  const ok: SendResult = { ok: true };
+  const fail = (permanent: boolean, code = "x"): SendResult => ({
+    ok: false,
+    permanent,
+    code,
+    status: permanent ? 422 : 503,
+  });
+
+  // The job's transaction: its savepoint records whether it was rolled back (threw).
+  function setup(found: ResponseDigest | null, ...results: SendResult[]) {
+    const savepoint = { stand: "savepoint" } as unknown as Tx;
+    const rolledBack: boolean[] = [];
+    const jobTx = {
+      transaction: async (fn: (sp: Tx) => Promise<void>) => {
+        try {
+          await fn(savepoint);
+          rolledBack.push(false);
+        } catch (err) {
+          rolledBack.push(true);
+          throw err;
+        }
+      },
+    } as unknown as Tx;
+    const claimDigest = vi.fn(async () => found);
+    const send = vi.fn(async () => results.shift() ?? ok);
+    const handlers = createHandlers({
+      ...deps,
+      send,
+      from: "Papertwig <from@example.test>",
+      claimDigest,
+      appUrl: "https://app.example",
+    });
+    const handle = (j: OutboxJob = digestJob) => handlers["workspace.response_digest"](j, jobTx);
+    return { handle, send, claimDigest, rolledBack, savepoint };
+  }
+
+  it("takes the workspace's responses in a savepoint and emails each owner once, keyed by job and owner", async () => {
+    const t = setup(digest());
+    await t.handle();
+    expect(t.claimDigest).toHaveBeenCalledExactlyOnceWith(t.savepoint, "ws-1");
+    expect(t.rolledBack).toEqual([false]);
+    const calls = t.send.mock.calls as unknown as [Record<string, string>, string][];
+    expect(calls.map(([m, k]) => [m.to, k])).toEqual([
+      ["one@example.test", `response-digest/${digestJob.id}/u1`],
+      ["two@example.test", `response-digest/${digestJob.id}/u2`],
+    ]);
+    const message = calls[0]?.[0];
+    expect(message?.subject).toBe("Your daily summary: 14 new responses");
+    expect(message?.text).toContain(
+      "Contact us: 9\nhttps://app.example/dashboard/forms/f1/responses",
+    );
+    expect(message?.text).toContain("Apply: 5\nhttps://app.example/dashboard/forms/f2/responses");
+  });
+
+  it("sends nothing when nothing is waiting or there is no owner to tell", async () => {
+    const none = setup(null);
+    await none.handle();
+    expect(none.send).not.toHaveBeenCalled();
+    const nobody = setup(digest([]));
+    await nobody.handle();
+    expect(nobody.send).not.toHaveBeenCalled();
+  });
+
+  it("retries a temporary failure with the responses put back", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const t = setup(digest(), ok, fail(false));
+    const err = await t.handle().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(PermanentError);
+    expect(t.rolledBack).toEqual([true]);
+    // Codes only in the log, never an address.
+    const logged = warn.mock.calls.flat().join("\n");
+    expect(logged).not.toContain("example.test");
+  });
+
+  it("counts a key already used for this owner as sent", async () => {
+    const t = setup(digest(owners.slice(0, 1)), fail(true, "invalid_idempotent_request"));
+    await t.handle();
+    expect(t.rolledBack).toEqual([false]);
+  });
+
+  it("skips an owner whose address is refused when another got it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const t = setup(digest(), fail(true), ok);
+    await t.handle();
+    expect(t.send).toHaveBeenCalledTimes(2);
+    expect(t.rolledBack).toEqual([false]);
+  });
+
+  it("fails permanently with the responses put back when nobody could get it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const t = setup(digest(), fail(true), fail(true));
+    await expect(t.handle()).rejects.toBeInstanceOf(PermanentError);
+    expect(t.rolledBack).toEqual([true]);
+  });
+
+  it("refuses a malformed payload and a job with no workspace, without taking anything", async () => {
+    const t = setup(digest());
+    await expect(t.handle({ ...digestJob, data: { day: "yesterday" } })).rejects.toBeInstanceOf(
+      PermanentError,
+    );
+    await expect(t.handle({ ...digestJob, workspaceId: null })).rejects.toBeInstanceOf(
+      PermanentError,
+    );
+    expect(t.claimDigest).not.toHaveBeenCalled();
+  });
+});
+
 describe("snapshot handlers", () => {
   const formId = "0190a000-0000-7000-8000-0000000000f1";
   const versionId = "0190a000-0000-7000-8000-0000000000a1";
@@ -106,6 +237,8 @@ describe("snapshot handlers", () => {
         return live;
       },
       files: noFiles,
+      claimDigest: deps.claimDigest,
+      appUrl: deps.appUrl,
     });
     const at = (topic: OutboxJob["topic"], payload: unknown, workspaceId: string | null = ws) =>
       handlers[topic]({ ...job(payload), topic, workspaceId }, tx);

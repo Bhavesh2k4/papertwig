@@ -3,10 +3,17 @@ import {
   FormSnapshotPayload,
   MagicLinkPayload,
   PermanentError,
+  ResponseDigestPayload,
   SnapshotDeletePayload,
 } from "@papertwig/core";
 import type { OutboxHandlers, Tx } from "@papertwig/db/outbox";
-import { magicLinkEmail, type SendResult } from "@papertwig/email";
+import type { ResponseDigest } from "@papertwig/db/response-digest";
+import {
+  IDEMPOTENCY_KEY_USED,
+  magicLinkEmail,
+  responseDigestEmail,
+  type SendResult,
+} from "@papertwig/email";
 import { deleteFilesUnder, type FileStore, formFilesPrefix } from "@papertwig/platform/files";
 import { log } from "@papertwig/platform/log";
 import { deleteSnapshots, type SnapshotStore, writeSnapshot } from "@papertwig/platform/snapshots";
@@ -23,6 +30,9 @@ type ReadLive = (
   formId: string,
 ) => Promise<{ versionId: string; schema: unknown } | null>;
 
+/** Takes the workspace's responses not yet in a summary, in `tx` (db response-digest.ts). */
+type ClaimDigest = (tx: Tx, workspaceId: string) => Promise<ResponseDigest | null>;
+
 // One handler per outbox topic. Each must be safe to run twice for the same job id.
 export function createHandlers(deps: {
   send: Send;
@@ -30,6 +40,9 @@ export function createHandlers(deps: {
   kv: SnapshotStore;
   readLive: ReadLive;
   files: FileStore;
+  claimDigest: ClaimDigest;
+  /** The app's origin, for the links to the responses. */
+  appUrl: string;
 }): OutboxHandlers {
   return {
     // Copies whatever version is live now, so a late, repeated or out-of-order job still
@@ -56,6 +69,44 @@ export function createHandlers(deps: {
         await deleteFilesUnder(deps.files, formFilesPrefix(job.workspaceId, formId));
       }
     },
+    // The daily summary: emails each owner once per job about the responses this job takes.
+    // They are taken inside a savepoint, so a failure puts them back for the next try, even
+    // when the outbox row itself is closed as permanently failed. A temporary failure
+    // retries the job; owners already emailed are not emailed twice (key: job and owner).
+    "workspace.response_digest": async (job, tx) => {
+      const parsed = ResponseDigestPayload.safeParse(job.data);
+      const workspaceId = job.workspaceId;
+      if (!parsed.success || !workspaceId) throw new PermanentError("invalid_payload");
+      await tx.transaction(async (sp) => {
+        const digest = await deps.claimDigest(sp, workspaceId);
+        if (!digest || digest.recipients.length === 0) return;
+        const content = responseDigestEmail({
+          total: digest.total,
+          forms: digest.forms.map((f) => ({
+            name: f.name,
+            count: f.count,
+            url: new URL(`/dashboard/forms/${f.formId}/responses`, deps.appUrl).href,
+          })),
+          dashboardUrl: new URL("/dashboard", deps.appUrl).href,
+        });
+        let sent = 0;
+        let refused: string | null = null;
+        for (const to of digest.recipients) {
+          const result = await deps.send(
+            { from: deps.from, to: to.email, ...content },
+            `response-digest/${job.id}/${to.userId}`,
+          );
+          if (result.ok || result.code === IDEMPOTENCY_KEY_USED) {
+            sent += 1;
+            continue;
+          }
+          logSendFailure(job.id, result);
+          if (!result.permanent) throw new Error("email send failed");
+          refused = result.code; // this address cannot get it; the others still do
+        }
+        if (sent === 0 && refused) throw new PermanentError(refused);
+      });
+    },
     "auth.magic_link": async (job) => {
       const parsed = MagicLinkPayload.safeParse(job.data);
       if (!parsed.success) throw new PermanentError("invalid_payload");
@@ -65,15 +116,19 @@ export function createHandlers(deps: {
         `magic-link/${job.id}`,
       );
       if (result.ok) return;
-      // Code and status only: never the address or the link.
-      log.warn("email.failed", {
-        jobId: job.id,
-        code: result.code,
-        status: result.status ?? undefined,
-        permanent: result.permanent,
-      });
+      logSendFailure(job.id, result);
       if (result.permanent) throw new PermanentError(result.code);
       throw new Error("email send failed");
     },
   };
+}
+
+// Code and status only: never the address, the link or the content.
+function logSendFailure(jobId: string, result: Extract<SendResult, { ok: false }>): void {
+  log.warn("email.failed", {
+    jobId,
+    code: result.code,
+    status: result.status ?? undefined,
+    permanent: result.permanent,
+  });
 }

@@ -1,8 +1,9 @@
 import { env, waitUntil } from "cloudflare:workers";
-import { importSealKey, type OutboxMessage } from "@papertwig/core";
+import { importSealKey, type OutboxMessage, RESPONSE_DIGEST_CRON } from "@papertwig/core";
 import { findStaleOutbox, processOutboxMessage } from "@papertwig/db/outbox";
 import { readSnapshotSource } from "@papertwig/db/public-form";
 import { sweepUnattachedUploads } from "@papertwig/db/public-upload";
+import { claimResponseDigest, queueResponseDigests } from "@papertwig/db/response-digest";
 import { sendEmail } from "@papertwig/email";
 import { parseEnv } from "@papertwig/platform";
 import { withDb } from "@papertwig/platform/db";
@@ -23,12 +24,21 @@ const UNATTACHED_AFTER_MS = 24 * 3600_000;
 const UPLOAD_SWEEP_LIMIT = 200;
 const UPLOAD_SWEEP_EVERY_MINUTES = 10;
 
-const Secrets = z.object({ OUTBOX_KEY: z.string(), RESEND_API_KEY: z.string() });
+// A queue takes at most 100 messages in one sendBatch.
+const QUEUE_BATCH = 100;
+
+// APP_URL (not secret): the app's origin, for links in emails to its dashboard.
+const Secrets = z.object({
+  OUTBOX_KEY: z.string(),
+  RESEND_API_KEY: z.string(),
+  APP_URL: z.url({ protocol: /^https?$/ }),
+});
 
 function secrets() {
   const result = parseEnv(Secrets, {
     OUTBOX_KEY: env.OUTBOX_KEY,
     RESEND_API_KEY: env.RESEND_API_KEY,
+    APP_URL: env.APP_URL,
   });
   if (!result.ok) {
     log.error("jobs.env", { error: result.error });
@@ -44,7 +54,7 @@ export default {
   },
 
   async queue(batch: MessageBatch<unknown>): Promise<void> {
-    const { OUTBOX_KEY, RESEND_API_KEY } = secrets();
+    const { OUTBOX_KEY, RESEND_API_KEY, APP_URL } = secrets();
     const key = await importSealKey(OUTBOX_KEY);
     const handlers = createHandlers({
       from: env.EMAIL_FROM,
@@ -52,6 +62,8 @@ export default {
       kv: env.SNAPSHOTS,
       readLive: readSnapshotSource,
       files: env.UPLOADS,
+      claimDigest: claimResponseDigest,
+      appUrl: APP_URL,
     });
     await withDb(env.HYPERDRIVE, waitUntil, (db) =>
       consume(batch.messages, (body) => processOutboxMessage(db, key, body, handlers)),
@@ -59,6 +71,10 @@ export default {
   },
 
   async scheduled(controller: ScheduledController): Promise<void> {
+    if (controller.cron === RESPONSE_DIGEST_CRON) {
+      await queueDigests(new Date(controller.scheduledTime));
+      return;
+    }
     const ids = await withDb(env.HYPERDRIVE, waitUntil, (db) =>
       findStaleOutbox(db, STALE_AFTER_MS, SWEEP_LIMIT),
     );
@@ -80,3 +96,17 @@ export default {
     }
   },
 } satisfies ExportedHandler<Env>;
+
+// The daily summary (Phase 3 slice 9): one outbox row per workspace with waiting
+// responses, then their ids to the queue. Ids that fail to send stay unprocessed, and the
+// sweeper above sends them within about three minutes.
+async function queueDigests(at: Date): Promise<void> {
+  const key = await importSealKey(secrets().OUTBOX_KEY);
+  const day = at.toISOString().slice(0, 10);
+  const ids = await withDb(env.HYPERDRIVE, waitUntil, (db) => queueResponseDigests(db, key, day));
+  for (let i = 0; i < ids.length; i += QUEUE_BATCH) {
+    const batch = ids.slice(i, i + QUEUE_BATCH);
+    await env.QUEUE.sendBatch(batch.map((id) => ({ body: { id } satisfies OutboxMessage })));
+  }
+  log.info("digest.queue", { day, workspaces: ids.length });
+}

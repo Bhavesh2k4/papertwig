@@ -80,6 +80,8 @@ export {
   OutboxMessage,
   OutboxTopic,
   PermanentError,
+  RESPONSE_DIGEST_CRON,
+  ResponseDigestPayload,
   SnapshotDeletePayload,
 } from "./outbox.ts";
 export {

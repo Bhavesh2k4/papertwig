@@ -14,6 +14,9 @@ before approving; if so, draft the Phase 7 legal pages earlier.
          dispute, replay and out-of-order delivery. Take event names from Dodo's
          current event catalog.
 3. **Enforcement.** Limits, upgrade prompts, badge removal, grace on failed payment.
+   Instant response emails for paid plans that switch them on, counted against the email
+   allowance (PRODUCT.md "Emails"); every plan keeps the daily summary from Phase 3 slice 9
+   (DECISIONS 2026-12-10).
    - [ ] Downgrade hides extras and deletes nothing.
 4. **Failure watch.** Alert when billing events fail or stop arriving; Dodo's
    dashboard does not email you about failing webhooks. Reconciliation job.

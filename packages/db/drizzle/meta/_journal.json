@@ -64,6 +64,13 @@
       "when": 1796870519903,
       "tag": "0008_submission_counted",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796908600568,
+      "tag": "0009_submission_alerted",
+      "breakpoints": true
     }
   ]
 }

@@ -94,7 +94,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `custom_domain` | workspace_id, project_id, hostname (unique), status, provider_id |
 | `form` | workspace_id, project_id, kind (form, waitlist), name, slug, status (draft, published), draft_schema, draft_revision, published_version_id (one of its own versions) |
 | `form_version` | workspace_id, form_id, number (1, 2, 3 per form), schema; immutable (trigger) |
-| `submission` | primary key (workspace_id, created_at, id); form_id, version_id (the version the visitor answered), answers and hidden (jsonb), email (null until the waitlist), status (accepted, over_quota, spam), counted (added to the monthly usage; only spam may be false) |
+| `submission` | primary key (workspace_id, created_at, id); form_id, version_id (the version the visitor answered), answers and hidden (jsonb), email (null until the waitlist), status (accepted, over_quota, spam), counted (added to the monthly usage; only spam may be false), alerted_at (taken by the owners' daily summary; set at insert for spam and over_quota) |
 | `upload` | workspace_id, form_id, purpose (answer, picture), question_id (answers only), name, size, content type (from the bytes), submission_id and submission_created_at (null until submitted; together a foreign key to `submission`'s key, no cascade); R2 key `w/<workspace>/f/<form>/<id>`; storage used is the sum of `size` |
 | `submission_key` | workspace_id; primary key (form_id, idempotency_key); points at its submission; stops duplicates, survives later partitioning |
 | `waitlist_entry` | workspace_id; unique (form_id, email_normalised); ref_code (unique), referred_by, join_seq, verified_at, referral_count, position |
@@ -154,9 +154,12 @@ the honeypot (filled: stored as spam, not counted, visitor sees success). One
 transaction adds to the usage counter (past the plan's cap the response is stored as
 `over_quota`), inserts the submission and its key (a key already there rolls it all back
 and answers success), and attaches the response's uploads (only this form's unattached
-files for those questions, within the plan's bytes per response). From slice 9 the same
-transaction adds an outbox row; respond, then enqueue, and a cron job re-enqueues
-unprocessed outbox rows.
+files for those questions, within the plan's bytes per response). An accepted response
+waits for the owners' daily summary (`alerted_at` null). At 08:00 UTC the jobs Worker
+writes one `workspace.response_digest` outbox row per workspace with waiting responses and
+enqueues them; each job takes that workspace's waiting responses (marking `alerted_at`,
+inside a savepoint) and emails its verified owners once. A failed email puts the responses
+back for the retry or the next day. Instant alerts for paid plans come in Phase 6.
 
 **Logic.** A form's logic is part of its versioned schema: rules with conditions,
 forward jumps, variables and calculations, scores and endings. Jumps only point
@@ -284,7 +287,7 @@ bursts; archive old rows to R2. These are estimates: load test first.
 `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`,
 `IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY`, `OUTBOX_KEY`, `PAGES_URL` (app and pages,
-not secret), `FILE_LINK_KEY` (app and pages, secret), `TURNSTILE_SITE_KEY` (pages, not
+not secret), `APP_URL` (jobs, not secret; the app's origin for email links), `FILE_LINK_KEY` (app and pages, secret), `TURNSTILE_SITE_KEY` (pages, not
 secret) and `TURNSTILE_SECRET_KEY` (pages, secret), `CLOUDFLARE_ACCOUNT_ID`,
 `CLOUDFLARE_API_TOKEN`. Local values live in one git-ignored file, `secrets/.env`,
 read by every app's Vite `envDir` and the database scripts; `secrets/.env.example` is

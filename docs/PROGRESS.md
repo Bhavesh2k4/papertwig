@@ -4,10 +4,45 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
-**Current slice:** 8 (inbox) merged (PR #23) and on preview. Next: owner's check on
-preview, then the slice 9 (email alert) plan.
+**Current slice:** 9 (email alert, as a daily summary) built locally on branch
+`phase3-slice9`, not pushed. Next: owner's review; before its deploy, `APP_URL` on the
+preview jobs Worker (owner's OK); then a real summary on preview.
 
 ## Done (Phase 3)
+
+- Slice 9, email alert, 2026-12-10 (local, not pushed). Owner chose a daily summary at
+  08:00 UTC for every plan, uncounted; instant alerts for paid plans in Phase 6
+  (DECISIONS). Migration `0009_submission_alerted.sql`: `submission.alerted_at`
+  (backfilled with `created_at`; partial index on waiting accepted responses). Core: topic
+  `workspace.response_digest`, payload `{ day }`, `RESPONSE_DIGEST_CRON`. DB: submit marks
+  spam and over_quota as already summarised (no outbox row); `insertResolvedOutbox` for
+  job code; `response-digest.ts` (`queueResponseDigests`: one sealed row per workspace
+  with waiting responses unless one is waiting to run; `claimResponseDigest`: marks the
+  workspace's waiting responses, returns counts per form, names and verified owners).
+  Email: `responseDigestEmail` (forms with counts and links, at most 20 then "and N more",
+  names escaped and one line; no answers); `concurrent_idempotent_requests` retried. Jobs:
+  second cron `0 8 * * *` writes the rows and enqueues them in batches of 100; handler
+  claims in a savepoint, one send per owner keyed `response-digest/<job>/<user>`, a used
+  key counts as sent, a refused address is skipped if another owner got it, else
+  permanent with the responses put back. New variable: `APP_URL` on the jobs Worker (not
+  secret; `pnpm dev` sets it). No new dependencies; pages Worker unchanged.
+  Evidence: `pnpm check`, `typecheck`, `test` 675/675 (+12: summary wording, links,
+  20-form cap, escaping, blank and long names, `oneLine`, 409 codes; handler sends per
+  owner in a savepoint, nothing waiting or nobody to tell, temporary failure rolls back,
+  used key counts as sent, one refused owner skipped, all refused permanent and rolled
+  back, bad payload or no workspace), `test:db` 161/161 (+9: submit leaves accepted
+  waiting, marks spam and over_quota, writes no outbox row; one sealed row per waiting
+  workspace, none for a quiet one, none twice while waiting, again after it ran; claim
+  per form with verified owners only, once; only its own workspace; deleted, Spam and
+  restored honeypot left out; rollback puts them back; two concurrent jobs split 5 and 0;
+  through the outbox a retry and a permanent failure keep the responses and the next
+  day's email takes all five; migration 0009 backfill), `build` (only the known vinext
+  warnings; built jobs config has both crons), `e2e` 91/91 (submit spec checks the
+  response waits for the summary, spam and over_quota do not, no digest row on submit).
+  Deliberate breaks caught: claim without the workspace or status filter; queueing twice;
+  spam not marked; claim outside the savepoint; a used key not counted as sent.
+  Not tested: the cron firing and real delivery through Resend (no jobs Worker in e2e;
+  preview, owner); the sweeper re-sending a lost summary job; Safari, Firefox.
 
 - Slice 8 on preview, 2026-12-10: PR #23 merged (`2d4ab52`). CI on `main` and Deploy run
   48550302448 green: build, migrate (`0008_submission_counted` applied to the preview
