@@ -4,13 +4,24 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
-**Current slice:** 9 (email alert, as a daily summary) built locally on branch
-`phase3-slice9`, not pushed. Next: owner's review; before its deploy, `APP_URL` on the
-preview jobs Worker (owner's OK); then a real summary on preview.
+**Current slice:** 9 (email alert, as a daily summary) merged (PR #25) and on preview.
+Next: owner's check of a real summary on preview (a response before 08:00 UTC, then the
+email), then the Phase 3 exit gate plan.
 
 ## Done (Phase 3)
 
-- Slice 9, email alert, 2026-12-10 (local, not pushed). Owner chose a daily summary at
+- Slice 9 on preview, 2026-12-10: with the owner's OK, `APP_URL` set on
+  `papertwig-jobs-preview` with cf (the preview app's origin; `cf workers secrets list`
+  then printed an empty list, but the deployed version's bindings show every secret).
+  PR #25 merged (`5d888c1`); CI and Deploy run 48572518402 green: migrate
+  (`0009_submission_alerted` applied to the preview database), deploy jobs (crons
+  `* * * * *` and `0 8 * * *`), pages and app, smoke check. Read-only check of the preview
+  database: 10 migrations, `submission.alerted_at` and `submission_unalerted_idx` present,
+  no responses and no summary jobs yet. Not checked on preview: a real summary (needs a
+  response before 08:00 UTC; Resend's test sender delivers only to the Resend account's
+  address).
+
+- Slice 9, email alert, 2026-12-10 (merged, PR #25). Owner chose a daily summary at
   08:00 UTC for every plan, uncounted; instant alerts for paid plans in Phase 6
   (DECISIONS). Migration `0009_submission_alerted.sql`: `submission.alerted_at`
   (backfilled with `created_at`; partial index on waiting accepted responses). Core: topic
