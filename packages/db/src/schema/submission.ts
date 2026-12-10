@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -20,7 +21,10 @@ import { form, formVersion } from "./form.ts";
 //
 // status: `accepted`; `over_quota` (stored, counted and hidden past the plan's monthly
 // responses, PRODUCT.md); `spam` (the honeypot was filled; not counted). `email` stays null
-// until the waitlist (Phase 4) fills it.
+// until the waitlist (Phase 4) fills it. `counted`: this response has added to the
+// workspace's monthly usage (slice 8). Spam is not counted until the owner restores it;
+// marking a counted response as spam keeps it counted, so moving it back and forth counts
+// it once.
 export const submission = pgTable(
   "submission",
   {
@@ -35,6 +39,7 @@ export const submission = pgTable(
     hidden: jsonb("hidden").notNull(),
     email: text("email"),
     status: text("status", { enum: ["accepted", "over_quota", "spam"] }).notNull(),
+    counted: boolean("counted").notNull(),
   },
   (t) => [
     primaryKey({ name: "submission_pk", columns: [t.workspaceId, t.createdAt, t.id] }),
@@ -50,6 +55,7 @@ export const submission = pgTable(
     }).onDelete("cascade"),
     index("submission_workspace_form_created_idx").on(t.workspaceId, t.formId, t.createdAt),
     check("submission_status", sql`${t.status} in ('accepted', 'over_quota', 'spam')`),
+    check("submission_counted", sql`${t.status} = 'spam' or ${t.counted}`),
     check("submission_answers_object", sql`jsonb_typeof(${t.answers}) = 'object'`),
     check("submission_hidden_object", sql`jsonb_typeof(${t.hidden}) = 'object'`),
     check("submission_email_length", sql`char_length(${t.email}) between 3 and 254`),

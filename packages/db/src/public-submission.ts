@@ -152,6 +152,7 @@ export async function storeSubmission(
         answers: input.answers,
         hidden: input.hidden,
         status,
+        counted: !input.spam,
       });
       const keyed = await tx
         .insert(submissionKey)

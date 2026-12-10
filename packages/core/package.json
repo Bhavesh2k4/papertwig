@@ -15,6 +15,7 @@
     "./form-recall": "./src/form-recall.ts",
     "./form-refs": "./src/form-refs.ts",
     "./form-rules": "./src/form-rules.ts",
+    "./inbox": "./src/inbox.ts",
     "./pages-url": "./src/pages-url.ts",
     "./plans": "./src/plans.ts",
     "./project-rules": "./src/project-rules.ts",

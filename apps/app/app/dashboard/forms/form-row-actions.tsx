@@ -46,6 +46,12 @@ export function FormRowActions({ id, name }: { id: string; name: string }) {
       >
         Edit<span className="sr-only"> {name}</span>
       </Link>
+      <Link
+        href={`/dashboard/forms/${id}/responses`}
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+      >
+        Responses<span className="sr-only"> to {name}</span>
+      </Link>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger render={<Button variant="destructive" size="sm" />}>
           Delete<span className="sr-only"> {name}</span>

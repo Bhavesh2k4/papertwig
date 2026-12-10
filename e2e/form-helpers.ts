@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { type BrowserContext, expect, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { app, localEnv, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
@@ -65,4 +65,35 @@ export async function query<T extends Record<string, unknown>>(
   } finally {
     await client.end();
   }
+}
+
+export const PHONE = { width: 390, height: 844 };
+
+/** The form's id from its builder URL. */
+export const formIdOf = (formUrl: string) => formUrl.split("/").pop() ?? "";
+
+/** A visitor's page from its own address (rate limits are per address), once hydrated. */
+export async function visit(
+  context: BrowserContext,
+  url: string,
+  size?: typeof PHONE,
+): Promise<Page> {
+  const visitor = await context.newPage();
+  // Only to the form's host: Cloudflare's own Turnstile requests must not carry it.
+  const ip = uniqueIp();
+  await visitor.route(`${new URL(url).origin}/**`, (route) =>
+    route.continue({ headers: { ...route.request().headers(), "cf-connecting-ip": ip } }),
+  );
+  if (size) await visitor.setViewportSize(size);
+  await visitor.goto(url);
+  // Until React runs, the form ignores input (FormRenderer's data-ready).
+  await expect(visitor.locator("form[data-ready]")).toBeVisible();
+  return visitor;
+}
+
+/** Waits until Turnstile has put its token in the page (the test key passes at once). */
+export async function humanChecked(visitor: Page): Promise<void> {
+  await expect(visitor.locator("input[name=cf-turnstile-response]")).toHaveValue(/.+/, {
+    timeout: 15_000,
+  });
 }

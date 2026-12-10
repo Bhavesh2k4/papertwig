@@ -1,45 +1,28 @@
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
-import { addQuestion, newForm, PDF, publish, query, signIn } from "./form-helpers";
-import { uniqueIp } from "./sign-in-helpers";
+import { expect, test } from "@playwright/test";
+import {
+  addQuestion,
+  formIdOf,
+  humanChecked,
+  newForm,
+  PDF,
+  PHONE,
+  publish,
+  query,
+  signIn,
+  visit,
+} from "./form-helpers";
 
 // Phase 3 slice 7: a visitor submits a published form. The local build uses Cloudflare's
 // always-pass Turnstile test keys (secrets/.env), so the widget loads from Cloudflare and
 // passes by itself; the server still calls siteverify.
 
-const PHONE = { width: 390, height: 844 };
-
 type Row = { id: string; status: string; version_id: string; answers: Record<string, unknown> };
-
-/** The form's id from its builder URL. */
-const formIdOf = (formUrl: string) => formUrl.split("/").pop() ?? "";
 
 async function rowsOf(formId: string): Promise<Row[]> {
   return query<Row>(
     "select id, status, version_id, answers from submission where form_id = $1 order by created_at",
     [formId],
   );
-}
-
-/** A visitor's page from its own address (rate limits are per address), once hydrated. */
-async function visit(context: BrowserContext, url: string, size?: typeof PHONE): Promise<Page> {
-  const visitor = await context.newPage();
-  // Only to the form's host: Cloudflare's own Turnstile requests must not carry it.
-  const ip = uniqueIp();
-  await visitor.route(`${new URL(url).origin}/**`, (route) =>
-    route.continue({ headers: { ...route.request().headers(), "cf-connecting-ip": ip } }),
-  );
-  if (size) await visitor.setViewportSize(size);
-  await visitor.goto(url);
-  // Until React runs, the form ignores input (FormRenderer's data-ready).
-  await expect(visitor.locator("form[data-ready]")).toBeVisible();
-  return visitor;
-}
-
-/** Waits until Turnstile has put its token in the page (the test key passes at once). */
-async function humanChecked(visitor: Page): Promise<void> {
-  await expect(visitor.locator("input[name=cf-turnstile-response]")).toHaveValue(/.+/, {
-    timeout: 15_000,
-  });
 }
 
 test("a visitor submits on a phone; a double click and a replay store one response", async ({

@@ -4,13 +4,65 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
-**Current slice:** 7 (submit) in review on branch `phase3-slice7`. Slice 6 merged (PR #20)
-and on preview. Before slice 7's deploy: Turnstile widgets and their keys on the pages
-Workers (Next).
+**Current slice:** 8 (inbox) on branch `phase3-slice8`, waiting for owner review. Slice 7
+merged (PR #22) and on preview.
 
 ## Done (Phase 3)
 
-- Slice 7, submit, 2026-12-09 (branch `phase3-slice7`, in review). Migration
+- Slice 8, inbox, 2026-12-10 (branch `phase3-slice8`, in review). Migration
+  `0008_submission_counted.sql`: `submission.counted` (filled from status: accepted and
+  over_quota true, spam false; then NOT NULL; check only spam may be false); submit
+  writes it. Core: `inbox.ts` (URL query that falls back instead of failing, bulk input
+  1 to 50 ids, messages, table columns = first 3 questions of the live version, answer
+  display for every question type, mismatched answers as plain text). DB: `submission.ts`
+  tenant repository (`listSubmissions` keyset by `(created_at, id)` with an id cursor,
+  ILIKE search over answer and hidden values with `%` `_` `\` escaped, count of hidden
+  over_quota; `getSubmission` with its own version and files; `deleteSubmissions`
+  detaches files for the sweep; `markSubmissionsSpam`; `restoreSubmissions` counts only
+  uncounted ones, under row locks, past the cap as over_quota). App: Builder | Responses
+  nav, `/dashboard/forms/<id>/responses` (Inbox and Spam, search, 50 a page, row
+  checkboxes and select all, Move to Spam / Not spam, Delete after a dialog, empty states
+  for none, no match, no spam and end of list, hidden notice), `.../responses/<id>`
+  (answers under the answered version's questions, files open by `/dashboard/files`,
+  hidden fields, actions; leaving after delete), Responses link in the forms list. UI:
+  shadcn `table` (markup only). No new dependencies, no new variables.
+  Evidence: `pnpm check`, `typecheck`, `test` 663/663 (+21: query fallbacks, bulk input,
+  messages, columns, display of every type and of mismatched answers), `test:db` 152/152
+  (+15: Inbox and Spam apart, newest first, hidden counted; other workspace's or missing
+  form null; five responses in one millisecond page without repeats; unknown cursor
+  empty; search case, `%`, `_`, `\`, hidden values, not keys; detail with v1 after a
+  republish and its files; over_quota, other workspace's and other form's not found;
+  delete takes keys, detaches files, the sweep then removes them, usage kept; hidden,
+  other workspace's and other form's not deleted or moved; restore twice counts once;
+  three round trips count once; past the cap oldest first; five concurrent restores count
+  once; the migration fills `counted` on a database at 0007; the `counted` check), `build`
+  (only the known vinext warnings), `e2e` 91/91 (+3: search, detail, Spam, restore of
+  honeypot spam counts, delete keeps the count; over the cap hidden and its detail "Page
+  not found"; on a phone the table scrolls in its card, a file opens by a 303 to the pages
+  host, another workspace gets "Page not found"), responses spec 9/9 over 3 repeats.
+  Deliberate breaks caught: restore ignoring `counted`, no search escaping, delete
+  without the workspace filter, restore without row locks, over_quota detail shown.
+  Screens at 390 and 1440 px: table, detail, builder with the new nav.
+  Existing e2e changed: `visit`, `humanChecked`, `formIdOf` and `PHONE` moved from the
+  submit spec to `e2e/form-helpers.ts`. A first full e2e run had 3 timeouts under load:
+  the new main test (now 60 s; three Turnstile submits) and, once, two existing builder
+  tests waiting for the Add question menu; the rerun passed 91/91.
+  Not tested: Server Actions called directly by another workspace (the repository
+  refuses, database tested; pages tested by e2e); search speed on large forms; Safari,
+  Firefox, real phones, screen readers.
+
+- Slice 7 on preview, 2026-12-09: PR #22 merged (`35e6bf5`). The first Deploy run
+  (48351082964) applied migration `0007_submission` to the preview database and deployed
+  jobs, then stopped: cf refused the pages Worker without its Turnstile secrets (pages
+  and app stayed on slice 6, which works with the added tables). With the owner's OK, a
+  managed Turnstile widget `papertwig-preview` (hostname `papertwig.link`) was created
+  with `cf turnstile widgets create`, both keys set on `papertwig-pages-preview`
+  (`--type secret_text`; copies in `secrets/.env` as `PREVIEW_TURNSTILE_*`), and the run
+  re-run: migrate, deploy and smoke check green. Checked from outside: `/submit` on a
+  preview host answers 403 without the form's Origin and 400 for an empty body. Not
+  checked on preview: a real response (needs a signed-in owner and a published form).
+  Production widget waits for launch (owner).
+- Slice 7, submit, 2026-12-09 (merged, PR #22). Migration
   `0007_submission.sql`: `submission` (key workspace, created_at, id; form and version by
   composite FKs with cascade; answers, hidden, email null, status accepted, over_quota or
   spam; index workspace, form, created_at), `submission_key` (key form, idempotency key;
@@ -824,16 +876,13 @@ Workers (Next).
 
 ## Next
 
-Slice 7 waits for owner review. Before its deploy (owner's go needed, outward actions):
-create two Turnstile widgets (managed mode) for hostname `papertwig.link`, one for preview
-and one for production, and set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` on
-`papertwig-pages-preview` (and production at launch) with `cf workers secrets update
-... --type secret_text`; copies in `secrets/.env` as `PREVIEW_TURNSTILE_*` and
-`PRODUCTION_TURNSTILE_*`. After the deploy, measure submit p95 on preview. Slice 6 is on
-preview; still for the owner there: publish a form with a file question and a picture
-choice on `<project>--preview.papertwig.link`, upload a file, open it from the dashboard.
-Production `PAGES_URL`, `FILE_LINK_KEY`, Turnstile keys and the `*.papertwig.link/*`
-route wait for launch. Then slice 8 (inbox) plan.
+Owner: review slice 8 (branch `phase3-slice8`), then commit, PR and deploy with your go;
+the deploy applies migration `0008` to the preview database. On preview after that:
+publish a form with a file question on `<project>--preview.papertwig.link`, submit it
+(the Turnstile widget should pass by itself or with one click), read it in Responses and
+open its file; measure submit p95. Production `PAGES_URL`, `FILE_LINK_KEY`, a production
+Turnstile widget and its keys, and the `*.papertwig.link/*` route wait for launch. Then
+slice 9 (email alert) plan.
 
 Owner: on preview, sign in and check the session cookie flags, the per-address limit,
 and rename, export and delete. Still to place in Phase 2: a database readiness check next to `/api/health`. Preview pages get

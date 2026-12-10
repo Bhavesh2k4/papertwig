@@ -30,9 +30,10 @@
          are cleaned up. (Cleanup proven by database and unit tests; the cron has not run
          in a deployed Worker yet.)
 7. **Submit.** The flow in `ARCHITECTURE.md`, with Turnstile, honeypot, rate limit.
-   - [ ] Double submit stores one response. Over-cap responses are kept and hidden.
+   - [x] Double submit stores one response. Over-cap responses are kept and hidden.
          (Slice 7 proves one response per double submit, and over-cap responses kept and
-         counted as `over_quota`. Hidden waits for the inbox, slice 8.)
+         counted as `over_quota`. Slice 8: the inbox only counts them; database and e2e
+         tests.)
 8. **Inbox.** Table, detail, search, spam, delete.
 9. **Email alert** on new response, grouped when many arrive together.
    - [ ] A mail failure retries and never loses the response.
