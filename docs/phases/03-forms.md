@@ -36,7 +36,10 @@
          tests.)
 8. **Inbox.** Table, detail, search, spam, delete.
 9. **Email alert** on new response, grouped when many arrive together.
-   - [ ] A mail failure retries and never loses the response.
+   - [x] A mail failure retries and never loses the response. (Owner, 2026-12-10: grouped
+         as a daily summary at 08:00 UTC. Database tests: a failed or refused email leaves
+         the responses waiting for the retry or the next day; the response is stored
+         before any email. Real delivery not yet checked: preview, owner.)
 
 ## Exit gate
 

@@ -153,6 +153,8 @@ export async function storeSubmission(
         hidden: input.hidden,
         status,
         counted: !input.spam,
+        // Spam and hidden responses never go into the daily summary (slice 9).
+        alertedAt: status === "accepted" ? null : createdAt,
       });
       const keyed = await tx
         .insert(submissionKey)

@@ -9,6 +9,7 @@ export const OutboxTopic = z.enum([
   "form.snapshot",
   "snapshot.delete",
   "files.delete",
+  "workspace.response_digest",
 ]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 
@@ -38,6 +39,16 @@ export type SnapshotDeletePayload = z.infer<typeof SnapshotDeletePayload>;
 // rows already went with the form. Deleting what is already gone is harmless.
 export const FilesDeletePayload = z.object({ formIds: z.array(z.uuid()).min(1) });
 export type FilesDeletePayload = z.infer<typeof FilesDeletePayload>;
+
+// Payload of `workspace.response_digest` (Phase 3 slice 9): the daily summary email to the
+// workspace's owners of its accepted responses not yet in a summary. The jobs Worker
+// writes one row per workspace with such responses at RESPONSE_DIGEST_CRON; `day` (UTC) is
+// for logs only. A job takes whatever is waiting when it runs, so a second row for the same
+// workspace finds nothing and sends nothing.
+export const ResponseDigestPayload = z.object({ day: z.iso.date() });
+export type ResponseDigestPayload = z.infer<typeof ResponseDigestPayload>;
+/** Every day at 08:00 UTC (owner, 2026-12-10). */
+export const RESPONSE_DIGEST_CRON = "0 8 * * *";
 
 // Thrown by a handler when retrying cannot help (for example a 4xx from the email API).
 export class PermanentError extends Error {

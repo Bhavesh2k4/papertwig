@@ -49,6 +49,7 @@ function recording(fn?: (job: OutboxJob) => Promise<void>) {
     "form.snapshot": record,
     "snapshot.delete": record,
     "files.delete": record,
+    "workspace.response_digest": record,
   };
   return { jobs, handlers };
 }

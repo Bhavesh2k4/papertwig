@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { escapeHtml, magicLinkEmail } from "./magic-link.ts";
-import { isPermanentStatus, sendEmail } from "./send.ts";
+import { DIGEST_FORMS_MAX, oneLine, responseDigestEmail } from "./response-digest.ts";
+import { IDEMPOTENCY_KEY_USED, isPermanentStatus, sendEmail } from "./send.ts";
 
 describe("magicLinkEmail", () => {
   it("puts the link in both parts", () => {
@@ -87,5 +88,86 @@ describe("sendEmail", () => {
       throw new TypeError("fetch failed");
     });
     expect(await sendEmail("re_test", message, "k")).toMatchObject({ ok: false, permanent: false });
+  });
+
+  it("retries a key still in use, and names a key used for another message", async () => {
+    stubFetch(async () =>
+      Response.json(
+        { name: "concurrent_idempotent_requests", message: "busy", statusCode: 409 },
+        { status: 409 },
+      ),
+    );
+    expect(await sendEmail("re_test", message, "k")).toMatchObject({ ok: false, permanent: false });
+    stubFetch(async () =>
+      Response.json(
+        { name: IDEMPOTENCY_KEY_USED, message: "other body", statusCode: 409 },
+        { status: 409 },
+      ),
+    );
+    expect(await sendEmail("re_test", message, "k")).toMatchObject({
+      ok: false,
+      permanent: true,
+      code: IDEMPOTENCY_KEY_USED,
+    });
+  });
+});
+
+describe("responseDigestEmail", () => {
+  const app = "https://app.example";
+  const form = (name: string, count: number, id = name) => ({
+    name,
+    count,
+    url: `${app}/dashboard/forms/${id}/responses`,
+  });
+
+  it("lists each form with its count and link", () => {
+    const email = responseDigestEmail({
+      total: 14,
+      forms: [form("Contact us", 9, "f1"), form("Apply", 5, "f2")],
+      dashboardUrl: `${app}/dashboard`,
+    });
+    expect(email.subject).toBe("Your daily summary: 14 new responses");
+    expect(email.text).toContain("14 new responses since your last summary:");
+    expect(email.text).toContain(`Contact us: 9\n${app}/dashboard/forms/f1/responses`);
+    expect(email.html).toContain(
+      `<li><a href="${app}/dashboard/forms/f2/responses">Apply</a>: 5</li>`,
+    );
+    expect(email.text).not.toContain("more form");
+    expect(
+      responseDigestEmail({ total: 1, forms: [form("A", 1)], dashboardUrl: app }).subject,
+    ).toBe("Your daily summary: 1 new response");
+  });
+
+  it("lists at most DIGEST_FORMS_MAX forms and links the rest to the dashboard", () => {
+    const forms = Array.from({ length: DIGEST_FORMS_MAX + 2 }, (_, i) => form(`Form ${i}`, 1));
+    const email = responseDigestEmail({ total: forms.length, forms, dashboardUrl: `${app}/d` });
+    expect(email.html.match(/<li>/g)).toHaveLength(DIGEST_FORMS_MAX + 1);
+    expect(email.text).toContain(`and 2 more forms: ${app}/d`);
+    expect(email.text).not.toContain(`Form ${DIGEST_FORMS_MAX}:`);
+  });
+
+  it("escapes form names and keeps each to one short line", () => {
+    const email = responseDigestEmail({
+      total: 2,
+      forms: [form('<img src=x onerror="alert(1)">\r\nBcc: x@evil.test', 1), form(" \n ", 1)],
+      dashboardUrl: app,
+    });
+    expect(email.html).not.toContain("<img");
+    expect(email.html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt; Bcc:");
+    expect(email.text).toContain("Untitled form: 1");
+    const long = responseDigestEmail({
+      total: 1,
+      forms: [form("x".repeat(200), 1)],
+      dashboardUrl: app,
+    });
+    expect(long.text).toContain(`${"x".repeat(59)}…: 1`);
+  });
+});
+
+describe("oneLine", () => {
+  it("joins lines, drops control characters and counts characters, not code units", () => {
+    expect(oneLine("a\nb\u0000c\u2028d", 10)).toBe("a b c d");
+    expect(oneLine("😀😀😀", 2)).toBe("😀…");
+    expect(oneLine("  spaced   out  ", 20)).toBe("spaced out");
   });
 });

@@ -24,7 +24,8 @@ import { form, formVersion } from "./form.ts";
 // until the waitlist (Phase 4) fills it. `counted`: this response has added to the
 // workspace's monthly usage (slice 8). Spam is not counted until the owner restores it;
 // marking a counted response as spam keeps it counted, so moving it back and forth counts
-// it once.
+// it once. `alerted_at`: when the owners' daily summary took this response (slice 9); set
+// at insert for spam and over_quota, which are never summarised, and for rows from before.
 export const submission = pgTable(
   "submission",
   {
@@ -40,6 +41,7 @@ export const submission = pgTable(
     email: text("email"),
     status: text("status", { enum: ["accepted", "over_quota", "spam"] }).notNull(),
     counted: boolean("counted").notNull(),
+    alertedAt: timestamp("alerted_at", { withTimezone: true }),
   },
   (t) => [
     primaryKey({ name: "submission_pk", columns: [t.workspaceId, t.createdAt, t.id] }),
@@ -54,6 +56,11 @@ export const submission = pgTable(
       foreignColumns: [formVersion.workspaceId, formVersion.formId, formVersion.id],
     }).onDelete("cascade"),
     index("submission_workspace_form_created_idx").on(t.workspaceId, t.formId, t.createdAt),
+    // Responses waiting for the daily summary: at most a day's worth, so finding and taking
+    // them stays fast however many responses a workspace has.
+    index("submission_unalerted_idx")
+      .on(t.workspaceId, t.formId)
+      .where(sql`${t.status} = 'accepted' and ${t.alertedAt} is null`),
     check("submission_status", sql`${t.status} in ('accepted', 'over_quota', 'spam')`),
     check("submission_counted", sql`${t.status} = 'spam' or ${t.counted}`),
     check("submission_answers_object", sql`jsonb_typeof(${t.answers}) = 'object'`),

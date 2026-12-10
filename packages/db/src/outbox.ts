@@ -48,6 +48,21 @@ export async function insertOutbox(
   topic: OutboxTopic,
   data: unknown,
 ): Promise<{ id: string }> {
+  return insertResolvedOutbox(workspaceId, db, key, topic, data);
+}
+
+/**
+ * insertOutbox for job code, where there is no signed-in workspace: the workspace must
+ * come from stored rows (such as responses waiting for the daily summary), never from
+ * request input.
+ */
+export async function insertResolvedOutbox(
+  workspaceId: string | null,
+  db: Db | Tx,
+  key: CryptoKey,
+  topic: OutboxTopic,
+  data: unknown,
+): Promise<{ id: string }> {
   const id = uuidv7();
   const payload = await seal(key, id, data);
   await db.insert(outbox).values({ id, workspaceId, topic, payload });

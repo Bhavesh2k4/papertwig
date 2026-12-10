@@ -2,6 +2,42 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-10: Phase 3 slice 9 (email alert)
+
+- Owner chose: the response email is a daily summary, as PRODUCT.md "Emails" says, sent at
+  08:00 UTC to every plan and not counted against the email allowance. No instant alerts
+  yet: PRODUCT.md gives those to paid plans only, and every workspace is Free until
+  billing (Phase 6 slice 3 adds them, counted). The phase's "grouped when many arrive
+  together" is the summary itself. A first build sent a grouped alert about a minute after
+  each burst; the owner corrected it to the summary before anything was pushed. Change if:
+  owners need their own time zone (one fixed UTC time now).
+- How: at 08:00 UTC (a second cron trigger on the jobs Worker) one sealed
+  `workspace.response_digest` outbox row per workspace with waiting responses, skipping a
+  workspace whose earlier row has not run yet; ids to the queue in batches of 100, the
+  sweeper sending any that fail. Each job takes every accepted response of its workspace
+  not yet in a summary, so a missed or failed day rolls into the next summary and a second
+  job finds nothing. Submit writes no outbox row, so the pages Worker needs no queue and no
+  `OUTBOX_KEY`.
+- Each response is marked (`submission.alerted_at`, migration 0009, backfilled with
+  `created_at` so nothing old is reported) rather than keeping a "last summarised" time:
+  a response whose transaction commits late with an earlier `created_at` would be skipped
+  by a time cursor. The marks are made inside a savepoint, so a failed email, temporary or
+  permanent, puts them back. Spam and over_quota responses are marked at insert and never
+  reported, so a honeypot response restored from Spam is not either; an accepted one moved
+  to Spam and back before the summary still is.
+- Recipients: members with role `owner` and a verified email, read when the job runs (no
+  address in the outbox payload). One send per owner, idempotency key
+  `response-digest/<job>/<user>`. Resend's `invalid_idempotent_request` (key used with
+  another body, after a retry that took more responses or a rename) counts as sent;
+  `concurrent_idempotent_requests` is retried. An owner whose address is refused is
+  skipped if another owner got the email; if nobody did, the job fails permanently and the
+  responses wait for the next day.
+- The email lists each form (name escaped, one line of at most 60 characters) with its
+  count and a link to its responses, at most 20 forms then "and N more forms" linking the
+  dashboard; no answers. No setting to turn it off and no unsubscribe link yet. Change if:
+  owners ask to turn it off.
+- The jobs Worker gets `APP_URL` (not secret) for the links.
+
 ## 2026-12-10: Phase 3 slice 8 (inbox)
 
 - Owner chose (plan approval): a deleted response's files are detached (submission set to

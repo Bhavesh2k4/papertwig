@@ -17,7 +17,8 @@ All local values live in one git-ignored file, `secrets/.env`. `secrets/.env.exa
 app's Vite `envDir` and the database scripts read it. A Worker gets only the secrets its
 `cloudflare.config.ts` declares, so the pages Worker sees only `PAGES_URL`,
 `FILE_LINK_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, and the jobs Worker only
-`OUTBOX_KEY` and `RESEND_API_KEY`. Deployed Workers never read it.
+`OUTBOX_KEY` and `RESEND_API_KEY` (`pnpm dev` sets its `APP_URL` itself). Deployed Workers
+never read it.
 
 Local values (never reused anywhere else):
 
@@ -134,7 +135,9 @@ app and pages.
   Pages Worker: `PAGES_URL` and `FILE_LINK_KEY` (same values as the app's),
   `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (from that environment's Turnstile
   widget, hostname `papertwig.link`, which covers its subdomains). Jobs Worker:
-  `OUTBOX_KEY` (same value as the app's in that environment), `RESEND_API_KEY`.
+  `OUTBOX_KEY` (same value as the app's in that environment), `RESEND_API_KEY`, `APP_URL`
+  (the app's origin, for links in emails; not secret, same value as the app's
+  `BETTER_AUTH_URL`).
 - Per environment, the Workers also need a Hyperdrive config (caching off, direct Neon
   host; its ID goes in `HYPERDRIVE_IDS` in `packages/platform/src/resources.ts`) and the
   queues `papertwig-outbox[-preview]` and `papertwig-outbox[-preview]-dlq`, and the KV

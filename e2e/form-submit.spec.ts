@@ -18,6 +18,21 @@ import {
 
 type Row = { id: string; status: string; version_id: string; answers: Record<string, unknown> };
 
+// Slice 9: a response waits for the owners' daily summary (alerted_at null) unless it is
+// spam or hidden; submitting writes no outbox row (the summary's jobs come from the jobs
+// Worker's daily task). Each test signs in as a new user, so the workspace is its own.
+async function summaryStateOf(formId: string) {
+  const waiting = await query(
+    "select id from submission where form_id = $1 and alerted_at is null",
+    [formId],
+  );
+  const jobs = await query(
+    "select id from outbox where workspace_id = (select workspace_id from form where id = $1) and topic = 'workspace.response_digest'",
+    [formId],
+  );
+  return { waiting: waiting.length, jobs: jobs.length };
+}
+
 async function rowsOf(formId: string): Promise<Row[]> {
   return query<Row>(
     "select id, status, version_id, answers from submission where form_id = $1 order by created_at",
@@ -79,6 +94,7 @@ test("a visitor submits on a phone; a double click and a replay store one respon
     [formId],
   );
   expect(usage?.count).toBe(1);
+  expect(await summaryStateOf(formId)).toEqual({ waiting: 1, jobs: 0 });
 
   // Another site cannot post a response through a visitor's browser.
   const foreign = await visitor.request.post(request.url(), {
@@ -111,6 +127,7 @@ test("past the monthly cap a response is kept and hidden; the visitor sees succe
   await visitor.getByRole("button", { name: "Submit" }).click();
   await expect(visitor.getByRole("heading", { name: "Thank you" })).toBeVisible();
   expect((await rowsOf(formId)).map((r) => r.status)).toEqual(["over_quota"]);
+  expect(await summaryStateOf(formId)).toEqual({ waiting: 0, jobs: 0 });
 });
 
 test("a filled honeypot is stored as spam and not counted", async ({ page, context }) => {
@@ -133,4 +150,5 @@ test("a filled honeypot is stored as spam and not counted", async ({ page, conte
     [formId],
   );
   expect(usage).toEqual([]);
+  expect(await summaryStateOf(formId)).toEqual({ waiting: 0, jobs: 0 });
 });
