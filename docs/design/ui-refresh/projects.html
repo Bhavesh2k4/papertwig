@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Projects · Papertwig</title><script src="./support.js"></script></head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fcfaf3}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;color:inherit;cursor:pointer}
+.nv{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:7px;font-size:14px;font-weight:500;letter-spacing:-0.006em;color:#3a3934}
+.nv svg{flex:none}
+.nv:hover{background:#ede8da;color:#0b0b0c}
+.nv.on{background:#fff;box-shadow:0 0 0 1px #e4dfd2;font-weight:600;color:#0b0b0c}
+.sec{margin:22px 8px 6px;font-size:12px;font-weight:500;letter-spacing:0;color:#8a867c}
+.ws,.me{display:flex;align-items:center;gap:10px;width:100%;min-width:0;box-sizing:border-box;padding:8px;border:0;border-radius:10px;background:transparent;text-align:left}
+.ws:hover,.me:hover{background:#eee9dc}
+.me{margin-top:4px}
+.ct{margin-left:auto;font-size:12px;font-weight:400;color:#9a968c;font-variant-numeric:tabular-nums}
+.lg{flex:none;display:inline-flex;box-sizing:border-box;border:1px dashed rgba(11,11,12,.28)}
+.hm{flex:none;display:inline-flex;padding:6px;border-radius:8px}
+.hm:hover{background:#eee9dc}
+.icb{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#5c5a54}
+.icb:hover{background:#f1ede2;color:#0b0b0c}
+.pj{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;font-size:14px;font-weight:600}
+.pj:hover{background:#f1ede2}
+.sr{margin-left:auto;display:inline-flex;align-items:center;gap:8px;width:300px;height:34px;padding:0 8px 0 12px;border:1px solid #e4dfd2;border-radius:8px;background:#fff;color:#8a867c;font-size:13px}
+.sr kbd{margin-left:auto;font:500 11px Inter,sans-serif;padding:2px 6px;border:1px solid #e4dfd2;border-radius:5px;color:#5c5a54}
+.new{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border:0;border-radius:8px;background:#0b0b0c;color:#fff;font-size:13px;font-weight:600}
+.new:hover{background:#26262a}
+.rng{appearance:none;-webkit-appearance:none;margin:0;border:0;border-bottom:1.5px dashed #bfb8a6;border-radius:0;background:transparent;padding:0 18px 1px 0;font:600 14px Inter,system-ui,sans-serif;color:#0b0b0c;cursor:pointer}
+.rng:hover{border-bottom-color:#0b0b0c}
+.tr{display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid #efeadf;transition:background .12s}
+.tr:hover{background:#faf8f2}
+.set-row{display:grid;grid-template-columns:220px 1fr;gap:32px;padding:22px 0;border-top:1px solid #ece7db}
+.set-row:first-of-type{border-top:0}
+.lbl{font-size:14px;font-weight:600}
+.hint{margin-top:4px;font-size:13px;line-height:1.5;color:#7a766c}
+.in{width:100%;max-width:380px;box-sizing:border-box;height:38px;padding:0 12px;border:1px solid #ddd7c8;border-radius:8px;background:#fff;font:400 14px Inter,system-ui,sans-serif;color:#0b0b0c;outline:none}
+.in:hover{border-color:#c4bdab}
+.in:focus{border-color:#0b0b0c;box-shadow:0 0 0 3px #ece7da}
+.b-ink{display:inline-flex;align-items:center;height:34px;padding:0 14px;border:0;border-radius:8px;background:#0b0b0c;color:#fff;font-size:13px;font-weight:600}
+.b-ink:hover{background:#26262a}
+.b-line{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border:1px solid #ddd7c8;border-radius:8px;background:#fff;font-size:13px;font-weight:600}
+.b-line:hover{border-color:#0b0b0c}
+.b-red{display:inline-flex;align-items:center;height:34px;padding:0 14px;border:1px solid #f0c9c4;border-radius:8px;background:#fff;color:#b3261e;font-size:13px;font-weight:600}
+.b-red:hover{background:#fdf1ef;border-color:#b3261e}
+.sec-h{margin:40px 0 4px;font-size:16px;font-weight:600;letter-spacing:-0.01em}
+.sec-h:first-of-type{margin-top:0}
+.card{background:#fff;border:1px solid #e4dfd2;border-radius:12px;padding:0 24px}
+.foot{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:14px 0;border-top:1px solid #ece7db}
+.tlnk{background:none;border:0;padding:0;font-size:13px;font-weight:600;color:#0b0b0c;text-decoration:underline;text-underline-offset:3px}
+.muted{background:none;border:0;padding:0;font-size:13px;font-weight:500;color:#7a766c}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{padding:10px 18px;text-align:left;font-size:12px;font-weight:500;color:#8a867c;border-bottom:1px solid #ece7db;background:#faf8f2}
+.tbl td{padding:14px 18px;border-bottom:1px solid #f0ebe0;vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr:hover td{background:#fcfbf7}
+.mono{font:500 13px ui-monospace,SFMono-Regular,Menlo,monospace}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px 0 4px;border-radius:6px;background:#f6f3ea;font-size:12px;font-weight:500;color:#3a3934}
+.chip i{width:16px;height:16px;border-radius:4px;display:inline-block}
+.addr{display:flex;align-items:center;height:38px;border:1px solid #ddd7c8;border-radius:8px;background:#fff;overflow:hidden}
+.addr:focus-within{border-color:#0b0b0c;box-shadow:0 0 0 3px #ece7da}
+.addr input{flex:1;min-width:0;height:100%;border:0;outline:none;padding:0 0 0 12px;font:500 13px ui-monospace,SFMono-Regular,Menlo,monospace;background:transparent}
+.addr span{flex:none;padding:0 12px 0 0;font:500 13px ui-monospace,SFMono-Regular,Menlo,monospace;color:#8a867c}
+:focus-visible{outline:2px solid #0b0b0c;outline-offset:2px}
+</style>
+</helmet>
+<div style="display:flex;height:100vh;min-height:560px;overflow:hidden;background:#fcfaf3;color:#0b0b0c;font-family:Inter,system-ui,sans-serif">
+ <aside style="width:248px;box-sizing:border-box;overflow:hidden;flex:none;background:#f6f3ea;border-right:1px solid #e7e2d5;display:flex;flex-direction:column;padding:0 12px 12px">
+  <div style="display:flex;align-items:center;gap:4px;height:56px;margin:0 -12px;padding:0 10px;border-bottom:1px solid #e7e2d5">
+  <a href="#" class="hm" aria-label="Home">
+    <span class="lg" data-picture-slot="contain" style="width:28px;height:28px;border-radius:8px;background:#ece7da"></span>
+    </a>
+  <button class="ws" style="flex:1;width:auto"><span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;min-width:0"><span style="font-weight:600;font-size:14px">My workspace</span><span style="font-size:12px;color:#8a867c">Free plan</span></span>
+    <span style="margin-left:auto;color:#8a867c"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></span>
+  </button>
+   <button class="icb" style="flex:none" aria-label="Collapse sidebar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></svg></button>
+
+  </div>
+  <div class="sec">Tools</div>
+  <nav style="display:flex;flex-direction:column;gap:2px" aria-label="Tools">
+    <a href="#" class="nv"><span class="lg" data-picture-slot="contain" style="width:20px;height:20px;border-radius:6px;background:#e1e5ff"></span><span>Magpie Forms</span><span class="ct">3</span></a>
+    <a href="#" class="nv"><span class="lg" data-picture-slot="contain" style="width:20px;height:20px;border-radius:6px;background:#fff1b8"></span><span>Owl Board</span><span class="ct">12</span></a>
+    <a href="#" class="nv"><span class="lg" data-picture-slot="contain" style="width:20px;height:20px;border-radius:6px;background:#ffdcee"></span><span>Parrot Wall</span><span class="ct">8</span></a>
+  </nav>
+  <div class="sec">Workspace</div>
+  <nav style="display:flex;flex-direction:column;gap:2px" aria-label="Workspace">
+    <a href="#" class="nv on" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg><span>Projects</span><span class="ct">1</span></a>
+    <a href="#" class="nv"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>
+  </nav>
+
+  <div style="margin-top:auto">
+    <div style="margin:0 -12px;padding:14px 20px 12px;border-top:1px solid #e7e2d5">
+      <div style="display:flex;justify-content:space-between;font-size:12px"><span style="font-weight:600">Responses this month</span><span style="color:#8a867c">142 / 500</span></div>
+      <div style="margin-top:8px;height:4px;border-radius:99px;background:#e6e0d1"><div style="width:28%;height:100%;border-radius:99px;background:#0b0b0c"></div></div>
+      <a href="#" style="display:inline-block;margin-top:10px;font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px">See plans</a>
+    </div>
+    <button class="me">
+      <span style="flex:none;width:28px;height:28px;border-radius:50%;background:#d6ccb6;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700">BB</span>
+      <span style="flex:1;display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;min-width:0"><span style="font-weight:600;font-size:13px">Bhavesh Budharaju</span><span style="font-size:12px;color:#8a867c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%">you@example.com</span></span>
+      <span style="margin-left:auto;color:#8a867c"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4.5h4a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-4M10 16l4-4-4-4M14 12H4.5"/></svg></span>
+    </button>
+  </div>
+</aside>
+ <div style="flex:1;min-width:0;display:flex;flex-direction:column;overflow-y:auto">
+  <div style="height:56px;flex:none;position:sticky;top:0;z-index:2;background:#fcfaf3;display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:1px solid #e7e2d5">
+    
+    
+    <button class="pj"><span style="width:8px;height:8px;border-radius:50%;background:#2f9e5b"></span>Test<span style="color:#8a867c;font-weight:400">test--preview.papertwig.link</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></button>
+    <button class="sr"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg><span>Search forms, ideas, testimonials</span><kbd>⌘K</kbd></button>
+    <button class="new"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New</button>
+  </div>
+  <div style="padding:32px 40px 64px;max-width:1080px;width:100%;box-sizing:border-box">
+   <div style="display:flex;align-items:center;gap:12px">
+    <h1 style="margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-weight:800;font-size:30px;letter-spacing:-0.035em;line-height:1.1">Projects</h1>
+    <span style="font-size:13px;color:#8a867c;font-variant-numeric:tabular-nums">1 of 1</span>
+    <button class="b-ink" style="margin-left:auto;gap:6px" onClick="{{ toggleNew }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New project</button>
+   </div>
+
+   <sc-if value="{{ showNew }}" hint-placeholder-val="{{ true }}">
+   <div class="card" style="margin-top:24px;padding:20px 24px">
+    <div style="display:grid;grid-template-columns:1fr 1.4fr auto;gap:16px;align-items:end">
+     <div><label class="lbl" for="pn" style="display:flex;align-items:center;height:20px;margin-bottom:8px">Name</label><input id="pn" class="in" style="max-width:none" placeholder="Acme"></div>
+     <div><label class="lbl" for="pa" style="display:flex;align-items:center;gap:8px;height:20px;margin-bottom:8px">Address<span style="font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:#f1ede2;color:#7a766c">Permanent</span></label>
+      <div class="addr"><input id="pa" placeholder="acme" aria-describedby="pa-s"><span id="pa-s">--preview.papertwig.link</span></div></div>
+     <div style="display:flex;gap:8px"><button class="b-line" onClick="{{ toggleNew }}">Cancel</button><button class="b-ink">Create</button></div>
+    </div>
+    <div style="margin-top:14px;padding-top:14px;border-top:1px solid #ece7db;display:flex;align-items:center;gap:12px;font-size:13px"><span style="color:#5c5a54">Free plan includes 1 project.</span><button class="tlnk">Upgrade</button></div>
+   </div>
+   </sc-if>
+
+   <div class="card" style="margin-top:24px;padding:0;overflow:hidden">
+    <table class="tbl">
+     <thead><tr><th>Name</th><th>Address</th><th>Contents</th><th>Created</th><th style="width:44px"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Actions</span></th></tr></thead>
+     <tbody>
+      <tr>
+       <td style="font-weight:600">Test</td>
+       <td><div style="display:flex;align-items:center;gap:4px"><span class="mono">test--preview.papertwig.link</span><button class="icb" style="width:28px;height:28px" aria-label="Copy address"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg></button><a class="icb" style="width:28px;height:28px" href="#" aria-label="Open in new tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1H10"/></svg></a></div></td>
+       <td><div style="display:flex;gap:6px"><span class="chip"><i style="background:#e1e5ff"></i>3 forms</span><span class="chip"><i style="background:#fff1b8"></i>1 board</span><span class="chip"><i style="background:#ffdcee"></i>1 wall</span></div></td>
+       <td style="color:#5c5a54">3 Dec 2026</td>
+       <td><button class="icb" aria-label="More actions for Test"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></svg></button></td>
+      </tr>
+     </tbody>
+    </table>
+   </div>
+  </div>
+ </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { showNew: true }; }
+  renderVals() {
+    return { showNew: this.state.showNew, toggleNew: () => this.setState({ showNew: !this.state.showNew }) };
+  }
+}
+</script>
+</body></html>

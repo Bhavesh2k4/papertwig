@@ -4,9 +4,32 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
-**Current slice:** 9 (email alert, as a daily summary) merged (PR #25) and on preview.
-Next: owner's check of a real summary on preview (a response before 08:00 UTC, then the
-email), then the Phase 3 exit gate plan.
+**Current slice:** UI refresh (owner's handoff, before the exit gate; DECISIONS
+2026-12-12), slice 1 of 8 (tokens and brand) on branch `ui-refresh-1-tokens`, not pushed.
+Next: owner's review of slice 1, then slice 2 (shell). Still open from slice 9: owner's
+check of a real summary on preview. Then the Phase 3 exit gate plan.
+
+## UI refresh
+
+Slices: 1 tokens and brand, 2 shell, 3 home, 4 sign-in, 5 404, 6 forms list, 7 projects,
+8 settings. Each shown at 1440, 834 and 390 px.
+
+- Slice 1, tokens and brand, 2026-12-12. Handoff stored in `docs/design/ui-refresh/` and
+  `docs/design/brand/`. Theme: quiet neutrals (`--subtle-foreground`, `--divider`,
+  `--sidebar`, `--tool-tint` per tool), 8px radius, 12px cards, 30px page title (24 on
+  phones). Components restyled to the quiet default: button (36px, 44 on touch), input,
+  textarea, select, card, badge, alert, tabs, menus, dialog, sheet, toast, tooltip,
+  checkbox, calendar, empty state; loud stays opt-in. App hand-rolled controls and builder
+  panels moved off pills and 2px ink edges. Logo: new wordmark (`Logo`, glyphs in
+  `packages/ui/src/wordmark.ts`) and Sprout (`LogoMark`); favicon `apps/app/app/icon.svg`.
+  DESIGN.md rewritten for the two volumes. No new dependencies.
+  Evidence: `pnpm check`, `typecheck`, `test` 690/690 (+15 contrast checks: subtle text on
+  every surface and the sidebar, input edge on the sidebar, ink and tool ink on each tint),
+  `build` (only the known vinext warnings), `e2e` 90/91: the one failure is "a typed
+  signature is saved as a PNG", which also fails 1 run in 3 on unchanged `main` (same rate
+  on this branch; pre-existing flake, not fixed here). Screens at 1440, 834 and 390 px
+  (sign-in, home, forms, builder, projects, settings, not found, `/dev/ui`).
+  Not done here: shell layout, page layouts (their slices); public form renderer look.
 
 ## Done (Phase 3)
 

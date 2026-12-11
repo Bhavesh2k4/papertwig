@@ -170,7 +170,7 @@ function RuleEditor({
   const first = sources[0];
 
   return (
-    <div className="grid gap-3 rounded-xl border-2 border-input p-3">
+    <div className="grid gap-3 rounded-xl border border-border p-3">
       <div className="flex items-center justify-between gap-2">
         <h4 className="text-sm font-bold">Rule {n}</h4>
         <Button variant="ghost" size="icon-sm" aria-label={`Delete rule ${n}`} onClick={onRemove}>

@@ -93,14 +93,17 @@ export default async function ResponsesPage({
       ) : null}
 
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <nav aria-label="Folders" className="flex gap-1 rounded-full bg-muted p-1">
+        <nav
+          aria-label="Folders"
+          className="flex gap-0.5 rounded-[9px] border border-border bg-card p-[3px]"
+        >
           {(["inbox", "spam"] as const).map((v) => (
             <Link
               key={v}
               href={href({ view: v, q: "" })}
               aria-current={query.view === v ? "page" : undefined}
               className={buttonVariants({
-                variant: query.view === v ? "default" : "ghost",
+                variant: query.view === v ? "secondary" : "ghost",
                 size: "sm",
               })}
             >

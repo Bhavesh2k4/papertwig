@@ -9,15 +9,18 @@ export function FormNav({ formId, current }: { formId: string; current: "builder
     { key: "responses", label: "Responses", href: `/dashboard/forms/${formId}/responses` },
   ] as const;
   return (
-    <nav aria-label="Form" className="flex w-fit gap-1 rounded-full bg-muted p-1">
+    <nav
+      aria-label="Form"
+      className="flex w-fit gap-0.5 rounded-[9px] border border-border bg-card p-[3px]"
+    >
       {items.map((item) => (
         <Link
           key={item.key}
           href={item.href}
           aria-current={item.key === current ? "page" : undefined}
           className={cn(
-            "rounded-full px-4 py-1.5 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring",
-            item.key === current && "bg-background text-foreground shadow-sm",
+            "rounded-md px-3 py-1.5 text-[0.8125rem] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring",
+            item.key === current && "bg-muted font-semibold text-foreground",
           )}
         >
           {item.label}

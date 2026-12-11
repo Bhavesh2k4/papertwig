@@ -28,7 +28,7 @@ export function Preview({ draft }: { draft: FormDefinition }) {
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">Answers here are not saved or sent.</p>
-      <div className="rounded-2xl border-2 border-foreground bg-card p-4 sm:p-6">
+      <div className="rounded-xl border border-border bg-card p-4 sm:p-6">
         {draft.questions.length === 0 ? (
           <p className="text-sm text-muted-foreground">Add a question to see it here.</p>
         ) : (

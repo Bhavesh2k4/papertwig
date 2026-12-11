@@ -31,7 +31,7 @@ function Step({ data }: NodeProps<MapNode>) {
   return (
     <div
       className={cn(
-        "w-60 rounded-xl border-2 bg-card px-3 py-2 text-left text-xs",
+        "w-60 rounded-xl border bg-card px-3 py-2 text-left text-xs",
         data.kind === "question" ? "border-foreground" : "border-tool bg-tool-soft",
         data.conditional && "border-dashed",
       )}

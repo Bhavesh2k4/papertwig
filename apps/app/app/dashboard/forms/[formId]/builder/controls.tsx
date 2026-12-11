@@ -200,7 +200,7 @@ export function Group({
   return (
     <section
       aria-labelledby={id}
-      className="grid gap-3 rounded-2xl border-2 border-input bg-card p-4"
+      className="grid gap-3 rounded-xl border border-border bg-card p-4"
     >
       <div className="flex items-center justify-between gap-2">
         <h3 id={id} className="text-sm font-bold">

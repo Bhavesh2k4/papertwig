@@ -3,8 +3,9 @@
  * Components use the Tailwind names mapped below (bg-background, text-tool-ink, ...),
  * never raw colours. Light theme only in V1. Contrast is checked by src/contrast.test.ts.
  *
- * One kit, two volumes: the same tokens everywhere; marketing pages turn it up (tilt,
- * full-colour sections, stickers), the dashboard keeps it straight.
+ * Two volumes. Quiet (the app, sign-in, 404; docs/design/ui-refresh/) is the default:
+ * 8px controls, 12px cards, 1px edges, no hard shadows. Loud (marketing) opts in with
+ * explicit pieces: Card variant="loud", Sticker, Section, Button size="xl", shadow-hard.
  * Each tool owns one colour family. Set data-tool="forms" | "feedback" | "testimonials"
  * on a page or section and the --tool-* tokens switch; with no data-tool they are ink.
  */
@@ -74,18 +75,22 @@
   --popover-foreground: #0b0b0c;
   --primary: #0b0b0c; /* main buttons stay ink in every tool */
   --primary-foreground: #ffffff;
-  --secondary: #f1eedf;
+  --secondary: #f1ede2;
   --secondary-foreground: #0b0b0c;
-  --muted: #f1eedf;
-  --muted-foreground: #55555c;
-  --accent: #f1eedf;
+  --muted: #f1ede2; /* selected tab, chips, hover fills */
+  --muted-foreground: #5c5a54;
+  /* Quiet secondary text (counts, times, hints). The handoff's #8a867c is under 4.5:1. */
+  --subtle-foreground: #6e6a62;
+  --accent: #f1ede2;
   --accent-foreground: #0b0b0c;
   --destructive: #b3261e;
-  --border: #dcd8c8; /* quiet dividers; bold edges use border-foreground */
-  --input: #0b0b0c;
+  --border: #e4dfd2; /* card edges and quiet dividers; loud edges use border-foreground */
+  --divider: #ece7db; /* rows inside a card */
+  --sidebar: #f6f3ea;
+  --input: #8f897b; /* control edges, kept at 3:1 (WCAG 1.4.11) */
   --ring: #0b0b0c; /* ink ring with a paper halo (ring-offset) */
   --highlight: var(--yellow-200);
-  --radius: 0.875rem; /* small controls; buttons and inputs are pills, cards 24px */
+  --radius: 0.5rem; /* buttons and inputs 8px, cards 12px (radius-xl) */
 
   /* Tool accents. Neutral (ink) unless a data-tool ancestor sets them. */
   --tool: var(--foreground); /* strong fill: chips, selected tab, switch, charts */
@@ -94,6 +99,7 @@
   --tool-muted: var(--background); /* faintest wash: page bands, empty states */
   --tool-border: var(--border);
   --tool-ink: var(--foreground); /* tool-coloured text and links on paper */
+  --tool-tint: var(--muted); /* quiet tile behind a tool's icon, only there */
 }
 
 [data-tool="forms"] {
@@ -103,6 +109,7 @@
   --tool-muted: var(--blue-50);
   --tool-border: var(--blue-300);
   --tool-ink: var(--blue-700);
+  --tool-tint: #e1e5ff;
 }
 
 [data-tool="feedback"] {
@@ -112,6 +119,7 @@
   --tool-muted: var(--yellow-50);
   --tool-border: var(--yellow-300);
   --tool-ink: var(--yellow-700);
+  --tool-tint: #fff1b8;
 }
 
 [data-tool="testimonials"] {
@@ -121,6 +129,7 @@
   --tool-muted: var(--pink-50);
   --tool-border: var(--pink-300);
   --tool-ink: var(--pink-700);
+  --tool-tint: #ffdcee;
 }
 
 @theme inline {
@@ -142,9 +151,9 @@
   --text-h3: clamp(1.625rem, 2.6vw, 2.25rem);
   --text-h3--line-height: 1;
   --text-h3--letter-spacing: -0.045em;
-  --text-title: 1.375rem; /* dashboard page title 22/28 */
-  --text-title--line-height: 1.75rem;
-  --text-title--letter-spacing: -0.02em;
+  --text-title: 1.875rem; /* app page title 30, 24 on phones */
+  --text-title--line-height: 1.1;
+  --text-title--letter-spacing: -0.035em;
   --text-lead: clamp(1.125rem, 1.7vw, 1.375rem);
   --text-lead--line-height: 1.45;
 
@@ -160,6 +169,9 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-divider: var(--divider);
+  --color-sidebar: var(--sidebar);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
@@ -173,6 +185,7 @@
   --color-tool-muted: var(--tool-muted);
   --color-tool-border: var(--tool-border);
   --color-tool-ink: var(--tool-ink);
+  --color-tool-tint: var(--tool-tint);
 
   --color-blue-50: var(--blue-50);
   --color-blue-100: var(--blue-100);
@@ -224,7 +237,7 @@
   --radius-sm: calc(var(--radius) * 0.45);
   --radius-md: calc(var(--radius) * 0.7);
   --radius-lg: var(--radius);
-  --radius-xl: 1.5rem; /* cards and dialogs */
+  --radius-xl: 0.75rem; /* cards and dialogs */
   --radius-2xl: 2rem; /* framed demos, pricing cards */
   --radius-3xl: 2.5rem;
   --radius-4xl: 3.5rem; /* overlapping page sections */

@@ -316,7 +316,7 @@ function DateField({
         type="date"
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value || undefined)}
-        className="h-11 rounded-full border-2 border-input bg-card px-4 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 md:text-sm"
+        className="h-10 rounded-lg border border-input bg-card px-3 pointer-coarse:h-12 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 md:text-sm"
       />
     </div>
   );
@@ -480,7 +480,7 @@ function OptionInput({
         maxLength={L.optionChars}
         aria-invalid={value.trim() === "" ? true : undefined}
         onChange={(e) => onChange(e.target.value)}
-        className="h-10 w-full min-w-0 rounded-full border-2 border-input bg-card px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring aria-invalid:border-destructive"
+        className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 pointer-coarse:h-12 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring aria-invalid:border-destructive"
       />
     </div>
   );

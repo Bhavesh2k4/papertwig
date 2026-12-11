@@ -6,7 +6,7 @@ import { buttonVariants } from "./button.tsx";
 describe("buttonVariants", () => {
   it("lets the outline variant's border win over the base's", () => {
     const classes = buttonVariants({ variant: "outline" }).split(" ");
-    expect(classes).toContain("border-foreground");
+    expect(classes).toContain("border-border");
     expect(classes).not.toContain("border-transparent");
   });
 

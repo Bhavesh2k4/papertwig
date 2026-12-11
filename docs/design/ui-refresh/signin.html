@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in · Papertwig</title><script src="./support.js"></script></head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fcfaf3}
+a{color:inherit}
+.field{width:100%;box-sizing:border-box;height:46px;padding:0 14px;border:1.5px solid #d9d3c4;border-radius:10px;background:#fff;font:400 15px Inter,system-ui,sans-serif;color:#0b0b0c;outline:none;transition:border-color .12s}
+.field::placeholder{color:#9a968c}
+.field:hover{border-color:#bfb8a6}
+.field:focus{border-color:#0b0b0c;box-shadow:0 0 0 3px #e9e4d6}
+.btn{width:100%;height:46px;border-radius:10px;font:600 15px Inter,system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px}
+.btn-ink{background:#0b0b0c;color:#fff;border:0}
+.btn-ink:hover{background:#26262a}
+.btn-line{background:#fff;color:#0b0b0c;border:1.5px solid #d9d3c4}
+.btn-line:hover{border-color:#0b0b0c}
+.lnk{background:none;border:0;padding:0;font:600 14px Inter,system-ui,sans-serif;color:#0b0b0c;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px;cursor:pointer}
+:focus-visible{outline:2px solid #0b0b0c;outline-offset:3px}
+</style>
+</helmet>
+<div style="min-height:900px;background:#fcfaf3;color:#0b0b0c;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column">
+  <header style="padding:28px 40px"><a href="#" aria-label="Papertwig, home" style="display:inline-block"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -117.6 581.8 150.0" height="28" style="display:block;width:auto" aria-hidden="true" fill="#0b0b0c"><g transform="translate(0.00,0.00) scale(0.12000,-0.12000)"><path d="M62 -169V528H194L196 378L214 376Q223 432 246.0 469.0Q269 506 305.5 524.0Q342 542 389 542Q459 542 509.5 508.0Q560 474 587.0 411.0Q614 348 614 260Q614 182 590.5 120.0Q567 58 519.5 22.0Q472 -14 399 -14Q350 -14 316.0 3.5Q282 21 258.5 55.0Q235 89 219 140H200Q206 113 211.0 85.0Q216 57 219.5 31.0Q223 5 223 -19V-169ZM340 113Q373 113 396.5 131.0Q420 149 433.0 182.0Q446 215 446 259Q446 306 432.5 339.5Q419 373 394.0 391.5Q369 410 336 410Q305 410 283.5 396.5Q262 383 248.5 361.5Q235 340 229.0 316.0Q223 292 223 271V249Q223 230 228.0 211.0Q233 192 243.0 174.5Q253 157 267.0 143.0Q281 129 299.5 121.0Q318 113 340 113Z"/></g><g transform="translate(73.92,0.00) scale(0.12000,-0.12000)"><path d="M186 -14Q142 -14 108.0 3.5Q74 21 55.0 54.5Q36 88 36 136Q36 181 53.5 210.5Q71 240 104.5 257.5Q138 275 185.0 286.5Q232 298 292 307Q321 312 340.5 316.5Q360 321 370.0 331.0Q380 341 380 360Q380 385 362.0 403.0Q344 421 304 421Q276 421 253.5 411.0Q231 401 215.0 382.0Q199 363 191 336L49 378Q62 420 85.5 451.0Q109 482 142.0 502.5Q175 523 217.5 532.5Q260 542 308 542Q388 542 438.5 516.5Q489 491 513.5 437.5Q538 384 538 300V219Q538 183 539.5 146.5Q541 110 543.5 73.5Q546 37 550 0H408Q404 23 400.0 55.5Q396 88 394 122H375Q361 84 334.5 52.5Q308 21 270.5 3.5Q233 -14 186 -14ZM259 100Q277 100 295.5 106.5Q314 113 331.0 124.5Q348 136 362.0 153.0Q376 170 383 190L381 253Q372 248 361 245Q338 238 314.5 234.0Q291 230 268.5 225.5Q246 221 228.5 214.0Q211 207 201.0 195.0Q191 183 191 162Q191 134 210.0 117.0Q229 100 259 100Z"/></g><g transform="translate(141.48,0.00) scale(0.12000,-0.12000)"><path d="M62 -169V528H194L196 378L214 376Q223 432 246.0 469.0Q269 506 305.5 524.0Q342 542 389 542Q459 542 509.5 508.0Q560 474 587.0 411.0Q614 348 614 260Q614 182 590.5 120.0Q567 58 519.5 22.0Q472 -14 399 -14Q350 -14 316.0 3.5Q282 21 258.5 55.0Q235 89 219 140H200Q206 113 211.0 85.0Q216 57 219.5 31.0Q223 5 223 -19V-169ZM340 113Q373 113 396.5 131.0Q420 149 433.0 182.0Q446 215 446 259Q446 306 432.5 339.5Q419 373 394.0 391.5Q369 410 336 410Q305 410 283.5 396.5Q262 383 248.5 361.5Q235 340 229.0 316.0Q223 292 223 271V249Q223 230 228.0 211.0Q233 192 243.0 174.5Q253 157 267.0 143.0Q281 129 299.5 121.0Q318 113 340 113Z"/></g><g transform="translate(215.40,0.00) scale(0.12000,-0.12000)"><path d="M313 -14Q247 -14 195.0 3.5Q143 21 106.5 55.0Q70 89 51.0 139.0Q32 189 32 254Q32 317 50.5 370.0Q69 423 103.5 461.5Q138 500 188.5 521.0Q239 542 302 542Q366 542 414.5 521.5Q463 501 494.5 461.0Q526 421 541.0 363.5Q556 306 551 232L187 229Q192 168 222 138Q257 101 312 101Q339 101 357.0 108.5Q375 116 386.5 127.5Q398 139 404.5 153.0Q411 167 415 180L555 150Q547 113 529.5 83.0Q512 53 482.5 31.0Q453 9 411.5 -2.5Q370 -14 313 -14ZM191 313 404 315Q404 340 396 359Q383 390 358.0 404.5Q333 419 304 419Q269 419 242.5 400.0Q216 381 201 345Q195 331 191 313Z"/></g><g transform="translate(282.00,0.00) scale(0.12000,-0.12000)"><path d="M62 0V528H194L197 349H217Q224 419 243.5 460.5Q263 502 299.5 521.0Q336 540 390 540Q398 540 408.0 539.5Q418 539 431 537L425 365Q409 373 390.5 375.5Q372 378 358 378Q319 378 290.5 363.0Q262 348 245.5 317.0Q229 286 224 239V0Z"/></g><g transform="translate(331.68,0.00) scale(0.12000,-0.12000)"><path d="M268 -13Q175 -13 131.0 36.5Q87 86 87 195V402H12L15 527H69Q101 528 117.5 537.0Q134 546 138 571L151 645H242V528H369V397H242V202Q242 168 258.5 152.0Q275 136 309 136Q328 136 345.0 140.0Q362 144 373 151V2Q341 -8 314.5 -10.5Q288 -13 268 -13Z"/></g><g transform="translate(376.56,0.00) scale(0.12000,-0.12000)"><path d="M140 0 12 528H180L245 126H265L346 528H537L621 126H642L704 528H869L741 0H519L446 398H427L359 0Z"/></g><g transform="translate(478.44,0.00) scale(0.12000,-0.12000)"><path d="M62 0V528H223V0Z"/></g><g transform="translate(508.92,0.00) scale(0.12000,-0.12000)"><path d="M275 -185Q187 -185 130.5 -171.5Q74 -158 48.0 -131.5Q22 -105 22 -67Q22 -21 58.5 8.0Q95 37 166 41V62Q111 62 81.5 73.0Q52 84 52 114Q52 142 81.0 165.0Q110 188 177 201V222Q116 227 80.0 262.5Q44 298 44 356Q44 405 72.0 445.5Q100 486 156.0 510.5Q212 535 296 535H570V414L403 436V412Q468 403 496.0 382.0Q524 361 524 323Q524 283 496.5 252.0Q469 221 419.0 203.5Q369 186 300 186Q288 186 273.5 187.0Q259 188 220 192Q204 178 195.0 168.5Q186 159 186 151Q186 145 191.0 141.0Q196 137 205.5 135.5Q215 134 226 134H387Q407 134 439.5 131.5Q472 129 504.5 116.0Q537 103 559.5 74.0Q582 45 582 -9Q582 -68 549.0 -107.5Q516 -147 448.0 -166.0Q380 -185 275 -185ZM296 -57Q354 -57 386.0 -51.0Q418 -45 430.5 -32.0Q443 -19 443 0Q443 18 436.0 28.5Q429 39 418.0 43.0Q407 47 395.5 48.0Q384 49 376 49H247Q210 49 192.5 31.5Q175 14 175 -9Q175 -28 187.0 -38.5Q199 -49 225.5 -53.0Q252 -57 296 -57ZM289 266Q332 266 353.5 289.0Q375 312 375 347Q375 385 353.0 409.5Q331 434 290 434Q249 434 226.0 409.5Q203 385 203 347Q203 324 213.0 305.5Q223 287 242.0 276.5Q261 266 289 266Z"/></g><path d="M487.24,-63.86 Q519.25,-80.80 513.68,-109.66 Q485.90,-100.05 487.24,-63.86 Z"/></svg></a></header>
+
+  <main style="flex:1;display:flex;justify-content:center;padding:96px 24px 40px">
+    <div style="width:380px">
+      <sc-if value="{{ isForm }}" hint-placeholder-val="{{ true }}">
+        <h1 style="margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-weight:800;font-size:44px;line-height:1;letter-spacing:-0.045em">Sign in</h1>
+        <p style="margin:12px 0 32px;font-size:15px;line-height:1.5;color:#5c5a54">New here? Signing in creates your account.</p>
+
+        <label for="email" style="display:block;margin-bottom:8px;font-size:13px;font-weight:600">Work email</label>
+        <input id="email" class="field" type="email" autocomplete="email" placeholder="you@company.com">
+        <button class="btn btn-ink" style="margin-top:12px" onClick="{{ send }}">Email me a sign-in link</button>
+
+        <div style="display:flex;align-items:center;gap:14px;margin:28px 0;color:#9a968c;font-size:13px">
+          <span style="flex:1;height:1px;background:#e4dfd2"></span>or<span style="flex:1;height:1px;background:#e4dfd2"></span>
+        </div>
+
+        <button class="btn btn-line">Continue with Google</button>
+
+        <p style="margin:40px 0 0;font-size:12.5px;line-height:1.55;color:#8a867c">By continuing you agree to the <a href="#">Terms</a> and <a href="#">Privacy policy</a>.</p>
+      </sc-if>
+
+      <sc-if value="{{ isSent }}" hint-placeholder-val="{{ false }}">
+        <h1 style="margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-weight:800;font-size:44px;line-height:1;letter-spacing:-0.045em">Check your email</h1>
+        <p style="margin:12px 0 0;font-size:15px;line-height:1.55;color:#5c5a54">We sent a sign-in link to your inbox. It works once and expires in 5 minutes.</p>
+        <div style="margin-top:28px;padding:14px 16px;border:1.5px dashed #c9c3b3;border-radius:10px;font-size:14px;line-height:1.5;color:#5c5a54">Nothing yet? Check spam, or wait a minute and send it again.</div>
+        <div style="margin-top:28px;display:flex;gap:24px">
+          <button class="lnk" onClick="{{ send }}">Send it again</button>
+          <button class="lnk" style="color:#5c5a54" onClick="{{ back }}">Use a different email</button>
+        </div>
+      </sc-if>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sent: false };
+  }
+  renderVals() {
+    const sent = this.state.sent;
+    return {
+      isForm: !sent,
+      isSent: sent,
+      send: () => this.setState({ sent: true }),
+      back: () => this.setState({ sent: false })
+    };
+  }
+}
+</script>
+</body>
+</html>
