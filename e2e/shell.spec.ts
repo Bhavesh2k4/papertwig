@@ -28,14 +28,17 @@ test.describe("production build", () => {
   test("/dev/error is a 404", async ({ page }) => {
     const res = await page.goto(`${prod}/dev/error`);
     expect(res?.status()).toBe(404);
-    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
   });
 
   test("unknown path shows the not-found page with a way home", async ({ page }) => {
     const res = await page.goto(`${prod}/no-such-page`);
     expect(res?.status()).toBe(404);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
-    await page.getByRole("link", { name: "Go to the home page" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nothing's nested here.");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    await expect(page.getByText("You asked for")).toBeVisible();
+    await expect(page.getByText("localhost:4301/no-such-page")).toBeVisible();
+    await page.getByRole("link", { name: "Back to home" }).click();
     await expect(page).toHaveURL(`${prod}/`);
   });
 
@@ -52,28 +55,26 @@ test.describe("dashboard shell (signed in)", () => {
   const open = (page: Page, path: string) =>
     page.goto(`${prod}${path}`, { waitUntil: "networkidle" });
 
-  test("home shows the sidebar, page title and tool cards", async ({ page }) => {
+  // Nav rows: the tools from the data array, then Projects and Settings. Forms and
+  // Projects show a count after the name.
+  const navNames = [/^Magpie Forms/, "Owl Board", "Parrot Wall", /^Projects/, "Settings"];
+
+  test("home shows the greeting, the sidebar and the tools", async ({ page }) => {
     const res = await open(page, `/dashboard`);
     expect(res?.status()).toBe(200);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      /^(Hello|Good (morning|afternoon|evening))/,
+    );
     await expect(page).toHaveTitle("Home · Papertwig");
-    const links = nav(page).getByRole("link");
-    await expect(links).toHaveText([
-      "Home",
-      "Magpie Forms",
-      "Owl Board",
-      "Parrot Wall",
-      "Projects",
-      "Settings",
-    ]);
-    await expect(nav(page).getByRole("link", { name: "Home" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    await expect(page.locator('main [data-tool="forms"] a')).toHaveAttribute(
+    await expect(nav(page).getByRole("link")).toHaveText(navNames);
+    await expect(nav(page).locator('[aria-current="page"]')).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Papertwig home" })).toHaveAttribute(
       "href",
-      "/dashboard/forms",
+      "/dashboard",
     );
+    await expect(
+      page.getByRole("region", { name: "Your tools" }).getByRole("link", { name: /Magpie Forms/ }),
+    ).toHaveAttribute("href", "/dashboard/forms");
   });
 
   for (const t of tools) {
@@ -83,8 +84,8 @@ test.describe("dashboard shell (signed in)", () => {
       await expect(page.locator(`main [data-tool="${t.tool}"]`).first()).toBeVisible();
       await expect(page.getByRole("heading", { name: t.empty })).toBeVisible();
       const active = nav(page).locator('[aria-current="page"]');
-      await expect(active).toHaveText(t.title);
-      // Active item takes the tool's soft colour, not the neutral one.
+      await expect(active).toHaveText(new RegExp(`^${t.title}`));
+      // The active row has a filled background.
       const bg = await active.evaluate((el) => getComputedStyle(el).backgroundColor);
       expect(bg).not.toBe("rgba(0, 0, 0, 0)");
       await expect(nav(page).locator('[aria-current="page"]')).toHaveCount(1);
@@ -102,7 +103,7 @@ test.describe("dashboard shell (signed in)", () => {
     await open(page, `/dashboard`);
     await expect(nav(page)).toBeVisible();
     const seen: string[] = [];
-    for (let i = 0; i < 14 && seen.length < 6; i++) {
+    for (let i = 0; i < 14 && seen.length < 5; i++) {
       await page.keyboard.press("Tab");
       const info = await page.evaluate(() => {
         const el = document.activeElement;
@@ -114,8 +115,7 @@ test.describe("dashboard shell (signed in)", () => {
         seen.push(info.text);
       }
     }
-    expect(seen).toEqual([
-      "Home",
+    expect(seen.map((text) => text.replace(/\d+$/, ""))).toEqual([
       "Magpie Forms",
       "Owl Board",
       "Parrot Wall",
@@ -129,10 +129,11 @@ test.describe("dashboard shell (signed in)", () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, `/dashboard`);
-    const trigger = page.getByRole("button", { name: "Toggle sidebar" });
-    await expect(trigger).toHaveAttribute("aria-expanded", "true");
-    await trigger.click();
-    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    const collapse = page.getByRole("button", { name: "Collapse sidebar" });
+    await expect(collapse).toHaveAttribute("aria-expanded", "true");
+    await collapse.click();
+    const expand = page.getByRole("button", { name: "Expand sidebar" });
+    await expect(expand).toHaveAttribute("aria-expanded", "false");
     const sidebar = page.locator('[data-slot="sidebar"][data-state]');
     await expect(sidebar).toHaveAttribute("data-state", "collapsed");
     const cookie = (await page.context().cookies()).find((c) => c.name === "sidebar_state");
@@ -140,6 +141,7 @@ test.describe("dashboard shell (signed in)", () => {
     expect(cookie?.sameSite).toBe("Lax");
     await page.reload();
     await expect(sidebar).toHaveAttribute("data-state", "collapsed");
+    await expect(expand).toBeVisible();
     // Collapsed items still have names (labels stay in the DOM for screen readers).
     await expect(nav(page).getByRole("link", { name: "Owl Board" })).toBeVisible();
   });
@@ -158,10 +160,10 @@ test.describe("dashboard shell (signed in)", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, `/dashboard/forms`);
     await expect(nav(page)).toHaveCount(0);
-    const trigger = page.getByRole("button", { name: "Toggle sidebar" });
+    const trigger = page.getByRole("button", { name: "Open menu" });
     await trigger.click();
     await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
-    await expect(nav(page).getByRole("link")).toHaveCount(6);
+    await expect(nav(page).getByRole("link")).toHaveCount(5);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(trigger).toBeFocused();

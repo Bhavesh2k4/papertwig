@@ -5,9 +5,9 @@ Keep this short. Replace old detail with the current state.
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
 **Current slice:** UI refresh (owner's handoff, before the exit gate; DECISIONS
-2026-12-12), slice 1 of 8 (tokens and brand) on branch `ui-refresh-1-tokens`, not pushed.
-Next: owner's review of slice 1, then slice 2 (shell). Still open from slice 9: owner's
-check of a real summary on preview. Then the Phase 3 exit gate plan.
+2026-12-12), slices 1 to 8 on branch `ui-refresh-1-tokens`, not pushed. Next: owner's
+review of the screens, then push and PR with the owner's OK. Still open from slice 9:
+owner's check of a real summary on preview. Then the Phase 3 exit gate plan.
 
 ## UI refresh
 
@@ -30,6 +30,39 @@ Slices: 1 tokens and brand, 2 shell, 3 home, 4 sign-in, 5 404, 6 forms list, 7 p
   on this branch; pre-existing flake, not fixed here). Screens at 1440, 834 and 390 px
   (sign-in, home, forms, builder, projects, settings, not found, `/dev/ui`).
   Not done here: shell layout, page layouts (their slices); public form renderer look.
+
+- Slices 2 to 8, shell, home, sign-in, 404, forms list, projects, settings, 2026-12-12
+  (done together at the owner's request).
+  - Shell: sidebar fixed to the viewport (workspace and plan, Tools from `toolItems`,
+    Workspace: Projects and Settings, counts for forms and projects, responses meter,
+    account and sign out); top bar sticky with "New" (form or project). 768 to 1023 px:
+    a 64px icon rail with tooltips that opens as an overlay (`useIsTablet`); below 768 a
+    sheet. Content up to 1080px.
+  - Home: greeting from the visitor's clock, range select, "Latest activity" (accepted
+    responses, `packages/db/src/activity.ts`), "Your tools" (forms: responses in the
+    range and the busiest form; Owl Board and Parrot Wall "Coming soon").
+  - Sign-in: email first, then Google with its "G"; check-email with the configured expiry,
+    "Send it again" (this tab's address from sessionStorage, else back to the form) and
+    "Use a different email".
+  - 404: shared `NotFoundPage` (torn-paper illustration, requested URL, "Back to home") in
+    the app and on the pages host; status 404 and noindex from vinext.
+  - Forms list: status filter with counts, filter box, table (cards on phones) with live
+    link copy and a ⋯ menu; "New form" dialog; empty state with "Blank form".
+  - Projects: "New project" card with the address suffix inside the field, table (cards on
+    phones) with copy, open and a ⋯ menu for rename and delete.
+  - Settings: rows (stacked on phones) for profile, workspace, plan meters, export; danger
+    zone. Owl Board and Parrot Wall placeholders in the same empty layout.
+  - Evidence: `pnpm check`, `typecheck`, `test` 710/710 (6 new in
+    `packages/core/src/dashboard.test.ts`), `test:db` 163/163 (2 new in
+    `activity.db.test.ts`: spam and over-quota left out, workspace isolation, order and
+    limit), `build` (known vinext warnings only), `e2e` 91/91 (specs moved to the new UI:
+    menus, tables, the hydration-safe "New project" and "New form" openers in
+    `e2e/form-helpers.ts`, sign-in tab order and 44px+ controls at 390px, 404 text and
+    requested URL). Screens at 1440, 834 and 390 px of sign-in, check-email, 404, home,
+    forms (empty and with a form), projects (empty and with one), settings, Owl Board.
+  - Untested: the tablet rail's overlay by hand (e2e covers desktop collapse and the phone
+    sheet only); "Send it again" posting from the check-email page (the route itself is
+    covered); reduced motion.
 
 ## Done (Phase 3)
 

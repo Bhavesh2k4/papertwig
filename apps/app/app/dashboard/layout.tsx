@@ -1,14 +1,20 @@
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@papertwig/ui/components/sidebar";
+import { currentPeriod, PLANS } from "@papertwig/core";
+import { listForms } from "@papertwig/db/form";
+import { listProjects } from "@papertwig/db/project";
+import { getUsage } from "@papertwig/db/usage";
+import { SidebarInset, SidebarProvider } from "@papertwig/ui/components/sidebar";
 import { SIDEBAR_COOKIE, sidebarOpenFromCookie } from "@papertwig/ui/lib/sidebar-state";
-import { Logo } from "@papertwig/ui/marks";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { avatarSrc } from "@/lib/avatar.ts";
 import { withWorkspace } from "@/lib/server.ts";
-import { AppSidebar } from "./app-sidebar";
+import { AppSidebar, type SidebarAccount } from "./app-sidebar";
+import { projectsItem, toolItems } from "./nav";
+import { TopBar } from "./top-bar";
 
 export const metadata: Metadata = { robots: { index: false } };
+
+const formsHref = toolItems.find((t) => t.tool === "forms")?.href ?? "";
 
 // App shell. Signed-out visitors go to /sign-in; a first visit creates the user's
 // workspace. A layout may not re-render on client navigation, so this is a convenience,
@@ -17,12 +23,24 @@ export const metadata: Metadata = { robots: { index: false } };
 export default async function DashboardLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const account = await withWorkspace(async ({ user, workspace }) => ({
-    // Magic-link accounts start without a name.
-    name: user.name || user.email,
-    workspaceName: workspace.name,
-    avatar: avatarSrc(user),
-  }));
+  const account = await withWorkspace(async ({ db, user, workspace }): Promise<SidebarAccount> => {
+    const [forms, projects, used] = await Promise.all([
+      listForms(workspace.id, db),
+      listProjects(workspace.id, db),
+      getUsage(workspace.id, db, "responses", currentPeriod(new Date())),
+    ]);
+    const plan = PLANS[workspace.plan];
+    return {
+      // Magic-link accounts start without a name.
+      name: user.name || user.email,
+      email: user.email,
+      avatar: avatarSrc(user),
+      workspaceName: workspace.name,
+      planName: plan.name,
+      responses: { used, limit: plan.limits.responses },
+      counts: { [formsHref]: forms.length, [projectsItem.href]: projects.length },
+    };
+  });
 
   const store = await cookies();
   const defaultOpen = sidebarOpenFromCookie(store.get(SIDEBAR_COOKIE)?.value);
@@ -31,17 +49,8 @@ export default async function DashboardLayout({
     <SidebarProvider defaultOpen={defaultOpen}>
       <AppSidebar account={account} />
       <SidebarInset>
-        <div className="sticky top-0 z-10 flex h-16 items-center gap-2 border-b bg-background px-4 md:px-6">
-          <SidebarTrigger className="-ml-2" />
-          <Link
-            href="/dashboard"
-            aria-label="Papertwig home"
-            className="rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:hidden"
-          >
-            <Logo size={24} />
-          </Link>
-        </div>
-        <div className="mx-auto grid w-full max-w-5xl content-start gap-8 px-4 py-8 md:px-8">
+        <TopBar />
+        <div className="grid w-full max-w-[1080px] content-start gap-6 px-4 pt-6 pb-16 md:px-6 md:pt-8 xl:px-10">
           {children}
         </div>
       </SidebarInset>

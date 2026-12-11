@@ -14,13 +14,13 @@ test("signed out, the dashboard sends you to sign in", async ({ page }) => {
     await page.goto(`${app}${path}`);
     await expect(page).toHaveURL(`${app}/sign-in`);
   }
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in to Papertwig");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
 });
 
 test("magic link: request, sign in, sign out", async ({ page }) => {
   const email = uniqueEmail("e2e-flow");
   await page.goto(`${app}/sign-in`);
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Work email").fill(email);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expect(page).toHaveURL(`${app}/sign-in/check-email`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check your email");
@@ -29,7 +29,7 @@ test("magic link: request, sign in, sign out", async ({ page }) => {
   const link = await magicLinkFor(email);
   await page.goto(link);
   await expect(page).toHaveURL(`${app}/dashboard`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+  await expect(page).toHaveTitle("Home · Papertwig");
 
   const cookie = (await page.context().cookies()).find(
     (c) => c.name === "__Secure-better-auth.session_token",
@@ -64,7 +64,7 @@ test("an invalid email shows an error and sends nothing", async ({ page }) => {
   expect(res.headers().location).toBe("/sign-in?error=email");
   await page.goto(`${app}/sign-in?error=email`);
   await expect(page.locator("[data-slot=alert]")).toHaveText("Enter a valid email address.");
-  await expect(page.getByLabel("Email")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("Work email")).toHaveAttribute("aria-invalid", "true");
 });
 
 test("the sixth link request in a minute is turned away", async ({ page }) => {
@@ -118,15 +118,25 @@ test("the pages host serves no sign-in and sets no cookie", async ({ request }) 
 test("390px: sign-in fits and every control is labelled", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${app}/sign-in`);
-  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByLabel("Work email")).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,
   );
   expect(overflow).toBe(false);
+  // Email first, then Google (after the wordmark's link home).
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Papertwig, home" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByLabel("Email")).toBeFocused();
+  await expect(page.getByLabel("Work email")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeFocused();
+  // Phones get 48px fields and buttons.
+  for (const control of [
+    page.getByLabel("Work email"),
+    page.getByRole("button", { name: "Continue with Google" }),
+  ]) {
+    expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
 });

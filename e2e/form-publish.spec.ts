@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openNewForm, openNewProject, projectAddress, projectName } from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
 // Phase 3 slice 5: publish a form and open it on its project's pages host. The local build
@@ -21,16 +22,17 @@ async function signIn(page: Page): Promise<void> {
 async function newForm(page: Page, name: string): Promise<{ project: string; url: string }> {
   const project = `e2e-${crypto.randomUUID().slice(0, 8)}`;
   await page.goto(`${app}/dashboard/projects`);
-  await page.getByLabel("Name", { exact: true }).fill("Site");
-  await page.getByLabel("Address").fill(project);
+  await openNewProject(page);
+  await projectName(page).fill("Site");
+  await projectAddress(page).fill(project);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("list", { name: "Projects" })).toContainText(project);
+  await expect(page.getByRole("table", { name: "Projects" })).toContainText(project);
   return { project, url: await addForm(page, name) };
 }
 
 async function addForm(page: Page, name: string): Promise<string> {
   await page.goto(FORMS);
-  await page.getByLabel("Name", { exact: true }).fill(name);
+  await (await openNewForm(page)).getByLabel("Name", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Create form" }).click();
   await expect(page).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));
   return page.url();
@@ -59,7 +61,7 @@ test("publish, open the live page, edit, republish; old versions stay as they we
   // Draft only: the address is not live yet.
   const before = await context.newPage();
   expect((await before.goto(live))?.status()).toBe(404);
-  await expect(before.getByRole("heading", { name: "Form not found" })).toBeVisible();
+  await expect(before.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
 
   // An empty form is refused by the server, with the reason on the problems list.
   await saved(page);
@@ -113,7 +115,7 @@ test("publish, open the live page, edit, republish; old versions stay as they we
   await page.reload();
   await expect(page.getByText("Live · version 2 at")).toBeVisible();
   await page.goto(FORMS);
-  await expect(page.getByRole("list", { name: "Forms" })).toContainText("Live");
+  await expect(page.getByRole("table", { name: "Forms" })).toContainText("Live");
 });
 
 test("only published forms of a real project are served", async ({ page, context }) => {
@@ -151,7 +153,8 @@ test("deleting a published form takes its page down", async ({ page, context }) 
   expect((await visitor.goto(url))?.status()).toBe(200);
 
   await page.goto(FORMS);
-  await page.getByRole("button", { name: "Delete Gone soon" }).click();
+  await page.getByRole("button", { name: "More actions for Gone soon" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete form" }).click();
   // Not the list's count: while the dialog is open the list is hidden from the
   // accessibility tree, so that would pass before the delete ran.

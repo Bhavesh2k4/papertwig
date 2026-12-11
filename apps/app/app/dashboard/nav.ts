@@ -1,18 +1,19 @@
 import type { ToolName } from "@papertwig/ui/marks";
 
 // Dashboard navigation. Bird names in the labels, plain words in the routes (AGENTS.md).
+// The sidebar and Home are built from these arrays: adding a tool adds one row to each.
 export type NavItem = {
   label: string;
   href: string;
-  /** Sets the item's data-tool, so its active colour and mark follow the tool. */
+  /** The tool this item opens; its tile takes the tool's tint. */
   tool?: ToolName;
-  /** One line under the tool's name (home cards, the tool's page header). */
+  /** One line under the tool's name (the tool's page header). */
   description?: string;
 };
 
 export const homeItem: NavItem = { label: "Home", href: "/dashboard" };
 
-export const toolItems: NavItem[] = [
+export const toolItems: (NavItem & { tool: ToolName })[] = [
   {
     label: "Magpie Forms",
     href: "/dashboard/forms",

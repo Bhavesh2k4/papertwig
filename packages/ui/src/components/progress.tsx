@@ -14,7 +14,7 @@ function Progress({ className, children, value, ...props }: ProgressPrimitive.Ro
       {children}
       <ProgressPrimitive.Track
         data-slot="progress-track"
-        className="relative flex h-2 w-full items-center overflow-x-hidden rounded-full bg-muted"
+        className="relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted"
       >
         <ProgressPrimitive.Indicator
           data-slot="progress-indicator"

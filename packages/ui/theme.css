@@ -84,6 +84,7 @@
   --accent: #f1ede2;
   --accent-foreground: #0b0b0c;
   --destructive: #b3261e;
+  --live: #2f9e5b; /* status dot beside the word "Live"; never text */
   --border: #e4dfd2; /* card edges and quiet dividers; loud edges use border-foreground */
   --divider: #ece7db; /* rows inside a card */
   --sidebar: #f6f3ea;
@@ -100,6 +101,14 @@
   --tool-border: var(--border);
   --tool-ink: var(--foreground); /* tool-coloured text and links on paper */
   --tool-tint: var(--muted); /* quiet tile behind a tool's icon, only there */
+
+  /* Fixed artwork colours, used only where named. */
+  --torn-edge: #d6ccb6; /* the 404 illustration: the paper's torn edge */
+  --torn-shadow: #1e170c; /* and the shade inside the hole */
+  --google-blue: #4285f4; /* Google's "G" on the sign-in button: Google's branding */
+  --google-green: #34a853; /* guidelines require its own four colours */
+  --google-yellow: #fbbc05;
+  --google-red: #ea4335;
 }
 
 [data-tool="forms"] {
@@ -175,6 +184,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-live: var(--live);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

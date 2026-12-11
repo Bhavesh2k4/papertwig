@@ -25,6 +25,25 @@ Newest first. Format: date, decision, why, what would make us change it.
   the shared components (customer-facing, not in the handoff): its choice boxes keep 2px
   edges. Change if: the owner wants public forms in the quiet look too.
 
+## 2026-12-12: UI refresh slices 2 to 8
+
+- No Home row in the sidebar: the workspace mark goes home, as in the handoff. Counts
+  only where there is data (forms, projects).
+- The tablet rail is chosen in the browser after hydration, so a tablet can see the full
+  sidebar for a moment on first load. Change if: that flash is noticed.
+- Google's "G" keeps Google's four colours, as their branding rules require; they live
+  in `theme.css` as `--google-*`, as do the 404 artwork colours (`--torn-*`), so
+  components still hold no raw hex.
+- "Send it again" reads the address this tab sent from sessionStorage; the address never
+  goes into a URL (request logs). Without it the link goes back to the sign-in form.
+- No Terms and Privacy line on sign-in until those pages exist.
+- The pages host's 404 uses the same page with the wordmark unlinked; "Back to home" goes
+  to that host's root (the project's), not to Papertwig.
+- Left out until their features exist: search, project switcher, "View all", "Needs
+  you", upgrade and "See plans", the Waitlist template card, photo upload, the "linked to
+  Google" badge. The forms list no longer shows a question count (not in the handoff);
+  placeholder tools have no disabled action button.
+
 ## 2026-12-10: Phase 3 slice 9 (email alert)
 
 - Owner chose: the response email is a daily summary, as PRODUCT.md "Emails" says, sent at
