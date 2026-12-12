@@ -8,7 +8,7 @@ import { form } from "./schema/form.ts";
 import { project } from "./schema/project.ts";
 import { submissionKey } from "./schema/submission.ts";
 import { usageCounter } from "./schema/usage.ts";
-import { waitlistEntry } from "./schema/waitlist.ts";
+import { waitlist, waitlistEntry } from "./schema/waitlist.ts";
 
 // Waitlist entries as the pages Worker writes them (Phase 4 slice 2). Like
 // public-submission.ts, not a tenant repository: the workspace comes from the published
@@ -18,6 +18,11 @@ import { waitlistEntry } from "./schema/waitlist.ts";
 // Referrals (slice 3): a new entry gets its own ref code, and the referrer whose code the
 // link carried, looked up on this form only. Confirming counts the referral when core
 // referralOutcome says so; one inbox counts once per form (waitlist_entry_counted_unique).
+//
+// Positions (slice 4): a new entry takes the next `join_seq` from its waitlist's row (made
+// by the first join), whose lock makes joins to one waitlist take turns, as the workspace's
+// usage counter already does. A confirm marks the waitlist's positions as changed; the jobs
+// Worker recalculates them (waitlist-position.ts).
 
 /** A waitlist response's email and its confirmation link, made by the submit handler. */
 export type WaitlistJoin = {
@@ -128,10 +133,22 @@ export async function addEntry(
           ),
         )
     : [];
+  const [seq] = await tx
+    .insert(waitlist)
+    .values({ formId: input.formId, workspaceId, nextSeq: 1 })
+    .onConflictDoUpdate({
+      target: waitlist.formId,
+      set: { nextSeq: sql`${waitlist.nextSeq} + 1`, updatedAt: input.createdAt },
+      setWhere: eq(waitlist.workspaceId, workspaceId),
+    })
+    .returning({ next: waitlist.nextSeq });
+  // The form key makes another workspace's row for this form impossible; never write one.
+  if (!seq) throw new Error("waitlist belongs to another workspace");
   await tx.insert(waitlistEntry).values({
     id: uuidv7(),
     workspaceId,
     formId: input.formId,
+    joinSeq: seq.next,
     submissionId: input.submissionId,
     submissionCreatedAt: input.createdAt,
     emailNormalised: input.join.email,
@@ -219,7 +236,8 @@ export async function findVerifyLink(
 /**
  * Confirms the entry whose live link this is, once: the token is cleared, so the link
  * stops working. Null when it is not a live link on this project's host. A referred entry
- * then counts for its referrer, in the same transaction (countReferral).
+ * then counts for its referrer, in the same transaction (countReferral), and the
+ * waitlist's positions are marked as changed (the entry now has a place).
  */
 export async function verifyEntry(
   db: Db,
@@ -241,6 +259,10 @@ export async function verifyEntry(
       .where(and(eq(waitlistEntry.workspaceId, row.workspaceId), eq(waitlistEntry.id, row.id)));
     if (row.referredBy)
       await countReferral(tx, { ...row, referredBy: row.referredBy }, now, isDisposable);
+    await tx
+      .update(waitlist)
+      .set({ positionsVersion: sql`${waitlist.positionsVersion} + 1` })
+      .where(and(eq(waitlist.workspaceId, row.workspaceId), eq(waitlist.formId, row.formId)));
     return { formName: row.formName };
   });
 }

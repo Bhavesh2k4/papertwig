@@ -12,7 +12,7 @@ Phase 3. It is not a separate tool. Use it for your own launch.
 3. **Referrals.** Ref codes, attribution, anti-abuse rules.
    - [x] Self-referral, plus-address tricks and disposable domains do not count.
 4. **Positions.** The ranking in `ARCHITECTURE.md`, debounced job.
-   - [ ] Tests for ties, boosts, deletions and 10,000 entries.
+   - [x] Tests for ties, boosts, deletions and 10,000 entries.
 5. **Status page.** Position, referral link, share buttons, progress.
 6. **Owner view.** List, referral leaderboard, remove entry, CSV export.
 7. **Dogfood.** Publish your own Papertwig waitlist from the template on the preview, then production.

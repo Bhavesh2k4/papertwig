@@ -28,6 +28,7 @@ const GLOBAL_TABLES = new Set([
 // Non-unique indexes on tenant tables that are global lookups, not led by workspace_id.
 const GLOBAL_INDEXES = new Set([
   "upload_unattached_idx", // the jobs Worker's daily sweep of unattached files, all workspaces
+  "waitlist_positions_due_idx", // the jobs Worker's minute task: changed waitlists, all workspaces
 ]);
 
 // Modules in packages/db/src that are not tenant repositories.
@@ -45,6 +46,7 @@ const GLOBAL_MODULES = new Set([
   "seed.ts",
   "tenant.ts",
   "test-database.ts",
+  "waitlist-position.ts", // jobs: changed waitlists, all workspaces; each job's from its outbox row
   "workspace.ts", // finds the workspace by user; the only maker of a WorkspaceId
 ]);
 

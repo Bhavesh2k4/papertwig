@@ -73,6 +73,7 @@ describe("migrations and seed on local Postgres", () => {
       "usage_counter",
       "user",
       "verification",
+      "waitlist",
       "waitlist_entry",
     ]);
     const naive = await query(

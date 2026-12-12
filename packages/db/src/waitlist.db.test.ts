@@ -313,6 +313,7 @@ describe("workspace A cannot reach B", () => {
         emailNormalised: "other@example.test",
         emailCanonical: "other@example.test",
         refCode: "0000000000",
+        joinSeq: 99,
       });
     await expect(insert(wsB)).rejects.toThrow();
   });

@@ -11,6 +11,7 @@ import { readSnapshotSource } from "@papertwig/db/public-form";
 import { sweepUnattachedUploads } from "@papertwig/db/public-upload";
 import { takeEmail } from "@papertwig/db/public-waitlist";
 import { claimResponseDigest, queueResponseDigests } from "@papertwig/db/response-digest";
+import { queueDuePositions, recalculatePositions } from "@papertwig/db/waitlist-position";
 import { workspacePlan } from "@papertwig/db/workspace";
 import { sendEmail } from "@papertwig/email";
 import { parseEnv } from "@papertwig/platform";
@@ -34,6 +35,9 @@ const UPLOAD_SWEEP_EVERY_MINUTES = 10;
 
 // A queue takes at most 100 messages in one sendBatch.
 const QUEUE_BATCH = 100;
+
+// Waitlists whose positions changed, queued per minute; the rest wait for the next minute.
+const POSITIONS_LIMIT = 50;
 
 // APP_URL (not secret): the app's origin, for links in emails to its dashboard.
 const Secrets = z.object({
@@ -78,6 +82,7 @@ export default {
           currentPeriod(new Date()),
           PLANS[workspacePlan(workspaceId)].limits.emails,
         ),
+      recalculatePositions,
       appUrl: APP_URL,
     });
     await withDb(env.HYPERDRIVE, waitUntil, (db) =>
@@ -97,6 +102,7 @@ export default {
       await env.QUEUE.sendBatch(ids.map((id) => ({ body: { id } satisfies OutboxMessage })));
     }
     log.info("outbox.sweep", { requeued: ids.length });
+    await queuePositions();
 
     if (new Date(controller.scheduledTime).getUTCMinutes() % UPLOAD_SWEEP_EVERY_MINUTES === 0) {
       const swept = await withDb(env.HYPERDRIVE, waitUntil, (db) =>
@@ -124,4 +130,18 @@ async function queueDigests(at: Date): Promise<void> {
     await env.QUEUE.sendBatch(batch.map((id) => ({ body: { id } satisfies OutboxMessage })));
   }
   log.info("digest.queue", { day, workspaces: ids.length });
+}
+
+// Waitlist positions (Phase 4 slice 4): one outbox row per changed waitlist, at most one a
+// minute each (db waitlist-position.ts), then their ids to the queue. Ids that fail to
+// send stay unprocessed, and the sweeper sends them within about three minutes.
+async function queuePositions(): Promise<void> {
+  const key = await importSealKey(secrets().OUTBOX_KEY);
+  const ids = await withDb(env.HYPERDRIVE, waitUntil, (db) =>
+    queueDuePositions(db, key, POSITIONS_LIMIT),
+  );
+  if (ids.length > 0) {
+    await env.QUEUE.sendBatch(ids.map((id) => ({ body: { id } satisfies OutboxMessage })));
+  }
+  log.info("positions.queue", { waitlists: ids.length });
 }

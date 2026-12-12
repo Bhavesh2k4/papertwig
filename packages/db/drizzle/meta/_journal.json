@@ -92,6 +92,13 @@
       "when": 1797089448099,
       "tag": "0012_waitlist_referral",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797092779343,
+      "tag": "0013_waitlist_position",
+      "breakpoints": true
     }
   ]
 }

@@ -4,9 +4,45 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 04-waitlist-template (Phase 3 exit gate passed; production waits
 for the domain step under Open)
-**Current slice:** 3 (referrals), in PR #35. Next: owner's review, then slice 4
-(positions). PRs #31 (slice 1), #32 (navigation) and #33 (slice 2) are merged. Still open from
-Phase 3 slice 9: owner's check of a real summary on preview.
+**Current slice:** 4 (positions), ready for the owner's review on branch
+`waitlist-positions`. Next: slice 5 (status page). PRs #31 to #33 and #35 (slices 1 to 3,
+navigation) are merged. Still open from Phase 3 slice 9: owner's check of a real summary
+on preview.
+
+## Phase 4 slice 4: waitlist positions, 2026-12-12
+
+- Migration 0013 adds the `waitlist` table (one per waitlist form: `next_seq`,
+  `referral_boost` default 5, positions version and queued version and time) and
+  `join_seq` and `position` on `waitlist_entry`, with a backfill (`join_seq` by
+  `created_at`, every waitlist due) and a delete trigger. A join takes the next
+  `join_seq`; only confirmed entries get a position (`join_seq - boost * counted
+  referrals`, then `join_seq`, core `rankEntries`). A confirm or a deletion of confirmed
+  entries marks the waitlist; the jobs Worker's minute task queues a `waitlist.positions`
+  job at most once a minute per waitlist, and the job writes only changed positions.
+  ARCHITECTURE (Waitlist position); DECISIONS 2026-12-12.
+- Change from the plan: ranking runs in core on the entries the job reads, not as one SQL
+  window query. On a freshly filled 10,000-entry table the SQL plan turned into nested
+  loops (30.7 s); now 327 ms, 30 ms when nothing changed. Debounce uses version numbers
+  instead of the planned `positions_changed_at`, so a change committing just after a
+  waitlist is queued is not missed.
+- Env and secrets: nothing new for any Worker (jobs uses its HYPERDRIVE, QUEUE and
+  OUTBOX_KEY).
+- Evidence: `pnpm check`, `typecheck`, `test` 882/882 (core positions 10 new, including a
+  property test; jobs handler 3 new), `test:db` 211/211 (`waitlist-position.db.test.ts`
+  17: numbers from 1 per waitlist, five joins at once, rolled-back joins give theirs back,
+  a repeat takes none; joining order, unconfirmed none, an unconfirmed invitee moves no
+  one, ties, boosts 0/1/2/100 and out of range refused, refused referrals; a mixed list
+  matches core; a join queues nothing, a confirm one job, again only after a minute and a
+  change; the queued job ranks under the row's workspace; deleting an invitee or a
+  referrer, unconfirmed deletes mark nothing; form delete cascades; B cannot recalculate
+  A's or take its row; checks; 10,000 entries), `build` (known vinext warnings only).
+  Migration applied to the local dev database: 12 waitlists, `join_seq` in
+  `created_at` order for all 16 entries, every waitlist due. e2e: waitlist-template,
+  -verify and -referral 6/6 (join and confirm still work).
+- Not tested: the minute task and the job in a running jobs Worker. `vite dev` in
+  `apps/jobs` fails at start ("Failed to load url .../core/src/index.ts") on main as
+  well; `pnpm build` works. Not tested on Hyperdrive or preview. No UI here: positions
+  show with the slice 5 status page.
 
 ## Phase 4 slice 3: waitlist referrals, 2026-12-12
 
@@ -1234,6 +1270,10 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
 
 ## Open issues and blockers
 
+- `vite dev` for the jobs Worker stops at start ("Failed to load url
+  .../packages/core/src/index.ts ... Does the file exist?"), on main too (seen 2026-12-12,
+  after "Re-optimizing dependencies because lockfile has changed"). `pnpm build` works.
+  Not yet looked into; a stale Vite dependency cache is a guess.
 - `pnpm test:db` prints one pg warning ("client.query() when the client is already
   executing a query"); it was there before the security review fixes. Find which test
   shares a client across parallel queries.

@@ -2,6 +2,34 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-12: Phase 4 slice 4 (waitlist positions)
+
+- Owner approved the plan with the recommended answers. Only confirmed entries have a
+  position; `join_seq` is taken at join, so someone who confirms late keeps their place
+  in line. Why: unconfirmed and bot sign-ups should not push real people back. Change if:
+  owners want to show a place before the email is confirmed.
+- `referral_boost` is stored per waitlist now (default 5, 0 to 100, core
+  `waitlist-position.ts`), with no setting in the UI until slice 6. Why: PRODUCT.md makes
+  it configurable, and the job should read it from day one. Change if: owners need more
+  than 100.
+- A new `waitlist` table (one row per waitlist form) holds the counter, the boost and the
+  job's bookkeeping, not columns on `form`. Why: waitlist-only data lives in its own table
+  (2026-12-02, Three tools, three birds), and joins would otherwise lock the form row that
+  builder saves use.
+- Debounce by version numbers (`positions_version` against `positions_queued_version`),
+  not by a "changed at" time. Why: with times, a confirm that commits just after its
+  waitlist was queued could carry a time before the queueing and never be picked up.
+- Ranking happens in core (`rankEntries`) on the entries the job reads, not in one SQL
+  window query as planned. Why: on a freshly filled table (10,000 entries, no planner
+  statistics yet) the window query became nested loops and took 30.7 s; reading the
+  entries and writing only changed positions joined on the primary key took 327 ms, and
+  30 ms when nothing changed. It also keeps the rule in one place. Change if: a waitlist
+  grows past what one job can read (around a few hundred thousand entries).
+- Known gaps: a `waitlist.positions` job that fails for good (dead-letter) leaves
+  positions as they were until the waitlist next changes. A delete that crosses a
+  recalculation can deadlock with it; Postgres stops one and the job retries. Responses
+  moved to Spam keep their entries and places (the owner view, slice 6, removes entries).
+
 ## 2026-12-12: Phase 4 slice 3 (waitlist referrals)
 
 - Owner approved the plan with the recommended answers. Disposable domains only stop a

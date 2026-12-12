@@ -31,6 +31,7 @@
     "./turnstile": "./src/turnstile.ts",
     "./upload": "./src/upload.ts",
     "./waitlist": "./src/waitlist.ts",
+    "./waitlist-position": "./src/waitlist-position.ts",
     "./waitlist-referral": "./src/waitlist-referral.ts"
   },
   "scripts": {
