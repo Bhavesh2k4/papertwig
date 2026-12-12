@@ -3,6 +3,7 @@ import type { FormDefinition } from "./form.ts";
 import type { Answers } from "./form-answers.ts";
 import type { SubmissionIssue } from "./form-submission.ts";
 import { FORM_SLUG_MAX, SLUG_PATTERN } from "./project-rules.ts";
+import { REF_INPUT_MAX } from "./waitlist-referral.ts";
 
 // A visitor's response as the form's page sends it (Phase 3 slice 7; ARCHITECTURE.md,
 // Submit): `POST /submit?form=<slug>` on the form's pages host, JSON. The answers are
@@ -26,6 +27,8 @@ export const SubmitBody = z.object({
   turnstileToken: z.string().max(2048).optional(),
   /** The honeypot: an input people never see. Anything in it marks the response as spam. */
   website: z.string().max(1000).optional(),
+  /** A waitlist link's `?ref=` (Phase 4 slice 3), read by core readRefCode; bad is ignored. */
+  ref: z.string().max(REF_INPUT_MAX).optional(),
 });
 export type SubmitBody = z.infer<typeof SubmitBody>;
 

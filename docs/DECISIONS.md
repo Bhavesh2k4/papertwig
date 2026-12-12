@@ -2,7 +2,34 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
-## 2026-12-12: Phase 4 slice 2 (waitlist join and verify)
+## 2026-12-12: Phase 4 slice 3 (waitlist referrals)
+
+- Owner approved the plan with the recommended answers. Disposable domains only stop a
+  referral from counting; they still join and confirm. Entries stay one per typed email
+  (`a+1@` and `a+2@` are two entries); plus tags and Gmail dots fold only for counting
+  (`email_canonical`). Why: an owner's list should hold whatever people typed; the rules
+  are there to stop gaming the queue, not to refuse sign-ups. Change if: owners want
+  disposable addresses refused at the form.
+- A referral counts when the invitee confirms, unless their inbox is the referrer's, or
+  their domain is disposable, or that inbox already counted on this waitlist (a partial
+  unique index, so concurrent confirms cannot double it). The referrer need not be
+  confirmed. Counts are not stored: slice 4's job works them out from
+  `referral_counted_at`, so deletions cannot leave a stale number.
+- Disposable list: `mailchecker` 6.0.21 (MIT, July 2026, ~56,000 domains), replacing
+  REUSE.md's `disposable-email-domains` (last published 2022, 2.5 MB). The maintained
+  `disposable-email-domains-js` is CC0-1.0, which AGENTS.md allows for artwork only. The
+  list also has privacy relays (duck.com, simplelogin.com, anonaddy.com): those invitees
+  do not count, since each relay gives unlimited addresses. It adds ~320 KB gzipped to
+  the pages Worker's confirm route only. Change if: the Worker nears its size limit, or
+  owners complain about relays.
+- Ref codes: 10 characters of Crockford base32, lower case (50 bits), unique across all
+  waitlists, read in any case. A bad, unknown or other form's code is ignored, and the
+  reply never differs. A repeat join keeps the first referrer.
+- Known gaps (for the phase's abuse test): catch-all domains (`anything@own-domain`),
+  many real inboxes, and one person on two providers all still count. There is no IP or
+  device check. A `?ref=` is not kept across visits (no cookie). Nobody can see their own
+  link until the slice 5 status page.
+
 
 - Publish rule: a waitlist needs a required email question with no show-if rule that no
   jump can skip; any such question counts, the first is used. Owner chose this over

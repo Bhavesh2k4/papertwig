@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./dashboard": "./src/dashboard.ts",
+    "./disposable-email": "./src/disposable-email.ts",
     "./email-domains": "./src/email-domains.ts",
     "./file-link": "./src/file-link.ts",
     "./file-sniff": "./src/file-sniff.ts",
@@ -29,7 +30,8 @@
     "./submit": "./src/submit.ts",
     "./turnstile": "./src/turnstile.ts",
     "./upload": "./src/upload.ts",
-    "./waitlist": "./src/waitlist.ts"
+    "./waitlist": "./src/waitlist.ts",
+    "./waitlist-referral": "./src/waitlist-referral.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -41,6 +43,7 @@
     "typescript": "6.0.3"
   },
   "dependencies": {
+    "mailchecker": "6.0.21",
     "zod": "4.6.7"
   }
 }

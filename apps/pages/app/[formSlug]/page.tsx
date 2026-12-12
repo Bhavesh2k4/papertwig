@@ -11,6 +11,7 @@ import {
 import { checkUnlock } from "@papertwig/core/form-password";
 import { hiddenFromLink } from "@papertwig/core/form-recall";
 import { formUrl, projectFromHost } from "@papertwig/core/pages-url";
+import { readRefCode } from "@papertwig/core/waitlist-referral";
 import { findLiveForm, readLiveDefinition } from "@papertwig/db/public-form";
 import { countResponses } from "@papertwig/db/public-submission";
 import { workspacePlan } from "@papertwig/db/workspace";
@@ -130,6 +131,7 @@ export default async function FormPage({ params, searchParams }: Params & Search
         definition={form.definition}
         hidden={hiddenFromLink(form.definition, link)}
         initial={prefillFromLink(form.definition, link)}
+        refCode={readRefCode(link.get("ref") ?? undefined)}
         shareUrl={project ? formUrl(site, project, formSlug) : undefined}
         turnstileSiteKey={turnstileSiteKey()}
       />

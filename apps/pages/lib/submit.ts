@@ -30,6 +30,7 @@ import {
   VERIFY_PATH,
   waitlistEmailQuestion,
 } from "@papertwig/core/waitlist";
+import { readRefCode } from "@papertwig/core/waitlist-referral";
 import type {
   NewSubmission,
   StoreSubmissionResult,
@@ -58,6 +59,10 @@ import type { WaitlistJoin } from "@papertwig/db/public-waitlist";
 // stores nothing new and is answered exactly like a first one (201), so the reply never
 // says whether an email was already listed. A queued confirmation email wakes the jobs
 // Worker after the transaction.
+//
+// Referrals (Phase 4 slice 3): the body's `ref` rides along with the join. The store finds
+// the referrer on this form only; a bad or unknown code is ignored, and the reply is the
+// same either way.
 
 export type SubmitDeps = {
   site: PagesSite;
@@ -155,7 +160,9 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
     responsesLimit: limits.responses,
     submissionFileBytes: limits.submissionFileBytes,
     maxResponses: settings.maxResponses,
-    waitlist: spam ? undefined : await waitlistJoin(target, definition, answers, origin, deps),
+    waitlist: spam
+      ? undefined
+      : await waitlistJoin(target, definition, answers, origin, input.data.ref, deps),
     now,
   });
   if (stored.ok) {
@@ -184,6 +191,7 @@ async function waitlistJoin(
   definition: FormDefinition,
   answers: Record<string, unknown>,
   origin: string,
+  ref: string | undefined,
   deps: Pick<SubmitDeps, "outboxKey">,
 ): Promise<WaitlistJoin | undefined> {
   if (target.kind !== "waitlist") return undefined;
@@ -198,6 +206,7 @@ async function waitlistJoin(
     tokenHash: await hashVerifyToken(token),
     payload: { email, url, formName: target.name },
     key: await deps.outboxKey(),
+    ref: readRefCode(ref),
   };
 }
 

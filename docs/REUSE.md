@@ -45,7 +45,7 @@ Run each command from the app that needs it and follow its current docs.
 | RSS | `feed` | MIT |
 | IDs | `uuidv7`, `nanoid` | Apache-2.0, MIT |
 | Default avatars | `@dicebear/core` (lite) and `@dicebear/styles` (Thumbs), drawn on the server | MIT, artwork CC0-1.0 |
-| Disposable email list | `disposable-email-domains` | MIT |
+| Disposable email list | `mailchecker` (its `blacklist()`; installed 2026-12-12) | MIT |
 | Database | `drizzle-orm`, `drizzle-kit`, `pg` | Apache-2.0, MIT, MIT |
 | Payments | `dodopayments` | Apache-2.0 |
 | Errors (optional) | `@sentry/cloudflare` | MIT |

@@ -97,7 +97,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `submission` | primary key (workspace_id, created_at, id); form_id, version_id (the version the visitor answered), answers and hidden (jsonb), email (null until the waitlist), status (accepted, over_quota, spam), counted (added to the monthly usage; only spam may be false), alerted_at (taken by the owners' daily summary; set at insert for spam and over_quota) |
 | `upload` | workspace_id, form_id, purpose (answer, picture), question_id (answers only), name, size, content type (from the bytes), submission_id and submission_created_at (null until submitted; together a foreign key to `submission`'s key, no cascade); R2 key `w/<workspace>/f/<form>/<id>`; storage used is the sum of `size` |
 | `submission_key` | workspace_id; primary key (form_id, idempotency_key); points at its submission; stops duplicates, survives later partitioning |
-| `waitlist_entry` | workspace_id; unique (form_id, email_normalised: trimmed, lower case); form_id and the submission it came from (foreign keys within the workspace, cascade); verified_at; verify_token_hash (SHA-256 of the emailed token, unique, cleared on confirming) and verify_sent_at (the link's start). Later slices: ref_code (unique), referred_by, join_seq, referral_count, position |
+| `waitlist_entry` | workspace_id; unique (form_id, email_normalised: trimmed, lower case); form_id and the submission it came from (foreign keys within the workspace, cascade); verified_at; verify_token_hash (SHA-256 of the emailed token, unique, cleared on confirming) and verify_sent_at (the link's start). Referrals (slice 3): ref_code (unique), referred_by (an entry of the same form; cleared if it goes), email_canonical (the inbox, for counting), referral_counted_at (unique per form and email_canonical while set). Slice 4: join_seq, position |
 | `changelog_post` | workspace_id, project_id, slug, title, body_md, status, published_at |
 | `idea` | workspace_id, project_id, title, body, status, vote_count |
 | `vote` | unique (workspace_id, idea_id, voter_hash) |
@@ -207,6 +207,22 @@ Opening it only shows a "Confirm my email" button (a mail scanner that follows l
 confirms nothing); the button posts to `/verify/confirm` (same Origin, rate limited), which
 confirms an unconfirmed entry of that host's project with that hash and clears the token.
 Expired, used and unknown links read the same.
+
+**Waitlist referrals** (Phase 4 slice 3). Every entry gets a ref code at join: 10
+characters of Crockford base32 in lower case (core `newRefCode`), unique across all
+waitlists. The form page reads `?ref=` (any case), and the submit body carries it; the
+store looks the code up on the same form only, so a code from another form or workspace,
+an unknown one or a bad one is ignored and the reply is the same. A repeat join never
+changes who referred someone. Nothing counts at join. When an invitee confirms, in the
+same transaction, the referral counts (`referral_counted_at`) unless core
+`referralOutcome` refuses it: the invitee's inbox (`email_canonical`: no `+tag`, no Gmail
+dots, googlemail as gmail) is the referrer's, or the domain is on mailchecker's
+disposable and alias list (`core/disposable-email.ts`, imported only by the pages confirm
+route, ~320 KB gzipped). One inbox counts once per waitlist: a partial unique index, inside
+a savepoint, so variants confirming at once still confirm. A referrer need not be
+confirmed. Deleting a referrer clears `referred_by` only (`ON DELETE SET NULL
+(referred_by)`, written by hand in migration 0012); deleting an invitee takes their count
+with them, as counts are never stored (slice 4 works them out).
 
 **Waitlist position.** `join_seq` comes from a per-form counter. Rank by
 `join_seq - boost * verified_referrals`, then `join_seq`. A debounced job (at most

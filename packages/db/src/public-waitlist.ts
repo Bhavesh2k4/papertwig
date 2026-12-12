@@ -1,5 +1,6 @@
 import type { WaitlistVerifyPayload } from "@papertwig/core";
 import { VERIFY_LINK_TTL_MS, VERIFY_RESEND_AFTER_MS } from "@papertwig/core/waitlist";
+import { canonicalEmail, newRefCode, referralOutcome } from "@papertwig/core/waitlist-referral";
 import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { type Db, insertResolvedOutbox, type Tx } from "./outbox.ts";
@@ -13,6 +14,10 @@ import { waitlistEntry } from "./schema/waitlist.ts";
 // public-submission.ts, not a tenant repository: the workspace comes from the published
 // form the host resolves to (joins), or from the host's project and the token (verify),
 // never from request input. Every statement is scoped by it.
+//
+// Referrals (slice 3): a new entry gets its own ref code, and the referrer whose code the
+// link carried, looked up on this form only. Confirming counts the referral when core
+// referralOutcome says so; one inbox counts once per form (waitlist_entry_counted_unique).
 
 /** A waitlist response's email and its confirmation link, made by the submit handler. */
 export type WaitlistJoin = {
@@ -23,6 +28,8 @@ export type WaitlistJoin = {
   /** Sealed into the waitlist.verify_email job. */
   payload: WaitlistVerifyPayload;
   key: CryptoKey;
+  /** core readRefCode of the link's `?ref=`; null when it had none or a bad one. */
+  ref: string | null;
 };
 
 type Existing = {
@@ -100,12 +107,27 @@ export async function rejoin(
   return { keyTaken: false, jobId: await queueVerifyEmail(tx, workspaceId, input.join) };
 }
 
-/** A new entry for an accepted response, and the job that emails its link. */
+/**
+ * A new entry for an accepted response, and the job that emails its link. The referrer is
+ * the entry with the link's ref code on this same form; any other code is ignored.
+ */
 export async function addEntry(
   tx: Tx,
   workspaceId: string,
   input: { formId: string; submissionId: string; createdAt: Date; join: WaitlistJoin },
 ): Promise<string> {
+  const referrer = input.join.ref
+    ? await tx
+        .select({ id: waitlistEntry.id })
+        .from(waitlistEntry)
+        .where(
+          and(
+            eq(waitlistEntry.workspaceId, workspaceId),
+            eq(waitlistEntry.formId, input.formId),
+            eq(waitlistEntry.refCode, input.join.ref),
+          ),
+        )
+    : [];
   await tx.insert(waitlistEntry).values({
     id: uuidv7(),
     workspaceId,
@@ -113,6 +135,9 @@ export async function addEntry(
     submissionId: input.submissionId,
     submissionCreatedAt: input.createdAt,
     emailNormalised: input.join.email,
+    emailCanonical: canonicalEmail(input.join.email),
+    refCode: newRefCode(),
+    referredBy: referrer[0]?.id ?? null,
     verifyTokenHash: input.join.tokenHash,
     verifySentAt: input.createdAt,
   });
@@ -130,11 +155,21 @@ async function queueVerifyEmail(tx: Tx, workspaceId: string, join: WaitlistJoin)
   return id;
 }
 
-/** Two joins with one email at once: the second one's insert hits the unique email. */
+/**
+ * Two joins with one email at once: the second one's insert hits the unique email. Or a
+ * new ref code was already taken (50 bits, so all but never). Either way, run it again.
+ */
 export function isEntryTaken(err: unknown): boolean {
+  return (
+    isUniqueViolation(err, "waitlist_entry_form_email_unique") ||
+    isUniqueViolation(err, "waitlist_entry_ref_code_unique")
+  );
+}
+
+function isUniqueViolation(err: unknown, constraint: string): boolean {
   for (let e: unknown = err; e instanceof Error; e = e.cause) {
     const pg = e as Error & { code?: unknown; constraint?: unknown };
-    if (pg.code === "23505" && pg.constraint === "waitlist_entry_form_email_unique") return true;
+    if (pg.code === "23505" && pg.constraint === constraint) return true;
   }
   return false;
 }
@@ -151,7 +186,15 @@ function liveLink(projectSlug: string, tokenHash: string, now: Date) {
 
 const joined = (db: Db | Tx) =>
   db
-    .select({ id: waitlistEntry.id, workspaceId: waitlistEntry.workspaceId, formName: form.name })
+    .select({
+      id: waitlistEntry.id,
+      workspaceId: waitlistEntry.workspaceId,
+      formId: waitlistEntry.formId,
+      email: waitlistEntry.emailNormalised,
+      canonical: waitlistEntry.emailCanonical,
+      referredBy: waitlistEntry.referredBy,
+      formName: form.name,
+    })
     .from(waitlistEntry)
     .innerJoin(
       form,
@@ -175,13 +218,15 @@ export async function findVerifyLink(
 
 /**
  * Confirms the entry whose live link this is, once: the token is cleared, so the link
- * stops working. Null when it is not a live link on this project's host.
+ * stops working. Null when it is not a live link on this project's host. A referred entry
+ * then counts for its referrer, in the same transaction (countReferral).
  */
 export async function verifyEntry(
   db: Db,
   projectSlug: string,
   tokenHash: string,
   now: Date,
+  isDisposable: (email: string) => boolean,
 ): Promise<{ formName: string } | null> {
   return db.transaction(async (tx) => {
     const [row] = await joined(tx)
@@ -194,8 +239,60 @@ export async function verifyEntry(
       .update(waitlistEntry)
       .set({ verifiedAt: now, verifyTokenHash: null, verifySentAt: null })
       .where(and(eq(waitlistEntry.workspaceId, row.workspaceId), eq(waitlistEntry.id, row.id)));
+    if (row.referredBy)
+      await countReferral(tx, { ...row, referredBy: row.referredBy }, now, isDisposable);
     return { formName: row.formName };
   });
+}
+
+/**
+ * The confirmed invitee counts for their referrer, unless core referralOutcome refuses it
+ * or this inbox already counted on this form (the unique index; the savepoint keeps the
+ * confirmation when two variants of one inbox confirm at once).
+ */
+async function countReferral(
+  tx: Tx,
+  invitee: {
+    id: string;
+    workspaceId: string;
+    formId: string;
+    email: string;
+    canonical: string;
+    referredBy: string;
+  },
+  now: Date,
+  isDisposable: (email: string) => boolean,
+): Promise<void> {
+  const [referrer] = await tx
+    .select({ canonical: waitlistEntry.emailCanonical })
+    .from(waitlistEntry)
+    .where(
+      and(
+        eq(waitlistEntry.workspaceId, invitee.workspaceId),
+        eq(waitlistEntry.formId, invitee.formId),
+        eq(waitlistEntry.id, invitee.referredBy),
+      ),
+    );
+  if (!referrer) return;
+  const outcome = referralOutcome({
+    inviteeEmail: invitee.email,
+    inviteeCanonical: invitee.canonical,
+    referrerCanonical: referrer.canonical,
+    isDisposable,
+  });
+  if (outcome !== "counts") return;
+  try {
+    await tx.transaction((sp) =>
+      sp
+        .update(waitlistEntry)
+        .set({ referralCountedAt: now })
+        .where(
+          and(eq(waitlistEntry.workspaceId, invitee.workspaceId), eq(waitlistEntry.id, invitee.id)),
+        ),
+    );
+  } catch (err) {
+    if (!isUniqueViolation(err, "waitlist_entry_counted_unique")) throw err;
+  }
 }
 
 /**
