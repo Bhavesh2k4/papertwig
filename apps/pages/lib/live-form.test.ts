@@ -12,6 +12,7 @@ const live: LiveForm = {
   name: "Wait list",
   versionId: "v2",
   number: 2,
+  passwordHash: null,
 };
 const def = { layout: "single", questions: [] };
 
@@ -34,6 +35,7 @@ describe("loadLiveForm", () => {
       name: "Wait list",
       definition: def,
       versionId: "v2",
+      passwordHash: null,
       source: "kv",
     });
     expect(d.findLive).toHaveBeenCalledWith("acme", "wait-list");

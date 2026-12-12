@@ -396,4 +396,26 @@ describe("publishing a picture choice", () => {
     await insertUpload(db, wsA, a, GB);
     expect((await publishWith(wsA, f.id, a.id)).ok).toBe(false);
   });
+
+  it("checks ending covers the same way (builder refresh)", async () => {
+    const f = await liveForm(wsA);
+    const own = await picture(wsA, f.id);
+    const other = await picture(wsB, (await liveForm(wsB)).id);
+    const publishCover = async (imageId: string) => {
+      const s = await saveDraft(wsA, db, {
+        id: f.id,
+        revision: await revision(f.id),
+        name: "Apply",
+        draft: { ...withPicture(own), endings: [{ id: "e1", title: "Thanks", imageId }] },
+      });
+      if (!s.ok) throw new Error(s.error);
+      return publishForm(wsA, db, key, "free", { id: f.id, revision: s.revision });
+    };
+    expect(await publishCover(other)).toEqual({
+      ok: false,
+      error: "invalid",
+      problems: [{ path: ["endings", 0, "imageId"], message: PICTURE_GONE }],
+    });
+    expect((await publishCover(own)).ok).toBe(true);
+  });
 });

@@ -42,6 +42,28 @@ test.describe("production build", () => {
     await expect(page).toHaveURL(`${prod}/`);
   });
 
+  // A laptop window (browser bars take ~110px of 900), a small laptop, a phone, a phone
+  // on its side, on both hosts.
+  for (const [width, height] of [
+    [1440, 789],
+    [1280, 720],
+    [390, 664],
+    [844, 390],
+  ] as const) {
+    test(`the not-found page fits ${width}x${height} without scrolling`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      for (const host of [prod, "http://e2e-x.localhost:4302"]) {
+        await page.goto(`${host}/no-such-page`);
+        const size = await page.evaluate(() => ({
+          page: document.documentElement.scrollHeight,
+          wide: document.documentElement.scrollWidth,
+        }));
+        expect(size.page, host).toBeLessThanOrEqual(height);
+        expect(size.wide, host).toBeLessThanOrEqual(width);
+      }
+    });
+  }
+
   test("home page has no dashboard link", async ({ page }) => {
     await page.goto(prod);
     await expect(page.getByRole("link", { name: /dashboard/i })).toHaveCount(0);

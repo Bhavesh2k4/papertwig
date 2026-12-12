@@ -1,0 +1,49 @@
+import { FormId, formProblems, formUrl, pagesHost } from "@papertwig/core";
+import { getForm } from "@papertwig/db/form";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { pagesSite, withWorkspace } from "@/lib/server.ts";
+import { Builder } from "./builder/builder";
+import type { BuilderTab } from "./form-bar";
+
+export const metadata: Metadata = { title: "Form builder" };
+export const dynamic = "force-dynamic";
+
+const TABS: readonly BuilderTab[] = ["build", "logic", "settings", "share"];
+
+// The builder for one form (Phase 3 slice 4; full screen since the builder refresh). A form
+// id that is not a UUID, or belongs to another workspace, is a 404 like any missing page.
+// ?tab= opens Logic, Settings or Share; anything else opens Build.
+export default async function FormBuilderPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ formId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const parsed = FormId.safeParse((await params).formId);
+  if (!parsed.success) notFound();
+  const found = await withWorkspace(async ({ db, workspace }) => {
+    const form = await getForm(workspace.id, db, parsed.data);
+    return form ? { form, plan: workspace.plan } : null;
+  });
+  if (!found) notFound();
+  const { form, plan } = found;
+  const site = pagesSite();
+  const asked = (await searchParams).tab;
+  const tab = TABS.find((t) => t === asked) ?? "build";
+
+  return (
+    <Builder
+      id={form.id}
+      initial={{ name: form.name, draft: form.draft, revision: form.revision }}
+      url={formUrl(site, form.projectSlug, form.slug)}
+      filesOrigin={`${site.protocol}//${pagesHost(site, form.projectSlug)}`}
+      published={form.published}
+      problems={formProblems(form.draft)}
+      plan={plan}
+      hasPassword={form.hasPassword}
+      tab={tab}
+    />
+  );
+}

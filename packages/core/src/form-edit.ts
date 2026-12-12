@@ -284,6 +284,40 @@ export function replaceEnding(def: FormDefinition, ending: Ending): FormDefiniti
   return { ...def, endings: (def.endings ?? []).map((e) => (e.id === ending.id ? ending : e)) };
 }
 
+/**
+ * Moves an ending. The first is the default, shown when no rule picks another (walk), so
+ * "make default" is a move to the top (builder refresh, DECISIONS 2026-12-12).
+ */
+export function moveEnding(def: FormDefinition, from: number, to: number): FormDefinition {
+  const endings = [...(def.endings ?? [])];
+  const n = endings.length;
+  if (from === to || from < 0 || from >= n || to < 0 || to >= n) return def;
+  const [e] = endings.splice(from, 1);
+  if (!e) return def;
+  endings.splice(to, 0, e);
+  return { ...def, endings };
+}
+
+type Settings = NonNullable<FormDefinition["settings"]>;
+
+/**
+ * Changes the form's settings. A key set to undefined is removed, and settings with
+ * nothing left are dropped, so a form that keeps the defaults stores none.
+ */
+export function setSettings(def: FormDefinition, patch: Partial<Settings>): FormDefinition {
+  const merged: Record<string, unknown> = { ...def.settings, ...patch };
+  const preview = patch.preview ?? def.settings?.preview;
+  merged.preview = preview && dropUndefined(preview);
+  if (merged.preview && Object.keys(merged.preview).length === 0) merged.preview = undefined;
+  const settings = dropUndefined(merged) as Settings;
+  const { settings: _, ...rest } = def;
+  return Object.keys(settings).length === 0 ? rest : { ...rest, settings };
+}
+
+function dropUndefined<T extends object>(o: T): T {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+}
+
 /** Deletes a hidden field, variable or ending and everything that pointed at it. */
 export function deleteItem(def: FormDefinition, ref: Exclude<Ref, { kind: "answer" }>) {
   const drop = <T extends { id: string }>(list: T[] | undefined) =>

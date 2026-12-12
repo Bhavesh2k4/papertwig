@@ -236,6 +236,7 @@ describe("public reads", () => {
       name: "Wait list",
       versionId: r.versionId,
       number: 1,
+      passwordHash: null,
     });
     if (!live) throw new Error("not live");
     expect(await readLiveDefinition(db, live)).toEqual(one);

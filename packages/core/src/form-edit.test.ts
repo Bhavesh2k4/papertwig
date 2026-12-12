@@ -14,9 +14,11 @@ import {
   deleteSection,
   duplicateQuestion,
   emptyForm,
+  moveEnding,
   moveQuestion,
   renameItem,
   setLayout,
+  setSettings,
 } from "./form-edit.ts";
 import { logicForm } from "./form-logic.arbitraries.ts";
 import { CreateFormInput, formSlug, SaveDraftInput } from "./form-meta.ts";
@@ -322,5 +324,32 @@ describe("formSlug", () => {
     ["A".repeat(100), "a".repeat(56)],
   ])("%s → %s", (name, slug) => {
     expect(formSlug(name)).toBe(slug);
+  });
+});
+
+describe("endings order and settings (builder refresh)", () => {
+  const base = FormDefinition.parse({
+    layout: "single",
+    questions: [{ id: "q1", type: "short_text", label: "Name", required: false }],
+    endings: [
+      { id: "end1", title: "One" },
+      { id: "end2", title: "Two" },
+    ],
+  });
+
+  it("makes an ending the default by moving it to the top", () => {
+    const moved = moveEnding(base, 1, 0);
+    expect(moved.endings?.map((e) => e.id)).toEqual(["end2", "end1"]);
+    expect(base.endings?.map((e) => e.id)).toEqual(["end1", "end2"]);
+    expect(moveEnding(base, 0, 5)).toBe(base);
+  });
+
+  it("merges settings, removes cleared keys and drops empty settings", () => {
+    const on = setSettings(base, { closed: true, preview: { title: "Hi" } });
+    expect(on.settings).toEqual({ closed: true, preview: { title: "Hi" } });
+    const off = setSettings(on, { closed: undefined, preview: { title: undefined } });
+    expect(off.settings).toBeUndefined();
+    expect("settings" in off).toBe(false);
+    expect(FormDefinition.safeParse(on).success).toBe(true);
   });
 });

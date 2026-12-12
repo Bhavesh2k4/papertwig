@@ -4,8 +4,9 @@
 
 import { z } from "zod";
 import { FormDefinition, type FormProblem } from "./form.ts";
+import { paidFeaturesUsed } from "./form-access.ts";
 import { FormId, RESERVED_FORM_SLUGS } from "./form-meta.ts";
-import { PLANS, type PlanKey } from "./plans.ts";
+import { FEATURE_NAMES, lowestPlanWith, PLANS, type PlanKey } from "./plans.ts";
 
 export const PUBLISH_ERRORS = {
   empty: "Add at least one question before publishing.",
@@ -47,5 +48,11 @@ export function publishProblems(draft: unknown, slug: string, plan: PlanKey): Fo
       });
     }
   });
+  for (const { feature, path } of paidFeaturesUsed(def, plan)) {
+    problems.push({
+      path,
+      message: `${FEATURE_NAMES[feature]} needs the ${lowestPlanWith(feature).name} plan or above.`,
+    });
+  }
   return problems;
 }

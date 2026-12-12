@@ -2,6 +2,54 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-12: Builder refresh (owner's second handoff) and form settings
+
+- The builder is full screen: dashboard routes split into route groups, `(app)` with the
+  sidebar shell and `(builder)` for a form's builder and responses. URLs are unchanged.
+  The dashboard's 1080px cap is gone; pages use the full width (owner: "use the max
+  screen possible"). Change if: vinext drops route groups.
+- Tabs Build, Logic, Settings and Share switch in place (`?tab=` follows with
+  `history.replaceState`), so autosave never loses an edit to a navigation. Responses is
+  its own page under the same bar. Logic moved out of the question panel into its own tab
+  (map plus rule editor); the question panel links to it.
+- The preview is the public `FormRenderer` with an `editing` prop (titles edited in
+  place, the selected question or ending brought into view). A question the answers so
+  far skip is shown alone with a note, so it can still be edited.
+- Phone and tablet (below 1280px): question chips over the preview and an Edit button
+  that opens a bottom sheet (lists and settings in two columns on tablets, settings only
+  on phones). The choice is made in the browser; the server renders the wide layout.
+- Paid list (owner accepted the recommendation): Starter and up for redirect after
+  submitting, a password, the link's share image and favicon (`plans.ts`
+  `PAID_FEATURES`). Removing the badge, instant emails and the responder email come with
+  their phases. A paid feature on a Free plan is refused at publish and dropped at render
+  (`withPlan`), so a downgrade never shows it for free. Every workspace is Free until
+  billing, so the password is only reachable through the database for now (e2e does so).
+- Form settings live in the definition (`settings`) and take effect on publish, like
+  every other change. The password is the exception: a hash on the form row (migration
+  0010), applied at once, never in a version, so it can be changed or removed without a
+  republish. PBKDF2-SHA256 at 100,000 iterations (the Workers maximum); the unlock cookie
+  is an HMAC of the form id keyed by the hash, so a new password ends old unlocks. The
+  questions are never sent until the password is right. Change if: Workers allow more
+  iterations, or owners want per-visitor passwords.
+- One response per person is a browser cookie (no IP, device or account is kept), so a
+  private window can answer again; the settings say so. The response cap counts non-spam
+  responses inside the store's transaction, under a row lock on the form. Closing by date
+  uses the server's clock. A retry of an already stored response still succeeds after the
+  form closes.
+- Pictures for ending covers, the share image and the favicon reuse option pictures
+  (purpose `picture`, public on the project's host by an unguessable id, owner checked at
+  publish). They stay public by URL when a form has a password; the questions do not.
+- Not built, and why: "Anonymous responses" (nothing identifying is stored already; an
+  info line says so); Language (dropped by the owner). Placeholders with "Coming soon"
+  for Design and themes, the loading screen and badge (Phase 5), emails (Phase 6), verify
+  email (Phase 4), embed and QR code (Phase 5).
+- The default ending is the first one; "Make default" moves an ending to the top. No
+  separate flag, so the walker needs no change.
+- Only business emails refuses about 40 free providers (`email-domains.ts`), on the
+  client and the server alike. Change if: owners ask for a custom block list.
+- Confetti is hand-written (36 spans and one keyframe), hidden for reduced motion; no
+  dependency. Share buttons are plain links to X, LinkedIn and Facebook, no scripts.
+
 ## 2026-12-12: UI refresh (owner's handoff), before the Phase 3 exit gate
 
 - Owner approved a UI refresh track from the handoff in `docs/design/ui-refresh/` (stored

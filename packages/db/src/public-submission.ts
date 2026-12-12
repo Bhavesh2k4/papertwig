@@ -1,6 +1,6 @@
 import { currentPeriod } from "@papertwig/core/plans";
 import type { AnswerUploads } from "@papertwig/core/submit";
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import type { Db } from "./outbox.ts";
 import { form, formVersion } from "./schema/form.ts";
@@ -20,6 +20,8 @@ export type SubmitTarget = {
   formId: string;
   versionId: string;
   schema: unknown;
+  /** The form's password hash, when it has one (builder refresh). */
+  passwordHash: string | null;
 };
 
 /**
@@ -40,6 +42,7 @@ export async function findSubmitTarget(
       formId: form.id,
       versionId: formVersion.id,
       schema: formVersion.schema,
+      passwordHash: form.passwordHash,
     })
     .from(project)
     .innerJoin(
@@ -61,6 +64,24 @@ export async function findSubmitTarget(
     )
     .where(eq(project.slug, projectSlug));
   return row ?? null;
+}
+
+/**
+ * How many responses the form has, spam left out: what "close after a number of
+ * responses" counts. The workspace and form come from findSubmitTarget or the live form.
+ */
+export async function countResponses(db: Db, workspaceId: string, formId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(submission)
+    .where(
+      and(
+        eq(submission.workspaceId, workspaceId),
+        eq(submission.formId, formId),
+        ne(submission.status, "spam"),
+      ),
+    );
+  return row?.n ?? 0;
 }
 
 /** True when a response with this idempotency key is already stored for the form. */
@@ -96,6 +117,8 @@ export type NewSubmission = {
   responsesLimit: number;
   /** The plan's bytes of files in one response. */
   submissionFileBytes: number;
+  /** "Close after a number of responses": refuse once the form has this many. */
+  maxResponses?: number;
   now: Date;
 };
 
@@ -104,7 +127,7 @@ export type SubmissionStatus = "accepted" | "over_quota" | "spam";
 export type StoreSubmissionResult =
   | { ok: true; duplicate: false; id: string; status: SubmissionStatus }
   | { ok: true; duplicate: true }
-  | { ok: false; error: "files" | "files_too_big" | "form_not_found" };
+  | { ok: false; error: "files" | "files_too_big" | "form_not_found" | "full" };
 
 class Rollback extends Error {
   constructor(readonly result: StoreSubmissionResult) {
@@ -127,6 +150,18 @@ export async function storeSubmission(
 ): Promise<StoreSubmissionResult> {
   try {
     return await db.transaction(async (tx): Promise<StoreSubmissionResult> => {
+      if (input.maxResponses !== undefined && !input.spam) {
+        // The form row's lock makes responses to a capped form take turns, so two at once
+        // cannot both take the last place.
+        await tx
+          .select({ id: form.id })
+          .from(form)
+          .where(and(eq(form.workspaceId, workspaceId), eq(form.id, input.formId)))
+          .for("update");
+        if ((await countResponses(tx, workspaceId, input.formId)) >= input.maxResponses) {
+          throw new Rollback({ ok: false, error: "full" });
+        }
+      }
       let status: SubmissionStatus = "spam";
       if (!input.spam) {
         // One statement, so concurrent responses never lose a count (as usage.ts addUsage).

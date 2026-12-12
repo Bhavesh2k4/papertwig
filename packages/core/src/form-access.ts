@@ -1,0 +1,177 @@
+// Who can answer a form and what they see (builder refresh, DECISIONS 2026-12-12). No Zod
+// import: the public page, the renderer and the builder use it in the browser too. The
+// submit route repeats every check (apps/pages/lib/submit.ts); the page's checks only save
+// the visitor from filling in a form that will be refused.
+
+import type { FormDefinition } from "./form.ts";
+import { compactPhone, FORM_LIMITS, PREFILL_TYPES, type PrefillType } from "./form-rules.ts";
+import { hasFeature, type PlanKey } from "./plans.ts";
+
+export type FormSettings = NonNullable<FormDefinition["settings"]>;
+
+/** The settings with their defaults filled in. */
+export function settingsOf(def: FormDefinition) {
+  const s = def.settings ?? {};
+  return {
+    progressBar: s.progressBar ?? true,
+    autoAdvance: s.autoAdvance ?? false,
+    arrows: s.arrows ?? true,
+    closed: s.closed ?? false,
+    closeAt: s.closeAt,
+    maxResponses: s.maxResponses,
+    onePerPerson: s.onePerPerson ?? false,
+    preview: s.preview ?? {},
+  };
+}
+
+export type Availability = "open" | "closed" | "full" | "answered";
+
+export const AVAILABILITY_MESSAGES: Readonly<Record<Exclude<Availability, "open">, string>> = {
+  closed: "This form is no longer taking responses.",
+  full: "This form has all the responses it needs.",
+  answered: "You have already answered this form. Thank you.",
+};
+
+/**
+ * Whether a visitor may answer now. `responses` counts the form's stored responses, spam
+ * left out; `answeredBefore` is the one-response cookie (null when it was not read).
+ */
+export function availability(
+  def: FormDefinition,
+  input: { now: Date; responses: number; answeredBefore: boolean },
+): Availability {
+  const s = settingsOf(def);
+  if (s.closed) return "closed";
+  if (s.closeAt !== undefined && input.now.getTime() >= Date.parse(s.closeAt)) return "closed";
+  if (s.maxResponses !== undefined && input.responses >= s.maxResponses) return "full";
+  if (s.onePerPerson && input.answeredBefore) return "answered";
+  return "open";
+}
+
+/** Name of the cookie that says this browser has answered the form. */
+export const answeredCookie = (formId: string) => `pt_answered_${formId.replaceAll("-", "")}`;
+
+/** Name of the cookie that holds a form's password unlock. */
+export const unlockCookie = (formId: string) => `pt_unlock_${formId.replaceAll("-", "")}`;
+
+/** One cookie's value from a Cookie header, or undefined. */
+export function readCookie(header: string | null | undefined, name: string): string | undefined {
+  for (const part of (header ?? "").split(";")) {
+    const at = part.indexOf("=");
+    if (at > 0 && part.slice(0, at).trim() === name) return part.slice(at + 1).trim();
+  }
+  return undefined;
+}
+
+/** A year-long, host-only cookie the page's scripts cannot read. */
+export function cookieHeader(name: string, value: string, secure: boolean): string {
+  return `${name}=${value}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly${secure ? "; Secure" : ""}`;
+}
+
+const isPrefillType = (t: string): t is PrefillType =>
+  (PREFILL_TYPES as readonly string[]).includes(t);
+
+/**
+ * Starting answers from the form's link, for questions with "Prefill from link". The
+ * values are only a start: the visitor can change them and every check still runs.
+ */
+export function prefillFromLink(
+  def: FormDefinition,
+  params: URLSearchParams,
+): Record<string, unknown> {
+  const out: [string, unknown][] = [];
+  for (const q of def.questions) {
+    if (!isPrefillType(q.type) || !("prefill" in q) || !q.prefill) continue;
+    const raw = (params.get(q.prefill) ?? "").replace(/\p{Cc}/gu, "").trim();
+    if (raw === "") continue;
+    if (q.type === "number") {
+      const n = Number(raw);
+      if (Number.isFinite(n)) out.push([q.id, n]);
+    } else if (q.type === "phone") {
+      out.push([q.id, compactPhone(raw)]);
+    } else {
+      out.push([q.id, raw.slice(0, FORM_LIMITS.longAnswerChars)]);
+    }
+  }
+  return Object.fromEntries(out);
+}
+
+/**
+ * The definition as this plan may show it: a paid feature the workspace no longer has
+ * (a downgrade after publishing) is dropped, never shown for free.
+ */
+export function withPlan(def: FormDefinition, plan: PlanKey): FormDefinition {
+  const redirect = hasFeature(plan, "redirect");
+  const image = hasFeature(plan, "previewImage");
+  const favicon = hasFeature(plan, "favicon");
+  if (redirect && image && favicon) return def;
+  const endings = def.endings?.map(({ redirect: r, ...e }) =>
+    redirect && r ? { ...e, redirect: r } : e,
+  );
+  const settings = def.settings && {
+    ...def.settings,
+    preview: def.settings.preview && {
+      ...def.settings.preview,
+      imageId: image ? def.settings.preview.imageId : undefined,
+      faviconId: favicon ? def.settings.preview.faviconId : undefined,
+    },
+  };
+  return { ...def, ...(endings ? { endings } : {}), ...(settings ? { settings } : {}) };
+}
+
+/**
+ * Paid features a definition uses that the plan does not have, with where they are, for
+ * the publish check.
+ */
+export function paidFeaturesUsed(
+  def: FormDefinition,
+  plan: PlanKey,
+): { feature: "redirect" | "previewImage" | "favicon"; path: (string | number)[] }[] {
+  const out: { feature: "redirect" | "previewImage" | "favicon"; path: (string | number)[] }[] = [];
+  def.endings?.forEach((e, i) => {
+    if (e.redirect && !hasFeature(plan, "redirect"))
+      out.push({ feature: "redirect", path: ["endings", i, "redirect"] });
+  });
+  const p = def.settings?.preview;
+  if (p?.imageId && !hasFeature(plan, "previewImage"))
+    out.push({ feature: "previewImage", path: ["settings", "preview", "imageId"] });
+  if (p?.faviconId && !hasFeature(plan, "favicon"))
+    out.push({ feature: "favicon", path: ["settings", "preview", "faviconId"] });
+  return out;
+}
+
+/**
+ * Every picture the form shows, with its path: picture-choice options, ending covers, the
+ * share image and the favicon. Publish checks each is one of the form's own uploads.
+ * Options without a picture yet come back with an empty id.
+ */
+export function formPictures(
+  def: FormDefinition,
+): { imageId: string; path: (string | number)[] }[] {
+  const out = def.questions.flatMap((q, i) =>
+    q.type === "picture_choice"
+      ? q.options.map((o, j) => ({
+          imageId: o.imageId ?? "",
+          path: ["questions", i, "options", j, "imageId"],
+        }))
+      : [],
+  );
+  def.endings?.forEach((e, i) => {
+    if (e.imageId) out.push({ imageId: e.imageId, path: ["endings", i, "imageId"] });
+  });
+  const p = def.settings?.preview;
+  if (p?.imageId) out.push({ imageId: p.imageId, path: ["settings", "preview", "imageId"] });
+  if (p?.faviconId) out.push({ imageId: p.faviconId, path: ["settings", "preview", "faviconId"] });
+  return out;
+}
+
+/** Share links for an ending's share buttons: plain links, no scripts from the networks. */
+export function shareLinks(url: string, title: string) {
+  const u = encodeURIComponent(url);
+  const t = encodeURIComponent(title);
+  return [
+    { network: "X", href: `https://x.com/intent/post?url=${u}&text=${t}` },
+    { network: "LinkedIn", href: `https://www.linkedin.com/sharing/share-offsite/?url=${u}` },
+    { network: "Facebook", href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
+  ];
+}

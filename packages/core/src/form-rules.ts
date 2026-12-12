@@ -82,7 +82,24 @@ export const FORM_LIMITS = {
   expressionNodes: 50,
   /** A hidden field's value from the link. */
   hiddenChars: 200,
+  // Builder refresh (DECISIONS, 2026-12-12).
+  /** A question's or an ending's button text. */
+  buttonChars: 40,
+  /** An ending's link or redirect. */
+  urlChars: 2_000,
+  /** "Close after a number of responses". */
+  maxResponses: 1_000_000,
+  /** Link preview title, as search engines and chat apps show it. */
+  previewTitleChars: 120,
+  previewDescriptionChars: 300,
+  /** A form's password (builder refresh); here so the builder can check it without Zod. */
+  passwordMinChars: 4,
+  passwordMaxChars: 100,
 } as const;
+
+/** Types whose answer can start with a value from the form's link ("Prefill from link"). */
+export const PREFILL_TYPES = ["short_text", "long_text", "email", "phone", "number"] as const;
+export type PrefillType = (typeof PREFILL_TYPES)[number];
 
 /** The largest file any plan allows; the workspace's own plan is checked at publish. */
 export const MAX_FILE_BYTES = Math.max(...Object.values(PLANS).map((p) => p.limits.fileBytes));

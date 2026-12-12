@@ -1,0 +1,168 @@
+"use client";
+
+// The form builder (Phase 3 slice 4; builder refresh, DECISIONS 2026-12-12): full screen,
+// with a top bar and four tabs that switch in place (Build, Logic, Settings, Share), so
+// unsaved edits never leave the page. Client code: it uses core's Zod-free modules
+// (form-edit, form-graph, form-rules, form-access); the server checks every save with
+// FormDraft and returns the problems that would stop a publish.
+
+import type { FormDefinition, FormProblem } from "@papertwig/core";
+import type { PlanKey } from "@papertwig/core/plans";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { publishFormAction, saveDraftAction } from "../../../../(app)/forms/actions";
+import { type BuilderTab, FormBar, tabHref } from "../form-bar";
+import { BuildTab } from "./build-tab";
+import { FilesProvider } from "./files";
+import { LogicTab } from "./logic-tab";
+import { PreviewDialog } from "./preview-dialog";
+import type { Place } from "./problems";
+import { type Live, LiveStatus, PublishButton } from "./publish";
+import { SaveIndicator } from "./save-indicator";
+import { SettingsTab } from "./settings-tab";
+import { ShareTab } from "./share-tab";
+import { useAutosave } from "./use-autosave";
+
+export type Doc = { name: string; draft: FormDefinition };
+export type Edit = (fn: (draft: FormDefinition) => FormDefinition) => void;
+/** What the builder has open: a question or an ending (their ids never collide). */
+export type Selection = { kind: "question" | "ending"; id: string } | null;
+
+export function Builder({
+  id,
+  initial,
+  url,
+  filesOrigin,
+  published,
+  problems: initialProblems,
+  plan,
+  hasPassword,
+  tab: initialTab,
+}: {
+  id: string;
+  initial: Doc & { revision: number };
+  /** The form's public address (it 404s until published). */
+  url: string;
+  /** Where the form's pictures are served: its project's pages host. */
+  filesOrigin: string;
+  published: Live;
+  problems: FormProblem[];
+  plan: PlanKey;
+  hasPassword: boolean;
+  tab: BuilderTab;
+}) {
+  const [doc, setDoc] = useState<Doc>({ name: initial.name, draft: initial.draft });
+  const current = useRef(doc);
+  const first = initial.draft.questions[0];
+  const [selected, setSelected] = useState<Selection>(
+    first ? { kind: "question", id: first.id } : null,
+  );
+  const [tab, setTabState] = useState<BuilderTab>(initialTab);
+  const { status, problems, change, savedRevision } = useAutosave(
+    id,
+    initial.revision,
+    saveDraftAction,
+  );
+  const [live, setLive] = useState<Live>(published);
+  // Problems only the publish check finds (an empty form, a file over the plan, a paid
+  // feature); cleared by the next edit, which the next save checks again.
+  const [refused, setRefused] = useState<FormProblem[] | null>(null);
+  const shown = refused ?? problems ?? initialProblems;
+
+  const commit = useCallback(
+    (next: Doc) => {
+      if (next === current.current) return;
+      current.current = next;
+      setDoc(next);
+      change(next);
+      setRefused(null);
+      setLive((l) => (l ? { ...l, upToDate: false } : l));
+    },
+    [change],
+  );
+  const edit: Edit = useCallback(
+    (fn) => {
+      const draft = fn(current.current.draft);
+      if (draft !== current.current.draft) commit({ ...current.current, draft });
+    },
+    [commit],
+  );
+  const rename = useCallback((name: string) => commit({ ...current.current, name }), [commit]);
+
+  // The address follows the tab, so a reload or a shared link opens the same one.
+  const setTab = useCallback(
+    (t: BuilderTab) => {
+      setTabState(t);
+      window.history.replaceState(window.history.state, "", tabHref(id, t));
+    },
+    [id],
+  );
+  const onPlace = (place: Place) => {
+    if (!place) return;
+    if (place.kind === "settings") return setTab("settings");
+    setSelected(place);
+    setTab("build");
+  };
+  const files = useMemo(() => ({ formId: id, filesOrigin }), [id, filesOrigin]);
+
+  return (
+    <FilesProvider value={files}>
+      <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)]">
+        <FormBar formId={id} name={doc.name} live={live !== null} current={tab} onTab={setTab}>
+          <SaveIndicator status={status} compact />
+          <PreviewDialog draft={doc.draft} name={doc.name} url={url} />
+          <PublishButton
+            id={id}
+            ready={status.state === "saved" && shown.length === 0}
+            revision={savedRevision}
+            live={live}
+            publish={publishFormAction}
+            onPublished={(number) => setLive({ number, upToDate: true })}
+            onProblems={(p) => {
+              setRefused(p);
+              setTab("build");
+            }}
+          />
+        </FormBar>
+        <main className="min-h-0 overflow-y-auto">
+          {tab === "build" ? (
+            <BuildTab
+              draft={doc.draft}
+              edit={edit}
+              selected={selected}
+              onSelect={setSelected}
+              onPlace={onPlace}
+              onLogic={() => setTab("logic")}
+              problems={shown}
+              plan={plan}
+              url={url}
+            />
+          ) : tab === "logic" ? (
+            <LogicTab
+              draft={doc.draft}
+              edit={edit}
+              selected={selected?.kind === "question" ? selected.id : null}
+              onSelect={(qid) => setSelected({ kind: "question", id: qid })}
+            />
+          ) : tab === "settings" ? (
+            <SettingsTab
+              formId={id}
+              name={doc.name}
+              onRename={rename}
+              draft={doc.draft}
+              edit={edit}
+              plan={plan}
+              hasPassword={hasPassword}
+            />
+          ) : (
+            <ShareTab
+              url={url}
+              name={doc.name}
+              live={live !== null}
+              status={<LiveStatus url={url} live={live} />}
+            />
+          )}
+        </main>
+      </div>
+    </FilesProvider>
+  );
+}

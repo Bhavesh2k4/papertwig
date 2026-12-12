@@ -71,6 +71,13 @@
       "when": 1796908600568,
       "tag": "0009_submission_alerted",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797050174556,
+      "tag": "0010_form_password",
+      "breakpoints": true
     }
   ]
 }

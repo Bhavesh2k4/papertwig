@@ -43,10 +43,13 @@
 
 ## Exit gate
 
-- [ ] End-to-end test: sign up, create, publish, submit on a phone viewport, read.
-- [ ] End-to-end test: a branching form with a file upload takes the right path and the
-      owner can open the file.
-- [ ] Public page budgets met or the miss is recorded and accepted.
+- [x] End-to-end test: sign up, create, publish, submit on a phone viewport, read.
+      (`e2e/exit-gate.spec.ts`, 2026-12-12.)
+- [x] End-to-end test: a branching form with a file upload takes the right path and the
+      owner can open the file. (`e2e/exit-gate.spec.ts`, 2026-12-12.)
+- [x] Public page budgets met or the miss is recorded and accepted. (Local production
+      build, throttled: LCP about 1.3 s, submit at most 120 ms of ten; 222.6 KiB gzipped
+      JS recorded. PROGRESS 2026-12-12. Not yet measured on Cloudflare.)
 
 **Not now:** embeds, QR codes, themes and fonts, form analytics, more templates
 (Phase 5); payments, video and audio, sentiment analysis (later, `PRODUCT.md`).

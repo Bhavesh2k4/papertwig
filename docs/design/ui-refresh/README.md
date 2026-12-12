@@ -49,3 +49,15 @@ Refresh the UI of the Papertwig dashboard app (`app`) and the shared pages, usin
 Work one screen at a time, starting with the shell. Show me each screen at 1440px, 834px and 390px wide before moving on.
 
 ---
+
+## Form builder (second handoff, 2026-12-12)
+
+The owner's builder mockups, kept here as references in the same way: `builder-question.html`,
+`builder-add-question.html`, `builder-ending.html`, `builder-design.html`,
+`builder-themes.html`, `settings-general.html`, `settings-emails.html`,
+`settings-link-preview.html`, `tablet-builder.html`, `phone-builder.html` and
+`phone-builder-editing.html`. The signed-in owner's address in the settings mockups is
+replaced with `you@example.com`. What was built from them, and what waits for a later phase
+(Design and themes, emails, embed and QR, the badge), is in `docs/DECISIONS.md`
+(2026-12-12, builder refresh). The 1080px cap above was dropped: dashboard pages use the
+full width (owner).

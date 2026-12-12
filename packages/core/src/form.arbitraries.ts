@@ -2,6 +2,7 @@
 // and answers that must be refused. Test-only; nothing outside *.test.ts imports this.
 
 import fc from "fast-check";
+import { isBusinessEmail } from "./email-domains.ts";
 import type { FormDefinition } from "./form.ts";
 import type { Question } from "./form-questions.ts";
 import {
@@ -55,7 +56,10 @@ const by: {
     type: fc.constant("long_text"),
     maxLength: fc.option(fc.integer({ min: 1, max: L.longAnswerChars }), { nil: undefined }),
   }),
-  email: fc.record({ type: fc.constant("email") }),
+  email: fc.record({
+    type: fc.constant("email"),
+    businessOnly: fc.option(fc.boolean(), { nil: undefined }),
+  }),
   phone: fc.record({ type: fc.constant("phone") }),
   number: fc
     .tuple(
@@ -200,7 +204,10 @@ export function answerFor(q: Question): fc.Arbitrary<unknown> {
         .map((s) => s.slice(0, q.maxLength ?? L.longAnswerChars).trim())
         .filter((s) => s !== "");
     case "email":
-      return emailValue;
+      // A free-mail address too, unless "only business emails" would refuse it.
+      return q.businessOnly
+        ? emailValue.filter(isBusinessEmail)
+        : fc.oneof(emailValue, fc.constant("someone@gmail.com"));
     case "phone":
       return phoneValue;
     case "number": {
@@ -300,7 +307,10 @@ export function wrongAnswerFor(q: Question): fc.Arbitrary<unknown> {
         return [fc.constant("x".repeat(max + 1)), fc.constant(42), fc.constant("a\u0000b")];
       }
       case "email":
-        return [fc.constantFrom("not-an-email", "a@", "@b.com", "a b@c.com")];
+        return [
+          fc.constantFrom("not-an-email", "a@", "@b.com", "a b@c.com"),
+          ...(q.businessOnly ? [fc.constant("someone@gmail.com")] : []),
+        ];
       case "phone":
         return [fc.constantFrom("12345", "+0123456789", "+12", "call me", "+1234567890123456")];
       case "number":

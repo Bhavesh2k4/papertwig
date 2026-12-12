@@ -5,7 +5,7 @@
 
 import { z } from "zod";
 import { checkLogic } from "./form-logic-schema.ts";
-import { FormItemId, Help, line, Question } from "./form-questions.ts";
+import { FormItemId, Help, hasControl, line, Question } from "./form-questions.ts";
 import { jsonBytes, FORM_LIMITS as L, LAYOUTS, type QuestionType } from "./form-rules.ts";
 
 const Section = z.strictObject({ id: FormItemId, title: line(L.labelChars), description: Help });
@@ -21,8 +21,66 @@ const Variable = z.strictObject({
       "Number too large.",
     ),
 });
-/** A closing screen. A jump picks one; otherwise the first one shows. */
-const Ending = z.strictObject({ id: FormItemId, title: line(L.labelChars), body: Help });
+/** An http(s) address for an ending's button or redirect: never javascript: or data:. */
+const WebAddress = z
+  .httpUrl("Enter a full address, starting with https://.")
+  .max(L.urlChars, `Use ${L.urlChars} characters or fewer.`);
+
+/**
+ * A closing screen. A jump picks one; otherwise the first one shows. After it: a button to
+ * a link, or a redirect (paid plans, plans.ts), not both.
+ */
+const Ending = z
+  .strictObject({
+    id: FormItemId,
+    title: line(L.labelChars),
+    body: Help,
+    /** A cover picture: one of this form's uploaded pictures. */
+    imageId: z.uuid().optional(),
+    button: z.strictObject({ label: line(L.buttonChars), url: WebAddress }).optional(),
+    redirect: WebAddress.optional(),
+    confetti: z.boolean().optional(),
+    /** Links to share the form on X, LinkedIn and Facebook. */
+    share: z.boolean().optional(),
+  })
+  .refine((e) => !(e.button && e.redirect), {
+    message: "Show a button or redirect, not both.",
+    path: ["redirect"],
+  });
+
+/**
+ * How the form behaves for visitors (builder refresh, DECISIONS 2026-12-12). Every field is
+ * optional; form-settings.ts gives the defaults. Saved with the draft and live from the
+ * next publish, like the questions.
+ */
+const Settings = z.strictObject({
+  progressBar: z.boolean().optional(),
+  /** One question at a time: move on when a one-pick answer is given. */
+  autoAdvance: z.boolean().optional(),
+  /** One question at a time: up and down arrows in the corner. */
+  arrows: z.boolean().optional(),
+  /** Accept responses switched off. */
+  closed: z.boolean().optional(),
+  /** Stop taking responses at this moment (UTC). */
+  closeAt: z.iso.datetime({ offset: true }).optional(),
+  maxResponses: z.int().min(1).max(L.maxResponses).optional(),
+  /** Refuse a second response from the same browser (a cookie, so it can be bypassed). */
+  onePerPerson: z.boolean().optional(),
+  /** What a shared link shows. The picture and the icon are paid (plans.ts). */
+  preview: z
+    .strictObject({
+      title: line(L.previewTitleChars).optional(),
+      description: z
+        .string()
+        .trim()
+        .max(L.previewDescriptionChars, `Use ${L.previewDescriptionChars} characters or fewer.`)
+        .refine((s) => !hasControl(s, false), "Remove line breaks and control characters.")
+        .optional(),
+      imageId: z.uuid().optional(),
+      faviconId: z.uuid().optional(),
+    })
+    .optional(),
+});
 
 const capped = <T extends z.ZodType>(item: T, max: number, what: string) =>
   z.array(item).max(max, `Use ${max} ${what} or fewer.`).optional();
@@ -34,6 +92,7 @@ const FormShape = z.strictObject({
   hiddenFields: capped(HiddenField, L.hiddenFields, "hidden fields"),
   variables: capped(Variable, L.variables, "variables"),
   endings: capped(Ending, L.endings, "endings"),
+  settings: Settings.optional(),
 });
 
 /**

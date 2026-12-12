@@ -1,4 +1,14 @@
 import { checkSubmission, type FormDefinition } from "@papertwig/core";
+import {
+  AVAILABILITY_MESSAGES,
+  answeredCookie,
+  availability,
+  cookieHeader,
+  readCookie,
+  settingsOf,
+  unlockCookie,
+} from "@papertwig/core/form-access";
+import { checkUnlock } from "@papertwig/core/form-password";
 import { type PagesSite, projectFromHost } from "@papertwig/core/pages-url";
 import { PLANS, type PlanKey } from "@papertwig/core/plans";
 import {
@@ -28,6 +38,12 @@ import type {
 // whose tokens work once, so a retry after a lost reply succeeds. Then Turnstile, then the
 // honeypot (a filled one is stored as spam and the visitor sees success), then one
 // transaction stores, counts and attaches files. Answers are never logged.
+//
+// Builder refresh (DECISIONS 2026-12-12): a form with a password needs this browser's
+// unlock cookie before anything else is read. A closed form, or a second response with
+// "one response per person" on, is refused after the idempotency check (so a retry of a
+// stored response still succeeds); the cap on responses is checked inside the store's
+// transaction. A stored response to a one-per-person form sets the answered cookie.
 
 export type SubmitDeps = {
   site: PagesSite;
@@ -74,6 +90,17 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
 
   const target = await deps.findTarget(projectSlug, query.data.form, input.data.versionId);
   if (!target) return refuse(404, SUBMIT_ERRORS.notTaking);
+  const cookies = request.headers.get("cookie");
+  if (
+    target.passwordHash !== null &&
+    !(await checkUnlock(
+      target.passwordHash,
+      target.formId,
+      readCookie(cookies, unlockCookie(target.formId)),
+    ))
+  ) {
+    return refuse(403, SUBMIT_ERRORS.locked);
+  }
   // Every version was checked in full when it was published (core publishProblems).
   const definition = target.schema as FormDefinition;
   const checked = checkSubmission(definition, input.data);
@@ -82,6 +109,15 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
   }
 
   if (await deps.exists(target, input.data.idempotencyKey)) return submitReply(200, { ok: true });
+
+  const settings = settingsOf(definition);
+  const now = deps.now();
+  const open = availability(definition, {
+    now,
+    responses: 0, // the cap is checked in the store's transaction
+    answeredBefore: readCookie(cookies, answeredCookie(target.formId)) === "1",
+  });
+  if (open !== "open") return refuse(403, AVAILABILITY_MESSAGES[open]);
 
   const human = await deps.verify(input.data.turnstileToken, ip, host);
   if (!human.ok) return refuse(403, SUBMIT_ERRORS.human);
@@ -97,9 +133,18 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
     uploads: answerUploads(definition, checked.data.answers),
     responsesLimit: limits.responses,
     submissionFileBytes: limits.submissionFileBytes,
-    now: deps.now(),
+    maxResponses: settings.maxResponses,
+    now,
   });
-  if (stored.ok) return submitReply(stored.duplicate ? 200 : 201, { ok: true });
+  if (stored.ok) {
+    const reply = submitReply(stored.duplicate ? 200 : 201, { ok: true });
+    if (settings.onePerPerson) {
+      const secure = deps.site.protocol === "https:";
+      reply.headers.append("set-cookie", cookieHeader(answeredCookie(target.formId), "1", secure));
+    }
+    return reply;
+  }
+  if (stored.error === "full") return refuse(403, AVAILABILITY_MESSAGES.full);
   if (stored.error === "files") return refuse(409, SUBMIT_ERRORS.files);
   if (stored.error === "files_too_big") return refuse(413, SUBMIT_ERRORS.tooBig);
   return refuse(404, SUBMIT_ERRORS.notTaking);
