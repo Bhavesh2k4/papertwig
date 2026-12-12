@@ -190,7 +190,7 @@ describe("listSubmissions", () => {
     expect(inbox?.rows.map((r) => r.id)).toEqual([newer.id, older.id]);
     expect(inbox?.hidden).toBe(1);
     expect(inbox?.next).toBeNull();
-    expect(inbox?.form).toEqual({ id: f.id, name: "Apply", live: def });
+    expect(inbox?.form).toEqual({ id: f.id, name: "Apply", kind: "form", live: def });
     expect((await list(ws, f.id, { view: "spam" }))?.rows.map((r) => r.id)).toEqual([spam.id]);
   });
 

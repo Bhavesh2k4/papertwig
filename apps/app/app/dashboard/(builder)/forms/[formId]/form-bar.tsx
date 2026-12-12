@@ -1,5 +1,6 @@
 "use client";
 
+import type { FormKind } from "@papertwig/core/form-templates";
 import { Button } from "@papertwig/ui/components/button";
 import {
   DropdownMenu,
@@ -14,28 +15,37 @@ import type { MouseEvent, ReactNode } from "react";
 
 // The full-screen builder's top bar (builder refresh): back to forms, the form's name, a
 // Draft or Live badge, the tabs, and the page's own actions on the right. The builder's
-// tabs switch in place (onTab) so unsaved edits stay; Responses is its own page. Laid out
-// as in the owner's handoff: tabs centred from 1280px, at the right on tablets, and in a ⋯
-// menu on phones.
+// tabs switch in place (onTab) so unsaved edits stay; Waitlist (waitlist forms only, Phase
+// 4 slice 6) and Responses are their own pages. Laid out as in the owner's handoff: tabs
+// centred from 1280px, at the right on tablets, and in a ⋯ menu on phones.
 
-export type Tab = "build" | "logic" | "settings" | "share" | "responses";
-export type BuilderTab = Exclude<Tab, "responses">;
-export const BUILDER_TABS: { tab: Tab; label: string }[] = [
+export type Tab = "build" | "logic" | "settings" | "share" | "waitlist" | "responses";
+export type BuilderTab = Exclude<Tab, "waitlist" | "responses">;
+const TABS: { tab: Tab; label: string }[] = [
   { tab: "build", label: "Build" },
   { tab: "logic", label: "Logic" },
   { tab: "settings", label: "Settings" },
   { tab: "share", label: "Share" },
+  { tab: "waitlist", label: "Waitlist" },
   { tab: "responses", label: "Responses" },
 ];
 
+/** The bar's tabs: Waitlist only on a form of kind `waitlist`. */
+export function formTabs(kind: FormKind): { tab: Tab; label: string }[] {
+  return kind === "waitlist" ? TABS : TABS.filter((t) => t.tab !== "waitlist");
+}
+
+const isPage = (tab: Tab) => tab === "waitlist" || tab === "responses";
+
 export function tabHref(formId: string, tab: Tab): string {
   const base = `/dashboard/forms/${formId}`;
-  return tab === "responses" ? `${base}/responses` : tab === "build" ? base : `${base}?tab=${tab}`;
+  return isPage(tab) ? `${base}/${tab}` : tab === "build" ? base : `${base}?tab=${tab}`;
 }
 
 export function FormBar({
   formId,
   name,
+  kind,
   live,
   current,
   onTab,
@@ -43,6 +53,7 @@ export function FormBar({
 }: {
   formId: string;
   name: string;
+  kind: FormKind;
   live: boolean;
   current: Tab;
   /** Set by the builder: its own tabs switch without leaving the page. */
@@ -51,10 +62,11 @@ export function FormBar({
   children?: ReactNode;
 }) {
   const go = (tab: Tab) => (e: MouseEvent) => {
-    if (!onTab || tab === "responses" || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (!onTab || isPage(tab) || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
     onTab(tab);
   };
+  const tabs = formTabs(kind);
   return (
     <header className="relative z-30 flex h-14 items-center gap-2.5 border-b border-border bg-background pr-3 pl-2 max-md:h-[52px] max-md:gap-1">
       <Link
@@ -73,7 +85,7 @@ export function FormBar({
         aria-label="Form"
         className="ml-auto flex gap-0.5 max-md:hidden xl:absolute xl:left-1/2 xl:ml-0 xl:-translate-x-1/2"
       >
-        {BUILDER_TABS.map(({ tab, label }) => {
+        {tabs.map(({ tab, label }) => {
           const here = tab === current;
           return (
             <Link
@@ -97,7 +109,11 @@ export function FormBar({
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Logic, settings, share and responses"
+              aria-label={
+                kind === "waitlist"
+                  ? "Logic, settings, share, waitlist and responses"
+                  : "Logic, settings, share and responses"
+              }
               className="ml-auto size-10 md:hidden"
             />
           }
@@ -105,7 +121,7 @@ export function FormBar({
           <EllipsisIcon aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
-          {BUILDER_TABS.map(({ tab, label }) => (
+          {tabs.map(({ tab, label }) => (
             <DropdownMenuItem
               key={tab}
               render={<Link href={tabHref(formId, tab)} onClick={go(tab)} />}

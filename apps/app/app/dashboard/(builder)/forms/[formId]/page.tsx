@@ -36,6 +36,7 @@ export default async function FormBuilderPage({
   return (
     <Builder
       id={form.id}
+      kind={form.kind}
       initial={{ name: form.name, draft: form.draft, revision: form.revision }}
       url={formUrl(site, form.projectSlug, form.slug)}
       filesOrigin={`${site.protocol}//${pagesHost(site, form.projectSlug)}`}

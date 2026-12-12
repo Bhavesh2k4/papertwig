@@ -1,7 +1,8 @@
 import { currentPeriod, type FormDefinition } from "@papertwig/core";
+import type { FormKind } from "@papertwig/core/form-templates";
 import type { InboxView } from "@papertwig/core/inbox";
 import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
-import type { Db } from "./outbox.ts";
+import type { Db, Tx } from "./outbox.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { submission } from "./schema/submission.ts";
 import { upload } from "./schema/upload.ts";
@@ -17,7 +18,7 @@ import type { WorkspaceId } from "./tenant.ts";
 export type InboxRow = { id: string; createdAt: Date; answers: Record<string, unknown> };
 
 export type InboxPage = {
-  form: { id: string; name: string; live: FormDefinition | null };
+  form: { id: string; name: string; kind: FormKind; live: FormDefinition | null };
   rows: InboxRow[];
   /** The id to pass as `before` for the next page, or null on the last one. */
   next: string | null;
@@ -52,7 +53,7 @@ export async function listSubmissions(
   input: InboxQueryInput,
 ): Promise<InboxPage | null> {
   const [found] = await db
-    .select({ id: form.id, name: form.name, live: formVersion.schema })
+    .select({ id: form.id, name: form.name, kind: form.kind, live: formVersion.schema })
     .from(form)
     .leftJoin(
       formVersion,
@@ -91,7 +92,12 @@ export async function listSubmissions(
 
   const page = rows.slice(0, input.limit);
   return {
-    form: { id: found.id, name: found.name, live: (found.live as FormDefinition | null) ?? null },
+    form: {
+      id: found.id,
+      name: found.name,
+      kind: found.kind,
+      live: (found.live as FormDefinition | null) ?? null,
+    },
     rows: page.map((r) => ({ ...r, answers: r.answers as Record<string, unknown> })),
     next: rows.length > input.limit ? (page.at(-1)?.id ?? null) : null,
     hidden: hidden?.n ?? 0,
@@ -198,37 +204,53 @@ export async function deleteSubmissions(
   if (ids.length === 0) return 0;
   return db.transaction(async (tx) => {
     const gone = await tx
-      .select({ id: submission.id, createdAt: submission.createdAt })
+      .select({ id: submission.id })
       .from(submission)
       .where(visible(workspaceId, formId, ids))
       .for("update");
-    if (gone.length === 0) return 0;
-    await tx
-      .update(upload)
-      .set({ submissionId: null, submissionCreatedAt: null })
-      .where(
-        and(
-          eq(upload.workspaceId, workspaceId),
-          eq(upload.formId, formId),
-          isNotNull(upload.submissionId),
-          inArray(
-            upload.submissionId,
-            gone.map((g) => g.id),
-          ),
-        ),
-      );
-    const deleted = await tx
-      .delete(submission)
-      .where(
-        visible(
-          workspaceId,
-          formId,
-          gone.map((g) => g.id),
-        ),
-      )
-      .returning({ id: submission.id });
-    return deleted.length;
+    return dropSubmissions(
+      workspaceId,
+      tx,
+      formId,
+      gone.map((g) => g.id),
+    );
   });
+}
+
+/**
+ * Deletes the form's responses among `ids`, whatever their status, inside the caller's
+ * transaction (which has locked them): their files are detached first, as above. Also
+ * used to remove a waitlist entry with the response it came from (waitlist-owner.ts).
+ */
+export async function dropSubmissions(
+  workspaceId: WorkspaceId,
+  tx: Tx,
+  formId: string,
+  ids: string[],
+): Promise<number> {
+  if (ids.length === 0) return 0;
+  await tx
+    .update(upload)
+    .set({ submissionId: null, submissionCreatedAt: null })
+    .where(
+      and(
+        eq(upload.workspaceId, workspaceId),
+        eq(upload.formId, formId),
+        isNotNull(upload.submissionId),
+        inArray(upload.submissionId, ids),
+      ),
+    );
+  const deleted = await tx
+    .delete(submission)
+    .where(
+      and(
+        eq(submission.workspaceId, workspaceId),
+        eq(submission.formId, formId),
+        inArray(submission.id, ids),
+      ),
+    )
+    .returning({ id: submission.id });
+  return deleted.length;
 }
 
 /** Moves the form's Inbox responses among `ids` to Spam; returns how many moved. */

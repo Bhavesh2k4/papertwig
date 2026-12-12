@@ -74,6 +74,7 @@ export default async function ResponsesPage({
       <FormBar
         formId={page.form.id}
         name={page.form.name}
+        kind={page.form.kind}
         live={page.form.live !== null}
         current="responses"
       />

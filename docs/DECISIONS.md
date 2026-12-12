@@ -2,6 +2,37 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-13: Phase 4 slice 6 (waitlist owner view)
+
+- A Waitlist tab in the form's top bar, on waitlist forms only (between Share and
+  Responses): counts (joined, confirmed, to confirm), the top 10 referrers, and everyone in
+  the order they get in (placed entries by place, then the rest by join number), 50 a page.
+  Paged by a join-number cursor, like the Inbox. No new table, index or migration. Owner
+  approved the plan.
+- Remove deletes the response the person joined with; the cascade takes the entry. Why: it
+  takes their answers too, and lets them join again with the same email. The existing
+  trigger moves the positions version, so the job re-ranks; their friends stay, with no
+  referrer, and the referral they gave someone stops counting. Works on a response in Spam
+  or past the plan's cap too. Known gap: a confirmation email already queued for that
+  person still goes out, and its link reads as dead.
+- Who may see, remove and export: same as Responses (any workspace member; only owners
+  exist today). Change if: roles arrive (then `canManageWorkspace` for export and remove).
+- CSV: `papaparse` 5.7.1 (MIT, approved) with `@types/papaparse` 5.5.2 (types only, dev),
+  in `packages/core` only (`waitlist-owner.ts`, its own subpath, so neither the pages nor
+  the jobs Worker carries it; ~9 KB gzipped in the app Worker). Formula rule
+  `^[=+\-@\t\r]` (the 2026-12-04 note). Columns: email, status, place, joined, confirmed
+  (UTC), ref code, referred by (email), counted, to confirm, then one per question of the
+  live version (the draft before the first publish), leaving out the email question. UTF-8
+  with a byte order mark (Excel), CRLF. Built in one request: 10,000 entries read in about
+  80 ms; streamed exports for large forms stay in Phase 5 slice 3.
+- No self-joins of `waitlist_entry` in these queries. On a freshly filled table (no
+  statistics yet) Postgres planned a referrer self-join as a nested loop: 22 s for the
+  leaderboard and 17 s for the export on 10,000 entries, 38 ms once analysed. Now friends
+  are counted on the referrer index alone and joined up in code: 47 ms and 82 ms without
+  statistics. Leaderboard ties go to the earlier entry id (UUIDv7, the time of joining)
+  rather than the join number, which would need the join again.
+- Not now (plan): changing the boost from the UI, search and filters, bulk remove.
+
 ## 2026-12-13: Phase 4 slice 5 (waitlist status page)
 
 - The confirmation email's link is also the person's status link (owner chose option A).
