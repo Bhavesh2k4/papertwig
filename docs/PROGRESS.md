@@ -4,9 +4,8 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 04-waitlist-template (Phase 3 exit gate passed; production waits
 for the domain step under Open)
-**Current slice:** 2 (join and verify), on branch `waitlist-verify` (built on the
-navigation commit of `sidebar-plain-names`); neither is pushed yet. Next: owner's review,
-then slice 3 (referrals). PR #31 (slice 1) is merged. Still open from Phase 3 slice 9:
+**Current slice:** 2 (join and verify), in PR #33, stacked on the navigation PR #32
+(merge #32 first). Next: owner's review, then slice 3 (referrals). PR #31 (slice 1) is merged. Still open from Phase 3 slice 9:
 owner's check of a real summary on preview.
 
 ## Phase 4 slice 2: waitlist join and verify, 2026-12-12
