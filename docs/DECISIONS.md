@@ -2,6 +2,34 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-12: Logic tab matched to the mockups
+
+- The Logic map is our own HTML and SVG (`logic-layout.ts`, `logic-map.tsx`):
+  questions in a column, endings in a row, grey next steps, blue jumps on the right,
+  dashed red backward jumps on the left, zoom 40 to 150% and drag to pan. Cards are
+  buttons that pick the question. `@xyflow/react` is removed (supersedes the Phase 3
+  slice 4 choice above). Why: the mockups' fixed column layout needs no graph library,
+  and the builder loses an 84.5 KB gzip chunk. Change if: free-form node placement is
+  wanted.
+- A question's rules show in three places, all views of the same `rules` list
+  (`form-logic-view.ts` in core): cards (rules with conditions: Go to, when, Also), "All
+  other cases go to" (the first rule with a jump and no conditions) and "On answer"
+  (rules with calculations only). A new card goes before the fallback. walk() is
+  unchanged. A card after the fallback is flagged "Never jumps".
+- Cards move with Move up and Move down in their ⋯ menu instead of the mockup's drag
+  grip. Why: smaller, keyboard friendly, and a rule list is at most 10 long.
+- The mockup's "ends with" check is not added; text conditions keep is, is not,
+  contains, does not contain and answered. Why: no such operator in the schema; adding
+  one is a schema change outside this slice.
+- A condition on the question's own answer does not name it ("when is A friend told me");
+  any other names its source first. A card always keeps one condition, so it never
+  turns into the fallback by accident.
+- A calculation's value is a number by default; a menu beside the number box picks an
+  answer, a variable or an operation, whose parts go under the line (still menus, never
+  typed). The words follow the operation: "Add 10 to score", "Multiply score by 2".
+- The List view shows the same logic in words, with "Edit" (opens the Map's panel) and
+  "Delete rule" per row, and a table of variables and the rules that change them.
+
 ## 2026-12-12: Builder matched to the mockups
 
 - Tablets (768 to 1279px) keep the panel open under the preview, in two columns, with a

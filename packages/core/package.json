@@ -15,6 +15,8 @@
     "./form-flow": "./src/form-flow.ts",
     "./form-graph": "./src/form-graph.ts",
     "./form-logic": "./src/form-logic.ts",
+    "./form-logic-text": "./src/form-logic-text.ts",
+    "./form-logic-view": "./src/form-logic-view.ts",
     "./form-password": "./src/form-password.ts",
     "./form-recall": "./src/form-recall.ts",
     "./form-refs": "./src/form-refs.ts",

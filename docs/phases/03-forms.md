@@ -7,7 +7,8 @@
 
 1. **Schema.** Zod definition of a form in `core`, covering every V1 question type;
    answer validator generated from it.
-   - [ ] Property-style tests: invalid schemas and answers are rejected.
+   - [x] Property-style tests: invalid schemas and answers are rejected. (`form.test.ts`
+         and `form-answers.test.ts`, fast-check; pass in `pnpm test`.)
 2. **Logic.** Show/hide rules with several conditions, forward jumps, hidden fields,
    answer recall, variables and calculations, quiz scoring and endings, in `core`. One
    path walker used by the renderer and the server; our own expression evaluator (no

@@ -30,7 +30,7 @@ Run each command from the app that needs it and follow its current docs.
 | Phone numbers (format and check) | `libphonenumber-js` (min metadata) | MIT |
 | Date question | shadcn calendar (`react-day-picker`) | MIT |
 | Signature pad | `signature_pad` | MIT |
-| Logic flowchart (builder only) | `@xyflow/react` | MIT |
+| Logic map (builder only) | Our own HTML and SVG (`@xyflow/react` removed 2026-12-12, DECISIONS) | |
 | Form fonts, self-hosted | `@fontsource-variable/*` (fonts under OFL) | OFL-1.1 |
 | URL state | `nuqs` | MIT |
 | Markdown editor | `@mdxeditor/editor` | MIT |

@@ -1,4 +1,4 @@
-// The logic as a graph, for the builder's read-only flowchart (Phase 3 slice 4). No Zod
+// The logic as a graph, for the builder's Logic map (Phase 3 slice 4). No Zod
 // import. It follows walk()'s rules: questions in order, a shown question's first matching
 // jump wins, a jump that does not go forward is ignored, and the form ends at the first
 // ending when nothing chose another.
@@ -20,6 +20,8 @@ export type GraphEdge = {
   label: string;
   /** A jump that does not go forward; walk() ignores it and the builder flags it. */
   ignored?: boolean;
+  /** For a jump: the index of the rule it comes from, in its question's rules. */
+  rule?: number;
 };
 
 export type LogicGraph = { nodes: GraphNode[]; edges: GraphEdge[] };
@@ -67,14 +69,6 @@ function short(s: string): string {
   return s.length > 40 ? `${s.slice(0, 39)}…` : s;
 }
 
-/** "Jump 2" (numbered in graph order), "Jump 2, ignored", or "Next" for a next step. */
-export function jumpName(graph: LogicGraph, edgeId: string): string {
-  const edge = graph.edges.find((e) => e.id === edgeId);
-  if (!edge || edge.kind === "next") return "Next";
-  const n = graph.edges.filter((e) => e.kind === "jump").findIndex((e) => e.id === edgeId) + 1;
-  return edge.ignored ? `Jump ${n}, ignored` : `Jump ${n}`;
-}
-
 export function logicGraph(def: FormDefinition): LogicGraph {
   const endings = def.endings ?? [];
   const nodes: GraphNode[] = def.questions.map((q) => ({
@@ -105,7 +99,7 @@ export function logicGraph(def: FormDefinition): LogicGraph {
       const id = `${from}:r${r}`;
       if ("ending" in jump) {
         if (!endings.some((e) => e.id === jump.ending)) return;
-        edges.push({ id, from, to: `e:${jump.ending}`, kind: "jump", label });
+        edges.push({ id, from, to: `e:${jump.ending}`, kind: "jump", label, rule: r });
         if (!rule.when) always = true;
         return;
       }
@@ -119,6 +113,7 @@ export function logicGraph(def: FormDefinition): LogicGraph {
         to: target,
         kind: "jump",
         label,
+        rule: r,
         ...(forward ? {} : { ignored: true }),
       });
       if (forward && !rule.when) always = true;

@@ -4,9 +4,44 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
-**Current slice:** Builder matched to the owner's mockups (DECISIONS 2026-12-12, builder
-matched to the mockups), PR #29 from `builder-match-mockups`. Next: owner's review and
-merge. Still open from slice 9: owner's check of a real summary on preview.
+**Current slice:** Logic tab matched to the owner's mockups (extended Phase 3, DECISIONS
+2026-12-12, Logic tab matched to the mockups). Next: owner's review; then the Phase 4
+slice 1 (waitlist template) plan. PR #29 (builder mockups) is merged. Still open from
+slice 9: owner's check of a real summary on preview.
+
+## Logic tab matched to the owner's mockups, 2026-12-12
+
+- Layout at 1440: 264px question list ("With logic" filter, type tile, red "!" for a
+  problem, blue rule count, eye for show-if, endings below), Map | List switch with the
+  "N rules jump backwards" warning (opens the first one), and on the map a 380px panel.
+  Below 1280px: a question menu, the map (60vh) and the panel under it; phones open the
+  map at 70% at least and pan it.
+- Map: own HTML/SVG on the dotted canvas; question cards are buttons (selected has an
+  ink border), grey next steps, blue jumps on the right with what they check, dashed red
+  backward jumps on the left ("ignored"), endings side by side, legend, zoom −/+/fit and
+  drag to pan. Arcs widen so their labels clear the cards. `@xyflow/react` removed.
+- Panel: question header; "After this question" rule cards (Rule N with ⋯ Move up, Move
+  down, Duplicate, Add a calculation, Delete; Go to; when, and | or, + Condition; Also
+  calculations), Add rule, "All other cases go to"; "Show this question" with its
+  conditions; "On answer" calculations, or a link to add a variable in Settings. Values
+  that are formulas are built from compact menus under the line.
+- List: rules table by question (Shown, Rule N, Other cases, On answer; Go to pills with
+  "Backwards · ignored" or "Never jumps"; Also in words; ⋯ Edit and Delete), then the
+  variables table (Starts at, Changed by). Empty state when no question has logic.
+- Core: `form-logic-view.ts` (rule slots, fallback, on-answer helpers) and
+  `form-logic-text.ts` (conditions and calculations in words), with tests; graph edges
+  carry their rule index.
+- Evidence: `pnpm check`, `typecheck`, `test` 802/802, `build` (known vinext warnings
+  only). e2e: builder and exit-gate specs 13/13 with the new controls (rule, option
+  picker, fallback, List view, Edit); full suite 94/99, the 5 failures being four
+  renderer tests whose dev-server page load was aborted while I edited core files during
+  the run, and the phone file test timing out; those two specs then passed 16/16. Screens compared with the mockups at 1440 (map,
+  panel, list), 834 and 390 (map, panel, list); no sideways scroll at 390, 834 or 1440;
+  a map card picked by keyboard; every panel edit saved with no page errors (scratch
+  checks, not in the suite).
+- Not done: "ends with" (no such operator; DECISIONS), drag to reorder cards (Move up and
+  down instead). Long conditions on another question wrap to a second line in the 380px
+  panel. Not checked on a real phone or with a screen reader.
 
 ## Builder matched to the owner's mockups, 2026-12-12
 
@@ -51,7 +86,7 @@ merge. Still open from slice 9: owner's check of a real summary on preview.
   public renderer in `editing` mode (titles and descriptions and ending text edited in
   place, Desktop/Mobile width, Restart, answers not saved); right panel Question | Design
   or Ending | Design (Design: themes placeholder). Below 1280px: see the section above.
-- Logic tab: question picker, the map inline (xyflow, lazy) with its list, rule editor.
+- Logic tab: replaced on 2026-12-12 (see the Logic tab section above).
 - Settings tab: General (name, layout, sections), Display (progress bar, auto-advance,
   arrows; privacy note; branding placeholder), Access (accept responses, close on a date,
   close after N, one per person, password with the Starter badge, verify email

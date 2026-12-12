@@ -1,45 +1,157 @@
 "use client";
 
-import type { Calc, FormDefinition, Question, Rule } from "@papertwig/core";
+import type { FormDefinition, Question, Rule } from "@papertwig/core";
+import { replaceQuestion } from "@papertwig/core/form-edit";
+import {
+  addAlwaysCalc,
+  addCard,
+  alwaysCalcs,
+  canAddAlwaysCalc,
+  duplicateRule,
+  jumpNeverUsed,
+  removeCalc,
+  ruleSlots,
+  setFallback,
+  swapRules,
+  updateCalc,
+} from "@papertwig/core/form-logic-view";
 import { FORM_LIMITS as L } from "@papertwig/core/form-rules";
 import { Button } from "@papertwig/ui/components/button";
-import { PlusIcon, Trash2Icon, XIcon } from "lucide-react";
-import { defaultCondition, GroupEditor, sourcesUpTo } from "./condition-editor";
-import { Group, SelectField, SwitchField } from "./controls";
-import { ExpressionEditor } from "./expression-editor";
-import type { Update } from "./question-settings";
+import { PlusIcon } from "lucide-react";
+import type * as React from "react";
+import type { Edit } from "./builder";
+import { CalcRow } from "./calc-row";
+import { ConditionRows, defaultCondition, type Source, sourcesUpTo } from "./condition-editor";
+import { HelpTip, SwitchField } from "./controls";
+import { AddLink, CompactSelect, Keyword } from "./logic-controls";
+import { Tile } from "./narrow-build";
+import { questionUpdate } from "./question-settings";
+import { RuleCard, TargetOptions, targetKey, targetOf } from "./rule-card";
 
-const CALC_NAMES: Record<Calc["op"], string> = {
-  set: "Set to",
-  add: "Add",
-  subtract: "Subtract",
-  multiply: "Multiply by",
-  divide: "Divide by",
-};
+// The Logic panel for one question (owner's Logic mockups): what happens after it (rule
+// cards, then "All other cases go to"), when it is shown, and calculations that run on
+// every answer. The cards, the fallback and "On answer" are views of the same rules list
+// (packages/core form-logic-view), so walk() still reads it top to bottom.
 
-// Show/hide and rules for one question. Show-if may use earlier questions; rules run after
-// the question is answered, so they may also use this one. A rule calculates, jumps, or
-// both; jumps go to a later question or an ending (checkLogic flags anything else).
 export function LogicEditor({
   draft,
+  edit,
   question: q,
   index,
-  update,
+  onSettings,
 }: {
   draft: FormDefinition;
+  edit: Edit;
   question: Question;
   index: number;
-  update: Update;
+  /** Opens Form settings, where variables are added. */
+  onSettings: () => void;
 }) {
+  const update = questionUpdate(edit, q.id);
+  // Works on the rules as they are in the latest draft, so quick edits never undo each other.
+  const editRules = (fn: (rules: Rule[]) => Rule[]) =>
+    edit((d) => {
+      const now = d.questions.find((x) => x.id === q.id);
+      if (!now) return d;
+      const { rules: _old, ...rest } = now;
+      const next = fn(now.rules ?? []);
+      return replaceQuestion(d, (next.length ? { ...rest, rules: next } : rest) as Question);
+    });
+  const rules = q.rules ?? [];
+  const slots = ruleSlots(rules);
   const before = sourcesUpTo(draft, index - 1);
   const upToHere = sourcesUpTo(draft, index);
-  const rules = q.rules ?? [];
-  const setRules = (next: Rule[]) => update({ rules: next.length ? next : undefined });
-  const fresh = newRule(draft, index);
+  const fresh = newCard(draft, index, upToHere);
+  const vars = draft.variables ?? [];
+  const firstVar = vars[0];
+  const fallback = slots.fallback === null ? undefined : rules[slots.fallback];
+  const always = alwaysCalcs(rules);
+  const next = draft.questions[index + 1];
 
   return (
     <>
-      <Group title="Show this question">
+      <div className="flex items-center gap-2 border-b border-divider px-4 pt-3.5 pb-3">
+        <Tile item={{ kind: "question", q }} size="sm" />
+        <h2 className="min-w-0 truncate text-[0.8125rem] font-semibold">
+          {index + 1} · {q.label || "Untitled"}
+        </h2>
+      </div>
+
+      <Section
+        title="After this question"
+        help="Rules are checked top to bottom. The first one that matches wins."
+        first
+      >
+        {slots.cards.length ? (
+          <ol className="grid gap-2.5">
+            {slots.cards.map((r, k) => {
+              const rule = rules[r];
+              if (!rule?.when) return null;
+              const prev = slots.cards[k - 1];
+              const after = slots.cards[k + 1];
+              return (
+                // biome-ignore lint/suspicious/noArrayIndexKey: rules have no ids and are replaced on every edit; the position keeps inputs and focus in place
+                <li key={k}>
+                  <RuleCard
+                    draft={draft}
+                    index={index}
+                    self={q.id}
+                    n={k + 1}
+                    rule={{ ...rule, when: rule.when }}
+                    sources={upToHere}
+                    neverUsed={jumpNeverUsed(rules, r)}
+                    onChange={(x) => editRules((rs) => rs.map((y, j) => (j === r ? x : y)))}
+                    menu={{
+                      up:
+                        prev === undefined
+                          ? undefined
+                          : () => editRules((rs) => swapRules(rs, r, prev)),
+                      down:
+                        after === undefined
+                          ? undefined
+                          : () => editRules((rs) => swapRules(rs, r, after)),
+                      copy:
+                        rules.length < L.rulesPerQuestion
+                          ? () => editRules((rs) => duplicateRule(rs, r))
+                          : undefined,
+                      remove: () => editRules((rs) => rs.filter((_, j) => j !== r)),
+                    }}
+                  />
+                </li>
+              );
+            })}
+          </ol>
+        ) : null}
+        <Button
+          variant="outline"
+          className="mt-2.5 h-[34px] w-full text-[0.8125rem] font-semibold"
+          disabled={!fresh || rules.length >= L.rulesPerQuestion}
+          onClick={() => fresh && editRules((rs) => addCard(rs, fresh))}
+        >
+          <PlusIcon aria-hidden /> Add rule
+        </Button>
+        {!fresh ? (
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            Rules need a later question, an ending or a variable.
+          </p>
+        ) : null}
+        <div className="mt-3.5 flex flex-wrap items-center gap-2 rounded-[10px] bg-muted px-3 py-2.5">
+          <Keyword className="w-auto">All other cases go to</Keyword>
+          <span className="ml-auto max-w-full min-w-0">
+            <CompactSelect
+              label="All other cases go to"
+              value={targetKey(fallback?.jump)}
+              disabled={!fallback && rules.length >= L.rulesPerQuestion}
+              onChange={(k) => editRules((rs) => setFallback(rs, targetOf(k)))}
+            >
+              <option value="">{next ? `${index + 2} · Next question` : "End of the form"}</option>
+              <TargetOptions draft={draft} index={index} current={targetKey(fallback?.jump)} />
+            </CompactSelect>
+          </span>
+        </div>
+      </Section>
+
+      <Section title="Show this question" help="Hide this question unless earlier answers match.">
         <SwitchField
           label="Only when conditions are met"
           checked={q.showIf !== undefined}
@@ -57,255 +169,112 @@ export function LogicEditor({
           }}
         />
         {q.showIf ? (
-          <GroupEditor
-            draft={draft}
-            title="Show when"
-            group={q.showIf}
-            sources={before}
-            onChange={(showIf) => update({ showIf })}
-            onRemove={() => update({ showIf: undefined })}
-          />
+          <div className="mt-1.5">
+            <ConditionRows
+              draft={draft}
+              group={q.showIf}
+              sources={before}
+              name="Show when"
+              onChange={(showIf) => update({ showIf })}
+            />
+          </div>
         ) : null}
-      </Group>
+      </Section>
 
-      <Group
-        title="Rules after this question"
-        action={
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={!fresh || rules.length >= L.rulesPerQuestion}
-            onClick={() => fresh && setRules([...rules, fresh])}
-          >
-            <PlusIcon aria-hidden /> Add rule
-          </Button>
-        }
-      >
-        {!fresh ? (
-          <p className="text-xs text-muted-foreground">
-            Rules need a later question, an ending or a variable. Add endings and variables in Form
-            settings.
+      <Section title="On answer" help="Change a variable whenever this question is answered.">
+        {always.length ? (
+          <div className="mb-2 grid gap-1.5">
+            {always.map(({ rule: r, calc: k }, i) => {
+              const c = rules[r]?.set?.[k];
+              if (!c) return null;
+              return (
+                <CalcRow
+                  key={`${r}:${k}`}
+                  draft={draft}
+                  calc={c}
+                  name={`On answer, calculation ${i + 1}`}
+                  self={q.id}
+                  last={index}
+                  onChange={(x) => editRules((rs) => updateCalc(rs, r, k, x))}
+                  onRemove={() => editRules((rs) => removeCalc(rs, r, k))}
+                />
+              );
+            })}
+          </div>
+        ) : null}
+        <AddLink
+          label="On answer: add calculation"
+          disabled={
+            !firstVar || !canAddAlwaysCalc(rules, L.rulesPerQuestion, L.calculationsPerRule)
+          }
+          onClick={() =>
+            firstVar &&
+            editRules((rs) =>
+              addAlwaysCalc(rs, { var: firstVar.id, op: "add", value: 1 }, L.calculationsPerRule),
+            )
+          }
+        >
+          Calculation
+        </AddLink>
+        {vars.length === 0 ? (
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            Calculations change a variable.{" "}
+            <button
+              type="button"
+              onClick={onSettings}
+              className="font-semibold text-foreground underline underline-offset-3 outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Add a variable in Settings
+            </button>
           </p>
         ) : null}
-        {rules.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No rules: the form goes on to the next question.
-          </p>
-        ) : (
-          <ol className="grid gap-3">
-            {rules.map((rule, r) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: rules have no ids and are replaced on every edit, so the position is the key that keeps inputs and focus in place
-              <li key={r}>
-                <RuleEditor
-                  n={r + 1}
-                  rule={rule}
-                  draft={draft}
-                  index={index}
-                  sources={upToHere}
-                  onChange={(next) => setRules(rules.map((x, j) => (j === r ? next : x)))}
-                  onRemove={() => setRules(rules.filter((_, j) => j !== r))}
-                />
-              </li>
-            ))}
-          </ol>
-        )}
-      </Group>
+      </Section>
     </>
   );
 }
 
-/** Names a jump target that is no longer allowed here, so the owner can see what to fix. */
-function unavailable(draft: FormDefinition, key: string): string {
-  const id = key.slice(2);
-  const i = draft.questions.findIndex((q) => q.id === id);
-  const q = draft.questions[i];
-  return q ? `${i + 1}. ${q.label} (not after this question)` : `Missing (${id})`;
-}
-
-/** A rule that passes the schema as it is, or null when nothing can be its action. */
-function newRule(draft: FormDefinition, index: number): Rule | null {
-  const ending = draft.endings?.[0];
-  if (ending) return { jump: { ending: ending.id } };
-  const later = draft.questions[index + 2] ?? draft.questions[index + 1];
-  if (later) return { jump: { question: later.id } };
-  const v = draft.variables?.[0];
-  if (v) return { set: [{ var: v.id, op: "add", value: 1 }] };
-  return null;
-}
-
-function RuleEditor({
-  n,
-  rule,
-  draft,
-  index,
-  sources,
-  onChange,
-  onRemove,
+/** A section of the panel: a 13px heading with a (?) and a rule above. */
+function Section({
+  title,
+  help,
+  first,
+  children,
 }: {
-  n: number;
-  rule: Rule;
-  draft: FormDefinition;
-  index: number;
-  sources: ReturnType<typeof sourcesUpTo>;
-  onChange: (rule: Rule) => void;
-  onRemove: () => void;
+  title: string;
+  help: string;
+  first?: boolean;
+  children: React.ReactNode;
 }) {
-  const set = rule.set ?? [];
-  const vars = draft.variables ?? [];
-  const jumpKey = !rule.jump
-    ? ""
-    : "ending" in rule.jump
-      ? `e:${rule.jump.ending}`
-      : `q:${rule.jump.question}`;
-  const later = draft.questions.slice(index + 1);
-  const known =
-    jumpKey === "" ||
-    later.some((q) => jumpKey === `q:${q.id}`) ||
-    (draft.endings ?? []).some((e) => jumpKey === `e:${e.id}`);
-  const patch = (p: Partial<Rule>) => {
-    const next: Rule = { ...rule, ...p };
-    for (const k of ["when", "set", "jump"] as const) if (next[k] === undefined) delete next[k];
-    onChange(next);
-  };
-  const first = sources[0];
-
   return (
-    <div className="grid gap-3 rounded-xl border border-border p-3">
-      <div className="flex items-center justify-between gap-2">
-        <h4 className="text-sm font-bold">Rule {n}</h4>
-        <Button variant="ghost" size="icon-sm" aria-label={`Delete rule ${n}`} onClick={onRemove}>
-          <Trash2Icon />
-        </Button>
-      </div>
-
-      <SwitchField
-        label={`Rule ${n}: only when conditions are met`}
-        checked={rule.when !== undefined}
-        disabled={!first}
-        onChange={(on) =>
-          patch({
-            when: on && first ? { match: "all", conditions: [defaultCondition(first)] } : undefined,
-          })
-        }
-      />
-      {rule.when ? (
-        <GroupEditor
-          draft={draft}
-          title={`Rule ${n}`}
-          group={rule.when}
-          sources={sources}
-          onChange={(when) => patch({ when })}
-          onRemove={() => patch({ when: undefined })}
-        />
-      ) : null}
-
-      <div className="grid gap-2">
-        <p className="text-sm font-semibold">Calculations</p>
-        {set.map((c, k) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: calculations have no ids and are replaced on every edit, so the position is the key that keeps inputs and focus in place
-          <div key={k} className="grid gap-2 rounded-xl bg-muted p-3">
-            <SelectField
-              label={`Rule ${n}, calculation ${k + 1}: variable`}
-              value={c.var}
-              onChange={(v) => patch({ set: set.map((x, j) => (j === k ? { ...x, var: v } : x)) })}
-            >
-              {vars.some((v) => v.id === c.var) ? null : (
-                <option value={c.var}>Not available ({c.var})</option>
-              )}
-              {vars.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.id}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField
-              label={`Rule ${n}, calculation ${k + 1}: change`}
-              value={c.op}
-              onChange={(op) =>
-                patch({ set: set.map((x, j) => (j === k ? { ...x, op: op as Calc["op"] } : x)) })
-              }
-            >
-              {(Object.keys(CALC_NAMES) as Calc["op"][]).map((op) => (
-                <option key={op} value={op}>
-                  {CALC_NAMES[op]}
-                </option>
-              ))}
-            </SelectField>
-            <ExpressionEditor
-              label={`Rule ${n}, calculation ${k + 1}: by`}
-              value={c.value}
-              draft={draft}
-              last={index}
-              onChange={(value) =>
-                patch({ set: set.map((x, j) => (j === k ? { ...x, value } : x)) })
-              }
-            />
-            <Button
-              variant="ghost"
-              size="xs"
-              className="justify-self-start"
-              // A rule must keep a calculation or a jump.
-              disabled={set.length === 1 && !rule.jump}
-              onClick={() => {
-                const next = set.filter((_, j) => j !== k);
-                patch({ set: next.length ? next : undefined });
-              }}
-            >
-              <XIcon aria-hidden /> Remove calculation {k + 1}
-            </Button>
-          </div>
-        ))}
-        <Button
-          variant="outline"
-          size="xs"
-          className="justify-self-start"
-          disabled={vars.length === 0 || set.length >= L.calculationsPerRule}
-          onClick={() => {
-            const v = vars[0];
-            if (v) patch({ set: [...set, { var: v.id, op: "add", value: 1 }] });
-          }}
-        >
-          <PlusIcon aria-hidden /> Add calculation
-        </Button>
-        {vars.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
-            Add a variable in Form settings to calculate.
-          </p>
-        ) : null}
-      </div>
-
-      <SelectField
-        label={`Rule ${n}: then`}
-        value={jumpKey}
-        onChange={(k) => {
-          if (k === "") return patch({ jump: undefined });
-          const [type, id = ""] = [k.slice(0, 1), k.slice(2)];
-          patch({ jump: type === "e" ? { ending: id } : { question: id } });
-        }}
+    <section aria-label={title} className={first ? "px-4 py-3.5" : "border-t border-divider p-4"}>
+      <div
+        className={first ? "mb-2.5 flex items-center gap-1.5" : "mb-1.5 flex items-center gap-1.5"}
       >
-        <option value="" disabled={set.length === 0}>
-          Go on to the next question
-        </option>
-        {known ? null : <option value={jumpKey}>{unavailable(draft, jumpKey)}</option>}
-        {later.length ? (
-          <optgroup label="Jump to question">
-            {later.map((q) => (
-              <option key={q.id} value={`q:${q.id}`}>
-                {draft.questions.indexOf(q) + 1}. {q.label}
-              </option>
-            ))}
-          </optgroup>
-        ) : null}
-        {(draft.endings ?? []).length ? (
-          <optgroup label="End with">
-            {(draft.endings ?? []).map((e) => (
-              <option key={e.id} value={`e:${e.id}`}>
-                {e.title}
-              </option>
-            ))}
-          </optgroup>
-        ) : null}
-      </SelectField>
-    </div>
+        <h3 className="text-[0.8125rem] font-semibold">{title}</h3>
+        <HelpTip label={title}>{help}</HelpTip>
+      </div>
+      {children}
+    </section>
   );
+}
+
+/**
+ * A new card that passes the schema as it is: a condition on this question's answer, going
+ * to the question after next or the first ending; or, when there is nowhere to go, adding
+ * to the first variable. Null when it can do neither.
+ */
+function newCard(draft: FormDefinition, index: number, sources: Source[]): Rule | null {
+  const q = draft.questions[index];
+  const own = sources.find((s) => s.key === `answer:${q?.id}`) ?? sources[0];
+  if (!own) return null;
+  const when = { match: "all" as const, conditions: [defaultCondition(own)] };
+  const later = draft.questions[index + 2];
+  const ending = draft.endings?.[0];
+  if (later) return { when, jump: { question: later.id } };
+  if (ending) return { when, jump: { ending: ending.id } };
+  const v = draft.variables?.[0];
+  if (v) return { when, set: [{ var: v.id, op: "add", value: 1 }] };
+  const nextQ = draft.questions[index + 1];
+  if (nextQ) return { when, jump: { question: nextQ.id } };
+  return null;
 }
