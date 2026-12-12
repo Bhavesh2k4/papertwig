@@ -7,6 +7,7 @@
 // FormDraft and returns the problems that would stop a publish.
 
 import type { FormDefinition, FormProblem } from "@papertwig/core";
+import type { FormKind } from "@papertwig/core/form-templates";
 import type { PlanKey } from "@papertwig/core/plans";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { publishFormAction, saveDraftAction } from "../../../../(app)/forms/actions";
@@ -29,6 +30,7 @@ export type Selection = { kind: "question" | "ending"; id: string } | null;
 
 export function Builder({
   id,
+  kind,
   initial,
   url,
   filesOrigin,
@@ -39,6 +41,7 @@ export function Builder({
   tab: initialTab,
 }: {
   id: string;
+  kind: FormKind;
   initial: Doc & { revision: number };
   /** The form's public address (it 404s until published). */
   url: string;
@@ -107,7 +110,14 @@ export function Builder({
   return (
     <FilesProvider value={files}>
       <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)]">
-        <FormBar formId={id} name={doc.name} live={live !== null} current={tab} onTab={setTab}>
+        <FormBar
+          formId={id}
+          name={doc.name}
+          kind={kind}
+          live={live !== null}
+          current={tab}
+          onTab={setTab}
+        >
           <SaveIndicator status={status} compact />
           <PreviewDialog draft={doc.draft} name={doc.name} url={url} />
           <PublishButton

@@ -31,6 +31,7 @@
     "./turnstile": "./src/turnstile.ts",
     "./upload": "./src/upload.ts",
     "./waitlist": "./src/waitlist.ts",
+    "./waitlist-owner": "./src/waitlist-owner.ts",
     "./waitlist-position": "./src/waitlist-position.ts",
     "./waitlist-referral": "./src/waitlist-referral.ts",
     "./waitlist-status": "./src/waitlist-status.ts"
@@ -41,11 +42,13 @@
   "devDependencies": {
     "@papertwig/config": "workspace:*",
     "@types/node": "26.6.11",
+    "@types/papaparse": "5.5.2",
     "fast-check": "4.11.0",
     "typescript": "6.0.3"
   },
   "dependencies": {
     "mailchecker": "6.0.21",
+    "papaparse": "5.7.1",
     "zod": "4.6.7"
   }
 }

@@ -254,6 +254,17 @@ only; the page shows no total of the list. An unpublished form keeps the positio
 the link to share. The page is `no-store`, noindex and sends only its origin as referrer.
 Entries confirmed before migration 0014 had their token cleared and have no status link.
 
+**Waitlist owner view** (Phase 4 slice 6). A Waitlist tab on waitlist forms (core and db
+`waitlist-owner.ts`): counts, the top 10 referrers (counted, then still to confirm, then the
+earlier entry id), and everyone in the order they get in (placed by place, then by join
+number), 50 a page with a join-number cursor. Remove deletes the response the entry came
+from (files detached as for any deleted response); the cascade and the delete trigger do
+the rest. Export is a GET (`/dashboard/forms/<id>/waitlist/export`): CSV through papaparse
+with formula escaping, `no-store`, `nosniff`, attachment. Every query is scoped by
+workspace, form and kind `waitlist`. None joins `waitlist_entry` to itself: friends are
+counted on the referrer index and matched to referrers in code, so a table with no
+statistics yet cannot turn them into nested loops.
+
 **Views and form funnel.** Write one Analytics Engine data point per view, form
 start, step reached and completion. A cron job rolls them into `stats_daily` and usage
 counters. Counts are approximate; view caps are soft limits.

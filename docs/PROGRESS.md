@@ -4,9 +4,48 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 04-waitlist-template (Phase 3 exit gate passed; production waits
 for the domain step under Open)
-**Current slice:** 5 (status page), in PR #37. Next: owner's review, then slice 6 (owner
-view). PRs #31 to #33, #35 and #36 (slices 1 to 4, navigation)
-are merged. Still open from Phase 3 slice 9: owner's check of a real summary on preview.
+**Current slice:** 6 (owner view), on branch `waitlist-owner-view`, not yet pushed. Next:
+owner's review, then slice 7 (dogfood). PRs #31 to #33 and #35 to #37 (slices 1 to 5,
+navigation) are merged. Still open from Phase 3 slice 9: owner's check of a real summary on
+preview.
+
+## Phase 4 slice 6: waitlist owner view, 2026-12-13
+
+- A Waitlist tab on waitlist forms (top bar, between Share and Responses): joined,
+  confirmed and to-confirm counts, the boost line, the top 10 referrers (counted, to
+  confirm), and everyone in the order they get in, 50 a page (`?after=<join number>`),
+  with Remove behind a confirm dialog and Export CSV. Remove deletes the person's response;
+  the entry goes with it, positions are re-ranked by the job, and they can join again.
+  No migration. ARCHITECTURE (Waitlist owner view); DECISIONS 2026-12-13.
+- New: core `waitlist-owner.ts` (inputs, CSV, file name), db `waitlist-owner.ts`
+  (`readWaitlistPage`, `readWaitlistExport`, `removeWaitlistEntry`), db `dropSubmissions`
+  (split out of `deleteSubmissions`), app `forms/[formId]/waitlist/` (page, loading,
+  leaderboard, remove dialog, action, `export` route). `FormBar` takes the form's `kind`;
+  `listSubmissions` returns it.
+- New dependency: `papaparse` 5.7.1 (MIT, owner approved) and `@types/papaparse` 5.5.2
+  (dev), in `packages/core` only. Only the app Worker carries it (~25 KB, 9 KB gzipped).
+- Env and secrets: nothing new for any Worker.
+- Evidence: `pnpm check`, `typecheck`, `test` 915/915 (core waitlist-owner 15 new:
+  columns, empty list, formula starts including `=` then a line break, quotes and line
+  breaks, labels escaped, cursor and Remove inputs, file name), `test:db` 234/234
+  (`waitlist-owner.db.test.ts` 11: order and paging, confirmed but unplaced with the
+  waiting, gone cursor and empty waitlist, plain form and B's waitlist not found, leaderboard
+  order, ties and size, refused referrals in neither count, export rows with answers and
+  referrer, remove re-ranks and frees the email and kills the status link, remove twice or
+  across forms and workspaces does nothing, remove from Spam, 10,000 entries: two list
+  pages ~50 ms and export ~80 ms on a table with no statistics yet), `build` (known vinext
+  warnings only). e2e: new `waitlist-owner.spec.ts` 2/2 (empty state, three joins on a
+  phone, counts, leaderboard and order, CSV download with an escaped `=HYPERLINK` name and
+  `no-store`/`nosniff`, keyboard Remove through the dialog, response gone, B gets Not found
+  for page and export; a plain form has no tab, page or export). Full e2e run: 108/108.
+  Screens at 1440 and 390 (list, remove dialog, after remove): no sideways scroll; the
+  people table scrolls inside its card on a phone, Joined hidden there.
+- Found while testing: a Server Component cannot call a function exported from a
+  `"use client"` file (`tabHref` threw on render); the page writes the Share link itself.
+- Not tested: Excel and Numbers opening the file (checked by reading it back with
+  papaparse and in the e2e); a screen reader; the positions job re-ranking after a remove
+  in a running jobs Worker (the trigger's version bump is tested). Known gap: a
+  confirmation email already queued for a removed person still goes out (its link is dead).
 
 ## Phase 4 slice 5: waitlist status page, 2026-12-13
 
