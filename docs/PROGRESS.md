@@ -5,9 +5,8 @@ Keep this short. Replace old detail with the current state.
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
 **Current slice:** Builder matched to the owner's mockups (DECISIONS 2026-12-12, builder
-matched to the mockups), on branch `builder-match-mockups`, not committed or pushed.
-Next: owner's review at 1440, 834 and 390 px, then commit, push and PR with the owner's
-OK. Still open from slice 9: owner's check of a real summary on preview.
+matched to the mockups), PR #29 from `builder-match-mockups`. Next: owner's review and
+merge. Still open from slice 9: owner's check of a real summary on preview.
 
 ## Builder matched to the owner's mockups, 2026-12-12
 
