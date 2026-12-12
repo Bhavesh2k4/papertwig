@@ -22,7 +22,8 @@ import {
   storeSubmission,
   submissionExists,
 } from "./public-submission.ts";
-import { findVerifyLink, takeEmail, verifyEntry, type WaitlistJoin } from "./public-waitlist.ts";
+import { takeEmail, verifyEntry, type WaitlistJoin } from "./public-waitlist.ts";
+import { findEntryLink } from "./public-waitlist-status.ts";
 import { user } from "./schema/auth.ts";
 import { outbox } from "./schema/outbox.ts";
 import { submission } from "./schema/submission.ts";
@@ -84,7 +85,7 @@ async function join(f: Live, email: string, over: Partial<NewSubmission> = {}) {
   const waitlist: WaitlistJoin = {
     email: normalised,
     tokenHash: await hashVerifyToken(token),
-    payload: { email: normalised, url: `https://x.test/verify?t=${token}`, formName: "Launch" },
+    payload: { email: normalised, url: `https://x.test/verify?token=${token}`, formName: "Launch" },
     key,
     ref: null,
   };
@@ -153,7 +154,7 @@ describe("joining", () => {
     const data = await unseal(key, jobs[0]?.id ?? "", jobs[0]?.payload);
     expect(data).toEqual({
       email: "ada@example.test",
-      url: `https://x.test/verify?t=${token}`,
+      url: `https://x.test/verify?token=${token}`,
       formName: "Launch",
     });
     expect(await getUsage(ws, db, "responses", PERIOD)).toBe(1);
@@ -220,7 +221,7 @@ describe("joining", () => {
           tokenHash: await hash(token),
           payload: {
             email: "ed@example.test",
-            url: `https://x.test/verify?t=${token}`,
+            url: `https://x.test/verify?token=${token}`,
             formName: "L",
           },
           key,
@@ -266,15 +267,18 @@ describe("confirming", () => {
     const f = await liveWaitlist(wsA);
     const { token } = await join(f, "ha@example.test");
     const h = await hash(token);
-    expect(await findVerifyLink(db, f.projectSlug, h, NOW)).toEqual({ formName: "Launch" });
-    expect(await findVerifyLink(db, "another-project", h, NOW)).toBeNull();
+    const link = (project: string, at = NOW) => findEntryLink(db, project, h, at);
+    expect(await link(f.projectSlug)).toEqual({ state: "confirm", formName: "Launch" });
+    expect(await link("another-project")).toBeNull();
+    expect(await link(f.projectSlug, later(VERIFY_LINK_TTL_MS + 1))).toBeNull();
     expect(await confirmEntry("another-project", h, NOW)).toBeNull();
     expect(await confirmEntry(f.projectSlug, h, later(VERIFY_LINK_TTL_MS + 1))).toBeNull();
     expect(await confirmEntry(f.projectSlug, h, NOW)).toEqual({ formName: "Launch" });
     expect(await confirmEntry(f.projectSlug, h, NOW)).toBeNull();
-    expect(await findVerifyLink(db, f.projectSlug, h, NOW)).toBeNull();
+    // The token stays (slice 5): the link now shows the status, not the button.
+    expect(await link(f.projectSlug)).toMatchObject({ state: "status" });
     const [entry] = await entries(f.id);
-    expect(entry).toMatchObject({ verifiedAt: NOW, verifyTokenHash: null, verifySentAt: null });
+    expect(entry).toMatchObject({ verifiedAt: NOW, verifyTokenHash: h, verifySentAt: null });
   });
 
   it("does not find an unknown token", async () => {
@@ -328,7 +332,7 @@ describe("cascades and checks", () => {
     expect(await entries(f.id)).toEqual([]);
   });
 
-  it("refuses an email not normalised, a token hash of the wrong shape, and a token kept after confirming", async () => {
+  it("refuses an email not normalised and a token hash of the wrong shape", async () => {
     const f = await liveWaitlist(wsA);
     const { out } = await join(f, "lu@example.test");
     if (!out.ok || out.duplicate) throw new Error("not stored");
@@ -336,7 +340,6 @@ describe("cascades and checks", () => {
       db.update(waitlistEntry).set(values).where(eq(waitlistEntry.submissionId, out.id));
     await expect(set({ emailNormalised: "Lu@example.test" })).rejects.toThrow();
     await expect(set({ verifyTokenHash: "abc" })).rejects.toThrow();
-    await expect(set({ verifiedAt: NOW })).rejects.toThrow();
   });
 });
 

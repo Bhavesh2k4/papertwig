@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { waitlistVerifyEmail } from "./waitlist-verify.ts";
 
 describe("waitlistVerifyEmail", () => {
-  const url = "https://launch.papertwig.link/verify?t=abc_DEF-123";
+  const url = "https://launch.papertwig.link/verify?token=abc_DEF-123";
 
   it("names the waitlist and puts the link in both parts", () => {
     const email = waitlistVerifyEmail({ formName: "Launch list", url });
@@ -10,6 +10,15 @@ describe("waitlistVerifyEmail", () => {
     expect(email.text).toContain(url);
     expect(email.html).toContain(`href="${url}"`);
     expect(email.html).toContain("Confirm my email");
+  });
+
+  it("says the link keeps working as the person's status link", () => {
+    const email = waitlistVerifyEmail({ formName: "Launch list", url });
+    for (const part of [email.text, email.html]) {
+      expect(part).toContain("Confirm within 7 days");
+      expect(part).toContain("shows your place on the waitlist");
+      expect(part).not.toContain("works once");
+    }
   });
 
   it("keeps the owner's form name to one escaped line", () => {

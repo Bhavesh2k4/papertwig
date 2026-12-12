@@ -23,6 +23,9 @@ import { waitlist, waitlistEntry } from "./schema/waitlist.ts";
 // by the first join), whose lock makes joins to one waitlist take turns, as the workspace's
 // usage counter already does. A confirm marks the waitlist's positions as changed; the jobs
 // Worker recalculates them (waitlist-position.ts).
+//
+// Status (slice 5): confirming keeps the link's token, so the emailed link is then the
+// person's status page (public-waitlist-status.ts).
 
 /** A waitlist response's email and its confirmation link, made by the submit handler. */
 export type WaitlistJoin = {
@@ -222,20 +225,10 @@ const joined = (db: Db | Tx) =>
       and(eq(project.workspaceId, form.workspaceId), eq(project.id, form.projectId)),
     );
 
-/** The waitlist's name when `tokenHash` is a live link on this project's host; else null. */
-export async function findVerifyLink(
-  db: Db,
-  projectSlug: string,
-  tokenHash: string,
-  now: Date,
-): Promise<{ formName: string } | null> {
-  const [row] = await joined(db).where(liveLink(projectSlug, tokenHash, now));
-  return row ? { formName: row.formName } : null;
-}
-
 /**
- * Confirms the entry whose live link this is, once: the token is cleared, so the link
- * stops working. Null when it is not a live link on this project's host. A referred entry
+ * Confirms the entry whose live link this is, once. The token stays: the link then shows
+ * the person's status (findEntryLink). Null when it is not a live, unconfirmed link on
+ * this project's host. A referred entry
  * then counts for its referrer, in the same transaction (countReferral), and the
  * waitlist's positions are marked as changed (the entry now has a place).
  */
@@ -255,7 +248,7 @@ export async function verifyEntry(
     if (!row) return null;
     await tx
       .update(waitlistEntry)
-      .set({ verifiedAt: now, verifyTokenHash: null, verifySentAt: null })
+      .set({ verifiedAt: now, verifySentAt: null })
       .where(and(eq(waitlistEntry.workspaceId, row.workspaceId), eq(waitlistEntry.id, row.id)));
     if (row.referredBy)
       await countReferral(tx, { ...row, referredBy: row.referredBy }, now, isDisposable);

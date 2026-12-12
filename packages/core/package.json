@@ -32,7 +32,8 @@
     "./upload": "./src/upload.ts",
     "./waitlist": "./src/waitlist.ts",
     "./waitlist-position": "./src/waitlist-position.ts",
-    "./waitlist-referral": "./src/waitlist-referral.ts"
+    "./waitlist-referral": "./src/waitlist-referral.ts",
+    "./waitlist-status": "./src/waitlist-status.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

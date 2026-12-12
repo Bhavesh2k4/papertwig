@@ -67,7 +67,8 @@ export const waitlist = pgTable(
 //
 // `verify_token_hash` is the SHA-256 of the latest confirmation link's token (the token is
 // never stored); `verify_sent_at` is when that link was made, which dates its expiry and
-// the resend cooldown (core waitlist.ts). Both are cleared once `verified_at` is set.
+// the resend cooldown (core waitlist.ts). Confirming clears `verify_sent_at` only: the same
+// link is then the person's status page, for good (slice 5, core waitlist-status.ts).
 //
 // Referrals (slice 3; core waitlist-referral.ts): `ref_code` is the entry's own `?ref=`
 // code; `referred_by` the entry whose code the person joined with, on the same form (its
@@ -152,10 +153,6 @@ export const waitlistEntry = pgTable(
     check(
       "waitlist_entry_position",
       sql`${t.position} is null or (${t.position} > 0 and ${t.verifiedAt} is not null)`,
-    ),
-    check(
-      "waitlist_entry_verified_clears_token",
-      sql`${t.verifiedAt} is null or ${t.verifyTokenHash} is null`,
     ),
   ],
 );

@@ -97,7 +97,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `submission` | primary key (workspace_id, created_at, id); form_id, version_id (the version the visitor answered), answers and hidden (jsonb), email (null until the waitlist), status (accepted, over_quota, spam), counted (added to the monthly usage; only spam may be false), alerted_at (taken by the owners' daily summary; set at insert for spam and over_quota) |
 | `upload` | workspace_id, form_id, purpose (answer, picture), question_id (answers only), name, size, content type (from the bytes), submission_id and submission_created_at (null until submitted; together a foreign key to `submission`'s key, no cascade); R2 key `w/<workspace>/f/<form>/<id>`; storage used is the sum of `size` |
 | `submission_key` | workspace_id; primary key (form_id, idempotency_key); points at its submission; stops duplicates, survives later partitioning |
-| `waitlist_entry` | workspace_id; unique (form_id, email_normalised: trimmed, lower case); form_id and the submission it came from (foreign keys within the workspace, cascade); verified_at; verify_token_hash (SHA-256 of the emailed token, unique, cleared on confirming) and verify_sent_at (the link's start). Referrals (slice 3): ref_code (unique), referred_by (an entry of the same form; cleared if it goes), email_canonical (the inbox, for counting), referral_counted_at (unique per form and email_canonical while set). Positions (slice 4): join_seq (unique per form, from its `waitlist` row, which must exist), position (confirmed entries only) |
+| `waitlist_entry` | workspace_id; unique (form_id, email_normalised: trimmed, lower case); form_id and the submission it came from (foreign keys within the workspace, cascade); verified_at; verify_token_hash (SHA-256 of the emailed token, unique; kept after confirming, as the status link) and verify_sent_at (the link's start, cleared on confirming). Referrals (slice 3): ref_code (unique), referred_by (an entry of the same form; cleared if it goes), email_canonical (the inbox, for counting), referral_counted_at (unique per form and email_canonical while set). Positions (slice 4): join_seq (unique per form, from its `waitlist` row, which must exist), position (confirmed entries only) |
 | `waitlist` | one per waitlist form (made by its first join; cascades with the form); workspace_id, form_id (primary key), next_seq (the last join_seq given out), referral_boost (0 to 100, default 5), positions_version and positions_queued_version, positions_queued_at |
 | `changelog_post` | workspace_id, project_id, slug, title, body_md, status, published_at |
 | `idea` | workspace_id, project_id, title, body, status, vote_count |
@@ -203,11 +203,12 @@ second, which reruns as a repeat. `over_quota` and spam responses get no entry. 
 Worker takes one email from the workspace's monthly allowance (`usage_counter`, metric
 `emails`, never past the plan's limit) in the job's transaction and sends with the job ID
 as idempotency key; over the allowance nothing is sent and the entry stays unconfirmed.
-The link goes to `/verify?t=<token>` on the project's own pages host and works for 7 days.
-Opening it only shows a "Confirm my email" button (a mail scanner that follows links
-confirms nothing); the button posts to `/verify/confirm` (same Origin, rate limited), which
-confirms an unconfirmed entry of that host's project with that hash and clears the token.
-Expired, used and unknown links read the same.
+The link goes to `/verify?token=<token>` on the project's own pages host (the name
+`token`, so Cloudflare's invocation logs blank it) and confirms for 7 days. Opening it only
+shows a "Confirm my email" button (a mail scanner that follows links confirms nothing); the
+button posts to `/verify/confirm` (same Origin, rate limited), which confirms an unconfirmed
+entry of that host's project with that hash. The token stays: from then on the same link
+is the person's status page (below). Expired, replaced and unknown links read the same.
 
 **Waitlist referrals** (Phase 4 slice 3). Every entry gets a ref code at join: 10
 characters of Crockford base32 in lower case (core `newRefCode`), unique across all
@@ -241,6 +242,17 @@ writes only the positions that changed, in one update joined on the primary key;
 one waitlist take turns on an advisory lock. Versions, not times: a change that commits
 after its waitlist was queued is always ahead, so it is never missed. Never count rows on
 each page view.
+
+**Waitlist status** (Phase 4 slice 5). The confirmation email's link is also the person's
+status link, with no expiry once confirmed (core `waitlist-status.ts`; db `findEntryLink`,
+looked up by hash on the host's project only). It shows their position (or "working out
+your place" until the job has run), their own link (the form's address plus `?ref=`), share
+links (X, LinkedIn, Facebook, WhatsApp, email; plain links, no network scripts) and the
+phone's own share sheet, and their referrals: counted, still to confirm, and the places
+each is worth. The two counts come from one query on the referrer index, for this entry
+only; the page shows no total of the list. An unpublished form keeps the position and drops
+the link to share. The page is `no-store`, noindex and sends only its origin as referrer.
+Entries confirmed before migration 0014 had their token cleared and have no status link.
 
 **Views and form funnel.** Write one Analytics Engine data point per view, form
 start, step reached and completion. A cron job rolls them into `stats_daily` and usage

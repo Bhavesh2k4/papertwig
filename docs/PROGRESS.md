@@ -4,10 +4,47 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 04-waitlist-template (Phase 3 exit gate passed; production waits
 for the domain step under Open)
-**Current slice:** 4 (positions), in PR #36. Next: owner's review, then slice 5 (status
-page). PRs #31 to #33 and #35 (slices 1 to 3,
-navigation) are merged. Still open from Phase 3 slice 9: owner's check of a real summary
-on preview.
+**Current slice:** 5 (status page), on branch `waitlist-status`, not pushed. Next: owner's
+review, then slice 6 (owner view). PRs #31 to #33, #35 and #36 (slices 1 to 4, navigation)
+are merged. Still open from Phase 3 slice 9: owner's check of a real summary on preview.
+
+## Phase 4 slice 5: waitlist status page, 2026-12-13
+
+- The confirmation email's link is now also the person's status link (owner chose option
+  A). Before confirming it shows the button; afterwards, with no expiry: position (or
+  "working out your place" until the job runs), own link (`?ref=`) with Copy, share links
+  (X, LinkedIn, Facebook, WhatsApp, email) and the phone's share sheet, counted
+  referrals, places moved, friends still to confirm. An unpublished form keeps the place
+  and drops the link. Migration 0014 drops `waitlist_entry_verified_clears_token`;
+  confirming keeps the token. The query name is now `token` (was `t`; Cloudflare blanks
+  `token` in its logs). Email text: "Confirm within 7 days. After that, this link shows
+  your place...". ARCHITECTURE (Waitlist status); DECISIONS 2026-12-13, which
+  also records the docs conflict found while planning (`?t=` against "never put secrets in
+  query strings").
+- New: core `waitlist-status.ts`, db `public-waitlist-status.ts` (`findEntryLink`, listed
+  in the tenant guard's public modules), `apps/pages/app/verify/share-panel.tsx`. No new
+  dependency.
+- Env and secrets: nothing new for any Worker.
+- Evidence: `pnpm check`, `typecheck`, `test` 893/893 (core waitlist-status 8, email 1,
+  pages verify 1 new), `test:db` 223/223 (`waitlist-status.db.test.ts` 12: button then
+  status with no expiry, position after the job, expired and replaced links dead, unknown
+  token, unpublished, counted and pending at the waitlist's boost, refused referrals in
+  neither count, a deleted friend drops out, per form, A's links dead on B's host and on
+  A's other project, B's joins with A's code count nowhere, deleted entry and form),
+  `build` (known vinext warnings only). Migration applied to the local dev database. e2e:
+  new `waitlist-status.spec.ts` (phone: confirm, no place yet, own link, keyboard Copy to
+  the clipboard, share links encoded with `noopener noreferrer`, a friend confirms and one
+  does not, place and counts after one SQL statement standing in for the positions job,
+  unpublished), plus waitlist-verify (old `?t=` link reads dead), -referral and -template:
+  6/6. Full e2e run: 105/106; the one failure was the known flaky exit-gate file download
+  timeout (files path, not touched), which then passed 2/2. Page sends
+  `cache-control: private, no-cache, no-store`, noindex, referrer `strict-origin`.
+  Screens at 390 (new member, placed) and 1440 (placed): no sideways scroll.
+- Not tested: the real positions job filling in the place (jobs Worker `vite dev` still
+  fails at start, see Open issues); that a deployed Worker's logs really blank `token`;
+  the share sheet (`navigator.share`; headless Chromium has none); the share links on the
+  real networks; a screen reader. Entries confirmed before 0014 (local and preview) have
+  no status link.
 
 ## Phase 4 slice 4: waitlist positions, 2026-12-12
 
