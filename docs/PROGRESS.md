@@ -4,8 +4,8 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 04-waitlist-template (Phase 3 exit gate passed; production waits
 for the domain step under Open)
-**Current slice:** 5 (status page), on branch `waitlist-status`, not pushed. Next: owner's
-review, then slice 6 (owner view). PRs #31 to #33, #35 and #36 (slices 1 to 4, navigation)
+**Current slice:** 5 (status page), in PR #37. Next: owner's review, then slice 6 (owner
+view). PRs #31 to #33, #35 and #36 (slices 1 to 4, navigation)
 are merged. Still open from Phase 3 slice 9: owner's check of a real summary on preview.
 
 ## Phase 4 slice 5: waitlist status page, 2026-12-13
