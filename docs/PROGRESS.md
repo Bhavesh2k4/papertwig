@@ -4,12 +4,25 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 04-waitlist-template (Phase 3 exit gate passed; production waits
 for the domain step under Open)
-**Current slice:** 1, Waitlist template, in PR #31 (branch `waitlist-template`).
-Next: owner's review; then a small navigation slice (owner, 2026-12-12: plain tool names
-in the sidebar, the bird name in the top bar, no big heading under it; changes the
-AGENTS.md rule on bird names, so it gets its own plan); then slice 2 (join and verify).
-PR #30 (Logic tab, arrow keys) is merged. Still open from Phase 3 slice 9: owner's check
-of a real summary on preview.
+**Current slice:** navigation (plain names in the sidebar, bird names in the top bar),
+between Phase 4 slices 1 and 2, on branch `sidebar-plain-names`, not pushed yet. Next:
+owner's review; then slice 2 (join and verify). PR #31 (slice 1, Waitlist template) is
+merged. Still open from Phase 3 slice 9: owner's check of a real summary on preview.
+
+## Navigation: plain names in the sidebar, 2026-12-12
+
+- Sidebar: Forms, Feedback, Testimonials, Projects, Settings. Top bar: the page's h1
+  (tool tile and bird name, or Projects, Settings; none on Home). No big heading under
+  the bar; Home's tool cards and tab titles keep the bird names. AGENTS.md, PRODUCT.md
+  and DESIGN.md say so now; DECISIONS 2026-12-12.
+- Evidence: `pnpm check`, `typecheck`, `test` 822/822 (`titleFor` and the names in
+  `nav.test.ts`), `build`. `e2e` 101/102 on the full run: the one failure was the typed
+  signature upload timing out (form-uploads, not touched here); that spec then passed
+  12/12 (each test twice). `shell.spec.ts` checks the plain names, one h1 in the top bar
+  on each page, none there on Home, and the title following client navigation.
+  Screens at 1440, 834 (collapsed rail) and 390: no sideways scroll.
+- Not tested: the dashboard error page's h2 (no way to make a dashboard page fail in the
+  e2e build). Not checked with a screen reader.
 
 ## Phase 4 slice 1: Waitlist template, 2026-12-12
 

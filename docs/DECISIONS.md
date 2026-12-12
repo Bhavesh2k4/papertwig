@@ -2,6 +2,23 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-12: Plain names in the sidebar, bird names in the top bar
+
+- Sidebar: Forms, Feedback, Testimonials, then Projects and Settings (also the collapsed
+  rail's tooltips). Top bar: the page's one h1, the tool's tile and bird name ("Magpie
+  Forms", "Owl Board", "Parrot Wall"), or Projects or Settings. Home has no title there;
+  its greeting stays the h1. The big heading under the bar is gone from every dashboard
+  page; each page keeps its note, description and main action. Home's tool cards and
+  the tab titles keep the bird names. The builder is unchanged.
+- `nav.ts`: each item has `label` (sidebar) and `title` (top bar, Home, tab);
+  `titleFor(pathname)` picks the item. The dashboard error page's heading is an h2
+  where the top bar names the page, so a page never has two h1s.
+- Replaces the rule "bird names in the UI and copy" (AGENTS.md, PRODUCT.md, DESIGN.md
+  updated). Departs from the ui-refresh mockups (bird names in the sidebar, big title on
+  the page). Why: the owner asked; plain names say what each tool does, and the bird
+  name heading the bar keeps the brand. Change if: people miss the bird names when
+  scanning the sidebar.
+
 ## 2026-12-12: Phase 4 slice 1 (Waitlist template)
 
 - One template for now: "Waitlist" (form kind `waitlist`). Email first (required), then
