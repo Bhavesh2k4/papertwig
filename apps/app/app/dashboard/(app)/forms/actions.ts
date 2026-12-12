@@ -9,7 +9,7 @@ import {
   PublishFormInput,
   SaveDraftInput,
 } from "@papertwig/core";
-import { emptyForm } from "@papertwig/core/form-edit";
+import { templateForm } from "@papertwig/core/form-templates";
 import { createForm, deleteForm, publishForm, saveDraft } from "@papertwig/db/form";
 import { log } from "@papertwig/platform/log";
 import { revalidatePath } from "next/cache";
@@ -32,18 +32,30 @@ function field(formData: FormData, key: string): string {
 }
 
 export async function createFormAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const values = { name: field(formData, "name"), projectId: field(formData, "projectId") };
+  const values = {
+    name: field(formData, "name"),
+    projectId: field(formData, "projectId"),
+    template: field(formData, "template"),
+  };
   const id = await withWorkspace(async ({ db, workspace }): Promise<FormState | string> => {
     const parsed = CreateFormInput.safeParse(values);
     if (!parsed.success) {
       const flat = z.flattenError(parsed.error).fieldErrors;
+      const message = flat.template?.[0];
       return {
         status: "error",
+        ...(message ? { message } : {}),
         fields: { name: flat.name?.[0], projectId: flat.projectId?.[0] },
         values,
       };
     }
-    const result = await createForm(workspace.id, db, { ...parsed.data, draft: emptyForm() });
+    // Kind and draft come from the server's template, picked by the checked name only.
+    const { name, projectId, template } = parsed.data;
+    const result = await createForm(workspace.id, db, {
+      name,
+      projectId,
+      ...templateForm(template),
+    });
     if (!result.ok)
       return { status: "error", fields: { projectId: FORM_ERRORS.projectNotFound }, values };
     return result.id;

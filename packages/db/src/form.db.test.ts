@@ -101,6 +101,20 @@ describe("form repository", () => {
     expect((await listForms(wsA, db)).map((x) => x.id)).toContain(id);
   });
 
+  it("stores a waitlist's kind and lists it; saving the draft keeps it", async () => {
+    const r = await createForm(wsA, db, {
+      projectId: projectA,
+      name: "Waitlist",
+      kind: "waitlist",
+      draft: empty,
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect((await getForm(wsA, db, r.id))?.kind).toBe("waitlist");
+    expect((await listForms(wsA, db)).find((x) => x.id === r.id)?.kind).toBe("waitlist");
+    await saveDraft(wsA, db, { id: r.id, revision: 0, name: "Renamed", draft: empty });
+    expect((await raw(r.id))?.kind).toBe("waitlist");
+  });
+
   it("numbers slugs within a project and reuses them in another", async () => {
     const p = await newProject(wsA);
     const ids = [

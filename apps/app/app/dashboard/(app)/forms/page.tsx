@@ -4,6 +4,7 @@ import { formResponseStats } from "@papertwig/db/activity";
 import { listForms } from "@papertwig/db/form";
 import { listProjects } from "@papertwig/db/project";
 import { Bird } from "@papertwig/ui/bird";
+import { Badge } from "@papertwig/ui/components/badge";
 import { Button, buttonVariants } from "@papertwig/ui/components/button";
 import { EmptyState } from "@papertwig/ui/components/empty-state";
 import { PageHeader } from "@papertwig/ui/components/page-header";
@@ -16,7 +17,7 @@ import {
   TableRow,
 } from "@papertwig/ui/components/table";
 import { cn } from "@papertwig/ui/lib/utils";
-import { FileTextIcon, PlusIcon, SearchIcon } from "lucide-react";
+import { PlusIcon, SearchIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { pagesSite, withWorkspace } from "@/lib/server.ts";
@@ -26,6 +27,7 @@ import { StatusDot } from "../../status-dot";
 import { ToolTile } from "../../tool-tile";
 import { FormRowActions } from "./form-row-actions";
 import { NewFormDialog } from "./new-form-dialog";
+import { TEMPLATE_CARDS, TemplateIcon, TemplateText } from "./template-cards";
 
 export const metadata: Metadata = { title: "Magpie Forms" };
 export const dynamic = "force-dynamic";
@@ -90,7 +92,8 @@ export default async function FormsPage({
         icon={<ToolTile tool="forms" size="lg" />}
         title={item?.label}
         action={
-          projects.length > 0 ? (
+          // With no forms yet, the template cards below are the way to start.
+          projects.length > 0 && forms.length > 0 ? (
             <NewFormDialog
               projects={choices}
               defaultOpen={params.new === "1"}
@@ -117,26 +120,24 @@ export default async function FormsPage({
           <h2 className="mt-5 font-display text-2xl font-extrabold tracking-[-0.03em]">
             No forms yet
           </h2>
-          <div className="mt-6 flex w-full justify-center">
-            <NewFormDialog
-              projects={choices}
-              trigger={
-                <button
-                  type="button"
-                  className="flex w-full max-w-60 flex-col gap-3.5 rounded-xl border border-border bg-card p-[18px] text-left transition-colors outline-none hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="inline-flex size-9 items-center justify-center rounded-[9px] bg-muted">
-                    <FileTextIcon aria-hidden className="size-5" />
-                  </span>
-                  <span>
-                    <span className="block text-sm font-semibold">Blank form</span>
-                    <span className="mt-0.5 block text-[0.8125rem] text-subtle-foreground">
-                      Add your own questions
-                    </span>
-                  </span>
-                </button>
-              }
-            />
+          <div className="mt-6 flex w-full flex-wrap justify-center gap-3.5">
+            {TEMPLATE_CARDS.map((c) => (
+              <NewFormDialog
+                key={c.template}
+                projects={choices}
+                template={c.template}
+                defaultOpen={params.new === "1" && c.template === "blank"}
+                trigger={
+                  <button
+                    type="button"
+                    className="flex w-full max-w-60 flex-col gap-3.5 rounded-xl border border-border bg-card p-[18px] text-left transition-colors outline-none hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <TemplateIcon template={c.template} />
+                    <TemplateText title={c.title} description={c.description} />
+                  </button>
+                }
+              />
+            ))}
           </div>
         </div>
       ) : (
@@ -234,6 +235,7 @@ export default async function FormsPage({
                             >
                               {f.name}
                             </Link>
+                            {f.kind === "waitlist" ? <Badge variant="tool">Waitlist</Badge> : null}
                             <span className="md:hidden">
                               <StatusDot live={live} />
                             </span>

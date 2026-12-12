@@ -25,7 +25,7 @@ export const projectName = (page: Page) => page.getByLabel("Name", { exact: true
 export const projectAddress = (page: Page) => page.getByRole("textbox", { name: /^Address/ });
 
 // Clicks `trigger` until `opened` shows: a click before hydration does nothing.
-async function openWith(trigger: Locator, opened: Locator): Promise<void> {
+export async function openWith(trigger: Locator, opened: Locator): Promise<void> {
   await expect(async () => {
     if (!(await opened.isVisible())) await trigger.click();
     await expect(opened).toBeVisible({ timeout: 1000 });
@@ -37,10 +37,16 @@ export async function openNewProject(page: Page): Promise<void> {
   await openWith(page.getByRole("button", { name: "New project" }), projectName(page));
 }
 
-/** Opens the "New form" dialog on the forms page and returns it. */
+/**
+ * Opens the "New form" dialog on the forms page and returns it: from the header button,
+ * or from the Blank form card while the workspace has no form (the button is hidden then).
+ */
 export async function openNewForm(page: Page): Promise<Locator> {
   const dialog = page.getByRole("dialog", { name: "New form" });
-  await openWith(page.getByRole("button", { name: "New form", exact: true }), dialog);
+  const trigger = page
+    .getByRole("button", { name: "New form", exact: true })
+    .or(page.getByRole("button", { name: /^Blank form/ }));
+  await openWith(trigger, dialog);
   return dialog;
 }
 

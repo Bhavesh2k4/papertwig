@@ -1,5 +1,6 @@
 "use client";
 
+import type { FormTemplate } from "@papertwig/core/form-templates";
 import {
   Dialog,
   DialogContent,
@@ -11,15 +12,18 @@ import {
 import { useState } from "react";
 import { CreateForm } from "./create-form";
 
-// "New form": name and project in a dialog; on success the action opens the builder.
-// `trigger` is the element that opens it (the header button or the empty state's card).
+// "New form": what to start from, name and project in a dialog; on success the action
+// opens the builder. `trigger` is the element that opens it (the header button or an
+// empty-state card); `template` is the card picked when it opens.
 export function NewFormDialog({
   projects,
   defaultOpen = false,
+  template = "blank",
   trigger,
 }: {
   projects: { id: string; name: string }[];
   defaultOpen?: boolean;
+  template?: FormTemplate;
   trigger: React.ReactElement;
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -33,7 +37,7 @@ export function NewFormDialog({
             Starts as a draft. Nothing is public until you publish.
           </DialogDescription>
         </DialogHeader>
-        {open ? <CreateForm projects={projects} /> : null}
+        {open ? <CreateForm projects={projects} template={template} /> : null}
       </DialogContent>
     </Dialog>
   );
