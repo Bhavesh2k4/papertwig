@@ -4,7 +4,7 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 04-waitlist-template (Phase 3 exit gate passed; production waits
 for the domain step under Open)
-**Current slice:** 1, Waitlist template, on branch `waitlist-template`, not pushed yet.
+**Current slice:** 1, Waitlist template, in PR #31 (branch `waitlist-template`).
 Next: owner's review; then a small navigation slice (owner, 2026-12-12: plain tool names
 in the sidebar, the bird name in the top bar, no big heading under it; changes the
 AGENTS.md rule on bird names, so it gets its own plan); then slice 2 (join and verify).
