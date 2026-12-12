@@ -83,6 +83,7 @@ export {
   RESPONSE_DIGEST_CRON,
   ResponseDigestPayload,
   SnapshotDeletePayload,
+  WaitlistPositionsPayload,
   WaitlistVerifyPayload,
 } from "./outbox.ts";
 export {

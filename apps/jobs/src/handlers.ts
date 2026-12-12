@@ -5,6 +5,7 @@ import {
   PermanentError,
   ResponseDigestPayload,
   SnapshotDeletePayload,
+  WaitlistPositionsPayload,
   WaitlistVerifyPayload,
 } from "@papertwig/core";
 import type { OutboxHandlers, Tx } from "@papertwig/db/outbox";
@@ -38,6 +39,9 @@ type ClaimDigest = (tx: Tx, workspaceId: string) => Promise<ResponseDigest | nul
 /** Takes one email from the workspace's monthly allowance in `tx`; false when none is left. */
 type TakeEmail = (tx: Tx, workspaceId: string) => Promise<boolean>;
 
+/** Ranks the waitlist's confirmed entries again in `tx`; how many positions it wrote. */
+type Recalculate = (tx: Tx, workspaceId: string, formId: string) => Promise<number>;
+
 // One handler per outbox topic. Each must be safe to run twice for the same job id.
 export function createHandlers(deps: {
   send: Send;
@@ -47,6 +51,7 @@ export function createHandlers(deps: {
   files: FileStore;
   claimDigest: ClaimDigest;
   takeEmail: TakeEmail;
+  recalculatePositions: Recalculate;
   /** The app's origin, for the links to the responses. */
   appUrl: string;
 }): OutboxHandlers {
@@ -133,6 +138,15 @@ export function createHandlers(deps: {
       logSendFailure(job.id, result);
       if (result.permanent) throw new PermanentError(result.code);
       throw new Error("email send failed");
+    },
+    // Positions (Phase 4 slice 4), for the waitlist on the row's workspace (never the
+    // payload's). A deleted waitlist has no entries, so nothing is written. Running twice
+    // writes nothing the second time.
+    "waitlist.positions": async (job, tx) => {
+      const parsed = WaitlistPositionsPayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      const written = await deps.recalculatePositions(tx, job.workspaceId, parsed.data.formId);
+      log.info("waitlist.positions", { jobId: job.id, written });
     },
     "auth.magic_link": async (job) => {
       const parsed = MagicLinkPayload.safeParse(job.data);

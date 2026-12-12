@@ -97,7 +97,8 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `submission` | primary key (workspace_id, created_at, id); form_id, version_id (the version the visitor answered), answers and hidden (jsonb), email (null until the waitlist), status (accepted, over_quota, spam), counted (added to the monthly usage; only spam may be false), alerted_at (taken by the owners' daily summary; set at insert for spam and over_quota) |
 | `upload` | workspace_id, form_id, purpose (answer, picture), question_id (answers only), name, size, content type (from the bytes), submission_id and submission_created_at (null until submitted; together a foreign key to `submission`'s key, no cascade); R2 key `w/<workspace>/f/<form>/<id>`; storage used is the sum of `size` |
 | `submission_key` | workspace_id; primary key (form_id, idempotency_key); points at its submission; stops duplicates, survives later partitioning |
-| `waitlist_entry` | workspace_id; unique (form_id, email_normalised: trimmed, lower case); form_id and the submission it came from (foreign keys within the workspace, cascade); verified_at; verify_token_hash (SHA-256 of the emailed token, unique, cleared on confirming) and verify_sent_at (the link's start). Referrals (slice 3): ref_code (unique), referred_by (an entry of the same form; cleared if it goes), email_canonical (the inbox, for counting), referral_counted_at (unique per form and email_canonical while set). Slice 4: join_seq, position |
+| `waitlist_entry` | workspace_id; unique (form_id, email_normalised: trimmed, lower case); form_id and the submission it came from (foreign keys within the workspace, cascade); verified_at; verify_token_hash (SHA-256 of the emailed token, unique, cleared on confirming) and verify_sent_at (the link's start). Referrals (slice 3): ref_code (unique), referred_by (an entry of the same form; cleared if it goes), email_canonical (the inbox, for counting), referral_counted_at (unique per form and email_canonical while set). Positions (slice 4): join_seq (unique per form, from its `waitlist` row, which must exist), position (confirmed entries only) |
+| `waitlist` | one per waitlist form (made by its first join; cascades with the form); workspace_id, form_id (primary key), next_seq (the last join_seq given out), referral_boost (0 to 100, default 5), positions_version and positions_queued_version, positions_queued_at |
 | `changelog_post` | workspace_id, project_id, slug, title, body_md, status, published_at |
 | `idea` | workspace_id, project_id, title, body, status, vote_count |
 | `vote` | unique (workspace_id, idea_id, voter_hash) |
@@ -224,10 +225,22 @@ confirmed. Deleting a referrer clears `referred_by` only (`ON DELETE SET NULL
 (referred_by)`, written by hand in migration 0012); deleting an invitee takes their count
 with them, as counts are never stored (slice 4 works them out).
 
-**Waitlist position.** `join_seq` comes from a per-form counter. Rank by
-`join_seq - boost * verified_referrals`, then `join_seq`. A debounced job (at most
-once a minute per waitlist) recalculates and writes only changed positions. Never
-count rows on each page view.
+**Waitlist position** (Phase 4 slice 4). A new entry takes `join_seq` from its waitlist's
+`next_seq`, in the submit transaction (an upsert of the `waitlist` row, whose lock makes
+joins to one waitlist take turns; a rolled-back join gives its number back). Only
+confirmed entries have a position: rank by `join_seq - referral_boost * counted
+referrals`, then `join_seq` (core `rankEntries`); a counted referral moves its referrer up
+even before the referrer confirms. A confirm adds one to the waitlist's
+`positions_version`, in its transaction; so does deleting confirmed entries (a statement
+trigger, so cascades from a response or form count too). A join does not, as an
+unconfirmed entry moves no one. The jobs Worker's minute task claims up to 50 waitlists
+whose version is ahead of `positions_queued_version` and whose last job was queued a
+minute ago or more (`for update skip locked`), writes a `waitlist.positions` outbox row
+for each and enqueues it. The job reads the waitlist's entries, ranks them in core and
+writes only the positions that changed, in one update joined on the primary key; runs for
+one waitlist take turns on an advisory lock. Versions, not times: a change that commits
+after its waitlist was queued is always ahead, so it is never missed. Never count rows on
+each page view.
 
 **Views and form funnel.** Write one Analytics Engine data point per view, form
 start, step reached and completion. A cron job rolls them into `stats_daily` and usage

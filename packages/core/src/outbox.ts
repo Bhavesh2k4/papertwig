@@ -12,6 +12,7 @@ export const OutboxTopic = z.enum([
   "files.delete",
   "workspace.response_digest",
   "waitlist.verify_email",
+  "waitlist.positions",
 ]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 
@@ -59,6 +60,12 @@ export const WaitlistVerifyPayload = z.object({
   formName: z.string().min(1).max(NAME_MAX),
 });
 export type WaitlistVerifyPayload = z.infer<typeof WaitlistVerifyPayload>;
+
+// Payload of `waitlist.positions` (Phase 4 slice 4): rank the waitlist's confirmed entries
+// again. The jobs Worker's minute task writes it for waitlists that changed, at most once
+// a minute each (core waitlist-position.ts); the job reads the entries as they are then.
+export const WaitlistPositionsPayload = z.object({ formId: z.uuid() });
+export type WaitlistPositionsPayload = z.infer<typeof WaitlistPositionsPayload>;
 
 /** Every day at 08:00 UTC (owner, 2026-12-10). */
 export const RESPONSE_DIGEST_CRON = "0 8 * * *";

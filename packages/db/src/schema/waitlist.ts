@@ -1,8 +1,10 @@
+import { DEFAULT_REFERRAL_BOOST, MAX_REFERRAL_BOOST } from "@papertwig/core/waitlist-position";
 import { sql } from "drizzle-orm";
 import {
   check,
   foreignKey,
   index,
+  integer,
   pgTable,
   text,
   timestamp,
@@ -13,6 +15,51 @@ import {
 import { organization } from "./auth.ts";
 import { form } from "./form.ts";
 import { submission } from "./submission.ts";
+
+// A waitlist's own state (Phase 4 slice 4; ARCHITECTURE.md, Waitlist position): one row per
+// form of kind `waitlist`, made by its first join. `next_seq` is the last `join_seq` given
+// out; `referral_boost` the places a counted referral is worth (core waitlist-position.ts).
+// Positions are recalculated by a job, at most once a minute: anything that can move them
+// adds one to `positions_version` (a confirm, here; deleting a confirmed entry, by the
+// trigger in migration 0013), and the jobs Worker's minute task queues a job when it is
+// ahead of `positions_queued_version` and the last was queued a minute ago or more. Version
+// numbers, not times: a change that commits just after a job was queued is never missed.
+export const waitlist = pgTable(
+  "waitlist",
+  {
+    formId: uuid("form_id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    nextSeq: integer("next_seq").notNull().default(0),
+    referralBoost: integer("referral_boost").notNull().default(DEFAULT_REFERRAL_BOOST),
+    positionsVersion: integer("positions_version").notNull().default(0),
+    positionsQueuedVersion: integer("positions_queued_version").notNull().default(0),
+    positionsQueuedAt: timestamp("positions_queued_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    foreignKey({
+      name: "waitlist_form_fk",
+      columns: [t.workspaceId, t.formId],
+      foreignColumns: [form.workspaceId, form.id],
+    }).onDelete("cascade"),
+    unique("waitlist_workspace_form_unique").on(t.workspaceId, t.formId),
+    // The jobs Worker's minute task looks for changed waitlists across all workspaces.
+    index("waitlist_positions_due_idx")
+      .on(t.formId)
+      .where(sql`${t.positionsVersion} <> ${t.positionsQueuedVersion}`),
+    check("waitlist_next_seq", sql`${t.nextSeq} >= 0`),
+    check(
+      "waitlist_referral_boost",
+      sql`${t.referralBoost} between 0 and ${sql.raw(String(MAX_REFERRAL_BOOST))}`,
+    ),
+  ],
+);
 
 // One person on a waitlist (Phase 4 slice 2; ARCHITECTURE.md, Waitlist): a form of kind
 // `waitlist` holds each email once (core normaliseEmail), however often it is sent. The
@@ -28,7 +75,9 @@ import { submission } from "./submission.ts";
 // migration 0012, as drizzle-kit cannot write `SET NULL (column)`). `email_canonical` is
 // the inbox without plus tag or Gmail dots; `referral_counted_at` is when the confirmed
 // invitee counted for their referrer, and one inbox counts once per form (unique index).
-// Positions (slice 4) add their own columns.
+// Positions (slice 4): `join_seq` is the entry's place in joining order, from its
+// waitlist's counter (the waitlist key makes sure the row exists); `position` is set by the
+// positions job, for confirmed entries only.
 export const waitlistEntry = pgTable(
   "waitlist_entry",
   {
@@ -47,6 +96,8 @@ export const waitlistEntry = pgTable(
     referredBy: uuid("referred_by"),
     emailCanonical: text("email_canonical").notNull(),
     referralCountedAt: timestamp("referral_counted_at", { withTimezone: true }),
+    joinSeq: integer("join_seq").notNull(),
+    position: integer("position"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -64,6 +115,12 @@ export const waitlistEntry = pgTable(
       columns: [t.workspaceId, t.submissionCreatedAt, t.submissionId],
       foreignColumns: [submission.workspaceId, submission.createdAt, submission.id],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "waitlist_entry_waitlist_fk",
+      columns: [t.workspaceId, t.formId],
+      foreignColumns: [waitlist.workspaceId, waitlist.formId],
+    }).onDelete("cascade"),
+    unique("waitlist_entry_form_join_seq_unique").on(t.formId, t.joinSeq),
     unique("waitlist_entry_form_email_unique").on(t.formId, t.emailNormalised),
     unique("waitlist_entry_token_unique").on(t.verifyTokenHash),
     unique("waitlist_entry_ref_code_unique").on(t.refCode),
@@ -90,6 +147,11 @@ export const waitlistEntry = pgTable(
     check(
       "waitlist_entry_counted_verified",
       sql`${t.referralCountedAt} is null or ${t.verifiedAt} is not null`,
+    ),
+    check("waitlist_entry_join_seq", sql`${t.joinSeq} > 0`),
+    check(
+      "waitlist_entry_position",
+      sql`${t.position} is null or (${t.position} > 0 and ${t.verifiedAt} is not null)`,
     ),
     check(
       "waitlist_entry_verified_clears_token",

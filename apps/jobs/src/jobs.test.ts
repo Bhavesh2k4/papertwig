@@ -35,6 +35,7 @@ const deps = {
   files: noFiles,
   claimDigest: async () => null,
   takeEmail: async () => true,
+  recalculatePositions: async () => 0,
   appUrl: "https://app.example",
 };
 
@@ -158,6 +159,47 @@ describe("waitlist.verify_email handler", () => {
     const logged = warn.mock.calls.flat().join("\n");
     expect(logged).not.toContain(signup.email);
     expect(logged).not.toContain("s3cr3tT0ken");
+  });
+});
+
+describe("waitlist.positions handler", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const formId = "0190a000-0000-7000-8000-0000000000f1";
+  const theirs = (data: unknown, workspaceId: string | null = "ws_a"): OutboxJob => ({
+    ...job(data),
+    topic: "waitlist.positions",
+    workspaceId,
+  });
+
+  function handlerWith(written = 3) {
+    const recalculatePositions = vi.fn(async () => written);
+    const handlers = createHandlers({ ...deps, send: vi.fn(), from: "x", recalculatePositions });
+    const handle = (j: OutboxJob) => handlers["waitlist.positions"](j, tx);
+    return { recalculatePositions, handle };
+  }
+
+  it("recalculates the waitlist on the row's workspace, in the job's transaction", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const { recalculatePositions, handle } = handlerWith();
+    await handle(theirs({ formId }));
+    expect(recalculatePositions).toHaveBeenCalledExactlyOnceWith(tx, "ws_a", formId);
+  });
+
+  it("refuses a bad payload or a row with no workspace, without recalculating", async () => {
+    const { recalculatePositions, handle } = handlerWith();
+    await expect(handle(theirs({ formId: "nope" }))).rejects.toBeInstanceOf(PermanentError);
+    await expect(handle(theirs({ formId }, null))).rejects.toBeInstanceOf(PermanentError);
+    expect(recalculatePositions).not.toHaveBeenCalled();
+  });
+
+  it("lets a database error through, so the queue retries", async () => {
+    const recalculatePositions = vi.fn(async () => {
+      throw new Error("deadlock detected");
+    });
+    const handlers = createHandlers({ ...deps, send: vi.fn(), from: "x", recalculatePositions });
+    const err = await handlers["waitlist.positions"](theirs({ formId }), tx).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(PermanentError);
   });
 });
 
@@ -313,6 +355,7 @@ describe("snapshot handlers", () => {
       files: noFiles,
       claimDigest: deps.claimDigest,
       takeEmail: deps.takeEmail,
+      recalculatePositions: deps.recalculatePositions,
       appUrl: deps.appUrl,
     });
     const at = (topic: OutboxJob["topic"], payload: unknown, workspaceId: string | null = ws) =>
