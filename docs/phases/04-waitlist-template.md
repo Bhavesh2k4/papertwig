@@ -8,7 +8,7 @@ Phase 3. It is not a separate tool. Use it for your own launch.
 1. **Template.** A "Waitlist" template in the form picker that creates a form of kind
    `waitlist` with an email question.
 2. **Join and verify.** Email verification, one entry per email.
-   - [ ] Response to a repeat email does not reveal whether it was already listed.
+   - [x] Response to a repeat email does not reveal whether it was already listed.
 3. **Referrals.** Ref codes, attribution, anti-abuse rules.
    - [ ] Self-referral, plus-address tricks and disposable domains do not count.
 4. **Positions.** The ranking in `ARCHITECTURE.md`, debounced job.

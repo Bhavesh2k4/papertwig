@@ -16,7 +16,7 @@ All local values live in one git-ignored file, `secrets/.env`. `secrets/.env.exa
 (committed, names only, a test enforces it) is the only other file in `secrets/`. Every
 app's Vite `envDir` and the database scripts read it. A Worker gets only the secrets its
 `cloudflare.config.ts` declares, so the pages Worker sees only `PAGES_URL`,
-`FILE_LINK_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, and the jobs Worker only
+`FILE_LINK_KEY`, `OUTBOX_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, and the jobs Worker only
 `OUTBOX_KEY` and `RESEND_API_KEY` (`pnpm dev` sets its `APP_URL` itself). Deployed Workers
 never read it.
 
@@ -31,7 +31,7 @@ Local values (never reused anywhere else):
   secret; deployed values: `https://{project}--preview.papertwig.link` (preview) and
   `https://{project}.papertwig.link` (production).
 - `BETTER_AUTH_SECRET=` from `openssl rand -base64 48`; `OUTBOX_KEY=` from
-  `openssl rand -base64 32` (the app and jobs Workers share it); `FILE_LINK_KEY=` from
+  `openssl rand -base64 32` (the app, pages and jobs Workers share it); `FILE_LINK_KEY=` from
   `openssl rand -base64 32` (the app signs file links with it, the pages Worker checks
   them).
 - `TURNSTILE_SITE_KEY=1x00000000000000000000AA` and
@@ -132,7 +132,7 @@ app and pages.
   `cf workers secrets update <name> --worker <worker> --type secret_text` (`--type` is
   required without a terminal; see its `--help`). Never in a file. App Worker: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`, `PAGES_URL`, `FILE_LINK_KEY`.
-  Pages Worker: `PAGES_URL` and `FILE_LINK_KEY` (same values as the app's),
+  Pages Worker: `PAGES_URL`, `FILE_LINK_KEY` and `OUTBOX_KEY` (same values as the app's),
   `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (from that environment's Turnstile
   widget, hostname `papertwig.link`, which covers its subdomains). Jobs Worker:
   `OUTBOX_KEY` (same value as the app's in that environment), `RESEND_API_KEY`, `APP_URL`

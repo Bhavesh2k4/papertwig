@@ -97,7 +97,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `submission` | primary key (workspace_id, created_at, id); form_id, version_id (the version the visitor answered), answers and hidden (jsonb), email (null until the waitlist), status (accepted, over_quota, spam), counted (added to the monthly usage; only spam may be false), alerted_at (taken by the owners' daily summary; set at insert for spam and over_quota) |
 | `upload` | workspace_id, form_id, purpose (answer, picture), question_id (answers only), name, size, content type (from the bytes), submission_id and submission_created_at (null until submitted; together a foreign key to `submission`'s key, no cascade); R2 key `w/<workspace>/f/<form>/<id>`; storage used is the sum of `size` |
 | `submission_key` | workspace_id; primary key (form_id, idempotency_key); points at its submission; stops duplicates, survives later partitioning |
-| `waitlist_entry` | workspace_id; unique (form_id, email_normalised); ref_code (unique), referred_by, join_seq, verified_at, referral_count, position |
+| `waitlist_entry` | workspace_id; unique (form_id, email_normalised: trimmed, lower case); form_id and the submission it came from (foreign keys within the workspace, cascade); verified_at; verify_token_hash (SHA-256 of the emailed token, unique, cleared on confirming) and verify_sent_at (the link's start). Later slices: ref_code (unique), referred_by, join_seq, referral_count, position |
 | `changelog_post` | workspace_id, project_id, slug, title, body_md, status, published_at |
 | `idea` | workspace_id, project_id, title, body, status, vote_count |
 | `vote` | unique (workspace_id, idea_id, voter_hash) |
@@ -187,6 +187,26 @@ uploaded by the owner through the app (`/api/forms/<id>/images`, same checks, im
 2 MB) and served publicly, inline, from their own project's pages host; publish refuses a
 picture that is not one of the form's own. Through the binding no R2 access keys are
 needed; direct browser-to-R2 uploads would add them.
+
+**Waitlist join and verify** (Phase 4 slice 2). A waitlist publishes only with a required
+email question that is always shown and that no jump can skip. On submit, a response that
+is not spam carries the email (trimmed, lower case) and a new 32-byte token; only its hash
+is stored. In the submit transaction, after the usage counter, the entry for that email is
+locked. A new email inserts the submission, the entry and a sealed
+`waitlist.verify_email` outbox row (the link travels sealed, never in the clear); a
+repeat stores no submission and counts nothing, keeps its idempotency key pointing at the
+first submission, and queues a new link only when the entry is unconfirmed and the last
+was sent 10 minutes ago or more. Both answer 201 alike, so the reply never says whether
+an email was listed. Two joins at once with one email: the unique index refuses the
+second, which reruns as a repeat. `over_quota` and spam responses get no entry. The jobs
+Worker takes one email from the workspace's monthly allowance (`usage_counter`, metric
+`emails`, never past the plan's limit) in the job's transaction and sends with the job ID
+as idempotency key; over the allowance nothing is sent and the entry stays unconfirmed.
+The link goes to `/verify?t=<token>` on the project's own pages host and works for 7 days.
+Opening it only shows a "Confirm my email" button (a mail scanner that follows links
+confirms nothing); the button posts to `/verify/confirm` (same Origin, rate limited), which
+confirms an unconfirmed entry of that host's project with that hash and clears the token.
+Expired, used and unknown links read the same.
 
 **Waitlist position.** `join_seq` comes from a per-form counter. Rank by
 `join_seq - boost * verified_referrals`, then `join_seq`. A debounced job (at most

@@ -1,9 +1,17 @@
 import { env, waitUntil } from "cloudflare:workers";
-import { importSealKey, type OutboxMessage, RESPONSE_DIGEST_CRON } from "@papertwig/core";
+import {
+  currentPeriod,
+  importSealKey,
+  type OutboxMessage,
+  PLANS,
+  RESPONSE_DIGEST_CRON,
+} from "@papertwig/core";
 import { findStaleOutbox, processOutboxMessage } from "@papertwig/db/outbox";
 import { readSnapshotSource } from "@papertwig/db/public-form";
 import { sweepUnattachedUploads } from "@papertwig/db/public-upload";
+import { takeEmail } from "@papertwig/db/public-waitlist";
 import { claimResponseDigest, queueResponseDigests } from "@papertwig/db/response-digest";
+import { workspacePlan } from "@papertwig/db/workspace";
 import { sendEmail } from "@papertwig/email";
 import { parseEnv } from "@papertwig/platform";
 import { withDb } from "@papertwig/platform/db";
@@ -63,6 +71,13 @@ export default {
       readLive: readSnapshotSource,
       files: env.UPLOADS,
       claimDigest: claimResponseDigest,
+      takeEmail: (tx, workspaceId) =>
+        takeEmail(
+          tx,
+          workspaceId,
+          currentPeriod(new Date()),
+          PLANS[workspacePlan(workspaceId)].limits.emails,
+        ),
       appUrl: APP_URL,
     });
     await withDb(env.HYPERDRIVE, waitUntil, (db) =>

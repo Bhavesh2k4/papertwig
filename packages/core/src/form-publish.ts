@@ -6,7 +6,9 @@ import { z } from "zod";
 import { FormDefinition, type FormProblem } from "./form.ts";
 import { paidFeaturesUsed } from "./form-access.ts";
 import { FormId, RESERVED_FORM_SLUGS } from "./form-meta.ts";
+import type { FormKind } from "./form-templates.ts";
 import { FEATURE_NAMES, lowestPlanWith, PLANS, type PlanKey } from "./plans.ts";
+import { waitlistProblems } from "./waitlist.ts";
 
 export const PUBLISH_ERRORS = {
   empty: "Add at least one question before publishing.",
@@ -25,8 +27,14 @@ const megabytes = (bytes: number) => `${Math.floor(bytes / (1024 * 1024))} MB`;
 /**
  * What stops this draft from being published, with paths as formProblems gives them.
  * Empty when it can be published. Runs the full definition check, so the logic is sound.
+ * A waitlist also needs an email question every visitor answers (core waitlist.ts).
  */
-export function publishProblems(draft: unknown, slug: string, plan: PlanKey): FormProblem[] {
+export function publishProblems(
+  draft: unknown,
+  slug: string,
+  plan: PlanKey,
+  kind: FormKind = "form",
+): FormProblem[] {
   const parsed = FormDefinition.safeParse(draft);
   if (!parsed.success) {
     return parsed.error.issues.map((i) => ({
@@ -39,6 +47,7 @@ export function publishProblems(draft: unknown, slug: string, plan: PlanKey): Fo
   if (RESERVED_FORM_SLUGS.has(slug))
     problems.push({ path: [], message: PUBLISH_ERRORS.reservedSlug });
   if (def.questions.length === 0) problems.push({ path: [], message: PUBLISH_ERRORS.empty });
+  else if (kind === "waitlist") problems.push(...waitlistProblems(def));
   const limit = PLANS[plan].limits.fileBytes;
   def.questions.forEach((q, i) => {
     if (q.type === "file_upload" && q.maxFileBytes > limit) {

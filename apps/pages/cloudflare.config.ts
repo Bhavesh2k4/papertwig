@@ -1,6 +1,7 @@
 import {
   hyperdriveId,
   LOCAL_DATABASE_URL,
+  outboxQueue,
   snapshotsKvId,
   submitRateLimitNamespace,
   uploadRateLimitNamespace,
@@ -64,6 +65,11 @@ export default defineConfig({
         mode === "development"
           ? bindings.text("1x0000000000000000000000000000000AA")
           : bindings.secret(),
+      // Waitlist confirmation emails (Phase 4 slice 2): a join writes a sealed outbox row
+      // and wakes the jobs Worker through this queue. OUTBOX_KEY seals the row; same value
+      // as the app's and jobs': secrets/.env locally, cf for deployed Workers.
+      QUEUE: bindings.queue({ name: outboxQueue(mode).name }),
+      OUTBOX_KEY: bindings.secret(),
       // Checks the app's short-lived links to visitors' files (core file-link.ts). Same
       // value as the app's: secrets/.env locally, cf for deployed Workers.
       FILE_LINK_KEY: bindings.secret(),
