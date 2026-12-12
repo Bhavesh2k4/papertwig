@@ -150,6 +150,10 @@ lands in that tool after sign-in.
   from a data array, then Workspace) and a sticky top bar; only the main area scrolls;
   main content about 1080px wide. Built on the shadcn sidebar. Each tool's area sets its
   `data-tool`.
+- Names: the sidebar uses plain names (Forms, Feedback, Testimonials, Projects,
+  Settings). The top bar holds the page's one h1: the tool's tile and bird name, or
+  Projects or Settings; Home has none there, its greeting is the heading. Pages put no
+  big title under the bar, only their note, description and main action.
 - Responsive: as designed from 1280px; 1024 to 1279px tighter (24px padding); 768 to
   1023px a 64px icon rail with tooltips; under 768px a drawer, 16px padding, 24px titles,
   main page buttons full width under the title, table rows as stacked cards.

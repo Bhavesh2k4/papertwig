@@ -22,9 +22,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { pagesSite, withWorkspace } from "@/lib/server.ts";
 import { CopyButton } from "../../copy-button";
-import { toolItems } from "../../nav";
 import { StatusDot } from "../../status-dot";
-import { ToolTile } from "../../tool-tile";
 import { FormRowActions } from "./form-row-actions";
 import { NewFormDialog } from "./new-form-dialog";
 import { TEMPLATE_CARDS, TemplateIcon, TemplateText } from "./template-cards";
@@ -55,7 +53,6 @@ export default async function FormsPage({
     projects: await listProjects(workspace.id, db),
     stats: await formResponseStats(workspace.id, db),
   }));
-  const item = toolItems.find((t) => t.tool === "forms");
   const site = pagesSite();
   const now = new Date();
   const choices = projects.map((p) => ({ id: p.id, name: p.name }));
@@ -88,20 +85,18 @@ export default async function FormsPage({
 
   return (
     <div data-tool="forms" className="grid gap-6">
-      <PageHeader
-        icon={<ToolTile tool="forms" size="lg" />}
-        title={item?.label}
-        action={
-          // With no forms yet, the template cards below are the way to start.
-          projects.length > 0 && forms.length > 0 ? (
+      {/* With no forms yet, the template cards below are the way to start. */}
+      {projects.length > 0 && forms.length > 0 ? (
+        <PageHeader
+          action={
             <NewFormDialog
               projects={choices}
               defaultOpen={params.new === "1"}
               trigger={newButton}
             />
-          ) : null
-        }
-      />
+          }
+        />
+      ) : null}
 
       {projects.length === 0 ? (
         <EmptyState

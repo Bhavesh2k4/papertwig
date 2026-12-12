@@ -25,7 +25,8 @@ inside Owl Board. The dashboard is just "the dashboard". Do not add more bird na
 
 In code, database tables, routes and API names use the plain words (`form`, `waitlist`,
 `idea`, `changelog_post`, `testimonial`). Bird names live only in UI copy, marketing and
-illustrations. The tools live under the main domain (`/forms`, `/feedback`,
+illustrations. In the dashboard the sidebar uses plain names (Forms, Feedback,
+Testimonials) and the top bar shows the bird name of the open tool. The tools live under the main domain (`/forms`, `/feedback`,
 `/testimonials`); do not buy separate domains for them.
 
 ## Principles

@@ -7,18 +7,27 @@ import { STATE_FILE } from "./sign-in-helpers";
 const prod = "http://localhost:4301";
 const dev = "http://localhost:5173";
 
+// `label`: the sidebar's plain name; `title`: the bird name heading the top bar.
 const tools = [
   // The shared user has no project, so Magpie Forms asks for one before its first form.
   {
     path: "/dashboard/forms",
     tool: "forms",
+    label: "Forms",
     title: "Magpie Forms",
     empty: /^(Create a project first|No forms yet)$/,
   },
-  { path: "/dashboard/feedback", tool: "feedback", title: "Owl Board", empty: "No ideas yet" },
+  {
+    path: "/dashboard/feedback",
+    tool: "feedback",
+    label: "Feedback",
+    title: "Owl Board",
+    empty: "No ideas yet",
+  },
   {
     path: "/dashboard/testimonials",
     tool: "testimonials",
+    label: "Testimonials",
     title: "Parrot Wall",
     empty: "No testimonials yet",
   },
@@ -74,12 +83,14 @@ test.describe("dashboard shell (signed in)", () => {
   test.use({ storageState: STATE_FILE });
 
   const nav = (page: Page) => page.getByRole("navigation", { name: "Dashboard" });
+  // The page's one h1, in the sticky top bar (DECISIONS 2026-12-12).
+  const topTitle = (page: Page) => page.locator("div.sticky h1");
   const open = (page: Page, path: string) =>
     page.goto(`${prod}${path}`, { waitUntil: "networkidle" });
 
-  // Nav rows: the tools from the data array, then Projects and Settings. Forms and
-  // Projects show a count after the name.
-  const navNames = [/^Magpie Forms/, "Owl Board", "Parrot Wall", /^Projects/, "Settings"];
+  // Nav rows: the tools from the data array (plain names), then Projects and Settings.
+  // Forms and Projects show a count after the name.
+  const navNames = [/^Forms/, "Feedback", "Testimonials", /^Projects/, "Settings"];
 
   test("home shows the greeting, the sidebar and the tools", async ({ page }) => {
     const res = await open(page, `/dashboard`);
@@ -88,6 +99,8 @@ test.describe("dashboard shell (signed in)", () => {
       /^(Hello|Good (morning|afternoon|evening))/,
     );
     await expect(page).toHaveTitle("Home · Papertwig");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(topTitle(page)).toHaveCount(0); // the greeting is Home's heading
     await expect(nav(page).getByRole("link")).toHaveText(navNames);
     await expect(nav(page).locator('[aria-current="page"]')).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Papertwig home" })).toHaveAttribute(
@@ -102,11 +115,13 @@ test.describe("dashboard shell (signed in)", () => {
   for (const t of tools) {
     test(`${t.title} page uses its tool colour and shows its empty state`, async ({ page }) => {
       await open(page, `${t.path}`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(t.title);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+      await expect(topTitle(page)).toHaveText(t.title);
+      await expect(page).toHaveTitle(`${t.title} · Papertwig`);
       await expect(page.locator(`main [data-tool="${t.tool}"]`).first()).toBeVisible();
       await expect(page.getByRole("heading", { name: t.empty })).toBeVisible();
       const active = nav(page).locator('[aria-current="page"]');
-      await expect(active).toHaveText(new RegExp(`^${t.title}`));
+      await expect(active).toHaveText(new RegExp(`^${t.label}`));
       // The active row has a filled background.
       const bg = await active.evaluate((el) => getComputedStyle(el).backgroundColor);
       expect(bg).not.toBe("rgba(0, 0, 0, 0)");
@@ -118,7 +133,18 @@ test.describe("dashboard shell (signed in)", () => {
     await open(page, `/dashboard`);
     await nav(page).getByRole("link", { name: "Settings" }).click();
     await expect(page).toHaveURL(`${prod}/dashboard/settings`);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+    await expect(topTitle(page)).toHaveText("Settings");
+    // Client navigation renames the top bar without a reload.
+    await nav(page)
+      .getByRole("link", { name: /^Projects/ })
+      .click();
+    await expect(page).toHaveURL(`${prod}/dashboard/projects`);
+    await expect(topTitle(page)).toHaveText("Projects");
+    await nav(page)
+      .getByRole("link", { name: /^Forms/ })
+      .click();
+    await expect(topTitle(page)).toHaveText("Magpie Forms");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   });
 
   test("keyboard reaches every nav item with a visible focus ring", async ({ page }) => {
@@ -138,9 +164,9 @@ test.describe("dashboard shell (signed in)", () => {
       }
     }
     expect(seen.map((text) => text.replace(/\d+$/, ""))).toEqual([
-      "Magpie Forms",
-      "Owl Board",
-      "Parrot Wall",
+      "Forms",
+      "Feedback",
+      "Testimonials",
       "Projects",
       "Settings",
     ]);
@@ -165,7 +191,7 @@ test.describe("dashboard shell (signed in)", () => {
     await expect(sidebar).toHaveAttribute("data-state", "collapsed");
     await expect(expand).toBeVisible();
     // Collapsed items still have names (labels stay in the DOM for screen readers).
-    await expect(nav(page).getByRole("link", { name: "Owl Board" })).toBeVisible();
+    await expect(nav(page).getByRole("link", { name: "Feedback" })).toBeVisible();
   });
 
   test("a garbage sidebar cookie leaves the sidebar open", async ({ page, context }) => {
@@ -191,9 +217,11 @@ test.describe("dashboard shell (signed in)", () => {
     await expect(trigger).toBeFocused();
     // Choosing a page closes the sheet.
     await trigger.click();
-    await nav(page).getByRole("link", { name: "Owl Board" }).click();
+    await nav(page).getByRole("link", { name: "Feedback" }).click();
     await expect(page).toHaveURL(`${prod}/dashboard/feedback`);
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(topTitle(page)).toHaveText("Owl Board");
+    await expect(topTitle(page)).toBeInViewport();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );

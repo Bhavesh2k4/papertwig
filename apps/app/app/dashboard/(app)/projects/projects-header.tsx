@@ -24,7 +24,6 @@ export function ProjectsHeader({
   return (
     <>
       <PageHeader
-        title="Projects"
         note={note}
         action={
           <Button onClick={() => setOpen((v) => !v)} aria-expanded={open}>

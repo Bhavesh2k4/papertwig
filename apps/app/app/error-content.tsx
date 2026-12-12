@@ -10,9 +10,12 @@ import { StatusPanel } from "./status-panel";
 export function ErrorContent({
   error,
   reset,
+  level,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
+  /** 2 when the page's h1 is elsewhere (the dashboard's top bar). */
+  level?: 1 | 2;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -20,6 +23,7 @@ export function ErrorContent({
   return (
     <StatusPanel
       title="Something went wrong"
+      {...(level ? { level } : {})}
       actions={
         <>
           <Button

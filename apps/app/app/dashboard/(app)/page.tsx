@@ -119,7 +119,7 @@ export default async function DashboardHome({
                   >
                     <ToolTile tool={item.tool} size="md" />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold">{item.label}</span>
+                      <span className="block text-sm font-semibold">{item.title}</span>
                       <span className="block truncate text-xs text-subtle-foreground">
                         {s ? s.note : "Coming soon"}
                       </span>
