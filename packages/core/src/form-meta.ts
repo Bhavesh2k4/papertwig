@@ -3,6 +3,7 @@
 
 import { z } from "zod";
 import { FormDraft } from "./form.ts";
+import { FORM_TEMPLATES } from "./form-templates.ts";
 import { FORM_SLUG_MAX, NAME_MAX, SLUG_PATTERN } from "./project-rules.ts";
 
 export const FORM_ERRORS = {
@@ -38,6 +39,7 @@ export const FormId = z.uuid(FORM_ERRORS.notFound);
 export const CreateFormInput = z.object({
   projectId: z.uuid(FORM_ERRORS.projectNotFound),
   name: FormName,
+  template: z.enum(FORM_TEMPLATES, "Pick what to start from."),
 });
 
 export const SaveDraftInput = z.object({

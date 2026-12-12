@@ -2,13 +2,33 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
+**Current phase:** 04-waitlist-template (Phase 3 exit gate passed; production waits
 for the domain step under Open)
-**Current slice:** Logic tab matched to the owner's mockups, then arrow keys between
-questions (extended Phase 3, DECISIONS 2026-12-12), pushed on branch
-`logic-tab-arrows`, no PR yet. Next: owner's review; then the Phase 4 slice 1 (waitlist
-template) plan. PR #29 (builder mockups) is merged. Still open from slice 9: owner's check of a real
-summary on preview.
+**Current slice:** 1, Waitlist template, on branch `waitlist-template`, not pushed yet.
+Next: owner's review; then a small navigation slice (owner, 2026-12-12: plain tool names
+in the sidebar, the bird name in the top bar, no big heading under it; changes the
+AGENTS.md rule on bird names, so it gets its own plan); then slice 2 (join and verify).
+PR #30 (Logic tab, arrow keys) is merged. Still open from Phase 3 slice 9: owner's check
+of a real summary on preview.
+
+## Phase 4 slice 1: Waitlist template, 2026-12-12
+
+- vinext advisories checked at the start of the phase: none new since 2026-10-14; we
+  run vinext 1.4.7, `@vinext/cloudflare` 1.5.0, `@vitejs/plugin-rsc` 0.5.41.
+- `core/form-templates.ts`: `blank` and `waitlist` give a kind and a fresh draft.
+  Waitlist: email (required), name (optional), ending "You're on the waitlist!" with
+  confetti and share links. `CreateFormInput` takes `template`; `createForm` stores
+  `kind`; `listForms` returns it. No migration (the column is from 0004).
+- Forms page: Blank form and Waitlist cards in the empty state (header "New form"
+  hidden until a form exists); the New form dialog starts with the same two choices;
+  "Waitlist" tag on list rows. DECISIONS 2026-12-12.
+- Evidence: `pnpm check`, `typecheck`, `test` 820/820, `test:db` 167/167, `build`
+  (known vinext warnings only), `e2e` 102/102 including the new
+  `waitlist-template.spec.ts` (keyboard pick from the empty state, name swap, builder
+  questions, kind in the database, publish, a visitor joins on a phone and sees the
+  thank-you page, list tag; top bar `?new=1` with no form). Screens checked at 1440 and
+  390 (empty state, dialog, list, live form, thank-you page); no sideways scroll.
+- Not done here: slices 2 to 7. Not checked with a screen reader or on a real phone.
 
 ## Arrow keys between questions, 2026-12-12
 

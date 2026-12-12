@@ -2,6 +2,38 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-12: Phase 4 slice 1 (Waitlist template)
+
+- One template for now: "Waitlist" (form kind `waitlist`). Email first (required), then
+  name (optional); one ending, "You're on the waitlist!", with confetti and the
+  existing X, LinkedIn and Facebook share links. Owner chose email first and one
+  template. Why: every waitlist works the same way (verification, referrals, position);
+  only the extra questions differ, and the owner adds those in the builder. More
+  templates, waitlist variants included, belong to Phase 5 slice 8 (gallery); each is
+  one entry in `core/form-templates.ts`. Change if: owners keep rebuilding the same
+  variant.
+- The ending is a placeholder for the slice 5 status page (position, referrals, own
+  link, more share networks). It promises nothing the product does not do yet. The
+  owner asked for "a proper thank-you page"; that is slice 5, since it needs ref codes
+  and positions (slices 3 and 4).
+- The email question is not protected in this slice: an owner can delete it or change
+  its type, and the form still publishes as a plain form. Slice 2 adds a publish check
+  ("A waitlist needs one required email question"), since slice 2 is the first to rely
+  on it. A waitlist published before slice 2 collects plain responses (no dedupe, no
+  verification); only local and preview have any.
+- The kind is set at creation from the checked template and never changes; saving a
+  draft does not touch it. The create action takes the template name only (Zod enum);
+  the kind and draft come from core.
+- Forms page: with no form yet, the empty state's Blank form and Waitlist cards are the
+  way to start and the header "New form" is hidden (departs from the forms-empty
+  mockup, owner asked: three controls did the same thing). "New" in the top bar stays
+  (it is on every page); its `?new=1` opens the dialog from the Blank form card. Once a
+  form exists, "New form" is back and its dialog starts with a Blank form | Waitlist
+  choice (native radios, so arrow keys work). The suggested name ("Waitlist") swaps
+  with the choice unless the owner typed their own. List rows tag waitlists.
+- Card text says "Email and name, ready to share" (mockup: "Name and email"), to match
+  the question order.
+
 ## 2026-12-12: Arrow keys move between questions
 
 - In the visitor's form (and the Preview dialog), in steps and sections: down and right

@@ -6,6 +6,7 @@ import {
   publishProblems,
 } from "@papertwig/core";
 import { formPictures } from "@papertwig/core/form-access";
+import type { FormKind } from "@papertwig/core/form-templates";
 import { and, desc, eq, inArray, like, max, or, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { type Db, insertOutbox, type Tx } from "./outbox.ts";
@@ -23,6 +24,7 @@ import { queueFilesDelete } from "./upload.ts";
 
 export type FormSummary = {
   id: string;
+  kind: FormKind;
   name: string;
   slug: string;
   status: "draft" | "published";
@@ -34,7 +36,6 @@ export type FormSummary = {
 };
 
 export type FormRecord = FormSummary & {
-  kind: "form" | "waitlist";
   draft: FormDefinition;
   revision: number;
   /** The live version, and whether the saved draft is still the same as it. */
@@ -57,6 +58,7 @@ export type PublishResult =
 
 const summary = {
   id: form.id,
+  kind: form.kind,
   name: form.name,
   slug: form.slug,
   status: form.status,
@@ -90,7 +92,6 @@ export async function getForm(
   const [row] = await db
     .select({
       ...summary,
-      kind: form.kind,
       draft: form.draftSchema,
       revision: form.draftRevision,
       publishedNumber: formVersion.number,
@@ -129,7 +130,7 @@ const SLUG_TRIES = 5;
 export async function createForm(
   workspaceId: WorkspaceId,
   db: Db,
-  input: { projectId: string; name: string; draft: FormDefinition },
+  input: { projectId: string; name: string; kind?: FormKind; draft: FormDefinition },
 ): Promise<CreateFormResult> {
   const [owner] = await db
     .select({ id: project.id })
@@ -154,6 +155,7 @@ export async function createForm(
         id,
         workspaceId,
         projectId: input.projectId,
+        kind: input.kind ?? "form",
         name: input.name,
         slug: freeSlug(base, new Set(taken.map((t) => t.slug))),
         draftSchema: input.draft,

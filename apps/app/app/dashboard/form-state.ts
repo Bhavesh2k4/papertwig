@@ -13,7 +13,13 @@ export type FormState = {
   message?: string;
   fields?: Fields | undefined;
   /** What the person typed, put back after an error (React resets the form). */
-  values?: { name?: string; slug?: string; confirm?: string; projectId?: string };
+  values?: {
+    name?: string;
+    slug?: string;
+    confirm?: string;
+    projectId?: string;
+    template?: string;
+  };
 };
 
 export const initialState: FormState = { status: "idle" };
