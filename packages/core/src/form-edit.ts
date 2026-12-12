@@ -169,6 +169,29 @@ export function replaceQuestion(def: FormDefinition, q: Question): FormDefinitio
   return { ...def, questions: def.questions.map((x) => (x.id === q.id ? q : x)) };
 }
 
+/**
+ * Turns a question into another type (the builder's "Question type" menu). It keeps its
+ * id, title, description, required flag, section, button label and its own logic; the
+ * type's settings start blank. Logic that reads its answer may no longer fit the new type:
+ * that is flagged, not fixed.
+ */
+export function changeType(def: FormDefinition, id: string, type: BuilderType): FormDefinition {
+  const q = def.questions.find((x) => x.id === id);
+  if (!q || q.type === type) return def;
+  const next: Record<string, unknown> = { ...blankQuestion(type, id) };
+  const keep = {
+    label: q.label,
+    help: q.help,
+    required: q.required,
+    section: q.section,
+    button: q.button,
+    showIf: q.showIf,
+    rules: q.rules,
+  };
+  for (const [k, v] of Object.entries(keep)) if (v !== undefined) next[k] = v;
+  return replaceQuestion(def, next as Question);
+}
+
 /** Moves the question at `from` to index `to`. Logic it breaks is flagged, not fixed. */
 export function moveQuestion(def: FormDefinition, from: number, to: number): FormDefinition {
   const n = def.questions.length;
@@ -280,6 +303,23 @@ export function addEnding(def: FormDefinition): FormDefinition {
   return { ...def, endings: [...endings, { id, title: "Thank you!" }] };
 }
 
+/** A copy of an ending right after it, with a new id. Rules keep pointing at the original. */
+export function duplicateEnding(
+  def: FormDefinition,
+  id: string,
+): { def: FormDefinition; id: string } {
+  const endings = [...(def.endings ?? [])];
+  const i = endings.findIndex((e) => e.id === id);
+  const e = endings[i];
+  if (!e) return { def, id };
+  const copyId = nextId(
+    "end",
+    endings.map((x) => x.id),
+  );
+  endings.splice(i + 1, 0, { ...e, id: copyId });
+  return { def: { ...def, endings }, id: copyId };
+}
+
 export function replaceEnding(def: FormDefinition, ending: Ending): FormDefinition {
   return { ...def, endings: (def.endings ?? []).map((e) => (e.id === ending.id ? ending : e)) };
 }
@@ -349,4 +389,22 @@ export function renameItem(
       ? { ...def, hiddenFields: swap(def.hiddenFields) }
       : { ...def, variables: swap(def.variables) };
   return renameRef(renamed, ref, to);
+}
+
+/**
+ * Where a hidden field or variable is used: the ids of the questions and the names of the
+ * endings ("ending 2") whose logic or text would change if it were renamed.
+ */
+export function usesOf(
+  def: FormDefinition,
+  ref: Extract<Ref, { kind: "hidden" | "var" }>,
+): string[] {
+  const probe = renameRef(def, ref, `${ref.id}\u0000`);
+  const changed = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+  return [
+    ...def.questions.filter((q, i) => changed(q, probe.questions[i])).map((q) => q.id),
+    ...(def.endings ?? []).flatMap((e, i) =>
+      changed(e, probe.endings?.[i]) ? [`ending ${i + 1}`] : [],
+    ),
+  ];
 }

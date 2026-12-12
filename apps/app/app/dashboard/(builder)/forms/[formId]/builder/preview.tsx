@@ -11,7 +11,7 @@ import type { Edit, Selection } from "./builder";
 import { pictureUrl, useBuilderFiles } from "./files";
 import { questionUpdate } from "./question-settings";
 
-// The live preview (builder refresh): the public page's own renderer with `editing` on, so
+// The live preview (owner's builder mockups): the public page's own renderer with `editing` on, so
 // titles and descriptions are edited in place and the selected question or ending is
 // shown. Answers typed here go nowhere: submit only shows the ending, and visitors'
 // uploads work only on the live page. Pictures come from the form's pages host.
@@ -27,12 +27,15 @@ export function Preview({
   selected,
   onSelect,
   url,
+  bare = false,
 }: {
   draft: FormDefinition;
   edit: Edit;
   selected: Selection;
   onSelect: (s: Selection) => void;
   url: string;
+  /** Tablets and phones: the framed form only, without the width switch and restart. */
+  bare?: boolean;
 }) {
   const [run, setRun] = useState(0);
   const [width, setWidth] = useState<"desktop" | "mobile">("desktop");
@@ -47,7 +50,7 @@ export function Preview({
           id,
         )({
           ...(patch.label !== undefined ? { label: patch.label } : {}),
-          ...(patch.help !== undefined ? { help: patch.help === "" ? undefined : patch.help } : {}),
+          ...(patch.help !== undefined ? { help: patch.help } : {}),
         }),
       onEnding: (id, patch) =>
         edit((d) => {
@@ -61,12 +64,43 @@ export function Preview({
     [selected?.id, onSelect, edit],
   );
 
+  const q = draft.questions.findIndex((x) => x.id === selected?.id);
+  const endings = draft.endings ?? [];
+  const e = endings.findIndex((x) => x.id === selected?.id);
+  const where =
+    q >= 0
+      ? `Question ${q + 1} of ${draft.questions.length}`
+      : e >= 0
+        ? `Ending ${e + 1} of ${endings.length}`
+        : `${draft.questions.length} ${draft.questions.length === 1 ? "question" : "questions"}`;
+
+  const form =
+    draft.questions.length === 0 && !endings.some((x) => x.id === selected?.id) ? (
+      <div className="grid h-full place-items-center p-6">
+        <p className="text-sm text-muted-foreground">Add a question to see it here.</p>
+      </div>
+    ) : (
+      <FormRenderer
+        key={run}
+        definition={draft}
+        onSubmit={submit}
+        upload={upload}
+        shareUrl={url}
+        imageUrl={(imageId) => pictureUrl(files, imageId)}
+        editing={editing}
+      />
+    );
+  const frame =
+    "h-full overflow-y-auto bg-card shadow-[0_0_0_1px_var(--color-border),0_12px_30px_-18px_rgb(40_30_10/0.35)]";
+
+  if (bare) return <div className={cn(frame, "rounded-[10px] max-md:rounded-[14px]")}>{form}</div>;
   return (
     <div className="grid h-full grid-rows-[auto_minmax(0,1fr)]">
-      <div className="flex items-center justify-between gap-2 px-4 py-2">
+      <div className="grid h-12 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4">
+        <p className="truncate text-xs text-subtle-foreground">{where}</p>
         <fieldset
           aria-label="Preview width"
-          className="m-0 flex gap-0.5 rounded-lg border-0 bg-muted p-0.5"
+          className="m-0 flex gap-0.5 rounded-[9px] border border-border bg-card p-[3px]"
         >
           {(
             [
@@ -74,44 +108,40 @@ export function Preview({
               ["mobile", "Mobile", SmartphoneIcon],
             ] as const
           ).map(([w, label, Icon]) => (
-            <Button
+            <button
               key={w}
-              variant={width === w ? "outline" : "ghost"}
-              size="xs"
+              type="button"
               aria-pressed={width === w}
               onClick={() => setWidth(w)}
-              className={cn(width !== w && "border-transparent")}
+              className={cn(
+                "inline-flex h-[26px] items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                width === w && "bg-muted font-semibold text-foreground",
+              )}
             >
-              <Icon aria-hidden /> {label}
-            </Button>
+              <Icon aria-hidden className="size-3.5" /> {label}
+            </button>
           ))}
         </fieldset>
-        <p className="hidden text-xs text-muted-foreground sm:block">Answers here are not saved.</p>
-        <Button variant="ghost" size="xs" onClick={() => setRun((n) => n + 1)}>
-          <RotateCcwIcon aria-hidden /> Restart
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Restart preview"
+          title="Restart preview. Answers here are not saved."
+          className="justify-self-end text-muted-foreground"
+          onClick={() => setRun((n) => n + 1)}
+        >
+          <RotateCcwIcon aria-hidden className="size-4" />
         </Button>
       </div>
-      <div className="overflow-y-auto px-4 pb-24 xl:pb-8">
+      <div className="min-h-0 px-6 pb-6">
         <div
-          data-tool="forms"
           className={cn(
-            "mx-auto grid gap-6 rounded-xl border border-border bg-background px-5 py-8 transition-[max-width] sm:px-10",
-            width === "mobile" ? "max-w-[390px] sm:px-5" : "max-w-3xl",
+            frame,
+            "mx-auto rounded-[10px]",
+            width === "mobile" ? "max-w-[390px]" : "max-w-none",
           )}
         >
-          {draft.questions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Add a question to see it here.</p>
-          ) : (
-            <FormRenderer
-              key={run}
-              definition={draft}
-              onSubmit={submit}
-              upload={upload}
-              shareUrl={url}
-              imageUrl={(imageId) => pictureUrl(files, imageId)}
-              editing={editing}
-            />
-          )}
+          {form}
         </div>
       </div>
     </div>

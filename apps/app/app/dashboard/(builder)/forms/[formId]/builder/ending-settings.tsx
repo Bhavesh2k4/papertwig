@@ -1,30 +1,40 @@
 "use client";
 
 import type { FormDefinition } from "@papertwig/core";
-import { replaceEnding } from "@papertwig/core/form-edit";
+import { moveEnding, replaceEnding } from "@papertwig/core/form-edit";
 import { FORM_LIMITS as L } from "@papertwig/core/form-rules";
 import { hasFeature, type PlanKey } from "@papertwig/core/plans";
+import { Input } from "@papertwig/ui/components/input";
+import { cn } from "@papertwig/ui/lib/utils";
 import type { Edit } from "./builder";
-import { Group, SelectField, SwitchField, TextField } from "./controls";
-import { CoverSlot } from "./picture-slot";
-import { PlanBadge } from "./plan-badge";
+import { Group, PlanTag, panelLabel, Split, SwitchField } from "./controls";
+import { CoverDrop } from "./picture-slot";
 
 type Ending = NonNullable<FormDefinition["endings"]>[number];
 type After = "nothing" | "button" | "redirect";
 
-// An ending's settings (builder refresh): its words, a cover picture, then one of a
-// button, a redirect (Starter) or nothing, plus confetti and share buttons. The title and
-// text can also be edited in place in the preview.
+const AFTER: [After, string][] = [
+  ["nothing", "None"],
+  ["button", "Button"],
+  ["redirect", "Redirect"],
+];
+const box = "h-9 rounded-lg border-input/50 px-2.5 text-[0.8125rem] md:text-[0.8125rem]";
+
+// An ending's panel (owner's builder mockups): what happens after it (nothing, a button or
+// a redirect, Starter), confetti and share buttons, a cover picture, and whether it is the
+// default. The title and text are edited in the preview.
 export function EndingSettings({
   draft,
   ending: e,
   edit,
   plan,
+  columns = false,
 }: {
   draft: FormDefinition;
   ending: Ending;
   edit: Edit;
   plan: PlanKey;
+  columns?: boolean;
 }) {
   // Patches the ending as it is in the latest draft, so quick edits never undo each other.
   const update = (patch: Partial<Ending>) =>
@@ -36,114 +46,155 @@ export function EndingSettings({
         if (patch[k] === undefined) delete next[k];
       return replaceEnding(d, next);
     });
-  const index = (draft.endings ?? []).findIndex((x) => x.id === e.id);
+  const endings = draft.endings ?? [];
+  const index = endings.findIndex((x) => x.id === e.id);
   const after: After = e.redirect !== undefined ? "redirect" : e.button ? "button" : "nothing";
   const canRedirect = hasFeature(plan, "redirect");
 
-  return (
-    <div className="grid gap-4">
-      <h2 className="text-sm font-semibold">
-        Ending {index + 1}
-        {index === 0 ? " · default" : ""}
-      </h2>
-      <Group title="Content">
-        <TextField
-          label="Title"
-          value={e.title}
-          maxLength={L.labelChars}
-          onChange={(title) => update({ title })}
-        />
-        <TextField
-          label="Text"
-          value={e.body ?? ""}
-          placeholder="Optional"
-          multiline
-          maxLength={L.helpChars}
-          onChange={(v) => update({ body: v === "" ? undefined : v })}
-          hint="Show a score with {{v:id}} or an answer with {{q:id}}."
-        />
-        <CoverSlot
-          label="Cover picture"
-          imageId={e.imageId}
-          onChange={(imageId) => update({ imageId })}
-        />
-      </Group>
-      <Group title="After the ending">
-        <SelectField
-          label="Then"
-          value={after}
-          onChange={(v) => {
-            const to = v as After;
-            if (to === "nothing") update({ button: undefined, redirect: undefined });
-            if (to === "button")
-              update({
-                redirect: undefined,
-                button: e.button ?? { label: "Visit our site", url: "https://" },
-              });
-            if (to === "redirect")
-              update({ button: undefined, redirect: e.redirect ?? "https://" });
-          }}
-        >
-          <option value="nothing">Nothing more</option>
-          <option value="button">Show a button</option>
-          <option value="redirect" disabled={!canRedirect && after !== "redirect"}>
-            Go to another page{canRedirect ? "" : " (Starter)"}
-          </option>
-        </SelectField>
-        {e.button ? (
-          <>
-            <TextField
-              label="Button label"
-              value={e.button.label}
-              maxLength={L.buttonChars}
-              onChange={(label) => update({ button: { url: e.button?.url ?? "", label } })}
-            />
-            <TextField
-              label="Button link"
-              value={e.button.url}
-              maxLength={L.urlChars}
-              onChange={(url) => update({ button: { label: e.button?.label ?? "", url } })}
-              hint="A full address, starting with https://."
-            />
-          </>
-        ) : null}
-        {e.redirect !== undefined ? (
-          <>
-            <TextField
-              label="Address"
-              value={e.redirect}
-              maxLength={L.urlChars}
-              onChange={(redirect) => update({ redirect })}
-              hint="Visitors go there a moment after the ending shows."
-            />
-            {canRedirect ? null : (
-              <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                <PlanBadge feature="redirect" /> Publishing a redirect needs this plan.
-              </p>
-            )}
-          </>
-        ) : null}
-      </Group>
-      <Group title="Extras">
-        <SwitchField
-          label="Confetti"
-          checked={e.confetti === true}
-          onChange={(c) => update({ confetti: c || undefined })}
-          hint="Not shown to visitors who ask for less motion."
-        />
-        <SwitchField
-          label="Share buttons"
-          checked={e.share === true}
-          onChange={(c) => update({ share: c || undefined })}
-          hint="Links to share the form on X, LinkedIn and Facebook."
-        />
-      </Group>
-      {index === 0 ? (
-        <p className="text-xs text-muted-foreground">
-          Visitors see this ending unless a rule picks another. Use ⋯ in the list to make another
-          ending the default.
-        </p>
+  const choose = (to: After) => {
+    if (to === "nothing") update({ button: undefined, redirect: undefined });
+    if (to === "button")
+      update({
+        redirect: undefined,
+        button: e.button ?? { label: "Visit our site", url: "https://" },
+      });
+    if (to === "redirect") update({ button: undefined, redirect: e.redirect ?? "https://" });
+  };
+
+  const afterIt = (
+    <div className="grid gap-3 px-4 pt-1 pb-4">
+      <fieldset className="m-0 grid gap-2 border-0 p-0">
+        <legend className={cn("mb-2", panelLabel)}>After submitting</legend>
+        <div className="flex gap-0.5 rounded-[9px] border border-border bg-card p-[3px]">
+          {AFTER.map(([value, label]) => {
+            const locked = value === "redirect" && !canRedirect && after !== "redirect";
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={after === value}
+                disabled={locked}
+                onClick={() => choose(value)}
+                className={cn(
+                  "inline-flex h-[26px] flex-1 items-center justify-center gap-1.5 rounded-md text-xs font-medium whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-55",
+                  after === value && "bg-muted font-semibold text-foreground",
+                )}
+              >
+                {label}
+                {value === "redirect" && !canRedirect ? <PlanTag feature="redirect" /> : null}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+      {e.button ? (
+        <div className="grid gap-2">
+          <Input
+            aria-label="Button text"
+            value={e.button.label}
+            maxLength={L.buttonChars}
+            aria-invalid={e.button.label.trim() === "" || undefined}
+            className={box}
+            onChange={(v) =>
+              update({ button: { url: e.button?.url ?? "", label: v.target.value } })
+            }
+          />
+          <Input
+            aria-label="Button link"
+            value={e.button.url}
+            maxLength={L.urlChars}
+            placeholder="https://"
+            className={box}
+            onChange={(v) =>
+              update({ button: { label: e.button?.label ?? "", url: v.target.value } })
+            }
+          />
+        </div>
       ) : null}
+      {e.redirect !== undefined ? (
+        <div className="grid gap-2">
+          <Input
+            aria-label="Redirect address"
+            aria-describedby={`${e.id}-redirect-hint`}
+            value={e.redirect}
+            maxLength={L.urlChars}
+            placeholder="https://"
+            className={box}
+            onChange={(v) => update({ redirect: v.target.value })}
+          />
+          <p id={`${e.id}-redirect-hint`} className="text-xs text-subtle-foreground">
+            Visitors go there a moment after this ending shows.
+            {canRedirect ? "" : " Publishing a redirect needs the Starter plan."}
+          </p>
+        </div>
+      ) : null}
+    </div>
+  );
+  const toggles = (
+    <Group>
+      <SwitchField
+        label="Confetti"
+        checked={e.confetti === true}
+        onChange={(c) => update({ confetti: c || undefined })}
+      />
+      <SwitchField
+        label="Share buttons"
+        checked={e.share === true}
+        onChange={(c) => update({ share: c || undefined })}
+        hint="Lets people share your form on X, LinkedIn and Facebook."
+      />
+      <SwitchField
+        label="Hide “Made with papertwig”"
+        tag={<PlanTag />}
+        checked={false}
+        disabled
+        onChange={() => {}}
+        hint="Not available yet."
+      />
+    </Group>
+  );
+  const cover = (
+    <Group title="Cover image">
+      <CoverDrop
+        label="Cover image"
+        imageId={e.imageId}
+        onChange={(imageId) => update({ imageId })}
+      />
+    </Group>
+  );
+  const isDefault = (
+    <Group title="Show this ending">
+      <SwitchField
+        label="When no rule picks another"
+        checked={index === 0}
+        disabled={index === 0 && endings.length < 2}
+        onChange={(on) => edit((d) => (on ? moveEnding(d, index, 0) : moveEnding(d, 0, 1)))}
+        hint="The default ending. Only one ending is the default; rules in the Logic tab pick the others."
+      />
+    </Group>
+  );
+
+  return columns ? (
+    <Split
+      left={
+        <>
+          {afterIt}
+          {toggles}
+        </>
+      }
+      right={
+        <>
+          {cover}
+          {isDefault}
+        </>
+      }
+    />
+  ) : (
+    <div>
+      {afterIt}
+      {toggles}
+      {cover}
+      {isDefault}
     </div>
   );
 }

@@ -181,7 +181,7 @@ test("the builder's picture slots fit a phone screen", async ({ page }) => {
   await signIn(page);
   await newForm(page, "Phone");
   await addQuestion(page, "Picture choice", "Pick");
-  // On a phone the question's settings open in the Edit sheet.
+  // On a phone the question's settings open with Edit.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Edit question 1" }).click();
   await expect(page.getByRole("button", { name: "Upload picture for option 1" })).toBeVisible();

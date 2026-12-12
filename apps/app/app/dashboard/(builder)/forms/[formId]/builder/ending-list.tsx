@@ -4,15 +4,15 @@ import type { FormDefinition } from "@papertwig/core";
 import { addEnding, deleteItem, moveEnding } from "@papertwig/core/form-edit";
 import { FORM_LIMITS as L } from "@papertwig/core/form-rules";
 import { Button } from "@papertwig/ui/components/button";
-import { FlagIcon, PlusIcon } from "lucide-react";
+import { CheckIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import type { Edit, Selection } from "./builder";
 import { ConfirmDelete, RowMenu } from "./row-menu";
 
 type Ending = NonNullable<FormDefinition["endings"]>[number];
 
-// Endings under the questions (builder refresh). The first is the default, shown when no
-// rule picks another; "Make default" moves an ending to the top.
+// Endings under the questions (owner's builder mockups). The first is the default, shown
+// when no rule picks another; "Make default" moves an ending to the top.
 export function EndingList({
   draft,
   edit,
@@ -37,38 +37,46 @@ export function EndingList({
   };
 
   return (
-    <div className="grid gap-2">
-      <h2 className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-        Endings
-      </h2>
+    <div className="px-2 pb-3">
+      <div className="mt-3.5 flex h-10 items-center border-t border-border pr-0.5 pl-2">
+        <h2 className="text-[0.8125rem] font-semibold">Endings</h2>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Add ending"
+          className="ml-auto"
+          disabled={endings.length >= L.endings}
+          onClick={add}
+        >
+          <PlusIcon aria-hidden className="size-3.5" />
+        </Button>
+      </div>
       {endings.length === 0 ? (
-        <p className="px-1 text-sm text-muted-foreground">
+        <p className="px-2 py-2 text-[0.8125rem] text-subtle-foreground">
           None yet: visitors see a plain thank-you.
         </p>
       ) : (
-        <ol className="grid gap-0.5" aria-label="Endings">
+        <ol className="flex flex-col gap-px" aria-label="Endings">
           {endings.map((e, i) => {
             const here = selected?.kind === "ending" && selected.id === e.id;
             return (
               <li
                 key={e.id}
                 data-selected={here || undefined}
-                className="group flex items-center gap-0.5 rounded-lg pr-1 pl-6 hover:bg-muted data-selected:bg-tool-soft"
+                className="group flex h-10 items-center gap-2.5 rounded-lg pr-2 pl-2.5 text-[0.8125rem] text-foreground/85 hover:bg-muted data-selected:bg-card data-selected:font-semibold data-selected:text-foreground data-selected:ring-1 data-selected:ring-border"
               >
+                <span aria-hidden className="w-4 shrink-0" />
                 <button
                   type="button"
                   onClick={() => onSelect({ kind: "ending", id: e.id })}
                   aria-current={here ? "true" : undefined}
                   aria-label={`Ending ${i + 1}${i === 0 ? ", default" : ""}: ${e.title}`}
-                  className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-2 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring"
+                  className="flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span className="grid size-6 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
-                    <FlagIcon aria-hidden className="size-3.5" />
+                  <span className="grid size-[22px] shrink-0 place-items-center rounded-md bg-qtype-other text-foreground/85">
+                    <CheckIcon aria-hidden className="size-[13px]" strokeWidth={2} />
                   </span>
-                  <span className="truncate font-medium">{e.title || "Untitled"}</span>
-                  {i === 0 ? (
-                    <span className="shrink-0 text-xs text-muted-foreground">Default</span>
-                  ) : null}
+                  <span className="truncate">{e.title || "Untitled"}</span>
                 </button>
                 <RowMenu
                   label={`Ending ${i + 1} actions`}
@@ -85,15 +93,6 @@ export function EndingList({
           })}
         </ol>
       )}
-      <Button
-        size="sm"
-        variant="outline"
-        className="w-full"
-        disabled={endings.length >= L.endings}
-        onClick={add}
-      >
-        <PlusIcon aria-hidden /> Add ending
-      </Button>
       <ConfirmDelete
         open={deleting !== null}
         title="Delete this ending?"

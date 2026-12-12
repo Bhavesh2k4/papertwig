@@ -92,7 +92,12 @@ export function PublishButton({
       <p role="status" className={note?.bad ? "text-sm font-semibold text-destructive" : "sr-only"}>
         {note?.text ?? ""}
       </p>
-      <Button onClick={run} disabled={!ready || busy || upToDate} aria-busy={busy}>
+      <Button
+        onClick={run}
+        disabled={!ready || busy || upToDate}
+        aria-busy={busy}
+        className="h-[34px] text-[0.8125rem] max-md:h-9"
+      >
         {busy ? "Publishing…" : upToDate ? "Published" : live ? "Publish changes" : "Publish"}
       </Button>
     </div>

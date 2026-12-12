@@ -50,14 +50,14 @@ export function Problems({
 }) {
   if (problems.length === 0) return null;
   return (
-    <div className="grid gap-2 rounded-xl border border-destructive bg-card p-3">
-      <h2 className="flex items-center gap-2 text-sm font-bold text-destructive">
-        <TriangleAlertIcon aria-hidden className="size-4" />
+    <div className="grid gap-1.5 rounded-lg border border-destructive bg-card p-2.5">
+      <h2 className="flex items-center gap-1.5 text-xs font-semibold text-destructive">
+        <TriangleAlertIcon aria-hidden className="size-3.5" />
         {problems.length === 1
           ? "1 problem to fix before publishing"
           : `${problems.length} problems to fix before publishing`}
       </h2>
-      <ul className="grid gap-1 text-sm" aria-label="Problems">
+      <ul className="grid gap-1 text-xs" aria-label="Problems">
         {problems.map((p) => {
           const place = placeOf(draft, p.path);
           return (

@@ -51,7 +51,7 @@ const saved = (page: Page) =>
 
 async function addEmail(page: Page, label: string): Promise<void> {
   await pickType(page, "Email");
-  await page.getByLabel("Question text").fill(label);
+  await page.getByLabel("Question title").fill(label);
   await saved(page);
 }
 
@@ -109,7 +109,7 @@ test("publish, open the live page, edit, republish; old versions stay as they we
 
   // Editing the draft does not change the live page until it is published again.
   await openTab(page, "Build");
-  await page.getByLabel("Question text").fill("Work email");
+  await page.getByLabel("Question title").fill("Work email");
   await saved(page);
   await expect(publishButton(page)).toHaveText("Publish changes");
   await visitor.reload();

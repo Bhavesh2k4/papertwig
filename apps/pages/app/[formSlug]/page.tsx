@@ -79,11 +79,16 @@ export default async function FormPage({ params, searchParams }: Params & Search
     if (typeof v === "string") link.set(k, v);
   const cookies = (await headers()).get("cookie");
 
-  const heading = <h1 className="font-display text-h3 font-extrabold">{form.name}</h1>;
+  // Owner's builder mockups: the form fills the window on a white stage; the name is read
+  // out but not shown. A password prompt or a closed message sits in the same column.
   const frame = (body: React.ReactNode) => (
-    <main data-tool="forms" className="mx-auto grid max-w-2xl gap-8 px-4 py-10 sm:px-8">
-      {heading}
-      {body}
+    <main className="grid min-h-dvh place-items-center bg-card px-6 py-12">
+      <div className="grid w-full max-w-[560px] gap-6">
+        <h1 className="text-[1.75rem] leading-tight font-medium tracking-[-0.015em]">
+          {form.name}
+        </h1>
+        {body}
+      </div>
     </main>
   );
 
@@ -116,16 +121,19 @@ export default async function FormPage({ params, searchParams }: Params & Search
   const site = pagesSite();
   const host = (await headers()).get("host") ?? "";
   const project = projectFromHost(site, host);
-  return frame(
-    <PublicForm
-      formSlug={formSlug}
-      versionId={form.versionId}
-      definition={form.definition}
-      hidden={hiddenFromLink(form.definition, link)}
-      initial={prefillFromLink(form.definition, link)}
-      shareUrl={project ? formUrl(site, project, formSlug) : undefined}
-      turnstileSiteKey={turnstileSiteKey()}
-    />,
+  return (
+    <main className="flex min-h-dvh flex-col bg-card">
+      <h1 className="sr-only">{form.name}</h1>
+      <PublicForm
+        formSlug={formSlug}
+        versionId={form.versionId}
+        definition={form.definition}
+        hidden={hiddenFromLink(form.definition, link)}
+        initial={prefillFromLink(form.definition, link)}
+        shareUrl={project ? formUrl(site, project, formSlug) : undefined}
+        turnstileSiteKey={turnstileSiteKey()}
+      />
+    </main>
   );
 }
 

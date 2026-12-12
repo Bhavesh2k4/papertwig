@@ -1,14 +1,22 @@
 "use client";
 
-import { Badge } from "@papertwig/ui/components/badge";
+import { Button } from "@papertwig/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@papertwig/ui/components/dropdown-menu";
 import { cn } from "@papertwig/ui/lib/utils";
-import { ArrowLeftIcon } from "lucide-react";
+import { ChevronLeftIcon, EllipsisIcon } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 // The full-screen builder's top bar (builder refresh): back to forms, the form's name, a
 // Draft or Live badge, the tabs, and the page's own actions on the right. The builder's
-// tabs switch in place (onTab) so unsaved edits stay; Responses is its own page.
+// tabs switch in place (onTab) so unsaved edits stay; Responses is its own page. Laid out
+// as in the owner's handoff: tabs centred from 1280px, at the right on tablets, and in a ⋯
+// menu on phones.
 
 export type Tab = "build" | "logic" | "settings" | "share" | "responses";
 export type BuilderTab = Exclude<Tab, "responses">;
@@ -42,25 +50,28 @@ export function FormBar({
   /** Actions on the right: save status, Preview, Publish. */
   children?: ReactNode;
 }) {
+  const go = (tab: Tab) => (e: MouseEvent) => {
+    if (!onTab || tab === "responses" || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    onTab(tab);
+  };
   return (
-    <header className="sticky top-0 z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-border bg-card px-3 py-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:px-4">
-      <div className="flex min-w-0 items-center gap-2">
-        <Link
-          href="/dashboard/forms"
-          aria-label="Back to forms"
-          className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring pointer-coarse:size-11"
-        >
-          <ArrowLeftIcon aria-hidden className="size-4" />
-        </Link>
-        <h1 className="truncate text-sm font-semibold">{name}</h1>
-        <Badge variant={live ? "tool" : "secondary"} className="shrink-0">
-          {live ? <span aria-hidden className="size-1.5 rounded-full bg-live" /> : null}
-          {live ? "Live" : "Draft"}
-        </Badge>
-      </div>
+    <header className="relative z-30 flex h-14 items-center gap-2.5 border-b border-border bg-background pr-3 pl-2 max-md:h-[52px] max-md:gap-1">
+      <Link
+        href="/dashboard/forms"
+        aria-label="Back to forms"
+        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring max-md:size-10"
+      >
+        <ChevronLeftIcon aria-hidden className="size-[18px]" />
+      </Link>
+      <h1 className="truncate text-sm font-semibold max-md:text-[0.9375rem]">{name}</h1>
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-[7px] py-0.5 text-[0.6875rem] font-semibold text-muted-foreground">
+        {live ? <span aria-hidden className="size-1.5 rounded-full bg-live" /> : null}
+        {live ? "Live" : "Draft"}
+      </span>
       <nav
         aria-label="Form"
-        className="col-span-2 row-start-2 -mx-1 flex gap-0.5 overflow-x-auto px-1 lg:col-span-1 lg:col-start-2 lg:row-start-1"
+        className="ml-auto flex gap-0.5 max-md:hidden xl:absolute xl:left-1/2 xl:ml-0 xl:-translate-x-1/2"
       >
         {BUILDER_TABS.map(({ tab, label }) => {
           const here = tab === current;
@@ -69,13 +80,9 @@ export function FormBar({
               key={tab}
               href={tabHref(formId, tab)}
               aria-current={here ? "page" : undefined}
-              onClick={(e) => {
-                if (!onTab || tab === "responses" || e.metaKey || e.ctrlKey || e.shiftKey) return;
-                e.preventDefault();
-                onTab(tab);
-              }}
+              onClick={go(tab)}
               className={cn(
-                "shrink-0 rounded-md px-3 py-1.5 text-[0.8125rem] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring",
+                "inline-flex h-[34px] shrink-0 items-center rounded-lg px-3 text-[0.8125rem] font-medium text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring",
                 here && "bg-muted font-semibold text-foreground",
               )}
             >
@@ -84,7 +91,33 @@ export function FormBar({
           );
         })}
       </nav>
-      <div className="flex items-center justify-end gap-2">{children}</div>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Logic, settings, share and responses"
+              className="ml-auto size-10 md:hidden"
+            />
+          }
+        >
+          <EllipsisIcon aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-48">
+          {BUILDER_TABS.map(({ tab, label }) => (
+            <DropdownMenuItem
+              key={tab}
+              render={<Link href={tabHref(formId, tab)} onClick={go(tab)} />}
+              aria-current={tab === current ? "page" : undefined}
+              className="min-h-11"
+            >
+              {label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <div className="flex shrink-0 items-center gap-2.5 md:ml-1.5 xl:ml-auto">{children}</div>
     </header>
   );
 }

@@ -35,23 +35,35 @@ export function PreviewDialog({
   const files = useBuilderFiles();
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="outline" size="sm" />}>
-        <EyeIcon aria-hidden /> <span className="max-sm:sr-only">Preview</span>
-      </DialogTrigger>
-      <DialogContent data-tool="forms" className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle className="font-display text-h3 font-extrabold">{name}</DialogTitle>
-          <DialogDescription>A preview of the draft. Answers here are not saved.</DialogDescription>
-        </DialogHeader>
-        {open ? (
-          <FormRenderer
-            definition={draft}
-            onSubmit={submit}
-            upload={upload}
-            shareUrl={url}
-            imageUrl={(imageId) => pictureUrl(files, imageId)}
+      <DialogTrigger
+        render={
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-[34px] bg-card text-[0.8125rem] max-xl:w-[34px] max-xl:px-0 max-md:hidden"
           />
-        ) : null}
+        }
+      >
+        <EyeIcon aria-hidden /> <span className="max-xl:sr-only">Preview</span>
+      </DialogTrigger>
+      <DialogContent className="flex h-[min(88dvh,820px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
+        <DialogHeader className="border-b border-border px-5 py-3 pr-12">
+          <DialogTitle className="text-sm font-semibold">{name}</DialogTitle>
+          <DialogDescription className="text-xs">
+            A preview of the draft. Answers here are not saved.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {open ? (
+            <FormRenderer
+              definition={draft}
+              onSubmit={submit}
+              upload={upload}
+              shareUrl={url}
+              imageUrl={(imageId) => pictureUrl(files, imageId)}
+            />
+          ) : null}
+        </div>
       </DialogContent>
     </Dialog>
   );

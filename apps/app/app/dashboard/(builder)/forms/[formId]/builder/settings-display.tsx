@@ -4,57 +4,68 @@ import type { FormDefinition } from "@papertwig/core";
 import { settingsOf } from "@papertwig/core/form-access";
 import { setSettings } from "@papertwig/core/form-edit";
 import type { Edit } from "./builder";
-import { Group, SwitchField } from "./controls";
-import { SoonBadge } from "./plan-badge";
+import { PlanTag, SettingsCard, SwitchField } from "./controls";
 
-// Settings › Display: how a paged form moves. Takes effect when the form is published.
+// Settings › General › Display: how a paged form moves, plus what arrives later (loading
+// screen, hiding the badge) shown switched off. Takes effect when the form is published.
 export function DisplaySettings({ draft, edit }: { draft: FormDefinition; edit: Edit }) {
   const s = settingsOf(draft);
   const paged = draft.layout !== "single";
   // Defaults are stored as nothing: progress bar and arrows on, auto-advance off.
   const set = (patch: Parameters<typeof setSettings>[1]) => edit((d) => setSettings(d, patch));
-  const hint = paged ? undefined : "Only for forms shown a question or a page at a time.";
+  const onlyPaged = "Only for forms shown a question or a page at a time.";
   return (
-    <div className="grid gap-4">
-      <Group title="Moving through the form">
-        <SwitchField
-          label="Progress bar"
-          checked={s.progressBar}
-          disabled={!paged}
-          onChange={(on) => set({ progressBar: on ? undefined : false })}
-          hint={hint ?? "Shows how far through the form a visitor is."}
-        />
-        <SwitchField
-          label="Auto-advance"
-          checked={s.autoAdvance}
-          disabled={draft.layout !== "steps"}
-          onChange={(on) => set({ autoAdvance: on || undefined })}
-          hint={
-            draft.layout === "steps"
-              ? "Moves on after a single choice, rating, scale or dropdown answer."
-              : "Only for forms shown one question at a time."
-          }
-        />
-        <SwitchField
-          label="Arrows"
-          checked={s.arrows}
-          disabled={!paged}
-          onChange={(on) => set({ arrows: on ? undefined : false })}
-          hint={hint ?? "Previous and next buttons in the corner."}
-        />
-      </Group>
-      <Group title="Privacy">
-        <p className="text-sm text-muted-foreground">
-          Responses are already anonymous unless you ask for a name or email: Magpie Forms keeps no
-          IP address, device or location with them.
-        </p>
-      </Group>
-      <Group title="Branding" action={<SoonBadge />}>
-        <p className="text-sm text-muted-foreground">
-          A loading screen with your logo and the option to hide the “Made with Papertwig” badge
-          arrive with themes.
-        </p>
-      </Group>
-    </div>
+    <SettingsCard title="Display">
+      <SwitchField
+        label="Progress bar"
+        checked={s.progressBar}
+        disabled={!paged}
+        onChange={(on) => set({ progressBar: on ? undefined : false })}
+        hint={paged ? "A thin bar at the top shows how far through the form they are." : onlyPaged}
+      />
+      <SwitchField
+        label="Auto-advance"
+        checked={s.autoAdvance}
+        disabled={draft.layout !== "steps"}
+        onChange={(on) => set({ autoAdvance: on || undefined })}
+        hint={
+          draft.layout === "steps"
+            ? "Moves on as soon as someone picks an answer on single choice, dropdown, rating, scale and NPS."
+            : "Only for forms shown one question at a time."
+        }
+      />
+      <SwitchField
+        label="Navigation arrows"
+        checked={s.arrows}
+        disabled={!paged}
+        onChange={(on) => set({ arrows: on ? undefined : false })}
+        hint={
+          paged ? "Up and down arrows in the corner. Off shows a Back button instead." : onlyPaged
+        }
+      />
+      <SwitchField
+        label="Loading screen"
+        tag={<PlanTag />}
+        checked={false}
+        disabled
+        onChange={() => {}}
+        hint="Shows your logo while the form loads. Arrives with themes."
+      />
+      <SwitchField
+        label="Anonymous"
+        checked
+        disabled
+        onChange={() => {}}
+        hint="Always on: Magpie Forms keeps no IP address, device or location with responses."
+      />
+      <SwitchField
+        label="“Made with papertwig”"
+        tag={<PlanTag />}
+        checked
+        disabled
+        onChange={() => {}}
+        hint="Hiding it arrives with themes."
+      />
+    </SettingsCard>
   );
 }

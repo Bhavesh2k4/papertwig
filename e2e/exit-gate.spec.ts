@@ -142,7 +142,7 @@ test("access: prefill from the link, business emails, one response each, a passw
   await addQuestion(page, "Email", "Work email");
   await settings(page).getByRole("switch", { name: "Only business emails" }).click();
   await addQuestion(page, "Short text", "Heard from");
-  await settings(page).getByLabel("Link name").fill("ref");
+  await settings(page).getByRole("textbox", { name: "Prefill from link" }).fill("ref");
   await saved(page);
   await openTab(page, "Settings");
   await page

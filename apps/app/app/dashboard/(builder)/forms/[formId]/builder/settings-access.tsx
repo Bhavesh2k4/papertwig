@@ -9,9 +9,8 @@ import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
 import { useId } from "react";
 import type { Edit } from "./builder";
-import { Group, NumberField, SwitchField } from "./controls";
+import { HelpTip, NumberField, PlanTag, SettingsCard, SwitchField } from "./controls";
 import { PasswordSetting } from "./password-setting";
-import { SoonBadge } from "./plan-badge";
 
 // Settings › Access: who can answer and until when. These take effect when the form is
 // published; the password applies at once (it is not part of the form's versions).
@@ -32,53 +31,56 @@ export function AccessSettings({
   const set = (patch: Parameters<typeof setSettings>[1]) => edit((d) => setSettings(d, patch));
   const dateId = useId();
   return (
-    <div className="grid gap-4">
-      <Group title="Responses">
-        <SwitchField
-          label="Accept responses"
-          checked={!s.closed}
-          onChange={(on) => set({ closed: on ? undefined : true })}
-          hint="Off shows visitors a closed message instead of the questions."
+    <SettingsCard title="Access">
+      <SwitchField
+        label="Accept responses"
+        checked={!s.closed}
+        onChange={(on) => set({ closed: on ? undefined : true })}
+        hint="Off shows visitors a closed message instead of the questions."
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="inline-flex items-center gap-1.5">
+          <Label htmlFor={dateId} className="font-normal">
+            Close on a date
+          </Label>
+          <HelpTip label="Close on a date">In your time zone. Leave empty to keep it open.</HelpTip>
+        </span>
+        <Input
+          id={dateId}
+          type="datetime-local"
+          value={s.closeAt ? toLocalInput(s.closeAt) : ""}
+          className="h-9 w-[220px] border-input/50 text-[0.8125rem] md:text-[0.8125rem]"
+          onChange={(e) =>
+            set({ closeAt: e.target.value ? new Date(e.target.value).toISOString() : undefined })
+          }
         />
-        <div className="grid gap-2">
-          <Label htmlFor={dateId}>Close on a date</Label>
-          <Input
-            id={dateId}
-            type="datetime-local"
-            value={s.closeAt ? toLocalInput(s.closeAt) : ""}
-            aria-describedby={`${dateId}-hint`}
-            onChange={(e) =>
-              set({ closeAt: e.target.value ? new Date(e.target.value).toISOString() : undefined })
-            }
-          />
-          <p id={`${dateId}-hint`} className="text-xs text-muted-foreground">
-            In your time zone. Leave empty to keep it open.
-          </p>
-        </div>
-        <NumberField
-          label="Close after this many responses"
-          optional
-          min={1}
-          max={L.maxResponses}
-          step={1}
-          value={s.maxResponses}
-          onChange={(n) => set({ maxResponses: n })}
-          hint="Spam is not counted. Leave empty for no cap."
-        />
-        <SwitchField
-          label="One response per person"
-          checked={s.onePerPerson}
-          onChange={(on) => set({ onePerPerson: on || undefined })}
-          hint="Remembered in the visitor's browser, so a private window can answer again."
-        />
-      </Group>
+      </div>
+      <NumberField
+        label="Close after a number of responses"
+        optional
+        min={1}
+        max={L.maxResponses}
+        step={1}
+        value={s.maxResponses}
+        onChange={(n) => set({ maxResponses: n })}
+        hint="Spam is not counted. Leave empty for no cap."
+      />
+      <SwitchField
+        label="One response per person"
+        checked={s.onePerPerson}
+        onChange={(on) => set({ onePerPerson: on || undefined })}
+        hint="Uses a browser cookie, so a private window can answer again."
+      />
       <PasswordSetting formId={formId} plan={plan} initial={hasPassword} />
-      <Group title="Verify email" action={<SoonBadge />}>
-        <p className="text-sm text-muted-foreground">
-          Asking visitors to confirm their email with a code arrives with email sending.
-        </p>
-      </Group>
-    </div>
+      <SwitchField
+        label="Verify email"
+        tag={<PlanTag />}
+        checked={false}
+        disabled
+        onChange={() => {}}
+        hint="Asks visitors to confirm their email with a code. Arrives with email sending."
+      />
+    </SettingsCard>
   );
 }
 
