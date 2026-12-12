@@ -278,3 +278,11 @@
   }
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: see above */
+
+/* An ending's confetti (src/form/confetti.tsx): falls past the bottom of the screen. */
+@keyframes pt-confetti {
+  to {
+    transform: translate(var(--drift), 110vh) rotate(var(--spin));
+    opacity: 0.6;
+  }
+}

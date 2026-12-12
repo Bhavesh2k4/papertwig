@@ -1,4 +1,6 @@
 import { FormDefinition } from "@papertwig/core";
+import { AVAILABILITY_MESSAGES, answeredCookie, unlockCookie } from "@papertwig/core/form-access";
+import { hashPassword, unlockToken } from "@papertwig/core/form-password";
 import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
 import { PLANS } from "@papertwig/core/plans";
 import { SUBMIT_BODY_BYTES, SUBMIT_ERRORS } from "@papertwig/core/submit";
@@ -54,6 +56,7 @@ const target: SubmitTarget = {
   formId: "f",
   versionId: VERSION,
   schema: definition,
+  passwordHash: null,
 };
 const NOW = new Date("2026-12-09T10:00:00Z");
 
@@ -91,9 +94,11 @@ function request(
     host = "acme.papertwig.link",
     origin = "https://acme.papertwig.link",
     query = "form=apply",
-  }: Partial<Record<"host" | "origin" | "query", string | null>> = {},
+    cookie = null,
+  }: Partial<Record<"host" | "origin" | "query" | "cookie", string | null>> = {},
 ) {
   const headers = new Headers({ "content-type": "application/json" });
+  if (cookie) headers.set("cookie", cookie);
   if (host) headers.set("host", host);
   if (origin) headers.set("origin", origin);
   headers.set("cf-connecting-ip", "203.0.113.9");
@@ -263,5 +268,93 @@ describe("handleSubmit", () => {
       }),
     });
     await expect(handleSubmit(request(valid), d)).rejects.toThrow("db down");
+  });
+});
+
+describe("handleSubmit with access settings", () => {
+  const withSettings = (settings: FormDefinition["settings"]): SubmitTarget => ({
+    ...target,
+    schema: { ...definition, settings },
+  });
+
+  it("refuses a form with a password without this browser's unlock cookie", async () => {
+    const hash = await hashPassword("open sesame");
+    const d = deps({ findTarget: vi.fn(async () => ({ ...target, passwordHash: hash })) });
+    expect(await json(await handleSubmit(request(valid), d))).toEqual({
+      status: 403,
+      body: { ok: false, message: SUBMIT_ERRORS.locked },
+    });
+    const forged = `${unlockCookie("f")}=nope`;
+    expect((await handleSubmit(request(valid, { cookie: forged }), d)).status).toBe(403);
+    expect(d.store).not.toHaveBeenCalled();
+  });
+
+  it("accepts a form with a password once the unlock cookie matches", async () => {
+    const hash = await hashPassword("open sesame");
+    const d = deps({ findTarget: vi.fn(async () => ({ ...target, passwordHash: hash })) });
+    const cookie = `other=1; ${unlockCookie("f")}=${await unlockToken(hash, "f")}`;
+    expect((await handleSubmit(request(valid, { cookie }), d)).status).toBe(201);
+  });
+
+  it.each([
+    ["closed by hand", { closed: true }],
+    ["closed on a date that has passed", { closeAt: "2026-12-09T09:59:00Z" }],
+  ] as const)("refuses a form %s", async (_, settings) => {
+    const d = deps({ findTarget: vi.fn(async () => withSettings(settings)) });
+    expect(await json(await handleSubmit(request(valid), d))).toEqual({
+      status: 403,
+      body: { ok: false, message: AVAILABILITY_MESSAGES.closed },
+    });
+    expect(d.store).not.toHaveBeenCalled();
+  });
+
+  it("accepts a form whose closing date is still ahead", async () => {
+    const d = deps({
+      findTarget: vi.fn(async () => withSettings({ closeAt: "2026-12-10T00:00:00Z" })),
+    });
+    expect((await handleSubmit(request(valid), d)).status).toBe(201);
+  });
+
+  it("still answers a retry of a stored response after the form closed", async () => {
+    const d = deps({
+      findTarget: vi.fn(async () => withSettings({ closed: true })),
+      exists: vi.fn(async () => true),
+    });
+    expect((await handleSubmit(request(valid), d)).status).toBe(200);
+  });
+
+  it("passes the cap to the store and maps a full form", async () => {
+    const d = deps({
+      findTarget: vi.fn(async () => withSettings({ maxResponses: 3 })),
+      store: vi.fn(async () => ({ ok: false, error: "full" }) as const),
+    });
+    expect(await json(await handleSubmit(request(valid), d))).toEqual({
+      status: 403,
+      body: { ok: false, message: AVAILABILITY_MESSAGES.full },
+    });
+    expect(d.store).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ maxResponses: 3 }),
+    );
+  });
+
+  it("sets the answered cookie for a one-per-person form, and refuses a second response", async () => {
+    const d = deps({ findTarget: vi.fn(async () => withSettings({ onePerPerson: true })) });
+    const first = await handleSubmit(request(valid), d);
+    expect(first.status).toBe(201);
+    const set = first.headers.get("set-cookie") ?? "";
+    expect(set).toContain(`${answeredCookie("f")}=1`);
+    expect(set).toContain("HttpOnly");
+    expect(set).toContain("Secure");
+    const again = await handleSubmit(request(valid, { cookie: `${answeredCookie("f")}=1` }), d);
+    expect(await json(again)).toEqual({
+      status: 403,
+      body: { ok: false, message: AVAILABILITY_MESSAGES.answered },
+    });
+  });
+
+  it("sets no cookie when the form allows several responses", async () => {
+    const res = await handleSubmit(request(valid), deps());
+    expect(res.headers.get("set-cookie")).toBeNull();
   });
 });

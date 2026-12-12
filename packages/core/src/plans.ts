@@ -23,6 +23,21 @@ export type Limits = {
   submissionFileBytes: number;
 };
 
+/**
+ * Form features only paid plans have (owner, 2026-12-12: Starter and up). The server
+ * checks these at publish and when a password is set; the public page drops a feature a
+ * workspace no longer has (form-access.ts, withPlan).
+ */
+export const PAID_FEATURES = ["redirect", "password", "previewImage", "favicon"] as const;
+export type PaidFeature = (typeof PAID_FEATURES)[number];
+
+export const FEATURE_NAMES: Readonly<Record<PaidFeature, string>> = {
+  redirect: "Redirect after submitting",
+  password: "Password",
+  previewImage: "Share image",
+  favicon: "Favicon",
+};
+
 export type Plan = {
   key: PlanKey;
   name: string;
@@ -30,6 +45,8 @@ export type Plan = {
   price: { monthly: number; yearly: number };
   limits: Limits;
   badgeRemovable: boolean;
+  /** Paid form features this plan has. */
+  features: readonly PaidFeature[];
   /** Add-on sold in Phase 6: more emails per month. */
   emailPack: { emails: number; price: number } | null;
   /** Add-on sold in Phase 6: price per custom domain above the included number. */
@@ -59,6 +76,7 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
       submissionFileBytes: 25 * MB,
     },
     badgeRemovable: false,
+    features: [],
     emailPack: null,
     extraDomainPrice: null,
   },
@@ -79,6 +97,7 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
       submissionFileBytes: 100 * MB,
     },
     badgeRemovable: true,
+    features: PAID_FEATURES,
     emailPack: EMAIL_PACK,
     extraDomainPrice: null,
   },
@@ -99,10 +118,21 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
       submissionFileBytes: 100 * MB,
     },
     badgeRemovable: true,
+    features: PAID_FEATURES,
     emailPack: EMAIL_PACK,
     extraDomainPrice: 200,
   },
 };
+
+export function hasFeature(plan: PlanKey, feature: PaidFeature): boolean {
+  return PLANS[plan].features.includes(feature);
+}
+
+/** The cheapest plan with the feature, for the badge next to it ("Starter"). */
+export function lowestPlanWith(feature: PaidFeature): Plan {
+  const plan = (["free", "starter", "pro"] as const).find((k) => hasFeature(k, feature));
+  return PLANS[plan ?? "pro"];
+}
 
 /** Monthly metrics kept in the usage counter. Others are counted from their own rows. */
 export const USAGE_METRICS = ["responses", "views", "emails"] as const;

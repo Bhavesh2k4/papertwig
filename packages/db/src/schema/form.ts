@@ -21,6 +21,7 @@ import { project } from "./project.ts";
 // workspace_id, so a form can only be in its own workspace's project. Publishing (slice 5)
 // freezes the draft into a form_version and points `published_version_id` at it; the
 // composite key means it can only point at one of this form's own versions.
+// `password_hash` (builder refresh, DECISIONS 2026-12-12) gates the public page.
 export const form = pgTable(
   "form",
   {
@@ -40,6 +41,11 @@ export const form = pgTable(
     draftSchema: jsonb("draft_schema").notNull(),
     draftRevision: integer("draft_revision").notNull().default(0),
     publishedVersionId: uuid("published_version_id"),
+    /**
+     * A visitor must type this password to see the form (paid plans; core form-password).
+     * PBKDF2, never the password. Not versioned: setting or removing it applies at once.
+     */
+    passwordHash: text("password_hash"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

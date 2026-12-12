@@ -14,6 +14,8 @@ export type LiveForm = {
   name: string;
   versionId: string;
   number: number;
+  /** Set when visitors must type a password first (builder refresh). Never sent to them. */
+  passwordHash: string | null;
 };
 
 /**
@@ -33,6 +35,7 @@ export async function findLiveForm(
       name: form.name,
       versionId: formVersion.id,
       number: formVersion.number,
+      passwordHash: form.passwordHash,
     })
     .from(project)
     .innerJoin(

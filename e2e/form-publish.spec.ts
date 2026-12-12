@@ -1,5 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openNewForm, openNewProject, projectAddress, projectName } from "./form-helpers";
+import {
+  openNewForm,
+  openNewProject,
+  openTab,
+  pickType,
+  projectAddress,
+  projectName,
+  publish,
+} from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
 // Phase 3 slice 5: publish a form and open it on its project's pages host. The local build
@@ -42,8 +50,7 @@ const saved = (page: Page) =>
   expect(page.locator("p[role=status][data-state]")).toHaveAttribute("data-state", "saved");
 
 async function addEmail(page: Page, label: string): Promise<void> {
-  await page.getByRole("button", { name: "Add question" }).click();
-  await page.getByRole("menuitem", { name: "Email", exact: true }).click();
+  await pickType(page, "Email");
   await page.getByLabel("Question text").fill(label);
   await saved(page);
 }
@@ -72,6 +79,9 @@ test("publish, open the live page, edit, republish; old versions stay as they we
 
   await addEmail(page, "Your email");
   await publishButton(page).click();
+  await expect(page.getByRole("button", { name: "Published" })).toBeVisible();
+  await expect(page.getByText("Live", { exact: true })).toBeVisible(); // the bar's badge
+  await openTab(page, "Share");
   await expect(page.getByText("Live · version 1 at")).toBeVisible();
   const link = page.getByRole("link", {
     name: new RegExp(`${project}\\.localhost:4302/wait-list`),
@@ -98,21 +108,26 @@ test("publish, open the live page, edit, republish; old versions stay as they we
   expect(cookies).toEqual([]);
 
   // Editing the draft does not change the live page until it is published again.
+  await openTab(page, "Build");
   await page.getByLabel("Question text").fill("Work email");
   await saved(page);
-  await expect(page.getByText("Unpublished changes")).toBeVisible();
+  await expect(publishButton(page)).toHaveText("Publish changes");
   await visitor.reload();
   await expect(visitor.getByLabel("Your email")).toBeVisible();
 
   await publishButton(page).click();
+  await expect(page.getByRole("button", { name: "Published" })).toBeVisible();
+  await openTab(page, "Share");
   await expect(page.getByText("Live · version 2 at")).toBeVisible();
   await expect(page.getByText("Unpublished changes")).toHaveCount(0);
   await visitor.reload();
   await expect(visitor.getByLabel("Work email")).toBeVisible();
   await expect(visitor.getByLabel("Your email")).toHaveCount(0);
 
-  // After a reload the builder still knows version 2 is live and up to date.
+  // After a reload (on the Share tab: the address follows the tab) the builder still knows
+  // version 2 is live and up to date.
   await page.reload();
+  await expect(page).toHaveURL(/\?tab=share$/);
   await expect(page.getByText("Live · version 2 at")).toBeVisible();
   await page.goto(FORMS);
   await expect(page.getByRole("table", { name: "Forms" })).toContainText("Live");
@@ -122,8 +137,7 @@ test("only published forms of a real project are served", async ({ page, context
   await signIn(page);
   const { project } = await newForm(page, "Signup");
   await addEmail(page, "Email");
-  await publishButton(page).click();
-  await expect(page.getByText("Live · version 1 at")).toBeVisible();
+  await publish(page);
   await addForm(page, "Draft only");
 
   const visitor = await context.newPage();
@@ -146,8 +160,7 @@ test("deleting a published form takes its page down", async ({ page, context }) 
   await signIn(page);
   const { project } = await newForm(page, "Gone soon");
   await addEmail(page, "Email");
-  await publishButton(page).click();
-  await expect(page.getByText("Live · version 1 at")).toBeVisible();
+  await publish(page);
   const visitor = await context.newPage();
   const url = `http://${project}.localhost:4302/gone-soon`;
   expect((await visitor.goto(url))?.status()).toBe(200);
@@ -166,8 +179,7 @@ test("the live page fits a phone and a desktop", async ({ page, context }) => {
   await signIn(page);
   const { project } = await newForm(page, "Phone check");
   await addEmail(page, "Email");
-  await publishButton(page).click();
-  await expect(page.getByText("Live · version 1 at")).toBeVisible();
+  await publish(page);
   const visitor = await context.newPage();
   for (const width of [390, 1440]) {
     await visitor.setViewportSize({ width, height: 844 });

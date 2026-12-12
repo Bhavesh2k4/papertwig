@@ -66,16 +66,33 @@ export async function newForm(
 export const saved = (page: Page) =>
   expect(page.locator("p[role=status][data-state]")).toHaveAttribute("data-state", "saved");
 
+/** Adds a question from the add-question palette and names it. */
 export async function addQuestion(page: Page, type: string, label: string): Promise<void> {
-  await page.getByRole("button", { name: "Add question" }).click();
-  await page.getByRole("menuitem", { name: type, exact: true }).click();
+  await pickType(page, type);
   await page.getByLabel("Question text").fill(label);
   await saved(page);
 }
 
+/** Opens the add-question palette and picks a type. */
+export async function pickType(page: Page, type: string): Promise<void> {
+  const palette = page.getByRole("dialog", { name: "Add a question" });
+  await openWith(page.getByRole("button", { name: "Add question" }).first(), palette);
+  await palette.getByRole("option", { name: type, exact: true }).click();
+  await expect(palette).toBeHidden();
+}
+
+/** Publishes and waits until the builder says the saved draft is live. */
 export async function publish(page: Page): Promise<void> {
   await page.getByRole("button", { name: /^Publish/ }).click();
-  await expect(page.getByText(/Live · version \d+ at/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Published" })).toBeVisible();
+}
+
+/** Opens one of the builder's tabs (Build, Logic, Settings, Share) in place. */
+export async function openTab(page: Page, tab: string): Promise<void> {
+  await page.getByRole("navigation", { name: "Form" }).getByRole("link", { name: tab }).click();
+  await expect(
+    page.getByRole("navigation", { name: "Form" }).getByRole("link", { name: tab }),
+  ).toHaveAttribute("aria-current", "page");
 }
 
 /** Runs one query on the local database (the e2e builds use it). */

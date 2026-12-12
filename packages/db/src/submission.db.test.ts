@@ -5,9 +5,11 @@ import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createForm, deleteForm, publishForm, saveDraft } from "./form.ts";
+import { setFormPassword } from "./form-password.ts";
 import type { Db } from "./outbox.ts";
 import { createProject } from "./project.ts";
 import {
+  countResponses,
   findSubmitTarget,
   type NewSubmission,
   storeSubmission,
@@ -462,5 +464,40 @@ describe("database checks", () => {
     await expect(
       db.update(upload).set({ submissionId: uuidv7() }).where(eq(upload.id, cv)),
     ).rejects.toThrow();
+  });
+});
+
+// Builder refresh (DECISIONS 2026-12-12): close after a number of responses, and the
+// form's password.
+describe("response cap and password", () => {
+  it("refuses responses past the cap, even when they arrive together", async () => {
+    const f = await liveForm(wsA);
+    await storeSubmission(db, wsA, response(f, { spam: true, maxResponses: 2 }));
+    // Separate connections, so the three really are at the same time.
+    const conns = await Promise.all([connect(), connect(), connect()]);
+    const [a, b, c] = await Promise.all(
+      conns.map((c) => storeSubmission(c, wsA, response(f, { maxResponses: 2 }))),
+    );
+    const results = [a, b, c].map((r) => (r?.ok ? "stored" : r?.error));
+    expect(results.sort()).toEqual(["full", "stored", "stored"]);
+    // Spam is not a response; the third real one was refused.
+    expect(await countResponses(db, wsA, f.id)).toBe(2);
+    expect(await countResponses(db, wsB, f.id)).toBe(0);
+  });
+
+  it("sets and removes a password only in its own workspace", async () => {
+    const f = await liveForm(wsA);
+    expect(f.target.passwordHash).toBeNull();
+    expect(await setFormPassword(wsB, db, f.id, "pbkdf2$1$a$b")).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    expect(await setFormPassword(wsA, db, f.id, "pbkdf2$1$a$b")).toEqual({ ok: true });
+    const target = await findSubmitTarget(db, f.projectSlug, "apply", f.versionId);
+    expect(target?.passwordHash).toBe("pbkdf2$1$a$b");
+    await setFormPassword(wsA, db, f.id, null);
+    expect(
+      (await findSubmitTarget(db, f.projectSlug, "apply", f.versionId))?.passwordHash,
+    ).toBeNull();
   });
 });

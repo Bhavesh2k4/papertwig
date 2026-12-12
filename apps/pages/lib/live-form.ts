@@ -23,6 +23,8 @@ export type Loaded = {
   name: string;
   definition: FormDefinition;
   versionId: string;
+  /** Set when visitors must type a password first; checked on the server, never sent. */
+  passwordHash: string | null;
   source: "kv" | "db";
 };
 
@@ -49,6 +51,7 @@ export async function loadLiveForm(
     name: live.name,
     definition,
     versionId: live.versionId,
+    passwordHash: live.passwordHash,
     source,
   };
 }

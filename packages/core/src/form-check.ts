@@ -4,6 +4,7 @@
 // same verdict, and validAnswers to the same output as readAnswers, on generated answers.
 // The email, UUID and date patterns are Zod 4's own (zod/v4/core/regexes.js).
 
+import { BUSINESS_EMAIL_MESSAGE, isBusinessEmail } from "./email-domains.ts";
 import type { FormDefinition } from "./form.ts";
 import type { Question } from "./form-questions.ts";
 import {
@@ -155,8 +156,13 @@ function checkAnswer(q: Question, v: unknown): Checked {
       return text(v, q.maxLength ?? L.shortAnswerChars);
     case "long_text":
       return text(v, q.maxLength ?? L.longAnswerChars);
-    case "email":
-      return email(v);
+    case "email": {
+      const result = email(v);
+      if (result.ok && q.businessOnly && !isBusinessEmail(String(result.value))) {
+        return no(BUSINESS_EMAIL_MESSAGE);
+      }
+      return result;
+    }
     case "phone":
       return phone(v);
     case "number":

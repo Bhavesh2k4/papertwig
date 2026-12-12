@@ -5,8 +5,14 @@
 // and shows the path one page at a time: everything (single), one question (steps) or one
 // section (sections). Client code: no module here may build Zod schemas
 // (form-imports.test.ts checks).
+//
+// Builder refresh (DECISIONS 2026-12-12): the form's display settings (progress bar,
+// auto-advance, corner arrows, per-question button labels), answers prefilled from the link,
+// a richer ending screen, and `editing`: the builder's preview, the same component with
+// titles edited in place and the selected question or ending brought into view.
 
 import type { FormDefinition } from "@papertwig/core";
+import { settingsOf } from "@papertwig/core/form-access";
 import { validAnswers } from "@papertwig/core/form-check";
 import { clampPage, pageProblems, pagesOf, progress } from "@papertwig/core/form-flow";
 import { walk } from "@papertwig/core/form-logic";
@@ -23,6 +29,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { CornerArrows } from "./corner-arrows";
+import { EndingScreen } from "./ending-screen";
 import { QuestionField } from "./question";
 import type { Submit, SubmitResult, Upload } from "./types";
 
@@ -38,7 +46,25 @@ type Props = {
   imageUrl?: (imageId: string) => string;
   /** Shown on the last page above the submit button: the live page's bot check. */
   beforeSubmit?: ReactNode;
+  /** Starting answers: the page reads them from the link with core's prefillFromLink. */
+  initial?: Record<string, unknown>;
+  /** The form's public address, for an ending's share buttons. */
+  shareUrl?: string;
+  /** The builder's preview. Answers typed here go to onSubmit, which never stores them. */
+  editing?: Editing;
 };
+
+export type Editing = {
+  /** The question or ending selected in the builder, brought into view. */
+  selected: string | null;
+  onSelect: (id: string) => void;
+  onQuestion: (id: string, patch: { label?: string; help?: string }) => void;
+  onEnding: (id: string, patch: { title?: string; body?: string }) => void;
+};
+
+/** In steps, choosing one of these moves on by itself when auto-advance is on. */
+const ONE_TAP = new Set(["single_choice", "dropdown", "rating", "opinion_scale", "nps"]);
+const ADVANCE_MS = 350;
 
 // The first control of a page or question. Base UI radios and checkboxes are spans with a
 // role, next to a hidden native input (aria-hidden) that must never take focus.
@@ -58,13 +84,19 @@ export function FormRenderer({
   upload,
   imageUrl,
   beforeSubmit,
+  initial,
+  shareUrl,
+  editing,
 }: Props) {
-  const [raw, setRaw] = useState<Record<string, unknown>>({});
+  const settings = settingsOf(def);
+  const [raw, setRaw] = useState<Record<string, unknown>>(() => initial ?? {});
   const [page, setPage] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState("");
   const [status, setStatus] = useState<"filling" | "sending" | "sent">("filling");
   const pageRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const advance = useRef<ReturnType<typeof setTimeout>>(undefined);
   const moved = useRef(false);
   // Until React runs, Enter or Submit would make the browser reload the page and lose
   // what the visitor typed. A disabled submit button blocks that (implicit submission).
@@ -75,9 +107,30 @@ export function FormRenderer({
   const route = useMemo(() => walk(def, validAnswers(def, raw), links), [def, raw, links]);
   const pages = useMemo(() => pagesOf(def, route), [def, route]);
   const index = clampPage(page, pages);
-  const current = pages[index];
   const last = index >= pages.length - 1;
   const paged = def.layout !== "single";
+
+  // Editing: the selected question's page; one the answers so far skip is shown alone.
+  const selected = editing?.selected ?? null;
+  const selectedPage = selected
+    ? pages.findIndex((p) => p.questions.some((q) => q.id === selected))
+    : -1;
+  const skipped =
+    selected && selectedPage < 0 ? def.questions.find((q) => q.id === selected) : undefined;
+  const current = skipped ? { section: null, questions: [skipped] } : pages[index];
+  const selectedEnding = selected ? def.endings?.find((e) => e.id === selected) : undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follows the builder's selection
+  useEffect(() => {
+    if (!selected) return;
+    if (selectedPage >= 0 && selectedPage !== index) setPage(selectedPage);
+    if (status === "sent" && !selectedEnding) setStatus("filling");
+    requestAnimationFrame(() =>
+      document
+        .getElementById(`q-${selected}`)
+        ?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+    );
+  }, [selected]);
+  useEffect(() => () => clearTimeout(advance.current), []);
 
   // After Next or Back, put focus on the new page's first control (not on first render).
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the page changes
@@ -91,9 +144,16 @@ export function FormRenderer({
     setRaw((r) => ({ ...r, [id]: value }));
     // A fixed answer clears its message; new messages wait for Next or Submit.
     setErrors(({ [id]: _, ...rest }) => rest);
+    const q = current?.questions.find((x) => x.id === id);
+    const oneTap = q && (ONE_TAP.has(q.type) || (q.type === "picture_choice" && !q.multiple));
+    if (settings.autoAdvance && def.layout === "steps" && !last && oneTap && value != null) {
+      clearTimeout(advance.current);
+      advance.current = setTimeout(() => formRef.current?.requestSubmit(), ADVANCE_MS);
+    }
   };
 
   const go = (to: number) => {
+    clearTimeout(advance.current);
     moved.current = true;
     setErrors({});
     setPage(to);
@@ -149,17 +209,18 @@ export function FormRenderer({
     e.currentTarget.requestSubmit();
   };
 
-  if (status === "sent") {
-    const ending = def.endings?.find((x) => x.id === route.ending);
+  if (status === "sent" || selectedEnding) {
+    const ending = selectedEnding ?? def.endings?.find((x) => x.id === route.ending);
+    const text = (t: string) => (editing ? t : recall(t, def, route));
     return (
-      <section aria-live="polite" className="grid gap-3 py-8 text-center">
-        <h2 className="font-display text-h3 font-extrabold">
-          {ending ? recall(ending.title, def, route) : "Thank you"}
-        </h2>
-        <p className="whitespace-pre-line text-muted-foreground">
-          {ending?.body ? recall(ending.body, def, route) : "Your answers were sent."}
-        </p>
-      </section>
+      <EndingScreen
+        ending={ending}
+        title={ending ? text(ending.title) : "Thank you"}
+        body={ending?.body ? text(ending.body) : editing && ending ? "" : "Your answers were sent."}
+        imageUrl={imageUrl}
+        shareUrl={shareUrl}
+        onEdit={editing && ending ? (patch) => editing.onEnding(ending.id, patch) : undefined}
+      />
     );
   }
 
@@ -167,16 +228,21 @@ export function FormRenderer({
     ? def.sections?.find((s) => s.id === current.section)
     : undefined;
   const errorCount = Object.keys(errors).length;
+  // A one-question page may name its own button (steps); otherwise Next or Submit.
+  const label =
+    def.layout === "steps" && current?.questions.length === 1 ? current.questions[0]?.button : "";
+  const arrows = paged && settings.arrows && pages.length > 1 && !skipped;
 
   return (
     <form
+      ref={formRef}
       noValidate
       onSubmit={next}
       onKeyDown={onKeyDown}
       data-ready={ready || undefined}
       className="grid gap-8"
     >
-      {paged && pages.length > 1 ? (
+      {paged && settings.progressBar && pages.length > 1 && !skipped ? (
         <Progress value={Math.round(progress(index, pages) * 100)} className="gap-2">
           <ProgressLabel className="text-muted-foreground">
             {def.layout === "steps" ? "Question" : "Page"} {index + 1} of {pages.length}
@@ -184,6 +250,11 @@ export function FormRenderer({
         </Progress>
       ) : null}
       <div ref={pageRef} className="grid gap-8">
+        {skipped ? (
+          <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+            The answers so far skip this question. Visitors see it only on a path that reaches it.
+          </p>
+        ) : null}
         {section ? (
           <header className="grid gap-1">
             <h2 className="font-display text-h3 font-extrabold">{section.title}</h2>
@@ -196,13 +267,20 @@ export function FormRenderer({
           <QuestionField
             key={q.id}
             question={q}
-            label={recall(q.label, def, route)}
-            help={q.help ? recall(q.help, def, route) : undefined}
+            label={editing ? q.label : recall(q.label, def, route)}
+            help={editing ? q.help : q.help ? recall(q.help, def, route) : undefined}
             error={errors[q.id]}
             value={raw[q.id]}
             onChange={(v) => setAnswer(q.id, v)}
             upload={upload}
             imageUrl={imageUrl}
+            editing={
+              editing && {
+                selected: editing.selected === q.id,
+                onSelect: () => editing.onSelect(q.id),
+                onEdit: (patch) => editing.onQuestion(q.id, patch),
+              }
+            }
           />
         ))}
       </div>
@@ -220,12 +298,20 @@ export function FormRenderer({
           </Button>
         ) : null}
         <Button type="submit" size="lg" disabled={!ready || status === "sending"}>
-          {status === "sending" ? "Sending…" : last ? "Submit" : "Next"}
+          {status === "sending" ? "Sending…" : label || (last ? "Submit" : "Next")}
         </Button>
         {paged && !last ? (
           <span className="text-sm text-muted-foreground">or press Enter</span>
         ) : null}
       </div>
+      {arrows ? (
+        <CornerArrows
+          atStart={index === 0}
+          last={last}
+          disabled={!ready || status === "sending"}
+          onBack={() => go(index - 1)}
+        />
+      ) : null}
     </form>
   );
 }

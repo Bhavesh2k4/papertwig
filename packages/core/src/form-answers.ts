@@ -4,6 +4,7 @@
 // shown questions can be required.
 
 import { z } from "zod";
+import { BUSINESS_EMAIL_MESSAGE, isBusinessEmail } from "./email-domains.ts";
 import type { FormDefinition } from "./form.ts";
 import type { Question } from "./form-questions.ts";
 import {
@@ -139,7 +140,7 @@ function answerSchema(q: Question): z.ZodType {
     case "long_text":
       return text(q.maxLength ?? L.longAnswerChars);
     case "email":
-      return email;
+      return q.businessOnly ? email.refine(isBusinessEmail, BUSINESS_EMAIL_MESSAGE) : email;
     case "phone":
       return phone;
     case "number": {

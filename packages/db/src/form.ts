@@ -5,6 +5,7 @@ import {
   type PlanKey,
   publishProblems,
 } from "@papertwig/core";
+import { formPictures } from "@papertwig/core/form-access";
 import { and, desc, eq, inArray, like, max, or, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { type Db, insertOutbox, type Tx } from "./outbox.ts";
@@ -38,6 +39,8 @@ export type FormRecord = FormSummary & {
   revision: number;
   /** The live version, and whether the saved draft is still the same as it. */
   published: { number: number; upToDate: boolean } | null;
+  /** Visitors must type a password to see the form. */
+  hasPassword: boolean;
 };
 
 export type CreateFormResult = { ok: true; id: string } | { ok: false; error: "project_not_found" };
@@ -92,6 +95,7 @@ export async function getForm(
       revision: form.draftRevision,
       publishedNumber: formVersion.number,
       upToDate: sql<boolean>`${formVersion.schema} = ${form.draftSchema}`,
+      hasPassword: sql<boolean>`${form.passwordHash} is not null`,
     })
     .from(form)
     .innerJoin(
@@ -280,9 +284,10 @@ export async function publishForm(
 export const PICTURE_GONE = "This picture is missing. Upload it again.";
 
 /**
- * Picture-choice options whose image is not one of this form's own uploaded pictures: an
- * id typed into a draft by hand, or a picture of another form or workspace. A published
- * form only ever shows pictures its owner uploaded to it.
+ * Pictures the form shows (options, ending covers, share image, favicon; core
+ * formPictures) that are not this form's own uploads: an id typed into a draft by hand, or
+ * a picture of another form or workspace. A published form only ever shows pictures its
+ * owner uploaded to it.
  */
 async function missingPictures(
   workspaceId: WorkspaceId,
@@ -290,14 +295,7 @@ async function missingPictures(
   formId: string,
   def: FormDefinition,
 ): Promise<FormProblem[]> {
-  const wanted = def.questions.flatMap((q, i) =>
-    q.type === "picture_choice"
-      ? q.options.map((o, j) => ({
-          imageId: o.imageId ?? "",
-          path: ["questions", i, "options", j, "imageId"],
-        }))
-      : [],
-  );
+  const wanted = formPictures(def);
   if (wanted.length === 0) return [];
   const ids = wanted.map((w) => w.imageId).filter((id) => id !== "");
   const found = new Set(

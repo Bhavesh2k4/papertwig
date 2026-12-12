@@ -1,0 +1,178 @@
+import { describe, expect, it } from "vitest";
+import { isBusinessEmail } from "./email-domains.ts";
+import { type FormDefinition, FormDraft } from "./form.ts";
+import {
+  availability,
+  formPictures,
+  paidFeaturesUsed,
+  prefillFromLink,
+  settingsOf,
+  shareLinks,
+  withPlan,
+} from "./form-access.ts";
+import { buildAnswerValidator } from "./form-answers.ts";
+import { answerProblem } from "./form-check.ts";
+import { publishProblems } from "./form-publish.ts";
+
+const IMG = "0193a7b2-0000-7000-8000-000000000001";
+const ICON = "0193a7b2-0000-7000-8000-000000000002";
+
+const base: FormDefinition = {
+  layout: "steps",
+  questions: [{ id: "q1", type: "short_text", label: "Name", required: false }],
+};
+const now = new Date("2026-12-12T12:00:00Z");
+const open = { now, responses: 0, answeredBefore: false };
+
+describe("availability", () => {
+  it("is open by default", () => {
+    expect(availability(base, open)).toBe("open");
+    expect(settingsOf(base)).toMatchObject({ progressBar: true, autoAdvance: false, arrows: true });
+  });
+
+  it("closes when switched off, at the closing time, or when full", () => {
+    expect(availability({ ...base, settings: { closed: true } }, open)).toBe("closed");
+    const closeAt = { ...base, settings: { closeAt: "2026-12-12T12:00:00Z" } };
+    expect(availability(closeAt, open)).toBe("closed");
+    expect(availability(closeAt, { ...open, now: new Date("2026-12-12T11:59:59Z") })).toBe("open");
+    const capped = { ...base, settings: { maxResponses: 3 } };
+    expect(availability(capped, { ...open, responses: 2 })).toBe("open");
+    expect(availability(capped, { ...open, responses: 3 })).toBe("full");
+  });
+
+  it("refuses a second answer only when one response per person is on", () => {
+    expect(availability(base, { ...open, answeredBefore: true })).toBe("open");
+    const once = { ...base, settings: { onePerPerson: true } };
+    expect(availability(once, { ...open, answeredBefore: true })).toBe("answered");
+  });
+});
+
+describe("prefillFromLink", () => {
+  it("fills only questions that ask for it, from their own parameter", () => {
+    const def: FormDefinition = {
+      layout: "single",
+      questions: [
+        { id: "q1", type: "email", label: "Email", required: true, prefill: "email" },
+        {
+          id: "q2",
+          type: "number",
+          label: "Seats",
+          required: false,
+          integer: true,
+          prefill: "seats",
+        },
+        { id: "q3", type: "phone", label: "Phone", required: false, prefill: "tel" },
+        { id: "q4", type: "short_text", label: "Name", required: false },
+      ],
+    };
+    const link = new URLSearchParams("email=a%40b.co&seats=x&tel=%2B44%2020%207946%200000&q4=no");
+    expect(prefillFromLink(def, link)).toEqual({ q1: "a@b.co", q3: "+442079460000" });
+    expect(prefillFromLink(def, new URLSearchParams("seats=3"))).toEqual({ q2: 3 });
+  });
+});
+
+describe("business emails", () => {
+  it("refuses free mail on both the browser and server checks", () => {
+    expect(isBusinessEmail("a@Gmail.com")).toBe(false);
+    expect(isBusinessEmail("a@acme.com")).toBe(true);
+    const q = {
+      id: "q1",
+      type: "email",
+      label: "Work email",
+      required: true,
+      businessOnly: true,
+    } as const;
+    expect(answerProblem(q, "me@gmail.com")).toBe("Use your work email address.");
+    expect(answerProblem(q, "me@acme.com")).toBeNull();
+    const server = buildAnswerValidator({ layout: "single", questions: [q] });
+    expect(server.safeParse({ q1: "me@gmail.com" }).success).toBe(false);
+    expect(server.safeParse({ q1: "me@acme.com" }).success).toBe(true);
+  });
+});
+
+describe("ending and settings schema", () => {
+  const ending = { id: "e1", title: "Thanks" };
+
+  it("takes http(s) links only, and a button or a redirect but not both", () => {
+    const ok = (e: object) =>
+      FormDraft.safeParse({ ...base, endings: [{ ...ending, ...e }] }).success;
+    expect(ok({ button: { label: "Visit", url: "https://acme.com" } })).toBe(true);
+    expect(ok({ redirect: "https://acme.com/thanks" })).toBe(true);
+    expect(ok({ redirect: "javascript:alert(1)" })).toBe(false);
+    expect(ok({ button: { label: "x", url: "data:text/html,hi" } })).toBe(false);
+    expect(
+      ok({ button: { label: "Visit", url: "https://a.com" }, redirect: "https://b.com" }),
+    ).toBe(false);
+  });
+
+  it("checks the settings' ranges", () => {
+    const ok = (settings: object) => FormDraft.safeParse({ ...base, settings }).success;
+    expect(ok({ maxResponses: 10, closeAt: "2027-01-01T00:00:00Z" })).toBe(true);
+    expect(ok({ maxResponses: 0 })).toBe(false);
+    expect(ok({ closeAt: "next week" })).toBe(false);
+    expect(ok({ preview: { title: "a\nb" } })).toBe(false);
+    expect(ok({ language: "fr" })).toBe(false);
+  });
+});
+
+describe("paid features", () => {
+  const paid: FormDefinition = {
+    ...base,
+    endings: [{ id: "e1", title: "Thanks", redirect: "https://acme.com" }],
+    settings: { preview: { title: "Hi", imageId: IMG, faviconId: ICON } },
+  };
+
+  it("are refused at publish on Free and allowed on Starter", () => {
+    expect(paidFeaturesUsed(paid, "starter")).toEqual([]);
+    const problems = publishProblems(paid, "form", "free");
+    expect(problems.map((p) => p.message)).toEqual([
+      "Redirect after submitting needs the Starter plan or above.",
+      "Share image needs the Starter plan or above.",
+      "Favicon needs the Starter plan or above.",
+    ]);
+    expect(publishProblems(paid, "form", "starter")).toEqual([]);
+  });
+
+  it("are dropped from a live form when the plan no longer has them", () => {
+    const shown = withPlan(paid, "free");
+    expect(shown.endings?.[0]).toEqual({ id: "e1", title: "Thanks" });
+    expect(shown.settings?.preview).toEqual({
+      title: "Hi",
+      imageId: undefined,
+      faviconId: undefined,
+    });
+    expect(withPlan(paid, "pro")).toBe(paid);
+  });
+});
+
+describe("formPictures", () => {
+  it("lists option pictures, ending covers, the share image and the favicon", () => {
+    const def: FormDefinition = {
+      layout: "single",
+      questions: [
+        {
+          id: "q1",
+          type: "picture_choice",
+          label: "Pick",
+          required: false,
+          multiple: false,
+          options: [{ id: "o1", label: "A" }],
+        },
+      ],
+      endings: [{ id: "e1", title: "Thanks", imageId: IMG }],
+      settings: { preview: { faviconId: ICON } },
+    };
+    expect(formPictures(def)).toEqual([
+      { imageId: "", path: ["questions", 0, "options", 0, "imageId"] },
+      { imageId: IMG, path: ["endings", 0, "imageId"] },
+      { imageId: ICON, path: ["settings", "preview", "faviconId"] },
+    ]);
+  });
+});
+
+it("share links carry the encoded address and title", () => {
+  const [x] = shareLinks("https://a.papertwig.link/f?x=1", "Join & win");
+  expect(x?.href).toBe(
+    "https://x.com/intent/post?url=https%3A%2F%2Fa.papertwig.link%2Ff%3Fx%3D1&text=Join%20%26%20win",
+  );
+});

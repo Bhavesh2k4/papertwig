@@ -4,10 +4,69 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
-**Current slice:** UI refresh (owner's handoff, before the exit gate; DECISIONS
-2026-12-12), slices 1 to 8 on branch `ui-refresh-1-tokens`, not pushed. Next: owner's
-review of the screens, then push and PR with the owner's OK. Still open from slice 9:
-owner's check of a real summary on preview. Then the Phase 3 exit gate plan.
+**Current slice:** Builder refresh and the Phase 3 exit gate (owner's second handoff;
+DECISIONS 2026-12-12, builder refresh), on branch `builder-refresh` with the UI refresh
+commits, not committed or pushed. Next: owner's review of the builder at 1440, 834 and
+390 px, then commit, push and PR with the owner's OK. Still open from slice 9: owner's
+check of a real summary on preview.
+
+## Builder refresh and exit gate, 2026-12-12
+
+- Full-screen builder: route groups `(app)` (sidebar shell) and `(builder)` (builder and
+  responses), URLs unchanged; dashboard pages full width (1080px cap removed). Top bar:
+  back, name, Draft/Live, tabs Build, Logic, Settings, Share, Responses, Saved, Preview
+  (dialog with the visitor's view), Publish. Tabs switch in place; `?tab=` follows.
+- Build: question rows (number, type icon, title, logic and problem marks, ⋯ menu with
+  Duplicate and Delete, drag handle), endings below with Make default; add-question
+  palette (20 types in four groups, search, arrow keys and Enter); live preview is the
+  public renderer in `editing` mode (titles and descriptions and ending text edited in
+  place, Desktop/Mobile width, Restart, answers not saved); right panel Question | Design
+  or Ending | Design (Design: themes placeholder). Below 1280px: question chips and an
+  Edit bottom sheet (two columns on tablets).
+- Logic tab: question picker, the map inline (xyflow, lazy) with its list, rule editor.
+- Settings tab: General (name, layout, sections), Display (progress bar, auto-advance,
+  arrows; privacy note; branding placeholder), Access (accept responses, close on a date,
+  close after N, one per person, password with the Starter badge, verify email
+  placeholder), Emails (placeholder), Hidden fields & variables, Link preview (title,
+  description, share image and favicon with the Starter badge, a preview card). No
+  Language. Share tab: link with copy and open, share links once live, embed and QR
+  placeholders.
+- Question settings: button label (steps), prefill from link, only business emails.
+  Endings: cover picture, button or redirect (Starter), confetti, share buttons.
+- Public page and submit: password prompt (plain HTML form to `/unlock`, rate limited,
+  HttpOnly cookie; questions never sent while locked), closed, full and already-answered
+  states, prefill from the link, link-preview metadata, paid features dropped for plans
+  without them. Submit checks the unlock cookie, closed and answered (after the
+  idempotency check), the cap inside the store's transaction, and sets the answered
+  cookie. Migration `0010_form_password` (applied locally).
+- Evidence: `pnpm check`, `typecheck`, `test` 768/768 (one run of five had one failing
+  test that did not repeat in four reruns; not identified), `test:db` 166/166 (response
+  cap race across three connections, password isolation, ending covers), `build` (known
+  vinext sourcemap warnings only), `e2e` 95/95 (one earlier full run failed the
+  access test on a too-broad alert locator and then on the 30s timeout; both fixed in the
+  test, the spec then passed three repeats and the full suite passed). Screens checked by screenshot at
+  1440, 834 and 390 px: build, palette, ending, logic, settings (access, link preview),
+  share, phone and tablet sheets. No new dependencies.
+- Not done: Design/themes, loading screen, badge, embed, QR (Phase 5); emails and the
+  responder email (Phase 6); verify email (Phase 4). Password, redirect, share image and
+  favicon cannot be turned on from the UI until billing (every workspace is Free); e2e
+  sets the password in the database to test the visitor's side. Not checked on a real
+  deployment or by a screen reader.
+
+## Phase 3 exit gate, 2026-12-12
+
+- End-to-end, sign up to reading a response on a phone viewport:
+  `e2e/exit-gate.spec.ts` "exit gate: sign up, create, publish, submit on a phone, read".
+- End-to-end, branching with a file upload, right path, owner opens the file: same file,
+  "a branching form with a file upload…" (the skipped required question is not stored;
+  the file link redirects to the pages host and serves the PDF bytes).
+- Budgets, local production build (`vite preview` in workerd, local Postgres), Chrome at
+  4x CPU slowdown, 150 ms RTT and 1.6 Mbps (mobile "Slow 4G"), 390 px: LCP 1,264 to
+  1,280 ms over five cold loads (budget 2.5 s). Submit, request to response, ten
+  visitors: 43 to 120 ms (budget p95 800 ms). Our JS: 13 scripts, 222.6 KiB gzipped
+  (`gzip` of each script the page loads; Turnstile not included), against 144.2 KiB on
+  the Phase 0 spike; no limit set (owner, Phase 0). Not measured on Cloudflare: the
+  deployed numbers add the real network and the Hyperdrive round trip.
 
 ## UI refresh
 

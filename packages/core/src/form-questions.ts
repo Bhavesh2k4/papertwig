@@ -75,7 +75,12 @@ const base = {
     .array(RuleSchema)
     .max(L.rulesPerQuestion, `Use ${L.rulesPerQuestion} rules or fewer.`)
     .optional(),
+  /** One question at a time: the text of its button instead of "Next" or "Submit". */
+  button: line(L.buttonChars).optional(),
 };
+
+/** "Prefill from link": the answer starts as the link's ?<name>= value (PREFILL_TYPES). */
+const prefill = { prefill: FormItemId.optional() };
 
 function uniqueIds(items: readonly { id: string }[], ctx: z.RefinementCtx, path: string) {
   const seen = new Set<string>();
@@ -115,20 +120,29 @@ const parts = <T extends readonly [string, ...string[]]>(names: T) =>
 
 export const ShortText = z.strictObject({
   ...base,
+  ...prefill,
   type: z.literal("short_text"),
   maxLength: z.int().min(1).max(L.shortAnswerChars).optional(),
 });
 export const LongText = z.strictObject({
   ...base,
+  ...prefill,
   type: z.literal("long_text"),
   maxLength: z.int().min(1).max(L.longAnswerChars).optional(),
 });
-export const Email = z.strictObject({ ...base, type: z.literal("email") });
-export const Phone = z.strictObject({ ...base, type: z.literal("phone") });
+export const Email = z.strictObject({
+  ...base,
+  ...prefill,
+  type: z.literal("email"),
+  /** Refuse addresses at free mail providers (email-domains.ts). */
+  businessOnly: z.boolean().optional(),
+});
+export const Phone = z.strictObject({ ...base, ...prefill, type: z.literal("phone") });
 
 export const NumberQuestion = z
   .strictObject({
     ...base,
+    ...prefill,
     type: z.literal("number"),
     min: SafeNumber.optional(),
     max: SafeNumber.optional(),

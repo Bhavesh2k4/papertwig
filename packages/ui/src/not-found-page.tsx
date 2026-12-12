@@ -10,7 +10,7 @@ import { Torn404 } from "./torn-404.tsx";
 export function NotFoundPage({ homeHref, logoHref }: { homeHref: string; logoHref?: string }) {
   return (
     <div className="flex min-h-svh flex-col bg-background text-foreground">
-      <header className="px-5 py-7 sm:px-10">
+      <header className="px-5 py-[clamp(0.75rem,3.5svh,1.75rem)] sm:px-10">
         {logoHref ? (
           <a
             href={logoHref}
@@ -23,8 +23,10 @@ export function NotFoundPage({ homeHref, logoHref }: { homeHref: string; logoHre
           <Logo size={28} title="Papertwig" />
         )}
       </header>
-      <main className="flex flex-1 flex-col items-center justify-center px-5 pb-24 text-center sm:px-6">
-        <Torn404 className="block h-auto w-full max-w-[820px]" />
+      <main className="flex flex-1 flex-col items-center justify-center px-5 pb-[clamp(1rem,10svh,6rem)] text-center sm:px-6">
+        {/* The art gives way to the window's height (about 24rem of text and space around
+            it), so the page fits without scrolling down to short landscape phones. */}
+        <Torn404 className="block h-auto w-full max-w-[min(820px,max(8rem,calc((100svh-24rem)*2.05)))]" />
         <h1 className="mt-5 font-display text-[clamp(32px,9vw,64px)] leading-[0.95] font-extrabold tracking-[-0.05em]">
           Nothing's <span className="font-serif font-normal tracking-[-0.02em] italic">nested</span>{" "}
           here.

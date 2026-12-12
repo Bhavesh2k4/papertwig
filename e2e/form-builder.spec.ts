@@ -1,9 +1,16 @@
 import { expect, type Locator, type Page, type Request, test } from "@playwright/test";
-import { openNewForm, openNewProject, projectAddress, projectName } from "./form-helpers";
+import {
+  openNewForm,
+  openNewProject,
+  openTab,
+  pickType,
+  projectAddress,
+  projectName,
+} from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
-// Phase 3 slice 4: the form builder. Each test signs in a new user, so it starts with an
-// empty workspace (the Free plan allows one project).
+// Phase 3 slice 4 and the builder refresh: the full-screen form builder. Each test signs in
+// a new user, so it starts with an empty workspace (the Free plan allows one project).
 
 const FORMS = `${app}/dashboard/forms`;
 
@@ -39,10 +46,7 @@ const labels = async (page: Page) =>
     s.trim(),
   );
 
-async function add(page: Page, type: string): Promise<void> {
-  await page.getByRole("button", { name: "Add question" }).click();
-  await page.getByRole("menuitem", { name: type, exact: true }).click();
-}
+const add = pickType;
 
 async function setLabel(page: Page, text: string): Promise<void> {
   const box = page.getByLabel("Question text");
@@ -93,7 +97,9 @@ test("build a form: add, edit, reorder by keyboard, delete, autosave survives a 
 }) => {
   await signIn(page);
   const url = await newForm(page);
-  await expect(page.getByText("No questions yet. Use Add question to start.")).toBeVisible();
+  await expect(page.getByText("No questions yet. Add one to start.")).toBeVisible();
+  // Full screen: the app's sidebar is not there.
+  await expect(page.getByRole("navigation", { name: "Dashboard" })).toHaveCount(0);
 
   await add(page, "Short text");
   await setLabel(page, "Your name");
@@ -105,23 +111,34 @@ test("build a form: add, edit, reorder by keyboard, delete, autosave survives a 
   await saved(page);
   expect(await labels(page)).toEqual(["Your name", "Your email", "How did you hear of us?"]);
 
-  // The preview is the public renderer, with the latest draft.
+  // The preview is the public renderer, with the latest draft, its titles edited in place.
+  // Steps layout: it shows the selected question.
+  await page.getByRole("button", { name: /^Question 1, Short text:/ }).click();
   const preview = page.getByRole("region", { name: "Preview" });
-  await expect(preview.getByText("Your name")).toBeVisible();
+  const title = preview.getByRole("textbox", { name: "Question title" });
+  await expect(title).toHaveValue("Your name");
+  await title.fill("Your full name");
+  await expect(order(page)).toContainText("Your full name");
+  await expect(page.getByLabel("Question text")).toHaveValue("Your full name");
+  await setLabel(page, "Your name");
+  await saved(page);
 
   await moveUp(page, "Move question 3, How did you hear of us?", 2, 3);
   await expect
     .poll(() => labels(page))
     .toEqual(["How did you hear of us?", "Your name", "Your email"]);
 
-  await page.getByRole("button", { name: "Delete question 3" }).click();
+  await page.getByRole("button", { name: "Question 3 actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("button", { name: "Delete question", exact: true }).click();
   await expect(order(page).getByRole("listitem")).toHaveCount(2);
   await saved(page);
 
   await page.reload();
   await expect.poll(() => labels(page)).toEqual(["How did you hear of us?", "Your name"]);
-  await page.getByRole("button", { name: /^Edit question 1: How did you hear of us\?/ }).click();
+  await page
+    .getByRole("button", { name: /^Question 1, Single choice: How did you hear of us\?/ })
+    .click();
   await expect(settings(page).getByRole("textbox", { name: "Option 1" })).toHaveValue("A friend");
 
   // The list shows the draft.
@@ -145,26 +162,28 @@ test("logic: a rule jumps, the map shows it, and a move that breaks it is saved 
   await add(page, "Email");
   await setLabel(page, "Email");
 
-  // On "Coming?", jump to Email when the answer is Option 2.
-  await page.getByRole("button", { name: /^Edit question 1: Coming\?/ }).click();
-  await settings(page).getByRole("button", { name: "Add rule" }).click();
-  await settings(page).getByLabel("Rule 1: then").selectOption({ label: "3. Email" });
-  await settings(page)
-    .getByRole("switch", { name: "Rule 1: only when conditions are met" })
-    .click();
-  await settings(page).getByLabel("Condition 1: check").selectOption({ label: "is any of" });
-  await settings(page).getByRole("checkbox", { name: "Option 2" }).click();
+  // On "Coming?", jump to Email when the answer is Option 2: in the Logic tab, which keeps
+  // the draft (the tabs switch in place).
+  await openTab(page, "Logic");
+  await page.getByRole("button", { name: /^Question 1, Single choice: Coming\?/ }).click();
+  const logic = page.getByRole("region", { name: "Logic for question 1" });
+  await logic.getByRole("button", { name: "Add rule" }).click();
+  await logic.getByLabel("Rule 1: then").selectOption({ label: "3. Email" });
+  await logic.getByRole("switch", { name: "Rule 1: only when conditions are met" }).click();
+  await logic.getByLabel("Condition 1: check").selectOption({ label: "is any of" });
+  await logic.getByRole("checkbox", { name: "Option 2" }).click();
   await saved(page);
-  await expect(page.getByRole("list", { name: "Problems" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Logic map" }).click();
-  const dialog = page.getByRole("dialog", { name: "Logic map" });
-  await expect(dialog.locator(".react-flow__node")).toHaveCount(4); // 3 questions and Submit
-  const paths = dialog.getByRole("list", { name: "Paths" });
+  const map = page.getByRole("region", { name: "Logic map" });
+  await expect(map.locator(".react-flow__node")).toHaveCount(4); // 3 questions and Submit
+  const paths = map.getByRole("list", { name: "Paths" });
   await expect(paths).toContainText("Jump 1: Coming? → Email (if “Coming?” is any of Option 2)");
   await expect(paths).toContainText("Coming? → Who with?");
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\?tab=logic$/);
+
+  await openTab(page, "Build");
+  await expect(page.getByRole("list", { name: "Problems" })).toHaveCount(0);
+  await expect(settings(page).getByRole("button", { name: "Edit in Logic" })).toBeVisible();
 
   // Move Email to the top: the jump now points backwards. Saved anyway, and flagged.
   await moveUp(page, "Move question 3, Email", 2, 3);
@@ -202,7 +221,8 @@ test("a save from a stale tab is refused, not merged", async ({ page, context })
   // The dashboard streams in after a reload; wait for the list before reading it.
   await expect(order(page).getByRole("listitem")).toHaveCount(1);
   expect(await labels(page)).toEqual(["Untitled question"]);
-  await expect(order(page)).toContainText("Email");
+  // The row names its type (an icon on screen, words for assistive technology).
+  await expect(order(page).getByRole("button", { name: /^Question 1, Email:/ })).toBeVisible();
 });
 
 test("another workspace gets 404 for the builder and cannot save over the draft", async ({
@@ -244,31 +264,73 @@ test("another workspace gets 404 for the builder and cannot save over the draft"
   await expect(order(page)).toContainText("Mine, edited");
 });
 
-test("on a phone the panes are tabs, and nothing scrolls sideways at 390 or 1440", async ({
+test("phones and tablets get question chips and an Edit sheet; nothing scrolls sideways", async ({
   page,
 }) => {
   await signIn(page);
   await newForm(page);
-  for (const width of [390, 1440]) {
+  for (const width of [390, 834, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await add(page, "Matrix");
     await saved(page);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
-    expect(overflow).toBe(0);
+    expect(overflow, `sideways scroll at ${width}px`).toBe(0);
   }
-  await page.setViewportSize({ width: 390, height: 844 });
-  const panes = page.getByRole("navigation", { name: "Builder panes" });
-  await panes.getByRole("button", { name: "Preview" }).click();
-  await expect(page.getByRole("region", { name: "Preview" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Questions" })).toBeHidden();
-  await panes.getByRole("button", { name: "Questions" }).click();
-  await order(page)
-    .getByRole("button", { name: /^Edit question 1:/ })
-    .click();
-  // Picking a question on a phone opens its settings.
-  await expect(settings(page).getByLabel("Question text")).toBeVisible();
+  for (const width of [390, 834]) {
+    await page.setViewportSize({ width, height: 844 });
+    const chips = page.getByRole("navigation", { name: "Questions" });
+    await chips.getByRole("button", { name: /^Question 1, Matrix:/ }).click();
+    await expect(page.getByRole("region", { name: "Preview" })).toBeVisible();
+    await page.getByRole("button", { name: "Edit question 1" }).click();
+    const sheet = page.getByRole("dialog", { name: "Edit question 1" });
+    await expect(sheet.getByLabel("Question text")).toBeVisible();
+    // Tablets also show the lists in the sheet; phones only the settings.
+    await expect(sheet.getByRole("list", { name: "Questions in order" })).toHaveCount(
+      width >= 768 ? 1 : 0,
+    );
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+  }
+});
+
+test("endings: add one, edit it in place, make it the default; settings and share tabs", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newForm(page, "Ends");
+  await add(page, "Email");
+  await setLabel(page, "Email");
+  await page.getByRole("button", { name: "Add ending" }).click();
+  await page.getByRole("button", { name: "Add ending" }).click();
+  // The new ending is selected: the panel is Ending | Design, the preview shows it.
+  await expect(settings(page).getByRole("tab", { name: "Ending" })).toBeVisible();
+  const title = page.getByRole("region", { name: "Preview" }).getByLabel("Ending title");
+  await title.fill("See you soon");
+  await expect(page.getByRole("list", { name: "Endings" })).toContainText("See you soon");
+  await page.getByRole("button", { name: "Ending 2 actions" }).click();
+  await page.getByRole("menuitem", { name: "Make default" }).click();
+  await expect(page.getByRole("button", { name: "Ending 1, default: See you soon" })).toBeVisible();
+  await settings(page).getByRole("tab", { name: "Design" }).click();
+  await expect(settings(page).getByText("Coming soon")).toBeVisible();
+  await saved(page);
+
+  await openTab(page, "Settings");
+  const nav = page.getByRole("navigation", { name: "Settings" });
+  await expect(nav.getByRole("button", { name: "Language" })).toHaveCount(0);
+  await nav.getByRole("button", { name: "Access" }).click();
+  await page.getByRole("switch", { name: "Accept responses" }).click();
+  await saved(page);
+  // The password needs Starter: a Free workspace sees the plan, not the field.
+  await expect(page.getByText("Upgrade to add a password.")).toBeVisible();
+  await nav.getByRole("button", { name: "Emails" }).click();
+  await expect(page.getByText("Coming soon")).toBeVisible();
+
+  await openTab(page, "Share");
+  await expect(page.getByText("The link works once you publish.")).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(/\?tab=share$/);
 });
 
 test("delete a form from the list", async ({ page }) => {

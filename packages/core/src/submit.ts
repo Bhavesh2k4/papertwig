@@ -38,6 +38,7 @@ export const SUBMIT_ERRORS = {
   human: "We could not check that you are human. Please try again.",
   files: "A file could not be attached. Please upload it again.",
   tooBig: "The files are too large together. Please remove one and try again.",
+  locked: "This form needs its password. Reload the page and type it again.",
 } as const;
 
 export type SubmitResponse =

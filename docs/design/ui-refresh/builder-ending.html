@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Form builder · ending</title><script src="./support.js"></script></head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fcfaf3}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;color:inherit;cursor:pointer}
+.app{background:#fcfaf3;color:#0b0b0c;font-family:Inter,system-ui,sans-serif;font-size:14px}
+.qt{flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;color:#2e2d2a}
+.icb{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#5c5a54}
+.icb:hover{background:#f1ede2;color:#0b0b0c}
+.b-ink{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border:0;border-radius:8px;background:#0b0b0c;color:#fff;font-size:13px;font-weight:600}
+.b-ink:hover{background:#26262a}
+.b-line{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #ddd7c8;border-radius:8px;background:#fff;font-size:13px;font-weight:600}
+.b-line:hover{border-color:#0b0b0c}
+.tabs{display:flex;gap:2px}
+.tab{height:34px;padding:0 12px;border:0;border-radius:8px;background:transparent;font-size:13px;font-weight:500;color:#5c5a54;display:inline-flex;align-items:center;gap:6px}
+.tab:hover{color:#0b0b0c;background:#f1ede2}
+.tab.on{color:#0b0b0c;font-weight:600;background:#f1ede2}
+.seg{display:inline-flex;gap:2px;padding:3px;border:1px solid #e4dfd2;border-radius:9px;background:#fff}
+.seg button{height:26px;padding:0 10px;border:0;border-radius:6px;background:transparent;font-size:12px;font-weight:500;color:#5c5a54;display:inline-flex;align-items:center;gap:6px}
+.seg button.on{background:#f1ede2;color:#0b0b0c;font-weight:600}
+.qrow{display:flex;align-items:center;gap:10px;height:40px;padding:0 8px 0 10px;border-radius:8px;font-size:13px;color:#2e2d2a;position:relative}
+.qrow:hover{background:#f1ede2}
+.qrow .n{width:16px;text-align:right;font-size:12px;color:#9a968c;font-variant-numeric:tabular-nums}
+.qrow .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qrow .more{opacity:0}
+.qrow:hover .more,.qrow.on .more{opacity:1}
+.qrow.on{background:#fff;box-shadow:0 0 0 1px #e4dfd2;font-weight:600;color:#0b0b0c}
+.lab{font-size:12px;font-weight:600;color:#8a867c;letter-spacing:.01em}
+.fld{width:100%;box-sizing:border-box;height:36px;padding:0 10px;border:1px solid #ddd7c8;border-radius:8px;background:#fff;font:400 13px Inter,system-ui,sans-serif;color:#0b0b0c;outline:none}
+.fld:focus{border-color:#0b0b0c;box-shadow:0 0 0 3px #ece7da}
+.sw{flex:none;width:32px;height:18px;border-radius:99px;background:#ddd7c8;position:relative;border:0;padding:0}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw.on{background:#0b0b0c}
+.sw.on::after{left:16px}
+.prow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px;font-size:13px}
+.psec{padding:16px;border-top:1px solid #ece7db}
+.lnk{background:none;border:0;padding:0;font-size:13px;font-weight:600;color:#0b0b0c;display:inline-flex;align-items:center;gap:6px}
+.lnk:hover{text-decoration:underline;text-underline-offset:3px}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0 10px;border-radius:8px;border:1px solid #e4dfd2;background:#fff;font-size:13px;font-weight:600;color:#5c5a54;flex:none}
+.chip.on{background:#0b0b0c;border-color:#0b0b0c;color:#fff}
+/* respondent form (what the customer sees) */
+.rf{background:#ffffff;color:#1b1b1d;font-family:Inter,system-ui,sans-serif;position:relative;overflow:hidden}
+.rf .opt{display:flex;align-items:center;gap:10px;border:1px solid #d9d6ce;border-radius:8px;background:#fafaf8;color:#1b1b1d;text-align:left}
+.rf .opt:hover{background:#f1efe9}
+.rf .opt .k{flex:none;display:inline-flex;align-items:center;justify-content:center;border:1px solid #c9c5ba;border-radius:4px;background:#fff;font-weight:600;color:#5c5a54}
+.rf .opt.on{border-color:#1b1b1d;background:#f1efe9}
+.rf .opt.on .k{background:#1b1b1d;border-color:#1b1b1d;color:#fff}
+.rf .ok{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:8px;background:#1b1b1d;color:#fff;font-weight:600}
+.menu{position:absolute;z-index:5;width:520px;padding:12px;background:#fff;border:1px solid #e4dfd2;border-radius:12px;box-shadow:0 16px 40px -12px rgba(30,25,10,.25)}
+.mi{display:flex;align-items:center;gap:10px;height:34px;padding:0 8px;border-radius:7px;font-size:13px;color:#2e2d2a;border:0;background:transparent;width:100%;text-align:left}
+.mi:hover{background:#f1ede2;color:#0b0b0c}
+.mh{padding:6px 8px 4px;font-size:11px;font-weight:600;color:#9a968c;letter-spacing:.04em;text-transform:uppercase}
+:focus-visible{outline:2px solid #0b0b0c;outline-offset:2px}
+</style>
+<style>
+.help{position:relative;display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1.3px solid #b5af9f;color:#8a867c;font-size:10px;font-weight:700;cursor:help;flex:none}
+.help .tip{display:none;position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);z-index:20;width:max-content;max-width:240px;padding:7px 10px;border-radius:7px;background:#1b1b1d;color:#fff;font-size:12px;font-weight:500;line-height:1.4;text-align:left}
+.help .tip::before{content:"";position:absolute;left:50%;top:-4px;width:8px;height:8px;background:#1b1b1d;transform:translateX(-50%) rotate(45deg)}
+.help:hover .tip,.help.show .tip{display:block}
+.help.left .tip{left:auto;right:calc(100% + 10px);top:50%;transform:translateY(-50%)}
+.help.left .tip::before{left:auto;right:-4px;top:50%;transform:translateY(-50%) rotate(45deg)}
+.pro{display:inline-flex;align-items:center;height:17px;padding:0 6px;border-radius:5px;background:#0b0b0c;color:#fff;font-size:10px;font-weight:700;letter-spacing:.04em}
+.lbl2{display:inline-flex;align-items:center;gap:6px}
+.pseg{display:flex;gap:2px;padding:3px;margin:12px 12px 0;border:1px solid #e4dfd2;border-radius:9px;background:#fff}
+.pseg button{flex:1;height:30px;border:0;border-radius:6px;background:transparent;font-size:13px;font-weight:500;color:#5c5a54}
+.pseg button.on{background:#f1ede2;color:#0b0b0c;font-weight:600}
+.hex{display:flex;align-items:center;height:32px;border:1px solid #ddd7c8;border-radius:8px;background:#fff;overflow:hidden;width:132px}
+.hex span{flex:1;padding:0 10px;font:500 12px ui-monospace,Menlo,monospace;color:#2e2d2a}
+.hex i{width:32px;height:100%;border-left:1px solid #ddd7c8}
+.drop{display:flex;align-items:center;justify-content:center;gap:8px;height:64px;border:1.5px dashed #d3ccbb;border-radius:10px;color:#7a766c;font-size:13px;font-weight:500;background:#fff}
+.sel{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;height:32px;padding:0 10px;border:1px solid #ddd7c8;border-radius:8px;background:#fff;font-size:13px;font-weight:500;min-width:120px}
+.acc{display:flex;align-items:center;justify-content:space-between;width:100%;height:44px;padding:0 16px;border:0;border-top:1px solid #ece7db;background:transparent;font-size:13px;font-weight:600}
+.overlay{position:absolute;inset:0;z-index:30;background:rgba(24,20,12,.32);display:flex;align-items:center;justify-content:center}
+.modal{background:#fff;border-radius:14px;box-shadow:0 30px 80px -30px rgba(20,15,5,.5);overflow:hidden}
+.pal-i{display:flex;align-items:center;gap:12px;height:40px;padding:0 10px;border:1px solid transparent;border-radius:8px;font-size:14px;color:#1b1b1d;background:transparent;width:100%;text-align:left}
+.pal-i:hover,.pal-i.on{background:#f6f3ea;border-color:#e4dfd2}
+.kbd{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border:1px solid #ddd7c8;border-bottom-width:2px;border-radius:5px;font:600 11px Inter,sans-serif;color:#5c5a54;background:#fff}
+.snav{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;font-size:13px;color:#2e2d2a;border:0;background:transparent;width:100%;text-align:left}
+.snav:hover{background:#f1ede2}
+.snav.on{background:#fff;box-shadow:0 0 0 1px #e4dfd2;font-weight:600;color:#0b0b0c}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:56px;padding:10px 20px;border-top:1px solid #ece7db}
+.srow:first-child{border-top:0}
+.scard{background:#fff;border:1px solid #e4dfd2;border-radius:12px}
+.sh2{margin:28px 0 10px;font-size:15px;font-weight:600}
+.sh2:first-child{margin-top:0}
+.locked{opacity:.55}
+</style>
+</helmet>
+<div class="app" style="height:900px;display:flex;flex-direction:column;position:relative"><header style="height:56px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px 0 8px;border-bottom:1px solid #e7e2d5;background:#fcfaf3;position:relative">
+    <a href="#" class="icb" aria-label="Back to forms"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M15 5l-7 7 7 7"/></svg></a>
+    <span style="font-weight:600;font-size:14px;white-space:nowrap">test form</span>
+    <span style="font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;background:#f1ede2;color:#5c5a54">Draft</span>
+    <nav class="tabs" style="position:absolute;left:50%;transform:translateX(-50%)" aria-label="Builder"><button class="tab on">Build</button><button class="tab">Logic</button><button class="tab">Settings</button><button class="tab">Share</button><button class="tab">Responses</button></nav>
+    <span style="margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#8a867c"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Saved</span>
+    <button class="b-line"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>Preview</button>
+    <button class="b-ink">Publish</button>
+   </header><div style="flex:1;min-height:0;display:flex"><aside style="width:264px;flex:none;border-right:1px solid #e7e2d5;background:#f6f3ea;display:flex;flex-direction:column;min-height:0">
+    <div style="display:flex;align-items:center;gap:8px;height:48px;padding:0 10px 0 16px;flex:none">
+     <span style="font-size:13px;font-weight:600">Questions</span><span style="font-size:12px;color:#9a968c">6</span>
+     <button class="b-line" style="margin-left:auto;height:30px;padding:0 10px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 5v14M5 12h14"/></svg>Add</button>
+    </div>
+    <div style="flex:1;min-height:0;overflow:auto;padding:0 8px 12px">
+     <nav style="display:flex;flex-direction:column;gap:1px" aria-label="Questions"><a href="#" class="qrow"><span class="n">1</span><span class="qt" style="width:22px;height:22px;background:#efeadf"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M5 15h14"/><path d="M5 10h8"/></svg></span><span class="t">What’s your name?</span><span class="more icb" style="width:26px;height:26px" aria-label="More"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></svg></span></a><a href="#" class="qrow"><span class="n">2</span><span class="qt" style="width:22px;height:22px;background:#e1e5ff"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/></svg></span><span class="t">Where can we reach you?</span><span class="more icb" style="width:26px;height:26px" aria-label="More"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></svg></span></a><a href="#" class="qrow"><span class="n">3</span><span class="qt" style="width:22px;height:22px;background:#fff1b8"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg></span><span class="t">How did you hear about us?</span><span class="more icb" style="width:26px;height:26px" aria-label="More"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></svg></span></a><a href="#" class="qrow"><span class="n">4</span><span class="qt" style="width:22px;height:22px;background:#ffdcee"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><rect x="3.5" y="7" width="17" height="10" rx="2"/><path d="M8 7v10M12 7v10M16 7v10"/></svg></span><span class="t">How likely are you to recommend us?</span><span class="more icb" style="width:26px;height:26px" aria-label="More"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></svg></span></a><a href="#" class="qrow"><span class="n">5</span><span class="qt" style="width:22px;height:22px;background:#efeadf"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M5 7h14M5 11h14M5 15h14M5 19h8"/></svg></span><span class="t">Anything else we should know?</span><span class="more icb" style="width:26px;height:26px" aria-label="More"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></svg></span></a><a href="#" class="qrow"><span class="n">6</span><span class="qt" style="width:22px;height:22px;background:#e3f1e6"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M4 17c2.5-6 4-9 5.5-9s-1 8 1 8 3-4 4.5-4 0 3 1.5 3 2-1 3.5-1M4 20.5h16"/></svg></span><span class="t">Sign to confirm</span><span class="more icb" style="width:26px;height:26px" aria-label="More"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></svg></span></a></nav>
+     <div style="display:flex;align-items:center;height:40px;margin-top:14px;padding:0 2px 0 8px;border-top:1px solid #e7e2d5">
+      <span style="font-size:13px;font-weight:600">Endings</span>
+      <button class="icb" style="margin-left:auto;width:28px;height:28px" aria-label="Add ending"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 5v14M5 12h14"/></svg></button>
+     </div>
+     <nav style="display:flex;flex-direction:column;gap:1px" aria-label="Endings"><a href="#" class="qrow on"><span class="n"></span><span class="qt" style="width:22px;height:22px;background:#e3f1e6"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M5 12.5 9.5 17 19 7.5"/></svg></span><span class="t">Thank you!</span><span class="more icb" style="width:26px;height:26px" aria-label="More"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></svg></span></a><a href="#" class="qrow"><span class="n"></span><span class="qt" style="width:22px;height:22px;background:#e3f1e6"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M5 12.5 9.5 17 19 7.5"/></svg></span><span class="t">See you at launch</span><span class="more icb" style="width:26px;height:26px" aria-label="More"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></svg></span></a></nav>
+    </div>
+   </aside><main style="flex:1;min-width:0;display:flex;flex-direction:column;background:#efebe1">
+    <div style="height:48px;flex:none;display:flex;align-items:center;padding:0 16px;gap:12px">
+     <span style="font-size:12px;color:#8a867c">Ending 1 of 2</span>
+     <div class="seg" style="margin:0 auto" role="tablist" aria-label="Preview size"><button class="on"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><rect x="3" y="4.5" width="18" height="12" rx="1.8"/><path d="M9 20h6M12 16.5V20"/></svg>Desktop</button><button><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/></svg>Mobile</button></div>
+     <button class="icb" aria-label="Restart preview"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></svg></button>
+    </div>
+    <div style="flex:1;min-height:0;padding:0 24px 24px">
+     <div style="position:relative;width:100%;height:100%;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #ddd7c8,0 12px 30px -18px rgba(40,30,10,.35)"><div class="rf" style="position:absolute;inset:0;display:flex;flex-direction:column;background:#ffffff"><div style="position:absolute;top:20px;left:24px;display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;border:1.5px dashed #d9d6ce;border-radius:8px;font-size:12px;font-weight:500;color:#6b6962"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 5v14M5 12h14"/></svg>Logo</div><div style="flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 64px">
+       <div style="width:520px"><div style="width:220px;height:140px;margin:0 auto 28px;border-radius:10px;border:1.5px dashed #d9d6ce;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:#6b6962"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 5v14M5 12h14"/></svg>Cover image</div>
+        <div contenteditable="true" spellcheck="false" style="font-size:36px;line-height:1.15;font-weight:600;letter-spacing:-0.02em;color:#1b1b1d;outline:none">Thank you!</div>
+        <div contenteditable="true" spellcheck="false" style="margin-top:10px;font-size:17px;color:#6b6962;outline:none">You're on the list. We'll email you when it's ready.</div>
+        <button class="ok" style="margin-top:28px;height:44px;padding:0 20px;font-size:15px;background:#1b1b1d;color:#ffffff">Visit our site <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+       </div></div><div style="position:absolute;left:24px;bottom:26px;font-size:11px;color:#6b6962">Made with <b style="font-weight:700">papertwig</b></div></div></div>
+    </div>
+   </main><aside style="width:340px;flex:none;border-left:1px solid #e7e2d5;background:#fcfaf3;overflow:auto;position:relative"><div class="pseg" role="tablist"><button class="on">Ending</button><button class="">Design</button></div><div style="display:flex;align-items:center;height:44px;padding:0 8px 0 16px;margin-top:6px">
+     <span style="font-size:13px;font-weight:600">Ending 1</span>
+     <button class="icb" style="margin-left:auto" aria-label="Duplicate"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg></button>
+     <button class="icb" aria-label="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M4.5 7h15M10 11v6M14 11v6M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5L18 7M9 7V4.5h6V7"/></svg></button></div>
+    <div class="psec" style="border-top:0;padding-top:4px">
+     <div class="lab" style="margin-bottom:8px">After submitting</div>
+     <div class="seg" style="width:100%;box-sizing:border-box"><button class="on" style="flex:1;justify-content:center">Show a button</button><button style="flex:1;justify-content:center">Redirect</button></div>
+     <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
+      <input class="fld" value="Visit our site" aria-label="Button text">
+      <input class="fld" value="https://acme.com" aria-label="Button link">
+     </div>
+    </div>
+    <div class="psec">
+     <div class="prow"><span>Confetti</span><button class="sw on" aria-label="Confetti" aria-pressed="true"></button></div>
+     <div class="prow"><span class="lbl2">Share buttons<span class="help" tabindex="0" aria-label="Lets people share your form on X, LinkedIn and Facebook.">?<span class="tip" role="tooltip">Lets people share your form on X, LinkedIn and Facebook.</span></span></span><button class="sw" aria-label="Share buttons" aria-pressed="false"></button></div>
+     <div class="prow"><span class="lbl2">Hide “Made with papertwig” <span class="pro">PRO</span></span><button class="sw" aria-label="Hide badge" aria-pressed="false" disabled style="opacity:.45"></button></div>
+    </div>
+    <div class="psec">
+     <div class="lab" style="margin-bottom:6px">Cover image</div>
+     <div class="drop"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 5v14M5 12h14"/></svg>Upload image</div>
+    </div>
+    <div class="psec">
+     <div class="lab" style="margin-bottom:6px">Show this ending</div>
+     <div class="prow"><span>When no rule picks another</span><button class="sw on" aria-label="Default ending" aria-pressed="true"></button></div>
+    </div></aside></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body></html>

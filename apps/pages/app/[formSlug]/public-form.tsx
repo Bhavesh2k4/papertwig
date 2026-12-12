@@ -36,7 +36,7 @@ function uploader(formSlug: string): Upload {
   };
 }
 
-/** Picture-choice images are public on the form's own host. */
+/** Pictures (choices, ending covers) are public on the form's own host. */
 const imageUrl = (imageId: string) => `/files/${imageId}`;
 
 type Reply = { ok?: unknown; message?: unknown; problems?: unknown };
@@ -46,12 +46,16 @@ export function PublicForm({
   versionId,
   definition,
   hidden,
+  initial,
+  shareUrl,
   turnstileSiteKey,
 }: {
   formSlug: string;
   versionId: string;
   definition: FormDefinition;
   hidden: Record<string, string>;
+  initial: Record<string, unknown>;
+  shareUrl: string | undefined;
   turnstileSiteKey: string;
 }) {
   // One key per fill of the form: a double click or a retry stores one response (slice 7).
@@ -101,6 +105,8 @@ export function PublicForm({
     <FormRenderer
       definition={definition}
       hidden={hidden}
+      initial={initial}
+      shareUrl={shareUrl}
       onSubmit={submit}
       upload={uploader(formSlug)}
       imageUrl={imageUrl}

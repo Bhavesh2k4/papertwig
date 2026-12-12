@@ -2,9 +2,11 @@
 
 import type { Question } from "@papertwig/core";
 import { Skeleton } from "@papertwig/ui/components/skeleton";
+import { cn } from "@papertwig/ui/lib/utils";
 import { lazy, Suspense } from "react";
 import { Dropdown, MultipleChoice, PictureChoice, SingleChoice } from "./choice-questions";
 import { Matrix, Ranking } from "./grid-questions";
+import { InlineText } from "./inline-text";
 import { Address, Contact } from "./parts-questions";
 import { Nps, OpinionScale, Rating, SliderQuestion } from "./scale-questions";
 import { LongText, NumberQuestion, ShortText } from "./text-questions";
@@ -73,16 +75,25 @@ function Control({ question: q, ...p }: QuestionProps) {
   }
 }
 
+/** The builder's preview: the title and description are edited in place. */
+export type QuestionEditing = {
+  selected: boolean;
+  onSelect: () => void;
+  onEdit: (patch: { label?: string; help?: string }) => void;
+};
+
 export function QuestionField({
   label,
   help,
   error,
+  editing,
   ...props
 }: Omit<QuestionProps, "inputId" | "labelId" | "describedBy" | "invalid"> & {
-  /** Label and help with answers recalled: plain text, escaped by React. */
+  /** Label and help with answers recalled (as typed while editing): plain text. */
   label: string;
   help: string | undefined;
   error: string | undefined;
+  editing?: QuestionEditing;
 }) {
   const q = props.question;
   const base = `q-${q.id}`;
@@ -94,19 +105,56 @@ export function QuestionField({
   };
   const describedBy =
     [help ? ids.help : null, error ? ids.error : null].filter(Boolean).join(" ") || undefined;
-  const single = SINGLE_CONTROL.has(q.type);
+  // While editing, the title is an input, so nothing else may be its <label>.
+  const single = SINGLE_CONTROL.has(q.type) && !editing;
+  const required = q.required ? (
+    <span className="ml-1 text-destructive" aria-hidden>
+      *
+    </span>
+  ) : null;
   const heading = (
     <>
       {label}
-      {q.required ? (
-        <span className="ml-1 text-destructive" aria-hidden>
-          *
-        </span>
-      ) : null}
+      {required}
       {q.required ? <span className="sr-only"> (required)</span> : null}
     </>
   );
-  const inner = (
+  const inner = editing ? (
+    <>
+      <div id={ids.label} className="flex items-baseline">
+        <InlineText
+          label="Question title"
+          value={label}
+          placeholder="Type a question"
+          onChange={(v) => editing.onEdit({ label: v })}
+          className="text-lg font-semibold"
+        />
+        {required}
+      </div>
+      <InlineText
+        label="Question description"
+        multiline
+        value={help ?? ""}
+        placeholder="Description (optional)"
+        onChange={(v) => editing.onEdit({ help: v })}
+        className="-mt-2 text-muted-foreground"
+      />
+      <Suspense fallback={<Skeleton className="h-11 w-full max-w-md rounded-full" />}>
+        <Control
+          {...props}
+          inputId={ids.input}
+          labelId={ids.label}
+          describedBy={describedBy}
+          invalid={error !== undefined}
+        />
+      </Suspense>
+      {error ? (
+        <p id={ids.error} className="text-sm font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </>
+  ) : (
     <>
       {single ? (
         <label id={ids.label} htmlFor={ids.input} className="text-lg font-semibold">
@@ -138,8 +186,20 @@ export function QuestionField({
       ) : null}
     </>
   );
+  // While editing, focusing anything in a question selects it in the builder.
+  const select = editing
+    ? {
+        onFocusCapture: editing.onSelect,
+        onPointerDown: editing.onSelect,
+        "data-selected": editing.selected || undefined,
+      }
+    : {};
+  const frame = cn(
+    editing &&
+      "-mx-3 rounded-xl px-3 py-2 ring-1 ring-transparent transition-shadow hover:ring-border data-selected:ring-2 data-selected:ring-tool",
+  );
   return single ? (
-    <div id={base} data-question={q.id} className="grid gap-3">
+    <div id={base} data-question={q.id} className={cn("grid gap-3", frame)} {...select}>
       {inner}
     </div>
   ) : (
@@ -148,7 +208,8 @@ export function QuestionField({
       data-question={q.id}
       aria-labelledby={ids.label}
       aria-describedby={describedBy}
-      className="m-0 grid min-w-0 gap-3 border-0 p-0"
+      className={cn("m-0 grid min-w-0 gap-3 border-0 p-0", frame)}
+      {...select}
     >
       {inner}
     </fieldset>

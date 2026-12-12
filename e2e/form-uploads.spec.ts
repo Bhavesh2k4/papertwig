@@ -178,11 +178,12 @@ test("the owner adds pictures in the builder and the live page shows them", asyn
 });
 
 test("the builder's picture slots fit a phone screen", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   await newForm(page, "Phone");
   await addQuestion(page, "Picture choice", "Pick");
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  // On a phone the question's settings open in the Edit sheet.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Edit question 1" }).click();
   await expect(page.getByRole("button", { name: "Upload picture for option 1" })).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
