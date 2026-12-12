@@ -4,10 +4,37 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 04-waitlist-template (Phase 3 exit gate passed; production waits
 for the domain step under Open)
-**Current slice:** navigation (plain names in the sidebar, bird names in the top bar),
-between Phase 4 slices 1 and 2, on branch `sidebar-plain-names`, not pushed yet. Next:
-owner's review; then slice 2 (join and verify). PR #31 (slice 1, Waitlist template) is
-merged. Still open from Phase 3 slice 9: owner's check of a real summary on preview.
+**Current slice:** 2 (join and verify), in PR #33, stacked on the navigation PR #32
+(merge #32 first). Next: owner's review, then slice 3 (referrals). PR #31 (slice 1) is merged. Still open from Phase 3 slice 9:
+owner's check of a real summary on preview.
+
+## Phase 4 slice 2: waitlist join and verify, 2026-12-12
+
+- Migration 0011 adds `waitlist_entry` (one per form and normalised email; token hash,
+  sent and verified times). A waitlist publishes only with a required, always-shown email
+  question that no jump skips. A join stores the entry and a sealed
+  `waitlist.verify_email` outbox row; a repeat stores nothing, answers 201 like a first
+  join, and gets a new link at most every 10 minutes while unconfirmed. The jobs Worker
+  sends from the monthly email allowance. `/verify?t=` shows "Confirm my email"; the
+  button posts to `/verify/confirm`. ARCHITECTURE (Waitlist join and verify); DECISIONS
+  2026-12-12.
+- New for the pages Worker: secret `OUTBOX_KEY` (same value as app and jobs; secrets/.env
+  locally, cf deployed) and the `QUEUE` producer binding. Preview and production need
+  `cf workers secrets update OUTBOX_KEY --worker <pages worker> --type secret_text`
+  before this deploys. Nothing new for app or jobs.
+- Evidence: `pnpm check`, `typecheck`, `test` 855/855 (core waitlist 8, email 2, jobs
+  handler 4, pages submit 6 new and verify 11), `test:db` 182/182 (`waitlist.db.test.ts`
+  15: join, repeat with another case, cooldown and new link, confirmed gets nothing,
+  five joins at once with one email, spam and over-quota, link once/expired/other
+  host, A cannot reach B, cascade, checks, allowance under concurrency, publish rule),
+  `build` (known vinext warnings only). e2e: `waitlist-verify.spec.ts` 2/2 (join on a
+  phone, sealed link to the project's host, page changes nothing, keyboard confirm,
+  link then dead, repeat join with another case shows the same page and stores
+  nothing). Full e2e run: 3 failures (form-publish project table, exit-gate upload, typed
+  signature) that passed 33/33 when those specs and form-submit ran twice each. Screens
+  of the confirm page (confirm, busy, invalid, confirmed) at 390 and 1440.
+- Not tested: a real email through Resend (jobs test uses a fake sender), the deployed
+  queue binding, a mail scanner opening the link. Not checked with a screen reader.
 
 ## Navigation: plain names in the sidebar, 2026-12-12
 

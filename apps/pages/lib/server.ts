@@ -1,4 +1,5 @@
 import { env, waitUntil } from "cloudflare:workers";
+import { importSealKey, type OutboxMessage } from "@papertwig/core";
 import { importFileLinkKey } from "@papertwig/core/file-link";
 import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
 import type { Db } from "@papertwig/db/outbox";
@@ -8,9 +9,10 @@ import { log } from "@papertwig/platform/log";
 import type { SnapshotStore } from "@papertwig/platform/snapshots";
 
 // The pages Worker's only reader of Cloudflare bindings. Everything else asks here. It
-// holds no session and two secrets: FILE_LINK_KEY, which only checks the app's file links,
-// and TURNSTILE_SECRET_KEY, which only checks visitors' Turnstile tokens. The app's cookies
-// never reach these hosts.
+// holds no session and three secrets: FILE_LINK_KEY, which only checks the app's file
+// links, TURNSTILE_SECRET_KEY, which only checks visitors' Turnstile tokens, and
+// OUTBOX_KEY, which only seals the waitlist's confirmation jobs. The app's cookies never
+// reach these hosts.
 
 /** Where published pages live: PAGES_URL. Throws (a 500, logged) when it is missing. */
 export function pagesSite(): PagesSite {
@@ -65,6 +67,26 @@ export function fileLinkKey(): Promise<CryptoKey> {
     log.error("pages.env", { error: "Missing or invalid environment variables: FILE_LINK_KEY" });
     throw err;
   });
+}
+
+/** Seals outbox payloads (waitlist confirmation emails). Throws (a 500, logged) when missing. */
+export function outboxKey(): Promise<CryptoKey> {
+  return importSealKey(env.OUTBOX_KEY ?? "").catch((err: unknown) => {
+    log.error("pages.env", { error: "Missing or invalid environment variables: OUTBOX_KEY" });
+    throw err;
+  });
+}
+
+/**
+ * Wakes the jobs Worker for a stored outbox row. The row is already committed and the
+ * sweeper picks it up within about three minutes, so a failure is logged, not shown.
+ */
+export async function enqueue(jobId: string): Promise<void> {
+  try {
+    await env.QUEUE.send({ id: jobId } satisfies OutboxMessage);
+  } catch (err) {
+    log.warn("outbox.enqueue", { jobId, error: err instanceof Error ? err.name : "unknown" });
+  }
 }
 
 export function withPagesDb<T>(fn: (db: Db) => Promise<T>): Promise<T> {

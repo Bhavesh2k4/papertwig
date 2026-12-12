@@ -34,6 +34,7 @@ const deps = {
   readLive: async () => null,
   files: noFiles,
   claimDigest: async () => null,
+  takeEmail: async () => true,
   appUrl: "https://app.example",
 };
 
@@ -84,6 +85,79 @@ describe("auth.magic_link handler", () => {
     expect(logged).toContain("validation_error");
     expect(logged).not.toContain(link.email);
     expect(logged).not.toContain("t0k3n");
+  });
+});
+
+describe("waitlist.verify_email handler", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const signup = {
+    email: "ada@example.test",
+    url: "https://launch.pages.example/verify?t=s3cr3tT0ken",
+    formName: "Launch list",
+  };
+  const theirs = (data: unknown, workspaceId: string | null = "ws_a"): OutboxJob => ({
+    ...job(data),
+    topic: "waitlist.verify_email",
+    workspaceId,
+  });
+
+  function handlerWith(result: SendResult, allowance = true) {
+    const send = vi.fn(async () => result);
+    const takeEmail = vi.fn(async () => allowance);
+    const handlers = createHandlers({ ...deps, send, from: "Papertwig <f@x.test>", takeEmail });
+    const handle = (j: OutboxJob) => handlers["waitlist.verify_email"](j, tx);
+    return { send, takeEmail, handle };
+  }
+
+  it("takes one email of the row's workspace, then sends the link keyed by the job", async () => {
+    const { send, takeEmail, handle } = handlerWith({ ok: true });
+    await handle(theirs(signup));
+    expect(takeEmail).toHaveBeenCalledWith(tx, "ws_a");
+    const [message, key] = send.mock.calls[0] as unknown as [Record<string, string>, string];
+    expect(message.to).toBe(signup.email);
+    expect(message.subject).toBe("Confirm your email for Launch list");
+    expect(message.text).toContain(signup.url);
+    expect(key).toBe("waitlist-verify/0190a000-0000-7000-8000-000000000001");
+  });
+
+  it("sends nothing past the month's allowance, and the job is done", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const { send, handle } = handlerWith({ ok: true }, false);
+    await handle(theirs(signup));
+    expect(send).not.toHaveBeenCalled();
+    expect(info.mock.calls.flat().join("\n")).not.toContain(signup.email);
+  });
+
+  it("refuses a malformed payload or a job with no workspace, taking and sending nothing", async () => {
+    const { send, takeEmail, handle } = handlerWith({ ok: true });
+    await expect(handle(theirs({ ...signup, url: "nope" }))).rejects.toBeInstanceOf(PermanentError);
+    await expect(handle(theirs(signup, null))).rejects.toBeInstanceOf(PermanentError);
+    expect(takeEmail).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("counts a used key as sent, stops on a refusal, retries the rest; logs no address or link", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const used = handlerWith({
+      ok: false,
+      permanent: true,
+      code: "invalid_idempotent_request",
+      status: 409,
+    });
+    await expect(used.handle(theirs(signup))).resolves.toBeUndefined();
+    const refused = handlerWith({
+      ok: false,
+      permanent: true,
+      code: "validation_error",
+      status: 422,
+    });
+    await expect(refused.handle(theirs(signup))).rejects.toBeInstanceOf(PermanentError);
+    const later = handlerWith({ ok: false, permanent: false, code: "rate_limit", status: 429 });
+    const err = await later.handle(theirs(signup)).catch((e: unknown) => e);
+    expect(err).not.toBeInstanceOf(PermanentError);
+    const logged = warn.mock.calls.flat().join("\n");
+    expect(logged).not.toContain(signup.email);
+    expect(logged).not.toContain("s3cr3tT0ken");
   });
 });
 
@@ -238,6 +312,7 @@ describe("snapshot handlers", () => {
       },
       files: noFiles,
       claimDigest: deps.claimDigest,
+      takeEmail: deps.takeEmail,
       appUrl: deps.appUrl,
     });
     const at = (topic: OutboxJob["topic"], payload: unknown, workspaceId: string | null = ws) =>

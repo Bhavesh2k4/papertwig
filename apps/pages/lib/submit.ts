@@ -23,11 +23,19 @@ import {
 } from "@papertwig/core/submit";
 import type { TurnstileResult } from "@papertwig/core/turnstile";
 import { readCapped } from "@papertwig/core/upload";
+import {
+  hashVerifyToken,
+  newVerifyToken,
+  normaliseEmail,
+  VERIFY_PATH,
+  waitlistEmailQuestion,
+} from "@papertwig/core/waitlist";
 import type {
   NewSubmission,
   StoreSubmissionResult,
   SubmitTarget,
 } from "@papertwig/db/public-submission";
+import type { WaitlistJoin } from "@papertwig/db/public-waitlist";
 
 // A visitor's response (Phase 3 slice 7; ARCHITECTURE.md, Submit). Its own file, with the
 // database, Turnstile and rate limiter passed in, so it is tested without Workers.
@@ -44,6 +52,12 @@ import type {
 // "one response per person" on, is refused after the idempotency check (so a retry of a
 // stored response still succeeds); the cap on responses is checked inside the store's
 // transaction. A stored response to a one-per-person form sets the answered cookie.
+//
+// Waitlists (Phase 4 slice 2): a join that is not spam carries the email, normalised, and a
+// new confirmation link for this host. The store keeps one entry per email; a repeat join
+// stores nothing new and is answered exactly like a first one (201), so the reply never
+// says whether an email was already listed. A queued confirmation email wakes the jobs
+// Worker after the transaction.
 
 export type SubmitDeps = {
   site: PagesSite;
@@ -62,6 +76,10 @@ export type SubmitDeps = {
   ) => Promise<TurnstileResult>;
   plan: (workspaceId: string) => PlanKey;
   store: (target: SubmitTarget, row: NewSubmission) => Promise<StoreSubmissionResult>;
+  /** Seals waitlist confirmation jobs (OUTBOX_KEY). */
+  outboxKey: () => Promise<CryptoKey>;
+  /** Wakes the jobs Worker for a committed outbox row; never throws. */
+  enqueue: (jobId: string) => Promise<void>;
   now: () => Date;
 };
 
@@ -123,20 +141,25 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
   if (!human.ok) return refuse(403, SUBMIT_ERRORS.human);
 
   const limits = PLANS[deps.plan(target.workspaceId)].limits;
+  const spam = isHoneypotFilled(input.data.website);
+  const answers = checked.data.answers;
+  const origin = `${deps.site.protocol}//${host}`;
   const stored = await deps.store(target, {
     formId: target.formId,
     versionId: target.versionId,
     idempotencyKey: input.data.idempotencyKey,
-    answers: checked.data.answers,
+    answers,
     hidden: checked.data.hidden,
-    spam: isHoneypotFilled(input.data.website),
-    uploads: answerUploads(definition, checked.data.answers),
+    spam,
+    uploads: answerUploads(definition, answers),
     responsesLimit: limits.responses,
     submissionFileBytes: limits.submissionFileBytes,
     maxResponses: settings.maxResponses,
+    waitlist: spam ? undefined : await waitlistJoin(target, definition, answers, origin, deps),
     now,
   });
   if (stored.ok) {
+    if (!stored.duplicate && stored.jobId) await deps.enqueue(stored.jobId);
     const reply = submitReply(stored.duplicate ? 200 : 201, { ok: true });
     if (settings.onePerPerson) {
       const secure = deps.site.protocol === "https:";
@@ -148,6 +171,34 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
   if (stored.error === "files") return refuse(409, SUBMIT_ERRORS.files);
   if (stored.error === "files_too_big") return refuse(413, SUBMIT_ERRORS.tooBig);
   return refuse(404, SUBMIT_ERRORS.notTaking);
+}
+
+/**
+ * A waitlist join: the email answer, normalised, and a new one-time link to this host's
+ * confirm page. Only the token's hash is stored; the link travels sealed in the outbox.
+ * Every published waitlist has the email question (core waitlistProblems); without an
+ * answer the response is stored as a plain one.
+ */
+async function waitlistJoin(
+  target: SubmitTarget,
+  definition: FormDefinition,
+  answers: Record<string, unknown>,
+  origin: string,
+  deps: Pick<SubmitDeps, "outboxKey">,
+): Promise<WaitlistJoin | undefined> {
+  if (target.kind !== "waitlist") return undefined;
+  const question = waitlistEmailQuestion(definition);
+  const answer = question ? answers[question.id] : undefined;
+  if (typeof answer !== "string") return undefined;
+  const email = normaliseEmail(answer);
+  const token = newVerifyToken();
+  const url = `${origin}${VERIFY_PATH}?${new URLSearchParams({ t: token })}`;
+  return {
+    email,
+    tokenHash: await hashVerifyToken(token),
+    payload: { email, url, formName: target.name },
+    key: await deps.outboxKey(),
+  };
 }
 
 /** The JSON body within SUBMIT_BODY_BYTES; anything unreadable is null (a 400). */

@@ -28,7 +28,8 @@
     "./project-rules": "./src/project-rules.ts",
     "./submit": "./src/submit.ts",
     "./turnstile": "./src/turnstile.ts",
-    "./upload": "./src/upload.ts"
+    "./upload": "./src/upload.ts",
+    "./waitlist": "./src/waitlist.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

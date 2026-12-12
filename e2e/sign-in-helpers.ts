@@ -37,7 +37,13 @@ async function unseal(key: CryptoKey, id: string, payload: { iv: string; ct: str
 }
 
 // The newest magic link sent to `email`. Retries for a few seconds while the row lands.
-export async function magicLinkFor(email: string): Promise<string> {
+export function magicLinkFor(email: string): Promise<string> {
+  return sealedLinkFor("auth.magic_link", email);
+}
+
+// The newest link in an outbox email of this topic to `email` (magic links, waitlist
+// confirmations). Retries for a few seconds while the row lands.
+export async function sealedLinkFor(topic: string, email: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
     b64(localEnv().OUTBOX_KEY ?? ""),
@@ -50,8 +56,9 @@ export async function magicLinkFor(email: string): Promise<string> {
   try {
     for (let attempt = 0; attempt < 20; attempt++) {
       const { rows } = await client.query<{ id: string; payload: { iv: string; ct: string } }>(
-        `select id, payload from outbox where topic = 'auth.magic_link' and payload is not null
+        `select id, payload from outbox where topic = $1 and payload is not null
          and created_at > now() - interval '5 minutes' order by created_at desc limit 50`,
+        [topic],
       );
       for (const row of rows) {
         const data = await unseal(key, row.id, row.payload);
@@ -62,7 +69,7 @@ export async function magicLinkFor(email: string): Promise<string> {
   } finally {
     await client.end();
   }
-  throw new Error("No magic link found for this address");
+  throw new Error(`No ${topic} link found for this address`);
 }
 
 // Asks for a link the way the sign-in form does (a same-origin form post).
