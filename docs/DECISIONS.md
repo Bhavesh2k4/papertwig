@@ -2,6 +2,22 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-12: Arrow keys move between questions
+
+- In the visitor's form (and the Preview dialog), in steps and sections: down and right
+  go on, checked like OK, and never submit from the last page; up and left go back.
+  Controls that use the arrows keep them: radios (they pick the option, as before),
+  dropdowns, the slider, long text, date and other popups. A one-line text box gives up
+  only up and down, as left and right move its cursor. Modifier keys are left alone.
+  The keys work whether or not the corner arrows are shown.
+- In the builder's preview the arrows walk the question list, answers unchecked, and the
+  list and settings follow. The corner arrows and OK there now move the selection too
+  (they used to move only the preview).
+- The form takes focus (not a tab stop) when the stage is clicked, so the arrows reach
+  it. No page-wide key listener: arrows elsewhere in the builder still scroll its panels.
+- Why: the owner asked for it. Change if: visitors need the arrows to scroll a long
+  sections page (Space and Page Down still do).
+
 ## 2026-12-12: Logic tab matched to the mockups
 
 - The Logic map is our own HTML and SVG (`logic-layout.ts`, `logic-map.tsx`):

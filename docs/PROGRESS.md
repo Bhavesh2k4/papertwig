@@ -4,10 +4,22 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
-**Current slice:** Logic tab matched to the owner's mockups (extended Phase 3, DECISIONS
-2026-12-12, Logic tab matched to the mockups). Next: owner's review; then the Phase 4
-slice 1 (waitlist template) plan. PR #29 (builder mockups) is merged. Still open from
-slice 9: owner's check of a real summary on preview.
+**Current slice:** Logic tab matched to the owner's mockups, then arrow keys between
+questions (extended Phase 3, DECISIONS 2026-12-12), pushed on branch
+`logic-tab-arrows`, no PR yet. Next: owner's review; then the Phase 4 slice 1 (waitlist
+template) plan. PR #29 (builder mockups) is merged. Still open from slice 9: owner's check of a real
+summary on preview.
+
+## Arrow keys between questions, 2026-12-12
+
+- Visitor's form and Preview dialog: down and right go on (checked like OK, never
+  submit), up and left go back; radios, dropdowns, slider and long text keep their
+  arrows; one-line text boxes give up up and down only. Builder preview: the arrows walk
+  the question list and the list and settings follow; corner arrows and OK there now
+  move the selection too. DECISIONS 2026-12-12, Arrow keys move between questions.
+- Evidence: `arrow-keys.test.ts` (4 tests); e2e renderer, builder and exit-gate specs
+  26/26 with a new arrow-key test in each of the first two; `pnpm check`, `typecheck`,
+  `test` 807/807, `build` pass. Not checked with a screen reader or on a real phone.
 
 ## Logic tab matched to the owner's mockups, 2026-12-12
 

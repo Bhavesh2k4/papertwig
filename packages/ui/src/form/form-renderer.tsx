@@ -34,6 +34,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { arrowStep } from "./arrow-keys";
 import { CornerArrows } from "./corner-arrows";
 import { EndingScreen } from "./ending-screen";
 import { QuestionField } from "./question";
@@ -163,6 +164,9 @@ export function FormRenderer({
     moved.current = true;
     setErrors({});
     setPage(to);
+    // The builder's list and settings follow the preview to its new page.
+    const first = pages[to]?.questions[0];
+    if (editing && first) editing.onSelect(first.id);
   };
 
   const showProblems = (problems: Record<string, string>) => {
@@ -200,13 +204,37 @@ export function FormRenderer({
     }
   };
 
+  // Arrow keys (arrow-keys.ts). The builder moves its selection along the list, answers
+  // unchecked; a visitor goes on as OK does, but never submits, or goes back.
+  const onArrow = (e: KeyboardEvent<HTMLFormElement>, t: HTMLElement) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const by = arrowStep(e.key, t);
+    if (by === 0) return;
+    if (editing) {
+      const from = selected ?? current?.questions[0]?.id;
+      const to = def.questions[def.questions.findIndex((q) => q.id === from) + by];
+      if (!to) return;
+      e.preventDefault();
+      editing.onSelect(to.id);
+      // The focused field may leave with its page: keep the keys coming to the form.
+      e.currentTarget.focus({ preventScroll: true });
+      return;
+    }
+    if (!paged || status !== "filling" || (by < 0 ? index === 0 : last)) return;
+    e.preventDefault();
+    if (by < 0) go(index - 1);
+    else e.currentTarget.requestSubmit();
+  };
+
   // Steps and sections: Enter continues (DESIGN.md). Ctrl or Cmd+Enter in long text.
   const onKeyDown = (e: KeyboardEvent<HTMLFormElement>) => {
-    if (!paged || e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    if (e.nativeEvent.isComposing) return;
     const t = e.target as HTMLElement;
     // Portaled popups (select lists, the calendar) are not inside the form element. Base UI
     // radios cancel Enter themselves, so a cancelled event still counts here.
     if (!e.currentTarget.contains(t)) return;
+    if (e.key !== "Enter") return onArrow(e, t);
+    if (!paged || e.shiftKey) return;
     if (t.tagName === "TEXTAREA" && !(e.metaKey || e.ctrlKey)) return;
     const role = t.getAttribute("role");
     if (t.tagName === "BUTTON" && role !== "radio" && role !== "checkbox") return;
@@ -243,11 +271,13 @@ export function FormRenderer({
   return (
     <form
       ref={formRef}
+      // A click on the stage focuses the form, so the arrow keys reach it. Not a tab stop.
+      tabIndex={-1}
       noValidate
       onSubmit={next}
       onKeyDown={onKeyDown}
       data-ready={ready || undefined}
-      className={stage}
+      className={cn(stage, "outline-none")}
     >
       {paged && settings.progressBar && pages.length > 1 && !skipped ? (
         <Progress.Root value={Math.round(progress(index, pages) * 100)} className="shrink-0">

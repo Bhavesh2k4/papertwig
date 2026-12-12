@@ -122,6 +122,30 @@ test("build a form: add, edit, reorder by keyboard, delete, autosave survives a 
   await setLabel(page, "Your name");
   await saved(page);
 
+  // Arrow keys on the preview walk the list, answers unchecked (the email is empty), and
+  // the list and the settings follow. Up and down work from the title box as well.
+  await preview.locator("form").click({ position: { x: 8, y: 40 } });
+  await page.keyboard.press("ArrowDown");
+  await expect(title).toHaveValue("Your email");
+  await page.keyboard.press("ArrowRight");
+  await expect(title).toHaveValue("How did you hear of us?");
+  await expect(page.getByRole("button", { name: /^Question 3, Single choice:/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(settings(page).getByRole("textbox", { name: "Option 1" })).toHaveValue("A friend");
+  await title.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(title).toHaveValue("Your email");
+  // Left and right stay with the title box's cursor.
+  await title.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(title).toHaveValue("Your email");
+  await expect(page.getByRole("button", { name: /^Question 2, Email:/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+
   await moveUp(page, "Move question 3, How did you hear of us?", 2, 3);
   await expect
     .poll(() => labels(page))
