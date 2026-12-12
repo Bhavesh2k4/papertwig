@@ -26,7 +26,7 @@ function waitlistForm(): FormDefinition {
       {
         id: "e1",
         title: "You're on the waitlist!",
-        body: "Thanks for joining. We'll let you know when it's your turn.",
+        body: "Check your inbox to confirm your spot.",
         confetti: true,
         share: true,
       },

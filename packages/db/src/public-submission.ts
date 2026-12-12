@@ -3,6 +3,7 @@ import type { AnswerUploads } from "@papertwig/core/submit";
 import { and, count, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import type { Db } from "./outbox.ts";
+import { addEntry, isEntryTaken, lockEntry, rejoin, type WaitlistJoin } from "./public-waitlist.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { project } from "./schema/project.ts";
 import { submission, submissionKey } from "./schema/submission.ts";
@@ -22,6 +23,9 @@ export type SubmitTarget = {
   schema: unknown;
   /** The form's password hash, when it has one (builder refresh). */
   passwordHash: string | null;
+  kind: "form" | "waitlist";
+  /** The form's name, for the waitlist's confirmation email. */
+  name: string;
 };
 
 /**
@@ -43,6 +47,8 @@ export async function findSubmitTarget(
       versionId: formVersion.id,
       schema: formVersion.schema,
       passwordHash: form.passwordHash,
+      kind: form.kind,
+      name: form.name,
     })
     .from(project)
     .innerJoin(
@@ -119,13 +125,26 @@ export type NewSubmission = {
   submissionFileBytes: number;
   /** "Close after a number of responses": refuse once the form has this many. */
   maxResponses?: number;
+  /** A waitlist's email and confirmation link (Phase 4 slice 2); not for spam. */
+  waitlist?: WaitlistJoin;
   now: Date;
 };
 
 export type SubmissionStatus = "accepted" | "over_quota" | "spam";
 
 export type StoreSubmissionResult =
-  | { ok: true; duplicate: false; id: string; status: SubmissionStatus }
+  /**
+   * `jobId`: a waitlist.verify_email job to enqueue, or null. `again`: the email was already
+   * on the waitlist, so `id` is the response that put it there and nothing new was stored.
+   */
+  | {
+      ok: true;
+      duplicate: false;
+      id: string;
+      status: SubmissionStatus;
+      jobId: string | null;
+      again?: true;
+    }
   | { ok: true; duplicate: true }
   | { ok: false; error: "files" | "files_too_big" | "form_not_found" | "full" };
 
@@ -142,6 +161,10 @@ class Rollback extends Error {
  * The uploads must be this form's unattached answer files for those very questions, all of
  * them, within the plan's bytes per response; otherwise nothing is stored. Longer than
  * usual on purpose: the steps share one transaction, and their order is the point.
+ *
+ * A waitlist response (Phase 4 slice 2) whose email is already listed stores and counts
+ * nothing (waitlist.ts rejoin) and looks the same to the visitor. A new email adds an
+ * entry and its confirmation job, if the response is accepted (not over the cap).
  */
 export async function storeSubmission(
   db: Db,
@@ -161,6 +184,21 @@ export async function storeSubmission(
         if ((await countResponses(tx, workspaceId, input.formId)) >= input.maxResponses) {
           throw new Rollback({ ok: false, error: "full" });
         }
+      }
+      const join = input.spam ? undefined : input.waitlist;
+      const listed = join && (await lockEntry(tx, workspaceId, input.formId, join.email));
+      if (join && listed) {
+        const again = await rejoin(tx, workspaceId, { ...input, join }, listed);
+        if (again.keyTaken) throw new Rollback({ ok: true, duplicate: true });
+        const id = listed.submissionId;
+        return {
+          ok: true,
+          duplicate: false,
+          id,
+          status: "accepted",
+          jobId: again.jobId,
+          again: true,
+        };
       }
       let status: SubmissionStatus = "spam";
       if (!input.spam) {
@@ -186,6 +224,7 @@ export async function storeSubmission(
         versionId: input.versionId,
         answers: input.answers,
         hidden: input.hidden,
+        email: input.waitlist?.email ?? null,
         status,
         counted: !input.spam,
         // Spam and hidden responses never go into the daily summary (slice 9).
@@ -229,10 +268,22 @@ export async function storeSubmission(
           throw new Rollback({ ok: false, error: "files_too_big" });
         }
       }
-      return { ok: true, duplicate: false, id, status };
+      const jobId =
+        join && status === "accepted"
+          ? await addEntry(tx, workspaceId, {
+              formId: input.formId,
+              submissionId: id,
+              createdAt,
+              join,
+            })
+          : null;
+      return { ok: true, duplicate: false, id, status, jobId };
     });
   } catch (err) {
     if (err instanceof Rollback) return err.result;
+    // Another response with this email got in first: run again, now as a second join
+    // (the entry is there, so this cannot fail the same way twice).
+    if (input.waitlist && isEntryTaken(err)) return storeSubmission(db, workspaceId, input);
     if (isFormGone(err)) return { ok: false, error: "form_not_found" };
     throw err;
   }

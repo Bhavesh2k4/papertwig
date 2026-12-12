@@ -5,6 +5,7 @@ import {
   PermanentError,
   ResponseDigestPayload,
   SnapshotDeletePayload,
+  WaitlistVerifyPayload,
 } from "@papertwig/core";
 import type { OutboxHandlers, Tx } from "@papertwig/db/outbox";
 import type { ResponseDigest } from "@papertwig/db/response-digest";
@@ -13,6 +14,7 @@ import {
   magicLinkEmail,
   responseDigestEmail,
   type SendResult,
+  waitlistVerifyEmail,
 } from "@papertwig/email";
 import { deleteFilesUnder, type FileStore, formFilesPrefix } from "@papertwig/platform/files";
 import { log } from "@papertwig/platform/log";
@@ -33,6 +35,9 @@ type ReadLive = (
 /** Takes the workspace's responses not yet in a summary, in `tx` (db response-digest.ts). */
 type ClaimDigest = (tx: Tx, workspaceId: string) => Promise<ResponseDigest | null>;
 
+/** Takes one email from the workspace's monthly allowance in `tx`; false when none is left. */
+type TakeEmail = (tx: Tx, workspaceId: string) => Promise<boolean>;
+
 // One handler per outbox topic. Each must be safe to run twice for the same job id.
 export function createHandlers(deps: {
   send: Send;
@@ -41,6 +46,7 @@ export function createHandlers(deps: {
   readLive: ReadLive;
   files: FileStore;
   claimDigest: ClaimDigest;
+  takeEmail: TakeEmail;
   /** The app's origin, for the links to the responses. */
   appUrl: string;
 }): OutboxHandlers {
@@ -106,6 +112,27 @@ export function createHandlers(deps: {
         }
         if (sent === 0 && refused) throw new PermanentError(refused);
       });
+    },
+    // A waitlist signup's confirmation link (Phase 4 slice 2). It costs one email of the
+    // workspace's month (the row's workspace, never the payload's); with none left it is
+    // not sent and the entry stays unconfirmed (PRODUCT.md, Emails). A failed send rolls
+    // the count back with the job's transaction; a retry is not sent twice (key: job).
+    "waitlist.verify_email": async (job, tx) => {
+      const parsed = WaitlistVerifyPayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      if (!(await deps.takeEmail(tx, job.workspaceId))) {
+        log.info("waitlist.verify_email.over_allowance", { jobId: job.id });
+        return;
+      }
+      const { email, url, formName } = parsed.data;
+      const result = await deps.send(
+        { from: deps.from, to: email, ...waitlistVerifyEmail({ formName, url }) },
+        `waitlist-verify/${job.id}`,
+      );
+      if (result.ok || result.code === IDEMPOTENCY_KEY_USED) return;
+      logSendFailure(job.id, result);
+      if (result.permanent) throw new PermanentError(result.code);
+      throw new Error("email send failed");
     },
     "auth.magic_link": async (job) => {
       const parsed = MagicLinkPayload.safeParse(job.data);

@@ -234,6 +234,7 @@ export async function publishForm(
     const [row] = await tx
       .select({
         slug: form.slug,
+        kind: form.kind,
         draft: form.draftSchema,
         revision: form.draftRevision,
         liveId: form.publishedVersionId,
@@ -251,7 +252,7 @@ export async function publishForm(
       .where(and(eq(form.workspaceId, workspaceId), eq(form.id, input.id)));
     if (!row) return { ok: false, error: "not_found" };
     if (row.revision !== input.revision) return { ok: false, error: "conflict" };
-    const problems = publishProblems(row.draft, row.slug, plan);
+    const problems = publishProblems(row.draft, row.slug, plan, row.kind);
     if (problems.length === 0) {
       problems.push(
         ...(await missingPictures(workspaceId, tx, input.id, row.draft as FormDefinition)),

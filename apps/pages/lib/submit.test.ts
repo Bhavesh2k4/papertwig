@@ -1,10 +1,12 @@
-import { FormDefinition } from "@papertwig/core";
+import { FormDefinition, importSealKey } from "@papertwig/core";
 import { AVAILABILITY_MESSAGES, answeredCookie, unlockCookie } from "@papertwig/core/form-access";
 import { hashPassword, unlockToken } from "@papertwig/core/form-password";
 import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
 import { PLANS } from "@papertwig/core/plans";
 import { SUBMIT_BODY_BYTES, SUBMIT_ERRORS } from "@papertwig/core/submit";
+import { hashVerifyToken } from "@papertwig/core/waitlist";
 import type { StoreSubmissionResult, SubmitTarget } from "@papertwig/db/public-submission";
+import type { WaitlistJoin } from "@papertwig/db/public-waitlist";
 import { describe, expect, it, vi } from "vitest";
 import { handleSubmit, type SubmitDeps } from "./submit.ts";
 
@@ -57,6 +59,8 @@ const target: SubmitTarget = {
   versionId: VERSION,
   schema: definition,
   passwordHash: null,
+  kind: "form",
+  name: "Apply",
 };
 const NOW = new Date("2026-12-09T10:00:00Z");
 
@@ -74,8 +78,11 @@ function deps(over: Partial<SubmitDeps> = {}) {
         duplicate: false,
         id: "s",
         status: "accepted",
+        jobId: null,
       }),
     ),
+    outboxKey: vi.fn(() => importSealKey(btoa("k".repeat(32)))),
+    enqueue: vi.fn(async () => {}),
     now: () => NOW,
     ...over,
   } satisfies SubmitDeps;
@@ -356,5 +363,102 @@ describe("handleSubmit with access settings", () => {
   it("sets no cookie when the form allows several responses", async () => {
     const res = await handleSubmit(request(valid), deps());
     expect(res.headers.get("set-cookie")).toBeNull();
+  });
+});
+
+describe("handleSubmit on a waitlist", () => {
+  const waitlist: SubmitTarget = {
+    ...target,
+    kind: "waitlist",
+    name: "Launch",
+    schema: FormDefinition.parse({
+      layout: "steps",
+      questions: [
+        { id: "q1", type: "email", label: "Email", required: true },
+        { id: "q2", type: "short_text", label: "Name", required: false },
+      ],
+    }),
+  };
+  const join = { versionId: VERSION, idempotencyKey: KEY, answers: { q1: " Ada@Example.com " } };
+  const stored = (over: Partial<Extract<StoreSubmissionResult, { duplicate: false }>> = {}) =>
+    vi.fn(
+      async (): Promise<StoreSubmissionResult> => ({
+        ok: true,
+        duplicate: false,
+        id: "s",
+        status: "accepted",
+        jobId: "job",
+        ...over,
+      }),
+    );
+  const sent = (store: ReturnType<typeof stored>) =>
+    (store.mock.calls[0] as unknown as [SubmitTarget, { waitlist?: WaitlistJoin }])[1].waitlist;
+
+  it("passes the email, normalised, with a new link to this host, and wakes the jobs Worker", async () => {
+    const store = stored();
+    const d = deps({ findTarget: vi.fn(async () => waitlist), store });
+    expect((await handleSubmit(request(join), d)).status).toBe(201);
+    const w = sent(store);
+    if (!w) throw new Error("no join");
+    expect(w.email).toBe("ada@example.com");
+    expect(w.payload.email).toBe("ada@example.com");
+    expect(w.payload.formName).toBe("Launch");
+    const link = new URL(w.payload.url);
+    expect(`${link.origin}${link.pathname}`).toBe("https://acme.papertwig.link/verify");
+    const token = link.searchParams.get("t") ?? "";
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(w.tokenHash).toBe(await hashVerifyToken(token));
+    expect(d.enqueue).toHaveBeenCalledWith("job");
+  });
+
+  it("answers a repeat email exactly like a new one, and wakes nobody when no email is due", async () => {
+    const first = deps({ findTarget: vi.fn(async () => waitlist), store: stored() });
+    const again = deps({
+      findTarget: vi.fn(async () => waitlist),
+      store: stored({ jobId: null, again: true }),
+    });
+    const a = await handleSubmit(request(join), first);
+    const b = await handleSubmit(request(join), again);
+    expect(b.status).toBe(a.status);
+    expect(await b.text()).toBe(await a.text());
+    expect([...b.headers]).toEqual([...a.headers]);
+    expect(again.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("gives a new link each time", async () => {
+    const store = stored();
+    const d = deps({ findTarget: vi.fn(async () => waitlist), store });
+    await handleSubmit(request(join), d);
+    await handleSubmit(request(join), d);
+    const urls = store.mock.calls.map(
+      (c) => (c as unknown as [SubmitTarget, { waitlist: WaitlistJoin }])[1].waitlist.payload.url,
+    );
+    expect(new Set(urls).size).toBe(2);
+  });
+
+  it("lists no spam: a filled honeypot carries no join and reads no key", async () => {
+    const store = stored({ jobId: null });
+    const d = deps({ findTarget: vi.fn(async () => waitlist), store });
+    const res = await handleSubmit(request({ ...join, website: "x" }), d);
+    expect(res.status).toBe(201);
+    expect(sent(store)).toBeUndefined();
+    expect(d.outboxKey).not.toHaveBeenCalled();
+  });
+
+  it("does not wake the jobs Worker for a duplicate", async () => {
+    const d = deps({
+      findTarget: vi.fn(async () => waitlist),
+      store: vi.fn(async () => ({ ok: true, duplicate: true }) as const),
+    });
+    expect((await handleSubmit(request(join), d)).status).toBe(200);
+    expect(d.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("carries no join for an ordinary form", async () => {
+    const store = stored({ jobId: null });
+    const d = deps({ store });
+    await handleSubmit(request(valid), d);
+    expect(sent(store)).toBeUndefined();
+    expect(d.outboxKey).not.toHaveBeenCalled();
   });
 });

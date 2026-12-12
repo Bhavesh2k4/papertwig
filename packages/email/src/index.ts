@@ -1,3 +1,4 @@
 export { type EmailContent, escapeHtml, magicLinkEmail } from "./magic-link.ts";
 export { DIGEST_FORMS_MAX, oneLine, responseDigestEmail } from "./response-digest.ts";
 export { IDEMPOTENCY_KEY_USED, isPermanentStatus, type SendResult, sendEmail } from "./send.ts";
+export { waitlistVerifyEmail } from "./waitlist-verify.ts";

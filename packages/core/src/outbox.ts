@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NAME_MAX } from "./project-rules.ts";
 
 // Outbox message shapes and rules shared by the app (writes rows) and the jobs Worker
 // (processes them). The queue message carries only the row id; everything else is read
@@ -10,6 +11,7 @@ export const OutboxTopic = z.enum([
   "snapshot.delete",
   "files.delete",
   "workspace.response_digest",
+  "waitlist.verify_email",
 ]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 
@@ -47,6 +49,17 @@ export type FilesDeletePayload = z.infer<typeof FilesDeletePayload>;
 // workspace finds nothing and sends nothing.
 export const ResponseDigestPayload = z.object({ day: z.iso.date() });
 export type ResponseDigestPayload = z.infer<typeof ResponseDigestPayload>;
+// Payload of `waitlist.verify_email` (Phase 4 slice 2): the link that confirms a waitlist
+// signup's email. Sealed in the row (it holds a live link and the address). The row's
+// workspace pays for the email (the monthly allowance, plans.ts); `formName` names the
+// waitlist in the email.
+export const WaitlistVerifyPayload = z.object({
+  email: z.email(),
+  url: z.url(),
+  formName: z.string().min(1).max(NAME_MAX),
+});
+export type WaitlistVerifyPayload = z.infer<typeof WaitlistVerifyPayload>;
+
 /** Every day at 08:00 UTC (owner, 2026-12-10). */
 export const RESPONSE_DIGEST_CRON = "0 8 * * *";
 

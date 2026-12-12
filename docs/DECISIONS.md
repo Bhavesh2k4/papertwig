@@ -2,6 +2,35 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-12: Phase 4 slice 2 (waitlist join and verify)
+
+- Publish rule: a waitlist needs a required email question with no show-if rule that no
+  jump can skip; any such question counts, the first is used. Owner chose this over
+  "the template's own question only". Why: owners may rebuild the form; the rule is
+  what the join needs. Change if: owners want two email questions with one chosen.
+- The link opens a page with a "Confirm my email" button; the button confirms (owner's
+  choice). Why: mail scanners open links, and a GET that confirms would confirm for
+  them. Change if: people drop off between the page and the button.
+- One entry per form and email (trimmed, lower case; no plus-address folding until
+  slice 3's anti-abuse rules). A repeat join stores no response, counts nothing and
+  answers 201 like a first join (acceptance: the reply does not reveal a listed email).
+  Its idempotency key points at the first response, so a retry after a lost reply is
+  answered without a new Turnstile token. An unconfirmed entry gets a new link at most
+  every 10 minutes; a confirmed one gets nothing. Links last 7 days; a new link replaces
+  the old one.
+- Only the token's SHA-256 is stored; the link travels sealed in the outbox. The pages
+  Worker now holds `OUTBOX_KEY` (same value as app and jobs) and a producer binding to
+  the outbox queue: it writes the job, the jobs Worker sends it.
+- Confirmation emails come from the workspace's monthly email allowance (`plans.ts`),
+  taken in the job's transaction. Over it, nothing is sent and the entry stays
+  unconfirmed; joining again after the cooldown asks for a new link, nothing retries by
+  itself next month (known gap). Spam
+  and `over_quota` responses get no entry (known gap: an owner who upgrades does not
+  get those joins back as entries).
+- The confirm page sends `Referrer-Policy: strict-origin` (meta): never the token, but
+  the button's post still carries an Origin for the same-origin check; `no-referrer`
+  made Chrome send `Origin: null`.
+
 ## 2026-12-12: Plain names in the sidebar, bird names in the top bar
 
 - Sidebar: Forms, Feedback, Testimonials, then Projects and Settings (also the collapsed

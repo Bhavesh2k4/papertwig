@@ -5,7 +5,14 @@ import {
   submissionExists,
 } from "@papertwig/db/public-submission";
 import { workspacePlan } from "@papertwig/db/workspace";
-import { allowSubmit, pagesSite, turnstileSecret, withPagesDb } from "@/lib/server.ts";
+import {
+  allowSubmit,
+  enqueue,
+  outboxKey,
+  pagesSite,
+  turnstileSecret,
+  withPagesDb,
+} from "@/lib/server.ts";
 import { handleSubmit } from "@/lib/submit.ts";
 
 // POST /submit?form=<slug>: a visitor's response to a published form (Phase 3 slice 7).
@@ -24,6 +31,8 @@ export function POST(request: Request): Promise<Response> {
       verify: (token, remoteIp, hostname) => verifyTurnstile({ secret, token, remoteIp, hostname }),
       plan: workspacePlan,
       store: (t, row) => storeSubmission(db, t.workspaceId, row),
+      outboxKey,
+      enqueue,
       now: () => new Date(),
     }),
   );
