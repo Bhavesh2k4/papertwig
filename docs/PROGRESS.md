@@ -4,9 +4,8 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 04-waitlist-template (Phase 3 exit gate passed; production waits
 for the domain step under Open)
-**Current slice:** 3 (referrals), in PR #35, stacked on slice 2
-(PR #33), which is stacked on the navigation PR #32 (merge #32, then #33, first). Next:
-owner's review, then slice 4 (positions). PR #31 (slice 1) is merged. Still open from
+**Current slice:** 3 (referrals), in PR #35. Next: owner's review, then slice 4
+(positions). PRs #31 (slice 1), #32 (navigation) and #33 (slice 2) are merged. Still open from
 Phase 3 slice 9: owner's check of a real summary on preview.
 
 ## Phase 4 slice 3: waitlist referrals, 2026-12-12
