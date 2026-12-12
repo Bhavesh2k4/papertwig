@@ -3,16 +3,18 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import { ArrowRightIcon } from "lucide-react";
 
-// Pills in ink, from the landing design. Hover lifts a little (reduced motion turns it off).
+// Quiet 8px buttons, ink for the main action (docs/design/ui-refresh/). 36px tall, 44px on
+// touch screens. size="xl" is the loud marketing call to action.
 const buttonStyles = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-full border-2 border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-[translate,background-color,box-shadow] outline-none select-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-[0.8125rem] font-semibold whitespace-nowrap transition-[background-color,border-color,color] outline-none select-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:-translate-y-0.5",
-        highlight: "bg-highlight text-foreground hover:-translate-y-0.5",
-        tool: "border-foreground bg-tool text-tool-foreground hover:-translate-y-0.5",
-        outline: "border-foreground bg-card text-foreground hover:bg-muted aria-expanded:bg-muted",
+        default: "bg-primary text-primary-foreground hover:bg-primary/85",
+        highlight: "bg-highlight text-foreground hover:bg-highlight/85",
+        tool: "bg-tool text-tool-foreground hover:bg-tool/85",
+        outline:
+          "border-border bg-card text-foreground hover:border-foreground aria-expanded:border-foreground",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_6%)] aria-expanded:bg-secondary",
         ghost: "hover:bg-muted hover:text-foreground aria-expanded:bg-muted",
@@ -22,14 +24,14 @@ const buttonStyles = cva(
       },
       size: {
         default:
-          "h-10 gap-2 px-5 has-data-[icon=inline-end]:pr-4 has-data-[icon=inline-start]:pl-4",
-        xs: "h-7 gap-1 px-3 text-xs [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 px-3.5 text-[0.8125rem] [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-12 gap-2.5 px-7 text-base",
-        xl: "h-[4.25rem] gap-3.5 px-8 text-xl shadow-lift has-data-[slot=button-arrow]:pr-3.5",
-        icon: "size-10",
+          "h-9 gap-1.5 px-3.5 pointer-coarse:h-11 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
+        xs: "h-7 gap-1 rounded-md px-2.5 text-xs [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-8 gap-1.5 px-3 [&_svg:not([class*='size-'])]:size-3.5",
+        lg: "h-12 gap-2.5 px-6 text-[0.9375rem]",
+        xl: "h-[4.25rem] gap-3.5 rounded-full px-8 text-xl shadow-lift has-data-[slot=button-arrow]:pr-3.5",
+        icon: "size-9 pointer-coarse:size-11",
         "icon-xs": "size-7 [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-8",
+        "icon-sm": "size-8 pointer-coarse:size-11",
         "icon-lg": "size-12",
       },
     },

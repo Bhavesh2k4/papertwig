@@ -1,24 +1,9 @@
-import { buttonVariants } from "@papertwig/ui/components/button";
+import { NotFoundPage } from "@papertwig/ui/not-found";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { StatusPanel } from "./status-panel";
 
 export const metadata: Metadata = { title: "Page not found" };
+// vinext adds <meta name="robots" content="noindex"> to not-found pages itself.
 
 export default function NotFound() {
-  return (
-    <main>
-      <StatusPanel
-        title="Page not found"
-        actions={
-          // A link styled as a button: Base UI's Button would give it role="button".
-          <Link href="/" className={buttonVariants()}>
-            Go to the home page
-          </Link>
-        }
-      >
-        <p>The link may be old, or the page may have moved.</p>
-      </StatusPanel>
-    </main>
-  );
+  return <NotFoundPage homeHref="/" logoHref="/" />;
 }

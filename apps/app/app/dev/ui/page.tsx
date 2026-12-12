@@ -124,7 +124,7 @@ export default function DevUiPage() {
             Card heading, h3
           </Display>
           <p className="text-lead">Marketing body. Lines stay under 65 characters.</p>
-          <p className="font-display text-title font-bold">Dashboard page title, 22/28</p>
+          <p className="font-display text-title font-bold">App page title, 30 (24 on phones)</p>
           <p>Dashboard body, 14/20, Inter.</p>
           <p className="text-muted-foreground">Muted text for hints and metadata.</p>
         </div>
@@ -231,7 +231,7 @@ export default function DevUiPage() {
           <Card>
             <CardHeader>
               <CardTitle>Default card</CardTitle>
-              <CardDescription>Ink edge, small hard shadow.</CardDescription>
+              <CardDescription>Hairline edge, 12px corners. The app default.</CardDescription>
             </CardHeader>
             <CardContent>Content goes here.</CardContent>
             <CardFooter>
@@ -241,7 +241,7 @@ export default function DevUiPage() {
           <Card variant="flat">
             <CardHeader>
               <CardTitle>Flat card</CardTitle>
-              <CardDescription>Hairline, for tables and long lists.</CardDescription>
+              <CardDescription>Hairline, for tables and long lists (same look).</CardDescription>
             </CardHeader>
             <CardContent>Content goes here.</CardContent>
           </Card>

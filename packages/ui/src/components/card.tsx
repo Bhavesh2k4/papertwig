@@ -2,7 +2,7 @@ import { cn } from "cn";
 import type * as React from "react";
 
 const cardEdge = {
-  default: "border-2 border-foreground shadow-hard-sm",
+  default: "border border-border",
   flat: "border border-border",
   loud: "border-[3px] border-foreground shadow-hard-lg",
 } as const;
@@ -88,7 +88,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-footer"
       className={cn(
-        "flex items-center rounded-b-xl border-t-2 border-foreground bg-muted p-(--card-spacing) group-data-[variant=flat]/card:border-t group-data-[variant=flat]/card:border-border",
+        "flex items-center rounded-b-xl border-t border-divider p-(--card-spacing) group-data-[variant=loud]/card:border-t-[3px] group-data-[variant=loud]/card:border-foreground",
         className,
       )}
       {...props}

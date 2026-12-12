@@ -21,7 +21,7 @@ function EmptyState({
     <div
       data-slot="empty-state"
       className={cn(
-        "grid justify-items-center gap-3 rounded-xl border-2 border-dashed border-foreground bg-tool-muted px-6 py-10 text-center",
+        "grid justify-items-center gap-3 rounded-xl border border-dashed border-input bg-card px-6 py-10 text-center",
         className,
       )}
     >

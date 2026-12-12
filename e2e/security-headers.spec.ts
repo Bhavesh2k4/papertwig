@@ -49,11 +49,11 @@ test("the browser refuses to show an app page in a frame", async ({ page }) => {
   await page.setContent(`<iframe src="${app}/sign-in" title="framed"></iframe>`);
   const heading = page
     .frameLocator("iframe")
-    .getByRole("heading", { name: "Sign in to Papertwig" });
+    .getByRole("heading", { name: "Sign in", exact: true });
   expect(await heading.count()).toBe(0);
   // Proof the page itself works outside a frame.
   await page.goto(`${app}/sign-in`);
-  await expect(page.getByRole("heading", { name: "Sign in to Papertwig" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
 });
 
 test.describe("signed in", () => {

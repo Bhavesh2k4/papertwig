@@ -41,7 +41,7 @@ export function Problems({
 }) {
   if (problems.length === 0) return null;
   return (
-    <div className="grid gap-2 rounded-2xl border-2 border-destructive bg-card p-4">
+    <div className="grid gap-2 rounded-xl border border-destructive bg-card p-4">
       <h2 className="flex items-center gap-2 text-sm font-bold text-destructive">
         <TriangleAlertIcon aria-hidden className="size-4" />
         {problems.length === 1

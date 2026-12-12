@@ -2,6 +2,48 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-12: UI refresh (owner's handoff), before the Phase 3 exit gate
+
+- Owner approved a UI refresh track from the handoff in `docs/design/ui-refresh/` (stored
+  with the owner's email replaced by a placeholder) and `docs/design/brand/`, run before
+  the Phase 3 exit gate, one screen a slice: tokens and brand, shell, home, sign-in, 404,
+  forms list, projects, settings. Change if: the exit gate turns up work that cannot wait.
+- The handoff replaces DESIGN.md's quiet volume (now the component default: 8px
+  controls, 12px cards, 1px edges, no hard shadows, pale tool tints only behind icons) and
+  the logo everywhere. The landing reference stays the loud volume, opting in with
+  explicit pieces. Change if: marketing should follow the quiet look too.
+- Only parts backed by a real feature are built; the rest (search, activity, other tools'
+  data, billing) waits for its phase, with no sample numbers (AGENTS.md).
+- Colours that fail our checks were moved to the nearest passing value: text greys
+  `#8a867c` and `#9a968c` to `#6e6a62` (4.5:1 on cream, white, sidebar and muted fills),
+  input edges `#ddd7c8` (1.4:1) to `#8f897b` (3:1, WCAG 1.4.11). Card edges and dividers
+  keep the handoff's light values (decorative). Change if: the owner accepts lower
+  contrast, which would also mean relaxing `contrast.test.ts`.
+- Tool icons: the handoff asks for the owner's asset files but none came with it; the
+  existing `BirdMark` shapes are used on the tints until they do.
+- The public form renderer is not restyled beyond the control shapes it inherits from
+  the shared components (customer-facing, not in the handoff): its choice boxes keep 2px
+  edges. Change if: the owner wants public forms in the quiet look too.
+
+## 2026-12-12: UI refresh slices 2 to 8
+
+- No Home row in the sidebar: the workspace mark goes home, as in the handoff. Counts
+  only where there is data (forms, projects).
+- The tablet rail is chosen in the browser after hydration, so a tablet can see the full
+  sidebar for a moment on first load. Change if: that flash is noticed.
+- Google's "G" keeps Google's four colours, as their branding rules require; they live
+  in `theme.css` as `--google-*`, as do the 404 artwork colours (`--torn-*`), so
+  components still hold no raw hex.
+- "Send it again" reads the address this tab sent from sessionStorage; the address never
+  goes into a URL (request logs). Without it the link goes back to the sign-in form.
+- No Terms and Privacy line on sign-in until those pages exist.
+- The pages host's 404 uses the same page with the wordmark unlinked; "Back to home" goes
+  to that host's root (the project's), not to Papertwig.
+- Left out until their features exist: search, project switcher, "View all", "Needs
+  you", upgrade and "See plans", the Waitlist template card, photo upload, the "linked to
+  Google" badge. The forms list no longer shows a question count (not in the handoff);
+  placeholder tools have no disabled action button.
+
 ## 2026-12-10: Phase 3 slice 9 (email alert)
 
 - Owner chose: the response email is a daily summary, as PRODUCT.md "Emails" says, sent at

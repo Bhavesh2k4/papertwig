@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./dashboard": "./src/dashboard.ts",
     "./file-link": "./src/file-link.ts",
     "./file-sniff": "./src/file-sniff.ts",
     "./form-check": "./src/form-check.ts",

@@ -46,10 +46,7 @@ function LogicMap({ draft }: { draft: FormDefinition }) {
   const name = new Map(graph.nodes.map((n) => [n.id, n.label]));
   return (
     <>
-      <div
-        className="min-h-0 overflow-hidden rounded-xl border-2 border-foreground bg-card"
-        aria-hidden
-      >
+      <div className="min-h-0 overflow-hidden rounded-xl border border-border bg-card" aria-hidden>
         <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Loading map…</p>}>
           <Flowchart graph={graph} />
         </Suspense>

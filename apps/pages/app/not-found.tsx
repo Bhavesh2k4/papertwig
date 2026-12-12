@@ -1,15 +1,11 @@
+import { NotFoundPage } from "@papertwig/ui/not-found";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Not found" };
+export const metadata: Metadata = { title: "Page not found" };
+// vinext adds <meta name="robots" content="noindex"> to not-found pages itself.
 
-// No link home: a pages host belongs to a customer's project, not to Papertwig.
+// The wordmark is not a link here: a pages host belongs to a customer's project, so
+// "Back to home" goes to this host's own root.
 export default function NotFound() {
-  return (
-    <main className="mx-auto grid max-w-xl gap-3 px-4 py-16 sm:px-8">
-      <h1 className="font-display text-h3 font-extrabold">Form not found</h1>
-      <p className="text-muted-foreground">
-        This form does not exist or is not published. Check the link you were given.
-      </p>
-    </main>
-  );
+  return <NotFoundPage homeHref="/" />;
 }

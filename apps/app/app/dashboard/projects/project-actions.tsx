@@ -10,8 +10,15 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@papertwig/ui/components/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@papertwig/ui/components/dropdown-menu";
+import { EllipsisIcon } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { Field } from "../field";
 import { FormError } from "../form-error";
@@ -72,15 +79,29 @@ function DeleteForm({ id, setOpen }: Props & { setOpen: (open: boolean) => void 
   );
 }
 
+// The ⋯ menu of one project row: rename and delete, each in its dialog.
 export function ProjectActions(props: Props) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   return (
-    <div className="flex gap-2">
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button variant="ghost" size="icon-sm" aria-label={`More actions for ${props.name}`} />
+          }
+        >
+          <EllipsisIcon aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-40">
+          <DropdownMenuItem onClick={() => setRenameOpen(true)}>Rename</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
-        <DialogTrigger render={<Button variant="outline" size="sm" />}>
-          Rename<span className="sr-only"> {props.name}</span>
-        </DialogTrigger>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Rename project</DialogTitle>
@@ -90,9 +111,6 @@ export function ProjectActions(props: Props) {
         </DialogContent>
       </Dialog>
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogTrigger render={<Button variant="destructive" size="sm" />}>
-          Delete<span className="sr-only"> {props.name}</span>
-        </DialogTrigger>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete {props.name}?</DialogTitle>
@@ -104,6 +122,6 @@ export function ProjectActions(props: Props) {
           {deleteOpen ? <DeleteForm {...props} setOpen={setDeleteOpen} /> : null}
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

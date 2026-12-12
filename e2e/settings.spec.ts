@@ -1,4 +1,5 @@
 import { expect, type Page, type Request, test } from "@playwright/test";
+import { openNewProject, projectAddress, projectName } from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
 // Phase 2 slice 5: profile name, workspace name, export (JSON), delete workspace,
@@ -23,15 +24,17 @@ const newSlug = () => `e2e-${crypto.randomUUID().slice(0, 8)}`;
 
 async function createProject(page: Page, name: string, slug: string): Promise<void> {
   await page.goto(PROJECTS);
-  await page.getByLabel("Name", { exact: true }).fill(name);
-  await page.getByLabel("Address").fill(slug);
+  await openNewProject(page);
+  await projectName(page).fill(name);
+  await projectAddress(page).fill(slug);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("list", { name: "Projects" })).toContainText(name);
+  await expect(page.getByRole("table", { name: "Projects" })).toContainText(name);
 }
 
 async function saveName(page: Page, label: string, value: string): Promise<void> {
-  const form = page.locator("form").filter({ has: page.getByLabel(label) });
-  await form.getByLabel(label).fill(value);
+  const field = page.getByLabel(label, { exact: true });
+  const form = page.locator("form").filter({ has: field });
+  await form.getByLabel(label, { exact: true }).fill(value);
   await form.getByRole("button", { name: "Save" }).click();
 }
 
@@ -77,17 +80,17 @@ test("profile and workspace names save, show in the sidebar and survive a reload
   const avatar = page.getByTestId("sidebar-account").locator("img");
   await expect(avatar).toHaveAttribute("src", /^data:image\/svg\+xml/);
 
-  await saveName(page, "Your name", "   ");
+  await saveName(page, "Name", "   ");
   await expect(page.getByText("Enter a name.")).toBeVisible();
-  await expect(page.getByLabel("Your name")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveAttribute("aria-invalid", "true");
 
-  await saveName(page, "Your name", "Ada Lovelace");
+  await saveName(page, "Name", "Ada Lovelace");
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   await saveName(page, "Workspace name", "Analytical Engines 🐦");
   await expect(sidebarWorkspace(page)).toHaveText("Analytical Engines 🐦");
 
   await page.reload();
-  await expect(page.getByLabel("Your name")).toHaveValue("Ada Lovelace");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Ada Lovelace");
   await expect(page.getByLabel("Workspace name")).toHaveValue("Analytical Engines 🐦");
   await expect(page.getByTestId("sidebar-account")).toContainText("Ada Lovelace");
 });
@@ -195,7 +198,7 @@ test("another user replaying A's rename or delete changes only their own workspa
   expect(delRes.status()).toBe(200);
   expect(await delRes.text()).toContain("Type the workspace name exactly as shown");
   await pageB.goto(PROJECTS);
-  await expect(pageB.getByRole("list", { name: "Projects" })).toContainText("B's project");
+  await expect(pageB.getByRole("table", { name: "Projects" })).toContainText("B's project");
 
   // A's rename, sent with B's session, renames B's own workspace, never A's.
   expect((await replay(pageB, rename, app)).status()).toBe(200);
@@ -206,7 +209,7 @@ test("another user replaying A's rename or delete changes only their own workspa
   await page.goto(SETTINGS);
   await expect(sidebarWorkspace(page)).toHaveText("A Corp");
   await page.goto(PROJECTS);
-  await expect(page.getByRole("list", { name: "Projects" })).toContainText("A keeps this");
+  await expect(page.getByRole("table", { name: "Projects" })).toContainText("A keeps this");
 });
 
 test("a delete posted from another site is refused", async ({ page }) => {
@@ -222,7 +225,7 @@ test("a delete posted from another site is refused", async ({ page }) => {
 
   expect((await replay(page, del, "https://evil.example")).status()).toBe(403);
   await page.goto(PROJECTS);
-  await expect(page.getByRole("list", { name: "Projects" })).toContainText("Stays");
+  await expect(page.getByRole("table", { name: "Projects" })).toContainText("Stays");
 });
 
 for (const width of [390, 1440]) {

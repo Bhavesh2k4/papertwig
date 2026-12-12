@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, buttonVariants } from "@papertwig/ui/components/button";
+import { Button } from "@papertwig/ui/components/button";
 import {
   Dialog,
   DialogClose,
@@ -9,10 +9,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@papertwig/ui/components/dialog";
-import Link from "next/link";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@papertwig/ui/components/dropdown-menu";
+import { EllipsisIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
+import { copyText } from "../copy-button";
 import { FormError } from "../form-error";
 import { initialState } from "../form-state";
 import { deleteFormAction } from "./actions";
@@ -36,26 +44,45 @@ function DeleteForm({ id, setOpen }: { id: string; setOpen: (open: boolean) => v
   );
 }
 
-export function FormRowActions({ id, name }: { id: string; name: string }) {
-  const [open, setOpen] = useState(false);
+// The ⋯ menu of one form row. Copy link is here on phones, where the Link column hides.
+export function FormRowActions({
+  id,
+  name,
+  url,
+}: {
+  id: string;
+  name: string;
+  url: string | null;
+}) {
+  const router = useRouter();
+  const [deleting, setDeleting] = useState(false);
   return (
-    <div className="flex shrink-0 gap-2">
-      <Link
-        href={`/dashboard/forms/${id}`}
-        className={buttonVariants({ variant: "outline", size: "sm" })}
-      >
-        Edit<span className="sr-only"> {name}</span>
-      </Link>
-      <Link
-        href={`/dashboard/forms/${id}/responses`}
-        className={buttonVariants({ variant: "outline", size: "sm" })}
-      >
-        Responses<span className="sr-only"> to {name}</span>
-      </Link>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger render={<Button variant="destructive" size="sm" />}>
-          Delete<span className="sr-only"> {name}</span>
-        </DialogTrigger>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" size="icon-sm" aria-label={`More actions for ${name}`} />}
+        >
+          <EllipsisIcon aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-40">
+          <DropdownMenuItem onClick={() => router.push(`/dashboard/forms/${id}`)}>
+            Edit
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => router.push(`/dashboard/forms/${id}/responses`)}>
+            Responses
+          </DropdownMenuItem>
+          {url ? (
+            <DropdownMenuItem className="md:hidden" onClick={() => copyText(url)}>
+              Copy link
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Dialog open={deleting} onOpenChange={setDeleting}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete {name}?</DialogTitle>
@@ -63,9 +90,9 @@ export function FormRowActions({ id, name }: { id: string; name: string }) {
               This deletes the form and its draft. It cannot be undone.
             </DialogDescription>
           </DialogHeader>
-          {open ? <DeleteForm id={id} setOpen={setOpen} /> : null}
+          {deleting ? <DeleteForm id={id} setOpen={setDeleting} /> : null}
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

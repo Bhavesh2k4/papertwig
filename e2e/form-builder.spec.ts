@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Request, test } from "@playwright/test";
+import { openNewForm, openNewProject, projectAddress, projectName } from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
 // Phase 3 slice 4: the form builder. Each test signs in a new user, so it starts with an
@@ -17,12 +18,13 @@ async function signIn(page: Page): Promise<void> {
 
 async function newForm(page: Page, name = "Contact us"): Promise<string> {
   await page.goto(`${app}/dashboard/projects`);
-  await page.getByLabel("Name", { exact: true }).fill("Site");
-  await page.getByLabel("Address").fill(`e2e-${crypto.randomUUID().slice(0, 8)}`);
+  await openNewProject(page);
+  await projectName(page).fill("Site");
+  await projectAddress(page).fill(`e2e-${crypto.randomUUID().slice(0, 8)}`);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("list", { name: "Projects" }).getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("table", { name: "Projects" }).locator("tbody tr")).toHaveCount(1);
   await page.goto(FORMS);
-  await page.getByLabel("Name", { exact: true }).fill(name);
+  await (await openNewForm(page)).getByLabel("Name", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Create form" }).click();
   await expect(page).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
@@ -83,7 +85,7 @@ test("with no project, the forms page asks for one first", async ({ page }) => {
   await page.goto(FORMS);
   await expect(page.getByRole("heading", { name: "Create a project first" })).toBeVisible();
   await page.getByRole("link", { name: "Go to Projects" }).click();
-  await expect(page).toHaveURL(`${app}/dashboard/projects`);
+  await expect(page).toHaveURL(`${app}/dashboard/projects?new=1`);
 });
 
 test("build a form: add, edit, reorder by keyboard, delete, autosave survives a reload", async ({
@@ -124,10 +126,10 @@ test("build a form: add, edit, reorder by keyboard, delete, autosave survives a 
 
   // The list shows the draft.
   await page.goto(FORMS);
-  const row = page.getByRole("list", { name: "Forms" }).getByRole("listitem");
+  const row = page.getByRole("table", { name: "Forms" }).locator("tbody tr");
   await expect(row).toContainText("Contact us");
-  await expect(row).toContainText("2 questions");
-  await row.getByRole("link", { name: "Edit Contact us" }).click();
+  await expect(row).toContainText("Draft");
+  await row.getByRole("link", { name: "Contact us", exact: true }).click();
   await expect(page).toHaveURL(url);
 });
 
@@ -223,7 +225,7 @@ test("another workspace gets 404 for the builder and cannot save over the draft"
   // A soft 404: the dashboard's loading boundary has started streaming (status 200, as in
   // Next.js), and the page shows Not found with none of A's form.
   await pageB.goto(url);
-  await expect(pageB.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(pageB.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
   await expect(pageB.getByText("Contact us")).toHaveCount(0);
 
   // Replay A's save with B's session: the action finds no such form.
@@ -273,7 +275,8 @@ test("delete a form from the list", async ({ page }) => {
   await signIn(page);
   await newForm(page, "Short lived");
   await page.goto(FORMS);
-  await page.getByRole("button", { name: "Delete Short lived" }).click();
+  await page.getByRole("button", { name: "More actions for Short lived" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("button", { name: "Delete form" }).click();
   await expect(page.getByRole("heading", { name: "No forms yet" })).toBeVisible();
 });

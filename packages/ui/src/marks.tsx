@@ -1,9 +1,10 @@
 import { cn } from "cn";
 import type * as React from "react";
+import { WORDMARK_GLYPHS, WORDMARK_LEAF, WORDMARK_VIEWBOX } from "./wordmark.ts";
 
-// Papertwig logo and the three bird marks (owner's designs, docs/design/). Flat shapes
-// for nav, tool pages, tool switcher and favicons. The hand-drawn sketches (bird.tsx)
-// are only for in-app moments such as empty states.
+// Papertwig logo (wordmark and Sprout) and the three bird marks (owner's designs,
+// docs/design/). Bird marks are flat shapes for nav, tool pages and the tool switcher.
+// The hand-drawn sketches (bird.tsx) are only for in-app moments such as empty states.
 
 export type BirdMarkName = "magpie" | "owl" | "parrot";
 export type ToolName = "forms" | "feedback" | "testimonials";
@@ -129,37 +130,45 @@ export function BirdMark({
   );
 }
 
+// Sprout: the i from the wordmark with two leaves, on an ink tile (owner's design,
+// docs/design/brand/icon-sprout.svg). App icon, collapsed sidebar, favicon.
 export function LogoMark({ size = 32, title, className }: Labelled & { size?: number }) {
   return (
     <Frame title={title} className={className} style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-        <path
-          d="M5 27 L27 5"
-          className="stroke-foreground"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-          fill="none"
-        />
-        <polygon points="11,21 9,10 20,12" className="fill-blue-600" />
-        <polygon points="18,14 20,4 28,12" className="fill-pink-300" />
-        <polygon points="9,25 6,18 14,19" className="fill-yellow-200" />
+      <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+        <rect width="64" height="64" rx="14" className="fill-foreground" />
+        <g className="fill-background">
+          <rect x="26" y="30" width="11" height="24" rx="2" />
+          <path d="M33.50,31.26 Q49.24,22.93 46.50,8.74 Q32.84,13.47 33.50,31.26 Z" />
+          <path d="M28.23,30.70 Q27.04,19.12 17.77,17.30 Q17.29,26.74 28.23,30.70 Z" />
+        </g>
       </svg>
     </Frame>
   );
 }
 
-// Mark plus the lowercase wordmark. Wrap it in a link labelled "Papertwig home".
-export function Logo({ size = 32, className }: { size?: number; className?: string }) {
+// The lowercase wordmark, in ink (or the current text colour with tone="current", for
+// the cream version on ink). `size` is its height. Wrap it in a link labelled
+// "Papertwig home", or pass a title when it stands alone.
+export function Logo({
+  size = 28,
+  title,
+  tone = "ink",
+  className,
+}: Labelled & { size?: number; tone?: "ink" | "current" }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-2.5 font-display font-extrabold tracking-[-0.05em]",
-        className,
-      )}
-      style={{ fontSize: Math.round(size * 0.82) }}
-    >
-      <LogoMark size={size} />
-      papertwig
-    </span>
+    <Frame title={title} className={className} style={{ height: size }}>
+      <svg
+        height={size}
+        viewBox={WORDMARK_VIEWBOX}
+        aria-hidden="true"
+        className={cn("block w-auto", tone === "ink" ? "fill-foreground" : "fill-current")}
+      >
+        {WORDMARK_GLYPHS.map((glyph) => (
+          <path key={glyph.x} d={glyph.d} transform={`translate(${glyph.x} 0) scale(0.12 -0.12)`} />
+        ))}
+        <path d={WORDMARK_LEAF} />
+      </svg>
+    </Frame>
   );
 }

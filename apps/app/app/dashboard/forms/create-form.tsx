@@ -15,8 +15,8 @@ export function CreateForm({ projects }: { projects: { id: string; name: string 
   const [state, action, pending] = useActionState(createFormAction, initialState);
   const projectError = state.fields?.projectId;
   return (
-    <form action={action} className="grid gap-4 md:grid-cols-2 md:items-start">
-      <div className="md:col-span-2 empty:hidden">
+    <form action={action} className="grid gap-4">
+      <div className="empty:hidden">
         <FormError message={state.message} />
       </div>
       <Field
@@ -48,8 +48,8 @@ export function CreateForm({ projects }: { projects: { id: string; name: string 
           </p>
         ) : null}
       </div>
-      <div className="md:col-span-2">
-        <Button type="submit" disabled={pending} aria-busy={pending}>
+      <div className="flex justify-end">
+        <Button type="submit" disabled={pending} aria-busy={pending} className="max-sm:w-full">
           {pending ? "Creating…" : "Create form"}
         </Button>
       </div>

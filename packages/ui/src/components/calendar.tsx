@@ -58,7 +58,7 @@ function Calendar({
           d.dropdowns,
         ),
         dropdown_root: cn(
-          "relative rounded-md border-2 border-input has-focus-visible:border-ring",
+          "relative rounded-md border border-input has-focus-visible:border-ring",
           d.dropdown_root,
         ),
         dropdown: cn("absolute inset-0 bg-popover opacity-0", d.dropdown),

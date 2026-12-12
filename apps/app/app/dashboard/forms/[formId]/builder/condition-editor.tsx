@@ -289,7 +289,7 @@ function ValueInput({
         value={typeof c.value === "string" ? c.value : ""}
         maxLength={L.optionChars}
         onChange={(e) => setValue(e.target.value.trim() === "" ? undefined : e.target.value)}
-        className="h-11 w-full min-w-0 rounded-full border-2 border-input bg-card px-4 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 md:text-sm"
+        className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 pointer-coarse:h-12 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 md:text-sm"
       />
     </div>
   );

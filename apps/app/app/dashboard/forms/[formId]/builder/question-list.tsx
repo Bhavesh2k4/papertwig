@@ -132,7 +132,7 @@ export function QuestionList({ draft, edit, selected, onSelect, problems }: Prop
       ) : null}
 
       {draft.questions.length === 0 ? (
-        <p className="rounded-2xl border-2 border-dashed border-foreground bg-tool-muted p-4 text-sm">
+        <p className="rounded-xl border border-dashed border-input bg-card p-4 text-sm">
           No questions yet. Use Add question to start.
         </p>
       ) : (
@@ -241,7 +241,7 @@ function Item({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "flex items-center gap-1 rounded-2xl border-2 bg-card p-1 pr-2",
+        "flex items-center gap-1 rounded-xl border bg-card p-1 pr-2",
         selected ? "border-foreground bg-tool-soft" : "border-input",
         isDragging && "relative z-10 shadow-hard-sm",
       )}
@@ -252,7 +252,7 @@ function Item({
         {...attributes}
         {...listeners}
         aria-label={`Move question ${index + 1}, ${q.label}`}
-        className="grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-full text-muted-foreground hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing"
+        className="grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing"
       >
         <GripVerticalIcon aria-hidden className="size-4" />
       </button>

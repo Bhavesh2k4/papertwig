@@ -2,14 +2,18 @@
 
 **Direction: bold, playful, product-first. One kit, two volumes.**
 
-The look comes from the owner's landing page design, `docs/design/landing-reference.html`
-(open it in a browser; see `docs/design/README.md`). Every surface uses the same fonts,
-colours, marks, pill buttons, ink edges, offset shadows and cream paper.
+Two owner references, one per volume. Both share fonts, ink, cream paper and the logo.
 
-- **Loud** (marketing pages and their tool pages): tilt, full-colour stacked sections,
-  stickers, huge display type, a marquee. A long page is fine.
-- **Quiet** (dashboard, settings, billing): the same pieces kept straight. No tilt, no
-  full-colour sections, display type only for page titles. People work here for hours.
+- **Quiet** (the app, sign-in, 404, settings, billing): `docs/design/ui-refresh/` (the
+  owner's UI refresh, December 2026; open the HTML files in a browser, read its
+  `README.md`). 8px buttons and inputs, 12px cards, 1px edges, no hard shadows, no pills,
+  no tilt. Display type only for page titles. People work here for hours. This is the
+  default look of every component.
+- **Loud** (marketing pages and their tool pages): `docs/design/landing-reference.html`
+  (see `docs/design/README.md`). Pill calls to action, ink edges, offset shadows, tilt,
+  full-colour stacked sections, stickers, huge display type, a marquee. It opts in with
+  explicit pieces (`Card variant="loud"`, `Sticker`, `Section`, `Button size="xl"`,
+  `shadow-hard*`).
 
 Rebuild the reference as components in `packages/ui`. Never paste its markup or inline
 styles. Its copy is a draft.
@@ -26,7 +30,9 @@ Read for ideas only. Never copy their colours, artwork, words or layout.
 
 ## Colour
 
-Each tool owns one colour family. Everything else is ink, cream and white.
+Each tool owns one colour family. Everything else is ink, cream and white. In the quiet
+volume a tool's colour shows only as a pale tile behind its icon (`bg-tool-tint`:
+Magpie `#e1e5ff`, Owl `#fff1b8`, Parrot `#ffdcee`); the loud volume uses the full family.
 
 | Where | Family | Base |
 |---|---|---|
@@ -42,17 +48,22 @@ Each tool owns one colour family. Everything else is ink, cream and white.
   `--tool` (strong fill), `--tool-foreground` (text on it), `--tool-soft` (selected row,
   active nav), `--tool-muted` (faint wash), `--tool-border` and `--tool-ink` (tool-coloured
   text and links on paper). With no `data-tool` they are ink and neutral.
-- **Main buttons stay ink in every tool.** The tool colour goes on accents: active nav,
-  selected tab, chips, switches, checkboxes, charts, soft surfaces.
+- **Main buttons stay ink in every tool.** In the loud volume the tool colour goes on
+  accents: chips, charts, soft surfaces. In the quiet volume active nav and selected tabs
+  are neutral (white or `bg-muted`), not tool-coloured.
 - Yellow and pink are light: text on them is ink, and tool-coloured text uses the dark
   steps (`--tool-ink`). A test checks every pair at 4.5:1.
 - Red (`--destructive`) is for errors and deleting only.
 - Customer-facing pages (a published form or wall) use the customer's own brand colour,
   not ours (see Public pages).
 
-Neutrals: paper `#fcfaf3` (background), ink `#0b0b0c` (text, edges, primary), white
-cards, `#f1eedf` muted fills, `#55555c` muted text, `#dcd8c8` hairlines. Focus ring: ink
-with a paper halo. Light theme only in V1.
+Neutrals: paper `#fcfaf3` (background), sidebar `#f6f3ea`, ink `#0b0b0c` (text,
+primary), white cards, `#f1ede2` muted fills (selected tab, chips), `#5c5a54` muted text,
+`#6e6a62` subtle text (counts, times, hints), `#e4dfd2` card edges, `#ece7db` row
+dividers, `#8f897b` input edges. The handoff's lighter greys (`#8a867c`, `#9a968c` for
+text, `#ddd7c8` for inputs) fail AGENTS.md's 4.5:1 and WCAG 1.4.11's 3:1, so the nearest
+passing values are used (DECISIONS 2026-12-12). Focus: ink ring, or on inputs an ink
+edge with a soft halo. Light theme only in V1.
 
 ## Type
 
@@ -62,25 +73,29 @@ with a paper halo. Light theme only in V1.
   inside a headline (`<Accent>`).
 - Body and UI: **Inter** (`@fontsource-variable/inter`).
 - Tokens: `text-hero`, `text-display`, `text-h2`, `text-h3` (marketing, scale with the
-  viewport), `text-lead` (marketing body), `text-title` (dashboard page title 22/28).
-  Dashboard body is `text-sm` (14/20). Lines at most about 65 characters.
+  viewport), `text-lead` (marketing body), `text-title` (app page title: 30px, tracking
+  -0.035em; 24px on phones). App body is Inter `text-sm` (14/20); addresses and links in
+  monospace. Lines at most about 65 characters.
 - Fonts are self-hosted. Never load them from Google.
 
 ## Shape and depth
 
-- Buttons, inputs, tabs and chips are pills. Cards and dialogs 24px corners; framed demos
-  32px; stacked sections 56px.
-- Bold edges are 2px ink (3px on loud cards). Quiet dividers use the hairline colour.
-- Two shadow styles: hard ink offsets (`shadow-hard-sm`, `shadow-hard`, `shadow-hard-lg`)
-  for edges, one soft `shadow-lift` for big call-to-action buttons.
-- Card variants: `default` (ink edge, small hard shadow) for the dashboard, `flat`
-  (hairline) for dense lists and tables, `loud` for marketing.
+- Quiet (default): buttons and inputs 8px (`rounded-lg`), cards and dialogs 12px
+  (`rounded-xl`), edges 1px. Buttons 36px and inputs 40px tall, 44px or more on touch
+  screens (`pointer-coarse:`). Menus and dialogs get one soft shadow; no hard shadows.
+- Loud: pill calls to action, 2px ink edges (3px on loud cards), hard ink offsets
+  (`shadow-hard-sm`, `shadow-hard`, `shadow-hard-lg`), the soft `shadow-lift` on big
+  buttons. Framed demos and stacked sections use `rounded-2xl` to `rounded-4xl`.
+- Card variants: `default` and `flat` (both 1px `border` edge) for the app, `loud` for
+  marketing.
 - Tilt (a few degrees) only in the loud volume: stickers, demo frames, pricing cards.
 
 ## Logo, marks and sketches
 
-- **Logo**: the twig mark plus the lowercase wordmark "papertwig" (`<Logo>`,
-  `<LogoMark>` in `@papertwig/ui/marks`). Owner's design.
+- **Logo**: the lowercase wordmark "papertwig" with a leaf for the dot of the i
+  (`<Logo>`), and the Sprout app icon, the i with two leaves on an ink tile
+  (`<LogoMark>`, also the favicon), in `@papertwig/ui/marks`. Owner's design; files in
+  `docs/design/brand/` (ink and cream wordmark, Sprout, favicon, torn-paper 404).
 - **Bird marks**: flat shapes for Magpie, Owl and Parrot (`<BirdMark>`), optionally on a
   round badge in the bird's colour. Use them in the nav, on landing and tool pages, in the
   tool switcher and for favicons. Owner's design.
@@ -131,9 +146,18 @@ lands in that tool after sign-in.
 
 ## Dashboard
 
-- Quiet volume. Start from a shadcn sidebar block. Each tool's area sets its `data-tool`.
-- Lists use the shadcn data table on `flat` cards. Empty states explain, show the tool's
-  sketch and offer one action.
+- Quiet volume, laid out as in `docs/design/ui-refresh/`: a fixed-height sidebar (tools
+  from a data array, then Workspace) and a sticky top bar; only the main area scrolls;
+  main content about 1080px wide. Built on the shadcn sidebar. Each tool's area sets its
+  `data-tool`.
+- Responsive: as designed from 1280px; 1024 to 1279px tighter (24px padding); 768 to
+  1023px a 64px icon rail with tooltips; under 768px a drawer, 16px padding, 24px titles,
+  main page buttons full width under the title, table rows as stacked cards.
+- Build only what a real feature backs. Parts of the references with no feature yet
+  (search, activity feed, other tools' data, billing) wait for their phase; never show
+  sample numbers.
+- Lists use the shadcn table on cards. Empty states show the tool's sketch and offer the
+  main action.
 - Form builder: three panes (questions, live preview, settings). On mobile, tabs.
 - First run: pick a template, edit the title, publish, copy link.
 

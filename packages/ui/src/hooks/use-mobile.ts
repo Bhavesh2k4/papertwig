@@ -18,3 +18,22 @@ export function useIsMobile() {
 
   return !!isMobile;
 }
+
+// Tablet (768 to 1023px): the sidebar is an icon rail that opens over the page.
+const DESKTOP_BREAKPOINT = 1024;
+
+export function useIsTablet() {
+  const [isTablet, setIsTablet] = React.useState(false);
+
+  React.useEffect(() => {
+    const mql = window.matchMedia(
+      `(min-width: ${MOBILE_BREAKPOINT}px) and (max-width: ${DESKTOP_BREAKPOINT - 1}px)`,
+    );
+    const onChange = () => setIsTablet(mql.matches);
+    mql.addEventListener("change", onChange);
+    onChange();
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+
+  return isTablet;
+}

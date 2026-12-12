@@ -1,4 +1,4 @@
-import { type BrowserContext, expect, type Page } from "@playwright/test";
+import { type BrowserContext, expect, type Locator, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { app, localEnv, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
@@ -20,6 +20,30 @@ export async function signIn(page: Page): Promise<void> {
   await expect(page).toHaveURL(`${app}/dashboard`);
 }
 
+/** The project name and address fields (the address label includes a "Permanent" tag). */
+export const projectName = (page: Page) => page.getByLabel("Name", { exact: true });
+export const projectAddress = (page: Page) => page.getByRole("textbox", { name: /^Address/ });
+
+// Clicks `trigger` until `opened` shows: a click before hydration does nothing.
+async function openWith(trigger: Locator, opened: Locator): Promise<void> {
+  await expect(async () => {
+    if (!(await opened.isVisible())) await trigger.click();
+    await expect(opened).toBeVisible({ timeout: 1000 });
+  }).toPass();
+}
+
+/** Opens the "New project" card on the projects page, unless it is open already. */
+export async function openNewProject(page: Page): Promise<void> {
+  await openWith(page.getByRole("button", { name: "New project" }), projectName(page));
+}
+
+/** Opens the "New form" dialog on the forms page and returns it. */
+export async function openNewForm(page: Page): Promise<Locator> {
+  const dialog = page.getByRole("dialog", { name: "New form" });
+  await openWith(page.getByRole("button", { name: "New form", exact: true }), dialog);
+  return dialog;
+}
+
 /** A new project and a form in it called `name`; ends in the builder. */
 export async function newForm(
   page: Page,
@@ -27,12 +51,13 @@ export async function newForm(
 ): Promise<{ host: string; formUrl: string }> {
   const project = `e2e-${crypto.randomUUID().slice(0, 8)}`;
   await page.goto(`${app}/dashboard/projects`);
-  await page.getByLabel("Name", { exact: true }).fill("Site");
-  await page.getByLabel("Address").fill(project);
+  await openNewProject(page);
+  await projectName(page).fill("Site");
+  await projectAddress(page).fill(project);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("list", { name: "Projects" })).toContainText(project);
+  await expect(page.getByRole("table", { name: "Projects" })).toContainText(project);
   await page.goto(FORMS);
-  await page.getByLabel("Name", { exact: true }).fill(name);
+  await (await openNewForm(page)).getByLabel("Name", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Create form" }).click();
   await expect(page).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));
   return { host: `http://${project}.localhost:4302`, formUrl: page.url() };

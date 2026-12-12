@@ -12,22 +12,23 @@ import {
   SheetTitle,
 } from "@papertwig/ui/components/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@papertwig/ui/components/tooltip";
-import { useIsMobile } from "@papertwig/ui/hooks/use-mobile";
+import { useIsMobile, useIsTablet } from "@papertwig/ui/hooks/use-mobile";
 import { sidebarCookie } from "@papertwig/ui/lib/sidebar-state";
 import { cn } from "cn";
 import { PanelLeftIcon } from "lucide-react";
 import * as React from "react";
 
 // shadcn sidebar (base-nova), trimmed to the parts the dashboard uses and restyled for
-// the quiet volume: white panel, hairline edge, pill items, the active item in the
-// tool's soft colour. Below md it is a sheet. Unused shadcn parts (input, actions,
+// the quiet volume (docs/design/ui-refresh/): sidebar paper, hairline edge, 8px rows, the
+// active row white with a hairline. From lg it is open or collapsed (remembered in a
+// cookie); from md to lg an icon rail that opens over the page; below md a sheet. Unused shadcn parts (input, actions,
 // badges, sub-menus, rail, floating and inset variants) were left out; add them back
 // from the registry when a screen needs them. Over 300 lines because it is shadcn's file,
 // kept whole so it can be compared with the registry.
 
-const SIDEBAR_WIDTH = "16rem";
+const SIDEBAR_WIDTH = "15.5rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
-const SIDEBAR_WIDTH_ICON = "3.5rem";
+const SIDEBAR_WIDTH_ICON = "4rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
 type SidebarContextProps = {
@@ -37,6 +38,10 @@ type SidebarContextProps = {
   openMobile: boolean;
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
+  /** Tablet rail opened over the page. */
+  overlay: boolean;
+  /** Closes the phone sheet and the tablet overlay (after choosing a page). */
+  closeOverlays: () => void;
   toggleSidebar: () => void;
 };
 
@@ -64,7 +69,9 @@ function SidebarProvider({
   onOpenChange?: (open: boolean) => void;
 }) {
   const isMobile = useIsMobile();
+  const isTablet = useIsTablet();
   const [openMobile, setOpenMobile] = React.useState(false);
+  const [openTablet, setOpenTablet] = React.useState(false);
 
   const [_open, _setOpen] = React.useState(defaultOpen);
   const open = openProp ?? _open;
@@ -84,11 +91,19 @@ function SidebarProvider({
   );
 
   const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile((value) => !value) : setOpen((value) => !value);
-  }, [isMobile, setOpen]);
+    if (isMobile) return setOpenMobile((value) => !value);
+    if (isTablet) return setOpenTablet((value) => !value);
+    return setOpen((value) => !value);
+  }, [isMobile, isTablet, setOpen]);
+
+  const closeOverlays = React.useCallback(() => {
+    setOpenMobile(false);
+    setOpenTablet(false);
+  }, []);
 
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenTablet(false);
       if (event.key === SIDEBAR_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
         toggleSidebar();
@@ -98,11 +113,23 @@ function SidebarProvider({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [toggleSidebar]);
 
-  const state = open ? "expanded" : "collapsed";
+  const overlay = isTablet && openTablet;
+  const expanded = isTablet ? openTablet : open;
+  const state = expanded ? "expanded" : "collapsed";
 
   const contextValue = React.useMemo<SidebarContextProps>(
-    () => ({ state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar }),
-    [state, open, setOpen, isMobile, openMobile, toggleSidebar],
+    () => ({
+      state,
+      open,
+      setOpen,
+      isMobile,
+      openMobile,
+      setOpenMobile,
+      overlay,
+      closeOverlays,
+      toggleSidebar,
+    }),
+    [state, open, setOpen, isMobile, openMobile, overlay, closeOverlays, toggleSidebar],
   );
 
   return (
@@ -135,14 +162,14 @@ function Sidebar({
   side?: "left" | "right";
   collapsible?: "offcanvas" | "icon" | "none";
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, state, openMobile, setOpenMobile, overlay, closeOverlays } = useSidebar();
 
   if (collapsible === "none") {
     return (
       <div
         data-slot="sidebar"
         className={cn(
-          "flex h-full w-(--sidebar-width) flex-col bg-card text-foreground",
+          "flex h-full w-(--sidebar-width) flex-col bg-sidebar text-foreground",
           className,
         )}
         {...props}
@@ -159,7 +186,7 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="w-(--sidebar-width) bg-card p-0 text-foreground"
+          className="w-(--sidebar-width) bg-sidebar p-0 text-foreground"
           style={{ "--sidebar-width": SIDEBAR_WIDTH_MOBILE } as React.CSSProperties}
           side={side}
           showCloseButton={false}
@@ -180,8 +207,13 @@ function Sidebar({
       data-state={state}
       data-collapsible={state === "collapsed" ? collapsible : ""}
       data-side={side}
+      data-overlay={overlay ? "true" : undefined}
       data-slot="sidebar"
     >
+      {overlay ? (
+        // Clicking the page beside the open rail closes it.
+        <div aria-hidden className="fixed inset-0 z-10 bg-foreground/10" onClick={closeOverlays} />
+      ) : null}
       {/* Reserves the sidebar's width in the page flow on desktop. */}
       <div
         data-slot="sidebar-gap"
@@ -190,14 +222,15 @@ function Sidebar({
           "group-data-[collapsible=offcanvas]:w-0",
           "group-data-[side=right]:rotate-180",
           "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
+          "group-data-[overlay=true]:w-(--sidebar-width-icon)",
         )}
       />
       <div
         data-slot="sidebar-container"
         data-side={side}
         className={cn(
-          "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex",
-          "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
+          "fixed inset-y-0 z-20 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex",
+          "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l group-data-[overlay=true]:shadow-xl",
           className,
         )}
         {...props}
@@ -205,7 +238,7 @@ function Sidebar({
         <div
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
-          className="flex size-full flex-col bg-card"
+          className="flex size-full flex-col bg-sidebar"
         >
           {children}
         </div>
@@ -214,7 +247,13 @@ function Sidebar({
   );
 }
 
-function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<typeof Button>) {
+function SidebarTrigger({
+  className,
+  onClick,
+  children,
+  label = "Toggle sidebar",
+  ...props
+}: React.ComponentProps<typeof Button> & { label?: string }) {
   const { toggleSidebar, isMobile, open, openMobile } = useSidebar();
 
   return (
@@ -224,16 +263,19 @@ function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<t
       variant="ghost"
       size="icon"
       aria-expanded={isMobile ? openMobile : open}
-      // 44px tap target; no "pressed" fill while the sidebar is simply open.
-      className={cn("size-11 aria-expanded:bg-transparent hover:aria-expanded:bg-muted", className)}
+      // No "pressed" fill while the sidebar is simply open.
+      className={cn(
+        "text-muted-foreground aria-expanded:bg-transparent hover:aria-expanded:bg-muted",
+        className,
+      )}
       onClick={(event) => {
         onClick?.(event);
         toggleSidebar();
       }}
       {...props}
     >
-      <PanelLeftIcon />
-      <span className="sr-only">Toggle sidebar</span>
+      {children ?? <PanelLeftIcon />}
+      <span className="sr-only">{label}</span>
     </Button>
   );
 }
@@ -287,7 +329,7 @@ function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
       data-slot="sidebar-content"
       data-sidebar="content"
       className={cn(
-        "flex min-h-0 flex-1 flex-col gap-0 overflow-auto group-data-[collapsible=icon]:overflow-hidden",
+        "flex min-h-0 flex-1 flex-col gap-0 overflow-auto md:overflow-hidden",
         className,
       )}
       {...props}
@@ -300,7 +342,7 @@ function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="sidebar-group"
       data-sidebar="group"
-      className={cn("relative flex w-full min-w-0 flex-col p-2", className)}
+      className={cn("relative flex w-full min-w-0 flex-col px-3 py-2", className)}
       {...props}
     />
   );
@@ -316,7 +358,7 @@ function SidebarGroupLabel({
     props: mergeProps<"div">(
       {
         className: cn(
-          "flex h-8 shrink-0 items-center px-3 text-xs font-semibold text-muted-foreground transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
+          "flex h-7 shrink-0 items-center px-2 text-xs font-medium text-subtle-foreground transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-7 group-data-[collapsible=icon]:opacity-0",
           className,
         ),
       },
@@ -343,7 +385,7 @@ function SidebarMenu({ className, ...props }: React.ComponentProps<"ul">) {
     <ul
       data-slot="sidebar-menu"
       data-sidebar="menu"
-      className={cn("flex w-full min-w-0 flex-col gap-1", className)}
+      className={cn("flex w-full min-w-0 flex-col gap-0.5", className)}
       {...props}
     />
   );
@@ -360,8 +402,7 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
   );
 }
 
-// Pill rows, 44px tall on touch screens. The active row takes --tool-soft, so put the
-// tool's data-tool on the item to colour it.
+// 32px rows (44px on touch screens). The active row is white with a hairline.
 function SidebarMenuButton({
   render,
   isActive = false,
@@ -379,7 +420,7 @@ function SidebarMenuButton({
     props: mergeProps<"button">(
       {
         className: cn(
-          "peer/menu-button flex h-11 w-full items-center gap-3 overflow-hidden rounded-full px-3 text-left text-sm font-medium text-foreground outline-hidden transition-[width,height,padding,background-color] hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:bg-tool-soft data-active:font-semibold md:h-10 group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:px-3! [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate",
+          "peer/menu-button flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-[7px] px-2 text-left text-sm font-medium tracking-[-0.006em] text-foreground/80 outline-hidden transition-[width,height,padding,background-color] hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-active:bg-card data-active:font-semibold data-active:text-foreground data-active:ring-1 data-active:ring-border pointer-coarse:h-11 group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0! [&_svg]:size-4 [&_svg]:shrink-0",
           className,
         ),
       },

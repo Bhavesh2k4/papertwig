@@ -84,7 +84,7 @@ describe("theme tokens", () => {
     expect(rootDecls.get("radius")).toBeDefined();
   });
 
-  const surfaces = ["background", "card", "muted"];
+  const surfaces = ["background", "card", "muted", "sidebar"];
 
   // Text on surfaces: at least 4.5:1 (AGENTS.md, WCAG AA for body text).
   const textPairs: [string, string][] = [
@@ -99,6 +99,7 @@ describe("theme tokens", () => {
     ...surfaces.flatMap((s): [string, string][] => [
       ["foreground", s],
       ["muted-foreground", s],
+      ["subtle-foreground", s],
     ]),
   ];
 
@@ -166,6 +167,7 @@ describe("theme tokens", () => {
   it.each([
     ["input", "background"],
     ["input", "card"],
+    ["input", "sidebar"],
     ["ring", "background"],
     ["ring", "card"],
   ])("%s against %s is at least 3:1", (fg, bg) => {
@@ -187,6 +189,8 @@ describe.each(tools)("tool %s", (tool) => {
     ["foreground", "tool-muted"],
     ["muted-foreground", "tool-muted"],
     ["muted-foreground", "tool-soft"],
+    ["foreground", "tool-tint"],
+    ["tool-ink", "tool-tint"],
   ];
   it.each(text)("%s on %s is at least 4.5:1", (fg, bg) => {
     if (fg === "foreground" && bg === "tool" && t("tool-foreground") !== t("foreground")) return;

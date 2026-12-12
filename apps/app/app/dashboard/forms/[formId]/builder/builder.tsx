@@ -134,11 +134,14 @@ export function Builder({
         {nav}
       </header>
 
-      <nav aria-label="Builder panes" className="flex gap-1 rounded-full bg-muted p-1 lg:hidden">
+      <nav
+        aria-label="Builder panes"
+        className="flex gap-0.5 rounded-[9px] border border-border bg-card p-[3px] lg:hidden"
+      >
         {PANES.map((p) => (
           <Button
             key={p.pane}
-            variant={pane === p.pane ? "default" : "ghost"}
+            variant={pane === p.pane ? "secondary" : "ghost"}
             size="sm"
             className="flex-1"
             aria-pressed={pane === p.pane}
@@ -175,9 +178,9 @@ export function Builder({
           aria-label="Settings"
           className={cn("grid min-w-0 gap-4", pane !== "settings" && "max-lg:hidden")}
         >
-          <div className="flex gap-1 rounded-full bg-muted p-1">
+          <div className="flex gap-0.5 rounded-[9px] border border-border bg-card p-[3px]">
             <Button
-              variant={view === "question" ? "default" : "ghost"}
+              variant={view === "question" ? "secondary" : "ghost"}
               size="sm"
               className="flex-1"
               aria-pressed={view === "question"}
@@ -186,7 +189,7 @@ export function Builder({
               Question
             </Button>
             <Button
-              variant={view === "form" ? "default" : "ghost"}
+              variant={view === "form" ? "secondary" : "ghost"}
               size="sm"
               className="flex-1"
               aria-pressed={view === "form"}
