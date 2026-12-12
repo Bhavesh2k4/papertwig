@@ -47,6 +47,7 @@ export function PublicForm({
   definition,
   hidden,
   initial,
+  refCode,
   shareUrl,
   turnstileSiteKey,
 }: {
@@ -55,6 +56,8 @@ export function PublicForm({
   definition: FormDefinition;
   hidden: Record<string, string>;
   initial: Record<string, unknown>;
+  /** A waitlist link's `?ref=` code, sent with the answers; the server ignores it elsewhere. */
+  refCode: string | null;
   shareUrl: string | undefined;
   turnstileSiteKey: string;
 }) {
@@ -84,6 +87,7 @@ export function PublicForm({
           hidden: hiddenValues,
           turnstileToken: token.current,
           website: honeypot.current?.value ?? "",
+          ref: refCode ?? undefined,
         }),
       });
       body = (await res.json().catch(() => null)) as Reply | null;

@@ -1,4 +1,5 @@
 import { currentPeriod, type FormDefinition, importSealKey, unseal } from "@papertwig/core";
+import { isDisposableEmail } from "@papertwig/core/disposable-email";
 import { templateForm } from "@papertwig/core/form-templates";
 import {
   hashVerifyToken,
@@ -85,6 +86,7 @@ async function join(f: Live, email: string, over: Partial<NewSubmission> = {}) {
     tokenHash: await hashVerifyToken(token),
     payload: { email: normalised, url: `https://x.test/verify?t=${token}`, formName: "Launch" },
     key,
+    ref: null,
   };
   const input: NewSubmission = {
     formId: f.id,
@@ -113,6 +115,8 @@ const verifyJobs = (ws: string) =>
     .from(outbox)
     .where(and(eq(outbox.workspaceId, ws), eq(outbox.topic, "waitlist.verify_email")));
 const hash = hashVerifyToken;
+const confirmEntry = (projectSlug: string, tokenHash: string, at: Date) =>
+  verifyEntry(db, projectSlug, tokenHash, at, isDisposableEmail);
 const later = (ms: number) => new Date(NOW.getTime() + ms);
 
 beforeAll(async () => {
@@ -188,8 +192,8 @@ describe("joining", () => {
     expect(due.out).toMatchObject({ again: true, jobId: expect.any(String) });
     expect(await verifyJobs(ws)).toHaveLength(2);
     const at = later(VERIFY_RESEND_AFTER_MS + 1000);
-    expect(await verifyEntry(db, f.projectSlug, await hash(first.token), at)).toBeNull();
-    expect(await verifyEntry(db, f.projectSlug, await hash(due.token), at)).toEqual({
+    expect(await confirmEntry(f.projectSlug, await hash(first.token), at)).toBeNull();
+    expect(await confirmEntry(f.projectSlug, await hash(due.token), at)).toEqual({
       formName: "Launch",
     });
   });
@@ -198,7 +202,7 @@ describe("joining", () => {
     const ws = await workspace();
     const f = await liveWaitlist(ws);
     const first = await join(f, "di@example.test");
-    await verifyEntry(db, f.projectSlug, await hash(first.token), NOW);
+    await confirmEntry(f.projectSlug, await hash(first.token), NOW);
     const again = await join(f, "di@example.test", { now: later(VERIFY_RESEND_AFTER_MS * 3) });
     expect(again.out).toMatchObject({ again: true, jobId: null });
     expect(await verifyJobs(ws)).toHaveLength(1);
@@ -220,6 +224,7 @@ describe("joining", () => {
             formName: "L",
           },
           key,
+          ref: null,
         };
         return storeSubmission(c, ws, {
           formId: f.id,
@@ -263,10 +268,10 @@ describe("confirming", () => {
     const h = await hash(token);
     expect(await findVerifyLink(db, f.projectSlug, h, NOW)).toEqual({ formName: "Launch" });
     expect(await findVerifyLink(db, "another-project", h, NOW)).toBeNull();
-    expect(await verifyEntry(db, "another-project", h, NOW)).toBeNull();
-    expect(await verifyEntry(db, f.projectSlug, h, later(VERIFY_LINK_TTL_MS + 1))).toBeNull();
-    expect(await verifyEntry(db, f.projectSlug, h, NOW)).toEqual({ formName: "Launch" });
-    expect(await verifyEntry(db, f.projectSlug, h, NOW)).toBeNull();
+    expect(await confirmEntry("another-project", h, NOW)).toBeNull();
+    expect(await confirmEntry(f.projectSlug, h, later(VERIFY_LINK_TTL_MS + 1))).toBeNull();
+    expect(await confirmEntry(f.projectSlug, h, NOW)).toEqual({ formName: "Launch" });
+    expect(await confirmEntry(f.projectSlug, h, NOW)).toBeNull();
     expect(await findVerifyLink(db, f.projectSlug, h, NOW)).toBeNull();
     const [entry] = await entries(f.id);
     expect(entry).toMatchObject({ verifiedAt: NOW, verifyTokenHash: null, verifySentAt: null });
@@ -274,7 +279,7 @@ describe("confirming", () => {
 
   it("does not find an unknown token", async () => {
     const f = await liveWaitlist(wsA);
-    expect(await verifyEntry(db, f.projectSlug, await hash(newVerifyToken()), NOW)).toBeNull();
+    expect(await confirmEntry(f.projectSlug, await hash(newVerifyToken()), NOW)).toBeNull();
   });
 });
 
@@ -287,9 +292,9 @@ describe("workspace A cannot reach B", () => {
     expect(inA.out).toMatchObject({ status: "accepted" });
     expect(inB.out).toMatchObject({ status: "accepted" });
     expect(inB.out).not.toHaveProperty("again");
-    expect(await verifyEntry(db, b.projectSlug, await hash(inA.token), NOW)).toBeNull();
+    expect(await confirmEntry(b.projectSlug, await hash(inA.token), NOW)).toBeNull();
     expect((await entries(a.id))[0]?.verifiedAt).toBeNull();
-    expect(await verifyEntry(db, a.projectSlug, await hash(inA.token), NOW)).not.toBeNull();
+    expect(await confirmEntry(a.projectSlug, await hash(inA.token), NOW)).not.toBeNull();
     expect((await entries(b.id))[0]?.verifiedAt).toBeNull();
   });
 
@@ -306,6 +311,8 @@ describe("workspace A cannot reach B", () => {
         submissionId: out.id,
         submissionCreatedAt: row?.createdAt ?? NOW,
         emailNormalised: "other@example.test",
+        emailCanonical: "other@example.test",
+        refCode: "0000000000",
       });
     await expect(insert(wsB)).rejects.toThrow();
   });

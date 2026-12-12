@@ -10,7 +10,7 @@ Phase 3. It is not a separate tool. Use it for your own launch.
 2. **Join and verify.** Email verification, one entry per email.
    - [x] Response to a repeat email does not reveal whether it was already listed.
 3. **Referrals.** Ref codes, attribution, anti-abuse rules.
-   - [ ] Self-referral, plus-address tricks and disposable domains do not count.
+   - [x] Self-referral, plus-address tricks and disposable domains do not count.
 4. **Positions.** The ranking in `ARCHITECTURE.md`, debounced job.
    - [ ] Tests for ties, boosts, deletions and 10,000 entries.
 5. **Status page.** Position, referral link, share buttons, progress.

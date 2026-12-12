@@ -457,8 +457,30 @@ describe("handleSubmit on a waitlist", () => {
   it("carries no join for an ordinary form", async () => {
     const store = stored({ jobId: null });
     const d = deps({ store });
-    await handleSubmit(request(valid), d);
+    await handleSubmit(request({ ...valid, ref: "0123abcdef" }), d);
     expect(sent(store)).toBeUndefined();
     expect(d.outboxKey).not.toHaveBeenCalled();
+  });
+
+  it("passes a link's ref code, read in lower case; a bad or missing one is null", async () => {
+    const refs = async (ref: string | undefined) => {
+      const store = stored();
+      const d = deps({ findTarget: vi.fn(async () => waitlist), store });
+      const res = await handleSubmit(request({ ...join, ref }), d);
+      return { status: res.status, body: await res.text(), ref: sent(store)?.ref };
+    };
+    const good = await refs(" 0123ABCDEF ");
+    expect(good.ref).toBe("0123abcdef");
+    for (const bad of [undefined, "", "short", "0123abcdei", "0123abcdef'"]) {
+      // The visitor's reply never says whether the code was any good.
+      expect(await refs(bad)).toEqual({ status: good.status, body: good.body, ref: null });
+    }
+  });
+
+  it("refuses a ref longer than any link carries, as a bad request", async () => {
+    const d = deps({ findTarget: vi.fn(async () => waitlist), store: stored() });
+    const res = await handleSubmit(request({ ...join, ref: "x".repeat(33) }), d);
+    expect(res.status).toBe(400);
+    expect(d.store).not.toHaveBeenCalled();
   });
 });

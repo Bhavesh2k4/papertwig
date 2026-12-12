@@ -4,9 +4,36 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 04-waitlist-template (Phase 3 exit gate passed; production waits
 for the domain step under Open)
-**Current slice:** 2 (join and verify), in PR #33, stacked on the navigation PR #32
-(merge #32 first). Next: owner's review, then slice 3 (referrals). PR #31 (slice 1) is merged. Still open from Phase 3 slice 9:
-owner's check of a real summary on preview.
+**Current slice:** 3 (referrals), on branch `waitlist-referrals`, stacked on slice 2
+(PR #33), which is stacked on the navigation PR #32 (merge #32, then #33, first). Next:
+owner's review, then slice 4 (positions). PR #31 (slice 1) is merged. Still open from
+Phase 3 slice 9: owner's check of a real summary on preview.
+
+## Phase 4 slice 3: waitlist referrals, 2026-12-12
+
+- Migration 0012 adds to `waitlist_entry`: `ref_code` (unique), `referred_by` (same form;
+  cleared if the referrer goes), `email_canonical`, `referral_counted_at` (one inbox counts
+  once per waitlist), with a backfill for existing entries. `?ref=` on the form link goes
+  with the join; a referral counts when the invitee confirms, unless it is the referrer's
+  own inbox (plus tags, Gmail dots) or a disposable or alias domain (`mailchecker`, new
+  dependency, MIT). ARCHITECTURE (Waitlist referrals); DECISIONS 2026-12-12.
+- Env and secrets: nothing new for any Worker.
+- Evidence: `pnpm check`, `typecheck`, `test` 869/869 (core referral 12 new, pages submit
+  3 new), `test:db` 194/194 (`waitlist-referral.db.test.ts` 12: codes, same-form
+  attribution, A cannot reach B, repeat join keeps referrer, unconfirmed does not count,
+  self, plus and dots, disposable and relay, one inbox once, four variants confirming at
+  once, deletions both ways, checks), `build` (known vinext warnings only; the list is in
+  the pages confirm route only, 869 KB, 325 KB gzipped). Migration applied to the local
+  dev database: the backfill matched core for plus, Gmail dots, googlemail and empty-local
+  cases. e2e: `waitlist-referral.spec.ts` 1/1 (join on a phone, invitee through an
+  upper-case code, not counted until confirmed, counted after, unknown code ignored), with
+  waitlist-verify, waitlist-template and exit-gate (keeps `?ref=` through the password
+  unlock) 9/9. Full e2e run: 104/105; the one failure was the exit-gate upload test
+  timing out on the owner's file download (files path, not touched here, flaky on full
+  runs before), which then passed 2/2.
+- No visible UI change: a person's own link appears with the slice 5 status page.
+- Not tested: a real deployed Worker's size and cold start with the list. Known gaps in
+  DECISIONS (catch-all domains, many real inboxes, no IP check).
 
 ## Phase 4 slice 2: waitlist join and verify, 2026-12-12
 
