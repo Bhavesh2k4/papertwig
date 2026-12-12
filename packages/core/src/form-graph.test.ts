@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { answersFor } from "./form.arbitraries.ts";
 import { FormDefinition } from "./form.ts";
 import { moveQuestion } from "./form-edit.ts";
-import { conditionText, jumpName, logicGraph } from "./form-graph.ts";
+import { conditionText, logicGraph } from "./form-graph.ts";
 import { hiddenValues, logicForm } from "./form-logic.arbitraries.ts";
 import { walk } from "./form-logic.ts";
 
@@ -77,12 +77,15 @@ describe("logicGraph", () => {
     expect(logicGraph(def).nodes.find((n) => n.id === "q:b")).toMatchObject({ conditional: true });
   });
 
-  it("names jumps by number, in graph order", () => {
-    const def = form([{ when: no, jump: { question: "c" } }]);
-    const g = logicGraph(def);
-    expect(g.edges.map((e) => jumpName(g, e.id))).toEqual(["Jump 1", "Next", "Next", "Next"]);
-    const moved = logicGraph(moveQuestion(def, 2, 0));
-    expect(moved.edges.map((e) => jumpName(moved, e.id))).toContain("Jump 1, ignored");
+  it("a jump knows which of its question's rules it comes from", () => {
+    const yes = { match: "all" as const, conditions: [{ ...no.conditions[0], value: ["yes"] }] };
+    const def = form([
+      { when: yes, jump: { question: "b" } },
+      { when: no, jump: { question: "c" } },
+    ]);
+    const jumps = (d: typeof def) => logicGraph(d).edges.filter((e) => e.kind === "jump");
+    expect(jumps(def).map((e) => e.rule)).toEqual([0, 1]);
+    expect(jumps(moveQuestion(def, 2, 0)).find((e) => e.ignored)).toMatchObject({ rule: 1 });
   });
 
   it("shows a backward jump (after a move) as ignored", () => {

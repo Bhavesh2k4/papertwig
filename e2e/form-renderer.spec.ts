@@ -111,6 +111,44 @@ test.describe("steps layout, by keyboard alone", () => {
     await page.getByRole("button", { name: "Submit" }).click();
     await expect(page.getByRole("heading", { name: "No pet, no problem" })).toBeVisible();
   });
+
+  test("arrow keys go on and back; text boxes and radios keep the arrows they use", async ({
+    page,
+  }) => {
+    await open(page, `form=branching`);
+    const name = page.getByLabel("What is your name?");
+    const stage = () => page.locator("form").click({ position: { x: 8, y: 40 } });
+    await name.focus();
+    // Down checks the page as OK does.
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByText("This question needs an answer.")).toBeVisible();
+    await page.keyboard.type("Ada");
+    // Left and right move the cursor in a text box.
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByText("Question 1 of 5")).toBeVisible();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByText("Do you have a pet, Ada?")).toBeVisible();
+    // On a radio the arrows change the choice. No ends the form here: the last page.
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("radio", { name: "No" })).toBeChecked();
+    await expect(page.getByText("Question 2 of 2")).toBeVisible();
+
+    // A click on the stage gives the form all four arrows.
+    await stage();
+    await expect(page.locator("form")).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(name).toBeFocused();
+    await expect(name).toHaveValue("Ada");
+    await stage();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByText("Do you have a pet, Ada?")).toBeVisible();
+    // The arrows never submit from the last page.
+    await stage();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("button", { name: "Submit" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No pet, no problem" })).toHaveCount(0);
+  });
 });
 
 test("sections layout groups questions and a jump skips the rest of a section", async ({

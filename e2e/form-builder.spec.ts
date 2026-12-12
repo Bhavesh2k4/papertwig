@@ -122,6 +122,30 @@ test("build a form: add, edit, reorder by keyboard, delete, autosave survives a 
   await setLabel(page, "Your name");
   await saved(page);
 
+  // Arrow keys on the preview walk the list, answers unchecked (the email is empty), and
+  // the list and the settings follow. Up and down work from the title box as well.
+  await preview.locator("form").click({ position: { x: 8, y: 40 } });
+  await page.keyboard.press("ArrowDown");
+  await expect(title).toHaveValue("Your email");
+  await page.keyboard.press("ArrowRight");
+  await expect(title).toHaveValue("How did you hear of us?");
+  await expect(page.getByRole("button", { name: /^Question 3, Single choice:/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(settings(page).getByRole("textbox", { name: "Option 1" })).toHaveValue("A friend");
+  await title.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(title).toHaveValue("Your email");
+  // Left and right stay with the title box's cursor.
+  await title.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(title).toHaveValue("Your email");
+  await expect(page.getByRole("button", { name: /^Question 2, Email:/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+
   await moveUp(page, "Move question 3, How did you hear of us?", 2, 3);
   await expect
     .poll(() => labels(page))
@@ -164,21 +188,44 @@ test("logic: a rule jumps, the map shows it, and a move that breaks it is saved 
   // On "Coming?", jump to Email when the answer is Option 2: in the Logic tab, which keeps
   // the draft (the tabs switch in place).
   await openTab(page, "Logic");
-  await page.getByRole("button", { name: /^Question 1, Single choice: Coming\?/ }).click();
+  await page
+    .getByRole("navigation", { name: "Questions" })
+    .getByRole("button", { name: /^Question 1, Single choice: Coming\?/ })
+    .click();
   const logic = page.getByRole("region", { name: "Logic for question 1" });
   await logic.getByRole("button", { name: "Add rule" }).click();
-  await logic.getByLabel("Rule 1: then").selectOption({ label: "3. Email" });
-  await logic.getByRole("switch", { name: "Rule 1: only when conditions are met" }).click();
-  await logic.getByLabel("Condition 1: check").selectOption({ label: "is any of" });
-  await logic.getByRole("checkbox", { name: "Option 2" }).click();
+  await logic.getByLabel("Rule 1: go to").selectOption({ label: "3 · Email" });
+  await logic.getByRole("button", { name: "Rule 1, condition 1: value: Option 1" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Option 1" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Option 2" }).click();
+  await page.keyboard.press("Escape");
+  await expect(
+    logic.getByRole("button", { name: "Rule 1, condition 1: value: Option 2" }),
+  ).toBeVisible();
   await saved(page);
 
+  // The map: a card per question (a button that picks it), Submit, and the jump's label.
   const map = page.getByRole("region", { name: "Logic map" });
-  await expect(map.locator(".react-flow__node")).toHaveCount(4); // 3 questions and Submit
-  const paths = map.getByRole("list", { name: "Paths" });
-  await expect(paths).toContainText("Jump 1: Coming? → Email (if “Coming?” is any of Option 2)");
-  await expect(paths).toContainText("Coming? → Who with?");
+  await expect(map.getByRole("button", { name: /^Question \d/ })).toHaveCount(3);
+  await expect(map.getByText("Submit", { exact: true })).toBeVisible();
+  await expect(map.getByText("Option 2", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\?tab=logic$/);
+
+  // All other cases go to Email too; the List view says so, and puts it back.
+  await logic.getByLabel("All other cases go to").selectOption({ label: "3 · Email" });
+  await saved(page);
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  const rules = page.getByRole("table", { name: "Rules, by question" });
+  await expect(rules).toContainText("1 · Coming?");
+  await expect(rules).toContainText("is Option 2");
+  await expect(rules).toContainText("Other cases");
+  await rules.getByRole("button", { name: "Other cases of question 1: options" }).click();
+  await page.getByRole("menuitem", { name: "Go to the next question" }).click();
+  await expect(rules).not.toContainText("Other cases");
+  await saved(page);
+  await rules.getByRole("button", { name: "Rule 1 of question 1: options" }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await expect(logic.getByLabel("All other cases go to")).toHaveValue("");
 
   await openTab(page, "Build");
   await expect(page.getByRole("list", { name: "Problems" })).toHaveCount(0);

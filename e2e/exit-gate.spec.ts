@@ -78,13 +78,16 @@ test("exit gate: a branching form with a file upload takes the right path; the o
 
   // "Yes" jumps past "Why not?" to the upload.
   await openTab(page, "Logic");
-  await page.getByRole("button", { name: /^Question 1, Single choice:/ }).click();
+  await page
+    .getByRole("navigation", { name: "Questions" })
+    .getByRole("button", { name: /^Question 1, Single choice:/ })
+    .click();
   const logic = page.getByRole("region", { name: "Logic for question 1" });
   await logic.getByRole("button", { name: "Add rule" }).click();
-  await logic.getByLabel("Rule 1: then").selectOption({ label: "3. Your CV" });
-  await logic.getByRole("switch", { name: "Rule 1: only when conditions are met" }).click();
-  await logic.getByLabel("Condition 1: check").selectOption({ label: "is any of" });
-  await logic.getByRole("checkbox", { name: "Yes" }).click();
+  await logic.getByLabel("Rule 1: go to").selectOption({ label: "3 · Your CV" });
+  await expect(
+    logic.getByRole("button", { name: "Rule 1, condition 1: value: Yes" }),
+  ).toBeVisible();
   await saved(page);
   await openTab(page, "Build");
   await publish(page);

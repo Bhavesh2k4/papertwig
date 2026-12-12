@@ -2,6 +2,50 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-12: Arrow keys move between questions
+
+- In the visitor's form (and the Preview dialog), in steps and sections: down and right
+  go on, checked like OK, and never submit from the last page; up and left go back.
+  Controls that use the arrows keep them: radios (they pick the option, as before),
+  dropdowns, the slider, long text, date and other popups. A one-line text box gives up
+  only up and down, as left and right move its cursor. Modifier keys are left alone.
+  The keys work whether or not the corner arrows are shown.
+- In the builder's preview the arrows walk the question list, answers unchecked, and the
+  list and settings follow. The corner arrows and OK there now move the selection too
+  (they used to move only the preview).
+- The form takes focus (not a tab stop) when the stage is clicked, so the arrows reach
+  it. No page-wide key listener: arrows elsewhere in the builder still scroll its panels.
+- Why: the owner asked for it. Change if: visitors need the arrows to scroll a long
+  sections page (Space and Page Down still do).
+
+## 2026-12-12: Logic tab matched to the mockups
+
+- The Logic map is our own HTML and SVG (`logic-layout.ts`, `logic-map.tsx`):
+  questions in a column, endings in a row, grey next steps, blue jumps on the right,
+  dashed red backward jumps on the left, zoom 40 to 150% and drag to pan. Cards are
+  buttons that pick the question. `@xyflow/react` is removed (supersedes the Phase 3
+  slice 4 choice above). Why: the mockups' fixed column layout needs no graph library,
+  and the builder loses an 84.5 KB gzip chunk. Change if: free-form node placement is
+  wanted.
+- A question's rules show in three places, all views of the same `rules` list
+  (`form-logic-view.ts` in core): cards (rules with conditions: Go to, when, Also), "All
+  other cases go to" (the first rule with a jump and no conditions) and "On answer"
+  (rules with calculations only). A new card goes before the fallback. walk() is
+  unchanged. A card after the fallback is flagged "Never jumps".
+- Cards move with Move up and Move down in their ⋯ menu instead of the mockup's drag
+  grip. Why: smaller, keyboard friendly, and a rule list is at most 10 long.
+- The mockup's "ends with" check is not added; text conditions keep is, is not,
+  contains, does not contain and answered. Why: no such operator in the schema; adding
+  one is a schema change outside this slice.
+- A condition on the question's own answer does not name it ("when is A friend told me");
+  any other names its source first. A card always keeps one condition, so it never
+  turns into the fallback by accident.
+- A calculation's value is a number by default; a menu beside the number box picks an
+  answer, a variable or an operation, whose parts go under the line (still menus, never
+  typed). The words follow the operation: "Add 10 to score", "Multiply score by 2".
+- The List view shows the same logic in words, with "Edit" (opens the Map's panel) and
+  "Delete rule" per row, and a table of variables and the rules that change them.
+
 ## 2026-12-12: Builder matched to the mockups
 
 - Tablets (768 to 1279px) keep the panel open under the preview, in two columns, with a

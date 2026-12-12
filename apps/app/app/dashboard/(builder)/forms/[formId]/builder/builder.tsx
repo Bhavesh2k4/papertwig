@@ -142,6 +142,8 @@ export function Builder({
               edit={edit}
               selected={selected?.kind === "question" ? selected.id : null}
               onSelect={(qid) => setSelected({ kind: "question", id: qid })}
+              problems={shown}
+              onSettings={() => setTab("settings")}
             />
           ) : tab === "settings" ? (
             <SettingsTab

@@ -20,14 +20,16 @@ import { EllipsisIcon } from "lucide-react";
 
 /**
  * A row's ⋯ menu: shown on hover, when the row is selected or focused, and always on touch
- * screens. An item without onClick is disabled.
+ * screens (or always, with `always`). An item without onClick is disabled.
  */
 export function RowMenu({
   label,
   items,
+  always,
 }: {
   label: string;
   items: { label: string; onClick: (() => void) | undefined; destructive?: boolean }[];
+  always?: boolean;
 }) {
   return (
     <DropdownMenu>
@@ -37,7 +39,11 @@ export function RowMenu({
             variant="ghost"
             size="icon-xs"
             aria-label={label}
-            className="opacity-0 group-hover:opacity-100 group-data-selected:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
+            className={
+              always
+                ? "text-subtle-foreground"
+                : "opacity-0 group-hover:opacity-100 group-data-selected:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
+            }
           />
         }
       >

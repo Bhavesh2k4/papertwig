@@ -9,12 +9,20 @@ import type {
 } from "@papertwig/core";
 import { kindOf, OPERATORS, VARIABLE_OPS } from "@papertwig/core/form-logic";
 import { FORM_LIMITS as L } from "@papertwig/core/form-rules";
-import { Button } from "@papertwig/ui/components/button";
-import { Checkbox } from "@papertwig/ui/components/checkbox";
-import { Label } from "@papertwig/ui/components/label";
-import { PlusIcon, XIcon } from "lucide-react";
-import { useId } from "react";
-import { NumberField, SelectField } from "./controls";
+import {
+  AddLink,
+  AndOr,
+  CompactNumber,
+  CompactSelect,
+  CompactText,
+  Keyword,
+  OptionPicker,
+  RemoveButton,
+} from "./logic-controls";
+
+// Conditions in a line each (owner's Logic mockups): "when [is] [A friend told me]", then
+// "and | or", then more conditions under it. A condition on the question's own answer does
+// not name the question; any other names it first ("[2 Email] [contains] [@acme.com]").
 
 type Kind = AnswerKind | "variable";
 export type Source = {
@@ -26,7 +34,7 @@ export type Source = {
   options?: { id: string; label: string }[];
 };
 
-export const OP_NAMES: Record<ConditionOp, string> = {
+const OP_NAMES: Record<ConditionOp, string> = {
   answered: "is answered",
   not_answered: "is not answered",
   equals: "is",
@@ -37,9 +45,9 @@ export const OP_NAMES: Record<ConditionOp, string> = {
   gte: "is at least",
   lt: "is less than",
   lte: "is at most",
-  any_of: "is any of",
+  any_of: "is",
   all_of: "has all of",
-  none_of: "is none of",
+  none_of: "is not",
 };
 
 const keyOf = (left: Condition["left"]) =>
@@ -55,7 +63,7 @@ export function sourcesUpTo(draft: FormDefinition, last: number): Source[] {
     key: `answer:${q.id}`,
     left: { answer: q.id },
     group: "Questions",
-    label: `${i + 1}. ${q.label}`,
+    label: `${i + 1} · ${q.label || "Untitled"}`,
     kind: kindOf(q),
     ...("options" in q ? { options: q.options.map((o) => ({ id: o.id, label: o.label })) } : {}),
   }));
@@ -80,217 +88,236 @@ export function sourcesUpTo(draft: FormDefinition, last: number): Source[] {
   return out;
 }
 
+const opsFor = (kind: Kind) => (kind === "variable" ? VARIABLE_OPS : OPERATORS[kind]);
+const takesValue = (op: ConditionOp) => op !== "answered" && op !== "not_answered";
+
+/** A new condition on `source`: its first option for a choice, else the first check. */
+export function defaultCondition(source: Source): Condition {
+  const first = source.options?.[0];
+  if ((source.kind === "choice" || source.kind === "choices") && first)
+    return { left: source.left, op: "any_of", value: [first.id] };
+  const op = opsFor(source.kind)[0] ?? "answered";
+  return takesValue(op) ? { left: source.left, op, value: 0 } : { left: source.left, op };
+}
+
 /** Names what a condition looks at when it may not be used here (a later question, say). */
 function unavailableSource(draft: FormDefinition, key: string): string {
   const [type, id = ""] = key.split(":");
   const i = draft.questions.findIndex((q) => q.id === id);
   const q = draft.questions[i];
-  if (type === "answer" && q) return `${i + 1}. ${q.label} (not before this question)`;
+  if (type === "answer" && q) return `${i + 1} · ${q.label} (not before here)`;
   return `Missing (${id})`;
 }
 
-const opsFor = (kind: Kind) => (kind === "variable" ? VARIABLE_OPS : OPERATORS[kind]);
-
-/** A new condition on `source` that passes the schema as it is. */
-export function defaultCondition(source: Source): Condition {
-  const op = opsFor(source.kind)[0] ?? "answered";
-  return op === "answered" ? { left: source.left, op } : { left: source.left, op, value: 0 };
-}
-
-export function GroupEditor({
+export function ConditionRows({
   draft,
   group,
   sources,
+  self,
+  name,
+  keyword = "when",
+  keepOne,
   onChange,
-  onRemove,
-  title,
 }: {
   draft: FormDefinition;
   group: ConditionGroup;
   sources: Source[];
-  onChange: (group: ConditionGroup) => void;
-  onRemove: () => void;
-  title: string;
+  /** The question these conditions belong to: its own answer is not named. */
+  self?: string;
+  /** Names every control: "Rule 1", "Show when". */
+  name: string;
+  keyword?: string;
+  /** Keep at least one condition (a rule card); else removing the last one clears them. */
+  keepOne?: boolean;
+  onChange: (group: ConditionGroup | undefined) => void;
 }) {
+  const own = sources.find((s) => s.key === `answer:${self}`);
+  const usesOwn = group.conditions.some((c) => "answer" in c.left && c.left.answer === self);
+  const next = own && !usesOwn ? own : (sources.find((s) => s !== own) ?? own);
   const set = (k: number, c: Condition) =>
     onChange({ ...group, conditions: group.conditions.map((x, j) => (j === k ? c : x)) });
-  const first = sources[0];
+  const remove = (k: number) => {
+    const conditions = group.conditions.filter((_, j) => j !== k);
+    onChange(conditions.length ? { ...group, conditions } : undefined);
+  };
+  const row = (c: Condition, k: number) => (
+    <ConditionRow
+      draft={draft}
+      prefix={`${name}, condition ${k + 1}`}
+      condition={c}
+      sources={sources}
+      self={self}
+      onChange={(x) => set(k, x)}
+      onRemove={
+        keepOne && group.conditions.length === 1
+          ? undefined
+          : { label: `Remove condition ${k + 1} of ${name}`, run: () => remove(k) }
+      }
+    />
+  );
+  const [first, ...rest] = group.conditions;
   return (
-    <div className="grid gap-3 rounded-xl bg-muted p-3">
-      {group.conditions.length > 1 ? (
-        <SelectField
-          label={`${title}: how conditions combine`}
-          value={group.match}
-          onChange={(match) => onChange({ ...group, match: match === "any" ? "any" : "all" })}
-        >
-          <option value="all">All of these are true</option>
-          <option value="any">Any of these is true</option>
-        </SelectField>
-      ) : null}
-      <ol className="grid gap-3">
-        {group.conditions.map((c, k) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: conditions have no ids and are replaced on every edit; the position (with what it looks at) is the key that keeps inputs and focus in place
-          <li key={`${k}-${keyOf(c.left)}`} className="grid gap-2 rounded-xl bg-card p-3">
-            <ConditionRow
-              draft={draft}
-              n={k + 1}
-              condition={c}
-              sources={sources}
-              onChange={(next) => set(k, next)}
-            />
-            <Button
-              variant="ghost"
-              size="xs"
-              className="justify-self-start"
-              onClick={() => {
-                const conditions = group.conditions.filter((_, j) => j !== k);
-                if (conditions.length === 0) onRemove();
-                else onChange({ ...group, conditions });
-              }}
-            >
-              <XIcon aria-hidden /> Remove condition {k + 1}
-            </Button>
-          </li>
+    <div className="grid gap-1.5">
+      <div className="flex items-start gap-1.5">
+        <span className="flex h-[30px] items-center pointer-coarse:h-11">
+          <Keyword>{keyword}</Keyword>
+        </span>
+        {first ? row(first, 0) : null}
+      </div>
+      <div className="grid gap-1.5 pl-[50px]">
+        {rest.length ? (
+          <AndOr
+            label={`${name}: how conditions combine`}
+            value={group.match}
+            onChange={(match) => onChange({ ...group, match })}
+          />
+        ) : null}
+        {rest.map((c, j) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: conditions have no ids and are replaced on every edit; the position (with what it looks at) keeps inputs and focus in place
+          <div key={`${j}-${keyOf(c.left)}`}>{row(c, j + 1)}</div>
         ))}
-      </ol>
-      <Button
-        variant="outline"
-        size="xs"
-        className="justify-self-start"
-        disabled={!first || group.conditions.length >= L.conditionsPerGroup}
-        onClick={() =>
-          first &&
-          onChange({ ...group, conditions: [...group.conditions, defaultCondition(first)] })
-        }
-      >
-        <PlusIcon aria-hidden /> Add condition
-      </Button>
+        <AddLink
+          label={`${name}: add condition`}
+          disabled={!next || group.conditions.length >= L.conditionsPerGroup}
+          onClick={() =>
+            next &&
+            onChange({ ...group, conditions: [...group.conditions, defaultCondition(next)] })
+          }
+        >
+          Condition
+        </AddLink>
+      </div>
     </div>
   );
 }
 
 function ConditionRow({
   draft,
-  n,
+  prefix,
   condition: c,
   sources,
+  self,
   onChange,
+  onRemove,
 }: {
   draft: FormDefinition;
-  n: number;
+  prefix: string;
   condition: Condition;
   sources: Source[];
+  self?: string;
   onChange: (c: Condition) => void;
+  onRemove?: { label: string; run: () => void };
 }) {
   const key = keyOf(c.left);
   const source = sources.find((s) => s.key === key);
-  const groups = ["Questions", "Hidden fields", "Variables"] as const;
+  const own = source && "answer" in c.left && c.left.answer === self;
   const ops = source ? opsFor(source.kind) : [c.op];
-  const needsValue = c.op !== "answered" && c.op !== "not_answered";
+  const groups = ["Questions", "Hidden fields", "Variables"] as const;
   return (
-    <>
-      <SelectField
-        label={`Condition ${n}: look at`}
-        value={key}
-        onChange={(k) => {
-          const next = sources.find((s) => s.key === k);
-          if (next) onChange(defaultCondition(next));
-        }}
-      >
-        {source ? null : <option value={key}>{unavailableSource(draft, key)}</option>}
-        {groups.map((g) => {
-          const list = sources.filter((s) => s.group === g);
-          return list.length ? (
-            <optgroup key={g} label={g}>
-              {list.map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.label}
-                </option>
-              ))}
-            </optgroup>
-          ) : null;
-        })}
-      </SelectField>
-      <SelectField
-        label={`Condition ${n}: check`}
-        value={c.op}
-        onChange={(op) => {
-          const next = op as ConditionOp;
-          const keep = next !== "answered" && next !== "not_answered" && needsValue;
-          onChange(keep ? { ...c, op: next } : { left: c.left, op: next });
-        }}
-      >
-        {ops.map((op) => (
-          <option key={op} value={op}>
-            {OP_NAMES[op]}
-          </option>
-        ))}
-      </SelectField>
-      {needsValue && source ? (
-        <ValueInput n={n} source={source} condition={c} onChange={onChange} />
+    <div className="flex min-w-0 flex-1 items-start gap-1.5">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+        {own ? null : (
+          <CompactSelect
+            label={`${prefix}: look at`}
+            value={key}
+            className="max-w-[8.5rem]"
+            invalid={!source}
+            onChange={(k) => {
+              const next = sources.find((s) => s.key === k);
+              if (next) onChange(defaultCondition(next));
+            }}
+          >
+            {source ? null : <option value={key}>{unavailableSource(draft, key)}</option>}
+            {groups.map((g) => {
+              const list = sources.filter((s) => s.group === g);
+              return list.length ? (
+                <optgroup key={g} label={g}>
+                  {list.map((s) => (
+                    <option key={s.key} value={s.key}>
+                      {s.key === `answer:${self}`
+                        ? `${s.label.split(" · ")[0]} · This question`
+                        : s.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null;
+            })}
+          </CompactSelect>
+        )}
+        <CompactSelect
+          label={`${prefix}: check`}
+          value={c.op}
+          onChange={(op) => {
+            const next = op as ConditionOp;
+            const keep = takesValue(next) && takesValue(c.op);
+            onChange(keep ? { ...c, op: next } : { left: c.left, op: next });
+          }}
+        >
+          {ops.map((op) => (
+            <option key={op} value={op}>
+              {OP_NAMES[op]}
+            </option>
+          ))}
+        </CompactSelect>
+        {takesValue(c.op) && source ? (
+          <ValueInput
+            label={`${prefix}: value`}
+            source={source}
+            condition={c}
+            onChange={onChange}
+          />
+        ) : null}
+      </div>
+      {onRemove ? (
+        <span className="flex h-[30px] items-center pointer-coarse:h-11">
+          <RemoveButton label={onRemove.label} onClick={onRemove.run} />
+        </span>
       ) : null}
-    </>
+    </div>
   );
 }
 
 function ValueInput({
-  n,
+  label,
   source,
   condition: c,
   onChange,
 }: {
-  n: number;
+  label: string;
   source: Source;
   condition: Condition;
   onChange: (c: Condition) => void;
 }) {
-  const id = useId();
-  const label = `Condition ${n}: value`;
   const setValue = (value: Condition["value"]) => {
     const { value: _old, ...rest } = c;
     onChange(value === undefined ? rest : { ...rest, value });
   };
   if (source.kind === "number" || source.kind === "variable") {
     return (
-      <NumberField
+      <CompactNumber
         label={label}
-        optional
         value={typeof c.value === "number" ? c.value : undefined}
         onChange={setValue}
       />
     );
   }
   if (source.kind === "choice" || source.kind === "choices") {
-    const picked = Array.isArray(c.value) ? c.value : [];
     return (
-      <fieldset className="grid gap-2">
-        <legend className="mb-2 text-sm font-semibold">{label}</legend>
-        {(source.options ?? []).map((o) => (
-          <Label key={o.id} className="flex items-center gap-2 font-normal">
-            <Checkbox
-              checked={picked.includes(o.id)}
-              onCheckedChange={(on) => {
-                const next = on ? [...picked, o.id] : picked.filter((x) => x !== o.id);
-                setValue(next.length ? next : undefined);
-              }}
-            />
-            {o.label}
-          </Label>
-        ))}
-      </fieldset>
+      <OptionPicker
+        label={label}
+        options={source.options ?? []}
+        value={Array.isArray(c.value) ? c.value : []}
+        onChange={(v) => setValue(v.length ? v : undefined)}
+      />
     );
   }
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <input
-        id={id}
-        type={source.kind === "date" ? "date" : "text"}
-        value={typeof c.value === "string" ? c.value : ""}
-        maxLength={L.optionChars}
-        onChange={(e) => setValue(e.target.value.trim() === "" ? undefined : e.target.value)}
-        className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 pointer-coarse:h-12 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 md:text-sm"
-      />
-    </div>
+    <CompactText
+      label={label}
+      type={source.kind === "date" ? "date" : "text"}
+      value={typeof c.value === "string" ? c.value : ""}
+      maxLength={L.optionChars}
+      onChange={(v) => setValue(v.trim() === "" ? undefined : v)}
+    />
   );
 }
