@@ -2,6 +2,28 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-12: Builder matched to the mockups
+
+- Tablets (768 to 1279px) keep the panel open under the preview, in two columns, with a
+  bar to step through questions and a drawer for the lists. Phones (under 768px) get
+  chips, a full-height preview and a short panel that Edit raises. Replaces the earlier
+  bottom sheet. Why: the owner's mockups. Change if: tablet users need the lists open
+  beside the preview.
+- The visitor's button says OK (Submit on the last question); with navigation arrows on,
+  the corner arrows replace the Back button. Choice radios and checkboxes are invisible
+  and cover their whole row. Why: the mockups' look, and a tap anywhere on the row hits
+  the real input, so assistive tech and tests see the same target.
+- Where the mockups and our rules differ, the rules win: switch tracks when off and the
+  quiet text are darker than drawn (3:1 and 4.5:1 contrast); chips are 32px with a
+  fine pointer and 44px with a coarse one; panel rows are 44px under 768px. Plan tags
+  name the cheapest plan that has the feature (STARTER), not always PRO. Choice rows
+  keep up and down buttons beside the drag handle for keyboard reordering. The "Type @
+  to recall" hint says `{{q:id}}` until there is an @ picker.
+- The Description switch keeps an empty description (`help: ""`) so its line shows in the
+  preview to type into; off removes it. Changing a question's type keeps its title,
+  description, required, section, button, conditions and rules (`changeType`).
+- Workspace settings use the full width, like the other dashboard pages (owner).
+
 ## 2026-12-12: Builder refresh (owner's second handoff) and form settings
 
 - The builder is full screen: dashboard routes split into route groups, `(app)` with the

@@ -9,9 +9,11 @@ import {
   addVariable,
   BUILDER_TYPES,
   blankQuestion,
+  changeType,
   deleteItem,
   deleteQuestion,
   deleteSection,
+  duplicateEnding,
   duplicateQuestion,
   emptyForm,
   moveEnding,
@@ -19,6 +21,7 @@ import {
   renameItem,
   setLayout,
   setSettings,
+  usesOf,
 } from "./form-edit.ts";
 import { logicForm } from "./form-logic.arbitraries.ts";
 import { CreateFormInput, formSlug, SaveDraftInput } from "./form-meta.ts";
@@ -111,6 +114,26 @@ describe("add, duplicate and move", () => {
     expect(copy).toMatchObject({ id: "q1", label: "Company name" });
     expect(copy?.showIf).toBeUndefined();
     expect(formProblems(def)).toEqual([]);
+  });
+
+  it("changing a type keeps the title, required flag and logic, and starts settings blank", () => {
+    const def = changeType(companyForm(), "name", "single_choice");
+    expect(def.questions[1]).toMatchObject({
+      id: "name",
+      type: "single_choice",
+      label: "Company name",
+      required: false,
+      options: [{ label: "Option 1" }, { label: "Option 2" }],
+    });
+    expect(def.questions[1]?.showIf).toEqual(companyForm().questions[1]?.showIf);
+    expect(formProblems(def)).toEqual([]);
+    expect(changeType(def, "name", "single_choice")).toBe(def);
+  });
+
+  it("a type change that breaks logic reading the answer is flagged", () => {
+    const def = changeType(companyForm(), "has", "short_text");
+    expect(def.questions[0]?.type).toBe("short_text");
+    expect(formProblems(def).length).toBeGreaterThan(0);
   });
 
   it("moving a question above one it depends on is allowed and flagged", () => {
@@ -223,6 +246,17 @@ describe("layout, names and endings", () => {
     expect(back.sections).toBeUndefined();
     expect(back.questions.every((q) => q.section === undefined)).toBe(true);
     expect(formProblems(back)).toEqual([]);
+  });
+
+  it("lists where a hidden field or variable is used", () => {
+    const def: FormDefinition = {
+      ...companyForm(),
+      hiddenFields: [{ id: "src" }, { id: "spare" }],
+      endings: [{ id: "end1", title: "From {{h:src}}" }],
+    };
+    def.questions[1] = { ...def.questions[1], label: "Name ({{h:src}})" } as Question;
+    expect(usesOf(def, { kind: "hidden", id: "src" })).toEqual(["name", "ending 1"]);
+    expect(usesOf(def, { kind: "hidden", id: "spare" })).toEqual([]);
   });
 
   it("renames a hidden field and every use of it", () => {
@@ -342,6 +376,17 @@ describe("endings order and settings (builder refresh)", () => {
     expect(moved.endings?.map((e) => e.id)).toEqual(["end2", "end1"]);
     expect(base.endings?.map((e) => e.id)).toEqual(["end1", "end2"]);
     expect(moveEnding(base, 0, 5)).toBe(base);
+  });
+
+  it("duplicates an ending right after it with a new id", () => {
+    const { def, id } = duplicateEnding(base, "end1");
+    expect(id).toBe("end3");
+    expect(def.endings?.map((e) => [e.id, e.title])).toEqual([
+      ["end1", "One"],
+      ["end3", "One"],
+      ["end2", "Two"],
+    ]);
+    expect(duplicateEnding(base, "nope").def).toBe(base);
   });
 
   it("merges settings, removes cleared keys and drops empty settings", () => {

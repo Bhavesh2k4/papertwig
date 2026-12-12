@@ -4,11 +4,40 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 03-forms (Phase 2 exit gate passed and on preview; production waits
 for the domain step under Open)
-**Current slice:** Builder refresh and the Phase 3 exit gate (owner's second handoff;
-DECISIONS 2026-12-12, builder refresh), on branch `builder-refresh` with the UI refresh
-commits, not committed or pushed. Next: owner's review of the builder at 1440, 834 and
-390 px, then commit, push and PR with the owner's OK. Still open from slice 9: owner's
-check of a real summary on preview.
+**Current slice:** Builder matched to the owner's mockups (DECISIONS 2026-12-12, builder
+matched to the mockups), PR #29 from `builder-match-mockups`. Next: owner's review and
+merge. Still open from slice 9: owner's check of a real summary on preview.
+
+## Builder matched to the owner's mockups, 2026-12-12
+
+- Build at 1440: 264px list (number turns into the drag handle, type tile, title), the
+  preview on a canvas with Desktop/Mobile and Restart, a 340px panel (Question | Design,
+  then Question N with Duplicate and Delete, type menu, switches, list editor, button
+  label, prefill, logic summary with Then go to and Add rule, recall hint). Add-question
+  palette in four columns with search, arrow keys and Enter.
+- Tablet (768 to 1279px): a bar with the Questions drawer, ‹ the selected item › and
+  Add; the preview (560px tall at most); the panel below it in two columns. Phone (under
+  768px): chips 1…N, endings and +; the preview fills the screen; a short panel names the
+  selection with Edit, which raises the full panel (Question N | Design, Duplicate,
+  Delete, Done) and returns focus to Edit on Done.
+- Visitor's form (also the preview): the mockups' stage (560px column, number and arrow
+  before the title, underline inputs, lettered choice rows, OK button with "press Enter",
+  corner arrows, "Made with papertwig"). Choice inputs are invisible and stretched over
+  their row, so a tap anywhere hits the real control.
+- Settings tab: 248px nav, an 820px column of white cards with 56px rows (General,
+  Display, Emails placeholder, Access, Hidden fields & variables, Link preview with a
+  preview card). PRO and STARTER tags on paid rows, explanations in (?) tooltips.
+  Workspace settings (`/dashboard/settings`) now use the full width.
+- Core: `changeType`, `duplicateEnding`, `usesOf` in `form-edit.ts`, with tests.
+- Evidence: `pnpm check`, `typecheck`, `test` 775/775, `build` (known vinext sourcemap
+  warnings only), `e2e` 99/99 (two runs: the first failed 6 on hidden radios and a
+  too-broad label locator, both fixed, then the suite passed). Screens compared by
+  screenshot against the mockup HTML at 1440 (question, add question, ending, settings),
+  834 (question, ending, drawer) and 390 (collapsed and editing). No new dependencies.
+- Not done: themes in the Design tab (Phase 5), emails (Phase 6), verify email, loading
+  screen, hiding the badge, the @ recall picker, letter-key shortcuts for choices, the
+  logo and cover placeholders on the stage. Not checked on a real phone or with a screen
+  reader.
 
 ## Builder refresh and exit gate, 2026-12-12
 
@@ -21,8 +50,7 @@ check of a real summary on preview.
   palette (20 types in four groups, search, arrow keys and Enter); live preview is the
   public renderer in `editing` mode (titles and descriptions and ending text edited in
   place, Desktop/Mobile width, Restart, answers not saved); right panel Question | Design
-  or Ending | Design (Design: themes placeholder). Below 1280px: question chips and an
-  Edit bottom sheet (two columns on tablets).
+  or Ending | Design (Design: themes placeholder). Below 1280px: see the section above.
 - Logic tab: question picker, the map inline (xyflow, lazy) with its list, rule editor.
 - Settings tab: General (name, layout, sections), Display (progress bar, auto-advance,
   arrows; privacy note; branding placeholder), Access (accept responses, close on a date,

@@ -64,7 +64,7 @@ export default async function SettingsPage() {
   );
 
   return (
-    <div className="grid max-w-[820px] gap-6">
+    <div className="grid gap-6">
       <PageHeader title="Settings" description="Your profile and this workspace." />
 
       <SectionHeading>Profile</SectionHeading>

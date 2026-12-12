@@ -49,7 +49,7 @@ const labels = async (page: Page) =>
 const add = pickType;
 
 async function setLabel(page: Page, text: string): Promise<void> {
-  const box = page.getByLabel("Question text");
+  const box = page.getByRole("region", { name: "Preview" }).getByLabel("Question title");
   await box.fill(text);
   await expect(order(page)).toContainText(text);
 }
@@ -119,7 +119,6 @@ test("build a form: add, edit, reorder by keyboard, delete, autosave survives a 
   await expect(title).toHaveValue("Your name");
   await title.fill("Your full name");
   await expect(order(page)).toContainText("Your full name");
-  await expect(page.getByLabel("Question text")).toHaveValue("Your full name");
   await setLabel(page, "Your name");
   await saved(page);
 
@@ -183,7 +182,7 @@ test("logic: a rule jumps, the map shows it, and a move that breaks it is saved 
 
   await openTab(page, "Build");
   await expect(page.getByRole("list", { name: "Problems" })).toHaveCount(0);
-  await expect(settings(page).getByRole("button", { name: "Edit in Logic" })).toBeVisible();
+  await expect(settings(page).getByText("1 rule", { exact: true })).toBeVisible();
 
   // Move Email to the top: the jump now points backwards. Saved anyway, and flagged.
   await moveUp(page, "Move question 3, Email", 2, 3);
@@ -235,7 +234,7 @@ test("another workspace gets 404 for the builder and cannot save over the draft"
   await setLabel(page, "Mine");
   const [req]: Request[] = await Promise.all([
     page.waitForRequest((r) => r.method() === "POST" && r.url() === url),
-    page.getByLabel("Question text").fill("Mine, edited"),
+    page.getByLabel("Question title").fill("Mine, edited"),
   ]);
   await saved(page);
 
@@ -264,7 +263,7 @@ test("another workspace gets 404 for the builder and cannot save over the draft"
   await expect(order(page)).toContainText("Mine, edited");
 });
 
-test("phones and tablets get question chips and an Edit sheet; nothing scrolls sideways", async ({
+test("tablets get a picker and a panel; phones get chips and an Edit panel; nothing scrolls sideways", async ({
   page,
 }) => {
   await signIn(page);
@@ -278,21 +277,30 @@ test("phones and tablets get question chips and an Edit sheet; nothing scrolls s
     );
     expect(overflow, `sideways scroll at ${width}px`).toBe(0);
   }
-  for (const width of [390, 834]) {
-    await page.setViewportSize({ width, height: 844 });
-    const chips = page.getByRole("navigation", { name: "Questions" });
-    await chips.getByRole("button", { name: /^Question 1, Matrix:/ }).click();
-    await expect(page.getByRole("region", { name: "Preview" })).toBeVisible();
-    await page.getByRole("button", { name: "Edit question 1" }).click();
-    const sheet = page.getByRole("dialog", { name: "Edit question 1" });
-    await expect(sheet.getByLabel("Question text")).toBeVisible();
-    // Tablets also show the lists in the sheet; phones only the settings.
-    await expect(sheet.getByRole("list", { name: "Questions in order" })).toHaveCount(
-      width >= 768 ? 1 : 0,
-    );
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeHidden();
-  }
+
+  // Phone: chips pick a question; Edit raises its panel and Done lowers it.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const chips = page.getByRole("navigation", { name: "Questions" });
+  await chips.getByRole("button", { name: /^Question 1, Matrix:/ }).click();
+  await expect(page.getByRole("region", { name: "Preview" })).toBeVisible();
+  const edit = page.getByRole("button", { name: "Edit question 1" });
+  await edit.click();
+  await expect(page.getByRole("tab", { name: "Question 1" })).toBeFocused();
+  await expect(page.getByRole("tabpanel").getByText("Question type")).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(edit).toBeFocused();
+
+  // Tablet: the panel is always open; the drawer holds the lists; ‹ › step through.
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await expect(page.getByRole("navigation", { name: "Questions" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Question 1" })).toBeVisible();
+  await page.getByRole("button", { name: "Next question" }).click();
+  await expect(page.getByRole("tab", { name: "Question 2" })).toBeVisible();
+  await page.getByRole("button", { name: "Questions and endings" }).click();
+  const drawer = page.getByRole("dialog", { name: "Questions and endings" });
+  await drawer.getByRole("button", { name: /^Question 3,/ }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.getByRole("tab", { name: "Question 3" })).toBeVisible();
 });
 
 test("endings: add one, edit it in place, make it the default; settings and share tabs", async ({

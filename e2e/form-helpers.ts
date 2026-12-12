@@ -69,7 +69,7 @@ export const saved = (page: Page) =>
 /** Adds a question from the add-question palette and names it. */
 export async function addQuestion(page: Page, type: string, label: string): Promise<void> {
   await pickType(page, type);
-  await page.getByLabel("Question text").fill(label);
+  await page.getByLabel("Question title").fill(label);
   await saved(page);
 }
 
@@ -77,7 +77,7 @@ export async function addQuestion(page: Page, type: string, label: string): Prom
 export async function pickType(page: Page, type: string): Promise<void> {
   const palette = page.getByRole("dialog", { name: "Add a question" });
   await openWith(page.getByRole("button", { name: "Add question" }).first(), palette);
-  await palette.getByRole("option", { name: type, exact: true }).click();
+  await palette.getByRole("option", { name: type, exact: true }).first().click();
   await expect(palette).toBeHidden();
 }
 

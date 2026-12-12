@@ -10,12 +10,32 @@ import {
   SelectValue,
 } from "@papertwig/ui/components/select";
 import { cn } from "cn";
+import { CheckIcon } from "lucide-react";
 import { Radio } from "./radio";
 import type { QuestionProps } from "./types";
 
-/** A whole row a visitor can tap: 44px tall at least (DESIGN.md, public pages). */
+/**
+ * A whole row a visitor can tap: 48px on a phone, 44px on a wide stage (owner's builder
+ * mockups; DESIGN.md asks 44px at least). The focus ring goes round the row.
+ */
 export const optionRow =
-  "flex min-h-11 font-normal leading-normal cursor-pointer items-center gap-3 rounded-xl border-2 border-input bg-card px-4 py-2 text-base has-checked:border-foreground has-checked:bg-tool-soft has-data-checked:border-foreground has-data-checked:bg-tool-soft";
+  "group/opt relative flex min-h-12 cursor-pointer items-center gap-2.5 rounded-lg border border-input/40 bg-muted/30 px-3 py-2 text-[0.9375rem] leading-snug font-normal transition-colors hover:bg-muted/70 has-checked:border-foreground has-checked:bg-muted/70 has-data-checked:border-foreground has-data-checked:bg-muted/70 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 @xl:min-h-11 @xl:text-base";
+
+/** The real radio or checkbox: invisible, stretched over the whole row, so a tap anywhere hits it. */
+const cover = "absolute inset-0 m-0 size-full cursor-pointer rounded-lg opacity-0";
+
+/** The letter box at the start of a choice row, filled ink when picked. */
+const keyBox =
+  "inline-flex size-[22px] shrink-0 items-center justify-center rounded border border-input/60 bg-card text-xs font-semibold text-muted-foreground group-has-checked/opt:border-foreground group-has-checked/opt:bg-foreground group-has-checked/opt:text-card group-has-data-checked/opt:border-foreground group-has-data-checked/opt:bg-foreground group-has-data-checked/opt:text-card";
+
+const pickedMark =
+  "ml-auto hidden size-4 shrink-0 group-has-checked/opt:block group-has-data-checked/opt:block";
+
+/** A, B, C… then numbers past Z. */
+const keyOf = (i: number) => (i < 26 ? String.fromCharCode(65 + i) : String(i + 1));
+
+/** Choices in one column: the phone's width, 360px on a wide stage. */
+const choiceList = "grid gap-2 @xl:max-w-[360px]";
 
 const asList = (v: unknown) =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
@@ -42,8 +62,8 @@ function Radios({
   required: boolean;
 }) {
   return (
-    <div className="grid gap-2">
-      {options.map((o) => (
+    <div className={choiceList}>
+      {options.map((o, i) => (
         <Label key={o.id} className={optionRow}>
           <Radio
             name={name}
@@ -52,8 +72,13 @@ function Radios({
             onPick={() => onChange(o.id)}
             invalid={invalid}
             required={required}
+            className={cover}
           />
+          <span aria-hidden className={keyBox}>
+            {keyOf(i)}
+          </span>
           {o.label}
+          <CheckIcon aria-hidden className={pickedMark} strokeWidth={2.2} />
         </Label>
       ))}
     </div>
@@ -71,17 +96,22 @@ function Checks({
   onChange: (v: unknown) => void;
   describedBy: string | undefined;
 }) {
-  const picked = asList(value);
+  const list = asList(value);
   return (
-    <div className="grid gap-2">
-      {options.map((o) => (
+    <div className={choiceList}>
+      {options.map((o, i) => (
         <Label key={o.id} className={optionRow}>
           <Checkbox
-            checked={picked.includes(o.id)}
-            onCheckedChange={(on) => onChange(toggle(picked, o.id, on))}
+            checked={list.includes(o.id)}
+            onCheckedChange={(on) => onChange(toggle(list, o.id, on))}
             aria-describedby={describedBy}
+            className={cover}
           />
+          <span aria-hidden className={keyBox}>
+            {keyOf(i)}
+          </span>
           {o.label}
+          <CheckIcon aria-hidden className={pickedMark} strokeWidth={2.2} />
         </Label>
       ))}
     </div>

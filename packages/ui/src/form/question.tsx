@@ -3,6 +3,7 @@
 import type { Question } from "@papertwig/core";
 import { Skeleton } from "@papertwig/ui/components/skeleton";
 import { cn } from "@papertwig/ui/lib/utils";
+import { ArrowRightIcon } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { Dropdown, MultipleChoice, PictureChoice, SingleChoice } from "./choice-questions";
 import { Matrix, Ranking } from "./grid-questions";
@@ -82,13 +83,22 @@ export type QuestionEditing = {
   onEdit: (patch: { label?: string; help?: string }) => void;
 };
 
+// Owner's builder mockups: "2 →" beside a 28px title on a wide stage, above a 22px one on a
+// phone; the help text under it; the answer 32px below.
+const title = "text-[1.375rem] leading-tight font-medium tracking-[-0.015em] @xl:text-[1.75rem]";
+const helpText = "mt-2 text-[0.9375rem] text-muted-foreground @xl:text-[1.0625rem]";
+const answer = "mt-5 @xl:mt-8";
+
 export function QuestionField({
   label,
   help,
   error,
   editing,
+  number,
   ...props
 }: Omit<QuestionProps, "inputId" | "labelId" | "describedBy" | "invalid"> & {
+  /** The question's place in the form, shown before its title. */
+  number: number;
   /** Label and help with answers recalled (as typed while editing): plain text. */
   label: string;
   help: string | undefined;
@@ -119,72 +129,83 @@ export function QuestionField({
       {q.required ? <span className="sr-only"> (required)</span> : null}
     </>
   );
-  const inner = editing ? (
+  const control = (
     <>
-      <div id={ids.label} className="flex items-baseline">
+      <div className={answer}>
+        <Suspense fallback={<Skeleton className="h-11 w-full max-w-md rounded-lg" />}>
+          <Control
+            {...props}
+            inputId={ids.input}
+            labelId={ids.label}
+            describedBy={describedBy}
+            invalid={error !== undefined}
+          />
+        </Suspense>
+      </div>
+      {error ? (
+        <p id={ids.error} className="mt-3 text-sm font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </>
+  );
+  const body = editing ? (
+    <>
+      <div id={ids.label} className={cn("flex min-w-0 items-baseline", title)}>
         <InlineText
           label="Question title"
           value={label}
           placeholder="Type a question"
           onChange={(v) => editing.onEdit({ label: v })}
-          className="text-lg font-semibold"
+          className={cn(
+            title,
+            "min-w-0 supports-[field-sizing:content]:w-auto supports-[field-sizing:content]:field-sizing-content",
+          )}
         />
         {required}
       </div>
-      <InlineText
-        label="Question description"
-        multiline
-        value={help ?? ""}
-        placeholder="Description (optional)"
-        onChange={(v) => editing.onEdit({ help: v })}
-        className="-mt-2 text-muted-foreground"
-      />
-      <Suspense fallback={<Skeleton className="h-11 w-full max-w-md rounded-full" />}>
-        <Control
-          {...props}
-          inputId={ids.input}
-          labelId={ids.label}
-          describedBy={describedBy}
-          invalid={error !== undefined}
+      {help !== undefined ? (
+        <InlineText
+          label="Question description"
+          multiline
+          value={help}
+          placeholder="Description (optional)"
+          onChange={(v) => editing.onEdit({ help: v })}
+          className={helpText}
         />
-      </Suspense>
-      {error ? (
-        <p id={ids.error} className="text-sm font-medium text-destructive">
-          {error}
-        </p>
       ) : null}
+      {control}
     </>
   ) : (
     <>
       {single ? (
-        <label id={ids.label} htmlFor={ids.input} className="text-lg font-semibold">
+        <label id={ids.label} htmlFor={ids.input} className={cn("block", title)}>
           {heading}
         </label>
       ) : (
-        <p id={ids.label} className="text-lg font-semibold">
+        <p id={ids.label} className={title}>
           {heading}
         </p>
       )}
       {help ? (
-        <p id={ids.help} className="-mt-1 whitespace-pre-line text-muted-foreground">
+        <p id={ids.help} className={cn("whitespace-pre-line", helpText)}>
           {help}
         </p>
       ) : null}
-      <Suspense fallback={<Skeleton className="h-11 w-full max-w-md rounded-full" />}>
-        <Control
-          {...props}
-          inputId={ids.input}
-          labelId={ids.label}
-          describedBy={describedBy}
-          invalid={error !== undefined}
-        />
-      </Suspense>
-      {error ? (
-        <p id={ids.error} className="text-sm font-medium text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {control}
     </>
+  );
+  const inner = (
+    <div className="flex flex-col gap-1.5 @xl:flex-row @xl:items-baseline @xl:gap-2.5">
+      <span
+        aria-hidden
+        className="inline-flex shrink-0 items-center gap-1 text-[0.8125rem] font-semibold @xl:w-9 @xl:justify-end @xl:text-sm"
+      >
+        {number}
+        <ArrowRightIcon className="size-3" strokeWidth={2.4} />
+      </span>
+      <div className="min-w-0 flex-1">{body}</div>
+    </div>
   );
   // While editing, focusing anything in a question selects it in the builder.
   const select = editing
@@ -196,10 +217,10 @@ export function QuestionField({
     : {};
   const frame = cn(
     editing &&
-      "-mx-3 rounded-xl px-3 py-2 ring-1 ring-transparent transition-shadow hover:ring-border data-selected:ring-2 data-selected:ring-tool",
+      "-mx-3 rounded-xl px-3 py-2 ring-1 ring-transparent transition-shadow data-selected:ring-2 data-selected:ring-foreground/15",
   );
   return single ? (
-    <div id={base} data-question={q.id} className={cn("grid gap-3", frame)} {...select}>
+    <div id={base} data-question={q.id} className={frame} {...select}>
       {inner}
     </div>
   ) : (
@@ -208,7 +229,7 @@ export function QuestionField({
       data-question={q.id}
       aria-labelledby={ids.label}
       aria-describedby={describedBy}
-      className={cn("m-0 grid min-w-0 gap-3 border-0 p-0", frame)}
+      className={cn("m-0 min-w-0 border-0 p-0", frame)}
       {...select}
     >
       {inner}

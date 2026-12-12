@@ -10,7 +10,12 @@
 // auto-advance, corner arrows, per-question button labels), answers prefilled from the link,
 // a richer ending screen, and `editing`: the builder's preview, the same component with
 // titles edited in place and the selected question or ending brought into view.
+//
+// Owner's builder mockups (docs/design/ui-refresh): the form fills a white stage, one
+// question column centred, "OK" to move on, joined arrows and "Made with papertwig" at the
+// bottom. The step counter is read out but not shown; the builder shows it above the stage.
 
+import { Progress } from "@base-ui/react/progress";
 import type { FormDefinition } from "@papertwig/core";
 import { settingsOf } from "@papertwig/core/form-access";
 import { validAnswers } from "@papertwig/core/form-check";
@@ -18,8 +23,8 @@ import { clampPage, pageProblems, pagesOf, progress } from "@papertwig/core/form
 import { walk } from "@papertwig/core/form-logic";
 import { recall } from "@papertwig/core/form-recall";
 import { Button } from "@papertwig/ui/components/button";
-import { Progress, ProgressLabel } from "@papertwig/ui/components/progress";
-import { ArrowLeftIcon } from "lucide-react";
+import { cn } from "@papertwig/ui/lib/utils";
+import { ArrowLeftIcon, CheckIcon } from "lucide-react";
 import {
   type FormEvent,
   type KeyboardEvent,
@@ -32,6 +37,7 @@ import {
 import { CornerArrows } from "./corner-arrows";
 import { EndingScreen } from "./ending-screen";
 import { QuestionField } from "./question";
+import { column, indent, MadeWith, stage } from "./stage";
 import type { Submit, SubmitResult, Upload } from "./types";
 
 export type { Submit, SubmitResult, Upload, UploadResult } from "./types";
@@ -232,6 +238,7 @@ export function FormRenderer({
   const label =
     def.layout === "steps" && current?.questions.length === 1 ? current.questions[0]?.button : "";
   const arrows = paged && settings.arrows && pages.length > 1 && !skipped;
+  const several = (current?.questions.length ?? 0) > 1;
 
   return (
     <form
@@ -240,78 +247,105 @@ export function FormRenderer({
       onSubmit={next}
       onKeyDown={onKeyDown}
       data-ready={ready || undefined}
-      className="grid gap-8"
+      className={stage}
     >
       {paged && settings.progressBar && pages.length > 1 && !skipped ? (
-        <Progress value={Math.round(progress(index, pages) * 100)} className="gap-2">
-          <ProgressLabel className="text-muted-foreground">
+        <Progress.Root value={Math.round(progress(index, pages) * 100)} className="shrink-0">
+          <Progress.Label className="sr-only">
             {def.layout === "steps" ? "Question" : "Page"} {index + 1} of {pages.length}
-          </ProgressLabel>
-        </Progress>
+          </Progress.Label>
+          <Progress.Track className="block h-1 bg-foreground/7">
+            <Progress.Indicator className="block h-full bg-foreground transition-all motion-reduce:transition-none" />
+          </Progress.Track>
+        </Progress.Root>
       ) : null}
-      <div ref={pageRef} className="grid gap-8">
-        {skipped ? (
-          <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
-            The answers so far skip this question. Visitors see it only on a path that reaches it.
-          </p>
-        ) : null}
-        {section ? (
-          <header className="grid gap-1">
-            <h2 className="font-display text-h3 font-extrabold">{section.title}</h2>
-            {section.description ? (
-              <p className="whitespace-pre-line text-muted-foreground">{section.description}</p>
-            ) : null}
-          </header>
-        ) : null}
-        {(current?.questions ?? []).map((q) => (
-          <QuestionField
-            key={q.id}
-            question={q}
-            label={editing ? q.label : recall(q.label, def, route)}
-            help={editing ? q.help : q.help ? recall(q.help, def, route) : undefined}
-            error={errors[q.id]}
-            value={raw[q.id]}
-            onChange={(v) => setAnswer(q.id, v)}
-            upload={upload}
-            imageUrl={imageUrl}
-            editing={
-              editing && {
-                selected: editing.selected === q.id,
-                onSelect: () => editing.onSelect(q.id),
-                onEdit: (patch) => editing.onQuestion(q.id, patch),
+      <div className="flex flex-1 px-6 py-10 @xl:px-16 @xl:py-14">
+        <div ref={pageRef} className={cn(column, "grid gap-10")}>
+          {skipped ? (
+            <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground @xl:ml-[2.875rem]">
+              The answers so far skip this question. Visitors see it only on a path that reaches it.
+            </p>
+          ) : null}
+          {section ? (
+            <header className={cn("grid gap-2", indent)}>
+              <h2 className="text-[1.375rem] font-semibold tracking-[-0.015em] @xl:text-[1.75rem]">
+                {section.title}
+              </h2>
+              {section.description ? (
+                <p className="whitespace-pre-line text-muted-foreground">{section.description}</p>
+              ) : null}
+            </header>
+          ) : null}
+          {(current?.questions ?? []).map((q) => (
+            <QuestionField
+              key={q.id}
+              question={q}
+              number={def.questions.indexOf(q) + 1}
+              label={editing ? q.label : recall(q.label, def, route)}
+              help={editing ? q.help : q.help ? recall(q.help, def, route) : undefined}
+              error={errors[q.id]}
+              value={raw[q.id]}
+              onChange={(v) => setAnswer(q.id, v)}
+              upload={upload}
+              imageUrl={imageUrl}
+              editing={
+                editing && {
+                  selected: several && editing.selected === q.id,
+                  onSelect: () => editing.onSelect(q.id),
+                  onEdit: (patch) => editing.onQuestion(q.id, patch),
+                }
               }
-            }
+            />
+          ))}
+          {last && beforeSubmit ? <div className={indent}>{beforeSubmit}</div> : null}
+          <div className={cn("-mt-4 grid gap-3", indent)}>
+            <p role="alert" className="text-sm font-medium text-destructive empty:hidden">
+              {failure ||
+                (errorCount > 0
+                  ? `${errorCount === 1 ? "One answer needs" : `${errorCount} answers need`} attention.`
+                  : "")}
+            </p>
+            <div className="flex items-center gap-3">
+              {paged && index > 0 && !arrows ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 rounded-lg px-4 text-[0.9375rem] @xl:h-10"
+                  onClick={() => go(index - 1)}
+                >
+                  <ArrowLeftIcon aria-hidden /> Back
+                </Button>
+              ) : null}
+              <Button
+                type="submit"
+                disabled={!ready || status === "sending"}
+                className="h-11 flex-1 gap-2 rounded-lg px-[18px] text-[0.9375rem] font-semibold @xl:h-10 @xl:flex-none"
+              >
+                {status === "sending" ? "Sending…" : label || (last ? "Submit" : "OK")}
+                {status !== "sending" && !last ? (
+                  <CheckIcon aria-hidden className="size-4" strokeWidth={2.4} />
+                ) : null}
+              </Button>
+              {paged && !last ? (
+                <span className="hidden text-xs text-muted-foreground @xl:inline">
+                  press <b className="font-semibold">Enter ↵</b>
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="flex shrink-0 items-end justify-between gap-3 px-4 pb-4 @xl:px-6 @xl:pb-5">
+        <MadeWith />
+        {arrows ? (
+          <CornerArrows
+            atStart={index === 0}
+            last={last}
+            disabled={!ready || status === "sending"}
+            onBack={() => go(index - 1)}
           />
-        ))}
-      </div>
-      {last ? beforeSubmit : null}
-      <p role="alert" className="text-sm font-medium text-destructive empty:hidden">
-        {failure ||
-          (errorCount > 0
-            ? `${errorCount === 1 ? "One answer needs" : `${errorCount} answers need`} attention.`
-            : "")}
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
-        {paged && index > 0 ? (
-          <Button type="button" variant="outline" size="lg" onClick={() => go(index - 1)}>
-            <ArrowLeftIcon aria-hidden /> Back
-          </Button>
-        ) : null}
-        <Button type="submit" size="lg" disabled={!ready || status === "sending"}>
-          {status === "sending" ? "Sending…" : label || (last ? "Submit" : "Next")}
-        </Button>
-        {paged && !last ? (
-          <span className="text-sm text-muted-foreground">or press Enter</span>
         ) : null}
       </div>
-      {arrows ? (
-        <CornerArrows
-          atStart={index === 0}
-          last={last}
-          disabled={!ready || status === "sending"}
-          onBack={() => go(index - 1)}
-        />
-      ) : null}
     </form>
   );
 }

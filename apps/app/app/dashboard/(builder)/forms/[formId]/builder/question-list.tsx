@@ -34,7 +34,7 @@ import { AddQuestion } from "./add-question";
 import type { Edit, Selection } from "./builder";
 import { problemsFor } from "./problems";
 import { ConfirmDelete, RowMenu } from "./row-menu";
-import { TYPE_ICONS } from "./type-icons";
+import { TYPE_ICONS, typeTile } from "./type-icons";
 
 type Props = {
   draft: FormDefinition;
@@ -64,8 +64,9 @@ export function useAddQuestion(
   };
 }
 
-// Questions in order (builder refresh): number, type icon and title per row; Duplicate and
-// Delete in a ⋯ menu shown on hover or when the row is selected. Drag a row by its handle,
+// Questions in order (owner's builder mockups): number, type tile and title per row;
+// Duplicate and Delete in a ⋯ menu shown on hover or when the row is selected. The number
+// turns into a drag handle on hover or focus. Drag a row by it,
 // or focus the handle and press Space, the arrow keys and Space again (dnd-kit's keyboard
 // sensor); a live region says where it went.
 export function QuestionList({ draft, edit, selected, onSelect, problems }: Props) {
@@ -97,64 +98,69 @@ export function QuestionList({ draft, edit, selected, onSelect, problems }: Prop
   const full = draft.questions.length >= FORM_LIMITS.questions;
 
   return (
-    <div className="grid gap-2">
-      <h2 className="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-        Questions
-      </h2>
-      {draft.questions.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-input p-3 text-sm text-muted-foreground">
-          No questions yet. Add one to start.
-        </p>
-      ) : (
-        <DndContext
-          id="question-order"
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={onDragEnd}
-          accessibility={{
-            announcements,
-            screenReaderInstructions: {
-              draggable:
-                "To move this question, press Space. Use the up and down arrow keys to move it, Space to drop it here, or Escape to cancel.",
-            },
-          }}
-        >
-          <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-            <ol className="grid gap-0.5" aria-label="Questions in order">
-              {draft.questions.map((q, i) => (
-                <Row
-                  key={q.id}
-                  question={q}
-                  index={i}
-                  selected={selected?.kind === "question" && selected.id === q.id}
-                  problems={problemsFor(problems, i).length}
-                  onSelect={() => onSelect({ kind: "question", id: q.id })}
-                  onDuplicate={
-                    full
-                      ? undefined
-                      : () => {
-                          let copy = "";
-                          edit((d) => {
-                            const r = duplicateQuestion(d, q.id);
-                            copy = r.id;
-                            return r.def;
-                          });
-                          if (copy) onSelect({ kind: "question", id: copy });
-                        }
-                  }
-                  onDelete={() => setDeleting(q)}
-                />
-              ))}
-            </ol>
-          </SortableContext>
-        </DndContext>
-      )}
-      <AddQuestion onAdd={add} disabled={full} />
-      {full ? (
-        <p className="px-1 text-xs text-muted-foreground">
-          A form holds up to {FORM_LIMITS.questions} questions.
-        </p>
-      ) : null}
+    <div>
+      <div className="sticky top-0 z-10 flex h-12 items-center gap-2 bg-sidebar pr-2.5 pl-4">
+        <h2 className="text-[0.8125rem] font-semibold">Questions</h2>
+        <span className="text-xs text-subtle-foreground tabular-nums">
+          {draft.questions.length}
+        </span>
+        <AddQuestion onAdd={add} disabled={full} variant="header" />
+      </div>
+      <div className="px-2">
+        {draft.questions.length === 0 ? (
+          <p className="px-2 py-2 text-[0.8125rem] text-subtle-foreground">
+            No questions yet. Add one to start.
+          </p>
+        ) : (
+          <DndContext
+            id="question-order"
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={onDragEnd}
+            accessibility={{
+              announcements,
+              screenReaderInstructions: {
+                draggable:
+                  "To move this question, press Space. Use the up and down arrow keys to move it, Space to drop it here, or Escape to cancel.",
+              },
+            }}
+          >
+            <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+              <ol className="flex flex-col gap-px" aria-label="Questions in order">
+                {draft.questions.map((q, i) => (
+                  <Row
+                    key={q.id}
+                    question={q}
+                    index={i}
+                    selected={selected?.kind === "question" && selected.id === q.id}
+                    problems={problemsFor(problems, i).length}
+                    onSelect={() => onSelect({ kind: "question", id: q.id })}
+                    onDuplicate={
+                      full
+                        ? undefined
+                        : () => {
+                            let copy = "";
+                            edit((d) => {
+                              const r = duplicateQuestion(d, q.id);
+                              copy = r.id;
+                              return r.def;
+                            });
+                            if (copy) onSelect({ kind: "question", id: copy });
+                          }
+                    }
+                    onDelete={() => setDeleting(q)}
+                  />
+                ))}
+              </ol>
+            </SortableContext>
+          </DndContext>
+        )}
+        {full ? (
+          <p className="px-2 pt-2 text-xs text-subtle-foreground">
+            A form holds up to {FORM_LIMITS.questions} questions.
+          </p>
+        ) : null}
+      </div>
       <ConfirmDelete
         open={deleting !== null}
         title="Delete this question?"
@@ -208,8 +214,8 @@ function Row({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       data-selected={selected || undefined}
       className={cn(
-        "group flex items-center gap-0.5 rounded-lg pr-1 hover:bg-muted data-selected:bg-tool-soft",
-        isDragging && "relative z-10 bg-card shadow-hard-sm",
+        "group flex h-10 items-center gap-2.5 rounded-lg pr-2 pl-2.5 text-[0.8125rem] text-foreground/85 hover:bg-muted data-selected:bg-card data-selected:font-semibold data-selected:text-foreground data-selected:ring-1 data-selected:ring-border",
+        isDragging && "relative z-10 bg-card shadow-lift",
       )}
     >
       <button
@@ -217,10 +223,17 @@ function Row({
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
+        onClick={onSelect}
         aria-label={`Move question ${index + 1}, ${q.label}`}
-        className="grid h-9 w-5 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted-foreground opacity-0 group-hover:opacity-100 group-data-selected:opacity-100 focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing pointer-coarse:opacity-100"
+        className="group/grip relative grid h-7 w-4 shrink-0 cursor-grab touch-none place-items-center rounded text-xs font-normal text-subtle-foreground tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
       >
-        <GripVerticalIcon aria-hidden className="size-3.5" />
+        <span className="group-hover:opacity-0 group-focus-visible/grip:opacity-0">
+          {index + 1}
+        </span>
+        <GripVerticalIcon
+          aria-hidden
+          className="absolute size-3.5 opacity-0 group-hover:opacity-100 group-focus-visible/grip:opacity-100"
+        />
       </button>
       <button
         type="button"
@@ -233,17 +246,19 @@ function Row({
         ]
           .filter(Boolean)
           .join(", ")}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-2 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring"
+        className="flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className="w-5 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-          {index + 1}
+        <span
+          className={cn(
+            "grid size-[22px] shrink-0 place-items-center rounded-md text-foreground/85",
+            typeTile(q.type),
+          )}
+        >
+          <Icon aria-hidden className="size-[13px]" strokeWidth={2} />
         </span>
-        <span className="grid size-6 shrink-0 place-items-center rounded-md bg-tool-soft text-tool-ink">
-          <Icon aria-hidden className="size-3.5" />
-        </span>
-        <span className="truncate font-medium">{q.label || "Untitled"}</span>
+        <span className="truncate">{q.label || "Untitled"}</span>
         {hasLogic ? (
-          <GitBranchIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <GitBranchIcon aria-hidden className="size-3.5 shrink-0 text-subtle-foreground" />
         ) : null}
         {problems > 0 ? (
           <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0 text-destructive" />

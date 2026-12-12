@@ -3,6 +3,7 @@
 import { Input } from "@papertwig/ui/components/input";
 import { Textarea } from "@papertwig/ui/components/textarea";
 import { useState } from "react";
+import { lineArea, lineInput } from "./stage";
 import type { QuestionProps } from "./types";
 
 const asText = (v: unknown) => (typeof v === "string" ? v : "");
@@ -23,6 +24,8 @@ export function ShortText({
       autoComplete={email ? "email" : "off"}
       inputMode={email ? "email" : undefined}
       maxLength={q.type === "short_text" ? q.maxLength : undefined}
+      placeholder={email ? "name@company.com" : "Type your answer here…"}
+      className={lineInput}
       value={asText(value)}
       onChange={(e) => onChange(e.target.value)}
       aria-describedby={describedBy}
@@ -43,8 +46,10 @@ export function LongText({
   return (
     <Textarea
       id={inputId}
-      rows={4}
+      rows={1}
       maxLength={q.maxLength}
+      placeholder="Type your answer here…"
+      className={lineArea}
       value={asText(value)}
       onChange={(e) => onChange(e.target.value)}
       aria-describedby={describedBy}
@@ -73,7 +78,8 @@ export function NumberQuestion({
       type="text"
       inputMode={q.integer ? "numeric" : "decimal"}
       autoComplete="off"
-      className="max-w-60"
+      placeholder="Type a number"
+      className={`${lineInput} max-w-60`}
       value={text}
       onChange={(e) => {
         setText(e.target.value);

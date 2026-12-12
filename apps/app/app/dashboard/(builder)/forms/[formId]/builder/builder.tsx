@@ -152,6 +152,7 @@ export function Builder({
               edit={edit}
               plan={plan}
               hasPassword={hasPassword}
+              url={url}
             />
           ) : (
             <ShareTab

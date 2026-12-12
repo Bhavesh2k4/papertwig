@@ -5,7 +5,7 @@ import type { PlanKey } from "@papertwig/core/plans";
 import { cn } from "@papertwig/ui/lib/utils";
 import { useState } from "react";
 import type { Edit } from "./builder";
-import { Group } from "./controls";
+import { PlanTag, SettingsCard, SwitchField } from "./controls";
 import { SoonBadge } from "./plan-badge";
 import { AccessSettings } from "./settings-access";
 import { DisplaySettings } from "./settings-display";
@@ -15,15 +15,15 @@ import { PreviewSettings } from "./settings-preview";
 
 const SECTIONS = [
   { key: "general", label: "General" },
-  { key: "display", label: "Display" },
-  { key: "access", label: "Access" },
   { key: "emails", label: "Emails" },
+  { key: "access", label: "Access" },
   { key: "fields", label: "Hidden fields & variables" },
   { key: "preview", label: "Link preview" },
 ] as const;
 type Section = (typeof SECTIONS)[number]["key"];
 
-// The Settings tab (builder refresh): a list of sections on the left, one shown at a time.
+// The Settings tab (owner's builder mockups): a full-height list of sections on the left,
+// one shown at a time on the right in white cards of rows, up to 820px wide.
 export function SettingsTab(props: {
   formId: string;
   name: string;
@@ -32,13 +32,18 @@ export function SettingsTab(props: {
   edit: Edit;
   plan: PlanKey;
   hasPassword: boolean;
+  /** The form's public address. */
+  url: string;
 }) {
   const [section, setSection] = useState<Section>("general");
   const { draft, edit } = props;
   const label = SECTIONS.find((s) => s.key === section)?.label ?? "";
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-6 p-4 md:grid-cols-[13rem_minmax(0,1fr)] md:p-8">
-      <nav aria-label="Settings" className="flex gap-1 overflow-x-auto md:grid md:content-start">
+    <div className="flex h-full min-h-0 max-md:flex-col">
+      <nav
+        aria-label="Settings"
+        className="flex w-[248px] shrink-0 flex-col gap-0.5 border-r border-border bg-sidebar px-3 py-5 max-md:w-full max-md:flex-row max-md:overflow-x-auto max-md:border-r-0 max-md:border-b max-md:py-2.5"
+      >
         {SECTIONS.map((s) => (
           <button
             key={s.key}
@@ -46,48 +51,77 @@ export function SettingsTab(props: {
             onClick={() => setSection(s.key)}
             aria-current={s.key === section ? "true" : undefined}
             className={cn(
-              "shrink-0 rounded-lg px-3 py-2 text-left text-sm font-medium text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring",
-              s.key === section && "bg-muted font-semibold text-foreground",
+              "flex h-9 shrink-0 items-center rounded-lg px-2.5 text-left text-[0.8125rem] text-foreground/85 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring max-md:h-11",
+              s.key === section && "bg-card font-semibold text-foreground ring-1 ring-border",
             )}
           >
             {s.label}
           </button>
         ))}
       </nav>
-      <section aria-label={label} className="grid max-w-2xl content-start gap-4">
-        <h2 className="font-display text-lg font-bold">{label}</h2>
-        {section === "general" ? (
-          <GeneralSettings name={props.name} onRename={props.onRename} draft={draft} edit={edit} />
-        ) : section === "display" ? (
-          <DisplaySettings draft={draft} edit={edit} />
-        ) : section === "access" ? (
-          <AccessSettings
-            formId={props.formId}
-            draft={draft}
-            edit={edit}
-            plan={props.plan}
-            hasPassword={props.hasPassword}
-          />
-        ) : section === "emails" ? (
-          <Group title="Emails" action={<SoonBadge />}>
-            <p className="text-sm text-muted-foreground">
-              An email to you for each response, and a thank-you email to the person who answered,
-              arrive with email sending.
+      <div className="min-w-0 flex-1 overflow-y-auto">
+        <section
+          aria-label={label}
+          className="grid max-w-[820px] content-start gap-7 px-10 pt-7 pb-16 max-md:px-4 max-md:pt-5"
+        >
+          {section === "general" ? (
+            <>
+              <GeneralSettings
+                name={props.name}
+                onRename={props.onRename}
+                draft={draft}
+                edit={edit}
+              />
+              <DisplaySettings draft={draft} edit={edit} />
+            </>
+          ) : section === "emails" ? (
+            <SettingsCard title="Emails" action={<SoonBadge />}>
+              <SwitchField
+                label="Email me on every response"
+                checked={false}
+                disabled
+                onChange={() => {}}
+                hint="Arrives with email sending."
+              />
+              <SwitchField
+                label="Thank-you email to the responder"
+                tag={<PlanTag />}
+                checked={false}
+                disabled
+                onChange={() => {}}
+                hint="Arrives with email sending."
+              />
+            </SettingsCard>
+          ) : section === "access" ? (
+            <AccessSettings
+              formId={props.formId}
+              draft={draft}
+              edit={edit}
+              plan={props.plan}
+              hasPassword={props.hasPassword}
+            />
+          ) : section === "fields" ? (
+            <FieldSettings draft={draft} edit={edit} url={props.url} />
+          ) : (
+            <PreviewSettings
+              name={props.name}
+              draft={draft}
+              edit={edit}
+              plan={props.plan}
+              url={props.url}
+            />
+          )}
+          {section === "emails" ? null : (
+            <p className="-mt-3 text-xs text-subtle-foreground">
+              {section === "access"
+                ? "Response settings take effect when you publish; the password applies at once."
+                : section === "general"
+                  ? "Layout and display take effect when you publish."
+                  : "These take effect when you publish."}
             </p>
-          </Group>
-        ) : section === "fields" ? (
-          <FieldSettings draft={draft} edit={edit} />
-        ) : (
-          <PreviewSettings name={props.name} draft={draft} edit={edit} plan={props.plan} />
-        )}
-        {section !== "emails" && section !== "general" ? (
-          <p className="text-xs text-muted-foreground">
-            {section === "access"
-              ? "Response settings take effect when you publish; the password applies at once."
-              : "These take effect when you publish."}
-          </p>
-        ) : null}
-      </section>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

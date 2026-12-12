@@ -5,24 +5,32 @@ import { settingsOf } from "@papertwig/core/form-access";
 import { setSettings } from "@papertwig/core/form-edit";
 import { FORM_LIMITS as L } from "@papertwig/core/form-rules";
 import { hasFeature, type PlanKey } from "@papertwig/core/plans";
+import { Input } from "@papertwig/ui/components/input";
+import { Label } from "@papertwig/ui/components/label";
+import { Textarea } from "@papertwig/ui/components/textarea";
+import { ImageIcon } from "lucide-react";
+import { useId } from "react";
 import type { Edit } from "./builder";
-import { Group, TextField } from "./controls";
+import { HelpTip, PlanTag } from "./controls";
 import { pictureUrl, useBuilderFiles } from "./files";
-import { CoverSlot } from "./picture-slot";
-import { PlanBadge } from "./plan-badge";
+import { UploadRow } from "./picture-slot";
 
-// Settings › Link preview: what a shared link shows in chats and social posts. The share
-// image and favicon need Starter. Takes effect when the form is published.
+// Settings › Link preview (owner's builder mockups): what a shared link shows in chats and
+// social posts, with the card it makes beside it. The share image and favicon need
+// Starter. Takes effect when the form is published.
 export function PreviewSettings({
   name,
   draft,
   edit,
   plan,
+  url,
 }: {
   name: string;
   draft: FormDefinition;
   edit: Edit;
   plan: PlanKey;
+  /** The form's public address: its host shows on the card. */
+  url: string;
 }) {
   const p = settingsOf(draft).preview;
   const files = useBuilderFiles();
@@ -31,67 +39,112 @@ export function PreviewSettings({
   const image = hasFeature(plan, "previewImage");
   const favicon = hasFeature(plan, "favicon");
   const title = p.title || name;
-
+  const id = useId();
+  const field = "border-input/50 text-[0.8125rem] md:text-[0.8125rem]";
   return (
-    <div className="grid gap-4">
-      <Group title="Text">
-        <TextField
-          label="Title"
-          value={p.title ?? ""}
-          placeholder={name}
-          maxLength={L.previewTitleChars}
-          onChange={(v) => set({ title: v.trim() === "" ? undefined : v })}
-          hint="Leave empty to use the form's name."
-        />
-        <TextField
-          label="Description"
-          value={p.description ?? ""}
-          placeholder="Optional"
-          multiline
-          maxLength={L.previewDescriptionChars}
-          onChange={(v) => set({ description: v.trim() === "" ? undefined : v })}
-        />
-      </Group>
-      <Group
-        title="Pictures"
-        action={image && favicon ? undefined : <PlanBadge feature="previewImage" />}
-      >
-        <CoverSlot
-          label="Share image"
-          imageId={p.imageId}
-          disabled={!image}
-          onChange={(imageId) => set({ imageId })}
-          hint="1200 × 630 pixels looks best."
-        />
-        <CoverSlot
-          label="Favicon"
-          square
-          imageId={p.faviconId}
-          disabled={!favicon}
-          onChange={(faviconId) => set({ faviconId })}
-          hint="A square picture, shown in the browser tab."
-        />
-      </Group>
-      <section aria-label="How the link looks" className="grid gap-2">
-        <p className="text-xs font-semibold text-muted-foreground">How the link looks</p>
-        <div className="max-w-sm overflow-hidden rounded-xl border border-border bg-card">
+    <section aria-labelledby={`${id}-h`} className="grid gap-2.5">
+      <h3 id={`${id}-h`} className="text-[0.9375rem] font-semibold">
+        Link preview
+      </h3>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="rounded-xl border border-border bg-card py-1">
+          <div className="grid gap-2 px-5 pt-3.5 pb-1.5">
+            <Label htmlFor={`${id}-t`} className="inline-flex items-center gap-1.5">
+              Title
+              <HelpTip label="Title">Leave empty to use the form's name.</HelpTip>
+            </Label>
+            <Input
+              id={`${id}-t`}
+              value={p.title ?? ""}
+              placeholder={name}
+              maxLength={L.previewTitleChars}
+              className={`h-9 ${field}`}
+              onChange={(e) =>
+                set({ title: e.target.value.trim() === "" ? undefined : e.target.value })
+              }
+            />
+          </div>
+          <div className="grid gap-2 px-5 pt-1.5 pb-3.5">
+            <Label htmlFor={`${id}-d`}>Description</Label>
+            <Textarea
+              id={`${id}-d`}
+              value={p.description ?? ""}
+              placeholder="Optional"
+              maxLength={L.previewDescriptionChars}
+              className={`min-h-[72px] ${field}`}
+              onChange={(e) =>
+                set({ description: e.target.value.trim() === "" ? undefined : e.target.value })
+              }
+            />
+          </div>
+          <div className="border-t border-border px-5 py-2.5">
+            <UploadRow
+              label="Share image"
+              tag={
+                <>
+                  {image ? null : <PlanTag feature="previewImage" />}
+                  <HelpTip label="Share image">1200 × 630 pixels looks best.</HelpTip>
+                </>
+              }
+              imageId={p.imageId}
+              disabled={!image}
+              onChange={(imageId) => set({ imageId })}
+            />
+          </div>
+          <div className="border-t border-border px-5 py-2.5">
+            <UploadRow
+              label="Favicon"
+              tag={
+                <>
+                  {favicon ? null : <PlanTag feature="favicon" />}
+                  <HelpTip label="Favicon">A square picture, shown in the browser tab.</HelpTip>
+                </>
+              }
+              imageId={p.faviconId}
+              disabled={!favicon}
+              onChange={(faviconId) => set({ faviconId })}
+            />
+          </div>
+        </div>
+        <figure
+          aria-label="How the link looks"
+          className="m-0 overflow-hidden rounded-xl border border-border bg-card"
+        >
           {p.imageId ? (
             <img
               src={pictureUrl(files, p.imageId)}
               alt=""
-              className="aspect-[1.91/1] w-full object-cover"
+              className="h-[178px] w-full border-b border-border object-cover"
             />
           ) : (
-            <div aria-hidden className="aspect-[1.91/1] w-full bg-muted" />
+            <div
+              aria-hidden
+              className="grid h-[178px] place-items-center border-b border-border bg-sidebar text-subtle-foreground"
+            >
+              <ImageIcon className="size-6" />
+            </div>
           )}
-          <div className="grid gap-0.5 p-3">
-            <p className="truncate text-sm font-semibold">{title}</p>
+          <figcaption className="grid gap-0.5 px-4 py-3.5">
+            <span className="truncate text-[11px] tracking-[0.04em] text-subtle-foreground uppercase">
+              {hostOf(url)}
+            </span>
+            <span className="mt-0.5 truncate text-base font-semibold">{title}</span>
             {p.description ? (
-              <p className="line-clamp-2 text-xs text-muted-foreground">{p.description}</p>
+              <span className="line-clamp-2 text-[0.8125rem] text-muted-foreground">
+                {p.description}
+              </span>
             ) : null}
-          </div>
-        </div>
-      </section>
-    </div>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
   );
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
 }

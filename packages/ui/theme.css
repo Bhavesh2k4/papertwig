@@ -88,6 +88,13 @@
   --border: #e4dfd2; /* card edges and quiet dividers; loud edges use border-foreground */
   --divider: #ece7db; /* rows inside a card */
   --sidebar: #f6f3ea;
+  --canvas: #efebe1; /* the form builder's backdrop behind the live preview */
+  /* Question-type tiles in the form builder (owner's builder handoff), one per group. */
+  --qtype-text: #efeadf;
+  --qtype-contact: #e1e5ff;
+  --qtype-choice: #fff1b8;
+  --qtype-rating: #ffdcee;
+  --qtype-other: #e3f1e6;
   --input: #8f897b; /* control edges, kept at 3:1 (WCAG 1.4.11) */
   --ring: #0b0b0c; /* ink ring with a paper halo (ring-offset) */
   --highlight: var(--yellow-200);
@@ -181,6 +188,12 @@
   --color-subtle-foreground: var(--subtle-foreground);
   --color-divider: var(--divider);
   --color-sidebar: var(--sidebar);
+  --color-canvas: var(--canvas);
+  --color-qtype-text: var(--qtype-text);
+  --color-qtype-contact: var(--qtype-contact);
+  --color-qtype-choice: var(--qtype-choice);
+  --color-qtype-rating: var(--qtype-rating);
+  --color-qtype-other: var(--qtype-other);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);

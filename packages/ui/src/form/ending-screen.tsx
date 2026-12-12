@@ -3,15 +3,18 @@
 // What a visitor sees after submitting (builder refresh): the ending's cover, title and
 // text, then a button or a redirect, share links and confetti, each only when the owner
 // turned it on. In the builder's preview (editing) the title and text are edited in place
-// and a redirect is described, never followed.
+// and a redirect is described, never followed. Owner's builder mockups: centred on the
+// form's white stage, a 36px title, 17px text and a 44px button.
 
 import type { FormDefinition } from "@papertwig/core";
 import { shareLinks } from "@papertwig/core/form-access";
 import { buttonVariants } from "@papertwig/ui/components/button";
-import { ExternalLinkIcon } from "lucide-react";
+import { cn } from "@papertwig/ui/lib/utils";
+import { ArrowRightIcon } from "lucide-react";
 import { useEffect } from "react";
 import { Confetti } from "./confetti";
 import { InlineText } from "./inline-text";
+import { MadeWith, stage } from "./stage";
 
 type Ending = NonNullable<FormDefinition["endings"]>[number];
 
@@ -45,73 +48,89 @@ export function EndingScreen({
   }, [redirect, editing]);
 
   const cover = ending?.imageId && imageUrl ? imageUrl(ending.imageId) : null;
+  const title2 =
+    "text-center text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.02em] @xl:text-4xl";
+  const text = "text-center text-[0.9375rem] text-muted-foreground @xl:text-[1.0625rem]";
   return (
-    <section aria-live="polite" className="grid justify-items-center gap-4 py-8 text-center">
-      {ending?.confetti ? <Confetti /> : null}
-      {cover ? (
-        <img
-          src={cover}
-          alt=""
-          className="aspect-[16/9] w-full max-w-md rounded-xl border border-border object-cover"
-        />
-      ) : null}
-      {onEdit ? (
-        <InlineText
-          label="Ending title"
-          value={title}
-          onChange={(v) => onEdit({ title: v })}
-          className="text-center font-display text-h3 font-extrabold"
-        />
-      ) : (
-        <h2 className="font-display text-h3 font-extrabold">{title}</h2>
-      )}
-      {onEdit ? (
-        <InlineText
-          label="Ending text"
-          multiline
-          placeholder="Add a message (optional)"
-          value={body}
-          onChange={(v) => onEdit({ body: v })}
-          className="text-center text-muted-foreground"
-        />
-      ) : body ? (
-        <p className="whitespace-pre-line text-muted-foreground">{body}</p>
-      ) : null}
-      {ending?.button ? (
-        <a
-          href={ending.button.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={buttonVariants({ size: "lg" })}
-        >
-          {ending.button.label} <ExternalLinkIcon aria-hidden />
-        </a>
-      ) : null}
-      {redirect ? (
-        <p className="text-sm text-muted-foreground">
-          {editing ? "Visitors go on to " : "Taking you on to "}
-          <a href={redirect} className="font-medium text-foreground underline underline-offset-4">
-            {hostOf(redirect)}
+    <div className={stage}>
+      <section
+        aria-live="polite"
+        className="m-auto grid w-full max-w-[520px] justify-items-center px-6 py-12"
+      >
+        {ending?.confetti ? <Confetti /> : null}
+        {cover ? (
+          <img
+            src={cover}
+            alt=""
+            className="mb-7 h-[140px] w-[220px] rounded-[10px] border border-border object-cover"
+          />
+        ) : null}
+        {onEdit ? (
+          <InlineText
+            label="Ending title"
+            value={title}
+            onChange={(v) => onEdit({ title: v })}
+            className={title2}
+          />
+        ) : (
+          <h2 className={title2}>{title}</h2>
+        )}
+        {onEdit ? (
+          <InlineText
+            label="Ending text"
+            multiline
+            placeholder="Add a message (optional)"
+            value={body}
+            onChange={(v) => onEdit({ body: v })}
+            className={cn("mt-2.5", text)}
+          />
+        ) : body ? (
+          <p className={cn("mt-2.5 whitespace-pre-line", text)}>{body}</p>
+        ) : null}
+        {ending?.button ? (
+          <a
+            href={ending.button.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(
+              buttonVariants(),
+              "mt-7 h-11 gap-2 rounded-lg px-5 text-[0.9375rem] font-semibold",
+            )}
+          >
+            {ending.button.label}
+            <span className="sr-only"> (opens in a new tab)</span>
+            <ArrowRightIcon aria-hidden className="size-4" />
           </a>
-          {editing ? " after this screen." : "…"}
-        </p>
-      ) : null}
-      {ending?.share && shareUrl ? (
-        <nav aria-label="Share this form" className="flex flex-wrap justify-center gap-2">
-          {shareLinks(shareUrl, title).map((s) => (
-            <a
-              key={s.network}
-              href={s.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              Share on {s.network}
+        ) : null}
+        {redirect ? (
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            {editing ? "Visitors go on to " : "Taking you on to "}
+            <a href={redirect} className="font-medium text-foreground underline underline-offset-4">
+              {hostOf(redirect)}
             </a>
-          ))}
-        </nav>
-      ) : null}
-    </section>
+            {editing ? " after this screen." : "…"}
+          </p>
+        ) : null}
+        {ending?.share && shareUrl ? (
+          <nav aria-label="Share this form" className="mt-6 flex flex-wrap justify-center gap-2">
+            {shareLinks(shareUrl, title).map((s) => (
+              <a
+                key={s.network}
+                href={s.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Share on {s.network}
+              </a>
+            ))}
+          </nav>
+        ) : null}
+      </section>
+      <div className="shrink-0 px-4 pb-4 @xl:px-6 @xl:pb-5">
+        <MadeWith />
+      </div>
+    </div>
   );
 }
 

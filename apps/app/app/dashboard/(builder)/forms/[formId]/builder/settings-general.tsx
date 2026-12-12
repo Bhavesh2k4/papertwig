@@ -5,15 +5,17 @@ import { addSection, deleteSection, replaceSection, setLayout } from "@papertwig
 import { FORM_LIMITS as L } from "@papertwig/core/form-rules";
 import { NAME_MAX } from "@papertwig/core/project-rules";
 import { Button } from "@papertwig/ui/components/button";
+import { cn } from "@papertwig/ui/lib/utils";
 import { PlusIcon, Trash2Icon } from "lucide-react";
+import { useId } from "react";
 import type { Edit } from "./builder";
-import { Group, SelectField, TextField } from "./controls";
+import { SettingsCard, TextField } from "./controls";
 
-const LAYOUT_NAMES: Record<Layout, string> = {
-  single: "All questions on one page",
-  steps: "One question at a time",
-  sections: "Pages of questions (sections)",
-};
+const LAYOUTS: [Layout, string][] = [
+  ["steps", "One question at a time"],
+  ["single", "All on one page"],
+  ["sections", "Pages"],
+];
 
 // Settings › General: the form's name, its layout and, for sections, the pages.
 export function GeneralSettings({
@@ -28,53 +30,69 @@ export function GeneralSettings({
   edit: Edit;
 }) {
   const sections = draft.sections ?? [];
+  const layoutId = useId();
   return (
-    <div className="grid gap-4">
-      <Group title="Form">
+    <>
+      <SettingsCard title="General">
         <TextField
+          inline="wide"
           label="Form name"
           value={name}
           maxLength={NAME_MAX}
           onChange={onRename}
           hint="Only you see this."
         />
-        <SelectField
-          label="Layout"
-          value={draft.layout}
-          onChange={(v) => edit((d) => setLayout(d, v as Layout))}
-        >
-          {(Object.keys(LAYOUT_NAMES) as Layout[]).map((l) => (
-            <option key={l} value={l}>
-              {LAYOUT_NAMES[l]}
-            </option>
-          ))}
-        </SelectField>
-      </Group>
+        <div className="flex items-center justify-between gap-6">
+          <span id={layoutId} className="text-sm">
+            Layout
+          </span>
+          <fieldset
+            aria-labelledby={layoutId}
+            className="m-0 flex flex-wrap gap-0.5 rounded-[9px] border border-border bg-card p-[3px]"
+          >
+            {LAYOUTS.map(([l, text]) => (
+              <button
+                key={l}
+                type="button"
+                aria-pressed={draft.layout === l}
+                onClick={() => edit((d) => setLayout(d, l))}
+                className={cn(
+                  "h-[26px] rounded-md px-2.5 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                  draft.layout === l && "bg-muted font-semibold text-foreground",
+                )}
+              >
+                {text}
+              </button>
+            ))}
+          </fieldset>
+        </div>
+      </SettingsCard>
 
       {draft.layout === "sections" ? (
-        <Group
-          title="Sections"
+        <SettingsCard
+          title="Pages"
           action={
             <Button
-              size="xs"
+              size="sm"
               variant="outline"
+              className="h-[30px] bg-card px-2.5 text-[0.8125rem]"
               disabled={sections.length >= L.sections}
               onClick={() => edit(addSection)}
             >
-              <PlusIcon aria-hidden /> Add section
+              <PlusIcon aria-hidden /> Add page
             </Button>
           }
         >
           {sections.map((s, k) => (
-            <div key={s.id} className="grid gap-2 rounded-xl bg-muted p-3">
+            <div key={s.id} className="grid gap-2 py-4!">
               <TextField
-                label={`Section ${k + 1} title`}
+                label={`Page ${k + 1} title`}
                 value={s.title}
                 maxLength={L.labelChars}
                 onChange={(title) => edit((d) => replaceSection(d, { ...s, title }))}
               />
               <TextField
-                label={`Section ${k + 1} description`}
+                label={`Page ${k + 1} description`}
                 value={s.description ?? ""}
                 placeholder="Optional"
                 multiline
@@ -86,20 +104,16 @@ export function GeneralSettings({
               <Button
                 variant="ghost"
                 size="xs"
-                className="justify-self-start"
+                className="justify-self-start text-muted-foreground"
                 disabled={sections.length <= 1}
                 onClick={() => edit((d) => deleteSection(d, s.id))}
               >
-                <Trash2Icon aria-hidden /> Delete section {k + 1}
+                <Trash2Icon aria-hidden /> Delete page {k + 1}
               </Button>
             </div>
           ))}
-          <p className="text-xs text-muted-foreground">
-            Pick each question's section in its settings. A deleted section's questions join the one
-            before it.
-          </p>
-        </Group>
+        </SettingsCard>
       ) : null}
-    </div>
+    </>
   );
 }

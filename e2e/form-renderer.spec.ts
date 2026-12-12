@@ -90,7 +90,7 @@ test.describe("steps layout, by keyboard alone", () => {
     await open(page, `form=branching`);
     await page.getByLabel("What is your name?").fill("Di");
     await page.keyboard.press("Enter");
-    await page.getByRole("button", { name: "Back" }).focus();
+    await page.getByRole("button", { name: "OK" }).focus();
     await page.keyboard.press("Shift+Tab");
     expect(await page.evaluate(() => document.activeElement?.getAttribute("type"))).toBe("radio");
     expect(await focusedIn(page, "pet")).toBe(true);

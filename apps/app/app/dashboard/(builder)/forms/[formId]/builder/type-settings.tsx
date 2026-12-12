@@ -14,7 +14,15 @@ import { Checkbox } from "@papertwig/ui/components/checkbox";
 import { Label } from "@papertwig/ui/components/label";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
 import { useId } from "react";
-import { Group, NumberField, SelectField, SwitchField, TextField } from "./controls";
+import {
+  Group,
+  NumberField,
+  PlanTag,
+  panelLabel,
+  SelectField,
+  SwitchField,
+  TextField,
+} from "./controls";
 import { PictureSlot } from "./picture-slot";
 import type { Update } from "./question-settings";
 
@@ -36,38 +44,45 @@ const KIND_NAMES = { image: "Images", pdf: "PDF", document: "Office documents" }
 const MB = 1024 * 1024;
 
 // Settings that only some question types have. The server checks each against the
-// type's schema on save.
+// type's schema on save. Simple types give rows for the panel's first section; list
+// editors (options, rows, parts) are sections of their own (question-settings.tsx).
 export function TypeSettings({ question: q, update }: { question: Question; update: Update }) {
   switch (q.type) {
     case "short_text":
     case "long_text":
       return (
-        <Group title="Answer">
-          <NumberField
-            label="Most characters"
-            optional
-            min={1}
-            max={q.type === "short_text" ? L.shortAnswerChars : L.longAnswerChars}
-            value={q.maxLength}
-            onChange={(maxLength) => update({ maxLength })}
-            hint="Leave empty for the standard limit."
-          />
-        </Group>
+        <NumberField
+          label="Most characters"
+          optional
+          min={1}
+          max={q.type === "short_text" ? L.shortAnswerChars : L.longAnswerChars}
+          value={q.maxLength}
+          onChange={(maxLength) => update({ maxLength })}
+          hint="Leave empty for the standard limit."
+        />
       );
     case "email":
       return (
-        <Group title="Answer">
+        <>
           <SwitchField
             label="Only business emails"
             checked={q.businessOnly === true}
             onChange={(b) => update({ businessOnly: b || undefined })}
-            hint="Refuses addresses at free providers such as Gmail, Outlook and Yahoo."
+            hint="Blocks Gmail, Yahoo and other personal addresses."
           />
-        </Group>
+          <SwitchField
+            label="Verify email"
+            tag={<PlanTag />}
+            checked={false}
+            disabled
+            onChange={() => {}}
+            hint="Sends a one-time code before they can continue. Not available yet."
+          />
+        </>
       );
     case "number":
       return (
-        <Group title="Answer">
+        <>
           <NumberField label="Lowest" optional value={q.min} onChange={(min) => update({ min })} />
           <NumberField label="Highest" optional value={q.max} onChange={(max) => update({ max })} />
           <SwitchField
@@ -75,14 +90,14 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
             checked={q.integer}
             onChange={(integer) => update({ integer })}
           />
-        </Group>
+        </>
       );
     case "date":
       return (
-        <Group title="Answer">
+        <>
           <DateField label="Earliest" value={q.min} onChange={(min) => update({ min })} />
           <DateField label="Latest" value={q.max} onChange={(max) => update({ max })} />
-        </Group>
+        </>
       );
     case "address":
     case "contact": {
@@ -178,23 +193,21 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
       );
     case "rating":
       return (
-        <Group title="Scale">
-          <SelectField
-            label="Stars"
-            value={String(q.scale)}
-            onChange={(v) => update({ scale: Number(v) })}
-          >
-            {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </SelectField>
-        </Group>
+        <SelectField
+          label="Stars"
+          value={String(q.scale)}
+          onChange={(v) => update({ scale: Number(v) })}
+        >
+          {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </SelectField>
       );
     case "opinion_scale":
       return (
-        <Group title="Scale">
+        <>
           <SelectField
             label="Starts at"
             value={String(q.start)}
@@ -215,6 +228,7 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
             ))}
           </SelectField>
           <TextField
+            inline
             label="Low end label"
             placeholder="Optional"
             value={q.startLabel ?? ""}
@@ -222,17 +236,18 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
             onChange={(v) => update({ startLabel: v === "" ? undefined : v })}
           />
           <TextField
+            inline
             label="High end label"
             placeholder="Optional"
             value={q.endLabel ?? ""}
             maxLength={L.optionChars}
             onChange={(v) => update({ endLabel: v === "" ? undefined : v })}
           />
-        </Group>
+        </>
       );
     case "slider":
       return (
-        <Group title="Range">
+        <>
           <NumberField
             label="Lowest"
             value={q.min}
@@ -249,7 +264,7 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
             onChange={(step) => step !== undefined && update({ step })}
             hint={`The range must split into at most ${L.sliderSteps} equal steps.`}
           />
-        </Group>
+        </>
       );
     case "matrix":
       return (
@@ -279,7 +294,7 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
       );
     case "file_upload":
       return (
-        <Group title="Files">
+        <>
           <SelectField
             label="Most files"
             value={String(q.maxFiles)}
@@ -302,7 +317,7 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
             hint="Your plan's limit is checked when you publish."
           />
           <KindsField kinds={q.kinds} onChange={(kinds) => update({ kinds })} />
-        </Group>
+        </>
       );
     default:
       return null;
@@ -320,14 +335,16 @@ function DateField({
 }) {
   const id = useId();
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
+    <div className="flex min-h-9 items-center justify-between gap-3">
+      <Label htmlFor={id} className="text-[0.8125rem] font-normal">
+        {label}
+      </Label>
       <input
         id={id}
         type="date"
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value || undefined)}
-        className="h-10 rounded-lg border border-input bg-card px-3 pointer-coarse:h-12 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 md:text-sm"
+        className="h-8 w-[140px] rounded-lg border border-input/50 bg-card px-2.5 text-[0.8125rem] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
       />
     </div>
   );
@@ -341,12 +358,12 @@ function KindsField({
   onChange: (kinds: (typeof FILE_KINDS)[number][]) => void;
 }) {
   return (
-    <fieldset className="grid gap-2">
-      <legend className="mb-2 text-sm font-semibold">Allowed files</legend>
+    <fieldset className="mt-2 grid gap-2">
+      <legend className={`mb-2 ${panelLabel}`}>Allowed files</legend>
       {FILE_KINDS.map((kind) => {
         const on = kinds.includes(kind);
         return (
-          <Label key={kind} className="flex items-center gap-2 font-normal">
+          <Label key={kind} className="flex items-center gap-2 text-[0.8125rem] font-normal">
             <Checkbox
               checked={on}
               // At least one kind stays allowed.
@@ -397,33 +414,18 @@ function OptionsEditor({
     onChange(next);
   };
   return (
-    <Group
-      title={title}
-      action={
-        <Button
-          size="xs"
-          variant="outline"
-          disabled={items.length >= max}
-          onClick={() =>
-            onChange([
-              ...items,
-              {
-                id: nextId(
-                  "o",
-                  items.map((o) => o.id),
-                ),
-                label: `New ${one}`,
-              },
-            ])
-          }
-        >
-          <PlusIcon aria-hidden /> Add {one}
-        </Button>
-      }
-    >
-      <ol className="grid gap-2">
+    <Group title={title === "Options" ? "Choices" : title}>
+      <ol className="grid gap-1.5">
         {items.map((o, k) => (
           <li key={o.id} className="flex items-center gap-1">
+            {title !== "Rows" ? (
+              <span
+                aria-hidden
+                className="w-[18px] shrink-0 text-xs font-semibold text-subtle-foreground"
+              >
+                {k < 26 ? String.fromCharCode(65 + k) : k + 1}
+              </span>
+            ) : null}
             {pictures ? (
               <PictureSlot
                 label={`${title.slice(0, -1)} ${k + 1}`}
@@ -438,34 +440,56 @@ function OptionsEditor({
             />
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon-xs"
+              className="text-muted-foreground"
               aria-label={`Move ${one} ${k + 1} up`}
               disabled={k === 0}
               onClick={() => swap(k, k - 1)}
             >
-              <ArrowUpIcon />
+              <ArrowUpIcon className="size-3.5" />
             </Button>
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon-xs"
+              className="text-muted-foreground"
               aria-label={`Move ${one} ${k + 1} down`}
               disabled={k === items.length - 1}
               onClick={() => swap(k, k + 1)}
             >
-              <ArrowDownIcon />
+              <ArrowDownIcon className="size-3.5" />
             </Button>
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon-xs"
+              className="text-muted-foreground"
               aria-label={`Remove ${one} ${k + 1}`}
               disabled={items.length <= min}
               onClick={() => onChange(items.filter((_, j) => j !== k))}
             >
-              <XIcon />
+              <XIcon className="size-3.5" />
             </Button>
           </li>
         ))}
       </ol>
+      <Button
+        variant="link"
+        className="mt-1 h-8 justify-self-start px-0 text-[0.8125rem] font-semibold text-foreground"
+        disabled={items.length >= max}
+        onClick={() =>
+          onChange([
+            ...items,
+            {
+              id: nextId(
+                "o",
+                items.map((o) => o.id),
+              ),
+              label: `New ${one}`,
+            },
+          ])
+        }
+      >
+        <PlusIcon aria-hidden className="size-3.5" /> Add {one === "option" ? "choice" : one}
+      </Button>
     </Group>
   );
 }
@@ -491,7 +515,7 @@ function OptionInput({
         maxLength={L.optionChars}
         aria-invalid={value.trim() === "" ? true : undefined}
         onChange={(e) => onChange(e.target.value)}
-        className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 pointer-coarse:h-12 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring aria-invalid:border-destructive"
+        className="h-9 w-full min-w-0 rounded-lg border border-input/50 bg-card px-2.5 text-[0.8125rem] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive pointer-coarse:h-11"
       />
     </div>
   );
