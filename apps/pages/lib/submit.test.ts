@@ -405,7 +405,8 @@ describe("handleSubmit on a waitlist", () => {
     expect(w.payload.formName).toBe("Launch");
     const link = new URL(w.payload.url);
     expect(`${link.origin}${link.pathname}`).toBe("https://acme.papertwig.link/verify");
-    const token = link.searchParams.get("t") ?? "";
+    const token = link.searchParams.get("token") ?? "";
+    expect([...link.searchParams.keys()]).toEqual(["token"]);
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(w.tokenHash).toBe(await hashVerifyToken(token));
     expect(d.enqueue).toHaveBeenCalledWith("job");

@@ -93,7 +93,7 @@ describe("waitlist.verify_email handler", () => {
   afterEach(() => vi.restoreAllMocks());
   const signup = {
     email: "ada@example.test",
-    url: "https://launch.pages.example/verify?t=s3cr3tT0ken",
+    url: "https://launch.pages.example/verify?token=s3cr3tT0ken",
     formName: "Launch list",
   };
   const theirs = (data: unknown, workspaceId: string | null = "ws_a"): OutboxJob => ({

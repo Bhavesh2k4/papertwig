@@ -27,10 +27,10 @@ import {
   hashVerifyToken,
   newVerifyToken,
   normaliseEmail,
-  VERIFY_PATH,
   waitlistEmailQuestion,
 } from "@papertwig/core/waitlist";
 import { readRefCode } from "@papertwig/core/waitlist-referral";
+import { statusLink } from "@papertwig/core/waitlist-status";
 import type {
   NewSubmission,
   StoreSubmissionResult,
@@ -200,7 +200,7 @@ async function waitlistJoin(
   if (typeof answer !== "string") return undefined;
   const email = normaliseEmail(answer);
   const token = newVerifyToken();
-  const url = `${origin}${VERIFY_PATH}?${new URLSearchParams({ t: token })}`;
+  const url = statusLink(origin, token);
   return {
     email,
     tokenHash: await hashVerifyToken(token),

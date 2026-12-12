@@ -41,6 +41,7 @@ const GLOBAL_MODULES = new Set([
   "public-submission.ts", // public pages: the workspace comes from the host's project
   "public-upload.ts", // public pages and jobs: the workspace comes from the host's project
   "public-waitlist.ts", // public pages and jobs: the host's project, or the outbox row
+  "public-waitlist-status.ts", // public pages: the entry the token finds on the host's project
   "remote.ts",
   "response-digest.ts", // jobs: workspaces from waiting responses; each job's from its outbox row
   "seed.ts",

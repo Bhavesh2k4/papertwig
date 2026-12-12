@@ -16,9 +16,9 @@ import {
 import { app, sealedLinkFor, uniqueEmail } from "./sign-in-helpers";
 
 // Phase 4 slice 3: a visitor who joins through someone's `?ref=` link is attributed to
-// them, and counts for them only once they confirm their email. Nobody sees their link yet
-// (the slice 5 status page shows it), so the test reads the referrer's code from the
-// database.
+// them, and counts for them only once they confirm their email. The test reads the
+// referrer's code from the database; waitlist-status.spec.ts takes it from the status
+// page.
 
 test("a join through a ref link counts for the referrer once confirmed", async ({
   page,
@@ -73,7 +73,7 @@ test("a join through a ref link counts for the referrer once confirmed", async (
   await reader.setViewportSize(PHONE);
   await reader.goto(await sealedLinkFor("waitlist.verify_email", bo));
   await reader.getByRole("button", { name: "Confirm my email" }).click();
-  await expect(reader.getByRole("heading", { name: "You're confirmed" })).toBeVisible();
+  await expect(reader.getByText("Thanks for confirming your email.")).toBeVisible();
   expect((await rows())[1]).toMatchObject({ email: bo, referrer: ada, counted: true });
 
   // A code that names nobody joins like no code at all.

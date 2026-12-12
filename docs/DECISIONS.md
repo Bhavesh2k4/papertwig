@@ -2,6 +2,37 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-13: Phase 4 slice 5 (waitlist status page)
+
+- The confirmation email's link is also the person's status link (owner chose option A).
+  Before confirming it shows the "Confirm my email" button, as before; afterwards the same
+  link shows their place, own link, share buttons and referrals, with no expiry. Confirming
+  no longer clears the token (migration 0014 drops `waitlist_entry_verified_clears_token`);
+  it still confirms only within 7 days, and a new link for an unconfirmed entry still
+  replaces the old. Why: the email is the bookmark, so nobody loses their page and nothing
+  more is sent. Option B (a new link shown once after confirming) left no way back. Change
+  if: people ask for their link again (then a "send my link" email on a repeat join).
+- Known gaps: a forwarded or leaked email shows that person's place and code, nothing they
+  can change and never the email address. Entries confirmed before migration 0014 (local
+  and preview only) have no status link. A lost email has no recovery yet.
+- The link's query name is `token`, not `t` (owner approved). Docs conflict found while
+  planning: the logging decision (2026-12-04) says "Never put secrets in query strings", but
+  slice 2's link carried its token as `?t=`, which Cloudflare's invocation logs do not
+  blank. The status link lives for good, so it now uses the name Cloudflare blanks
+  (`token`). Old `?t=` links (local and preview only, 7 days) read as dead. Not yet checked
+  in a deployed Worker's logs that the value is blanked.
+- What the page shows: position, or "working out your place" until the positions job runs;
+  counted referrals and the places they moved you; friends who joined but have not
+  confirmed (refused referrals show in neither); the boost line (dropped at boost 0). No
+  total and no "how far through the list" bar: counting the list on each view is ruled out
+  (ARCHITECTURE, Waitlist position), and storing a total is a schema change for later.
+- Share: X, LinkedIn, Facebook (the ending's links), plus WhatsApp and email, and the
+  phone's own share sheet (`navigator.share`) where the browser has one. Plain links, no
+  network scripts; the words are fixed with the form's name on one line, cut to 80. The
+  form's thank-you screen is unchanged: it never shows a personal link, so a repeat join
+  still cannot fish for someone's code.
+- An unpublished form keeps the person's place on the page and drops the link to share.
+
 ## 2026-12-12: Phase 4 slice 4 (waitlist positions)
 
 - Owner approved the plan with the recommended answers. Only confirmed entries have a

@@ -80,7 +80,7 @@ async function join(f: Live, email: string, ref: string | null = null, on: Db = 
     waitlist: {
       email,
       tokenHash: await hashVerifyToken(token),
-      payload: { email, url: `https://x.test/verify?t=${token}`, formName: "Launch" },
+      payload: { email, url: `https://x.test/verify?token=${token}`, formName: "Launch" },
       key,
       ref,
     },
