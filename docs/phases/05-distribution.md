@@ -5,7 +5,7 @@
 ## Slices
 
 1. **Loader.** `/w.js`, versioned bundles, inline and popup iframes, auto height.
-   - [ ] Under 5 KB gzipped. Origin-checked messages. Works on a plain HTML page,
+   - [x] Under 5 KB gzipped. Origin-checked messages. Works on a plain HTML page,
          a React app and one site builder.
    - [x] A broken or blocked script never breaks the host page.
 2. **Badge** on Free, with tagged `nofollow` link and signup attribution.

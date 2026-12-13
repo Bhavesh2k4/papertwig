@@ -6,8 +6,9 @@ Keep this short. Replace old detail with the current state.
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
 **Current slice:** 1 (loader). Merged and on preview: the loader and the waitlist link
 change (PR #41), allowed sites (PR #42); the owner set allowed sites on preview and they
-work, and the owner checked a React app against preview. Still open for slice 1: a site
-builder (manual), and the owner's check of a real confirmation email on preview. Still open from Phase 3 slice 9: owner's
+work, and the owner checked a React app and Google Sites against preview: slice 1's
+checks are done. Still open from the waitlist link change: the owner's check of a real
+confirmation email on preview. Still open from Phase 3 slice 9: owner's
 check of a real summary on preview.
 **Next phases:** Phase 5b, UI improvements (owner, 2026-12-13; items as the owner names
 them), then Phase 6 (billing and custom domains).
@@ -79,7 +80,10 @@ them), then Phase 6 (billing and custom domains).
   with `require-corp` the browser blocks `/w.js`, so nothing shows; with `credentialless`
   it blocks the form's frame. Making the frame load would need that header on `/embed/*`,
   and Turnstile and other outside resources would have to allow it too; not now.
-- Not tested: a site builder (manual, owner); a redirect ending inside a frame (paid plans only; code path untested);
+- Google Sites on preview (owner, 2026-12-13, Insert › Embed › Embed code, inline and
+  popup snippets): the form showed and the owner reported it works. Google Sites puts
+  the code in its own frame, so the form ran one frame deeper than on a normal site.
+- Not tested: a redirect ending inside a frame (paid plans only; code path untested);
   Firefox and Safari; anything on preview or production.
 
 ## Phase 4 exit gate: abuse test on production, 2026-12-13
