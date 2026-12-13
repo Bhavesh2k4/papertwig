@@ -21,6 +21,7 @@ export function settingsOf(def: FormDefinition) {
     maxResponses: s.maxResponses,
     onePerPerson: s.onePerPerson ?? false,
     privacyUrl: s.privacyUrl,
+    embedSites: s.embedSites ?? [],
     preview: s.preview ?? {},
   };
 }

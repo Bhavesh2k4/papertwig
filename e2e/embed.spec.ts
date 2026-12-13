@@ -1,6 +1,15 @@
 import { randomBytes } from "node:crypto";
 import { type BrowserContext, expect, type FrameLocator, type Page, test } from "@playwright/test";
-import { addQuestion, formIdOf, newForm, openTab, publish, query, signIn } from "./form-helpers";
+import {
+  addQuestion,
+  formIdOf,
+  newForm,
+  openTab,
+  publish,
+  query,
+  saved,
+  signIn,
+} from "./form-helpers";
 import { uniqueIp } from "./sign-in-helpers";
 
 // Phase 5 slice 1: the embed loader on a customer's site. The customer's page is served by
@@ -204,15 +213,75 @@ test("a blocked, failing or broken loader leaves the customer's page working", a
   await expect(broken.page.getByRole("heading", { name: "Our product" })).toBeVisible();
 
   // The real loader, twice on one page, with a form that does not exist: one frame, which
-  // shows "not found" inside itself.
+  // no site may show (an unknown form has no allowed sites).
   const twice = await customerPage(
     context,
     host,
     `${html}<script src="${host}/w.js" async></script>`,
   );
   await expect(twice.page.locator("iframe")).toHaveCount(1);
-  await expect(
-    twice.page.frameLocator("iframe").getByRole("heading", { name: /nested/ }),
-  ).toBeVisible();
+  const unknown = await twice.page.request.get(`${host}/embed/contact`);
+  expect(unknown.status()).toBe(404);
+  expect(unknown.headers()["content-security-policy"]).toContain("frame-ancestors 'none';");
   expect(twice.errors).toEqual([]);
+});
+
+/** True once the browser has refused to show the frame (Chrome puts an error page there). */
+async function refused(page: Page): Promise<boolean> {
+  return page.frames().some((f) => f.url().startsWith("chrome-error://"));
+}
+
+test("allowed sites: only the listed sites can show the form", async ({ page, context }) => {
+  test.slow();
+  const { host, inline } = await publishedForm(page);
+  const field = async () => {
+    await openTab(page, "Settings");
+    await page
+      .getByRole("navigation", { name: "Settings" })
+      .getByRole("button", { name: "Access" })
+      .click();
+    return page.getByRole("textbox", { name: "Allowed sites for embedding" });
+  };
+
+  // Something that is not a site is flagged and not saved.
+  const sites = await field();
+  await sites.fill("example.com/form");
+  await expect(page.getByText("“example.com/form”: Enter a site like example.com")).toBeVisible();
+
+  // Another site only: the customer's page cannot show the form; its own link still works.
+  await sites.fill("example.com\n*.example.org");
+  await saved(page);
+  await publish(page);
+  const policy = async () =>
+    (await page.request.get(`${host}/embed/contact`)).headers()["content-security-policy"];
+  expect(await policy()).toContain("frame-ancestors https://example.com https://*.example.org;");
+  const blocked = await customerPage(context, host, inline);
+  await expect.poll(() => refused(blocked.page)).toBe(true);
+  await expect(blocked.page.frameLocator("iframe").locator("form")).toHaveCount(0);
+  await expect(blocked.page.getByRole("heading", { name: "Our product" })).toBeVisible();
+  const hosted = await page.request.get(`${host}/contact`);
+  expect(hosted.status()).toBe(200);
+  await openTab(page, "Share");
+  await expect(
+    page.getByText("Only these sites can show it: example.com, *.example.org."),
+  ).toBeVisible();
+
+  // Add the customer's site (local testing may use http): now it shows there.
+  await (await field()).fill("example.com\ncustomer.localhost:4399");
+  await saved(page);
+  await publish(page);
+  expect(await policy()).toContain(
+    "frame-ancestors https://example.com http://customer.localhost:4399;",
+  );
+  const allowed = await customerPage(context, host, inline);
+  const form = allowed.page.frameLocator('iframe[title="Form"]');
+  await expect(form.locator("form[data-ready]")).toBeVisible();
+  await expect(form.getByLabel("Your name")).toBeVisible();
+  expect(await refused(allowed.page)).toBe(false);
+
+  // Emptied again: any site.
+  await (await field()).fill("");
+  await saved(page);
+  await publish(page);
+  expect(await policy()).toContain("frame-ancestors *;");
 });

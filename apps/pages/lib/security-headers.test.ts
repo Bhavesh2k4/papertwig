@@ -25,12 +25,22 @@ describe("securityHeaders", () => {
     }
   });
 
-  it("lets any site frame /embed/<form>", () => {
-    expect(securityHeaders("/embed/waitlist")).toEqual({
+  it("lets the form's allowed sites frame /embed/<form>", () => {
+    expect(securityHeaders("/embed/waitlist", "*")).toEqual({
       "content-security-policy": "frame-ancestors *; base-uri 'self'; object-src 'none'",
       "referrer-policy": "strict-origin-when-cross-origin",
       "x-content-type-options": "nosniff",
     });
+    expect(
+      securityHeaders("/embed/waitlist", "https://example.com")["content-security-policy"],
+    ).toBe("frame-ancestors https://example.com; base-uri 'self'; object-src 'none'");
+  });
+
+  it("lets no site frame an embed path without a policy, nor any other path with one", () => {
+    expect(securityHeaders("/embed/waitlist")["content-security-policy"]).toBe(
+      LOCKED["content-security-policy"],
+    );
+    expect(securityHeaders("/waitlist", "*")).toEqual(LOCKED);
   });
 
   it("leaves a stored file's own policy and referrer rule alone", () => {

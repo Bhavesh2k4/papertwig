@@ -33,11 +33,23 @@ Newest first. Format: date, decision, why, what would make us change it.
 - The widget is built by a Vite plugin in `apps/pages/vite.config.ts` through the widget's
   own config (which fails the build above 5 KB gzip). Why: deploys call `cf build` per app,
   not `pnpm build`, so a separate build step would be skipped there.
-- `/embed/*` may be framed by any site (`frame-ancestors *`) and drops X-Frame-Options;
-  every other pages path still forbids framing. Why: customers' sites are not known. Risk
-  accepted: a site can frame a public form, which it could link to anyway; submit keeps
-  its Origin, Turnstile and rate-limit checks, and pages hosts have no session cookies.
-  Change if: owners ask to limit embeds to their own domains (a per-form list).
+- Allowed sites per form (owner): Settings › Access, "Allowed sites for embedding", up to
+  10, stored in the form's versioned settings (`settings.embedSites`, no migration; live
+  from the next publish like every setting). Empty means any site (`frame-ancestors *`);
+  otherwise `/embed/<form>` sends `frame-ancestors` with only those sites, and browsers
+  refuse it elsewhere. Entries: `example.com`, `*.example.com`, an optional port, stored as
+  typed and read as `https://…`; plain `http://` only for `localhost` (testing). Each entry
+  becomes part of a header, so core `embedSiteSource` accepts only one plain site (no `;`,
+  quotes, spaces, paths, IP addresses or `*.com`), on save (Zod) and again when the header
+  is built, since the pages read path does not re-run the schema. Free on every plan.
+- The policy is set by the pages proxy, because a page cannot set its own headers: for
+  `/embed/<slug>` only, it loads the live form (one Postgres query, KV snapshot) before
+  the page loads it again. Unknown forms, a failed read or a stored list of the wrong
+  shape give `'none'`: an error never opens a form to every site. X-Frame-Options is
+  dropped there (it cannot name sites); every other pages path still forbids framing.
+  Risk accepted when the list is empty: any site can frame a public form, which it could
+  link to anyway; submit keeps its Origin, Turnstile and rate-limit checks.
+  Change if: the extra lookup shows in embed load times (then a KV key per form).
 - Messages: the frame posts only its height and, on Escape, "close", to `*` (they carry
   nothing about the visitor). The loader acts only on its own iframe's messages from the
   pages origin in the exact shape (`apps/widget/src/messages.ts`); the frame listens to

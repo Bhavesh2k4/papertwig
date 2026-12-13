@@ -16,10 +16,13 @@ export function ShareTab({
   name,
   live,
   status,
+  embedSites,
 }: {
   url: string;
   name: string;
   live: boolean;
+  /** The draft's allowed sites for embedding; empty means any site. */
+  embedSites: readonly string[];
   /** Live or draft, the version, and whether the draft has unpublished changes. */
   status: ReactNode;
 }) {
@@ -65,7 +68,7 @@ export function ShareTab({
       </Group>
       <Group title="Embed on a site">
         {live ? (
-          <Embed url={url} name={name} />
+          <Embed url={url} name={name} sites={embedSites} />
         ) : (
           <p className="text-sm text-muted-foreground">
             Publish the form to get the code for your site.
@@ -82,12 +85,16 @@ export function ShareTab({
 }
 
 /** The two snippets, each to copy as it is: the form in the page, or a button that opens it. */
-function Embed({ url, name }: { url: string; name: string }) {
+function Embed({ url, name, sites }: { url: string; name: string; sites: readonly string[] }) {
   const { inline, popup } = embedSnippets(url, name);
   return (
     <div className="grid gap-4">
       <p className="text-sm text-muted-foreground">
-        Paste one of these into your site's HTML. The form keeps its own height.
+        Paste one of these into your site's HTML. The form keeps its own height.{" "}
+        {sites.length === 0
+          ? "Any site can show it."
+          : `Only these sites can show it: ${sites.join(", ")}.`}{" "}
+        Change this in Settings › Access.
       </p>
       <Snippet title="In the page" code={inline} />
       <Snippet title="As a button that opens it" code={popup} />

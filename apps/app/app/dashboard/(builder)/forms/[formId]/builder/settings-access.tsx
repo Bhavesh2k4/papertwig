@@ -1,15 +1,16 @@
 "use client";
 
 import type { FormDefinition } from "@papertwig/core";
+import { EMBED_SITE_PROBLEM, embedSitesProblem } from "@papertwig/core/embed-sites";
 import { settingsOf } from "@papertwig/core/form-access";
 import { setSettings } from "@papertwig/core/form-edit";
 import { FORM_LIMITS as L } from "@papertwig/core/form-rules";
 import type { PlanKey } from "@papertwig/core/plans";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { Edit } from "./builder";
-import { HelpTip, NumberField, PlanTag, SettingsCard, SwitchField } from "./controls";
+import { HelpTip, NumberField, PlanTag, SettingsCard, SwitchField, TextField } from "./controls";
 import { PasswordSetting } from "./password-setting";
 
 // Settings › Access: who can answer and until when. These take effect when the form is
@@ -72,6 +73,10 @@ export function AccessSettings({
         hint="Uses a browser cookie, so a private window can answer again."
       />
       <PasswordSetting formId={formId} plan={plan} initial={hasPassword} />
+      <EmbedSites
+        sites={s.embedSites}
+        onChange={(sites) => set({ embedSites: sites.length > 0 ? sites : undefined })}
+      />
       <SwitchField
         label="Verify email"
         tag={<PlanTag />}
@@ -83,6 +88,50 @@ export function AccessSettings({
     </SettingsCard>
   );
 }
+
+/**
+ * Sites that may show the form in a frame (Phase 5 slice 1), one per line; empty means any
+ * site. The text is kept as typed, so a new empty line can be started; the draft gets the
+ * non-empty lines. The server checks each entry again on save (core embed-sites.ts).
+ */
+function EmbedSites({
+  sites,
+  onChange,
+}: {
+  sites: readonly string[];
+  onChange: (sites: string[]) => void;
+}) {
+  const [text, setText] = useState(() => sites.join("\n"));
+  const entries = linesOf(text);
+  const bad = embedSitesProblem(entries);
+  const error =
+    entries.length > L.embedSites
+      ? `List ${L.embedSites} sites or fewer.`
+      : bad !== null
+        ? `“${bad}”: ${EMBED_SITE_PROBLEM}`
+        : undefined;
+  return (
+    <TextField
+      multiline
+      label="Allowed sites for embedding"
+      value={text}
+      placeholder={"Any site\nor one per line: example.com, *.example.com"}
+      maxLength={L.embedSites * 260}
+      error={error}
+      onChange={(value) => {
+        setText(value);
+        onChange(linesOf(value));
+      }}
+      hint="Only these sites can show the form embedded. Leave empty to allow any site. The form's own link always works. Applies when you publish."
+    />
+  );
+}
+
+const linesOf = (text: string) =>
+  text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
 
 /** `2026-12-20T10:00` in the browser's time zone, for a datetime-local input. */
 function toLocalInput(iso: string): string {
