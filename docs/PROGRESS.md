@@ -1396,14 +1396,15 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
 
 - Production launch (Phase 4 slice 7, owner brought it forward on 2026-12-13). Done: the
   Resend domain `mail.papertwig.com` (verified, EU), the Google client `Papertwig
-  production`, the app's custom domain and the pages route in config. Still to do before
-  the first production deploy of this code: production queues `papertwig-outbox` and
-  `-dlq`, and production Worker secrets (app:
-  `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, Google pair, `OUTBOX_KEY`, `PAGES_URL`,
-  `FILE_LINK_KEY`, `SIGNUP_EMAILS`; pages: `PAGES_URL`, `FILE_LINK_KEY`, `OUTBOX_KEY`,
-  Turnstile pair; jobs: `OUTBOX_KEY`, `RESEND_API_KEY`, `APP_URL`), plus the new Resend
-  key on the preview jobs Worker (both keys were reset). Hyperdrive and KV exist. Done
-  (owner, 2026-12-13): production Turnstile widget, R2 bucket `papertwig-uploads` exists,
+  production`, the app's custom domain and the pages route in config. Done before the
+  first production deploy of this code (2026-12-13, with the owner's approval): production
+  queues `papertwig-outbox` and `-dlq` created with cf, and every production Worker secret
+  set from the owner's `secrets/.env` (app: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, Google
+  pair, `OUTBOX_KEY`, `PAGES_URL`, `FILE_LINK_KEY`, `SIGNUP_EMAILS`; pages: `PAGES_URL`,
+  `FILE_LINK_KEY`, `OUTBOX_KEY`, Turnstile pair; jobs: `OUTBOX_KEY`, `RESEND_API_KEY`,
+  `APP_URL`), plus the new Resend key on the preview jobs Worker (both keys were reset);
+  `cf workers secrets list` shows every name. Hyperdrive and KV exist. Owner, same day:
+  production Turnstile widget, R2 bucket `papertwig-uploads` exists,
   Email Routing for `privacy@papertwig.com` (test mail arrived), Web Analytics off on
   papertwig.link and on for papertwig.com (disclosed in the notice), Google consent
   screen published (home page and privacy links set, no logo, so no review needed).
