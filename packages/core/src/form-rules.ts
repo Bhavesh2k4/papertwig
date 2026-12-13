@@ -89,6 +89,8 @@ export const FORM_LIMITS = {
   urlChars: 2_000,
   /** "Close after a number of responses". */
   maxResponses: 1_000_000,
+  /** Allowed sites for embedding (Phase 5 slice 1). */
+  embedSites: 10,
   /** Link preview title, as search engines and chat apps show it. */
   previewTitleChars: 120,
   previewDescriptionChars: 300,

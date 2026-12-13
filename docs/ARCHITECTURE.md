@@ -341,7 +341,9 @@ pages. Rules and reasons: `DECISIONS.md` (slice 6).
 ## Security checklist
 
 - Host-only, `HttpOnly`, `Secure` session cookies on the app domain.
-- App and pages forbid framing. Only `/embed/*` on pages allows it (`frame-ancestors *`).
+- App and pages forbid framing. Only `/embed/<form>` on pages allows it: the form's
+  allowed sites, or any site when the owner lists none (`frame-ancestors`, set by the
+  pages proxy).
 - Sanitise rendered markdown; no raw HTML. No SVG uploads.
 - Uploads: type checked on the bytes, size and storage limits, served only from the
   pages domain as attachments, never from the app domain.

@@ -32,8 +32,13 @@ from Phase 3 slice 9: owner's check of a real summary on preview.
   (`apps/widget`, built by a Vite plugin in pages' config, so `cf build` gets it too) makes
   an iframe of `/embed/<slug>`, the hosted form without its full-window layout, and sizes it
   from the form's height messages. ARCHITECTURE (Deployables); DECISIONS 2026-12-13.
-- Only `/embed/*` may be framed (`frame-ancestors *`, no X-Frame-Options); every other
-  pages path is still DENY. A form with a password shows "Open this form" (new tab) when
+- Allowed sites (owner, added to PR #41): Settings › Access, "Allowed sites for
+  embedding", up to 10 (`example.com`, `*.example.com`; `http://` only for localhost).
+  Empty means any site. The pages proxy reads the live form for `/embed/<slug>` and sends
+  `frame-ancestors` with those sites (`'none'` for unknown forms or a failed read), so
+  browsers refuse the embed elsewhere. Live from the next publish; no migration. The Share
+  tab says where embeds may show. Only `/embed/*` may be framed; every other pages path is
+  still DENY. A form with a password shows "Open this form" (new tab) when
   embedded, and "one response per browser" holds only on the hosted page (the site's
   `SameSite=Lax` cookies do not reach a cross-site frame). An ending's redirect becomes a
   "Continue to" link (`target="_top"`) inside a frame.
@@ -54,6 +59,12 @@ from Phase 3 slice 9: owner's check of a real summary on preview.
   with no errors and no frame, a throwing bundle leaves the page's own script running, two
   copies of the script make one frame. Screens at 390 and 1440 px (inline and popup on a
   page with hostile CSS, which does not reach the popup).
+- Allowed sites evidence: core `embed-sites.test.ts` 8 (entries as typed, 32 refused
+  ones including `;`, quotes, spaces, `'none'`, IPs, paths, `http://` on public hosts;
+  the header value; the 10-site cap), pages `embed-policy.test.ts` 3 and two more
+  `security-headers` cases. E2E `embed.spec.ts` 5/5, new: a bad entry is flagged; with
+  `example.com` and `*.example.org` the customer's page gets Chrome's refusal while the
+  hosted link still loads; adding `customer.localhost:4399` shows it; emptying gives `*`.
 - Not tested: a real React app and a site builder (manual, owner; the single-page case is
   simulated in e2e); a redirect ending inside a frame (paid plans only; code path untested);
   Firefox and Safari; anything on preview or production.

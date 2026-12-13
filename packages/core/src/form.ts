@@ -4,6 +4,7 @@
 // (at least one question, file sizes within the workspace's plan) in slice 5.
 
 import { z } from "zod";
+import { EMBED_SITE_PROBLEM, embedSiteSource } from "./embed-sites.ts";
 import { checkLogic } from "./form-logic-schema.ts";
 import { FormItemId, Help, hasControl, line, Question } from "./form-questions.ts";
 import { jsonBytes, FORM_LIMITS as L, LAYOUTS, type QuestionType } from "./form-rules.ts";
@@ -73,6 +74,16 @@ const Settings = z.strictObject({
   onePerPerson: z.boolean().optional(),
   /** A "Privacy notice" link at the foot of the public form (Phase 4 slice 7). */
   privacyUrl: PrivacyAddress.optional(),
+  /** Sites that may embed the form; none means any site (Phase 5 slice 1, embed-sites.ts). */
+  embedSites: z
+    .array(
+      z
+        .string()
+        .max(L.urlChars)
+        .refine((s) => embedSiteSource(s) !== null, EMBED_SITE_PROBLEM),
+    )
+    .max(L.embedSites, `List ${L.embedSites} sites or fewer.`)
+    .optional(),
   /** What a shared link shows. The picture and the icon are paid (plans.ts). */
   preview: z
     .strictObject({

@@ -7,6 +7,7 @@
 // FormDraft and returns the problems that would stop a publish.
 
 import type { FormDefinition, FormProblem } from "@papertwig/core";
+import { settingsOf } from "@papertwig/core/form-access";
 import type { FormKind } from "@papertwig/core/form-templates";
 import type { PlanKey } from "@papertwig/core/plans";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -172,6 +173,7 @@ export function Builder({
               name={doc.name}
               live={live !== null}
               status={<LiveStatus url={url} live={live} />}
+              embedSites={settingsOf(doc.draft).embedSites}
             />
           )}
         </main>

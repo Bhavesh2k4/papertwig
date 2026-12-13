@@ -12,16 +12,14 @@ import { checkUnlock } from "@papertwig/core/form-password";
 import { hiddenFromLink } from "@papertwig/core/form-recall";
 import { formUrl, projectFromHost } from "@papertwig/core/pages-url";
 import { readRefCode } from "@papertwig/core/waitlist-referral";
-import { findLiveForm, readLiveDefinition } from "@papertwig/db/public-form";
 import { countResponses } from "@papertwig/db/public-submission";
 import { workspacePlan } from "@papertwig/db/workspace";
-import { readSnapshot } from "@papertwig/platform/snapshots";
 import { cn } from "@papertwig/ui/lib/utils";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { loadLiveForm } from "@/lib/live-form.ts";
-import { pagesSite, snapshots, turnstileSiteKey, withPagesDb } from "@/lib/server.ts";
+import { loadPublishedForm } from "@/lib/published-form.ts";
+import { pagesSite, turnstileSiteKey, withPagesDb } from "@/lib/server.ts";
 import { PasswordPrompt } from "./password-prompt";
 import { PublicForm } from "./public-form";
 
@@ -34,11 +32,7 @@ import { PublicForm } from "./public-form";
 export const loadForm = cache(async (formSlug: string) => {
   const host = (await headers()).get("host");
   return withPagesDb(async (db) => {
-    const form = await loadLiveForm(pagesSite(), host, formSlug, {
-      findLive: (project, slug) => findLiveForm(db, project, slug),
-      readFromKv: (versionId) => readSnapshot(snapshots(), versionId),
-      readFromDb: (live) => readLiveDefinition(db, live),
-    });
+    const form = await loadPublishedForm(db, host, formSlug);
     if (!form) return null;
     const definition = withPlan(form.definition, workspacePlan(form.workspaceId));
     const cap = settingsOf(definition).maxResponses;
