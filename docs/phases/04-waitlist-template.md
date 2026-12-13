@@ -20,7 +20,7 @@ Phase 3. It is not a separate tool. Use it for your own launch.
 
 ## Exit gate
 
-- [ ] Abuse test run; known gaps written down.
+- [x] Abuse test run; known gaps written down.
 - [ ] Five real people joined and referred successfully.
 
 **Not now:** drip emails, rewards, bulk invites.
