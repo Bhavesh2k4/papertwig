@@ -11,6 +11,25 @@ export const SignInInput = z.object({
     .pipe(z.email("Enter a valid email address.")),
 });
 
+/**
+ * Who may create an account: production's SIGNUP_EMAILS, a comma-separated list, until
+ * terms and abuse handling arrive (Phase 7; DECISIONS 2026-12-13). Unset or blank means
+ * anyone (preview, local). Lower-cased, as SignInInput stores addresses.
+ */
+export function parseSignupEmails(raw: string | undefined): ReadonlySet<string> | null {
+  if (raw === undefined || raw.trim() === "") return null;
+  return new Set(
+    raw
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter((e) => e !== ""),
+  );
+}
+
+export function maySignUp(allowed: ReadonlySet<string> | null, email: string): boolean {
+  return allowed === null || allowed.has(email.trim().toLowerCase());
+}
+
 // Error codes the sign-in page shows. Better Auth adds its own codes when a link or a
 // Google sign-in fails (INVALID_TOKEN, access_denied and so on); `via` says which.
 export const SIGN_IN_ERRORS = {

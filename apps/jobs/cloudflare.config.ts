@@ -36,8 +36,14 @@ export default defineConfig({
         UPLOADS: bindings.r2({ name: uploadsBucket(mode) }),
         OUTBOX_KEY: bindings.secret(),
         RESEND_API_KEY: bindings.secret(),
-        // Resend's shared test sender until a sending domain is verified (Phase 7).
-        EMAIL_FROM: bindings.text("Papertwig <onboarding@resend.dev>"),
+        // Deployed Workers send from our verified Resend domain, mail.papertwig.com (EU
+        // region; DECISIONS 2026-12-13). `vite dev` keeps Resend's shared test sender, which
+        // delivers only to the Resend account's owner.
+        EMAIL_FROM: bindings.text(
+          mode === "development"
+            ? "Papertwig <onboarding@resend.dev>"
+            : "Papertwig <hello@mail.papertwig.com>",
+        ),
         // The app's origin, for the links in the daily summary (Phase 3 slice 9). Not secret;
         // pnpm dev's app is always on :5173; deployed Workers get it with cf, like PAGES_URL.
         APP_URL:

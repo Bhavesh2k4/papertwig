@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { SIGN_IN_ERRORS, SignInInput, signInErrorMessage } from "./sign-in.ts";
+import {
+  maySignUp,
+  parseSignupEmails,
+  SIGN_IN_ERRORS,
+  SignInInput,
+  signInErrorMessage,
+} from "./sign-in.ts";
 
 describe("SignInInput", () => {
   it("trims and lower-cases the email", () => {
@@ -49,5 +55,24 @@ describe("signInErrorMessage", () => {
     expect(signInErrorMessage("access_denied", "google")).toBe(SIGN_IN_ERRORS.google);
     expect(signInErrorMessage("account not linked", "google")).toBe(SIGN_IN_ERRORS.google);
     expect(signInErrorMessage("rate", "google")).toBe(SIGN_IN_ERRORS.rate);
+  });
+});
+
+describe("sign-up allowlist", () => {
+  it("lets anyone sign up when unset or blank", () => {
+    expect(parseSignupEmails(undefined)).toBeNull();
+    expect(parseSignupEmails("  ")).toBeNull();
+    expect(maySignUp(null, "anyone@example.test")).toBe(true);
+  });
+
+  it("reads a comma-separated list, trimmed and lower-cased", () => {
+    const allowed = parseSignupEmails(" Ada@Example.test, bo@example.test ,,");
+    expect(allowed).toEqual(new Set(["ada@example.test", "bo@example.test"]));
+    expect(maySignUp(allowed, "ADA@example.test ")).toBe(true);
+    expect(maySignUp(allowed, "cy@example.test")).toBe(false);
+  });
+
+  it("lets nobody sign up when the list has no address", () => {
+    expect(maySignUp(parseSignupEmails(","), "ada@example.test")).toBe(false);
   });
 });

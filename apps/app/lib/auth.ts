@@ -1,11 +1,11 @@
-import { isProfileImage, newAccountName, UpdateProfileInput } from "@papertwig/core";
+import { isProfileImage, maySignUp, newAccountName, UpdateProfileInput } from "@papertwig/core";
 import { schema } from "@papertwig/db";
 import { log } from "@papertwig/platform/log";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { magicLink } from "better-auth/plugins/magic-link";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { uuidv7 } from "uuidv7";
 
@@ -13,6 +13,8 @@ export type AuthConfig = {
   baseURL: string;
   secret: string;
   google: { clientId: string; clientSecret: string };
+  /** Who may create an account (core parseSignupEmails); null for anyone. */
+  signupEmails: ReadonlySet<string> | null;
   // Must not send anything itself: it writes an outbox row (AGENTS.md).
   sendMagicLink: (data: { email: string; url: string }) => Promise<void>;
 };
@@ -66,6 +68,16 @@ async function withinAddressLimit(
   return (row?.count ?? 1) <= MAGIC_LINK_ADDRESS_LIMIT.max;
 }
 
+/** Whether an account already exists for this address (stored lower-cased). */
+async function hasUser(db: NodePgDatabase, email: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: schema.user.id })
+    .from(schema.user)
+    .where(eq(schema.user.email, email.trim().toLowerCase()))
+    .limit(1);
+  return rows.length > 0;
+}
+
 const invalidProfile = (message: string) => new APIError("BAD_REQUEST", { message });
 
 // Built per request, because the pg client behind `db` lives for one request. Takes its
@@ -105,6 +117,8 @@ export function createAuth(db: NodePgDatabase, config: AuthConfig) {
           // that the real owner would later be signed in to by magic link.
           before: async (user, ctx) => {
             if (user.emailVerified !== true) return false;
+            // Production takes new accounts only from its list (SIGNUP_EMAILS) for now.
+            if (!maySignUp(config.signupEmails, user.email)) return false;
             // A name sent with a magic-link request was chosen by whoever asked for the
             // link, who need not own the inbox; only a Google profile name is kept.
             const name = ctx?.path === "/magic-link/verify" ? "" : newAccountName(user.name);
@@ -150,6 +164,12 @@ export function createAuth(db: NodePgDatabase, config: AuthConfig) {
         sendMagicLink: async ({ email, url }) => {
           if (!(await withinAddressLimit(db, config.secret, email))) {
             log.warn("auth.magic_link_address_limited", {});
+            return;
+          }
+          // No link to an address that could not make an account (the user hook would
+          // refuse it). The answer looks the same, so it says nothing about the list.
+          if (!maySignUp(config.signupEmails, email) && !(await hasUser(db, email))) {
+            log.warn("auth.signup_closed", {});
             return;
           }
           await config.sendMagicLink({ email, url });

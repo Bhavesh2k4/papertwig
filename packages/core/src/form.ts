@@ -25,6 +25,11 @@ const Variable = z.strictObject({
 const WebAddress = z
   .httpUrl("Enter a full address, starting with https://.")
   .max(L.urlChars, `Use ${L.urlChars} characters or fewer.`);
+/** The owner's own privacy notice: https only, since it sits under the form's answers. */
+export const PrivacyAddress = WebAddress.refine(
+  (u) => u.startsWith("https://"),
+  "Enter an address starting with https://.",
+);
 
 /**
  * A closing screen. A jump picks one; otherwise the first one shows. After it: a button to
@@ -66,6 +71,8 @@ const Settings = z.strictObject({
   maxResponses: z.int().min(1).max(L.maxResponses).optional(),
   /** Refuse a second response from the same browser (a cookie, so it can be bypassed). */
   onePerPerson: z.boolean().optional(),
+  /** A "Privacy notice" link at the foot of the public form (Phase 4 slice 7). */
+  privacyUrl: PrivacyAddress.optional(),
   /** What a shared link shows. The picture and the icon are paid (plans.ts). */
   preview: z
     .strictObject({

@@ -2,12 +2,52 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 04-waitlist-template (Phase 3 exit gate passed; production waits
-for the domain step under Open)
-**Current slice:** 6 (owner view), in PR #38. Next:
-owner's review, then slice 7 (dogfood). PRs #31 to #33 and #35 to #37 (slices 1 to 5,
-navigation) are merged. Still open from Phase 3 slice 9: owner's check of a real summary on
-preview.
+**Current phase:** 04-waitlist-template (Phase 3 exit gate passed)
+**Current slice:** 7 (dogfood), on branch `dogfood-waitlist`, not yet in a PR. Next: owner's
+review of the code and the `/privacy` wording, merge (preview deploys), then the production
+steps under Open and a production deploy, then our waitlist published on both. PRs #31 to
+#33 and #35 to #38 (slices 1 to 6, navigation) are merged. Still open from Phase 3 slice 9:
+owner's check of a real summary on preview.
+
+## Phase 4 slice 7: dogfood (privacy, leaving, production), 2026-12-13
+
+- Any form can link to its owner's privacy notice: Settings › General, "Privacy notice
+  link" (https only), shown under the public form in a new tab (`noopener noreferrer`).
+  Papertwig's own short notice is the app's `/privacy` (contact `privacy@papertwig.com`),
+  linked from the home page. A waitlist member can leave from their link: the status page's
+  "Leave the waitlist" and the confirm page's "Didn't sign up? Remove this email" open a
+  question (`?leave=1`); its button posts to `/verify/leave`, which deletes the response
+  and, by cascade, the entry. No migration. ARCHITECTURE (Leaving a waitlist); DECISIONS
+  2026-12-13 (slice 7).
+- Production, brought forward by the owner: the app's custom domain `papertwig.com` and the
+  pages route `*.papertwig.link/*` in config (production mode only), email from
+  `Papertwig <hello@mail.papertwig.com>` (domain verified in Resend, EU), and production
+  sign-up only for the addresses in `SIGNUP_EMAILS`. The remaining production steps are
+  under Open.
+- Env and secrets: new `SIGNUP_EMAILS`, app Worker, production only (cf secret; blank in
+  `secrets/.env`, `.env.example` and CI's throwaway file, meaning anyone, because the local
+  production-mode build asks for the name). `EMAIL_FROM` stays a text binding in the jobs
+  config. Nothing new for pages.
+- Evidence: `pnpm check`, `typecheck`, `test` 929/929 (core: privacy link https only and
+  `settingsOf`; sign-up allowlist parsing 3; pages `handleLeave` 8: removes by hash and
+  redirects without the token, dead link back to its page, bad token, token from the body
+  only, rate limit back to the question, foreign origin, no origin, the app's host),
+  `test:db` 243/243 (`waitlist-leave.db.test.ts` 5: a member leaves, response and entry go,
+  version moves, link dead, email can join again; live unconfirmed yes, expired no; another
+  project's host, unknown link and a second press do nothing; a leaving referrer keeps
+  friends, a leaving friend comes off the count; two presses at once remove once.
+  `auth.db.test.ts` 4 new: listed address signs up, unlisted new address gets no link with
+  the same answer, an existing account still signs in, a link sent before the list makes no
+  account). e2e: new `waitlist-leave.spec.ts` 2/2 (notice page; https error in the builder,
+  the link on the form with its attributes, leave by keyboard from the status page, "Keep
+  my place" changes nothing, link dead afterwards, remove from the confirm page, opening
+  `?leave=1` alone removes nobody). Full run 110/110, build warnings only vinext's known
+  ones. Screens at 390 and 1440 (leave question) and 390 (notice): no sideways scroll.
+- Not tested: Google sign-up refused off the list (same user hook as the magic-link test),
+  the production route's precedence over preview's (check after deploy), the custom domain
+  attach by the CI token (it may need zone permissions on papertwig.com), real delivery
+  from `mail.papertwig.com`, a screen reader. Known gaps: preview sign-up stays open; a
+  confirmation email already queued for someone who left still goes out (dead link).
 
 ## Phase 4 slice 6: waitlist owner view, 2026-12-13
 
@@ -1337,7 +1377,7 @@ Hyperdrive `papertwig-spike-01`; re-listed, the account has none of these left. 
 deleted the AE read token, the Dodo test webhook and the Dodo test subscription. Kept: the
 Neon database (slice 2 region test), the AE dataset (no delete command; test data only),
 and `spikes/` for reference.
-Still open from Phase 0: owner rotates the Resend key. (The Neon spike database whose
+The Resend key was rotated by the owner on 2026-12-13. (The Neon spike database whose
 password leaked was deleted by the owner on 2026-12-04.)
 
 Cleanup done 2026-12-03 (owner approved): `/api/ping` route and `smoke-db.mjs` removed and
@@ -1354,20 +1394,24 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
   executing a query"); it was there before the security review fixes. Find which test
   shares a client across parallel queries.
 
-- Production sign-in (owner, 2026-12-07: later): attach `papertwig.com` (or
-  `app.papertwig.com`, undecided) to the production app Worker; no phase file has this
-  step yet. Then a Google project `papertwig` (consent screen published, `papertwig.com`
-  authorised) with client `Papertwig production`, a verified Resend sending domain
-  (`onboarding@resend.dev` delivers only to the Resend account owner), production queues
-  `papertwig-outbox` and `-dlq`, and production Worker secrets (app: `BETTER_AUTH_URL`,
-  `BETTER_AUTH_SECRET`, Google pair, `OUTBOX_KEY`; jobs: `OUTBOX_KEY`,
-  `RESEND_API_KEY`). Hyperdrive `papertwig-production` already exists.
+- Production launch (Phase 4 slice 7, owner brought it forward on 2026-12-13). Done: the
+  Resend domain `mail.papertwig.com` (verified, EU), the Google client `Papertwig
+  production`, the app's custom domain and the pages route in config. Still to do before
+  the first production deploy of this code: production queues `papertwig-outbox` and
+  `-dlq`, and production Worker secrets (app:
+  `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, Google pair, `OUTBOX_KEY`, `PAGES_URL`,
+  `FILE_LINK_KEY`, `SIGNUP_EMAILS`; pages: `PAGES_URL`, `FILE_LINK_KEY`, `OUTBOX_KEY`,
+  Turnstile pair; jobs: `OUTBOX_KEY`, `RESEND_API_KEY`, `APP_URL`), plus the new Resend
+  key on the preview jobs Worker (both keys were reset). Hyperdrive and KV exist. Done
+  (owner, 2026-12-13): production Turnstile widget, R2 bucket `papertwig-uploads` exists,
+  Email Routing for `privacy@papertwig.com` (test mail arrived), Web Analytics off on
+  papertwig.link and on for papertwig.com (disclosed in the notice), Google consent
+  screen published (home page and privacy links set, no logo, so no review needed).
 - Sign-in UI and the logo are a bare working version; refactor both later (owner,
   2026-12-07).
 
-- Before launch: decide again about invocation logs (visitor IPs, seven days) with the
-  privacy policy. Kept on for now (DECISIONS, slice 6). Phase 2 must not put secrets in
-  query strings.
+- Invocation logs (visitor IPs, seven days): decided, kept on and disclosed in the
+  `/privacy` notice (DECISIONS 2026-12-13). Never put secrets in query strings.
 - Cold-start CPU (21-141 ms) is above the Free plan's 10 ms per request. Watch for error
   1102 on preview; a reason to move to Workers Paid before launch (DECISIONS).
 
@@ -1383,8 +1427,6 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
   Cloudflare 522/523, the app host still serves. The domain and its DNS record stay.
 - Workers plan not confirmed. If it is Free, CPU p50 15-18 ms is over the 10 ms limit
   (no errors seen so far).
-- Cloudflare's Web Analytics beacon is injected on `papertwig.link` pages (10 KiB, and it
-  reports visits to Cloudflare). Decide whether to turn it off for customer pages.
 - `drizzle-kit` 0.31.11 depends on deprecated `@esbuild-kit/core-utils` and
   `esm-loader` (pnpm warns; dev only). Its esbuild install script is denied
   (`esbuild: false`) and `generate` works. Recheck on drizzle-kit upgrades.
@@ -1392,8 +1434,8 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
   2026-12-04, and `spikes/01-hello-workers/.env.neon` was deleted the same day.
 - The three region-test Neon URLs were pasted in chat on 2026-12-04 (owner's choice,
   throwaway). Owner to delete those three Neon projects.
-- Resend API key was also pasted in chat on 2026-12-02: rotate it with the Neon password,
-  then update `.env`, `.dev.vars` and the Worker secret.
+- Resend API key pasted in chat on 2026-12-02: closed, the owner rotated it on 2026-12-13
+  (`secrets/.env`; the deployed jobs Workers get the new key with `cf`).
 - Slice 3 not tested: cookie flags on the deployed host (checked locally only);
   JavaScript disabled; 390/1440 px.
 - Deployed, a POST to `/api/auth/sign-in/magic-link` with a foreign `Origin` returns

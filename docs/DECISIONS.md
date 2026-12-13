@@ -2,6 +2,41 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-13: Phase 4 slice 7 (dogfood: privacy, leaving, production)
+
+- Production now, with preview (owner, reverses "later" of 2026-12-07): the app on the
+  apex `papertwig.com` (custom domain in the app's config, as ARCHITECTURE planned), forms
+  on `*.papertwig.link/*` (Cloudflare picks the most specific route, so preview's
+  `*--preview.papertwig.link/*` keeps preview hosts; checked after deploy). Google client
+  "Papertwig production", redirect `https://papertwig.com/api/auth/callback/google`.
+- Production sign-up only for the addresses in the app's `SIGNUP_EMAILS` secret (owner).
+  Why: a public dashboard would let anyone host forms on papertwig.link with no terms or
+  abuse handling yet. An existing account still signs in; a new address off the list gets
+  no link and the same answer; Google sign-up off the list fails (the same user hook; not
+  tested through Google itself). Declared for production
+  only; blank in `secrets/.env` and CI, which means anyone. Change when: Phase 7 terms and
+  abuse handling. Preview stays open (already public; noted as a known gap).
+- Email from `Papertwig <hello@mail.papertwig.com>` on preview and production: the
+  subdomain `mail.papertwig.com` verified in Resend (EU region, eu-west-1; DKIM, SPF and
+  return-path CNAMEs added through Cloudflare; DMARC `p=none` on `_dmarc.papertwig.com`),
+  open and click tracking off (tracking rewrites the confirm link). `vite dev` keeps
+  `onboarding@resend.dev`. The Resend key pasted in chat on 2026-12-02 was rotated (owner).
+- Leaving: self-serve from the person's link plus a contact address (owner chose the
+  recommendation). The link page asks first (`?leave=1`), the button posts (a mail scanner
+  removes nobody). It deletes the response like the owner's Remove; written out in the
+  public module rather than calling `dropSubmissions`, which takes a signed-in WorkspaceId
+  that only workspace.ts may make. Works on live and confirmed links; an expired
+  unconfirmed link cannot (the contact address covers it). No migration.
+- A per-form "Privacy notice link" (https only), shown under the public form, so every
+  customer's waitlist can point at its own notice. Papertwig's short notice at the app's
+  `/privacy` (wording for the owner to approve in the PR), contact `privacy@papertwig.com`
+  (Cloudflare Email Routing to the owner's inbox, which the owner sets up). Phase 7 replaces it with full legal pages.
+- Invocation logs (visitor IPs, 7 days) stay on and are disclosed in the notice; the
+  Cloudflare Web Analytics beacon on papertwig.link is turned off (a dashboard setting,
+  owner), so customers' pages carry no script of ours. It is on for papertwig.com, our own
+  site (owner's choice), and the notice says so: cookieless, no IP kept. Closes the
+  2026-12-04 "decide again" note.
+
 ## 2026-12-13: Phase 4 slice 6 (waitlist owner view)
 
 - A Waitlist tab in the form's top bar, on waitlist forms only (between Share and

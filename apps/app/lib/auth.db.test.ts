@@ -30,11 +30,12 @@ beforeAll(async () => {
 });
 
 // As in the Worker: one Better Auth per database client.
-function testAuth(database: NodePgDatabase): Auth {
+function testAuth(database: NodePgDatabase, signupEmails: ReadonlySet<string> | null = null): Auth {
   return createAuth(database, {
     baseURL: BASE,
     secret: "test-secret-that-is-at-least-32-characters-long",
     google: { clientId: "test-client-id", clientSecret: "test-client-secret" },
+    signupEmails,
     sendMagicLink: async (data) => {
       sent.push(data);
     },
@@ -190,6 +191,50 @@ describe("magic link", () => {
     });
     expect(callback.status).toBe(403);
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe("sign-up allowlist (production's SIGNUP_EMAILS)", () => {
+  const listed = new Set(["listed@example.test"]);
+  const gated = () => {
+    auth = testAuth(db, listed);
+  };
+  const open = () => {
+    auth = testAuth(db);
+  };
+  beforeEach(gated);
+  afterAll(open);
+
+  const usersWith = (email: string) =>
+    db.select().from(schema.user).where(eq(schema.user.email, email));
+
+  it("sends a listed address a link that makes its account", async () => {
+    const res = await get(await requestLink("Listed@Example.test"));
+    expect(sessionCookie(res)).toBeDefined();
+    expect(await usersWith("listed@example.test")).toHaveLength(1);
+  });
+
+  it("sends no link to a new address off the list, with the same answer", async () => {
+    const res = await post("/sign-in/magic-link", linkBody("stranger@example.test"));
+    expect(res.status).toBe(200);
+    expect(sent).toEqual([]);
+  });
+
+  it("still signs in an account made before the list", async () => {
+    open();
+    await get(await requestLink("early@example.test"));
+    gated();
+    const res = await get(await requestLink("early@example.test"));
+    expect(sessionCookie(res)).toBeDefined();
+  });
+
+  it("makes no account off the list, even from a link sent before it", async () => {
+    open();
+    const url = await requestLink("slipped@example.test");
+    gated();
+    const res = await get(url);
+    expect(sessionCookie(res)).toBeUndefined();
+    expect(await usersWith("slipped@example.test")).toEqual([]);
   });
 });
 

@@ -113,6 +113,20 @@ describe("ending and settings schema", () => {
     expect(ok({ preview: { title: "a\nb" } })).toBe(false);
     expect(ok({ language: "fr" })).toBe(false);
   });
+
+  it("takes an https privacy notice link only", () => {
+    const ok = (privacyUrl: string) =>
+      FormDraft.safeParse({ ...base, settings: { privacyUrl } }).success;
+    expect(ok("https://acme.com/privacy")).toBe(true);
+    expect(ok("http://acme.com/privacy")).toBe(false);
+    expect(ok("javascript:alert(1)")).toBe(false);
+    expect(ok("acme.com/privacy")).toBe(false);
+    expect(ok(`https://acme.com/${"a".repeat(2_000)}`)).toBe(false);
+    expect(settingsOf({ ...base, settings: { privacyUrl: "https://acme.com/p" } })).toMatchObject({
+      privacyUrl: "https://acme.com/p",
+    });
+    expect(settingsOf(base).privacyUrl).toBeUndefined();
+  });
 });
 
 describe("paid features", () => {

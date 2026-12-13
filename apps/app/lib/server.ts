@@ -5,6 +5,7 @@ import {
   type OutboxMessage,
   type PagesSite,
   parsePagesUrl,
+  parseSignupEmails,
 } from "@papertwig/core";
 import { type Db, insertOutbox } from "@papertwig/db/outbox";
 import { ensureWorkspace, type Workspace } from "@papertwig/db/workspace";
@@ -27,6 +28,8 @@ const Secrets = z.object({
   OUTBOX_KEY: z.string(),
   PAGES_URL: z.string().refine((v) => parsePagesUrl(v) !== null),
   FILE_LINK_KEY: z.string(),
+  // Production only (cloudflare.config.ts): who may create an account; unset is anyone.
+  SIGNUP_EMAILS: z.string().optional(),
 });
 type Secrets = z.infer<typeof Secrets>;
 
@@ -39,6 +42,7 @@ export function secrets(): Secrets {
     OUTBOX_KEY: env.OUTBOX_KEY,
     PAGES_URL: env.PAGES_URL,
     FILE_LINK_KEY: env.FILE_LINK_KEY,
+    SIGNUP_EMAILS: "SIGNUP_EMAILS" in env ? env.SIGNUP_EMAILS : undefined,
   });
   if (!result.ok) {
     log.error("app.env", { error: result.error });
@@ -102,6 +106,7 @@ function withAuthDb<T>(fn: (auth: Auth, baseURL: string, db: Db) => Promise<T>):
         baseURL: s.BETTER_AUTH_URL,
         secret: s.BETTER_AUTH_SECRET,
         google: { clientId: s.GOOGLE_CLIENT_ID, clientSecret: s.GOOGLE_CLIENT_SECRET },
+        signupEmails: parseSignupEmails(s.SIGNUP_EMAILS),
         sendMagicLink: (data) => enqueueMagicLink(db, s.OUTBOX_KEY, data),
       }),
       s.BETTER_AUTH_URL,

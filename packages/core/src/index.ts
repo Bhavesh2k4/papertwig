@@ -14,7 +14,13 @@ export {
   servedFileName,
   sniffFile,
 } from "./file-sniff.ts";
-export { FormDefinition, FormDraft, type FormProblem, formProblems } from "./form.ts";
+export {
+  FormDefinition,
+  FormDraft,
+  type FormProblem,
+  formProblems,
+  PrivacyAddress,
+} from "./form.ts";
 export {
   type Answers,
   buildAnswerValidator,
@@ -121,7 +127,14 @@ export {
   SLUG_PATTERN,
 } from "./project-rules.ts";
 export { importSealKey, type Sealed, seal, unseal } from "./seal.ts";
-export { SIGN_IN_ERRORS, type SignInError, SignInInput, signInErrorMessage } from "./sign-in.ts";
+export {
+  maySignUp,
+  parseSignupEmails,
+  SIGN_IN_ERRORS,
+  type SignInError,
+  SignInInput,
+  signInErrorMessage,
+} from "./sign-in.ts";
 export {
   buildExport,
   canManageWorkspace,
