@@ -6,8 +6,8 @@ Keep this short. Replace old detail with the current state.
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
 **Current slice:** 1 (loader). Merged and on preview: the loader and the waitlist link
 change (PR #41), allowed sites (PR #42); the owner set allowed sites on preview and they
-work. Still open for slice 1: a React app and a site builder (manual), and the owner's
-check of a real confirmation email on preview. Still open from Phase 3 slice 9: owner's
+work, and the owner checked a React app against preview. Still open for slice 1: a site
+builder (manual), and the owner's check of a real confirmation email on preview. Still open from Phase 3 slice 9: owner's
 check of a real summary on preview.
 **Next phases:** Phase 5b, UI improvements (owner, 2026-12-13; items as the owner names
 them), then Phase 6 (billing and custom domains).
@@ -72,8 +72,14 @@ them), then Phase 6 (billing and custom domains).
   Gates after this change: `check`, `typecheck`, `test` 964/964, `build`; full `pnpm e2e`
   113/114, the one failure (`form-uploads` typed signature: it clicks before the page is
   ready) passed 7/7 twice on rerun.
-- Not tested: a real React app and a site builder (manual, owner; the single-page case is
-  simulated in e2e); a redirect ending inside a frame (paid plans only; code path untested);
+- React app on preview (owner, 2026-12-13, an online React sandbox; the loader added from
+  `useEffect`): the inline form showed at its full height, a form React rendered after a
+  click showed, and the popup opened and closed. Not supported: sites that send
+  `Cross-Origin-Embedder-Policy` (StackBlitz previews do). Checked locally against preview:
+  with `require-corp` the browser blocks `/w.js`, so nothing shows; with `credentialless`
+  it blocks the form's frame. Making the frame load would need that header on `/embed/*`,
+  and Turnstile and other outside resources would have to allow it too; not now.
+- Not tested: a site builder (manual, owner); a redirect ending inside a frame (paid plans only; code path untested);
   Firefox and Safari; anything on preview or production.
 
 ## Phase 4 exit gate: abuse test on production, 2026-12-13

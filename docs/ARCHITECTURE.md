@@ -329,6 +329,8 @@ pages. Rules and reasons: `DECISIONS.md` (slice 6).
 - Custom domains use Cloudflare for SaaS. Apex domains need an Enterprise add-on.
 - Embed loader: stable `/w.js` (cached five minutes) that loads `/w/<hash>.js` (cached a
   year), so rollback is a pointer change: rolling back the pages Worker.
+  Embeds do not work on pages that send `Cross-Origin-Embedder-Policy` (the browser blocks
+  the script or the frame); few real sites do.
 - Every database query is one round trip from the Worker's location to the database.
   In Phase 0, requests from India ran in Marseille and each Neon (Singapore) query took
   ~150 ms. Keep public routes to one or two round trips (one transaction).
