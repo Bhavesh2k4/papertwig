@@ -3,16 +3,17 @@ import { readCapped } from "@papertwig/core/upload";
 import { hashVerifyToken, VERIFY_PATH, VERIFY_TOKEN_PATTERN } from "@papertwig/core/waitlist";
 import { LINK_TOKEN_PARAM } from "@papertwig/core/waitlist-status";
 
-// POST /verify/confirm: the "Confirm my email" button on a waitlist's confirmation page
-// (Phase 4 slice 2). Opening the emailed link only shows the button, so a mail scanner
-// that follows links confirms nothing. A plain HTML form posts the token here; the visitor
-// then goes back to their link, which shows their status once confirmed (slice 5). The
-// token is never logged, and only its hash is looked up, on this host's project only.
+// POST /verify/confirm: confirms a waitlist signup (Phase 4 slice 2). The emailed link's
+// page posts its form here by itself once it opens in a browser (owner, 2026-12-13), or
+// by its "Confirm my email" button without JavaScript; fetching the link alone, as mail
+// scanners do, confirms nothing. The visitor then goes back to their link, which shows
+// their status once confirmed (slice 5). The token is never logged, and only its hash is
+// looked up, on this host's project only.
 //
 // POST /verify/leave (slice 7): the "Leave the waitlist" button, behind the same checks.
 // The link's page asks first (`leave=1`), so here too opening a link changes nothing.
 
-export const VERIFY_STATUS = ["confirmed", "invalid", "busy", "left"] as const;
+export const VERIFY_STATUS = ["confirmed", "failed", "invalid", "busy", "left"] as const;
 export type VerifyStatus = (typeof VERIFY_STATUS)[number];
 
 /** Asks the link's page to show the leave button. */
@@ -48,8 +49,9 @@ export async function handleVerify(request: Request, deps: VerifyDeps): Promise<
   if (post instanceof Response) return post;
   if (post.busy) return back({ status: "busy", token: post.token });
   const done = await deps.verify(post.projectSlug, post.tokenHash, deps.now());
-  // Not confirmed now: already confirmed (a second press) or dead. The link page says which.
-  return back({ status: done ? "confirmed" : null, token: post.token });
+  // Not confirmed now: already confirmed (a second press) or dead, and the link page says
+  // which. "failed" also stops that page from posting again by itself.
+  return back({ status: done ? "confirmed" : "failed", token: post.token });
 }
 
 export async function handleLeave(request: Request, deps: LeaveDeps): Promise<Response> {

@@ -1,0 +1,22 @@
+// The HTML a customer pastes to show a form on their own site (Phase 5 slice 1): the form
+// inline, or a button that opens it in a dialog, plus the loader from the project's pages
+// host (apps/widget). Built from the form's hosted address. No Zod, so client code may
+// import it.
+
+const escapeHtml = (s: string) =>
+  s
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+
+/** Both snippets for the form at `formUrl` (`https://acme.papertwig.link/waitlist`). */
+export function embedSnippets(formUrl: string, label: string): { inline: string; popup: string } {
+  const url = new URL(formUrl);
+  const slug = escapeHtml(decodeURIComponent(url.pathname.slice(1)));
+  const script = `<script src="${escapeHtml(`${url.origin}/w.js`)}" async></script>`;
+  return {
+    inline: `<div data-papertwig-form="${slug}"></div>\n${script}`,
+    popup: `<button type="button" data-papertwig-popup="${slug}">${escapeHtml(label)}</button>\n${script}`,
+  };
+}

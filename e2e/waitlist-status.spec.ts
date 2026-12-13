@@ -80,8 +80,7 @@ test("the confirmed link shows the place, the own link, shares and referrals", a
     const link = await sealedLinkFor("waitlist.verify_email", email);
     const reader = await context.newPage();
     await reader.setViewportSize(PHONE);
-    await reader.goto(link);
-    await reader.getByRole("button", { name: "Confirm my email" }).click();
+    await reader.goto(link); // opening the link confirms (2026-12-13)
     await expect(reader.getByText("Thanks for confirming your email.")).toBeVisible();
     return { reader, link };
   };

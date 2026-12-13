@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { embedSnippets } from "./embed-snippet.ts";
+
+describe("embedSnippets", () => {
+  it("loads the loader from the form's own host and names the form", () => {
+    const { inline, popup } = embedSnippets("https://acme.papertwig.link/waitlist", "Join");
+    const script = '<script src="https://acme.papertwig.link/w.js" async></script>';
+    expect(inline).toBe(`<div data-papertwig-form="waitlist"></div>\n${script}`);
+    expect(popup).toBe(
+      `<button type="button" data-papertwig-popup="waitlist">Join</button>\n${script}`,
+    );
+  });
+
+  it("keeps the port of a local build", () => {
+    const { inline } = embedSnippets("http://e2e-1.localhost:4302/apply", "Apply");
+    expect(inline).toContain('src="http://e2e-1.localhost:4302/w.js"');
+  });
+
+  it("escapes the button's label", () => {
+    const { popup } = embedSnippets(
+      "https://acme.papertwig.link/apply",
+      `Tom & Jerry's "<b>form</b>"`,
+    );
+    expect(popup).toContain(">Tom &amp; Jerry's &quot;&lt;b&gt;form&lt;/b&gt;&quot;</button>");
+    expect(popup).not.toContain("<b>");
+  });
+});

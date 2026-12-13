@@ -51,10 +51,10 @@ describe("handleVerify", () => {
     expect(d.verify).toHaveBeenCalledWith("acme", await hashVerifyToken(TOKEN), NOW);
   });
 
-  it("sends an already confirmed, expired or unknown link back to its page to say which", async () => {
+  it("sends an already confirmed, expired or unknown link back to its page, marked so it does not post again", async () => {
     const d = deps({ verify: vi.fn(async () => null) });
     const res = await handleVerify(post(form(TOKEN)), d);
-    expect(res.headers.get("location")).toBe(link({ token: TOKEN }));
+    expect(res.headers.get("location")).toBe(link({ token: TOKEN, status: "failed" }));
   });
 
   it("reads only the `token` field, not the old `t`", async () => {
