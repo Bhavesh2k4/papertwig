@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./badge": "./src/badge.ts",
     "./dashboard": "./src/dashboard.ts",
     "./disposable-email": "./src/disposable-email.ts",
     "./email-domains": "./src/email-domains.ts",

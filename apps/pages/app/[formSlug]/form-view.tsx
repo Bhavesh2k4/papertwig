@@ -14,12 +14,13 @@ import { formUrl, projectFromHost } from "@papertwig/core/pages-url";
 import { readRefCode } from "@papertwig/core/waitlist-referral";
 import { countResponses } from "@papertwig/db/public-submission";
 import { workspacePlan } from "@papertwig/db/workspace";
+import { MadeWith } from "@papertwig/ui/form";
 import { cn } from "@papertwig/ui/lib/utils";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { loadPublishedForm } from "@/lib/published-form.ts";
-import { pagesSite, turnstileSiteKey, withPagesDb } from "@/lib/server.ts";
+import { badgeLink, pagesSite, turnstileSiteKey, withPagesDb } from "@/lib/server.ts";
 import { PasswordPrompt } from "./password-prompt";
 import { PublicForm } from "./public-form";
 
@@ -28,7 +29,9 @@ import { PublicForm } from "./public-form";
 // load per request. Builder refresh (DECISIONS 2026-12-12): the workspace's plan trims paid
 // features, a password keeps the questions on the server until this browser unlocks the
 // form, and a closed, full or already answered form says so instead of showing questions.
-// The submit route checks all of it again.
+// The submit route checks all of it again. Every state shows the badge in its corner, as the
+// renderer does (Phase 5 slice 2): on every plan until Phase 6 lets paid plans hide it
+// (DECISIONS 2026-12-13).
 export const loadForm = cache(async (formSlug: string) => {
   const host = (await headers()).get("host");
   return withPagesDb(async (db) => {
@@ -61,16 +64,23 @@ export async function FormView({
   const link = new URLSearchParams();
   for (const [k, v] of Object.entries(search)) if (typeof v === "string") link.set(k, v);
   const cookies = (await headers()).get("cookie");
+  const badgeHref = badgeLink();
 
   // Owner's builder mockups: the form fills the window on a white stage; the name is read
-  // out but not shown. A password prompt or a closed message sits in the same column.
+  // out but not shown. A password prompt or a closed message sits in the same column, with
+  // the badge in the corner as on the form.
   const frame = (body: React.ReactNode) => (
-    <main className={cn("grid place-items-center bg-card px-6 py-12", embed ? null : "min-h-dvh")}>
-      <div className="grid w-full max-w-[560px] gap-6">
-        <h1 className="text-[1.75rem] leading-tight font-medium tracking-[-0.015em]">
-          {form.name}
-        </h1>
-        {body}
+    <main className={cn("flex flex-col bg-card", embed ? null : "min-h-dvh")}>
+      <div className="grid flex-1 place-items-center px-6 py-12">
+        <div className="grid w-full max-w-[560px] gap-6">
+          <h1 className="text-[1.75rem] leading-tight font-medium tracking-[-0.015em]">
+            {form.name}
+          </h1>
+          {body}
+        </div>
+      </div>
+      <div className="px-4 pb-4 sm:px-6 sm:pb-5">
+        <MadeWith href={badgeHref} />
       </div>
     </main>
   );
@@ -131,6 +141,7 @@ export async function FormView({
         initial={prefillFromLink(form.definition, link)}
         refCode={readRefCode(link.get("ref") ?? undefined)}
         shareUrl={project ? formUrl(site, project, formSlug) : undefined}
+        badgeHref={badgeHref}
         turnstileSiteKey={turnstileSiteKey()}
       />
       <PrivacyLink url={settingsOf(form.definition).privacyUrl} />

@@ -16,6 +16,7 @@
     "./public-waitlist": "./src/public-waitlist.ts",
     "./public-waitlist-status": "./src/public-waitlist-status.ts",
     "./response-digest": "./src/response-digest.ts",
+    "./signup-source": "./src/signup-source.ts",
     "./submission": "./src/submission.ts",
     "./test-database": "./src/test-database.ts",
     "./upload": "./src/upload.ts",

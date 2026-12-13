@@ -1,6 +1,6 @@
 // The respondent form's look (owner's builder mockups, docs/design/ui-refresh): a white
 // stage filling its box, one centred column up to 560px, underlined text answers, a thin
-// progress bar on top and "Made with papertwig" in the corner. The stage is a size
+// progress bar on top and "Made with papertwig" (the badge) in the corner. The stage is a size
 // container, so the builder's Mobile preview gets the phone layout on a wide screen:
 // `@xl:` (36rem of stage width) switches to the wide layout.
 
@@ -24,10 +24,33 @@ export const lineInput =
 /** The same for long answers. */
 export const lineArea = `${lineInput} min-h-12 resize-none field-sizing-content`;
 
-export function MadeWith() {
+/**
+ * The badge (Phase 5 slice 2). On a public form it links to our landing page, tagged and
+ * `nofollow` (PRODUCT.md), in a new tab: the visitor's answers stay and an embedded form
+ * never navigates its frame. No referrer or opener, so the form's address and query
+ * (prefilled answers, `?ref=` codes) stay here. In the builder's preview it is plain text.
+ */
+export function MadeWith({ href }: { href?: string }) {
+  const label = (
+    <>
+      Made with <b className="font-bold">papertwig</b>
+    </>
+  );
   return (
     <p className="text-[11px] text-muted-foreground">
-      Made with <b className="font-bold">papertwig</b>
+      {href ? (
+        <a
+          href={href}
+          target="_blank"
+          rel="nofollow noopener noreferrer"
+          className="rounded-sm outline-none hover:text-foreground hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {label}
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      ) : (
+        label
+      )}
     </p>
   );
 }

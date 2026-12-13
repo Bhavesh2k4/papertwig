@@ -64,7 +64,7 @@ export function DisplaySettings({ draft, edit }: { draft: FormDefinition; edit: 
         checked
         disabled
         onChange={() => {}}
-        hint="Hiding it arrives with themes."
+        hint="Paid plans can hide it once billing arrives."
       />
     </SettingsCard>
   );

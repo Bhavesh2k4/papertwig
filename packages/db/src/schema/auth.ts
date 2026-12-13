@@ -12,6 +12,9 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").default(false).notNull(),
   image: text("image"),
+  // Ours, not Better Auth's (Phase 5 slice 2): where a new account came from (core
+  // badge.ts SIGNUP_SOURCES), set once by /sign-in/welcome; null when nothing said.
+  signupSource: text("signup_source"),
   createdAt: timestamp("created_at", tz).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", tz)
     .defaultNow()

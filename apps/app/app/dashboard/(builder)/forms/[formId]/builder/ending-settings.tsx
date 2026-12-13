@@ -149,7 +149,7 @@ export function EndingSettings({
         checked={false}
         disabled
         onChange={() => {}}
-        hint="Not available yet."
+        hint="Paid plans can hide it once billing arrives."
       />
     </Group>
   );

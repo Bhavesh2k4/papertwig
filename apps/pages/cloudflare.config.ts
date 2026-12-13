@@ -84,6 +84,10 @@ export default defineConfig({
         mode === "development"
           ? bindings.text("http://{project}.localhost:5174")
           : bindings.secret(),
+      // The app's origin, for the "Made with Papertwig" badge's link (Phase 5 slice 2). Not
+      // secret; pnpm dev's app is always on :5173; the local build reads secrets/.env and
+      // deployed Workers get it with cf, like PAGES_URL. Same value as the jobs Worker's.
+      APP_URL: mode === "development" ? bindings.text("http://localhost:5173") : bindings.secret(),
       // vinext prints every request error's message and stack unless this is set. Built
       // Workers keep it on so only logRequestError's redacted line reaches Workers Logs;
       // `vite dev` leaves it off to keep full stack traces locally.

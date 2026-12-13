@@ -382,7 +382,8 @@ bursts; archive old rows to R2. These are estimates: load test first.
 `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`,
 `IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY`, `OUTBOX_KEY`, `SIGNUP_EMAILS` (app,
 production only; blank locally), `PAGES_URL` (app and pages,
-not secret), `APP_URL` (jobs, not secret; the app's origin for email links), `FILE_LINK_KEY` (app and pages, secret), `TURNSTILE_SITE_KEY` (pages, not
+not secret), `APP_URL` (jobs and pages, not secret; the app's origin for email links and
+the form badge's link), `FILE_LINK_KEY` (app and pages, secret), `TURNSTILE_SITE_KEY` (pages, not
 secret) and `TURNSTILE_SECRET_KEY` (pages, secret), `CLOUDFLARE_ACCOUNT_ID`,
 `CLOUDFLARE_API_TOKEN`. Local values live in one git-ignored file, `secrets/.env`,
 read by every app's Vite `envDir` and the database scripts; `secrets/.env.example` is

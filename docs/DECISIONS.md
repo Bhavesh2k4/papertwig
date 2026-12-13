@@ -2,6 +2,38 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-13: Phase 5 slice 2 (badge and signup attribution)
+
+- The badge is the "Made with **papertwig**" (lowercase wordmark) already in the corner of
+  the form renderer and its ending, from the owner's mockups; it is now a link. PRODUCT.md
+  said "Powered by Papertwig"; the owner's design wins and PRODUCT.md now says so. The
+  password, closed and full screens show it in the same corner. The builder's preview
+  shows it as text, not a link.
+- Shown on every plan for now. Hiding it is Phase 6 (billing enforcement lists "badge
+  removal"), only for plans with `badgeRemovable` in `plans.ts`; the builder's switches
+  say "Paid plans can hide it once billing arrives." Every workspace is Free today, so no
+  paid customer sees a badge they cannot hide. Change if: billing ships before the switch.
+- The link: `APP_URL/?utm_source=badge&utm_medium=form`, `target="_blank"` (an embedded
+  form never navigates its frame), `rel="nofollow noopener noreferrer"`. No referrer: the
+  form's address can carry prefilled answers and `?ref=` codes. No workspace or form is
+  named in the link, so we cannot tell which customer's form a signup came from. Change
+  if: we reward customers for signups (then a per-project code in the link).
+- Attribution without a cookie: the landing page turns `utm_source=badge` into
+  `/sign-in?from=badge`, both sign-in forms carry `from`, and the routes set Better Auth's
+  `newUserCallbackURL` to `/sign-in/welcome?from=badge`. Better Auth uses it only for a
+  user it has just created (magic link and Google alike), so an existing user signing in
+  through the badge is not counted. Welcome writes `user.signup_source` (migration 0015)
+  for the signed-in user's own row, once, only within an hour of creating the account,
+  then goes to `/dashboard`. The source travels in the URL, so a link opened on another
+  device still counts. Known gap: anyone can send a new user to the welcome link and tag
+  their own new account; that changes only our own counts. Not counted: someone who reads
+  the landing page and signs up later from a plain visit.
+- No click counting: badge clicks are page views on papertwig.com (Cloudflare Web
+  Analytics there); Analytics Engine arrives with form analytics (slice 7).
+- The pages Worker needs `APP_URL` (not secret, same value as the jobs Worker's). Missing
+  or not a bare https origin (http only for localhost), every form page answers 500 and
+  logs `pages.env`, like `PAGES_URL`: set it on the preview Worker before merging.
+
 ## 2026-12-13: A UI phase before billing (Phase 5b)
 
 - New Phase 5b, UI improvements, between Phase 5 (distribution) and Phase 6 (billing and

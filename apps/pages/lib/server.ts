@@ -1,5 +1,6 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { importSealKey, type OutboxMessage } from "@papertwig/core";
+import { badgeHref, parseAppOrigin } from "@papertwig/core/badge";
 import { importFileLinkKey } from "@papertwig/core/file-link";
 import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
 import type { Db } from "@papertwig/db/outbox";
@@ -22,6 +23,16 @@ export function pagesSite(): PagesSite {
     throw new Error("PAGES_URL is missing or invalid");
   }
   return site;
+}
+
+/** The badge's link to the app (APP_URL). Throws (a 500, logged) when it is missing. */
+export function badgeLink(): string {
+  const origin = parseAppOrigin(env.APP_URL ?? "");
+  if (!origin) {
+    log.error("pages.env", { error: "Missing or invalid environment variables: APP_URL" });
+    throw new Error("APP_URL is missing or invalid");
+  }
+  return badgeHref(origin);
 }
 
 export function snapshots(): SnapshotStore {

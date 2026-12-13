@@ -4,14 +4,49 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current slice:** 1 (loader). Merged and on preview: the loader and the waitlist link
-change (PR #41), allowed sites (PR #42); the owner set allowed sites on preview and they
-work, and the owner checked a React app and Google Sites against preview: slice 1's
-checks are done. Still open from the waitlist link change: the owner's check of a real
+**Current slice:** 2 (badge), on branch `badge`, not pushed. Before it merges, the owner sets
+`APP_URL` on the preview pages Worker (every form page fails without it). Slice 1 (loader,
+PR #41; allowed sites, PR #42) is merged and its checks are done. Still open from the waitlist link change: the owner's check of a real
 confirmation email on preview. Still open from Phase 3 slice 9: owner's
 check of a real summary on preview.
 **Next phases:** Phase 5b, UI improvements (owner, 2026-12-13; items as the owner names
 them), then Phase 6 (billing and custom domains).
+
+## Phase 5 slice 2: badge and signup attribution, 2026-12-13
+
+- The "Made with **papertwig**" text already in the renderer's corner (owner's mockups) is
+  now the badge: a link to `APP_URL/?utm_source=badge&utm_medium=form`, new tab,
+  `rel="nofollow noopener noreferrer"`. On the form, its ending, embeds, and the password,
+  closed and full screens; plain text in the builder's preview. Every plan for now; hiding
+  it is Phase 6 (builder hints say so). PRODUCT.md's "Powered by Papertwig" now matches.
+- Signup attribution without a cookie: landing `?utm_source=badge` → `/sign-in?from=badge`
+  → both sign-in forms (and "Send it again") carry it → Better Auth's `newUserCallbackURL`
+  `/sign-in/welcome?from=badge`, used only for an account it just created → welcome sets
+  `user.signup_source` once, within an hour of signup, then the dashboard. Migration 0015
+  (nullable column). Signups by source: query in COMMANDS. Privacy notice says so.
+  DECISIONS 2026-12-13.
+- Env: `APP_URL` is new to the **pages** Worker (the jobs Worker already has it; not
+  secret). Dev: fixed `http://localhost:5173`. Local build and e2e: `secrets/.env`
+  `APP_URL=http://localhost:4301` (added locally; CI writes it too). Deployed: owner sets it
+  with `cf` on the preview and production pages Workers, value = that environment's app
+  origin. App Worker: nothing new.
+- Evidence: core `badge.test.ts` 34 (source allow-list, callbacks, APP_URL origin rules,
+  link), db `signup-source.db.test.ts` 5 (once, never overwritten, one hour, own row only),
+  `auth.db.test.ts` 2 new (Better Auth sends only a new account to `newUserCallbackURL`; a
+  foreign one is refused). `pnpm check`, `typecheck`, `test` 999/999 (one fewer than
+  mid-slice: the contrast scan runs once per source file and one was removed),
+  `test:db` 250/250, `build`. E2E new `badge.spec.ts` (2): badge link, rel, new tab and
+  accessible name on the hosted form, its ending, an embed and the password screen; keyboard
+  focus with a visible ring; plain text in the preview; landing → `/sign-in?from=badge`; a
+  new account via the badge gets `badge`, an existing account signing in via it does not, a
+  made-up source is ignored, signed out welcome goes to sign-in. `embed.spec.ts` checks the
+  badge inside the frame and that the frame still fits. Screens at 390 and 1440 px
+  (`test-results/badge-*.png`). Contrast: muted text on card is covered by the token test.
+  Full `pnpm e2e`: 116/116 on the first run.
+- Not tested: Google sign-in through the badge (no test covers the Google route's new
+  `from`; Better Auth's OAuth callback uses `newUserCallbackURL` only for a new account, read
+  in its 1.7.29 source); the closed and full screens (same frame as the password screen,
+  which is tested); anything on preview or production.
 
 ## Waitlist link confirms on opening, 2026-12-13
 

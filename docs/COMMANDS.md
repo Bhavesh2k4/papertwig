@@ -15,9 +15,9 @@ pnpm db:up && pnpm db:migrate && pnpm db:seed
 All local values live in one git-ignored file, `secrets/.env`. `secrets/.env.example`
 (committed, names only, a test enforces it) is the only other file in `secrets/`. Every
 app's Vite `envDir` and the database scripts read it. A Worker gets only the secrets its
-`cloudflare.config.ts` declares, so the pages Worker sees only `PAGES_URL`,
+`cloudflare.config.ts` declares, so the pages Worker sees only `PAGES_URL`, `APP_URL`,
 `FILE_LINK_KEY`, `OUTBOX_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, and the jobs Worker only
-`OUTBOX_KEY` and `RESEND_API_KEY` (`pnpm dev` sets its `APP_URL` itself). Deployed Workers
+`OUTBOX_KEY`, `RESEND_API_KEY` and `APP_URL` (`pnpm dev` sets `APP_URL` itself). Deployed Workers
 never read it.
 
 Local values (never reused anywhere else):
@@ -30,6 +30,9 @@ Local values (never reused anywhere else):
   forms (app and pages read it). `pnpm dev` uses `http://{project}.localhost:5174`. Not a
   secret; deployed values: `https://{project}--preview.papertwig.link` (preview) and
   `https://{project}.papertwig.link` (production).
+- `APP_URL=http://localhost:4301`: the app's origin for the local build, which the pages
+  Worker links the form badge to. `pnpm dev` uses `http://localhost:5173`. Not a secret;
+  deployed values are the app's `BETTER_AUTH_URL` in that environment.
 - `BETTER_AUTH_SECRET=` from `openssl rand -base64 48`; `OUTBOX_KEY=` from
   `openssl rand -base64 32` (the app, pages and jobs Workers share it); `FILE_LINK_KEY=` from
   `openssl rand -base64 32` (the app signs file links with it, the pages Worker checks
@@ -91,6 +94,10 @@ Before calling a slice done, run:
 `db:migrate` and `db:seed` refuse any host other than localhost, 127.0.0.1 or ::1.
 Never edit a migration that has been applied; generate a new one.
 
+Signups by source (Phase 5 slice 2; read-only, in that environment's SQL shell or the
+Neon console): `select signup_source, count(*) from "user" group by 1;`. A null source is
+every signup that did not come through the badge, and every account made before 0015.
+
 ## One app at a time
 
 ```sh
@@ -135,6 +142,7 @@ app and pages.
   and in production `SIGNUP_EMAILS` (comma-separated addresses that may create an
   account; blank in `secrets/.env`, where the local build asks for the name).
   Pages Worker: `PAGES_URL`, `FILE_LINK_KEY` and `OUTBOX_KEY` (same values as the app's),
+  `APP_URL` (same value as the jobs Worker's; every form page fails without it),
   `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (from that environment's Turnstile
   widget, hostname `papertwig.link`, which covers its subdomains). Jobs Worker:
   `OUTBOX_KEY` (same value as the app's in that environment), `RESEND_API_KEY`, `APP_URL`

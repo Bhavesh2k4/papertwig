@@ -49,6 +49,7 @@ export function PublicForm({
   initial,
   refCode,
   shareUrl,
+  badgeHref,
   turnstileSiteKey,
 }: {
   formSlug: string;
@@ -59,6 +60,8 @@ export function PublicForm({
   /** A waitlist link's `?ref=` code, sent with the answers; the server ignores it elsewhere. */
   refCode: string | null;
   shareUrl: string | undefined;
+  /** The badge's tagged link to our landing page (Phase 5 slice 2). */
+  badgeHref: string;
   turnstileSiteKey: string;
 }) {
   // One key per fill of the form: a double click or a retry stores one response (slice 7).
@@ -111,6 +114,7 @@ export function PublicForm({
       hidden={hidden}
       initial={initial}
       shareUrl={shareUrl}
+      badgeHref={badgeHref}
       onSubmit={submit}
       upload={uploader(formSlug)}
       imageUrl={imageUrl}
