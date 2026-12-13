@@ -2,6 +2,13 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-13: A UI phase before billing (Phase 5b)
+
+- New Phase 5b, UI improvements, between Phase 5 (distribution) and Phase 6 (billing and
+  custom domains) (owner). It has no slices planned up front: the owner names each
+  improvement as it comes, and each is planned and approved on its own
+  (`docs/phases/05b-ui-improvements.md`). Change if: the owner merges it into another phase.
+
 ## 2026-12-13: Waitlist link confirms on opening (reverses Phase 4 slice 2's button)
 
 - Opening the confirmation link in a browser confirms (owner: "confirm on clicking the

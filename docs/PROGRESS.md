@@ -4,10 +4,13 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current slice:** 1 (loader). The loader and the waitlist link change below are merged
-(PR #41, `ef95cdb`); allowed sites follow in PR #42 (branch `embed-allowed-sites`), not
-merged. Not yet checked on preview. Still open from Phase 3 slice 9: owner's check of a
-real summary on preview.
+**Current slice:** 1 (loader). Merged and on preview: the loader and the waitlist link
+change (PR #41), allowed sites (PR #42); the owner set allowed sites on preview and they
+work. Still open for slice 1: a React app and a site builder (manual), and the owner's
+check of a real confirmation email on preview. Still open from Phase 3 slice 9: owner's
+check of a real summary on preview.
+**Next phases:** Phase 5b, UI improvements (owner, 2026-12-13; items as the owner names
+them), then Phase 6 (billing and custom domains).
 
 ## Waitlist link confirms on opening, 2026-12-13
 
@@ -33,7 +36,7 @@ real summary on preview.
   (`apps/widget`, built by a Vite plugin in pages' config, so `cf build` gets it too) makes
   an iframe of `/embed/<slug>`, the hosted form without its full-window layout, and sizes it
   from the form's height messages. ARCHITECTURE (Deployables); DECISIONS 2026-12-13.
-- Allowed sites (owner; PR #42, after PR #41 had merged): Settings › Access, "Allowed sites for
+- Allowed sites (owner; PR #42, after PR #41 had merged; checked by the owner on preview): Settings › Access, "Allowed sites for
   embedding", up to 10 (`example.com`, `*.example.com`; `http://` only for localhost).
   Empty means any site. The pages proxy reads the live form for `/embed/<slug>` and sends
   `frame-ancestors` with those sites (`'none'` for unknown forms or a failed read), so
