@@ -10,7 +10,7 @@ import {
 import { type Db, insertOutbox } from "@papertwig/db/outbox";
 import { ensureWorkspace, type Workspace } from "@papertwig/db/workspace";
 import { parseEnv } from "@papertwig/platform";
-import { withDb } from "@papertwig/platform/db";
+import { streamFromDb, withDb } from "@papertwig/platform/db";
 import type { FileStore } from "@papertwig/platform/files";
 import { log } from "@papertwig/platform/log";
 import { headers } from "next/headers";
@@ -89,6 +89,17 @@ export async function enqueue(jobId: string | null): Promise<void> {
   } catch (err) {
     log.warn("outbox.enqueue", { jobId, error: err instanceof Error ? err.name : "unknown" });
   }
+}
+
+/**
+ * A response body read from the database a piece at a time, on a connection of its own
+ * that stays open while the body is read (the CSV exports, Phase 5 slice 3).
+ */
+export function streamWithDb(
+  next: (db: Db) => Promise<string | null>,
+  onError: (err: unknown) => void,
+): ReadableStream<Uint8Array> {
+  return streamFromDb(env.HYPERDRIVE, waitUntil, next, onError);
 }
 
 // The email is sent by the jobs Worker.

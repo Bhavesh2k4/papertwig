@@ -40,7 +40,7 @@ Run each command from the app that needs it and follow its current docs.
 | Bot check | `@marsidev/react-turnstile` | MIT |
 | Email | `resend`, `react-email` | MIT |
 | Webhook signing and checking | `standardwebhooks` | MIT |
-| CSV | `papaparse` plus our formula escaping (installed in `packages/core` 2026-12-13) | MIT |
+| CSV | `papaparse` plus our formula escaping (installed in `packages/core` 2026-12-13; `csv.ts` since Phase 5 slice 3) | MIT |
 | QR codes | `qrcode` | MIT |
 | RSS | `feed` | MIT |
 | IDs | `uuidv7`, `nanoid` | Apache-2.0, MIT |

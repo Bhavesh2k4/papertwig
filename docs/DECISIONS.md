@@ -2,6 +2,45 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-14: Phase 5 slice 3 (streamed CSV exports)
+
+- Responses get a CSV export (PRODUCT.md listed it; only the waitlist had one), and both
+  exports stream in batches of 500 on a database connection that lives as long as the
+  download (platform `streamFromDb`; `withDb` ends its client when its function returns).
+  Why: a whole form in one string would not fit a Worker's 128 MB at Pro's volumes.
+- Responses: the Inbox only (owner approved), oldest first, every response once. Spam is
+  the owner's to look at first; responses past the plan's cap stay hidden (PRODUCT.md).
+  The button shows on the unsearched Inbox only, so nobody expects a filtered file.
+  Change if: owners ask for Spam or search results as CSV.
+- Columns span versions: the live version's questions, then questions only older
+  versions asked, newest label, marked "(removed)", then hidden fields. Answers match by
+  question id, so a renamed question keeps one column. One column per question, the text
+  the response's page shows ("Part: text; …" for address, contact, matrix). Files by
+  name, never by link (links expire; the file lives on). Calculated scores are not stored
+  with responses, so they are not exported. Change if: owners want address parts or
+  contact fields as separate columns.
+- The waitlist export now streams in joining order, not the list's order: the positions
+  job may re-rank during a download, and a cursor on places could skip or repeat people.
+  The Place column still sorts it. Referrers' emails and friends' counts are read per
+  batch on the existing referrer index.
+- The responses cursor carries the time as Postgres prints it, not a JS Date: Dates keep
+  milliseconds and Postgres keeps microseconds, so rows in the same millisecond would
+  repeat (a database test proves it). No snapshot: a response deleted during a download
+  is skipped, one arriving may appear. Change if: owners need exact point-in-time files
+  (then one REPEATABLE READ transaction, if Hyperdrive allows it held that long).
+- A failure part way errors the stream (the browser marks the download failed) rather
+  than ending it, and is logged with the form id and count only.
+- Migration 0016: index `upload (workspace_id, submission_id)` where attached, so each
+  batch finds its files without scanning the form's. Plain `CREATE INDEX` (a short write
+  lock on `upload`; small tables today). Change if: `upload` is large when this runs on
+  production (then `CONCURRENTLY`, outside drizzle's transaction).
+- CPU: 1.7 s per 100,000 responses (24 MB) measured locally (about 17 µs each, reading
+  included). Workers Paid allows 30 s by default (up to 5 min with `limits.cpu_ms`); Free
+  allows 10 ms, so on Free (today, owner: Paid before launch) only a few hundred responses
+  export before Cloudflare stops the request (error 1102). The one-request waitlist export
+  had the same ceiling. Change if: Paid is not in place by launch (then exports built in
+  steps that each stay under the limit, into R2, and a link to the file).
+
 ## 2026-12-13: Phase 5 slice 2 (badge and signup attribution)
 
 - The badge is the "Made with **papertwig**" (lowercase wordmark) already in the corner of

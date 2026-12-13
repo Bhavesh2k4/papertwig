@@ -4,13 +4,43 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current slice:** 2 (badge), on branch `badge`, not pushed. Before it merges, the owner sets
-`APP_URL` on the preview pages Worker (every form page fails without it). Slice 1 (loader,
-PR #41; allowed sites, PR #42) is merged and its checks are done. Still open from the waitlist link change: the owner's check of a real
+**Current slice:** 3 (CSV exports), pushed on branch `csv-export`, stacked on `badge`
+(slice 2), so its pull request carries slice 2 too until `badge` merges. Before slice 2 merges, the owner
+sets `APP_URL` on the preview pages Worker (every form page fails without it). Slice 1
+(loader, PR #41; allowed sites, PR #42) is merged and its checks are done. Workers is on
+the Free plan until just before launch (owner, 2026-12-14): large exports need Paid. Still open from the waitlist link change: the owner's check of a real
 confirmation email on preview. Still open from Phase 3 slice 9: owner's
 check of a real summary on preview.
 **Next phases:** Phase 5b, UI improvements (owner, 2026-12-13; items as the owner names
 them), then Phase 6 (billing and custom domains).
+
+## Phase 5 slice 3: streamed CSV exports, 2026-12-14
+
+- Responses › Export CSV (new): the Inbox, oldest first, one column per question across
+  versions (removed ones marked), hidden fields, file names; on the unsearched Inbox only.
+  The waitlist export now streams too, in joining order. Both in batches of 500 through
+  `lib/csv-download.ts` and platform `streamFromDb` (its own connection, closed at the end,
+  on cancel or on failure; a failure errors the download). Core `csv.ts` holds the formula
+  rule, now shared. Migration 0016: `upload (workspace_id, submission_id)` index.
+  DECISIONS 2026-12-14; ARCHITECTURE (CSV exports).
+- Env and secrets: nothing new for any Worker. No new dependency.
+- CPU: 1.7 s per 100,000 responses (24 MB) measured locally. Fine on Workers Paid (30 s
+  default); on Free (today) only a few hundred responses fit in 10 ms, so a bigger export
+  fails with 1102 until the move to Paid. Not measured on Workers itself.
+- Evidence: core `response-export.test.ts` 16 (columns across versions, every formula
+  start in answers, hidden fields and labels, quotes, line breaks, emoji, address,
+  contact, signature, files) and the waitlist's 15 (byte-identical output); platform
+  `db.test.ts` 5 (pieces in order, nothing read before asked, a failure errors the
+  stream and closes once, cancel closes); db `response-export.db.test.ts` 8 (versions,
+  Inbox only, every row once across batches, rows a microsecond apart, own files, other
+  workspace) and the waitlist's tests now read in batches (10,000 entries, every one once).
+  E2E new `response-export.spec.ts`: 1,200 SQL responses plus one through the form
+  download as one file (header, 1,201 rows in order, the one in Spam left out, the
+  formula escaped, no `content-length`, so streamed), no button on Spam, a search or an
+  empty form; another workspace 404; signed out to sign-in. `waitlist-owner.spec.ts`
+  passes unchanged. Screens at 390 and 1440 px. Full `pnpm e2e`: 117/117 on the first run.
+- Not tested: an export on Workers itself (preview), a browser cancelling part way (unit
+  test only), opening the files in Excel or Numbers.
 
 ## Phase 5 slice 2: badge and signup attribution, 2026-12-13
 

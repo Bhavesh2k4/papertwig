@@ -262,11 +262,24 @@ Entries confirmed before migration 0014 had their token cleared and have no stat
 earlier entry id), and everyone in the order they get in (placed by place, then by join
 number), 50 a page with a join-number cursor. Remove deletes the response the entry came
 from (files detached as for any deleted response); the cascade and the delete trigger do
-the rest. Export is a GET (`/dashboard/forms/<id>/waitlist/export`): CSV through papaparse
-with formula escaping, `no-store`, `nosniff`, attachment. Every query is scoped by
+the rest. Export is a GET (`/dashboard/forms/<id>/waitlist/export`), streamed in joining
+order like the responses export below. Every query is scoped by
 workspace, form and kind `waitlist`. None joins `waitlist_entry` to itself: friends are
 counted on the referrer index and matched to referrers in code, so a table with no
 statistics yet cannot turn them into nested loops.
+
+**CSV exports** (Phase 5 slice 3). Responses (`/dashboard/forms/<id>/responses/export`,
+the Inbox only, oldest first) and the waitlist (above) stream in batches of 500
+(`EXPORT_BATCH_SIZE`): `lib/csv-download.ts` sends the byte order mark and the header,
+then each batch as the browser reads it, on a database connection of its own
+(platform `streamFromDb`) that closes at the end, when the browser goes away or on a
+failure. A failure errors the download, so a cut-off file is never taken for a whole one.
+Cells go through core `csv.ts` (papaparse, formula escaping). Response columns: time,
+id, the live version's questions, questions only older versions asked ("(removed)"),
+hidden fields; each cell is the whole answer as the response's page shows it, with file
+names, never links. The responses cursor carries the time as Postgres prints it
+(microseconds) plus the id. CPU: about 1.7 s per 100,000 responses (24 MB) measured
+locally, so large exports need Workers Paid (Free allows 10 ms a request).
 
 **Leaving a waitlist and privacy links** (Phase 4 slice 7). The person's link (confirm page
 or status page) has a "Leave the waitlist" (or "Remove this email") link to `?leave=1`,

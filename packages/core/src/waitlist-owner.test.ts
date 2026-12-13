@@ -1,13 +1,13 @@
 import Papa from "papaparse";
 import { describe, expect, it } from "vitest";
+import { BOM, csvLines, exportFileName } from "./csv.ts";
 import type { FormDefinition } from "./form.ts";
 import { templateForm } from "./form-templates.ts";
 import {
   type ExportEntry,
   RemoveEntryInput,
   WaitlistQuery,
-  waitlistCsv,
-  waitlistFileName,
+  waitlistTable,
 } from "./waitlist-owner.ts";
 
 const def = templateForm("waitlist").draft;
@@ -26,6 +26,12 @@ const entry = (over: Partial<ExportEntry> = {}): ExportEntry => ({
   ...over,
 });
 
+/** The file as the export streams it: the mark, the header, then the rows. */
+function waitlistCsv(entries: ExportEntry[], d: FormDefinition | null): string {
+  const t = waitlistTable(d);
+  return BOM + csvLines([t.header]) + csvLines(entries.map(t.row));
+}
+
 /** The CSV read back into rows, without its byte order mark. */
 function parse(csv: string): string[][] {
   expect(csv.startsWith("﻿")).toBe(true);
@@ -34,7 +40,7 @@ function parse(csv: string): string[][] {
   return out.data;
 }
 
-describe("waitlistCsv", () => {
+describe("waitlistTable", () => {
   it("has the entry's columns, then each question but the email one", () => {
     const rows = parse(
       waitlistCsv(
@@ -148,7 +154,7 @@ describe("inputs", () => {
   });
 
   it("names the file after the form and the UTC day", () => {
-    expect(waitlistFileName("launch", new Date("2026-12-13T23:59:00Z"))).toBe(
+    expect(exportFileName("waitlist", "launch", new Date("2026-12-13T23:59:00Z"))).toBe(
       "waitlist-launch-2026-12-13.csv",
     );
   });
