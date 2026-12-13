@@ -11,7 +11,7 @@ import { shareLinks } from "@papertwig/core/form-access";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
 import { ArrowRightIcon } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Confetti } from "./confetti";
 import { InlineText } from "./inline-text";
 import { MadeWith, stage } from "./stage";
@@ -41,8 +41,16 @@ export function EndingScreen({
 }) {
   const redirect = ending?.redirect;
   const editing = onEdit !== undefined;
+  // Embedded in another site (Phase 5 slice 1), the form may not move that page on its own
+  // (browsers block it) nor load the target inside the frame, so the redirect becomes a
+  // link that the visitor follows.
+  const [framed, setFramed] = useState(false);
   useEffect(() => {
     if (!redirect || editing) return;
+    if (window.self !== window.top) {
+      setFramed(true);
+      return;
+    }
     const timer = setTimeout(() => window.location.assign(redirect), REDIRECT_MS);
     return () => clearTimeout(timer);
   }, [redirect, editing]);
@@ -102,7 +110,17 @@ export function EndingScreen({
             <ArrowRightIcon aria-hidden className="size-4" />
           </a>
         ) : null}
-        {redirect ? (
+        {redirect && framed ? (
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            <a
+              href={redirect}
+              target="_top"
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              Continue to {hostOf(redirect)}
+            </a>
+          </p>
+        ) : redirect ? (
           <p className="mt-6 text-center text-sm text-muted-foreground">
             {editing ? "Visitors go on to " : "Taking you on to "}
             <a href={redirect} className="font-medium text-foreground underline underline-offset-4">

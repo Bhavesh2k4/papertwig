@@ -1,5 +1,6 @@
 "use client";
 
+import { embedSnippets } from "@papertwig/core/embed-snippet";
 import { shareLinks } from "@papertwig/core/form-access";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import { ExternalLinkIcon } from "lucide-react";
@@ -8,8 +9,8 @@ import { CopyButton } from "../../../../copy-button";
 import { Group } from "./controls";
 import { SoonBadge } from "./plan-badge";
 
-// The Share tab (builder refresh): the form's link, to copy, open or post. Embedding and a
-// QR code arrive with themes.
+// The Share tab (builder refresh): the form's link, to copy, open or post, and the HTML to
+// embed it on a site (Phase 5 slice 1). A QR code arrives later in Phase 5.
 export function ShareTab({
   url,
   name,
@@ -62,16 +63,48 @@ export function ShareTab({
             : null}
         </div>
       </Group>
-      <Group title="Embed on a site" action={<SoonBadge />}>
-        <p className="text-sm text-muted-foreground">
-          A snippet to show the form inside your own page arrives with themes.
-        </p>
+      <Group title="Embed on a site">
+        {live ? (
+          <Embed url={url} name={name} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Publish the form to get the code for your site.
+          </p>
+        )}
       </Group>
       <Group title="QR code" action={<SoonBadge />}>
         <p className="text-sm text-muted-foreground">
           A printable QR code for the link arrives with themes.
         </p>
       </Group>
+    </div>
+  );
+}
+
+/** The two snippets, each to copy as it is: the form in the page, or a button that opens it. */
+function Embed({ url, name }: { url: string; name: string }) {
+  const { inline, popup } = embedSnippets(url, name);
+  return (
+    <div className="grid gap-4">
+      <p className="text-sm text-muted-foreground">
+        Paste one of these into your site's HTML. The form keeps its own height.
+      </p>
+      <Snippet title="In the page" code={inline} />
+      <Snippet title="As a button that opens it" code={popup} />
+    </div>
+  );
+}
+
+function Snippet({ title, code }: { title: string; code: string }) {
+  return (
+    <div className="grid gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-medium">{title}</span>
+        <CopyButton value={code} label={`Copy the code: ${title.toLowerCase()}`} />
+      </div>
+      <pre className="overflow-x-auto rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs leading-relaxed">
+        <code>{code}</code>
+      </pre>
     </div>
   );
 }

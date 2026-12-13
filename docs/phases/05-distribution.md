@@ -7,7 +7,7 @@
 1. **Loader.** `/w.js`, versioned bundles, inline and popup iframes, auto height.
    - [ ] Under 5 KB gzipped. Origin-checked messages. Works on a plain HTML page,
          a React app and one site builder.
-   - [ ] A broken or blocked script never breaks the host page.
+   - [x] A broken or blocked script never breaks the host page.
 2. **Badge** on Free, with tagged `nofollow` link and signup attribution.
 3. **CSV export** for large forms, streamed, formula-safe.
 4. **Webhooks.** Endpoint settings, signing, retries, delivery log, replay.

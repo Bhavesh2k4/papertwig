@@ -98,8 +98,7 @@ test("the owner sees the list and top referrers, removes someone and exports CSV
   };
   const confirm = async (email: string) => {
     const reader = await context.newPage();
-    await reader.goto(await sealedLinkFor("waitlist.verify_email", email));
-    await reader.getByRole("button", { name: "Confirm my email" }).click();
+    await reader.goto(await sealedLinkFor("waitlist.verify_email", email)); // opening the link confirms (2026-12-13)
     await expect(reader.getByText("Thanks for confirming your email.")).toBeVisible();
     await reader.close();
   };

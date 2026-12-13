@@ -59,8 +59,9 @@ Phase 0 proves it with our real needs. To keep an exit:
 ```
 
 `apps/widget` is a tiny vanilla TypeScript loader. It injects iframes that point
-at `apps/pages`, so the same React pages serve both hosted and embedded views and
-customer sites never run our UI code in their own origin.
+at `apps/pages` (`/embed/<form>`), so the same React pages serve both hosted and embedded
+views and customer sites never run our UI code in their own origin. The pages Worker
+builds it (a Vite plugin in its config) and serves it on each project's host.
 
 ## Repository
 
@@ -204,10 +205,12 @@ Worker takes one email from the workspace's monthly allowance (`usage_counter`, 
 `emails`, never past the plan's limit) in the job's transaction and sends with the job ID
 as idempotency key; over the allowance nothing is sent and the entry stays unconfirmed.
 The link goes to `/verify?token=<token>` on the project's own pages host (the name
-`token`, so Cloudflare's invocation logs blank it) and confirms for 7 days. Opening it only
-shows a "Confirm my email" button (a mail scanner that follows links confirms nothing); the
-button posts to `/verify/confirm` (same Origin, rate limited), which confirms an unconfirmed
-entry of that host's project with that hash. The token stays: from then on the same link
+`token`, so Cloudflare's invocation logs blank it) and confirms for 7 days. Opening it in
+a browser confirms: the page posts its own form to `/verify/confirm` once its script runs
+(owner, 2026-12-13); a fetch that does not run the page, as most mail scanners make,
+confirms nothing, and without JavaScript its "Confirm my email" button does it. The route
+(same Origin, rate limited) confirms an unconfirmed entry of that host's project with that
+hash; a failed try comes back marked `failed`, so the page waits for the button. The token stays: from then on the same link
 is the person's status page (below). Expired, replaced and unknown links read the same.
 
 **Waitlist referrals** (Phase 4 slice 3). Every entry gets a ref code at join: 10
@@ -324,8 +327,8 @@ pages. Rules and reasons: `DECISIONS.md` (slice 6).
 - Create one `pg` client per request, as Cloudflare's Hyperdrive guide shows.
 - Hyperdrive pools in transaction mode. Do not rely on session settings.
 - Custom domains use Cloudflare for SaaS. Apex domains need an Enterprise add-on.
-- Embed loader: stable `/w.js` that loads versioned files, so rollback is a
-  pointer change.
+- Embed loader: stable `/w.js` (cached five minutes) that loads `/w/<hash>.js` (cached a
+  year), so rollback is a pointer change: rolling back the pages Worker.
 - Every database query is one round trip from the Worker's location to the database.
   In Phase 0, requests from India ran in Marseille and each Neon (Singapore) query took
   ~150 ms. Keep public routes to one or two round trips (one transaction).
@@ -338,7 +341,7 @@ pages. Rules and reasons: `DECISIONS.md` (slice 6).
 ## Security checklist
 
 - Host-only, `HttpOnly`, `Secure` session cookies on the app domain.
-- App pages forbid framing. Only embed routes allow it, with a strict CSP.
+- App and pages forbid framing. Only `/embed/*` on pages allows it (`frame-ancestors *`).
 - Sanitise rendered markdown; no raw HTML. No SVG uploads.
 - Uploads: type checked on the bytes, size and storage limits, served only from the
   pages domain as attachments, never from the app domain.

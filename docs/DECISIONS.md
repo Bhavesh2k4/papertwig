@@ -2,6 +2,56 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-13: Waitlist link confirms on opening (reverses Phase 4 slice 2's button)
+
+- Opening the confirmation link in a browser confirms (owner: "confirm on clicking the
+  link in email itself", like other services). The page posts its existing form to
+  `/verify/confirm` once its script runs, with the same Origin check and rate limit; the
+  owner chose this over confirming on the GET itself. Why: a GET that confirms would
+  confirm for every mail scanner that opens links (Outlook Safe Links, Mimecast,
+  Proofpoint), so anyone could sign up someone's work email and have it confirm itself and
+  count as a referral; scanners that only fetch the page do not run it. Known gap: scanners
+  that run pages in a sandbox can still confirm. Without JavaScript the button stays.
+- One try only: a failed confirm returns `status=failed` (the page then waits for the
+  button), and "busy" never posts again by itself, so the page cannot loop.
+- Someone who did not sign up and opens the link now confirms it; they leave from the
+  status page ("Leave the waitlist"). The confirm page's "Didn't sign up? Remove this
+  email" shows only when the page does not confirm by itself (no JavaScript).
+- Change if: sandboxing scanners confirm real numbers of fake sign-ups (then a short
+  delay or a check that a person is there before posting), or owners want the button back.
+
+## 2026-12-13: Phase 5 slice 1 (embed loader)
+
+- The loader is served by the pages Worker on each project's own host: stable `/w.js`
+  (a stub, `max-age=300`) loads `/w/<first 12 hex of SHA-256>.js` (`immutable`, a year).
+  The loader finds the pages origin from its own script tag, so the snippet holds only the
+  form's slug. Why: one deploy carries stub and file, so a Worker rollback (DECISIONS
+  2026-12-08, `cf workers deployments create`) is the pointer change ARCHITECTURE asks for,
+  with no extra storage. Cost: for up to five minutes after a deploy or rollback, a cached
+  stub may name a file the live Worker no longer has; the embed does not show, the host
+  page is unaffected. Change if: that gap matters (then keep the previous build's file).
+- The widget is built by a Vite plugin in `apps/pages/vite.config.ts` through the widget's
+  own config (which fails the build above 5 KB gzip). Why: deploys call `cf build` per app,
+  not `pnpm build`, so a separate build step would be skipped there.
+- `/embed/*` may be framed by any site (`frame-ancestors *`) and drops X-Frame-Options;
+  every other pages path still forbids framing. Why: customers' sites are not known. Risk
+  accepted: a site can frame a public form, which it could link to anyway; submit keeps
+  its Origin, Turnstile and rate-limit checks, and pages hosts have no session cookies.
+  Change if: owners ask to limit embeds to their own domains (a per-form list).
+- Messages: the frame posts only its height and, on Escape, "close", to `*` (they carry
+  nothing about the visitor). The loader acts only on its own iframe's messages from the
+  pages origin in the exact shape (`apps/widget/src/messages.ts`); the frame listens to
+  nothing. The popup is a native `<dialog>` (focus trap, Escape, top layer) in an open
+  shadow root (a closed one protects nothing from a host page's scripts and hides the
+  dialog from tests); the loader's few colours are plain values because the theme tokens do
+  not exist on a customer's page.
+- Embedded forms cannot rely on this site's cookies (`SameSite=Lax`; browsers also block
+  third-party cookies): a password form shows "Open this form" (new tab) instead of the
+  prompt, and "one response per browser" applies only on the hosted page. A redirect
+  ending becomes a "Continue to" link with `target="_top"`, since browsers block a frame
+  moving its parent without a click. Change if: owners need these inside embeds (then
+  partitioned cookies, `SameSite=None; Partitioned`).
+
 ## 2026-12-13: Phase 4 exit gate (zone rate-limiting rule on papertwig.link)
 
 - A Cloudflare rate-limiting rule on the `papertwig.link` zone, "Pages POST flood" (owner,

@@ -15,15 +15,18 @@ import {
 } from "./form-helpers";
 import { app, sealedLinkFor, uniqueEmail } from "./sign-in-helpers";
 
-// Phase 4 slice 2: joining a waitlist sends a confirmation link; opening it shows a button,
-// and the button confirms. Since slice 5 the same link then shows the person's status. A
-// repeat join looks exactly like the first. Nothing is sent from here: the test reads the
-// sealed link from the local outbox.
+// Phase 4 slice 2: joining a waitlist sends a confirmation link. Opening it in a browser
+// confirms (owner, 2026-12-13: the page posts by itself); a plain fetch, as mail scanners
+// make, confirms nobody, and without JavaScript the page's button does it. Since slice 5
+// the same link then shows the person's status. A repeat join looks exactly like the
+// first. Nothing is sent from here: the test reads the sealed link from the local outbox.
 
-test("join a waitlist, confirm by the emailed link, and join again unnoticed", async ({
+test("join a waitlist, confirm by opening the emailed link, and join again unnoticed", async ({
   page,
   context,
+  browser,
 }) => {
+  test.slow();
   await signIn(page);
   const project = `e2e-${crypto.randomUUID().slice(0, 8)}`;
   await page.goto(`${app}/dashboard/projects`);
@@ -57,27 +60,32 @@ test("join a waitlist, confirm by the emailed link, and join again unnoticed", a
   };
   await join(email);
 
-  // The link goes to this project's own host; opening it changes nothing.
+  // The link goes to this project's own host. Fetched without running the page, as a mail
+  // scanner does, it changes nothing.
   const link = await sealedLinkFor("waitlist.verify_email", email);
   expect(link).toMatch(new RegExp(`^${host}/verify\\?token=[A-Za-z0-9_-]{43}$`));
+  const entries = () =>
+    query<{ email: string; verified: boolean }>(
+      "select email_normalised as email, verified_at is not null as verified from waitlist_entry where form_id = $1 order by email",
+      [formId],
+    );
+  const entry = async () =>
+    (await entries())
+      .filter((e) => e.email === email.toLowerCase())
+      .map(({ verified }) => ({ verified }));
+  const scanned = await page.request.get(link);
+  expect(scanned.status()).toBe(200);
+  expect(await scanned.text()).toContain("Confirm my email");
+  expect(await entry()).toEqual([{ verified: false }]);
+
+  // Opened in a browser, the link confirms by itself; it then shows the status, never the
+  // button.
   const reader = await context.newPage();
   await reader.setViewportSize(PHONE);
   await reader.goto(link);
-  await expect(reader.getByRole("heading", { name: "Confirm your email" })).toBeVisible();
-  await expect(reader.getByText("keep your spot on Launch.")).toBeVisible();
-  await expect(reader.locator('meta[name="referrer"]')).toHaveAttribute("content", "strict-origin");
-  const entry = () =>
-    query<{ verified: boolean }>(
-      "select verified_at is not null as verified from waitlist_entry where form_id = $1",
-      [formId],
-    );
-  expect(await entry()).toEqual([{ verified: false }]);
-
-  // The button confirms, by keyboard; the link then shows the status, never the button.
-  await reader.getByRole("button", { name: "Confirm my email" }).focus();
-  await reader.keyboard.press("Enter");
   await expect(reader.getByText("Thanks for confirming your email.")).toBeVisible();
   await expect(reader.getByRole("heading", { name: "You're on the list" })).toBeVisible();
+  await expect(reader.locator('meta[name="referrer"]')).toHaveAttribute("content", "strict-origin");
   expect(await entry()).toEqual([{ verified: true }]);
   await reader.goto(link);
   await expect(reader.getByRole("heading", { name: "You're on the list" })).toBeVisible();
@@ -87,6 +95,23 @@ test("join a waitlist, confirm by the emailed link, and join again unnoticed", a
   await reader.goto(link.replace("?token=", "?t="));
   await expect(reader.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
 
+  // Without JavaScript the page says so and waits; its button confirms, by keyboard.
+  const other = uniqueEmail("wl-plain");
+  await join(other);
+  const plain = await browser.newContext({ javaScriptEnabled: false });
+  const still = await plain.newPage();
+  await still.goto(await sealedLinkFor("waitlist.verify_email", other));
+  await expect(still.getByRole("heading", { name: "Confirm your email" })).toBeVisible();
+  await expect(
+    still.getByText("Confirming your spot on Launch… If nothing happens, press the button."),
+  ).toBeVisible();
+  expect((await entries()).find((e) => e.email === other.toLowerCase())?.verified).toBe(false);
+  await still.getByRole("button", { name: "Confirm my email" }).focus();
+  await still.keyboard.press("Enter");
+  await expect(still.getByText("Thanks for confirming your email.")).toBeVisible();
+  expect((await entries()).find((e) => e.email === other.toLowerCase())?.verified).toBe(true);
+  await plain.close();
+
   // The same email again, typed differently: the same thank-you, and nothing new stored.
   await join(` ${email.toUpperCase()} `);
   expect(await entry()).toEqual([{ verified: true }]);
@@ -94,7 +119,7 @@ test("join a waitlist, confirm by the emailed link, and join again unnoticed", a
     "select count(*)::int as n from submission where form_id = $1",
     [formId],
   );
-  expect(counted?.n).toBe(1);
+  expect(counted?.n).toBe(2);
 });
 
 test("an unknown link shows no confirm button", async ({ context }) => {

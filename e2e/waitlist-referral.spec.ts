@@ -71,8 +71,7 @@ test("a join through a ref link counts for the referrer once confirmed", async (
 
   const reader = await context.newPage();
   await reader.setViewportSize(PHONE);
-  await reader.goto(await sealedLinkFor("waitlist.verify_email", bo));
-  await reader.getByRole("button", { name: "Confirm my email" }).click();
+  await reader.goto(await sealedLinkFor("waitlist.verify_email", bo)); // opening the link confirms (2026-12-13)
   await expect(reader.getByText("Thanks for confirming your email.")).toBeVisible();
   expect((await rows())[1]).toMatchObject({ email: bo, referrer: ada, counted: true });
 

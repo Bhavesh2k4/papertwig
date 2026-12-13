@@ -2,12 +2,61 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 04-waitlist-template (Phase 3 exit gate passed)
-**Current slice:** 7 (dogfood), merged in PR #39 (`94b42ed`) and deployed to preview and
-production. Next: exit gate. Abuse test run (below); open: five real people joining and
-referring. PRs
-#31 to #33 and #35 to #39 (slices 1 to 7, navigation) are merged. Still open from Phase 3
-slice 9: owner's check of a real summary on preview.
+**Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
+gate's last item runs (five real people joining and referring; abuse test below, PR #40).
+**Current slice:** 1 (loader), with the waitlist link change below, on branch
+`embed-loader`, not merged or deployed. Still open
+from Phase 3 slice 9: owner's check of a real summary on preview.
+
+## Waitlist link confirms on opening, 2026-12-13
+
+- Owner's request: the emailed link confirms by itself, no button press. The confirm page
+  posts its own form once it runs in a browser; a plain fetch (mail scanners) confirms
+  nobody; without JavaScript the button stays. A failed try comes back `status=failed`
+  and the page waits for the button, so it never loops. No migration, no email change, no
+  new env. DECISIONS 2026-12-13 (reverses Phase 4 slice 2's button); ARCHITECTURE.
+- Evidence: `verify.test.ts` 20/20 (a dead link now returns `failed`). E2E: every test in
+  the five waitlist specs passed in the full run (see slice 1 below): a request like a scanner's leaves the entry unconfirmed, opening the
+  link in a browser confirms and shows "Thanks for confirming", a second email confirms by
+  the button by keyboard with JavaScript off; the other specs now confirm by opening the
+  link; "Didn't sign up? Remove this email" runs with JavaScript off.
+- Not tested: a real mail scanner, and the `failed` message on the page (unit-tested route
+  only); anything on preview or production.
+
+## Phase 5 slice 1: embed loader, 2026-12-13
+
+- Customers paste a snippet from the Share tab: `<div data-papertwig-form="slug">` (inline)
+  or `<button data-papertwig-popup="slug">` (dialog), plus `<script src="<project
+  host>/w.js" async>`. `/w.js` is a stub (cached 5 min) that loads `/w/<hash>.js` (cached
+  a year); a rollback of the pages Worker brings back the old pointer and file. The loader
+  (`apps/widget`, built by a Vite plugin in pages' config, so `cf build` gets it too) makes
+  an iframe of `/embed/<slug>`, the hosted form without its full-window layout, and sizes it
+  from the form's height messages. ARCHITECTURE (Deployables); DECISIONS 2026-12-13.
+- Only `/embed/*` may be framed (`frame-ancestors *`, no X-Frame-Options); every other
+  pages path is still DENY. A form with a password shows "Open this form" (new tab) when
+  embedded, and "one response per browser" holds only on the hosted page (the site's
+  `SameSite=Lax` cookies do not reach a cross-site frame). An ending's redirect becomes a
+  "Continue to" link (`target="_top"`) inside a frame.
+- Env and secrets: nothing new for any Worker. New dev dependency `vite` 8.3.8 in
+  `apps/widget` (owner approved; same version pages uses).
+- Evidence: `pnpm check`, `typecheck`, `test` 951/951 at the commit (16 new in this slice: widget messages 7, pages
+  loader 3 and security headers 3, core snippets 3),
+  `pnpm build`. Loader 1,421 bytes gzipped (budget 5,120; the build fails above it,
+  checked by lowering the budget). vinext advisories checked: none new. `pnpm e2e` with the
+  waitlist change: 111/113 on the full run; the two failures (`projects` row menu, and
+  the first `form-renderer` steps test, which also failed in the first full run) passed
+  22/22 on rerun. That renderer test is the first to load the app dev server's
+  `/dev/form`; a warm-up flake is likely but not proven. New `embed.spec.ts` (4): inline embed
+  fits its form before and after submitting, a forged height message is ignored, the
+  response is stored, a password form links out; popup from a button added after the
+  loader ran (single-page app), Escape inside the form and the backdrop close it, focus
+  returns, the close button by keyboard; a blocked `/w.js` or a 500 bundle leaves the page
+  with no errors and no frame, a throwing bundle leaves the page's own script running, two
+  copies of the script make one frame. Screens at 390 and 1440 px (inline and popup on a
+  page with hostile CSS, which does not reach the popup).
+- Not tested: a real React app and a site builder (manual, owner; the single-page case is
+  simulated in e2e); a redirect ending inside a frame (paid plans only; code path untested);
+  Firefox and Safari; anything on preview or production.
 
 ## Phase 4 exit gate: abuse test on production, 2026-12-13
 

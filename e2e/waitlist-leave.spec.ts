@@ -44,7 +44,11 @@ test("our privacy notice is public", async ({ page }) => {
   await page.screenshot({ path: "test-results/privacy-390.png", fullPage: true });
 });
 
-test("a waitlist links its privacy notice, and members can leave", async ({ page, context }) => {
+test("a waitlist links its privacy notice, and members can leave", async ({
+  page,
+  context,
+  browser,
+}) => {
   await signIn(page);
   const project = `e2e-${crypto.randomUUID().slice(0, 8)}`;
   await page.goto(`${app}/dashboard/projects`);
@@ -108,8 +112,7 @@ test("a waitlist links its privacy notice, and members can leave", async ({ page
   const adaLink = await sealedLinkFor("waitlist.verify_email", ada);
   const reader = await context.newPage();
   await reader.setViewportSize(PHONE);
-  await reader.goto(adaLink);
-  await reader.getByRole("button", { name: "Confirm my email" }).click();
+  await reader.goto(adaLink); // opening the link confirms (2026-12-13)
   await expect(reader.getByText("Thanks for confirming your email.")).toBeVisible();
 
   await reader.getByRole("link", { name: "Leave the waitlist" }).focus();
@@ -143,15 +146,19 @@ test("a waitlist links its privacy notice, and members can leave", async ({ page
     reader.getByRole("heading", { level: 1, name: "This link no longer works" }),
   ).toBeVisible();
 
-  // Bo never confirmed: "Didn't sign up?" removes the signup from the confirm page.
+  // Bo never confirmed: "Didn't sign up?" removes the signup from the confirm page. With
+  // JavaScript that page confirms by itself (2026-12-13), so it stays only without it.
   const boLink = await sealedLinkFor("waitlist.verify_email", bo);
-  await reader.goto(boLink);
-  await reader.getByRole("link", { name: "Remove this email" }).click();
-  await expect(reader.getByRole("heading", { level: 1, name: "Remove this email?" })).toBeVisible();
-  await reader.getByRole("button", { name: "Remove this email" }).click();
+  const plain = await browser.newContext({ javaScriptEnabled: false });
+  const still = await plain.newPage();
+  await still.goto(boLink);
+  await still.getByRole("link", { name: "Remove this email" }).click();
+  await expect(still.getByRole("heading", { level: 1, name: "Remove this email?" })).toBeVisible();
+  await still.getByRole("button", { name: "Remove this email" }).click();
   await expect(
-    reader.getByRole("heading", { level: 1, name: "You've left the waitlist" }),
+    still.getByRole("heading", { level: 1, name: "You've left the waitlist" }),
   ).toBeVisible();
+  await plain.close();
   expect(await entries()).toBe(0);
   expect(await responses()).toBe(0);
 
