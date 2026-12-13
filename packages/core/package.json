@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./badge": "./src/badge.ts",
+    "./csv": "./src/csv.ts",
     "./dashboard": "./src/dashboard.ts",
     "./disposable-email": "./src/disposable-email.ts",
     "./email-domains": "./src/email-domains.ts",
@@ -29,6 +31,7 @@
     "./pages-url": "./src/pages-url.ts",
     "./plans": "./src/plans.ts",
     "./project-rules": "./src/project-rules.ts",
+    "./response-export": "./src/response-export.ts",
     "./submit": "./src/submit.ts",
     "./turnstile": "./src/turnstile.ts",
     "./upload": "./src/upload.ts",

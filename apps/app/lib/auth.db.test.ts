@@ -1,3 +1,4 @@
+import { signInCallbacks } from "@papertwig/core/badge";
 import { schema } from "@papertwig/db";
 import { createTestDatabase } from "@papertwig/db/test-database";
 import { eq, sql } from "drizzle-orm";
@@ -168,6 +169,32 @@ describe("magic link", () => {
     }
     expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
     expect(sent).toHaveLength(5);
+  });
+
+  // Phase 5 slice 2: a sign-in from the badge sends only a new account to the welcome route.
+  it("sends a new account, and never an existing one, to newUserCallbackURL", async () => {
+    const badge = (email: string) => ({
+      ...signInCallbacks("badge"),
+      email,
+      errorCallbackURL: "/sign-in?via=link",
+    });
+    const send = async (email: string) => {
+      expect((await post("/sign-in/magic-link", badge(email))).status).toBe(200);
+      return sent.at(-1)?.url ?? "";
+    };
+    const first = await get(await send("from-badge@example.test"));
+    expect(first.headers.get("location")).toBe(`${BASE}/sign-in/welcome?from=badge`);
+    const again = await get(await send("from-badge@example.test"));
+    expect(again.headers.get("location")).toBe(`${BASE}/dashboard`);
+  });
+
+  it("refuses a foreign newUserCallbackURL", async () => {
+    const res = await post("/sign-in/magic-link", {
+      ...linkBody("x@example.test"),
+      newUserCallbackURL: "https://evil.example/steal",
+    });
+    expect(res.status).toBe(403);
+    expect(sent).toHaveLength(0);
   });
 
   it("refuses another site's origin and a foreign callback", async () => {

@@ -113,7 +113,8 @@ disposable email domains.
 
 ## Everywhere
 
-- "Powered by Papertwig" badge on Free; tagged link, `rel="nofollow"`.
+- "Made with papertwig" badge on Free; tagged link, `rel="nofollow"` (hiding it on paid
+  plans arrives with billing).
 - Report-abuse link on every public page.
 - Export and delete workspace data.
 - Custom domain on paid plans (subdomains only, such as `forms.customer.com`).

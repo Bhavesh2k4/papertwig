@@ -55,6 +55,10 @@ export const upload = pgTable(
       foreignColumns: [submission.workspaceId, submission.createdAt, submission.id],
     }),
     index("upload_workspace_form_idx").on(t.workspaceId, t.formId),
+    // A batch of the responses export finds its files by response (Phase 5 slice 3).
+    index("upload_workspace_submission_idx")
+      .on(t.workspaceId, t.submissionId)
+      .where(sql`${t.submissionId} is not null`),
     // The cleanup sweep looks across workspaces (a global lookup, tenant.test.ts).
     index("upload_unattached_idx")
       .on(t.createdAt)

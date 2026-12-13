@@ -53,7 +53,9 @@ export default function Privacy() {
       <Section title="Signing in">
         <p>
           If you sign in to papertwig.com, we keep your name and email address, and your profile
-          picture if you sign in with Google, to run your account. A cookie keeps you signed in.
+          picture if you sign in with Google, to run your account. If you came to us from the "Made
+          with papertwig" link on a form, we note that on your account, and nothing about the form.
+          A cookie keeps you signed in.
         </p>
       </Section>
 

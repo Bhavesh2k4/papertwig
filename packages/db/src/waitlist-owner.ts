@@ -1,7 +1,18 @@
 import type { FormDefinition } from "@papertwig/core";
 import type { ExportEntry } from "@papertwig/core/waitlist-owner";
 import { DEFAULT_REFERRAL_BOOST } from "@papertwig/core/waitlist-position";
-import { type AnyColumn, and, asc, desc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
+import {
+  type AnyColumn,
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { Db } from "./outbox.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { submission } from "./schema/submission.ts";
@@ -11,7 +22,7 @@ import type { WorkspaceId } from "./tenant.ts";
 
 // Tenant repository for the owner's view of a waitlist (Phase 4 slice 6; ARCHITECTURE.md,
 // Waitlist owner view): the list in waitlist order, the referral leaderboard, the export
-// and removing an entry. Every statement is scoped by the workspace and the form, and only
+// (in batches, Phase 5 slice 3) and removing an entry. Every statement is scoped by the workspace and the form, and only
 // a form of kind `waitlist` is found, so another workspace's form, or a plain form, reads
 // as not found and changes nothing.
 
@@ -222,18 +233,32 @@ export async function readWaitlistPage(
   };
 }
 
-/**
- * Every entry of the waitlist, in the list's order, with the answers of the response it
- * came from and the email of whoever referred it. Null when the form is not one of the
- * workspace's waitlists. Read in one go: streamed exports for large forms are Phase 5.
- */
-export async function readWaitlistExport(
+/** The waitlist being exported, or null when the form is not one of the workspace's. */
+export async function findWaitlistExport(
   workspaceId: WorkspaceId,
   db: Db,
   formId: string,
-): Promise<{ form: WaitlistForm; entries: ExportEntry[] } | null> {
-  const found = await findWaitlistForm(workspaceId, db, formId);
-  if (!found) return null;
+): Promise<WaitlistForm | null> {
+  return (await findWaitlistForm(workspaceId, db, formId))?.form ?? null;
+}
+
+/**
+ * One batch of the export (Phase 5 slice 3): up to `limit` entries with a join number
+ * above `after` (0 to start), in joining order, with the answers of the response each came
+ * from, the email of whoever referred it and its friends' counts. Joining order, not the
+ * list's: the positions job may re-rank while an export streams, and a cursor on places
+ * could then skip or repeat people (the Place column still sorts them). `next` is the join
+ * number to pass as `after`, or null after the last batch. `formId` must come from
+ * findWaitlistExport; every statement is still scoped by the workspace.
+ */
+export async function readWaitlistExportBatch(
+  workspaceId: WorkspaceId,
+  db: Db,
+  formId: string,
+  after: number,
+  limit: number,
+): Promise<{ entries: ExportEntry[]; next: number | null }> {
+  const mine = and(eq(waitlistEntry.workspaceId, workspaceId), eq(waitlistEntry.formId, formId));
   const rows = await db
     .select({
       id: waitlistEntry.id,
@@ -241,9 +266,9 @@ export async function readWaitlistExport(
       verifiedAt: waitlistEntry.verifiedAt,
       position: waitlistEntry.position,
       joinedAt: waitlistEntry.createdAt,
+      joinSeq: waitlistEntry.joinSeq,
       refCode: waitlistEntry.refCode,
       referrer: waitlistEntry.referredBy,
-      countedAt: waitlistEntry.referralCountedAt,
       answers: submission.answers,
     })
     .from(waitlistEntry)
@@ -255,26 +280,37 @@ export async function readWaitlistExport(
         eq(submission.id, waitlistEntry.submissionId),
       ),
     )
-    .where(and(eq(waitlistEntry.workspaceId, workspaceId), eq(waitlistEntry.formId, found.form.id)))
-    .orderBy(placeKey(waitlistEntry.position), asc(waitlistEntry.joinSeq));
+    .where(and(mine, gt(waitlistEntry.joinSeq, after)))
+    .orderBy(asc(waitlistEntry.joinSeq))
+    .limit(limit + 1);
+  const batch = rows.slice(0, limit);
 
-  const emailOf = new Map(rows.map((r) => [r.id, r.email]));
-  const friends = new Map<string, { counted: number; pending: number }>();
-  for (const r of rows) {
-    if (!r.referrer) continue;
-    const f = friends.get(r.referrer) ?? { counted: 0, pending: 0 };
-    if (r.countedAt) f.counted++;
-    if (!r.verifiedAt) f.pending++;
-    friends.set(r.referrer, f);
-  }
+  const friends = await friendCounts(
+    workspaceId,
+    db,
+    formId,
+    batch.map((r) => r.id),
+  );
+  const referrers = [...new Set(batch.flatMap((r) => (r.referrer ? [r.referrer] : [])))];
+  const emailOf = new Map(
+    referrers.length === 0
+      ? []
+      : (
+          await db
+            .select({ id: waitlistEntry.id, email: waitlistEntry.emailNormalised })
+            .from(waitlistEntry)
+            .where(and(mine, inArray(waitlistEntry.id, referrers)))
+        ).map((r) => [r.id, r.email]),
+  );
+
   return {
-    form: found.form,
-    entries: rows.map(({ id, answers, referrer, countedAt: _, ...r }) => ({
+    entries: batch.map(({ id, joinSeq: _, answers, referrer, ...r }) => ({
       ...r,
       referredBy: referrer ? (emailOf.get(referrer) ?? null) : null,
       answers: answers as Record<string, unknown>,
       ...(friends.get(id) ?? { counted: 0, pending: 0 }),
     })),
+    next: rows.length > limit ? (batch.at(-1)?.joinSeq ?? null) : null,
   };
 }
 

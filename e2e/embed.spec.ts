@@ -97,6 +97,8 @@ test("an inline embed fits its form, ignores forged messages and submits", async
   const form = site.frameLocator('iframe[title="Form"]');
   await expect(form.locator("form[data-ready]")).toBeVisible();
   await expect(form.getByLabel("Your name")).toBeVisible();
+  // The badge (slice 2) is inside the frame and counted in its height.
+  await expect(form.getByRole("link", { name: /^Made with papertwig/ })).toBeVisible();
   await expectFitted(site, form, "Form");
 
   // The customer's page (or anything on it) cannot resize the frame. Turnstile may still be

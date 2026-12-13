@@ -2,6 +2,84 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-14: Phase 5 slice 3 (streamed CSV exports)
+
+- Responses get a CSV export (PRODUCT.md listed it; only the waitlist had one), and both
+  exports stream in batches of 500 on a database connection that lives as long as the
+  download (platform `streamFromDb`; `withDb` ends its client when its function returns).
+  Why: a whole form in one string would not fit a Worker's 128 MB at Pro's volumes.
+- Responses: the Inbox only (owner approved), oldest first, every response once. Spam is
+  the owner's to look at first; responses past the plan's cap stay hidden (PRODUCT.md).
+  The button shows on the unsearched Inbox only, so nobody expects a filtered file.
+  Change if: owners ask for Spam or search results as CSV.
+- Columns span versions: the live version's questions, then questions only older
+  versions asked, newest label, marked "(removed)", then hidden fields. Answers match by
+  question id, so a renamed question keeps one column. One column per question, the text
+  the response's page shows ("Part: text; …" for address, contact, matrix). Files by
+  name, never by link (links expire; the file lives on). Calculated scores are not stored
+  with responses, so they are not exported. Change if: owners want address parts or
+  contact fields as separate columns.
+- The waitlist export now streams in joining order, not the list's order: the positions
+  job may re-rank during a download, and a cursor on places could skip or repeat people.
+  The Place column still sorts it. Referrers' emails and friends' counts are read per
+  batch on the existing referrer index.
+- The responses cursor carries the time as Postgres prints it, not a JS Date: Dates keep
+  milliseconds and Postgres keeps microseconds, so rows in the same millisecond would
+  repeat (a database test proves it). No snapshot: a response deleted during a download
+  is skipped, one arriving may appear. Change if: owners need exact point-in-time files
+  (then one REPEATABLE READ transaction, if Hyperdrive allows it held that long).
+- A failure part way errors the stream (the browser marks the download failed) rather
+  than ending it, and is logged with the form id and count only.
+- Migration 0016: index `upload (workspace_id, submission_id)` where attached, so each
+  batch finds its files without scanning the form's. Plain `CREATE INDEX` (a short write
+  lock on `upload`; small tables today). Change if: `upload` is large when this runs on
+  production (then `CONCURRENTLY`, outside drizzle's transaction).
+- CPU: 1.7 s per 100,000 responses (24 MB) measured locally (about 17 µs each, reading
+  included). Workers Paid allows 30 s by default (up to 5 min with `limits.cpu_ms`); Free
+  allows 10 ms, so on Free (today, owner: Paid before launch) only a few hundred responses
+  export before Cloudflare stops the request (error 1102). The one-request waitlist export
+  had the same ceiling. Change if: Paid is not in place by launch (then exports built in
+  steps that each stay under the limit, into R2, and a link to the file).
+
+## 2026-12-13: Phase 5 slice 2 (badge and signup attribution)
+
+- The badge is the "Made with **papertwig**" (lowercase wordmark) already in the corner of
+  the form renderer and its ending, from the owner's mockups; it is now a link. PRODUCT.md
+  said "Powered by Papertwig"; the owner's design wins and PRODUCT.md now says so. The
+  password, closed and full screens show it in the same corner. The builder's preview
+  shows it as text, not a link.
+- Shown on every plan for now. Hiding it is Phase 6 (billing enforcement lists "badge
+  removal"), only for plans with `badgeRemovable` in `plans.ts`; the builder's switches
+  say "Paid plans can hide it once billing arrives." Every workspace is Free today, so no
+  paid customer sees a badge they cannot hide. Change if: billing ships before the switch.
+- The link: `APP_URL/?utm_source=badge&utm_medium=form`, `target="_blank"` (an embedded
+  form never navigates its frame), `rel="nofollow noopener noreferrer"`. No referrer: the
+  form's address can carry prefilled answers and `?ref=` codes. No workspace or form is
+  named in the link, so we cannot tell which customer's form a signup came from. Change
+  if: we reward customers for signups (then a per-project code in the link).
+- Attribution without a cookie: the landing page turns `utm_source=badge` into
+  `/sign-in?from=badge`, both sign-in forms carry `from`, and the routes set Better Auth's
+  `newUserCallbackURL` to `/sign-in/welcome?from=badge`. Better Auth uses it only for a
+  user it has just created (magic link and Google alike), so an existing user signing in
+  through the badge is not counted. Welcome writes `user.signup_source` (migration 0015)
+  for the signed-in user's own row, once, only within an hour of creating the account,
+  then goes to `/dashboard`. The source travels in the URL, so a link opened on another
+  device still counts. Known gap: anyone can send a new user to the welcome link and tag
+  their own new account; that changes only our own counts. Not counted: someone who reads
+  the landing page and signs up later from a plain visit.
+- No click counting: badge clicks are page views on papertwig.com (Cloudflare Web
+  Analytics there); Analytics Engine arrives with form analytics (slice 7).
+- The pages Worker needs `APP_URL` (not secret, same value as the jobs Worker's). Missing
+  or not a bare https origin (http only for localhost), every form page answers 500 and
+  logs `pages.env`, like `PAGES_URL`: set it on the preview Worker before merging.
+
+## 2026-12-13: A UI phase before billing (Phase 5b)
+
+- New Phase 5b, UI improvements, between Phase 5 (distribution) and Phase 6 (billing and
+  custom domains) (owner). It has no slices planned up front: the owner names each
+  improvement as it comes, and each is planned and approved on its own
+  (`docs/phases/05b-ui-improvements.md`). Change if: the owner merges it into another phase.
+
 ## 2026-12-13: Waitlist link confirms on opening (reverses Phase 4 slice 2's button)
 
 - Opening the confirmation link in a browser confirms (owner: "confirm on clicking the

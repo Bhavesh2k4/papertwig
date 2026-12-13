@@ -1,4 +1,5 @@
 import { signInErrorMessage } from "@papertwig/core";
+import { readSignupSource } from "@papertwig/core/badge";
 import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
@@ -12,7 +13,8 @@ export const metadata: Metadata = { title: "Sign in" };
 export const dynamic = "force-dynamic";
 
 // Both forms are plain HTML posts to route handlers, so sign-in works without JavaScript.
-// Email first, Google second (docs/design/ui-refresh/signin.html).
+// Email first, Google second (docs/design/ui-refresh/signin.html). `?from=badge` (Phase 5
+// slice 2) rides along in both forms, so a new account records where it came from.
 export default async function SignInPage({
   searchParams,
 }: {
@@ -23,6 +25,8 @@ export default async function SignInPage({
   const error = typeof params.error === "string" ? params.error : undefined;
   const via = typeof params.via === "string" ? params.via : undefined;
   const message = signInErrorMessage(error, via);
+  const source = readSignupSource(params.from);
+  const from = source ? <input type="hidden" name="from" value={source} /> : null;
 
   return (
     <AuthShell>
@@ -38,6 +42,7 @@ export default async function SignInPage({
       ) : null}
 
       <form method="post" action="/sign-in/email" className="grid">
+        {from}
         <Label htmlFor="email" className="mb-2 text-[0.8125rem] font-semibold">
           Work email
         </Label>
@@ -66,6 +71,7 @@ export default async function SignInPage({
       </div>
 
       <form method="post" action="/sign-in/google">
+        {from}
         <SubmitButton variant="outline" pendingLabel="Opening Google…">
           <GoogleG />
           Continue with Google

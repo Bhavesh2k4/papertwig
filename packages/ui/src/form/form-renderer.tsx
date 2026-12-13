@@ -41,6 +41,7 @@ import { QuestionField } from "./question";
 import { column, indent, MadeWith, stage } from "./stage";
 import type { Submit, SubmitResult, Upload } from "./types";
 
+export { MadeWith } from "./stage";
 export type { Submit, SubmitResult, Upload, UploadResult } from "./types";
 
 type Props = {
@@ -57,6 +58,8 @@ type Props = {
   initial?: Record<string, unknown>;
   /** The form's public address, for an ending's share buttons. */
   shareUrl?: string;
+  /** The badge's link on a public form (Phase 5 slice 2); unset, it is plain text. */
+  badgeHref?: string;
   /** The builder's preview. Answers typed here go to onSubmit, which never stores them. */
   editing?: Editing;
 };
@@ -93,6 +96,7 @@ export function FormRenderer({
   beforeSubmit,
   initial,
   shareUrl,
+  badgeHref,
   editing,
 }: Props) {
   const settings = settingsOf(def);
@@ -253,6 +257,7 @@ export function FormRenderer({
         body={ending?.body ? text(ending.body) : editing && ending ? "" : "Your answers were sent."}
         imageUrl={imageUrl}
         shareUrl={shareUrl}
+        badgeHref={badgeHref}
         onEdit={editing && ending ? (patch) => editing.onEnding(ending.id, patch) : undefined}
       />
     );
@@ -366,7 +371,7 @@ export function FormRenderer({
         </div>
       </div>
       <div className="flex shrink-0 items-end justify-between gap-3 px-4 pb-4 @xl:px-6 @xl:pb-5">
-        <MadeWith />
+        <MadeWith href={badgeHref} />
         {arrows ? (
           <CornerArrows
             atStart={index === 0}

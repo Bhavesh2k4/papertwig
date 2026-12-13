@@ -4,10 +4,79 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current slice:** 1 (loader). The loader and the waitlist link change below are merged
-(PR #41, `ef95cdb`); allowed sites follow in PR #42 (branch `embed-allowed-sites`), not
-merged. Not yet checked on preview. Still open from Phase 3 slice 9: owner's check of a
-real summary on preview.
+**Current slice:** 3 (CSV exports), pushed on branch `csv-export`, stacked on `badge`
+(slice 2), so its pull request carries slice 2 too until `badge` merges. Before slice 2 merges, the owner
+sets `APP_URL` on the preview pages Worker (every form page fails without it). Slice 1
+(loader, PR #41; allowed sites, PR #42) is merged and its checks are done. Workers is on
+the Free plan until just before launch (owner, 2026-12-14): large exports need Paid. Still open from the waitlist link change: the owner's check of a real
+confirmation email on preview. Still open from Phase 3 slice 9: owner's
+check of a real summary on preview.
+**Next phases:** Phase 5b, UI improvements (owner, 2026-12-13; items as the owner names
+them), then Phase 6 (billing and custom domains).
+
+## Phase 5 slice 3: streamed CSV exports, 2026-12-14
+
+- Responses › Export CSV (new): the Inbox, oldest first, one column per question across
+  versions (removed ones marked), hidden fields, file names; on the unsearched Inbox only.
+  The waitlist export now streams too, in joining order. Both in batches of 500 through
+  `lib/csv-download.ts` and platform `streamFromDb` (its own connection, closed at the end,
+  on cancel or on failure; a failure errors the download). Core `csv.ts` holds the formula
+  rule, now shared. Migration 0016: `upload (workspace_id, submission_id)` index.
+  DECISIONS 2026-12-14; ARCHITECTURE (CSV exports).
+- Env and secrets: nothing new for any Worker. No new dependency.
+- CPU: 1.7 s per 100,000 responses (24 MB) measured locally. Fine on Workers Paid (30 s
+  default); on Free (today) only a few hundred responses fit in 10 ms, so a bigger export
+  fails with 1102 until the move to Paid. Not measured on Workers itself.
+- Evidence: core `response-export.test.ts` 16 (columns across versions, every formula
+  start in answers, hidden fields and labels, quotes, line breaks, emoji, address,
+  contact, signature, files) and the waitlist's 15 (byte-identical output); platform
+  `db.test.ts` 5 (pieces in order, nothing read before asked, a failure errors the
+  stream and closes once, cancel closes); db `response-export.db.test.ts` 8 (versions,
+  Inbox only, every row once across batches, rows a microsecond apart, own files, other
+  workspace) and the waitlist's tests now read in batches (10,000 entries, every one once).
+  E2E new `response-export.spec.ts`: 1,200 SQL responses plus one through the form
+  download as one file (header, 1,201 rows in order, the one in Spam left out, the
+  formula escaped, no `content-length`, so streamed), no button on Spam, a search or an
+  empty form; another workspace 404; signed out to sign-in. `waitlist-owner.spec.ts`
+  passes unchanged. Screens at 390 and 1440 px. Full `pnpm e2e`: 117/117 on the first run.
+- Not tested: an export on Workers itself (preview), a browser cancelling part way (unit
+  test only), opening the files in Excel or Numbers.
+
+## Phase 5 slice 2: badge and signup attribution, 2026-12-13
+
+- The "Made with **papertwig**" text already in the renderer's corner (owner's mockups) is
+  now the badge: a link to `APP_URL/?utm_source=badge&utm_medium=form`, new tab,
+  `rel="nofollow noopener noreferrer"`. On the form, its ending, embeds, and the password,
+  closed and full screens; plain text in the builder's preview. Every plan for now; hiding
+  it is Phase 6 (builder hints say so). PRODUCT.md's "Powered by Papertwig" now matches.
+- Signup attribution without a cookie: landing `?utm_source=badge` → `/sign-in?from=badge`
+  → both sign-in forms (and "Send it again") carry it → Better Auth's `newUserCallbackURL`
+  `/sign-in/welcome?from=badge`, used only for an account it just created → welcome sets
+  `user.signup_source` once, within an hour of signup, then the dashboard. Migration 0015
+  (nullable column). Signups by source: query in COMMANDS. Privacy notice says so.
+  DECISIONS 2026-12-13.
+- Env: `APP_URL` is new to the **pages** Worker (the jobs Worker already has it; not
+  secret). Dev: fixed `http://localhost:5173`. Local build and e2e: `secrets/.env`
+  `APP_URL=http://localhost:4301` (added locally; CI writes it too). Deployed: owner sets it
+  with `cf` on the preview and production pages Workers, value = that environment's app
+  origin. App Worker: nothing new.
+- Evidence: core `badge.test.ts` 34 (source allow-list, callbacks, APP_URL origin rules,
+  link), db `signup-source.db.test.ts` 5 (once, never overwritten, one hour, own row only),
+  `auth.db.test.ts` 2 new (Better Auth sends only a new account to `newUserCallbackURL`; a
+  foreign one is refused). `pnpm check`, `typecheck`, `test` 999/999 (one fewer than
+  mid-slice: the contrast scan runs once per source file and one was removed),
+  `test:db` 250/250, `build`. E2E new `badge.spec.ts` (2): badge link, rel, new tab and
+  accessible name on the hosted form, its ending, an embed and the password screen; keyboard
+  focus with a visible ring; plain text in the preview; landing → `/sign-in?from=badge`; a
+  new account via the badge gets `badge`, an existing account signing in via it does not, a
+  made-up source is ignored, signed out welcome goes to sign-in. `embed.spec.ts` checks the
+  badge inside the frame and that the frame still fits. Screens at 390 and 1440 px
+  (`test-results/badge-*.png`). Contrast: muted text on card is covered by the token test.
+  Full `pnpm e2e`: 116/116 on the first run.
+- Not tested: Google sign-in through the badge (no test covers the Google route's new
+  `from`; Better Auth's OAuth callback uses `newUserCallbackURL` only for a new account, read
+  in its 1.7.29 source); the closed and full screens (same frame as the password screen,
+  which is tested); anything on preview or production.
 
 ## Waitlist link confirms on opening, 2026-12-13
 
@@ -33,7 +102,7 @@ real summary on preview.
   (`apps/widget`, built by a Vite plugin in pages' config, so `cf build` gets it too) makes
   an iframe of `/embed/<slug>`, the hosted form without its full-window layout, and sizes it
   from the form's height messages. ARCHITECTURE (Deployables); DECISIONS 2026-12-13.
-- Allowed sites (owner; PR #42, after PR #41 had merged): Settings › Access, "Allowed sites for
+- Allowed sites (owner; PR #42, after PR #41 had merged; checked by the owner on preview): Settings › Access, "Allowed sites for
   embedding", up to 10 (`example.com`, `*.example.com`; `http://` only for localhost).
   Empty means any site. The pages proxy reads the live form for `/embed/<slug>` and sends
   `frame-ancestors` with those sites (`'none'` for unknown forms or a failed read), so
@@ -69,8 +138,17 @@ real summary on preview.
   Gates after this change: `check`, `typecheck`, `test` 964/964, `build`; full `pnpm e2e`
   113/114, the one failure (`form-uploads` typed signature: it clicks before the page is
   ready) passed 7/7 twice on rerun.
-- Not tested: a real React app and a site builder (manual, owner; the single-page case is
-  simulated in e2e); a redirect ending inside a frame (paid plans only; code path untested);
+- React app on preview (owner, 2026-12-13, an online React sandbox; the loader added from
+  `useEffect`): the inline form showed at its full height, a form React rendered after a
+  click showed, and the popup opened and closed. Not supported: sites that send
+  `Cross-Origin-Embedder-Policy` (StackBlitz previews do). Checked locally against preview:
+  with `require-corp` the browser blocks `/w.js`, so nothing shows; with `credentialless`
+  it blocks the form's frame. Making the frame load would need that header on `/embed/*`,
+  and Turnstile and other outside resources would have to allow it too; not now.
+- Google Sites on preview (owner, 2026-12-13, Insert › Embed › Embed code, inline and
+  popup snippets): the form showed and the owner reported it works. Google Sites puts
+  the code in its own frame, so the form ran one frame deeper than on a normal site.
+- Not tested: a redirect ending inside a frame (paid plans only; code path untested);
   Firefox and Safari; anything on preview or production.
 
 ## Phase 4 exit gate: abuse test on production, 2026-12-13

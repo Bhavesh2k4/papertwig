@@ -27,6 +27,7 @@ export function EndingScreen({
   body,
   imageUrl,
   shareUrl,
+  badgeHref,
   onEdit,
 }: {
   ending: Ending | undefined;
@@ -36,6 +37,8 @@ export function EndingScreen({
   imageUrl?: (imageId: string) => string;
   /** The form's public address, for share buttons. */
   shareUrl?: string;
+  /** The badge's link on a public form; unset, it is plain text. */
+  badgeHref?: string;
   /** Set in the builder's preview: edits the ending's title and text in place. */
   onEdit?: (patch: { title?: string; body?: string }) => void;
 }) {
@@ -146,7 +149,7 @@ export function EndingScreen({
         ) : null}
       </section>
       <div className="shrink-0 px-4 pb-4 @xl:px-6 @xl:pb-5">
-        <MadeWith />
+        <MadeWith href={badgeHref} />
       </div>
     </div>
   );

@@ -22,3 +22,76 @@ export async function withDb<T>(
     waitUntil(client.end());
   }
 }
+
+/** What a streamed response reads from: the next piece of text, or null at the end. */
+export type StreamSource = { next: () => Promise<string | null>; close: () => Promise<void> };
+
+/**
+ * A response body made a piece at a time, only as fast as the client reads it (Phase 5
+ * slice 3, the CSV exports). The source opens on the first read and closes once: at the
+ * end, when the client goes away, or on a failure. A failure errors the stream instead of
+ * ending it, so a cut-off download is never taken for a whole one; `onError` logs it.
+ */
+export function pullStream(
+  open: () => Promise<StreamSource>,
+  onError: (err: unknown) => void,
+): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  let source: StreamSource | null = null;
+  let closed = false;
+  const close = async () => {
+    if (closed) return;
+    closed = true;
+    await source?.close().catch(() => {});
+  };
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        try {
+          source ??= await open();
+          // A pull that enqueues nothing is not called again, so skip empty pieces here.
+          let text = await source.next();
+          while (text === "") text = await source.next();
+          if (text === null) {
+            await close();
+            controller.close();
+          } else {
+            controller.enqueue(encoder.encode(text));
+          }
+        } catch (err) {
+          onError(err);
+          await close();
+          controller.error(err);
+        }
+      },
+      cancel: close,
+    },
+    // Nothing is read ahead: each piece is made when the client asks for it.
+    { highWaterMark: 0 },
+  );
+}
+
+/**
+ * `pullStream` on a pg client of its own, open for as long as the stream is read: withDb's
+ * client ends when its function returns, which is before a streamed body is sent.
+ */
+export function streamFromDb(
+  hyperdrive: HyperdriveBinding,
+  waitUntil: WaitUntil,
+  next: (db: NodePgDatabase) => Promise<string | null>,
+  onError: (err: unknown) => void,
+): ReadableStream<Uint8Array> {
+  return pullStream(async () => {
+    const client = new Client({ connectionString: hyperdrive.connectionString });
+    await client.connect();
+    const db = drizzle(client);
+    return {
+      next: () => next(db),
+      close: () => {
+        const ended = client.end();
+        waitUntil(ended);
+        return ended;
+      },
+    };
+  }, onError);
+}

@@ -2,6 +2,8 @@
 
 **Goal:** take money safely and deliver what was bought.
 
+**Starts after** Phase 5b (UI improvements, `05b-ui-improvements.md`; owner, 2026-12-13).
+
 **Owner provides:** an approved processor account and live products. Live keys are
 entered by the owner only. A processor may ask for policy links or demo access
 before approving; if so, draft the Phase 7 legal pages earlier.

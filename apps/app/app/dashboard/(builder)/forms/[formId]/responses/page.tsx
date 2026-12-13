@@ -39,7 +39,7 @@ const when = new Intl.DateTimeFormat("en-GB", {
 });
 
 // A form's responses (Phase 3 slice 8): Inbox and Spam, newest first, 50 a page, searched
-// on the server. Responses past the plan's cap are only counted here (PRODUCT.md).
+// on the server, and the Inbox as CSV (Phase 5 slice 3). Responses past the plan's cap are only counted here (PRODUCT.md).
 export default async function ResponsesPage({
   params,
   searchParams,
@@ -79,7 +79,15 @@ export default async function ResponsesPage({
         current="responses"
       />
       <div className="mx-auto grid w-full max-w-6xl content-start gap-6 px-4 pt-6 pb-16 md:px-6 md:pt-8 xl:px-10">
-        <h2 className="font-display text-title font-extrabold">Responses</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-title font-extrabold">Responses</h2>
+          {/* The whole Inbox (Phase 5 slice 3), so only offered on it, unsearched. */}
+          {query.view === "inbox" && !searching && page.rows.length > 0 ? (
+            <a href={`${base}/export`} download className={buttonVariants({ variant: "outline" })}>
+              Export CSV
+            </a>
+          ) : null}
+        </div>
 
         {page.hidden > 0 ? (
           <Alert>

@@ -2,7 +2,7 @@ import { importSealKey } from "@papertwig/core";
 import { isDisposableEmail } from "@papertwig/core/disposable-email";
 import { templateForm } from "@papertwig/core/form-templates";
 import { hashVerifyToken, newVerifyToken } from "@papertwig/core/waitlist";
-import { LEADERBOARD_SIZE } from "@papertwig/core/waitlist-owner";
+import { type ExportEntry, LEADERBOARD_SIZE } from "@papertwig/core/waitlist-owner";
 import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
@@ -20,7 +20,12 @@ import { waitlist, waitlistEntry } from "./schema/waitlist.ts";
 import { markSubmissionsSpam } from "./submission.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { createTestDatabase } from "./test-database.ts";
-import { readWaitlistExport, readWaitlistPage, removeWaitlistEntry } from "./waitlist-owner.ts";
+import {
+  findWaitlistExport,
+  readWaitlistExportBatch,
+  readWaitlistPage,
+  removeWaitlistEntry,
+} from "./waitlist-owner.ts";
 import { recalculatePositions } from "./waitlist-position.ts";
 import { ensureWorkspace } from "./workspace.ts";
 
@@ -184,8 +189,9 @@ describe("the list", () => {
     await member(theirs, "bea@example.test");
     expect(await page(wsA, plain.id)).toBeNull();
     expect(await page(wsA, theirs.id)).toBeNull();
-    expect(await readWaitlistExport(wsA, db, theirs.id)).toBeNull();
-    expect(await readWaitlistExport(wsA, db, plain.id)).toBeNull();
+    expect(await findWaitlistExport(wsA, db, theirs.id)).toBeNull();
+    expect(await findWaitlistExport(wsA, db, plain.id)).toBeNull();
+    expect((await readWaitlistExportBatch(wsA, db, theirs.id, 0, 10)).entries).toEqual([]);
   });
 });
 
@@ -226,6 +232,20 @@ describe("the leaderboard", () => {
   });
 });
 
+/** Every entry of the export, batch by batch, as the route reads them. */
+async function exportAll(ws: WorkspaceId, formId: string, size = 500) {
+  const entries: ExportEntry[] = [];
+  let after: number | null = 0;
+  let batches = 0;
+  while (after !== null) {
+    const b = await readWaitlistExportBatch(ws, db, formId, after, size);
+    entries.push(...b.entries);
+    after = b.next;
+    batches++;
+  }
+  return { entries, batches };
+}
+
 describe("the export", () => {
   it("has every entry in order, with answers, referrer and counts", async () => {
     const f = await liveForm(wsA);
@@ -233,11 +253,13 @@ describe("the export", () => {
     await member(f, "bo@example.test", ada.code, "=Bo");
     await join(f, "cy@example.test", ada.code);
     await recalc(f);
-    const out = await readWaitlistExport(wsA, db, f.id);
-    expect(out?.form).toMatchObject({ id: f.id, slug: "launch", live: true });
-    expect(out?.form.definition.questions.map((q) => q.id)).toEqual(["q1", "q2"]);
+    const found = await findWaitlistExport(wsA, db, f.id);
+    expect(found).toMatchObject({ id: f.id, slug: "launch", live: true });
+    expect(found?.definition.questions.map((q) => q.id)).toEqual(["q1", "q2"]);
+    const out = await exportAll(wsA, f.id, 2);
+    expect(out.batches).toBe(2);
     expect(
-      out?.entries.map((e) => [
+      out.entries.map((e) => [
         e.email,
         e.position,
         e.referredBy,
@@ -351,7 +373,7 @@ describe("10,000 entries", () => {
     const middle = await page(ws, f.id, 6000);
     const listMs = performance.now() - started;
     started = performance.now();
-    const out = await readWaitlistExport(ws, db, f.id);
+    const out = await exportAll(ws, f.id);
     const exportMs = performance.now() - started;
     console.info(
       `10,000 entries: two list pages in ${Math.round(listMs)} ms, export in ${Math.round(exportMs)} ms`,
@@ -360,9 +382,10 @@ describe("10,000 entries", () => {
     expect(first?.rows).toHaveLength(50);
     expect(first?.leaders).toHaveLength(LEADERBOARD_SIZE);
     expect(middle?.rows).toHaveLength(50);
-    expect(out?.entries).toHaveLength(10000);
-    expect(out?.entries.reduce((n, e) => n + e.counted, 0)).toBe(
-      out?.entries.filter((e) => e.referredBy !== null && e.verifiedAt !== null).length,
+    expect(out.entries).toHaveLength(10000);
+    expect(new Set(out.entries.map((e) => e.refCode)).size).toBe(10000);
+    expect(out.entries.reduce((n, e) => n + e.counted, 0)).toBe(
+      out.entries.filter((e) => e.referredBy !== null && e.verifiedAt !== null).length,
     );
     expect(listMs).toBeLessThan(2000);
     expect(exportMs).toBeLessThan(5000);
