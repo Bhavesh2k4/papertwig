@@ -1,7 +1,13 @@
 "use client";
 
-import type { FormDefinition, Layout } from "@papertwig/core";
-import { addSection, deleteSection, replaceSection, setLayout } from "@papertwig/core/form-edit";
+import { type FormDefinition, type Layout, PrivacyAddress } from "@papertwig/core";
+import {
+  addSection,
+  deleteSection,
+  replaceSection,
+  setLayout,
+  setSettings,
+} from "@papertwig/core/form-edit";
 import { FORM_LIMITS as L } from "@papertwig/core/form-rules";
 import { NAME_MAX } from "@papertwig/core/project-rules";
 import { Button } from "@papertwig/ui/components/button";
@@ -17,7 +23,8 @@ const LAYOUTS: [Layout, string][] = [
   ["sections", "Pages"],
 ];
 
-// Settings › General: the form's name, its layout and, for sections, the pages.
+// Settings › General: the form's name, its layout, the privacy notice link and, for
+// sections, the pages.
 export function GeneralSettings({
   name,
   onRename,
@@ -31,6 +38,9 @@ export function GeneralSettings({
 }) {
   const sections = draft.sections ?? [];
   const layoutId = useId();
+  const privacy = draft.settings?.privacyUrl ?? "";
+  const privacyProblem =
+    privacy === "" ? undefined : PrivacyAddress.safeParse(privacy).error?.issues[0]?.message;
   return (
     <>
       <SettingsCard title="General">
@@ -66,6 +76,18 @@ export function GeneralSettings({
             ))}
           </fieldset>
         </div>
+        <TextField
+          inline="wide"
+          label="Privacy notice link"
+          value={privacy}
+          placeholder="https://"
+          maxLength={L.urlChars}
+          error={privacyProblem}
+          onChange={(v) =>
+            edit((d) => setSettings(d, { privacyUrl: v.trim() === "" ? undefined : v.trim() }))
+          }
+          hint="Shown as a Privacy notice link at the foot of your form. Point it at your own notice."
+        />
       </SettingsCard>
 
       {draft.layout === "sections" ? (

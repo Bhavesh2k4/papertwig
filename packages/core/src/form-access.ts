@@ -20,6 +20,7 @@ export function settingsOf(def: FormDefinition) {
     closeAt: s.closeAt,
     maxResponses: s.maxResponses,
     onePerPerson: s.onePerPerson ?? false,
+    privacyUrl: s.privacyUrl,
     preview: s.preview ?? {},
   };
 }

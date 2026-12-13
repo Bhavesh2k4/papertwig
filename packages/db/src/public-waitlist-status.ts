@@ -1,14 +1,19 @@
 import { VERIFY_LINK_TTL_MS } from "@papertwig/core/waitlist";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gt, isNotNull, or, sql } from "drizzle-orm";
 import type { Db } from "./outbox.ts";
 import { form } from "./schema/form.ts";
 import { project } from "./schema/project.ts";
+import { submission } from "./schema/submission.ts";
+import { upload } from "./schema/upload.ts";
 import { waitlist, waitlistEntry } from "./schema/waitlist.ts";
 
 // A waitlist member's link as the pages Worker reads it (Phase 4 slice 5; ARCHITECTURE.md,
 // Waitlist status). Like public-waitlist.ts, not a tenant repository: the workspace comes
 // from the entry the token's hash finds on the host's project, never from request input,
 // and the referral counts are scoped by it.
+//
+// Leaving (slice 7): the same link lets the person remove themselves, from the confirm
+// button's page or the status page. Their response goes, and the entry with it.
 
 /** What a person's link shows: the confirm button, or (once confirmed) their status. */
 export type EntryLink =
@@ -108,4 +113,72 @@ async function friendsOf(
       ),
     );
   return { counted: friends?.counted ?? 0, pending: friends?.pending ?? 0 };
+}
+
+/**
+ * The person whose link this is leaves the waitlist (Phase 4 slice 7): their response is
+ * deleted, and its entry with it (cascade), as the owner's Remove does. Works on the links
+ * findEntryLink shows: a live unconfirmed one, or a confirmed one. Their friends stay, no
+ * longer referred; a confirmed entry's going marks positions as changed (trigger). The
+ * email can join again. True when something was removed; false for a dead link, another
+ * project's, or a second press.
+ */
+export async function leaveWaitlist(
+  db: Db,
+  projectSlug: string,
+  tokenHash: string,
+  now: Date,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        workspaceId: waitlistEntry.workspaceId,
+        formId: waitlistEntry.formId,
+        submissionId: waitlistEntry.submissionId,
+      })
+      .from(waitlistEntry)
+      .innerJoin(
+        form,
+        and(eq(form.workspaceId, waitlistEntry.workspaceId), eq(form.id, waitlistEntry.formId)),
+      )
+      .innerJoin(
+        project,
+        and(eq(project.workspaceId, form.workspaceId), eq(project.id, form.projectId)),
+      )
+      .where(
+        and(
+          eq(waitlistEntry.verifyTokenHash, tokenHash),
+          eq(project.slug, projectSlug),
+          or(
+            isNotNull(waitlistEntry.verifiedAt),
+            gt(waitlistEntry.verifySentAt, new Date(now.getTime() - VERIFY_LINK_TTL_MS)),
+          ),
+        ),
+      )
+      .for("update", { of: waitlistEntry });
+    if (!row) return false;
+    // As submission.ts dropSubmissions, which takes a signed-in WorkspaceId: the response's
+    // files are detached (the jobs Worker's sweep deletes them within a day), then it goes.
+    await tx
+      .update(upload)
+      .set({ submissionId: null, submissionCreatedAt: null })
+      .where(
+        and(
+          eq(upload.workspaceId, row.workspaceId),
+          eq(upload.formId, row.formId),
+          eq(upload.submissionId, row.submissionId),
+        ),
+      );
+    const gone = await tx
+      .delete(submission)
+      .where(
+        and(
+          eq(submission.workspaceId, row.workspaceId),
+          eq(submission.formId, row.formId),
+          eq(submission.id, row.submissionId),
+        ),
+      )
+      .returning({ id: submission.id });
+    return gone.length > 0;
+  });
 }

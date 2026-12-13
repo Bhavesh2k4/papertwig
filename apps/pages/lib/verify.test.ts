@@ -1,7 +1,7 @@
 import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
 import { hashVerifyToken, newVerifyToken } from "@papertwig/core/waitlist";
 import { describe, expect, it, vi } from "vitest";
-import { handleVerify, type VerifyDeps } from "./verify.ts";
+import { handleLeave, handleVerify, type LeaveDeps, type VerifyDeps } from "./verify.ts";
 
 const parsed = parsePagesUrl("https://{project}.papertwig.link");
 if (!parsed) throw new Error("bad setting");
@@ -100,5 +100,71 @@ describe("handleVerify", () => {
     expect(res.status).toBe(404);
     expect(d.allow).not.toHaveBeenCalled();
     expect(d.verify).not.toHaveBeenCalled();
+  });
+});
+
+function leaveDeps(over: Partial<LeaveDeps> = {}) {
+  return {
+    site,
+    allow: vi.fn(async () => true),
+    leave: vi.fn(async () => true),
+    now: () => NOW,
+    ...over,
+  } satisfies LeaveDeps;
+}
+
+describe("handleLeave", () => {
+  it("removes this host's entry by its hash, then says so without the token", async () => {
+    const d = leaveDeps();
+    const res = await handleLeave(post(form(TOKEN)), d);
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/verify?status=left");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(d.allow).toHaveBeenCalledWith("leave:203.0.113.9");
+    expect(d.leave).toHaveBeenCalledWith("acme", await hashVerifyToken(TOKEN), NOW);
+  });
+
+  it("sends a dead link back to its page, which says it no longer works", async () => {
+    const d = leaveDeps({ leave: vi.fn(async () => false) });
+    const res = await handleLeave(post(form(TOKEN)), d);
+    expect(res.headers.get("location")).toBe(link({ token: TOKEN }));
+  });
+
+  it("refuses a bad token without reading the database", async () => {
+    const d = leaveDeps();
+    const res = await handleLeave(post(form("abc")), d);
+    expect(res.headers.get("location")).toBe("/verify?status=invalid");
+    expect(d.leave).not.toHaveBeenCalled();
+  });
+
+  it("reads the token from the body only", async () => {
+    const d = leaveDeps();
+    const req = new Request(`https://acme.papertwig.link/verify/leave?token=${TOKEN}`, {
+      method: "POST",
+      headers: { host: "acme.papertwig.link", origin: "https://acme.papertwig.link" },
+      body: "",
+    });
+    const res = await handleLeave(req, d);
+    expect(res.headers.get("location")).toBe("/verify?status=invalid");
+    expect(d.leave).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the question over the rate limit", async () => {
+    const d = leaveDeps({ allow: vi.fn(async () => false) });
+    const res = await handleLeave(post(form(TOKEN)), d);
+    expect(res.headers.get("location")).toBe(link({ token: TOKEN, leave: "1", status: "busy" }));
+    expect(d.leave).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["another site", { origin: "https://evil.example" }],
+    ["no origin", { origin: null }],
+    ["the app's host", { host: "app.papertwig.com", origin: "https://app.papertwig.com" }],
+  ])("refuses a post from %s", async (_, headers) => {
+    const d = leaveDeps();
+    const res = await handleLeave(post(form(TOKEN), headers), d);
+    expect(res.status).toBe(404);
+    expect(d.allow).not.toHaveBeenCalled();
+    expect(d.leave).not.toHaveBeenCalled();
   });
 });

@@ -8,11 +8,11 @@ import {
   statusShareLinks,
 } from "@papertwig/core/waitlist-status";
 import { type EntryLink, findEntryLink } from "@papertwig/db/public-waitlist-status";
-import { Button } from "@papertwig/ui/components/button";
+import { Button, buttonVariants } from "@papertwig/ui/components/button";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { pagesSite, withPagesDb } from "@/lib/server.ts";
-import { VERIFY_STATUS, type VerifyStatus } from "@/lib/verify.ts";
+import { LEAVE_PARAM, VERIFY_STATUS, type VerifyStatus } from "@/lib/verify.ts";
 import { SharePanel } from "./share-panel";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,9 @@ export const dynamic = "force-dynamic";
 // The token is in the address (as `token`, which Cloudflare's logs blank), so the page is
 // never indexed or stored, and sends only its origin as referrer: never the token, while the
 // button's post keeps the Origin header the confirm route checks ("no-referrer" would make
-// it null). Expired, replaced and unknown links read the same.
+// it null). Expired, replaced and unknown links read the same. With `leave=1` (slice 7) it
+// asks before the person leaves; that button posts to /verify/leave, so again opening a
+// link removes nobody.
 export const metadata: Metadata = {
   title: "Your waitlist spot",
   referrer: "strict-origin",
@@ -38,6 +40,15 @@ export default async function VerifyPage({ searchParams }: Search) {
   const status = statusOf(query.status);
   const raw = query[LINK_TOKEN_PARAM];
   const token = typeof raw === "string" ? raw : "";
+  if (status === "left") {
+    return (
+      <Frame title="You've left the waitlist">
+        <p className="text-lg text-muted-foreground">
+          We've deleted your email and your place on the list. You can join again any time.
+        </p>
+      </Frame>
+    );
+  }
   const found = await findLink(token);
 
   if (!found) {
@@ -50,9 +61,19 @@ export default async function VerifyPage({ searchParams }: Search) {
       </Frame>
     );
   }
+  if (query[LEAVE_PARAM] === "1") {
+    return <Leave token={token} link={found.link} busy={status === "busy"} />;
+  }
   if (found.link.state === "status") {
     const address = formUrl(pagesSite(), found.project, found.link.formSlug);
-    return <Status entry={found.link} address={address} justConfirmed={status === "confirmed"} />;
+    return (
+      <Status
+        entry={found.link}
+        address={address}
+        token={token}
+        justConfirmed={status === "confirmed"}
+      />
+    );
   }
   return (
     <Frame title="Confirm your email">
@@ -70,7 +91,57 @@ export default async function VerifyPage({ searchParams }: Search) {
           Confirm my email
         </Button>
       </form>
+      <p className="text-sm text-muted-foreground">
+        Didn't sign up? <LeaveLink token={token}>Remove this email</LeaveLink>
+      </p>
     </Frame>
+  );
+}
+
+/** Asks before the person leaves; the button posts the token to /verify/leave. */
+function Leave({ token, link, busy }: { token: string; link: EntryLink; busy: boolean }) {
+  const confirmed = link.state === "status";
+  return (
+    <Frame title={confirmed ? "Leave the waitlist?" : "Remove this email?"}>
+      <p className="text-lg text-muted-foreground">
+        {confirmed
+          ? `This deletes your email and your place on the ${link.formName} waitlist. Friends you invited keep their places.`
+          : `This deletes the signup for the ${link.formName} waitlist made with this email.`}
+      </p>
+      <form method="post" action="/verify/leave" className="grid gap-3">
+        <input type="hidden" name={LINK_TOKEN_PARAM} value={token} />
+        {busy ? (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            Too many tries. Wait a minute, then try again.
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" size="lg" variant="destructive">
+            {confirmed ? "Leave the waitlist" : "Remove this email"}
+          </Button>
+          <a href={linkTo(token)} className={buttonVariants({ size: "lg", variant: "outline" })}>
+            {confirmed ? "Keep my place" : "Go back"}
+          </a>
+        </div>
+      </form>
+    </Frame>
+  );
+}
+
+function linkTo(token: string, leave = false): string {
+  const query = new URLSearchParams({ [LINK_TOKEN_PARAM]: token });
+  if (leave) query.set(LEAVE_PARAM, "1");
+  return `/verify?${query}`;
+}
+
+function LeaveLink({ token, children }: { token: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={linkTo(token, true)}
+      className="rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {children}
+    </a>
   );
 }
 
@@ -79,11 +150,13 @@ type StatusEntry = Extract<EntryLink, { state: "status" }>;
 function Status({
   entry,
   address,
+  token,
   justConfirmed,
 }: {
   entry: StatusEntry;
   /** The waitlist's own address on this host. */
   address: string;
+  token: string;
   justConfirmed: boolean;
 }) {
   const title = entry.position === null ? "You're on the list" : `You're #${entry.position}`;
@@ -119,7 +192,8 @@ function Status({
         )}
       </section>
       <p className="text-sm text-muted-foreground">
-        Keep the email we sent you: its link brings you back to this page.
+        Keep the email we sent you: its link brings you back to this page. Changed your mind?{" "}
+        <LeaveLink token={token}>Leave the waitlist</LeaveLink>
       </p>
     </Frame>
   );

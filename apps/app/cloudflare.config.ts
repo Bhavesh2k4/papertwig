@@ -13,8 +13,10 @@ export default defineConfig({
     entrypoint: "vinext/server/fetch-handler",
     compatibilityDate: "2026-12-03",
     compatibilityFlags: ["nodejs_compat"],
-    // Until custom domains (Phase 2 and 3), the workers.dev URL is how each environment is reached.
+    // Preview is reached on its workers.dev URL; production also on papertwig.com, a custom
+    // domain cf attaches on deploy (Phase 4 slice 7). The workers.dev URL stays for checks.
     workersDev: true,
+    ...(mode === "production" ? { domains: ["papertwig.com"] } : {}),
     observability: { enabled: true },
     // Run next to the Neon database in Frankfurt (DECISIONS.md, 2026-12-04: ~5 ms a query).
     placement: { region: "aws:eu-central-1" },
@@ -52,6 +54,9 @@ export default defineConfig({
       // Signs short-lived links to visitors' files, checked by the pages Worker (core
       // file-link.ts). Same value as the pages Worker's.
       FILE_LINK_KEY: bindings.secret(),
+      // Production only: the addresses that may create an account, comma-separated, until
+      // terms and abuse handling (Phase 7). Preview and local builds leave it out: anyone.
+      ...(mode === "production" ? { SIGNUP_EMAILS: bindings.secret() } : {}),
       // vinext prints every request error's message and stack unless this is set. Built
       // Workers keep it on so only logRequestError's redacted line reaches Workers Logs;
       // `vite dev` leaves it off to keep full stack traces locally.

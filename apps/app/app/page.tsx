@@ -11,6 +11,11 @@ export default function Home() {
           Sign in
         </Link>
       </p>
+      <p className="mt-4">
+        <Link href="/privacy" className="text-tool-ink underline underline-offset-4">
+          Privacy notice
+        </Link>
+      </p>
     </main>
   );
 }

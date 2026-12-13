@@ -265,6 +265,16 @@ workspace, form and kind `waitlist`. None joins `waitlist_entry` to itself: frie
 counted on the referrer index and matched to referrers in code, so a table with no
 statistics yet cannot turn them into nested loops.
 
+**Leaving a waitlist and privacy links** (Phase 4 slice 7). The person's link (confirm page
+or status page) has a "Leave the waitlist" (or "Remove this email") link to `?leave=1`,
+which only asks; its button posts the token to `POST /verify/leave`, behind the confirm
+route's checks (this host's project, same Origin, token in a 1 KB body, the submit rate
+limit keyed `leave:`). db `leaveWaitlist` takes a live or confirmed link on the host's
+project, locks the entry, detaches the response's files and deletes the response; the
+cascade and the delete trigger do the rest, as for the owner's Remove. Any form can carry
+an https "Privacy notice link" (`settings.privacyUrl`), shown under the public form in a
+new tab with no opener or referrer. Papertwig's own short notice is the app's `/privacy`.
+
 **Views and form funnel.** Write one Analytics Engine data point per view, form
 start, step reached and completion. A cron job rolls them into `stats_daily` and usage
 counters. Counts are approximate; view caps are soft limits.
@@ -283,7 +293,12 @@ Entitlements are read from our database, never live from Dodo.
 
 ## Environments
 
-Local (Docker Postgres), preview and production. Preview and production are separate
+Local (Docker Postgres), preview and production. Production: the app on `papertwig.com`
+(a custom domain in the app's config) and forms on `<project>.papertwig.link` (route
+`*.papertwig.link/*`; preview's `*--preview.papertwig.link/*` is more specific). Until
+Phase 7 only the addresses in the app's `SIGNUP_EMAILS` secret may create a production
+account. Email comes from `hello@mail.papertwig.com` (Resend, EU region) on preview and
+production; `vite dev` keeps Resend's test sender. Preview and production are separate
 Workers (`-preview` suffix, chosen by build mode in `cloudflare.config.ts`), separate Neon
 projects in Frankfurt and separate GitHub environments. Preview deploys after CI passes on
 `main`; production deploys by hand with the owner's approval. Details: `COMMANDS.md`.
@@ -358,7 +373,8 @@ bursts; archive old rows to R2. These are estimates: load test first.
 
 `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`,
-`IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY`, `OUTBOX_KEY`, `PAGES_URL` (app and pages,
+`IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY`, `OUTBOX_KEY`, `SIGNUP_EMAILS` (app,
+production only; blank locally), `PAGES_URL` (app and pages,
 not secret), `APP_URL` (jobs, not secret; the app's origin for email links), `FILE_LINK_KEY` (app and pages, secret), `TURNSTILE_SITE_KEY` (pages, not
 secret) and `TURNSTILE_SECRET_KEY` (pages, secret), `CLOUDFLARE_ACCOUNT_ID`,
 `CLOUDFLARE_API_TOKEN`. Local values live in one git-ignored file, `secrets/.env`,

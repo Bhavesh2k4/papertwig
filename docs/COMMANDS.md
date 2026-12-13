@@ -131,7 +131,9 @@ app and pages.
   `DATABASE_URL`) and on each Worker with
   `cf workers secrets update <name> --worker <worker> --type secret_text` (`--type` is
   required without a terminal; see its `--help`). Never in a file. App Worker: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
-  `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`, `PAGES_URL`, `FILE_LINK_KEY`.
+  `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`, `PAGES_URL`, `FILE_LINK_KEY`,
+  and in production `SIGNUP_EMAILS` (comma-separated addresses that may create an
+  account; blank in `secrets/.env`, where the local build asks for the name).
   Pages Worker: `PAGES_URL`, `FILE_LINK_KEY` and `OUTBOX_KEY` (same values as the app's),
   `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (from that environment's Turnstile
   widget, hostname `papertwig.link`, which covers its subdomains). Jobs Worker:
@@ -144,7 +146,8 @@ app and pages.
   namespace `papertwig-snapshots[-preview]` (its ID in `SNAPSHOTS_KV_IDS`, same file), and
   the R2 bucket `papertwig-uploads[-preview]` (bound by name; R2 must be enabled on the
   account in the dashboard first). Routes are in each Worker's `cloudflare.config.ts`
-  (`triggers.fetch`) and applied by `cf deploy`, or alone with
+  (`triggers.fetch`; the app's production custom domain `papertwig.com` under `domains`)
+  and applied by `cf deploy`, or alone with
   `cf workers triggers deploy --prebuilt --mode <mode>` after `cf build`. The upload and submit rate limiters need nothing
   created: their namespace numbers are in `uploadRateLimitNamespace` and
   `submitRateLimitNamespace`, same file.
