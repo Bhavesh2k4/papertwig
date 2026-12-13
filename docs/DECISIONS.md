@@ -2,6 +2,22 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-13: Phase 4 exit gate (zone rate-limiting rule on papertwig.link)
+
+- A Cloudflare rate-limiting rule on the `papertwig.link` zone, "Pages POST flood" (owner,
+  dashboard): URI path in `/submit`, `/verify/confirm`, `/verify/leave`, `/unlock`,
+  `/uploads`; more than 8 requests in 10 s from one IP blocks that IP for 10 s (the free
+  plan allows one rule, path only, 10 s periods). It covers preview and production hosts.
+  Why: the abuse test found the Workers rate limiting binding (`SUBMIT_LIMIT`, 10 a
+  minute) refused nothing in over 100 requests on preview and production, although the
+  deployed binding settings and the code are right. The rule blocks at the edge, before
+  the Worker. Tested: 30 parallel confirm POSTs gave 15 redirects and 15 Cloudflare 429s.
+  A blocked join shows the form's "not sent" message (non-JSON reply) and a retry is
+  safe; blocked confirm and leave posts show Cloudflare's block page for 10 s.
+- The binding stays in the code: harmless, and it may start working. Change if: the
+  binding is shown to limit, the rule proves too blunt (then a Postgres-backed counter
+  like the app's `rate_limit` table, as a planned slice), or the plan changes.
+
 ## 2026-12-13: Phase 4 slice 7 (dogfood: privacy, leaving, production)
 
 - Production now, with preview (owner, reverses "later" of 2026-12-07): the app on the

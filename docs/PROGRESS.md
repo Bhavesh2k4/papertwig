@@ -3,11 +3,57 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 04-waitlist-template (Phase 3 exit gate passed)
-**Current slice:** 7 (dogfood), on branch `dogfood-waitlist`, not yet in a PR. Next: owner's
-review of the code and the `/privacy` wording, merge (preview deploys), then the production
-steps under Open and a production deploy, then our waitlist published on both. PRs #31 to
-#33 and #35 to #38 (slices 1 to 6, navigation) are merged. Still open from Phase 3 slice 9:
-owner's check of a real summary on preview.
+**Current slice:** 7 (dogfood), merged in PR #39 (`94b42ed`) and deployed to preview and
+production. Next: exit gate. Abuse test run (below); open: five real people joining and
+referring. PRs
+#31 to #33 and #35 to #39 (slices 1 to 7, navigation) are merged. Still open from Phase 3
+slice 9: owner's check of a real summary on preview.
+
+## Phase 4 exit gate: abuse test on production, 2026-12-13
+
+Black-box probes against our published waitlist (`test-project.papertwig.link/papertwig`)
+from the owner's machine with curl. No entry was stored and no email sent: every join
+used a fake Turnstile token, which is refused before anything is written.
+
+- Production checks first: both deploys ran on `94b42ed`. `papertwig.com` serves the app
+  (home, `/privacy`, sign-in). Live tails of both pages Workers showed
+  `test.papertwig.link` reaching only `papertwig-pages` and `test--preview.papertwig.link`
+  only `papertwig-pages-preview`, so the production route does not take preview hosts.
+  Google sign-in redirects with the production client and
+  `https://papertwig.com/api/auth/callback/google`. A sign-in link for an address not in
+  `SIGNUP_EMAILS` shows the usual "check your email" page and logs `auth.signup_closed`
+  (nothing sent).
+- Join (`POST /submit`): cross-site Origin 403, no Origin 403, bad form slug 400, unknown
+  form 404, 2 MB body 413, broken JSON 400, missing email 400 naming the question, fake
+  Turnstile token 403, Cloudflare's always-pass test token 403 (production checks the
+  real secret). Page headers: CSP `frame-ancestors 'none'`, `X-Frame-Options: DENY`,
+  `nosniff`, no-store; real Turnstile site key; no analytics beacon.
+- Confirm and leave: cross-site POST 404 on both; a made-up token goes back to its link
+  without changing anything; a malformed token gives `status=invalid`; `GET
+  /verify/leave` is 405 (opening a link deletes nothing). The status page for a made-up
+  token says only "This link no longer works".
+- A `<script>` in `?ref=` is not echoed into the page.
+- **Finding: the per-IP rate limit never refused anything.** 12 sequential and 40
+  parallel joins (limit 10 a minute) all reached Turnstile and got 403, none 429; 25
+  quick confirm POSTs on production and on preview all went through, none `status=busy`.
+  Cloudflare documents the binding as approximate and per location, but 0 refusals in
+  over 100 requests from one machine is more than that. The deployed version's bindings
+  are right (`cf workers versions get latest`: `SUBMIT_LIMIT` namespace 3603, 10 per 60 s;
+  `UPLOAD_LIMIT` 3601, 20 per 60 s) and the join, confirm and leave routes all pass
+  `allowSubmit` keyed by `cf-connecting-ip`. Cause unknown. The binding was never tested
+  deployed before (Phase 3 slice 7 used a stand-in). Impact is limited (joins still need Turnstile;
+  confirm and leave tokens are 256-bit), but there is no throttle on load or on the
+  confirm and leave endpoints. Mitigated the same day: the owner added a zone
+  rate-limiting rule on `papertwig.link` (more than 8 POSTs to those paths in 10 s from
+  one IP: blocked 10 s; DECISIONS 2026-12-13). 30 parallel confirm POSTs then gave 15
+  redirects and 15 Cloudflare 429s. The binding's failure is still unexplained.
+- One of 25 confirm POSTs returned no redirect once; a repeat of 25 with a live tail gave
+  25 redirects and no errors. Not reproduced.
+- Our published waitlist first had no privacy link; the owner set
+  `https://papertwig.com/privacy` and republished, and the live page now links it.
+- Owner, in a browser: a real join on production, and the confirmation email from
+  `hello@mail.papertwig.com` arrived. Not tested yet: duplicate email, self-referral and plus-address tricks
+  (unit and database tests cover them), leaving on production.
 
 ## Phase 4 slice 7: dogfood (privacy, leaving, production), 2026-12-13
 
