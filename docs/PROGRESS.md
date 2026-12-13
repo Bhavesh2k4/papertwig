@@ -65,6 +65,9 @@ from Phase 3 slice 9: owner's check of a real summary on preview.
   `security-headers` cases. E2E `embed.spec.ts` 5/5, new: a bad entry is flagged; with
   `example.com` and `*.example.org` the customer's page gets Chrome's refusal while the
   hosted link still loads; adding `customer.localhost:4399` shows it; emptying gives `*`.
+  Gates after this change: `check`, `typecheck`, `test` 964/964, `build`; full `pnpm e2e`
+  113/114, the one failure (`form-uploads` typed signature: it clicks before the page is
+  ready) passed 7/7 twice on rerun.
 - Not tested: a real React app and a site builder (manual, owner; the single-page case is
   simulated in e2e); a redirect ending inside a frame (paid plans only; code path untested);
   Firefox and Safari; anything on preview or production.
