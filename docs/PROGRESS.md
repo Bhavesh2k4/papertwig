@@ -77,6 +77,16 @@ Phase 6 (billing and custom domains).
   and pages, preview and production). The acceptance box in the phase file is left for
   after the preview check.
 
+- Preview deploy of #49 (run 49238307978, 2026-12-14): migration 0019 applied, smoke
+  check passed; a visit to the live preview waitlist got 204 for view, seen and start and
+  the points are in `papertwig_form_events_preview`. The 08:07 rollup failed
+  (`AnalyticsSQLAPIError`, 422): the SQL API drops a plain column given an alias and
+  refuses the alias in GROUP BY. Fix (branch `rollup-sql-aliases`): the query selects
+  `blob1`-`blob4` as they are, `dailyStats` and the cut-short check read those names, and
+  the log keeps the API's message. The generated query, run with `cf sql query` on the
+  preview dataset (times written in; the CLI cannot send `$since`/`$until`), gave one
+  entry through `dailyStats`. Not yet seen: the binding with parameters, and a row in
+  preview `stats_daily` (first rollup after this deploys).
 - Follow-up (branch `self-link-referrer`): on preview, `/api/self` answered
   `referrer-policy: strict-origin-when-cross-origin`: the proxy's headers replace a route's
   own, so the route's `no-referrer` was lost. Nothing leaked (the signed URL is never a page,

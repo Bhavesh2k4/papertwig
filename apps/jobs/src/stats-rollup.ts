@@ -43,7 +43,13 @@ export async function rollUpFormStats(deps: RollupDeps): Promise<RollupResult> {
     }
   } catch (err) {
     const retryable = (err as { retryable?: unknown } | null)?.retryable === true;
-    log.error("stats.rollup", { error: err instanceof Error ? err.name : "unknown", retryable });
+    // The SQL API's message says what it refused (a column, a function); it holds the query
+    // and IDs at most, never an address or an answer.
+    log.error("stats.rollup", {
+      error: err instanceof Error ? err.name : "unknown",
+      message: err instanceof Error ? err.message.slice(0, 300) : "",
+      retryable,
+    });
     return { ok: false };
   }
   const { stats, dropped } = dailyStats(rows);
@@ -56,10 +62,11 @@ export async function rollUpFormStats(deps: RollupDeps): Promise<RollupResult> {
   return result;
 }
 
+// The row's columns as the SQL API names them (core rollupQuery): blob1 workspace, blob2 form.
 function withoutLast(stats: DailyStats[], last: unknown): DailyStats[] {
-  const r = last as { workspace_id?: unknown; form_id?: unknown; day?: unknown } | undefined;
+  const r = last as { blob1?: unknown; blob2?: unknown; day?: unknown } | undefined;
   const day = typeof r?.day === "string" ? r.day.slice(0, 10) : null;
   return stats.filter(
-    (s) => !(s.workspaceId === r?.workspace_id && s.formId === r?.form_id && s.day === day),
+    (s) => !(s.workspaceId === r?.blob1 && s.formId === r?.blob2 && s.day === day),
   );
 }
