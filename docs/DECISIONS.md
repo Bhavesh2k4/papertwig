@@ -2,6 +2,32 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-14: Phase 5 slice 5 (QR codes)
+
+- Owner approved: a plain QR code on every plan (the phase asks for one per published
+  form); designing it (presets, shapes, colours, caption, logo) on Starter and up, a new
+  `qrStyle` paid feature. Forms and waitlists alike (both use the builder's Share tab).
+  Not built: picture-style codes that blend a photo in, gradients, scan counts.
+- Our own SVG renderer on `qrcode`'s encoder (`lib/core/qrcode.js`, typed from
+  `@types/qrcode`), not `qr-code-styling`: it needs the browser's DOM, so it cannot run in
+  core or be unit tested, and does not check contrast. The main `qrcode` entry loads file
+  renderers that need Node's `fs`, so we import the encoder only.
+- Contrast floor 7:1 (WCAG AAA), not the 4.5:1 in the approved plan: in the e2e decoder
+  sweep (jsqr), grey dots at 4.5:1 failed at some sizes (1200, 1800, 2048 px) once the grid
+  was denser; every pair at 7:1 passed (grey at 7.0:1, every shape, 300 to 2400 px, and 40
+  random colour pairs just above 7:1, with and without a logo). Dots must also be darker
+  than the background. Timing, alignment and format modules stay square in every style:
+  drawn as dots, the round styles failed at large sizes. Change if: a stronger decoder
+  test shows a lower floor is safe, or owners ask for light-on-dark codes.
+- The design applies at once and is not versioned (like the password): it changes no
+  page, only what the owner downloads. A logo is one of the form's pictures (upload
+  purpose `picture`, checked on save). The builder reads it from the pages host, which
+  now sends `Access-Control-Allow-Origin: <APP_URL>` on pictures only; the app still
+  serves no customer content. Change if: custom domains (Phase 6) change a form's link,
+  as printed codes then point at the old one (slugs are fixed, so today they never do).
+- Follow-up, not this slice (owner, 2026-12-14): a wide logo and pictures placed on any
+  page of the form, for slice 6 (themes) or Phase 5b; the upload path is the same.
+
 ## 2026-12-14: Phase 5 slice 4 (outgoing webhooks)
 
 - Owner approved the plan: follow `plans.ts`, so Free (every workspace until Phase 6) has

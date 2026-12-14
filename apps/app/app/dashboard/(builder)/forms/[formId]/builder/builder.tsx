@@ -10,6 +10,7 @@ import type { FormDefinition, FormProblem } from "@papertwig/core";
 import { settingsOf } from "@papertwig/core/form-access";
 import type { FormKind } from "@papertwig/core/form-templates";
 import type { PlanKey } from "@papertwig/core/plans";
+import type { QrStyle } from "@papertwig/core/qr-rules";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { publishFormAction, saveDraftAction } from "../../../../(app)/forms/actions";
 import { type BuilderTab, FormBar, tabHref } from "../form-bar";
@@ -39,6 +40,7 @@ export function Builder({
   problems: initialProblems,
   plan,
   hasPassword,
+  qrStyle,
   tab: initialTab,
 }: {
   id: string;
@@ -52,6 +54,8 @@ export function Builder({
   problems: FormProblem[];
   plan: PlanKey;
   hasPassword: boolean;
+  /** The Share tab's QR code design (the plain code unless the plan allows another). */
+  qrStyle: QrStyle;
   tab: BuilderTab;
 }) {
   const [doc, setDoc] = useState<Doc>({ name: initial.name, draft: initial.draft });
@@ -174,6 +178,8 @@ export function Builder({
               live={live !== null}
               status={<LiveStatus url={url} live={live} />}
               embedSites={settingsOf(doc.draft).embedSites}
+              plan={plan}
+              qrStyle={qrStyle}
             />
           )}
         </main>

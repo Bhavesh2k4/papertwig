@@ -4,20 +4,71 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current slice:** 4 (outgoing webhooks), pushed on branch `webhooks`, pull request to
-`main` (PR #44; slices 2 and 3 merged with PR #43). `WEBHOOK_ENCRYPTION_KEY` is set on the
-preview and production app and jobs Workers (2026-12-14). `APP_URL` was missing on both pages Workers,
-so the preview deploy of the PR #43 merge (`775fe39`) failed at the pages step (`cf deploy`
-refuses a missing required secret): preview jobs runs #43's code, preview app and pages
-still run `9a46a01`. Set on 2026-12-14 (owner approved): `papertwig-pages-preview` →
-`https://papertwig-app-preview.bhavesh-oct2k4.workers.dev`, `papertwig-pages` →
-`https://papertwig.com`. Re-run the failed preview deploy to bring preview up to date. Slice 1 (loader, PR #41; allowed sites, PR #42) is
+**Current slice:** 5 (QR codes), pushed on branch `qr-code`, pull request to `main` (PR #45). Slice 4 (webhooks) is
+merged (PR #44). `APP_URL` was missing on both pages Workers, so the preview deploy of
+the PR #43 merge (`775fe39`) failed at the pages step (preview jobs runs #43's code,
+preview app and pages still run `9a46a01`); set on 2026-12-14 (owner approved):
+`papertwig-pages-preview` → `https://papertwig-app-preview.bhavesh-oct2k4.workers.dev`,
+`papertwig-pages` → `https://papertwig.com`. Re-run the failed preview deploy to bring
+preview up to date. Slice 1 (loader, PR #41; allowed sites, PR #42) is
 merged and its checks are done. Workers is on the Free plan until just before launch
 (owner, 2026-12-14): large exports need Paid. Still open from the waitlist link change: the
 owner's check of a real confirmation email on preview. Still open from Phase 3 slice 9:
 owner's check of a real summary on preview.
 **Next phases:** Phase 5b, UI improvements (owner, 2026-12-13; items as the owner names
-them), then Phase 6 (billing and custom domains).
+them; added 2026-12-14: a wide logo and pictures on any page of the form, unless slice 6
+takes them), then Phase 6 (billing and custom domains).
+
+## Phase 5 slice 5: QR codes, 2026-12-14
+
+- Share tab › QR code, for published forms and waitlists: a preview, downloads as SVG and
+  as a 1024 or 2048 px PNG. Free gets the plain black-on-white code. Starter and up
+  (`qrStyle`, new in `PAID_FEATURES`) design it: four presets, dot shapes (square,
+  rounded, dots, classy), corner shapes (square, rounded, circle), dot, corner and
+  background colours, a caption band (24 characters) and a logo uploaded like other form
+  pictures. Colours that would not scan show a message, Save turns off and the preview
+  keeps the last design that scans. "Back to plain" clears it. Saved at once, not
+  versioned; a saved design is not drawn on Free. DECISIONS 2026-12-14; ARCHITECTURE (QR
+  codes, Upload).
+- Core `qr-rules.ts` (no Zod; drawing) and `qr.ts` (schema, `checkQrSave`,
+  `effectiveQrStyle`); `contrast.ts` moved from ui to core (ui re-exports it). Migration
+  0018 (`form.qr_style`), applied locally. Db `form-qr.ts`. Pages `/files/<id>` sends
+  `Access-Control-Allow-Origin: <APP_URL>` on pictures only, so the builder can embed the
+  logo in a PNG.
+- Changed from the approved plan: contrast floor 7:1, not 4.5:1, and timing and alignment
+  modules always square, both because the decoder sweep failed without them (DECISIONS).
+  No warning about slugs: they never change.
+- Dependencies (owner approved): `qrcode` 1.5.4 (core; encoder only), `@types/qrcode` 1.5.6
+  and `jsqr` 1.4.0 (dev). Client cost: about 10 KB gzipped (qr-rules with the encoder,
+  measured with esbuild), in the builder's chunk only; Zod stays out of it.
+- Env and secrets: nothing new for any Worker. The pages Worker reads `APP_URL`, which it
+  already has; without it pictures still serve, only the logo in a PNG fails.
+- Evidence: core `qr.test.ts` 37 (presets, light on dark, 7:1 edge both sides, any colour
+  pair by fast-check, hex, shapes, caption, the plan check, Free ignores a saved design,
+  logo data URLs only (no SVG), error correction M and H, logo within 22% and dots under
+  it left out, quiet zone, caption escaped, every shape pair). Db `form-qr.db.test.ts` 5
+  (save, read, null; own picture as logo; another form's or workspace's picture, an answer
+  file or a made-up id refused with the old design kept; another workspace cannot read or
+  change it; missing form). Pages `files.test.ts` 3 new (the app may read a picture; never
+  a visitor's file; no header without APP_URL). E2E new `qr.spec.ts` (4): every preset and
+  every dot × corner pair at the lowest contrast, with a caption, with and without a dark
+  logo, at 300 to 2048 px, decodes to the link (jsqr); Free: a draft says publish first, a
+  published form's preview, SVG and 2048 px PNG all decode to its link, no designer,
+  keyboard focus with a visible ring, screens at 390 and 1440 px; a design saved in SQL
+  is not drawn on Free; a waitlist's code decodes to its link. `pnpm check`, `typecheck`,
+  `test` 1165/1165, `test:db` 275/275, `build`.
+- Starter checked by hand: `PLAN` set to `starter` locally and a throwaway spec (deleted,
+  `PLAN` reverted): preset saved and kept on reload, white and grey dots refused with the
+  message and the old preview kept, a logo uploaded and drawn after reload (read from the
+  pages host), caption, PNG at 2048 px and SVG both with the logo decode to the link, dots
+  and circle corners decode, preset by keyboard, back to plain. Screens at 390 and 1440 px
+  (again after the full run, same way).
+- Full `pnpm e2e`: 124/125; the one failure was an older test (`form-uploads` typed
+  signature, waiting for the `/uploads` reply, the same file as last slice's flaky run),
+  which passed alone (7/7). Not a clean full run.
+- Not tested: a real phone camera (jsqr only), printing, anything on preview or
+  production, the logo on a deployed pages host (CORS checked locally between :4301 and
+  the project's :4302 host only).
 
 ## Phase 5 slice 4: outgoing webhooks, 2026-12-14
 

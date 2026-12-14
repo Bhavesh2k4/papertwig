@@ -46,6 +46,12 @@ export const form = pgTable(
      * PBKDF2, never the password. Not versioned: setting or removing it applies at once.
      */
     passwordHash: text("password_hash"),
+    /**
+     * The QR code's design on the Share tab (Phase 5 slice 5; core qr.ts QrStyle), or null
+     * for the plain code. Not versioned: saving applies at once. Drawn only while the plan
+     * has `qrStyle`.
+     */
+    qrStyle: jsonb("qr_style"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

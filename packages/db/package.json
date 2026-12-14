@@ -8,6 +8,7 @@
     "./activity": "./src/activity.ts",
     "./form": "./src/form.ts",
     "./form-password": "./src/form-password.ts",
+    "./form-qr": "./src/form-qr.ts",
     "./outbox": "./src/outbox.ts",
     "./project": "./src/project.ts",
     "./public-form": "./src/public-form.ts",

@@ -10,12 +10,16 @@ import type { ServedFile } from "@papertwig/db/public-upload";
 //   checking the owner, and is always a download.
 // Either way the file must belong to a form of the host's project, and it is sent with
 // headers that stop a browser from running it as a page: nosniff, a sandboxing CSP and the
-// type its bytes were found to be.
+// type its bytes were found to be. A picture may also be read by the app's own pages
+// (CORS, APP_URL only), so the builder can draw a QR code's logo into a PNG (Phase 5
+// slice 5); a visitor's file never.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type FileDeps = {
   site: PagesSite;
+  /** The app's origin (APP_URL), allowed to read pictures; null when it is not set. */
+  appOrigin: string | null;
   find: (projectSlug: string, uploadId: string) => Promise<ServedFile | null>;
   checkLink: (
     uploadId: string,
@@ -52,8 +56,12 @@ export async function handleFile(
   const stored = await deps.get(file);
   if (!stored) return text(404, "File not found.");
 
+  // One fixed origin, the same on every response, so shared caches need no Vary.
+  const cors: Record<string, string> =
+    isPicture && deps.appOrigin ? { "access-control-allow-origin": deps.appOrigin } : {};
   return new Response(stored.body, {
     headers: {
+      ...cors,
       "content-type": file.contentType,
       "content-length": String(stored.size),
       "content-disposition": contentDisposition(isPicture ? "inline" : "attachment", file.name),

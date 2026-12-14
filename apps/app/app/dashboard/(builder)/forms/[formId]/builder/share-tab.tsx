@@ -2,21 +2,25 @@
 
 import { embedSnippets } from "@papertwig/core/embed-snippet";
 import { shareLinks } from "@papertwig/core/form-access";
+import type { PlanKey } from "@papertwig/core/plans";
+import type { QrStyle } from "@papertwig/core/qr-rules";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import { ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { CopyButton } from "../../../../copy-button";
 import { Group } from "./controls";
-import { SoonBadge } from "./plan-badge";
+import { QrCode } from "./qr-designer";
 
 // The Share tab (builder refresh): the form's link, to copy, open or post, and the HTML to
-// embed it on a site (Phase 5 slice 1). A QR code arrives later in Phase 5.
+// embed it on a site (Phase 5 slice 1), and its QR code (slice 5). Forms and waitlists alike.
 export function ShareTab({
   url,
   name,
   live,
   status,
   embedSites,
+  plan,
+  qrStyle,
 }: {
   url: string;
   name: string;
@@ -25,6 +29,8 @@ export function ShareTab({
   embedSites: readonly string[];
   /** Live or draft, the version, and whether the draft has unpublished changes. */
   status: ReactNode;
+  plan: PlanKey;
+  qrStyle: QrStyle;
 }) {
   const address = url.replace(/^https?:\/\//, "");
   return (
@@ -75,10 +81,14 @@ export function ShareTab({
           </p>
         )}
       </Group>
-      <Group title="QR code" action={<SoonBadge />}>
-        <p className="text-sm text-muted-foreground">
-          A printable QR code for the link arrives with themes.
-        </p>
+      <Group title="QR code">
+        {live ? (
+          <QrCode url={url} plan={plan} saved={qrStyle} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Publish the form to get a QR code for its link.
+          </p>
+        )}
       </Group>
     </div>
   );
