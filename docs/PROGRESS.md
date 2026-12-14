@@ -4,7 +4,10 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current slice:** 7 (form analytics), branch `form-analytics`, not committed; below.
+**Current slice:** none. Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
+(`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) waits
+until after Phase 5b (owner, 2026-12-14). Production was not deployed for slice 7; its next
+deploy (owner starts and approves) applies migrations 0015 to 0019.
 Slice 6 (themes, fonts and logo), PR #46, merged (`ccdde28`). The jobs
 Worker's `vite dev`, broken since about 2026-12-10, starts again (PR #47, merged `5b86580`;
 DECISIONS 2026-12-14, jobs dev server fix). Stop `pnpm dev` before `pnpm e2e` (COMMANDS):
@@ -14,7 +17,7 @@ its jobs Worker now really runs and clears the tests' outbox links. Full `pnpm e
 Workers: deploy run 49213315765 on 2026-12-14 applied migration 0018 to the preview
 database and passed its smoke check (pages `APP_URL` is set on `papertwig-pages-preview`
 and `papertwig-pages` since 2026-12-14). Production was last deployed on 2026-12-13
-(`94b42ed`); its next deploy (owner starts and approves) applies migrations 0015 to 0018.
+(`94b42ed`).
 Still open from slice 5: the owner's scan of a QR code with a phone on preview; the logo
 in a PNG on a deployed pages host waits for a paid workspace (Phase 6).
 Slice 1 (loader, PR #41; allowed sites, PR #42) is
@@ -22,9 +25,10 @@ merged and its checks are done. Workers is on the Free plan until just before la
 (owner, 2026-12-14): large exports need Paid. Still open from the waitlist link change: the
 owner's check of a real confirmation email on preview. Still open from Phase 3 slice 9:
 owner's check of a real summary on preview.
-**Next phases:** Phase 5b, UI improvements (owner, 2026-12-13; items as the owner names
-them; added 2026-12-14: pictures on any page of the form; slice 6 took the logo), then
-Phase 6 (billing and custom domains).
+**Next phases:** Phase 5b, UI improvements and styling (owner, 2026-12-13; items as the
+owner names them; added 2026-12-14: pictures on any page of the form; slice 6 took the
+logo), then Phase 5 slice 8 (templates) and the Phase 5 exit gate, then Phase 6 (billing
+and custom domains).
 
 ## Phase 5 slice 7: form analytics, 2026-12-14
 
@@ -85,8 +89,11 @@ Phase 6 (billing and custom domains).
   `blob1`-`blob4` as they are, `dailyStats` and the cut-short check read those names, and
   the log keeps the API's message. The generated query, run with `cf sql query` on the
   preview dataset (times written in; the CLI cannot send `$since`/`$until`), gave one
-  entry through `dailyStats`. Not yet seen: the binding with parameters, and a row in
-  preview `stats_daily` (first rollup after this deploys).
+  entry through `dailyStats`. After #51 deployed (`32eac32`), the 09:07 UTC rollup logged
+  `stats.rollup` ok (3 rows read, 1 written, none dropped), so the binding takes
+  `$since`/`$until`; preview `stats_daily` has the waitlist's row (2 views, 1 start, `q1`
+  seen 2, passed 0), and the owner saw the same on the preview Analytics tab. Slice 7's
+  acceptance box is ticked.
 - Follow-up (branch `self-link-referrer`): on preview, `/api/self` answered
   `referrer-policy: strict-origin-when-cross-origin`: the proxy's headers replace a route's
   own, so the route's `no-referrer` was lost. Nothing leaked (the signed URL is never a page,

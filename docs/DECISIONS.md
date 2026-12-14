@@ -2,6 +2,14 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-14: Templates after Phase 5b
+
+- Phase 5 slice 8 (templates gallery) moves to after Phase 5b (UI improvements and styling),
+  with the Phase 5 exit gate after it (owner). Why: the gallery is mostly cards and copy,
+  and building it before the restyle would mean styling it twice. A plan was drafted (six
+  templates in the "New form" dialog, no waitlist variants) but not approved; revisit it
+  then. Change if: a launch page needs templates before Phase 5b ends.
+
 ## 2026-12-14: Phase 5 slice 7 (form analytics)
 
 - Owner approved the plan. Events are Analytics Engine data points with IDs only (form,
