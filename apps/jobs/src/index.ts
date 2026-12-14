@@ -12,6 +12,13 @@ import { sweepUnattachedUploads } from "@papertwig/db/public-upload";
 import { takeEmail } from "@papertwig/db/public-waitlist";
 import { claimResponseDigest, queueResponseDigests } from "@papertwig/db/response-digest";
 import { queueDuePositions, recalculatePositions } from "@papertwig/db/waitlist-position";
+import {
+  claimDueDeliveries,
+  fanOutWebhooks,
+  finishDelivery,
+  pruneDeliveries,
+  readDeliveryTarget,
+} from "@papertwig/db/webhook-delivery";
 import { workspacePlan } from "@papertwig/db/workspace";
 import { sendEmail } from "@papertwig/email";
 import { parseEnv } from "@papertwig/platform";
@@ -21,6 +28,7 @@ import { log } from "@papertwig/platform/log";
 import { z } from "zod";
 import { consume } from "./consume.ts";
 import { createHandlers } from "./handlers.ts";
+import { sendDueWebhooks } from "./webhook-send.ts";
 
 // Unprocessed rows older than this were probably never enqueued (the app's queue send
 // failed after the row was written). Duplicate messages are harmless.
@@ -38,6 +46,14 @@ const QUEUE_BATCH = 100;
 
 // Waitlists whose positions changed, queued per minute; the rest wait for the next minute.
 const POSITIONS_LIMIT = 50;
+
+// Webhook deliveries sent per minute (Phase 5 slice 4). Each uses up to three requests
+// (two DNS lookups and the send); the Workers Free plan allows 50 per run. Claimed ones
+// are held for two minutes, longer than a run takes. Finished ones go after 30 days.
+const WEBHOOK_BATCH = 12;
+const WEBHOOK_HOLD_MS = 2 * 60_000;
+const WEBHOOK_KEEP_MS = 30 * 24 * 3600_000;
+const WEBHOOK_PRUNE_LIMIT = 1000;
 
 // APP_URL (not secret): the app's origin, for links in emails to its dashboard.
 const Secrets = z.object({
@@ -57,6 +73,18 @@ function secrets() {
     throw new Error(result.error);
   }
   return result.env;
+}
+
+// Read only by the webhook paths, so a missing key never stops emails or snapshots.
+function webhookKey(): Promise<CryptoKey> {
+  const result = parseEnv(z.object({ WEBHOOK_ENCRYPTION_KEY: z.string() }), {
+    WEBHOOK_ENCRYPTION_KEY: env.WEBHOOK_ENCRYPTION_KEY,
+  });
+  if (!result.ok) {
+    log.error("jobs.env", { error: result.error });
+    throw new Error(result.error);
+  }
+  return importSealKey(result.env.WEBHOOK_ENCRYPTION_KEY, "WEBHOOK_ENCRYPTION_KEY");
 }
 
 export default {
@@ -83,6 +111,13 @@ export default {
           PLANS[workspacePlan(workspaceId)].limits.emails,
         ),
       recalculatePositions,
+      fanOutWebhooks: (tx, workspaceId, response) =>
+        fanOutWebhooks(
+          tx,
+          workspaceId,
+          response,
+          PLANS[workspacePlan(workspaceId)].limits.webhooks,
+        ),
       appUrl: APP_URL,
     });
     await withDb(env.HYPERDRIVE, waitUntil, (db) =>
@@ -115,6 +150,8 @@ export default {
       );
       log.info("uploads.sweep", { deleted: swept.length });
     }
+    // Last, so a webhook failure (such as a missing key) never holds up the tasks above.
+    await sendWebhooks(new Date(controller.scheduledTime));
   },
 } satisfies ExportedHandler<Env>;
 
@@ -130,6 +167,27 @@ async function queueDigests(at: Date): Promise<void> {
     await env.QUEUE.sendBatch(batch.map((id) => ({ body: { id } satisfies OutboxMessage })));
   }
   log.info("digest.queue", { day, workspaces: ids.length });
+}
+
+// Due webhook deliveries (Phase 5 slice 4), and once an hour the old ones' cleanup.
+async function sendWebhooks(at: Date): Promise<void> {
+  const key = await webhookKey();
+  await withDb(env.HYPERDRIVE, waitUntil, async (db) => {
+    const claimed = await sendDueWebhooks({
+      claim: () => claimDueDeliveries(db, WEBHOOK_BATCH, WEBHOOK_HOLD_MS),
+      read: (d) => readDeliveryTarget(db, key, d),
+      finish: (d, outcome) => finishDelivery(db, d, outcome),
+      planAllows: (workspaceId) => PLANS[workspacePlan(workspaceId)].limits.webhooks > 0,
+      fetch: (input, init) => fetch(input, init),
+      now: () => new Date(),
+    });
+    if (claimed > 0) log.info("webhook.sweep", { claimed });
+    if (at.getUTCMinutes() === 30) {
+      log.info("webhook.prune", {
+        deleted: await pruneDeliveries(db, WEBHOOK_KEEP_MS, WEBHOOK_PRUNE_LIMIT),
+      });
+    }
+  });
 }
 
 // Waitlist positions (Phase 4 slice 4): one outbox row per changed waitlist, at most one a

@@ -39,7 +39,9 @@
     "./waitlist-owner": "./src/waitlist-owner.ts",
     "./waitlist-position": "./src/waitlist-position.ts",
     "./waitlist-referral": "./src/waitlist-referral.ts",
-    "./waitlist-status": "./src/waitlist-status.ts"
+    "./waitlist-status": "./src/waitlist-status.ts",
+    "./webhook": "./src/webhook.ts",
+    "./webhook-rules": "./src/webhook-rules.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -54,6 +56,7 @@
   "dependencies": {
     "mailchecker": "6.0.21",
     "papaparse": "5.7.1",
+    "standardwebhooks": "1.3.0",
     "zod": "4.6.7"
   }
 }

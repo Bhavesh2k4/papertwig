@@ -79,6 +79,7 @@ function deps(over: Partial<SubmitDeps> = {}) {
         id: "s",
         status: "accepted",
         jobId: null,
+        webhookJobId: null,
       }),
     ),
     outboxKey: vi.fn(() => importSealKey(btoa("k".repeat(32)))),
@@ -278,6 +279,37 @@ describe("handleSubmit", () => {
   });
 });
 
+describe("handleSubmit and webhooks", () => {
+  const storeArg = (d: { store: unknown }) =>
+    (d.store as ReturnType<typeof vi.fn>).mock.calls[0]?.[1] as { webhooks?: { key: CryptoKey } };
+
+  it("asks for no webhook job on a plan without webhooks", async () => {
+    const d = deps();
+    await handleSubmit(request(valid), d);
+    expect(storeArg(d).webhooks).toBeUndefined();
+  });
+
+  it("passes the key on a plan with webhooks and wakes the jobs Worker for the job", async () => {
+    const d = deps({
+      plan: vi.fn(() => "starter" as const),
+      store: vi.fn(
+        async (): Promise<StoreSubmissionResult> => ({
+          ok: true,
+          duplicate: false,
+          id: "s",
+          status: "accepted",
+          jobId: null,
+          webhookJobId: "hook-job",
+        }),
+      ),
+    });
+    const res = await handleSubmit(request(valid), d);
+    expect(res.status).toBe(201);
+    expect(storeArg(d).webhooks?.key).toBeInstanceOf(CryptoKey);
+    expect(d.enqueue).toHaveBeenCalledWith("hook-job");
+  });
+});
+
 describe("handleSubmit with access settings", () => {
   const withSettings = (settings: FormDefinition["settings"]): SubmitTarget => ({
     ...target,
@@ -388,6 +420,7 @@ describe("handleSubmit on a waitlist", () => {
         id: "s",
         status: "accepted",
         jobId: "job",
+        webhookJobId: null,
         ...over,
       }),
     );

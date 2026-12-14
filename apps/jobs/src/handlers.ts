@@ -7,6 +7,7 @@ import {
   SnapshotDeletePayload,
   WaitlistPositionsPayload,
   WaitlistVerifyPayload,
+  WebhookFanoutPayload,
 } from "@papertwig/core";
 import type { OutboxHandlers, Tx } from "@papertwig/db/outbox";
 import type { ResponseDigest } from "@papertwig/db/response-digest";
@@ -42,6 +43,13 @@ type TakeEmail = (tx: Tx, workspaceId: string) => Promise<boolean>;
 /** Ranks the waitlist's confirmed entries again in `tx`; how many positions it wrote. */
 type Recalculate = (tx: Tx, workspaceId: string, formId: string) => Promise<number>;
 
+/** Adds the response's deliveries within the workspace's plan (db webhook-delivery.ts). */
+type FanOut = (
+  tx: Tx,
+  workspaceId: string,
+  response: { submissionId: string; createdAt: Date },
+) => Promise<number>;
+
 // One handler per outbox topic. Each must be safe to run twice for the same job id.
 export function createHandlers(deps: {
   send: Send;
@@ -52,6 +60,7 @@ export function createHandlers(deps: {
   claimDigest: ClaimDigest;
   takeEmail: TakeEmail;
   recalculatePositions: Recalculate;
+  fanOutWebhooks: FanOut;
   /** The app's origin, for the links to the responses. */
   appUrl: string;
 }): OutboxHandlers {
@@ -147,6 +156,17 @@ export function createHandlers(deps: {
       if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
       const written = await deps.recalculatePositions(tx, job.workspaceId, parsed.data.formId);
       log.info("waitlist.positions", { jobId: job.id, written });
+    },
+    // A new response's webhook deliveries (Phase 5 slice 4), for the row's workspace (never
+    // the payload's). The minute task sends them. Running twice adds nothing.
+    "webhook.fanout": async (job, tx) => {
+      const parsed = WebhookFanoutPayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      const added = await deps.fanOutWebhooks(tx, job.workspaceId, {
+        submissionId: parsed.data.submissionId,
+        createdAt: new Date(parsed.data.createdAt),
+      });
+      log.info("webhook.fanout", { jobId: job.id, added });
     },
     "auth.magic_link": async (job) => {
       const parsed = MagicLinkPayload.safeParse(job.data);

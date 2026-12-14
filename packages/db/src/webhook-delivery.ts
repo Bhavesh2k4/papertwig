@@ -1,0 +1,272 @@
+import { type FormDefinition, unseal } from "@papertwig/core";
+import { type WebhookResponse, WebhookSecret, webhookSecretAad } from "@papertwig/core/webhook";
+import { WEBHOOK_EVENT } from "@papertwig/core/webhook-rules";
+import { and, asc, eq, inArray, isNotNull, lt, lte, ne, sql } from "drizzle-orm";
+import { uuidv7 } from "uuidv7";
+import type { Db, Tx } from "./outbox.ts";
+import { form, formVersion } from "./schema/form.ts";
+import { submission } from "./schema/submission.ts";
+import { upload } from "./schema/upload.ts";
+import { webhookDelivery, webhookEndpoint } from "./schema/webhook.ts";
+
+// Sending outgoing webhooks (Phase 5 slice 4), for the jobs Worker. Not a tenant
+// repository: the workspace comes from the outbox row or the delivery row, never from
+// request input. Every statement after that is scoped by it.
+
+/**
+ * One pending delivery of the response per active endpoint, the oldest `limit` of them
+ * (the plan's webhooks). Running it twice adds nothing. Returns how many were added.
+ */
+export async function fanOutWebhooks(
+  tx: Tx,
+  workspaceId: string,
+  response: { submissionId: string; createdAt: Date },
+  limit: number,
+): Promise<number> {
+  if (limit <= 0) return 0;
+  const endpoints = await tx
+    .select({ id: webhookEndpoint.id })
+    .from(webhookEndpoint)
+    .where(and(eq(webhookEndpoint.workspaceId, workspaceId), eq(webhookEndpoint.active, true)))
+    .orderBy(asc(webhookEndpoint.createdAt), asc(webhookEndpoint.id))
+    .limit(limit);
+  if (endpoints.length === 0) return 0;
+  const rows = await tx
+    .insert(webhookDelivery)
+    .values(
+      endpoints.map((e) => ({
+        id: uuidv7(),
+        workspaceId,
+        endpointId: e.id,
+        event: WEBHOOK_EVENT,
+        submissionId: response.submissionId,
+        submissionCreatedAt: response.createdAt,
+        nextAttemptAt: sql`now()`,
+      })),
+    )
+    .onConflictDoNothing({
+      target: [webhookDelivery.endpointId, webhookDelivery.submissionId, webhookDelivery.event],
+    })
+    .returning({ id: webhookDelivery.id });
+  return rows.length;
+}
+
+export type ClaimedDelivery = {
+  id: string;
+  workspaceId: string;
+  endpointId: string;
+  submissionId: string;
+  submissionCreatedAt: Date;
+  /** Tries so far, this one included. */
+  attempts: number;
+};
+
+/**
+ * Takes up to `limit` due deliveries across workspaces, oldest due first, and holds them
+ * for `holdMs` (their next_attempt_at moves on), so the next minute's run does not take
+ * them again while this one sends. A run that dies leaves them to be retried after the
+ * hold; the try still counts. Rows another run holds are skipped.
+ */
+export async function claimDueDeliveries(
+  db: Db,
+  limit: number,
+  holdMs: number,
+): Promise<ClaimedDelivery[]> {
+  return db.transaction(async (tx) => {
+    const due = await tx
+      .select({ id: webhookDelivery.id })
+      .from(webhookDelivery)
+      .where(
+        and(eq(webhookDelivery.status, "pending"), lte(webhookDelivery.nextAttemptAt, sql`now()`)),
+      )
+      .orderBy(asc(webhookDelivery.nextAttemptAt))
+      .limit(limit)
+      .for("update", { skipLocked: true });
+    if (due.length === 0) return [];
+    return tx
+      .update(webhookDelivery)
+      .set({
+        attempts: sql`${webhookDelivery.attempts} + 1`,
+        nextAttemptAt: sql`now() + make_interval(secs => ${holdMs / 1000})`,
+        lastAttemptAt: sql`now()`,
+      })
+      .where(
+        and(
+          inArray(
+            webhookDelivery.id,
+            due.map((d) => d.id),
+          ),
+          eq(webhookDelivery.status, "pending"),
+        ),
+      )
+      .returning({
+        id: webhookDelivery.id,
+        workspaceId: webhookDelivery.workspaceId,
+        endpointId: webhookDelivery.endpointId,
+        submissionId: webhookDelivery.submissionId,
+        submissionCreatedAt: webhookDelivery.submissionCreatedAt,
+        attempts: webhookDelivery.attempts,
+      });
+  });
+}
+
+export type DeliveryTarget =
+  | { kind: "endpoint_gone" }
+  | { kind: "inactive" }
+  | { kind: "response_gone" }
+  | { kind: "send"; url: string; secret: string; response: WebhookResponse };
+
+/**
+ * What a claimed delivery needs: its endpoint (secret unsealed) and the response as it is
+ * now. A response deleted or moved to Spam since is `response_gone`.
+ */
+export async function readDeliveryTarget(
+  db: Db,
+  key: CryptoKey,
+  d: ClaimedDelivery,
+): Promise<DeliveryTarget> {
+  const [endpoint] = await db
+    .select({
+      url: webhookEndpoint.url,
+      secret: webhookEndpoint.secret,
+      active: webhookEndpoint.active,
+    })
+    .from(webhookEndpoint)
+    .where(
+      and(eq(webhookEndpoint.workspaceId, d.workspaceId), eq(webhookEndpoint.id, d.endpointId)),
+    );
+  if (!endpoint) return { kind: "endpoint_gone" };
+  if (!endpoint.active) return { kind: "inactive" };
+
+  const [row] = await db
+    .select({
+      id: submission.id,
+      createdAt: submission.createdAt,
+      answers: submission.answers,
+      hidden: submission.hidden,
+      formId: form.id,
+      formName: form.name,
+      schema: formVersion.schema,
+    })
+    .from(submission)
+    .innerJoin(
+      form,
+      and(eq(form.workspaceId, submission.workspaceId), eq(form.id, submission.formId)),
+    )
+    .innerJoin(
+      formVersion,
+      and(
+        eq(formVersion.workspaceId, submission.workspaceId),
+        eq(formVersion.id, submission.versionId),
+      ),
+    )
+    .where(
+      and(
+        eq(submission.workspaceId, d.workspaceId),
+        eq(submission.createdAt, d.submissionCreatedAt),
+        eq(submission.id, d.submissionId),
+        eq(submission.status, "accepted"),
+      ),
+    );
+  if (!row) return { kind: "response_gone" };
+
+  const files = await db
+    .select({
+      id: upload.id,
+      name: upload.name,
+      size: upload.size,
+      contentType: upload.contentType,
+    })
+    .from(upload)
+    .where(
+      and(
+        eq(upload.workspaceId, d.workspaceId),
+        isNotNull(upload.submissionId),
+        eq(upload.submissionId, d.submissionId),
+      ),
+    )
+    .orderBy(asc(upload.createdAt), asc(upload.id));
+
+  const secret = WebhookSecret.parse(
+    await unseal(key, webhookSecretAad(d.endpointId), endpoint.secret),
+  );
+  return {
+    kind: "send",
+    url: endpoint.url,
+    secret,
+    response: {
+      id: row.id,
+      createdAt: row.createdAt,
+      formId: row.formId,
+      formName: row.formName,
+      definition: row.schema as FormDefinition,
+      answers: row.answers as Record<string, unknown>,
+      hidden: row.hidden as Record<string, unknown>,
+      files,
+    },
+  };
+}
+
+export type DeliveryOutcome =
+  | { status: "delivered"; statusCode: number }
+  | { status: "retry"; nextAttemptAt: Date; statusCode: number | null; error: string }
+  | { status: "failed" | "gone" | "skipped"; statusCode: number | null; error: string | null };
+
+/** Records how a claimed try went. A delivery replayed or deleted meanwhile is left alone. */
+export async function finishDelivery(
+  db: Db,
+  d: ClaimedDelivery,
+  outcome: DeliveryOutcome,
+): Promise<void> {
+  const set =
+    outcome.status === "delivered"
+      ? {
+          status: "delivered" as const,
+          nextAttemptAt: null,
+          lastStatusCode: outcome.statusCode,
+          lastError: null,
+          deliveredAt: sql`now()`,
+        }
+      : outcome.status === "retry"
+        ? {
+            nextAttemptAt: outcome.nextAttemptAt,
+            lastStatusCode: outcome.statusCode,
+            lastError: outcome.error,
+          }
+        : {
+            status: outcome.status,
+            nextAttemptAt: null,
+            lastStatusCode: outcome.statusCode,
+            lastError: outcome.error,
+          };
+  await db
+    .update(webhookDelivery)
+    .set(set)
+    .where(
+      and(
+        eq(webhookDelivery.workspaceId, d.workspaceId),
+        eq(webhookDelivery.id, d.id),
+        eq(webhookDelivery.status, "pending"),
+        eq(webhookDelivery.attempts, d.attempts),
+      ),
+    );
+}
+
+/** Deletes up to `limit` finished deliveries older than `olderThanMs`; how many went. */
+export async function pruneDeliveries(db: Db, olderThanMs: number, limit: number): Promise<number> {
+  const old = db
+    .select({ id: webhookDelivery.id })
+    .from(webhookDelivery)
+    .where(
+      and(
+        lt(webhookDelivery.createdAt, sql`now() - make_interval(secs => ${olderThanMs / 1000})`),
+        ne(webhookDelivery.status, "pending"),
+      ),
+    )
+    .limit(limit);
+  const rows = await db
+    .delete(webhookDelivery)
+    .where(inArray(webhookDelivery.id, old))
+    .returning({ id: webhookDelivery.id });
+  return rows.length;
+}

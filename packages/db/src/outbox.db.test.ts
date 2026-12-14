@@ -52,6 +52,7 @@ function recording(fn?: (job: OutboxJob) => Promise<void>) {
     "workspace.response_digest": record,
     "waitlist.verify_email": record,
     "waitlist.positions": record,
+    "webhook.fanout": record,
   };
   return { jobs, handlers };
 }

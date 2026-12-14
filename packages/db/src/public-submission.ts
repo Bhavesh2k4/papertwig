@@ -2,13 +2,14 @@ import { currentPeriod } from "@papertwig/core/plans";
 import type { AnswerUploads } from "@papertwig/core/submit";
 import { and, count, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
-import type { Db } from "./outbox.ts";
+import { type Db, insertResolvedOutbox } from "./outbox.ts";
 import { addEntry, isEntryTaken, lockEntry, rejoin, type WaitlistJoin } from "./public-waitlist.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { project } from "./schema/project.ts";
 import { submission, submissionKey } from "./schema/submission.ts";
 import { upload } from "./schema/upload.ts";
 import { usageCounter } from "./schema/usage.ts";
+import { webhookEndpoint } from "./schema/webhook.ts";
 
 // Responses as the pages Worker stores them (Phase 3 slice 7; ARCHITECTURE.md, Submit).
 // Not a tenant repository: a visitor has no signed-in workspace. The workspace comes from
@@ -127,6 +128,11 @@ export type NewSubmission = {
   maxResponses?: number;
   /** A waitlist's email and confirmation link (Phase 4 slice 2); not for spam. */
   waitlist?: WaitlistJoin;
+  /**
+   * Set when the plan has webhooks (Phase 5 slice 4): an accepted response then writes a
+   * webhook.fanout job, sealed with `key`, if the workspace has an endpoint turned on.
+   */
+  webhooks?: { key: CryptoKey };
   now: Date;
 };
 
@@ -134,8 +140,9 @@ export type SubmissionStatus = "accepted" | "over_quota" | "spam";
 
 export type StoreSubmissionResult =
   /**
-   * `jobId`: a waitlist.verify_email job to enqueue, or null. `again`: the email was already
-   * on the waitlist, so `id` is the response that put it there and nothing new was stored.
+   * `jobId`: a waitlist.verify_email job to enqueue, or null. `webhookJobId`: a
+   * webhook.fanout job to enqueue, or null. `again`: the email was already on the
+   * waitlist, so `id` is the response that put it there and nothing new was stored.
    */
   | {
       ok: true;
@@ -143,6 +150,7 @@ export type StoreSubmissionResult =
       id: string;
       status: SubmissionStatus;
       jobId: string | null;
+      webhookJobId: string | null;
       again?: true;
     }
   | { ok: true; duplicate: true }
@@ -197,6 +205,7 @@ export async function storeSubmission(
           id,
           status: "accepted",
           jobId: again.jobId,
+          webhookJobId: null,
           again: true,
         };
       }
@@ -277,7 +286,16 @@ export async function storeSubmission(
               join,
             })
           : null;
-      return { ok: true, duplicate: false, id, status, jobId };
+      const webhookJobId =
+        input.webhooks && status === "accepted" && (await hasActiveWebhook(tx, workspaceId))
+          ? (
+              await insertResolvedOutbox(workspaceId, tx, input.webhooks.key, "webhook.fanout", {
+                submissionId: id,
+                createdAt: createdAt.toISOString(),
+              })
+            ).id
+          : null;
+      return { ok: true, duplicate: false, id, status, jobId, webhookJobId };
     });
   } catch (err) {
     if (err instanceof Rollback) return err.result;
@@ -287,6 +305,17 @@ export async function storeSubmission(
     if (isFormGone(err)) return { ok: false, error: "form_not_found" };
     throw err;
   }
+}
+
+// The submit path's cheap check before a webhook job (Phase 5 slice 4): kept here, not in
+// webhook-delivery.ts, so the pages Worker never loads the signing code.
+async function hasActiveWebhook(tx: Db, workspaceId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: webhookEndpoint.id })
+    .from(webhookEndpoint)
+    .where(and(eq(webhookEndpoint.workspaceId, workspaceId), eq(webhookEndpoint.active, true)))
+    .limit(1);
+  return row !== undefined;
 }
 
 // The form or version was deleted between the lookup and the insert (their foreign keys).

@@ -22,15 +22,16 @@ function fromBase64(value: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-// `base64` is 32 random bytes, for example from `openssl rand -base64 32`.
-export async function importSealKey(base64: string): Promise<CryptoKey> {
+// `base64` is 32 random bytes, for example from `openssl rand -base64 32`. `name` is the
+// variable it came from, for the error (WEBHOOK_ENCRYPTION_KEY uses the same scheme).
+export async function importSealKey(base64: string, name = "OUTBOX_KEY"): Promise<CryptoKey> {
   let raw: Uint8Array<ArrayBuffer>;
   try {
     raw = fromBase64(base64);
   } catch {
-    throw new Error("OUTBOX_KEY must be 32 bytes, base64");
+    throw new Error(`${name} must be 32 bytes, base64`);
   }
-  if (raw.byteLength !== 32) throw new Error("OUTBOX_KEY must be 32 bytes, base64");
+  if (raw.byteLength !== 32) throw new Error(`${name} must be 32 bytes, base64`);
   return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 

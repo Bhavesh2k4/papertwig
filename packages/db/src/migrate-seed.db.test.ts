@@ -75,6 +75,8 @@ describe("migrations and seed on local Postgres", () => {
       "verification",
       "waitlist",
       "waitlist_entry",
+      "webhook_delivery",
+      "webhook_endpoint",
     ]);
     const naive = await query(
       testUrl,

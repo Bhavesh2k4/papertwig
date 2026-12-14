@@ -25,7 +25,9 @@
     "./waitlist-owner": "./src/waitlist-owner.ts",
     "./waitlist-position": "./src/waitlist-position.ts",
     "./workspace": "./src/workspace.ts",
-    "./workspace-data": "./src/workspace-data.ts"
+    "./workspace-data": "./src/workspace-data.ts",
+    "./webhook": "./src/webhook.ts",
+    "./webhook-delivery": "./src/webhook-delivery.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

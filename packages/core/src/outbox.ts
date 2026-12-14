@@ -13,6 +13,7 @@ export const OutboxTopic = z.enum([
   "workspace.response_digest",
   "waitlist.verify_email",
   "waitlist.positions",
+  "webhook.fanout",
 ]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 
@@ -86,3 +87,13 @@ export function errorCode(err: unknown): string {
     err instanceof PermanentError ? err.code : err instanceof Error ? err.name : "unknown";
   return name.replace(/[^A-Za-z0-9_]/g, "").slice(0, 40) || "unknown";
 }
+
+// Payload of `webhook.fanout` (Phase 5 slice 4): a new accepted response, written with it
+// only when its workspace's plan has webhooks and the workspace has one turned on. The job
+// adds one delivery per active endpoint (db webhook-delivery.ts); the response is read
+// again when each is sent, so a deleted one is never sent.
+export const WebhookFanoutPayload = z.object({
+  submissionId: z.uuid(),
+  createdAt: z.iso.datetime(),
+});
+export type WebhookFanoutPayload = z.infer<typeof WebhookFanoutPayload>;
