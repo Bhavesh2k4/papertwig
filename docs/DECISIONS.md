@@ -10,6 +10,34 @@ Newest first. Format: date, decision, why, what would make us change it.
   templates in the "New form" dialog, no waitlist variants) but not approved; revisit it
   then. Change if: a launch page needs templates before Phase 5b ends.
 
+## 2026-12-14: Sign-in restyle (Phase 5b, item 1)
+
+- The owner's sign-in design (`docs/design/ui-refresh/signin-v2.html`, states in
+  `signin-v2-states.html`) replaces `signin.html` and `signin-check-email.html`.
+- "Check your inbox" is a state of the same card, not a page (owner: no separate page). The
+  card posts with fetch and shows the address from the form or this tab's sessionStorage;
+  the URL only gets `?sent=1`. Why: the address must stay out of URLs and logs. Without
+  JavaScript the post still works and lands on `/sign-in?sent=1`, which says "your inbox".
+  Change if: people want to bookmark or share the sent state.
+- The green "Link sent" button shows for 750 ms before the card turns (owner kept it).
+- Title font stays Bricolage Grotesque, not the design's Inter Tight (no new dependency,
+  one display font). The design's shape (52px fields and buttons, 12px corners, a 28px
+  card with soft shadows) applies to the sign-in page only; the app's quiet 8px controls
+  are unchanged. Change if: the owner wants the new shape everywhere (then in `Button` and
+  `Input`).
+- Motion: a one-time entrance when the page opens, state changes (fades, the tick, the
+  green button) and one short shake on an error, all off for reduced motion. The design's
+  endlessly floating sheets are left out (DESIGN.md: nothing loops). Owner agreed.
+- Green: new `--success` (#15803d, 5.0:1 on white) and `--success-soft`, only for success
+  (a valid address, "Link sent"). `--live` stays a dot.
+- Words: "Email" (was "Work email"), placeholder "papertwig@gmail.com", fine print "By
+  continuing, you agree to the Terms and Privacy Policy." as plain text with no links
+  (owner: no Terms page yet). Change if: the legal pages land (Phase 7); then link them.
+- Fits the window: under 860px of height the tile shrinks, under 700px it is left out.
+  Why: the owner's laptop window (about 966×644) scrolled.
+- Sending errors (invalid, too many, could not send) show under the field; a failed link or
+  Google sign-in shows above the form, as before.
+
 ## 2026-12-14: Phase 5 slice 7 (form analytics)
 
 - Owner approved the plan. Events are Analytics Engine data points with IDs only (form,

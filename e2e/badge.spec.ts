@@ -85,9 +85,9 @@ test("a published form shows the badge in every state, and it leads to sign-in",
 /** Asks for a sign-in link through the sign-in page, as a person would. */
 async function emailLink(page: Page, signInUrl: string, email: string): Promise<string> {
   await page.goto(signInUrl);
-  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await expect(page).toHaveURL(/\/sign-in\/check-email/);
+  await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   return magicLinkFor(email);
 }
 
@@ -114,7 +114,7 @@ test("a new account from the badge records it; an existing one does not", async 
   await page.getByRole("link", { name: "Sign in" }).click();
   await expect(page).toHaveURL(`${app}/sign-in?from=badge`);
   const link = await emailLink(page, page.url(), ada);
-  await expect(page).toHaveURL(`${app}/sign-in/check-email?from=badge`);
+  await expect(page).toHaveURL(`${app}/sign-in?sent=1&from=badge`);
   await expect(page.getByRole("link", { name: "Use a different email" })).toHaveAttribute(
     "href",
     "/sign-in?from=badge",

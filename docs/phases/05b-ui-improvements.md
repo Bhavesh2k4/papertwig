@@ -4,15 +4,20 @@
 
 **How this phase works (owner, 2026-12-13):** no slices planned up front. The owner names
 each improvement as it comes. Each one is still planned, approved and done on its own
-(AGENTS.md, How to work), then listed below with its date and PR. Starts after Phase 5's
-exit gate; Phase 6 starts after this phase's.
+(AGENTS.md, How to work), then listed below with its date and PR. Phase 6 starts after this
+phase's exit gate. The owner started it on 2026-12-14 before Phase 5's exit gate (slice 8,
+templates, and that gate come after it).
 
 UI standards still apply to every item: `docs/DESIGN.md`, theme tokens only, loading,
 empty, error and success states, keyboard and contrast, checked at 390 and 1440 px.
 
 ## Requested
 
-None yet.
+- [x] **Sign-in page** (owner, 2026-12-14): rebuilt to the owner's design
+  (`docs/design/ui-refresh/signin-v2.html`, states in `signin-v2-states.html`). One card
+  that fits the window without scrolling; "Check your inbox" in the same card (the
+  check-email page is gone). DECISIONS 2026-12-14, sign-in restyle. PR: this branch.
+- [ ] Pictures on any page of the form (owner, 2026-12-14).
 
 ## Exit gate
 

@@ -96,6 +96,10 @@ describe("theme tokens", () => {
     ["foreground", "highlight"],
     ["destructive", "background"],
     ["destructive", "card"],
+    ["success", "background"],
+    ["success", "card"],
+    ["success", "success-soft"],
+    ["primary-foreground", "success"],
     ...surfaces.flatMap((s): [string, string][] => [
       ["foreground", s],
       ["muted-foreground", s],

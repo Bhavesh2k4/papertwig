@@ -4,7 +4,9 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current slice:** none. Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
+**Current work:** Phase 5b (owner started it 2026-12-14, before Phase 5's exit gate). Item 1,
+the sign-in restyle, is done on branch `signin-restyle` (below); not yet pushed.
+**Phase 5:** Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
 (`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) waits
 until after Phase 5b (owner, 2026-12-14). Production was not deployed for slice 7; its next
 deploy (owner starts and approves) applies migrations 0015 to 0019.
@@ -29,6 +31,43 @@ owner's check of a real summary on preview.
 owner names them; added 2026-12-14: pictures on any page of the form; slice 6 took the
 logo), then Phase 5 slice 8 (templates) and the Phase 5 exit gate, then Phase 6 (billing
 and custom domains).
+
+## Phase 5b item 1: sign-in restyle, 2026-12-14
+
+- `/sign-in` is the owner's design: the wordmark, one white card on a dot grid, a tile of
+  paper sheets, "Sign in", the Email field with one fixed message line, the ink button,
+  "or", Continue with Google, and "By continuing, you agree to the Terms and Privacy
+  Policy." (plain text, no links, owner). After sending, the button turns green ("Link
+  sent") and the same card becomes "Check your inbox" with the address, a "Resend in 0:30"
+  countdown and "Use a different email"; the URL becomes `/sign-in?sent=1` (the address is
+  never in it). `/sign-in/check-email` is removed.
+- Field: live checks with the reason under the field ("Enter your email to continue.",
+  "Add an “@”…", "That address looks incomplete…"), a red ring and one shake, a green tick
+  when valid, the ↵ chip on the button, a "Did you mean …?" fix for common domain typos on
+  leaving the field (never blocks), read-only while sending. Core `email-hint.ts`.
+- Without JavaScript both forms are plain posts; the email route redirects to
+  `/sign-in?sent=1` or `?error=`. The page's script posts with `accept: application/json`
+  and the route answers `{ ok }` or `{ ok: false, error }` (200, 400, 429, 502).
+- Fits the window: on windows under 860px tall the tile shrinks and gaps tighten; under
+  700px the tile is left out (`short:` and `tiny:` variants, `apps/app/app/globals.css`).
+- Theme: `--success` and `--success-soft` (contrast-tested), soft auth shadows, spring and
+  soft easings, a one-time entrance (`animate-rise`, `animate-card-in`); nothing loops.
+  Title stays Bricolage; 52px fields and buttons with 12px corners on this page only
+  (DESIGN.md, Sign-in). No dependencies added.
+- Evidence: `pnpm check`, `typecheck`, `test` 1326/1326 (was 1290; new
+  `email-hint.test.ts`, contrast pairs for success), `pnpm e2e` of `auth`, `badge`,
+  `security-headers`, `exit-gate`: all pass. Full `pnpm e2e` with `pnpm dev` stopped: 138
+  of 139; the one failure, `form-renderer.spec.ts` "steps layout … scored ending" (the
+  dev-server sample form not ready in 5 s), passed 40 of 40 when rerun alone three times
+  (not touched by this change). New e2e: the JSON answer, the field's
+  messages, typo fix and fixed button position, "Use a different email", the no-JavaScript
+  path, and no scrolling at 1440×900, 1280×720, 966×644, 390×844 and 390×667 with an
+  error showing. Looked at screenshots at 1440, 966 and 390 px: default, error, typo,
+  valid, "Link sent", "Check your inbox".
+- Fixed on the way: an address typed before the page's script loads is kept (it was
+  cleared).
+- Not tested: a real email on preview (needs a deploy, owner approves); Safari's
+  `linear()` easing (falls back to no easing on older versions).
 
 ## Phase 5 slice 7: form analytics, 2026-12-14
 

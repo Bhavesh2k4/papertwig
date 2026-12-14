@@ -11,6 +11,7 @@
     "./dashboard": "./src/dashboard.ts",
     "./disposable-email": "./src/disposable-email.ts",
     "./email-domains": "./src/email-domains.ts",
+    "./email-hint": "./src/email-hint.ts",
     "./embed-sites": "./src/embed-sites.ts",
     "./embed-snippet": "./src/embed-snippet.ts",
     "./file-link": "./src/file-link.ts",

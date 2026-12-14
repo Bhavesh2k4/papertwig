@@ -22,7 +22,7 @@ test("signed-out pages, routes and redirects carry the security headers", async 
   for (const path of [
     "/",
     "/sign-in",
-    "/sign-in/check-email",
+    "/sign-in?sent=1",
     "/does-not-exist",
     "/api/health",
     "/api/auth/ok",

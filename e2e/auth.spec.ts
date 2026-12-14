@@ -20,11 +20,15 @@ test("signed out, the dashboard sends you to sign in", async ({ page }) => {
 test("magic link: request, sign in, sign out", async ({ page }) => {
   const email = uniqueEmail("e2e-flow");
   await page.goto(`${app}/sign-in`);
-  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await expect(page).toHaveURL(`${app}/sign-in/check-email`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check your email");
-  await expect(page.locator("body")).not.toContainText(email);
+  // The same card turns into "Check your inbox" (Phase 5b); the address shows there but
+  // never goes into the URL.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check your inbox");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await expect(page.locator("strong", { hasText: email })).toBeVisible();
+  await expect(page).toHaveURL(`${app}/sign-in?sent=1`);
+  await expect(page.getByRole("button", { name: /^Resend in 0:\d\d$/ })).toBeDisabled();
 
   const link = await magicLinkFor(email);
   await page.goto(link);
@@ -63,8 +67,9 @@ test("an invalid email shows an error and sends nothing", async ({ page }) => {
   expect(res.status()).toBe(303);
   expect(res.headers().location).toBe("/sign-in?error=email");
   await page.goto(`${app}/sign-in?error=email`);
-  await expect(page.locator("[data-slot=alert]")).toHaveText("Enter a valid email address.");
-  await expect(page.getByLabel("Work email")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#email-hint > [data-on]")).toHaveText("Enter a valid email address.");
+  await expect(page.getByLabel("Email", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("[data-slot=alert]")).toHaveCount(0);
 });
 
 test("the sixth link request in a minute is turned away", async ({ page }) => {
@@ -74,7 +79,7 @@ test("the sixth link request in a minute is turned away", async ({ page }) => {
     const res = await requestLink(page.request, uniqueEmail("e2e-rate"), ip);
     locations.push(res.headers().location ?? "");
   }
-  expect(locations.slice(0, 5)).toEqual(Array(5).fill("/sign-in/check-email"));
+  expect(locations.slice(0, 5)).toEqual(Array(5).fill("/sign-in?sent=1"));
   expect(locations[5]).toBe("/sign-in?error=rate");
 });
 
@@ -108,7 +113,7 @@ test("a failed Google sign-in says so", async ({ page }) => {
 });
 
 test("the pages host serves no sign-in and sets no cookie", async ({ request }) => {
-  for (const path of ["/sign-in", "/sign-in/check-email", "/api/auth/get-session", "/sign-out"]) {
+  for (const path of ["/sign-in", "/sign-in/email", "/api/auth/get-session", "/sign-out"]) {
     const res = await request.get(`${pages}${path}`);
     expect(res.status(), path).toBe(404);
     expect(res.headers()["set-cookie"], path).toBeUndefined();
@@ -118,7 +123,7 @@ test("the pages host serves no sign-in and sets no cookie", async ({ request }) 
 test("390px: sign-in fits and every control is labelled", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${app}/sign-in`);
-  await expect(page.getByLabel("Work email")).toBeVisible();
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,
   );
@@ -127,16 +132,125 @@ test("390px: sign-in fits and every control is labelled", async ({ page }) => {
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Papertwig, home" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByLabel("Work email")).toBeFocused();
+  await expect(page.getByLabel("Email", { exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeFocused();
-  // Phones get 48px fields and buttons.
+  // Phones get 52px fields and buttons.
   for (const control of [
-    page.getByLabel("Work email"),
+    page.getByLabel("Email", { exact: true }),
     page.getByRole("button", { name: "Continue with Google" }),
   ]) {
     expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
 });
+
+test("the script asks for JSON and gets the outcome, not a redirect", async ({ request }) => {
+  const ask = (email: string) =>
+    request.post(`${app}/sign-in/email`, {
+      form: { email },
+      headers: { origin: app, accept: "application/json", "cf-connecting-ip": uniqueIp() },
+      maxRedirects: 0,
+    });
+  const ok = await ask(uniqueEmail("e2e-json"));
+  expect(ok.status()).toBe(200);
+  expect(await ok.json()).toEqual({ ok: true });
+  const bad = await ask("not-an-email");
+  expect(bad.status()).toBe(400);
+  expect(await bad.json()).toEqual({ ok: false, error: "email" });
+});
+
+test("the field explains what is wrong, offers a fix and never moves the page", async ({
+  page,
+}) => {
+  await page.goto(`${app}/sign-in`);
+  const field = page.getByLabel("Email", { exact: true });
+  const hint = page.locator("#email-hint > [data-on]");
+  const send = page.getByRole("button", { name: "Email me a sign-in link" });
+  await expect(page.locator("form[data-ready]")).toHaveCount(1);
+  await expect(hint).toHaveText("We’ll send you a magic link.");
+  // The entrance has finished before measuring.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== "running"),
+  );
+  const before = await send.boundingBox();
+
+  await send.click();
+  await expect(hint).toHaveText("Enter your email to continue.");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await field.fill("maya");
+  await field.press("Enter");
+  await expect(hint).toHaveText("Add an “@”, like papertwig@gmail.com.");
+  await field.fill("maya@acme");
+  await expect(hint).toHaveText("That address looks incomplete. Check for typos.");
+  await field.fill("maya@acme.co");
+  await expect(hint).toHaveText("We’ll send you a magic link.");
+  await expect(field).not.toHaveAttribute("aria-invalid");
+  expect(await send.boundingBox()).toEqual(before);
+
+  // A common domain typo gets a one-tap fix on leaving the field; it never blocks sending.
+  await field.fill("maya@gmial.com");
+  await field.press("Tab");
+  await expect(hint).toHaveText("Did you mean maya@gmail.com?");
+  await page.getByRole("button", { name: "maya@gmail.com" }).click();
+  await expect(field).toHaveValue("maya@gmail.com");
+  await expect(field).toBeFocused();
+  await expect(hint).toHaveText("We’ll send you a magic link.");
+});
+
+test("Use a different email goes back to the form with the address", async ({ page }) => {
+  const email = uniqueEmail("e2e-again");
+  await page.goto(`${app}/sign-in`);
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+  await page.getByRole("link", { name: "Use a different email" }).click();
+  await expect(page).toHaveURL(`${app}/sign-in`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue(email);
+  await expect(page.getByLabel("Email", { exact: true })).toBeFocused();
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the form still sends a link and shows the sent card", async ({ page }) => {
+    await page.goto(`${app}/sign-in`);
+    await page.getByLabel("Email", { exact: true }).fill(uniqueEmail("e2e-nojs"));
+    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await expect(page).toHaveURL(`${app}/sign-in?sent=1`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check your inbox");
+    await expect(page.getByText("We sent a sign-in link to your inbox.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Use a different email" })).toHaveAttribute(
+      "href",
+      "/sign-in",
+    );
+  });
+});
+
+// The whole card fits the window: no scrolling either way, form and error states.
+for (const [width, height] of [
+  [1440, 900],
+  [1280, 720],
+  [966, 644],
+  [390, 844],
+  [390, 667],
+] as const) {
+  test(`${width}x${height}: sign-in fits without scrolling`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${app}/sign-in`);
+    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+    await expect(page.locator("#email-hint > [data-on]")).toHaveText(
+      "Enter your email to continue.",
+    );
+    const size = await page.evaluate(() => ({
+      w: document.documentElement.scrollWidth,
+      h: document.documentElement.scrollHeight,
+    }));
+    expect(size.w).toBeLessThanOrEqual(width);
+    expect(size.h).toBeLessThanOrEqual(height);
+    await page.screenshot({ path: `test-results/sign-in-${width}x${height}.png` });
+  });
+}

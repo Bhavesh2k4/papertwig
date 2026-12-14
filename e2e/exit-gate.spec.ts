@@ -26,9 +26,9 @@ test("exit gate: sign up, create, publish, submit on a phone, read", async ({ pa
   await page.setExtraHTTPHeaders({ "cf-connecting-ip": uniqueIp() });
   const email = uniqueEmail("e2e-gate");
   await page.goto(`${app}/sign-in`);
-  await page.getByLabel("Work email").fill(email);
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await expect(page).toHaveURL(`${app}/sign-in/check-email`);
+  await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   await page.goto(await magicLinkFor(email));
   await expect(page).toHaveURL(`${app}/dashboard`);
 

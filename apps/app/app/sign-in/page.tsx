@@ -1,20 +1,30 @@
-import { signInErrorMessage } from "@papertwig/core";
+import { SIGN_IN_ERRORS, signInErrorMessage } from "@papertwig/core";
 import { readSignupSource } from "@papertwig/core/badge";
-import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
-import { Input } from "@papertwig/ui/components/input";
-import { Label } from "@papertwig/ui/components/label";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { MAGIC_LINK_MINUTES } from "@/lib/auth.ts";
 import { getSession } from "@/lib/server.ts";
-import { AuthShell, AuthTitle, GoogleG } from "./auth-shell";
-import { SubmitButton } from "./submit-button";
+import { AuthShell } from "./auth-shell";
+import { type SendError, SignInCard } from "./sign-in-card";
 
 export const metadata: Metadata = { title: "Sign in" };
 export const dynamic = "force-dynamic";
 
-// Both forms are plain HTML posts to route handlers, so sign-in works without JavaScript.
-// Email first, Google second (docs/design/ui-refresh/signin.html). `?from=badge` (Phase 5
-// slice 2) rides along in both forms, so a new account records where it came from.
+const SEND_ERRORS: Record<SendError, string> = {
+  email: SIGN_IN_ERRORS.email,
+  rate: SIGN_IN_ERRORS.rate,
+  send: SIGN_IN_ERRORS.send,
+};
+
+const isSendError = (code: string | undefined): code is SendError =>
+  code !== undefined && Object.hasOwn(SEND_ERRORS, code);
+
+// Email first, Google second, one card (owner's sign-in design, Phase 5b). Sending a link
+// keeps you here: the card turns into "Check your inbox". Both forms still work as plain
+// HTML posts without JavaScript (the email route then redirects back with ?sent=1 or
+// ?error=). `?from=badge` (Phase 5 slice 2) rides along, so a new account records where it
+// came from. Errors from sending show under the field; a failed link or Google sign-in
+// shows above the form.
 export default async function SignInPage({
   searchParams,
 }: {
@@ -24,59 +34,19 @@ export default async function SignInPage({
   const params = await searchParams;
   const error = typeof params.error === "string" ? params.error : undefined;
   const via = typeof params.via === "string" ? params.via : undefined;
-  const message = signInErrorMessage(error, via);
-  const source = readSignupSource(params.from);
-  const from = source ? <input type="hidden" name="from" value={source} /> : null;
+  const fieldError = isSendError(error) && via === undefined ? SEND_ERRORS[error] : null;
+  const alert = fieldError ? null : (signInErrorMessage(error, via) ?? null);
 
   return (
     <AuthShell>
-      <AuthTitle>Sign in</AuthTitle>
-      <p className="mt-3 mb-8 text-[0.9375rem] leading-normal text-muted-foreground">
-        New here? Signing in creates your account.
-      </p>
-
-      {message ? (
-        <Alert variant="destructive" className="mb-6">
-          <AlertDescription>{message}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      <form method="post" action="/sign-in/email" className="grid">
-        {from}
-        <Label htmlFor="email" className="mb-2 text-[0.8125rem] font-semibold">
-          Work email
-        </Label>
-        <Input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-          maxLength={254}
-          placeholder="you@company.com"
-          aria-invalid={error === "email" ? true : undefined}
-          className="h-[46px] rounded-[10px] px-3.5 text-[0.9375rem] pointer-coarse:h-12"
-        />
-        <div className="mt-3">
-          <SubmitButton pendingLabel="Sending…" rememberEmail>
-            Email me a sign-in link
-          </SubmitButton>
-        </div>
-      </form>
-
-      <div className="my-7 flex items-center gap-3.5 text-[0.8125rem] text-subtle-foreground">
-        <span className="h-px flex-1 bg-border" />
-        or
-        <span className="h-px flex-1 bg-border" />
-      </div>
-
-      <form method="post" action="/sign-in/google">
-        {from}
-        <SubmitButton variant="outline" pendingLabel="Opening Google…">
-          <GoogleG />
-          Continue with Google
-        </SubmitButton>
-      </form>
+      <SignInCard
+        source={readSignupSource(params.from)}
+        initialSent={params.sent === "1" && !error}
+        initialError={fieldError}
+        alert={alert}
+        messages={SEND_ERRORS}
+        minutes={MAGIC_LINK_MINUTES}
+      />
     </AuthShell>
   );
 }
