@@ -1,12 +1,17 @@
 import { Logo } from "@papertwig/ui/marks";
 import Link from "next/link";
 
-// Layout of the signed-out pages (docs/design/ui-refresh/signin.html): the wordmark top
-// left, one 380px column. On phones, one column with 20px sides.
+// Layout of the signed-out pages (owner's sign-in design, Phase 5b): the wordmark top
+// left, one card in the middle on a faint dot grid. The whole page fits the window without
+// scrolling: on short windows (globals.css, `short:` and `tiny:`) the gaps tighten.
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-svh flex-col">
-      <header className="px-5 py-7 sm:px-10">
+    <div className="relative flex min-h-svh flex-col overflow-x-clip">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(color-mix(in_oklch,var(--foreground)_10%,transparent)_1px,transparent_1.3px)] bg-size-[24px_24px] [mask-image:radial-gradient(ellipse_60%_70%_at_50%_50%,black_20%,transparent_75%)]"
+      />
+      <header className="relative animate-rise px-5 py-7 short:py-4 sm:px-9">
         <Link
           href="/"
           aria-label="Papertwig, home"
@@ -15,18 +20,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <Logo size={28} />
         </Link>
       </header>
-      <main className="flex flex-1 justify-center px-5 pt-10 pb-10 sm:px-6 sm:pt-24">
-        <div className="w-full max-w-[380px]">{children}</div>
+      <main className="relative flex flex-1 items-center justify-center px-4 pt-2 pb-14 short:pb-6 sm:px-6">
+        {children}
       </main>
     </div>
-  );
-}
-
-export function AuthTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h1 className="font-display text-[44px] leading-none font-extrabold tracking-[-0.045em]">
-      {children}
-    </h1>
   );
 }
 

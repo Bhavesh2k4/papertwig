@@ -4,7 +4,15 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current slice:** 7 (form analytics), branch `form-analytics`, not committed; below.
+**Current work:** Phase 5b (owner started it 2026-12-14, before Phase 5's exit gate). Items 1
+and 2, the sign-in restyle and the sign-in email, are done on branch `signin-restyle`
+(below); not yet pushed. `support@papertwig.com`, named in the email's footer, forwards to
+the owner's inbox (Cloudflare Email Routing rule added by the owner, 2026-12-14; catch-all
+off). Not yet tested with a real message.
+**Phase 5:** Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
+(`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) waits
+until after Phase 5b (owner, 2026-12-14). Production was not deployed for slice 7; its next
+deploy (owner starts and approves) applies migrations 0015 to 0019.
 Slice 6 (themes, fonts and logo), PR #46, merged (`ccdde28`). The jobs
 Worker's `vite dev`, broken since about 2026-12-10, starts again (PR #47, merged `5b86580`;
 DECISIONS 2026-12-14, jobs dev server fix). Stop `pnpm dev` before `pnpm e2e` (COMMANDS):
@@ -14,7 +22,7 @@ its jobs Worker now really runs and clears the tests' outbox links. Full `pnpm e
 Workers: deploy run 49213315765 on 2026-12-14 applied migration 0018 to the preview
 database and passed its smoke check (pages `APP_URL` is set on `papertwig-pages-preview`
 and `papertwig-pages` since 2026-12-14). Production was last deployed on 2026-12-13
-(`94b42ed`); its next deploy (owner starts and approves) applies migrations 0015 to 0018.
+(`94b42ed`).
 Still open from slice 5: the owner's scan of a QR code with a phone on preview; the logo
 in a PNG on a deployed pages host waits for a paid workspace (Phase 6).
 Slice 1 (loader, PR #41; allowed sites, PR #42) is
@@ -22,9 +30,72 @@ merged and its checks are done. Workers is on the Free plan until just before la
 (owner, 2026-12-14): large exports need Paid. Still open from the waitlist link change: the
 owner's check of a real confirmation email on preview. Still open from Phase 3 slice 9:
 owner's check of a real summary on preview.
-**Next phases:** Phase 5b, UI improvements (owner, 2026-12-13; items as the owner names
-them; added 2026-12-14: pictures on any page of the form; slice 6 took the logo), then
-Phase 6 (billing and custom domains).
+**Next phases:** Phase 5b, UI improvements and styling (owner, 2026-12-13; items as the
+owner names them; added 2026-12-14: pictures on any page of the form; slice 6 took the
+logo), then Phase 5 slice 8 (templates) and the Phase 5 exit gate, then Phase 6 (billing
+and custom domains).
+
+## Phase 5b item 2: sign-in email, 2026-12-14
+
+- The sign-in email is the owner's design: the logo, "Sign in to Papertwig", the ink
+  button, "Expires in 10 minutes" with a clock, the link in a box to paste, "Didn't ask for
+  this link?", and a footer with the grey logo, "This email was sent to {address}…" and
+  `support@papertwig.com`. Subject "Sign in to Papertwig", inbox preview "Your one-time
+  sign-in link."; the text part has the same words. `packages/email/src/magic-link.ts`.
+- Logo and clock are PNGs attached inside the email (`cid:`), made by `pnpm --filter
+  @papertwig/email images` into `src/images.ts`. Hosting them on the app showed no images
+  in an email sent from `vite dev` (localhost); attached, they show from anywhere.
+- Sign-in page, after the owner's look: the "Link sent" pill is gone; the address wraps
+  whole, never split; the line now says "It expires in 10 minutes".
+- `MAGIC_LINK_MINUTES` now lives in core `sign-in.ts`. No env variables or dependencies
+  added.
+- Evidence: `pnpm check`, `typecheck`, `test` 1329/1329 (new tests: link in button, box and
+  text; subject, preview and minutes; recipient and support address; every attached image
+  used by the HTML and nothing loaded from the web; escaping of link and address), `build`.
+  `pnpm e2e e2e/auth.spec.ts` 19/19 before the fixes; after them the layout tests pass 8/8
+  with a new one (the address stays on one line at 390px), but the link-reading tests were
+  not rerun because the owner's `pnpm dev` was running. Looked at the rendered email at 720
+  and 390 px, and with images blocked.
+- Not tested: a real email with the attached images in Gmail, Apple Mail or Outlook,
+  dark-mode inboxes, and a test message to the support address (routing set up by the
+  owner, 2026-12-14).
+
+## Phase 5b item 1: sign-in restyle, 2026-12-14
+
+- `/sign-in` is the owner's design: the wordmark, one white card on a dot grid, a tile of
+  paper sheets, "Sign in", the Email field with one fixed message line, the ink button,
+  "or", Continue with Google, and "By continuing, you agree to the Terms and Privacy
+  Policy." (plain text, no links, owner). After sending, the button turns green ("Link
+  sent") and the same card becomes "Check your inbox" with the address, a "Resend in 0:30"
+  countdown and "Use a different email"; the URL becomes `/sign-in?sent=1` (the address is
+  never in it). `/sign-in/check-email` is removed.
+- Field: live checks with the reason under the field ("Enter your email to continue.",
+  "Add an “@”…", "That address looks incomplete…"), a red ring and one shake, a green tick
+  when valid, the ↵ chip on the button, a "Did you mean …?" fix for common domain typos on
+  leaving the field (never blocks), read-only while sending. Core `email-hint.ts`.
+- Without JavaScript both forms are plain posts; the email route redirects to
+  `/sign-in?sent=1` or `?error=`. The page's script posts with `accept: application/json`
+  and the route answers `{ ok }` or `{ ok: false, error }` (200, 400, 429, 502).
+- Fits the window: on windows under 860px tall the tile shrinks and gaps tighten; under
+  700px the tile is left out (`short:` and `tiny:` variants, `apps/app/app/globals.css`).
+- Theme: `--success` and `--success-soft` (contrast-tested), soft auth shadows, spring and
+  soft easings, a one-time entrance (`animate-rise`, `animate-card-in`); nothing loops.
+  Title stays Bricolage; 52px fields and buttons with 12px corners on this page only
+  (DESIGN.md, Sign-in). No dependencies added.
+- Evidence: `pnpm check`, `typecheck`, `test` 1326/1326 (was 1290; new
+  `email-hint.test.ts`, contrast pairs for success), `pnpm e2e` of `auth`, `badge`,
+  `security-headers`, `exit-gate`: all pass. Full `pnpm e2e` with `pnpm dev` stopped: 138
+  of 139; the one failure, `form-renderer.spec.ts` "steps layout … scored ending" (the
+  dev-server sample form not ready in 5 s), passed 40 of 40 when rerun alone three times
+  (not touched by this change). New e2e: the JSON answer, the field's
+  messages, typo fix and fixed button position, "Use a different email", the no-JavaScript
+  path, and no scrolling at 1440×900, 1280×720, 966×644, 390×844 and 390×667 with an
+  error showing. Looked at screenshots at 1440, 966 and 390 px: default, error, typo,
+  valid, "Link sent", "Check your inbox".
+- Fixed on the way: an address typed before the page's script loads is kept (it was
+  cleared).
+- Not tested: a real email on preview (needs a deploy, owner approves); Safari's
+  `linear()` easing (falls back to no easing on older versions).
 
 ## Phase 5 slice 7: form analytics, 2026-12-14
 
@@ -85,8 +156,11 @@ Phase 6 (billing and custom domains).
   `blob1`-`blob4` as they are, `dailyStats` and the cut-short check read those names, and
   the log keeps the API's message. The generated query, run with `cf sql query` on the
   preview dataset (times written in; the CLI cannot send `$since`/`$until`), gave one
-  entry through `dailyStats`. Not yet seen: the binding with parameters, and a row in
-  preview `stats_daily` (first rollup after this deploys).
+  entry through `dailyStats`. After #51 deployed (`32eac32`), the 09:07 UTC rollup logged
+  `stats.rollup` ok (3 rows read, 1 written, none dropped), so the binding takes
+  `$since`/`$until`; preview `stats_daily` has the waitlist's row (2 views, 1 start, `q1`
+  seen 2, passed 0), and the owner saw the same on the preview Analytics tab. Slice 7's
+  acceptance box is ticked.
 - Follow-up (branch `self-link-referrer`): on preview, `/api/self` answered
   `referrer-policy: strict-origin-when-cross-origin`: the proxy's headers replace a route's
   own, so the route's `no-referrer` was lost. Nothing leaked (the signed URL is never a page,

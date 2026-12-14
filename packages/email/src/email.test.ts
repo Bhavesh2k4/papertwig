@@ -1,20 +1,67 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { escapeHtml, magicLinkEmail } from "./magic-link.ts";
+import {
+  escapeHtml,
+  MAGIC_LINK_PREVIEW,
+  MAGIC_LINK_SUBJECT,
+  magicLinkEmail,
+  SUPPORT_EMAIL,
+} from "./magic-link.ts";
 import { DIGEST_FORMS_MAX, oneLine, responseDigestEmail } from "./response-digest.ts";
 import { IDEMPOTENCY_KEY_USED, isPermanentStatus, sendEmail } from "./send.ts";
 
 describe("magicLinkEmail", () => {
-  it("puts the link in both parts", () => {
-    const url = "https://app.example/api/auth/magic-link/verify?token=abc&callbackURL=%2Fdashboard";
-    const email = magicLinkEmail(url);
-    expect(email.text).toContain(url);
-    expect(email.html).toContain(`href="${escapeHtml(url)}"`);
+  const input = {
+    url: "https://app.example/api/auth/magic-link/verify?token=abc&callbackURL=%2Fdashboard",
+    to: "person@example.test",
+    minutes: 10,
+  };
+
+  it("puts the link in the button, the copy box and the text part", () => {
+    const email = magicLinkEmail(input);
+    expect(email.text).toContain(input.url);
+    const href = `href="${escapeHtml(input.url)}"`;
+    expect(email.html.split(href)).toHaveLength(3);
     expect(email.html).toContain("&amp;callbackURL");
   });
 
-  it("escapes markup in the link", () => {
-    const email = magicLinkEmail('https://x.example/"><script>alert(1)</script>');
+  it("has the subject, inbox preview and expiry", () => {
+    const email = magicLinkEmail({ ...input, minutes: 15 });
+    expect(email.subject).toBe(MAGIC_LINK_SUBJECT);
+    expect(email.html).toContain(MAGIC_LINK_PREVIEW);
+    expect(email.html).toContain("Expires in 15 minutes");
+    expect(email.text).toContain("Expires in 15 minutes.");
+  });
+
+  it("names the recipient and the support address in the footer", () => {
+    const email = magicLinkEmail(input);
+    for (const part of [email.html, email.text]) {
+      expect(part).toContain(`This email was sent to ${input.to}`);
+      expect(part).toContain(SUPPORT_EMAIL);
+    }
+    expect(email.html).toContain(`href="mailto:${SUPPORT_EMAIL}"`);
+  });
+
+  it("carries its images inside, each one used by the HTML", () => {
+    const email = magicLinkEmail(input);
+    const ids = (email.attachments ?? []).map((a) => a.contentId);
+    expect(ids).toEqual(["logo", "logoMuted", "clock"]);
+    for (const a of email.attachments ?? []) {
+      expect(email.html).toContain(`src="cid:${a.contentId}"`);
+      expect(a.contentType).toBe("image/png");
+      expect(Buffer.from(a.content, "base64").subarray(1, 4).toString()).toBe("PNG");
+    }
+    expect(email.html).not.toMatch(/src="https?:/);
+    expect(email.html).toContain('alt="Papertwig"');
+  });
+
+  it("escapes markup in the link and the address", () => {
+    const email = magicLinkEmail({
+      ...input,
+      url: 'https://x.example/"><script>alert(1)</script>',
+      to: '"><img src=x onerror=alert(1)>@example.test',
+    });
     expect(email.html).not.toContain("<script>");
+    expect(email.html).not.toContain("<img src=x");
     expect(email.html).toContain("&quot;&gt;&lt;script&gt;");
   });
 });
@@ -38,7 +85,11 @@ describe("sendEmail", () => {
   const message = {
     from: "a@example.test",
     to: "b@example.test",
-    ...magicLinkEmail("https://x.example/"),
+    ...magicLinkEmail({
+      url: "https://x.example/",
+      to: "b@example.test",
+      minutes: 10,
+    }),
   };
 
   afterEach(() => {

@@ -18,8 +18,9 @@
    - [ ] Text contrast stays at least 4.5:1 for every theme and colour choice.
 7. **Form analytics.** Views, starts, completions, completion rate and drop-off per
    question: Analytics Engine events and daily rollups into `stats_daily`.
-   - [ ] No raw events in Postgres. Previews and the owner's own visits are not counted.
+   - [x] No raw events in Postgres. Previews and the owner's own visits are not counted.
 8. **Templates.** A small gallery of ready-made forms next to the waitlist template.
+   After Phase 5b (owner, 2026-12-14), so the gallery is built in the new styling.
 
 ## Exit gate
 

@@ -1,4 +1,10 @@
-import { isProfileImage, maySignUp, newAccountName, UpdateProfileInput } from "@papertwig/core";
+import {
+  isProfileImage,
+  MAGIC_LINK_MINUTES,
+  maySignUp,
+  newAccountName,
+  UpdateProfileInput,
+} from "@papertwig/core";
 import { schema } from "@papertwig/db";
 import { log } from "@papertwig/platform/log";
 import { betterAuth } from "better-auth";
@@ -18,8 +24,6 @@ export type AuthConfig = {
   // Must not send anything itself: it writes an outbox row (AGENTS.md).
   sendMagicLink: (data: { email: string; url: string }) => Promise<void>;
 };
-
-export const MAGIC_LINK_MINUTES = 10;
 
 // At most this many sign-in emails to one address per window, whatever the client IP
 // (security review, 2026-12-07). Over it, the request looks the same but no email is sent,

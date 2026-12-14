@@ -1,2 +1,7 @@
 @import "@papertwig/ui/theme.css";
 @import "@papertwig/ui/form-fonts.css";
+
+/* Short windows (laptops, landscape phones): the sign-in card tightens so it fits without
+   scrolling (Phase 5b). */
+@custom-variant short (@media (max-height: 859px));
+@custom-variant tiny (@media (max-height: 699px));

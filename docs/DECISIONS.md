@@ -2,6 +2,77 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-14: Sign-in email (Phase 5b, item 2)
+
+- The sign-in email follows the owner's design (`docs/design/ui-refresh/signin-email.html`):
+  the logo, "Sign in to Papertwig", one ink button, "Expires in 10 minutes", the link in a
+  box to paste, "Didn't ask for this link?" and a footer naming the recipient. Subject "Sign
+  in to Papertwig", inbox preview "Your one-time sign-in link." No "works once" line (owner:
+  the preview line says one-time).
+- Hand-written HTML with tables and inline styles, still no react-email (no new dependency
+  for one template). Change if: more than a few emails need this layout; then share a shell
+  or move to react-email.
+- Exception to "theme tokens only": `packages/email` copies hex values from `theme.css`
+  (email clients cannot read CSS variables), each marked with its token. Fonts are the
+  system's, not Bricolage or the design's Inter Tight and JetBrains Mono: Gmail ignores web
+  fonts.
+- The logo and clock are PNGs (Gmail shows no SVG) attached inside the email and shown with
+  `cid:` links, made from `packages/ui/src/wordmark.ts` by `pnpm --filter @papertwig/email
+  images` into `src/images.ts`. First they were files the app served, but an email sent
+  from `vite dev` pointed at localhost and showed no images (owner). Inside the email they
+  show wherever it was sent from; each email is about 15 KB bigger. Alt text "Papertwig".
+  Change if: a client shows them as separate attachments; then host them on the app again.
+- The logo next to the sender's name in inbox lists (BIMI) is not done: it needs DMARC set
+  to quarantine or reject and, for Gmail and Apple Mail, a paid mark certificate. Owner: not
+  paying for it.
+- Footer address `support@papertwig.com` (owner). Cloudflare Email Routing forwards it to
+  the owner's inbox, like `privacy@papertwig.com` (rule added by the owner, 2026-12-14; the
+  catch-all stays off, so other addresses bounce).
+- Sign-in page fixes (owner): the "Link sent" pill above "Check your inbox" is gone (it
+  looked machine-made; the green tick on the tile and the button already say it). The
+  address is one unit, so it moves to the next line whole instead of breaking at a hyphen
+  or mid-word. "Open it on this device within 10 minutes" became "It expires in 10
+  minutes": the link works on any device and signs in the one that opens it.
+- The waitlist confirmation and response summary emails stay plain for now (owner does
+  them later). `MAGIC_LINK_MINUTES` moves to core `sign-in.ts` so the app and the jobs
+  Worker share it.
+
+## 2026-12-14: Templates after Phase 5b
+
+- Phase 5 slice 8 (templates gallery) moves to after Phase 5b (UI improvements and styling),
+  with the Phase 5 exit gate after it (owner). Why: the gallery is mostly cards and copy,
+  and building it before the restyle would mean styling it twice. A plan was drafted (six
+  templates in the "New form" dialog, no waitlist variants) but not approved; revisit it
+  then. Change if: a launch page needs templates before Phase 5b ends.
+
+## 2026-12-14: Sign-in restyle (Phase 5b, item 1)
+
+- The owner's sign-in design (`docs/design/ui-refresh/signin-v2.html`, states in
+  `signin-v2-states.html`) replaces `signin.html` and `signin-check-email.html`.
+- "Check your inbox" is a state of the same card, not a page (owner: no separate page). The
+  card posts with fetch and shows the address from the form or this tab's sessionStorage;
+  the URL only gets `?sent=1`. Why: the address must stay out of URLs and logs. Without
+  JavaScript the post still works and lands on `/sign-in?sent=1`, which says "your inbox".
+  Change if: people want to bookmark or share the sent state.
+- The green "Link sent" button shows for 750 ms before the card turns (owner kept it).
+- Title font stays Bricolage Grotesque, not the design's Inter Tight (no new dependency,
+  one display font). The design's shape (52px fields and buttons, 12px corners, a 28px
+  card with soft shadows) applies to the sign-in page only; the app's quiet 8px controls
+  are unchanged. Change if: the owner wants the new shape everywhere (then in `Button` and
+  `Input`).
+- Motion: a one-time entrance when the page opens, state changes (fades, the tick, the
+  green button) and one short shake on an error, all off for reduced motion. The design's
+  endlessly floating sheets are left out (DESIGN.md: nothing loops). Owner agreed.
+- Green: new `--success` (#15803d, 5.0:1 on white) and `--success-soft`, only for success
+  (a valid address, "Link sent"). `--live` stays a dot.
+- Words: "Email" (was "Work email"), placeholder "papertwig@gmail.com", fine print "By
+  continuing, you agree to the Terms and Privacy Policy." as plain text with no links
+  (owner: no Terms page yet). Change if: the legal pages land (Phase 7); then link them.
+- Fits the window: under 860px of height the tile shrinks, under 700px it is left out.
+  Why: the owner's laptop window (about 966×644) scrolled.
+- Sending errors (invalid, too many, could not send) show under the field; a failed link or
+  Google sign-in shows above the form, as before.
+
 ## 2026-12-14: Phase 5 slice 7 (form analytics)
 
 - Owner approved the plan. Events are Analytics Engine data points with IDs only (form,

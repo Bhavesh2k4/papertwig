@@ -114,12 +114,39 @@ edge with a soft halo. Light theme only in V1.
 - Build page-level pieces (flock selector, pricing table, FAQ, marquee, demo frame) as
   components when their page is built, from these parts.
 
+## Sign-in
+
+The owner's sign-in design (`docs/design/ui-refresh/signin-v2.html` and
+`signin-v2-states.html`, DECISIONS 2026-12-14) is the one exception to the quiet shape:
+
+- One white card (28px corners, `shadow-auth-card`) on the paper with a faint dot grid, a
+  tile of paper sheets at its top, then the form. "Check your inbox" is a state of the
+  same card.
+- Fields and buttons 52px tall with 12px corners; the main button is ink with
+  `shadow-auth-button`, green (`bg-success`) only for "Link sent".
+- Every message sits in one fixed line under the field, so nothing below it moves. Red
+  only for errors, green (`--success`) only for success.
+- The whole page fits the window: on short windows (`short:`, `tiny:`) the tile shrinks or
+  goes and the gaps tighten.
+- Motion: one entrance when the page opens, state changes and one shake on an error.
+  Nothing loops.
+
+## Emails
+
+The sign-in email (`docs/design/ui-refresh/signin-email.html`, DECISIONS 2026-12-14) sets
+the look for our emails: a white card with 24px corners on the muted paper, the logo PNG,
+a bold title, one full-width ink button with 12px corners, quiet grey text, the link in a
+cream box to paste, and a centred footer with the grey logo, who it was sent to and
+`support@papertwig.com`. Tables and inline styles only; colours copied from `theme.css` in
+`packages/email`, system fonts, images as PNGs attached inside the email (`cid:`).
+
 ## Page checklist (every page must pass)
 
 - [ ] One main action per screen, an ink pill (or yellow on the ink header)
 - [ ] Every tool colour comes from `--tool-*` or its scale; no raw hex in components
 - [ ] Text contrast at least 4.5:1; focus visible on every control
-- [ ] Motion only on hover, tap or the marquee; everything stops for reduced motion
+- [ ] Motion only on hover, tap, the marquee or a one-time entrance; everything stops for
+      reduced motion
 - [ ] Works at 390px, 768px and 1440px with no sideways scroll; tap targets 44px
 - [ ] Dashboard pages: no tilt, no full-colour sections
 

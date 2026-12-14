@@ -85,6 +85,9 @@
   --accent-foreground: #0b0b0c;
   --destructive: #b3261e;
   --live: #2f9e5b; /* status dot beside the word "Live"; never text */
+  /* Success only (a valid address, "Link sent"): text, ticks and the sent button. */
+  --success: #15803d;
+  --success-soft: #ecf6ef; /* faint wash behind success text (the "Link sent" chip) */
   --border: #e4dfd2; /* card edges and quiet dividers; loud edges use border-foreground */
   --divider: #ece7db; /* rows inside a card */
   --sidebar: #f6f3ea;
@@ -198,6 +201,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-live: var(--live);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -256,6 +261,138 @@
   --shadow-hard: 5px 5px 0 0 var(--foreground);
   --shadow-hard-lg: 10px 10px 0 0 var(--foreground);
   --shadow-lift: 0 14px 28px -10px rgb(11 11 12 / 0.45);
+
+  /* The sign-in card (Phase 5b, owner's sign-in design): soft depth only. */
+  --shadow-auth-card: 0 1px 2px rgb(11 11 12 / 0.04), 0 24px 56px -24px rgb(11 11 12 / 0.22);
+  --shadow-auth-sheet: 0 1px 2px rgb(11 11 12 / 0.1), 0 14px 28px -12px rgb(11 11 12 / 0.3);
+  --shadow-auth-button:
+    inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(11 11 12 / 0.2),
+    0 10px 24px -10px rgb(11 11 12 / 0.5);
+  --shadow-auth-success:
+    inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(21 128 61 / 0.3),
+    0 10px 24px -10px rgb(21 128 61 / 0.55);
+
+  /* A spring that overshoots a little, and a soft ease-out (state changes, entrances). */
+  --ease-spring: linear(
+    0,
+    0.1,
+    0.322,
+    0.576,
+    0.801,
+    0.968,
+    1.07,
+    1.117,
+    1.122,
+    1.103,
+    1.072,
+    1.041,
+    1.015,
+    0.997,
+    0.986,
+    0.983,
+    0.983,
+    0.986,
+    0.99,
+    0.994,
+    0.997,
+    0.999,
+    1
+  );
+  --ease-soft: linear(
+    0,
+    0.035,
+    0.117,
+    0.22,
+    0.328,
+    0.431,
+    0.526,
+    0.61,
+    0.682,
+    0.743,
+    0.794,
+    0.836,
+    0.87,
+    0.898,
+    0.921,
+    0.939,
+    0.954,
+    0.965,
+    0.974,
+    0.982,
+    0.987,
+    0.992,
+    0.995,
+    0.998,
+    1
+  );
+  /* One entrance when a page opens (sign-in). Nothing loops. */
+  --animate-rise: pt-rise 0.9s
+    linear(
+      0,
+      0.1,
+      0.322,
+      0.576,
+      0.801,
+      0.968,
+      1.07,
+      1.117,
+      1.122,
+      1.103,
+      1.072,
+      1.041,
+      1.015,
+      0.997,
+      0.986,
+      0.983,
+      0.983,
+      0.986,
+      0.99,
+      0.994,
+      0.997,
+      0.999,
+      1
+    )
+    both;
+  --animate-card-in: pt-card-in 1s
+    linear(
+      0,
+      0.1,
+      0.322,
+      0.576,
+      0.801,
+      0.968,
+      1.07,
+      1.117,
+      1.122,
+      1.103,
+      1.072,
+      1.041,
+      1.015,
+      0.997,
+      0.986,
+      0.983,
+      0.983,
+      0.986,
+      0.99,
+      0.994,
+      0.997,
+      0.999,
+      1
+    )
+    both;
+
+  @keyframes pt-rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  @keyframes pt-card-in {
+    from {
+      opacity: 0;
+      transform: translateY(28px) scale(0.97);
+    }
+  }
 
   --radius-sm: calc(var(--radius) * 0.45);
   --radius-md: calc(var(--radius) * 0.7);

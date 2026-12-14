@@ -1,6 +1,7 @@
 import {
   FilesDeletePayload,
   FormSnapshotPayload,
+  MAGIC_LINK_MINUTES,
   MagicLinkPayload,
   PermanentError,
   ResponseDigestPayload,
@@ -12,6 +13,7 @@ import {
 import type { OutboxHandlers, Tx } from "@papertwig/db/outbox";
 import type { ResponseDigest } from "@papertwig/db/response-digest";
 import {
+  type EmailContent,
   IDEMPOTENCY_KEY_USED,
   magicLinkEmail,
   responseDigestEmail,
@@ -23,7 +25,7 @@ import { log } from "@papertwig/platform/log";
 import { deleteSnapshots, type SnapshotStore, writeSnapshot } from "@papertwig/platform/snapshots";
 
 type Send = (
-  message: { from: string; to: string; subject: string; text: string; html: string },
+  message: { from: string; to: string } & EmailContent,
   idempotencyKey: string,
 ) => Promise<SendResult>;
 
@@ -173,7 +175,11 @@ export function createHandlers(deps: {
       if (!parsed.success) throw new PermanentError("invalid_payload");
       const { email, url } = parsed.data;
       const result = await deps.send(
-        { from: deps.from, to: email, ...magicLinkEmail(url) },
+        {
+          from: deps.from,
+          to: email,
+          ...magicLinkEmail({ url, to: email, minutes: MAGIC_LINK_MINUTES }),
+        },
         `magic-link/${job.id}`,
       );
       if (result.ok) return;

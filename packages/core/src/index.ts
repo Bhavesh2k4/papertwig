@@ -129,6 +129,7 @@ export {
 } from "./project-rules.ts";
 export { importSealKey, type Sealed, seal, unseal } from "./seal.ts";
 export {
+  MAGIC_LINK_MINUTES,
   maySignUp,
   parseSignupEmails,
   SIGN_IN_ERRORS,
