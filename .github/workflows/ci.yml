@@ -107,6 +107,7 @@ jobs:
             echo "GOOGLE_CLIENT_ID=ci-placeholder"
             echo "GOOGLE_CLIENT_SECRET=ci-placeholder"
             echo "OUTBOX_KEY=$(openssl rand -base64 32)"
+            echo "WEBHOOK_ENCRYPTION_KEY=$(openssl rand -base64 32)"
             echo "RESEND_API_KEY=ci-placeholder"
             echo "PAGES_URL=http://{project}.localhost:4302"
             echo "APP_URL=http://localhost:4301"

@@ -4,8 +4,9 @@ import { getUsage } from "@papertwig/db/usage";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import { PageHeader } from "@papertwig/ui/components/page-header";
 import { Progress } from "@papertwig/ui/components/progress";
-import { DownloadIcon } from "lucide-react";
+import { DownloadIcon, WebhookIcon } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { avatarSrc } from "@/lib/avatar.ts";
 import { withWorkspace } from "@/lib/server.ts";
 import { UserAvatar } from "../../user-avatar";
@@ -15,6 +16,7 @@ export const metadata: Metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
 
 const EXPORT = "/dashboard/settings/export";
+const WEBHOOKS = "/dashboard/settings/webhooks";
 const number = new Intl.NumberFormat("en-GB");
 
 function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
@@ -95,6 +97,20 @@ export default async function SettingsPage() {
               <DownloadIcon aria-hidden />
               Export everything
             </a>
+          </SettingsRow>
+          <SettingsRow label="Webhooks">
+            <Link
+              href={WEBHOOKS}
+              className={buttonVariants({ variant: "outline", className: "max-sm:w-full" })}
+            >
+              <WebhookIcon aria-hidden />
+              Webhooks
+            </Link>
+            <p className="mt-2 text-[0.8125rem] text-subtle-foreground">
+              {plan.limits.webhooks > 0
+                ? "Send each new response to your own server."
+                : "Send each new response to your own server. Comes with Starter and Pro."}
+            </p>
           </SettingsRow>
         </WorkspaceForm>
       ) : (

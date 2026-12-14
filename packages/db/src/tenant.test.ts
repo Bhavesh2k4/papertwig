@@ -29,6 +29,8 @@ const GLOBAL_TABLES = new Set([
 const GLOBAL_INDEXES = new Set([
   "upload_unattached_idx", // the jobs Worker's daily sweep of unattached files, all workspaces
   "waitlist_positions_due_idx", // the jobs Worker's minute task: changed waitlists, all workspaces
+  "webhook_delivery_due_idx", // the jobs Worker's minute task: due webhook deliveries, all workspaces
+  "webhook_delivery_created_idx", // the jobs Worker's daily cleanup of old deliveries, all workspaces
 ]);
 
 // Modules in packages/db/src that are not tenant repositories.
@@ -49,6 +51,7 @@ const GLOBAL_MODULES = new Set([
   "tenant.ts",
   "test-database.ts",
   "waitlist-position.ts", // jobs: changed waitlists, all workspaces; each job's from its outbox row
+  "webhook-delivery.ts", // jobs: the workspace of the outbox row or of the delivery row
   "workspace.ts", // finds the workspace by user; the only maker of a WorkspaceId
 ]);
 

@@ -4,15 +4,74 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current slice:** 3 (CSV exports), pushed on branch `csv-export`, stacked on `badge`
-(slice 2), so its pull request carries slice 2 too until `badge` merges. Before slice 2 merges, the owner
-sets `APP_URL` on the preview pages Worker (every form page fails without it). Slice 1
-(loader, PR #41; allowed sites, PR #42) is merged and its checks are done. Workers is on
-the Free plan until just before launch (owner, 2026-12-14): large exports need Paid. Still open from the waitlist link change: the owner's check of a real
-confirmation email on preview. Still open from Phase 3 slice 9: owner's
-check of a real summary on preview.
+**Current slice:** 4 (outgoing webhooks), pushed on branch `webhooks`, pull request to
+`main` (PR #44; slices 2 and 3 merged with PR #43). `WEBHOOK_ENCRYPTION_KEY` is set on the
+preview and production app and jobs Workers (2026-12-14). `APP_URL` was missing on both pages Workers,
+so the preview deploy of the PR #43 merge (`775fe39`) failed at the pages step (`cf deploy`
+refuses a missing required secret): preview jobs runs #43's code, preview app and pages
+still run `9a46a01`. Set on 2026-12-14 (owner approved): `papertwig-pages-preview` →
+`https://papertwig-app-preview.bhavesh-oct2k4.workers.dev`, `papertwig-pages` →
+`https://papertwig.com`. Re-run the failed preview deploy to bring preview up to date. Slice 1 (loader, PR #41; allowed sites, PR #42) is
+merged and its checks are done. Workers is on the Free plan until just before launch
+(owner, 2026-12-14): large exports need Paid. Still open from the waitlist link change: the
+owner's check of a real confirmation email on preview. Still open from Phase 3 slice 9:
+owner's check of a real summary on preview.
 **Next phases:** Phase 5b, UI improvements (owner, 2026-12-13; items as the owner names
 them), then Phase 6 (billing and custom domains).
+
+## Phase 5 slice 4: outgoing webhooks, 2026-12-14
+
+- Settings › Webhooks (owner only): add an https endpoint (within `plans.ts`; Free has
+  none, so every workspace today sees "Webhooks come with Starter and Pro"), signing
+  secret shown once, new secret, turn off or on, delete, and each endpoint's last 50
+  deliveries with "Send again". Event `form.response.created` for accepted responses to
+  forms and waitlists, signed with Standard Webhooks (`standardwebhooks` 1.3.0, owner
+  approved). Submit writes a `webhook.fanout` outbox row only on a plan with webhooks and
+  an active endpoint; the jobs Worker's minute task sends up to 12 due deliveries and
+  retries after 1, 5, 30 min, 2 h, 8 h, then `failed`. Private and local addresses are
+  refused on save, before each send, and after a DNS over HTTPS lookup of every address;
+  redirects are never followed. Migration 0017 (`webhook_endpoint`, `webhook_delivery`).
+  DECISIONS 2026-12-14; ARCHITECTURE (Outgoing webhooks).
+- Env: new secret `WEBHOOK_ENCRYPTION_KEY` (32 random bytes, base64) for the **app** and
+  **jobs** Workers only; read on its own, so a missing key breaks only webhooks. Local:
+  added to `secrets/.env` (generated, value never shown); CI writes a throwaway one;
+  `.env.example` and COMMANDS list it. Deployed: set with `cf` on 2026-12-14 (owner
+  approved) on `papertwig-app-preview`, `papertwig-jobs-preview`, `papertwig-app` and
+  `papertwig-jobs`; one new value per environment, shared by its app and jobs Workers;
+  the owner's copies are `PREVIEW_`/`PRODUCTION_WEBHOOK_ENCRYPTION_KEY` in `secrets/.env`.
+  `cf workers secrets list` shows the name on all four.
+- Evidence: core `webhook.test.ts` 77 (URL rule incl. hex, octal, one-number and short
+  loopback, mapped and NAT64 IPv6, our domains; public-address ranges; retry waits;
+  secret format; the reference library verifies our signature and rejects another secret
+  or a changed body; body shape). Jobs `webhook-send.test.ts` 17 (DNS answers and CNAME,
+  a 302 to 127.0.0.1 never followed, a host resolving to any private address never
+  called, a stored address no longer allowed sends nothing, 5xx, 410, timeout, network,
+  retry a minute later, failed after the sixth try, plan, off, deleted response, deleted
+  endpoint, a read failure not stopping others, no URL, token or answer in logs) and 2
+  fanout handler tests; pages `submit.test.ts` 2 (no key on Free, key and enqueue on
+  Starter). db `webhook.db.test.ts` 12 (limits 0/1/5, two creates at once take one place,
+  secret sealed and bound to its endpoint, rotate, another workspace cannot list, change,
+  delete or replay, cascade with endpoint and workspace, fanout job only when plan and
+  endpoint allow and not for spam or over the cap, one delivery per active endpoint within
+  the limit and once, claims never overlap across two connections, response read as it
+  is now, a stale outcome never overwrites a replay, 30-day cleanup keeps pending ones);
+  the tenant guard covers both tables. E2E new `webhooks.spec.ts` (4): Free page and no
+  add form; an SQL endpoint's log, "Not sending on Free", turn off, delete with its log,
+  another workspace sees nothing, keyboard focus; a real submit on Free writes no job;
+  signed out to sign-in. Screens at 390 and 1440 px. `pnpm check`, `typecheck`, `test`
+  1123/1123, `test:db` 270/270, `build`.
+- Paid UI checked once by hand: `PLAN` set to `starter` locally, a throwaway spec (deleted)
+  added a webhook (four private or own addresses refused with the field kept), saw the
+  secret once (gone on reload), made a new secret, replayed a failed delivery; then
+  reverted. It found a bug, now fixed: adding the last allowed webhook re-rendered the page
+  as full and dropped the secret before it showed.
+- Full `pnpm e2e`: 119/121, then 120/121; each run failed one different older test
+  (`waitlist-owner` with `net::ERR_NETWORK_CHANGED`, then `form-uploads` signature with
+  display-link errors), and each file passed alone on rerun (3/3, 7/7). Not a clean full
+  run.
+- Not tested: a real delivery to a real receiver (the jobs Worker does not start under
+  `vite dev`, open issue below; e2e does not run it); anything on preview or production;
+  DNS over HTTPS from Workers; the Free plan's 50-requests-per-run limit in practice.
 
 ## Phase 5 slice 3: streamed CSV exports, 2026-12-14
 

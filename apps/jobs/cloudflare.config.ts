@@ -36,6 +36,8 @@ export default defineConfig({
         UPLOADS: bindings.r2({ name: uploadsBucket(mode) }),
         OUTBOX_KEY: bindings.secret(),
         RESEND_API_KEY: bindings.secret(),
+        // Unseals webhook signing secrets (Phase 5 slice 4); the app Worker seals them.
+        WEBHOOK_ENCRYPTION_KEY: bindings.secret(),
         // Deployed Workers send from our verified Resend domain, mail.papertwig.com (EU
         // region; DECISIONS 2026-12-13). `vite dev` keeps Resend's shared test sender, which
         // delivers only to the Resend account's owner.

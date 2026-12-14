@@ -39,7 +39,7 @@ Run each command from the app that needs it and follow its current docs.
 | Masonry wall | CSS columns, no library | |
 | Bot check | `@marsidev/react-turnstile` | MIT |
 | Email | `resend`, `react-email` | MIT |
-| Webhook signing and checking | `standardwebhooks` | MIT |
+| Webhook signing and checking | `standardwebhooks` (1.3.0 installed in `packages/core` 2026-12-14) | MIT |
 | CSV | `papaparse` plus our formula escaping (installed in `packages/core` 2026-12-13; `csv.ts` since Phase 5 slice 3) | MIT |
 | QR codes | `qrcode` | MIT |
 | RSS | `feed` | MIT |

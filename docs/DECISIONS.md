@@ -2,6 +2,45 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-14: Phase 5 slice 4 (outgoing webhooks)
+
+- Owner approved the plan: follow `plans.ts`, so Free (every workspace until Phase 6) has
+  no webhooks; adding one is refused and the e2e tests set endpoints up through SQL. One
+  endpoint per workspace receives every form's and waitlist's responses; the body names
+  the form. Change if: owners ask to pick forms per endpoint.
+- Retries come from the jobs Worker's minute task, not the queue: queue retries are 30 s
+  apart five times (about three minutes), too short for "exponential backoff". The
+  outbox still carries the side effect (`webhook.fanout`, written in the submit
+  transaction); its job only adds delivery rows. Waits 1, 5, 30 min, 2 h, 8 h; a first
+  try can wait up to a minute. Change if: owners need faster first sends (then enqueue
+  the delivery ids from the fanout job).
+- The submit path pays nothing on plans without webhooks (no key, no query), and one
+  indexed query otherwise. The check lives in `public-submission.ts` so the pages Worker
+  never loads the signing code.
+- Private addresses: refused on save and before each send (core `webhookUrl`: https, port
+  443, no credentials or fragment, no special-use names, not our own domains, IP literals
+  must be public, IPv6 only global unicast), then every A and AAAA answer from DNS over
+  HTTPS must be public, and `redirect: "manual"` makes any 3xx a failure. Known gap: DNS
+  rebinding between the lookup and the send; requests leave from Cloudflare's network,
+  which has no route to our own private network (we have none). DNS over HTTPS by
+  `fetch`, not `node:dns`: plain, testable with a fake fetch, and not dependent on
+  workerd's Node compatibility. Change if: Cloudflare offers resolved-address pinning.
+- Each run sends at most 12 (two lookups and a send each, under the Free plan's 50
+  requests per run) and holds them two minutes; a run that dies counts the try. An
+  outcome is recorded only if the row is still the same pending try, so a replay or a
+  later run is never overwritten.
+- The body is built when sent, from the response as it is then: a deleted response or
+  one moved to Spam is `gone` and not sent; bodies and replies are never stored or
+  logged (the URL neither: it may carry a token). Replay keeps the `webhook-id` so
+  receivers can drop a repeat.
+- Secrets are sealed with a new key, `WEBHOOK_ENCRYPTION_KEY` (app seals, jobs unseals;
+  core `seal.ts`, bound to the endpoint id), read apart from the other secrets so a
+  missing key breaks only webhooks. A new secret replaces the old at once (no overlap).
+  Change if: owners need a grace period (Standard Webhooks allows several signatures).
+- Not in this slice: a "send test event" button, Owl Board events, file links in the
+  body, turning endpoints off after repeated failures, rotating the key, webhooks in the
+  workspace's JSON export. The docs page on verifying is the phase's exit gate.
+
 ## 2026-12-14: Phase 5 slice 3 (streamed CSV exports)
 
 - Responses get a CSV export (PRODUCT.md listed it; only the waitlist had one), and both

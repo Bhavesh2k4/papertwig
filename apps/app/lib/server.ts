@@ -62,6 +62,21 @@ export function outboxKey(): Promise<CryptoKey> {
   return importSealKey(secrets().OUTBOX_KEY);
 }
 
+/**
+ * Seals webhook signing secrets (Phase 5 slice 4). Read on its own, not in secrets(), so a
+ * missing key breaks only the webhook actions, never sign-in or the rest of the dashboard.
+ */
+export function webhookKey(): Promise<CryptoKey> {
+  const result = parseEnv(z.object({ WEBHOOK_ENCRYPTION_KEY: z.string() }), {
+    WEBHOOK_ENCRYPTION_KEY: env.WEBHOOK_ENCRYPTION_KEY,
+  });
+  if (!result.ok) {
+    log.error("app.env", { error: result.error });
+    throw new Error(result.error);
+  }
+  return importSealKey(result.env.WEBHOOK_ENCRYPTION_KEY, "WEBHOOK_ENCRYPTION_KEY");
+}
+
 /** Signs short-lived links to visitors' files (core file-link.ts). */
 export function fileLinkKey(): Promise<CryptoKey> {
   return importFileLinkKey(secrets().FILE_LINK_KEY);

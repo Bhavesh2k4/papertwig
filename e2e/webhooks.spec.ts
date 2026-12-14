@@ -1,0 +1,184 @@
+import { expect, type Page, test } from "@playwright/test";
+import {
+  addQuestion,
+  formIdOf,
+  humanChecked,
+  newForm,
+  PHONE,
+  publish,
+  query,
+  visit,
+} from "./form-helpers";
+import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
+
+// Phase 5 slice 4: Settings › Webhooks. Every workspace is on Free until billing (Phase 6),
+// and Free has no webhooks, so adding one is refused and an endpoint (as after a
+// downgrade) is set up through SQL. Adding, new secrets and replay on a paid plan are
+// covered by the db and unit tests.
+
+const SETTINGS = `${app}/dashboard/settings`;
+const WEBHOOKS = `${SETTINGS}/webhooks`;
+const HOOK = "https://hooks.example.com/papertwig";
+// A sealed-looking secret; the page never opens it.
+const SEALED = '{"v":1,"iv":"AAAAAAAAAAAAAAAA","ct":"AAAA"}';
+
+async function signInNew(page: Page): Promise<string> {
+  const ip = uniqueIp();
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": ip });
+  const email = uniqueEmail("e2e-webhooks");
+  expect((await requestLink(page.request, email, ip)).status()).toBe(303);
+  await page.goto(await magicLinkFor(email));
+  await expect(page).toHaveURL(`${app}/dashboard`);
+  return email;
+}
+
+async function workspaceOf(email: string): Promise<string> {
+  const [row] = await query<{ id: string }>(
+    `select m.organization_id as id from member m join "user" u on u.id = m.user_id
+     where u.email = $1`,
+    [email],
+  );
+  if (!row) throw new Error("no workspace");
+  return row.id;
+}
+
+async function addEndpoint(workspaceId: string): Promise<string> {
+  const [row] = await query<{ id: string }>(
+    `insert into webhook_endpoint (id, workspace_id, url, secret)
+     values (gen_random_uuid(), $1, $2, $3::jsonb) returning id`,
+    [workspaceId, HOOK, SEALED],
+  );
+  if (!row) throw new Error("no endpoint");
+  return row.id;
+}
+
+async function addDelivery(
+  workspaceId: string,
+  endpointId: string,
+  status: string,
+  code: number | null,
+  error: string | null,
+  attempts: number,
+): Promise<void> {
+  await query(
+    `insert into webhook_delivery (id, workspace_id, endpoint_id, event, submission_id,
+       submission_created_at, status, attempts, next_attempt_at, last_status_code, last_error)
+     values (gen_random_uuid(), $1, $2, 'form.response.created', gen_random_uuid(), now(), $3,
+       $4, case when $3 = 'pending' then now() + interval '1 hour' end, $5, $6)`,
+    [workspaceId, endpointId, status, attempts, code, error],
+  );
+}
+
+test("Free sees what webhooks are and cannot add one", async ({ page }) => {
+  await signInNew(page);
+  await page.goto(SETTINGS);
+  await page.getByRole("link", { name: "Webhooks" }).click();
+  await expect(page).toHaveURL(WEBHOOKS);
+  await expect(page).toHaveTitle(/Webhooks/);
+  await expect(page.getByRole("heading", { name: "Webhooks", level: 2 })).toBeVisible();
+  await expect(
+    page.getByText("Webhooks come with Starter and Pro. Free includes none."),
+  ).toBeVisible();
+  await expect(page.getByLabel("Endpoint URL")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Checking a webhook" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Settings" }).first()).toBeVisible();
+});
+
+test("an endpoint's log, turning it off, deleting it, and nothing for another workspace", async ({
+  page,
+  browser,
+}) => {
+  const email = await signInNew(page);
+  const ws = await workspaceOf(email);
+  const endpointId = await addEndpoint(ws);
+  await addDelivery(ws, endpointId, "delivered", 204, null, 1);
+  await addDelivery(ws, endpointId, "failed", 500, "http", 6);
+  await addDelivery(ws, endpointId, "pending", null, "timeout", 2);
+
+  await page.goto(WEBHOOKS);
+  const card = page.getByRole("region", { name: `Webhook ${HOOK}` });
+  await expect(card).toContainText(HOOK);
+  // Free sends nothing, so the endpoint says so, and nothing can be sent again.
+  await expect(card.getByText("Not sending on Free")).toBeVisible();
+  const log = card.getByRole("list", { name: "Deliveries" });
+  await expect(log.getByRole("listitem")).toHaveCount(3);
+  await expect(log).toContainText("Delivered");
+  await expect(log).toContainText("204");
+  await expect(log).toContainText("500: The endpoint did not answer 2xx · 6 tries");
+  await expect(log).toContainText("Waiting");
+  await expect(log).toContainText("No answer within 10 seconds · 2 tries");
+  await expect(card.getByRole("button", { name: "Send again" })).toHaveCount(0);
+
+  await page.setViewportSize(PHONE);
+  await page.screenshot({ path: "test-results/webhooks-390.png", fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: "test-results/webhooks-1440.png", fullPage: true });
+
+  // Another workspace sees none of it.
+  const otherContext = await browser.newContext();
+  const other = await otherContext.newPage();
+  await signInNew(other);
+  await other.goto(WEBHOOKS);
+  await expect(other.getByText(HOOK)).toHaveCount(0);
+  await otherContext.close();
+
+  // Keyboard: the first action is reachable and shows focus.
+  await card.getByRole("button", { name: "Turn off" }).focus();
+  await expect(card.getByRole("button", { name: "Turn off" })).toBeFocused();
+  await card.getByRole("button", { name: "Turn off" }).click();
+  await expect(card.getByText("Off", { exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Turn on" })).toBeVisible();
+  const [off] = await query<{ active: boolean }>(
+    "select active from webhook_endpoint where id = $1",
+    [endpointId],
+  );
+  expect(off?.active).toBe(false);
+
+  await card.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete webhook" }).click();
+  await expect(page.getByText(HOOK)).toHaveCount(0);
+  const left = await query<{ n: number }>(
+    `select (select count(*) from webhook_endpoint where workspace_id = $1)::int
+       + (select count(*) from webhook_delivery where workspace_id = $1)::int as n`,
+    [ws],
+  );
+  expect(left[0]?.n).toBe(0);
+});
+
+test("on Free a new response writes no webhook job, even with an endpoint on", async ({
+  page,
+  context,
+}) => {
+  const email = await signInNew(page);
+  const ws = await workspaceOf(email);
+  await addEndpoint(ws);
+  const { host, formUrl } = await newForm(page, "Hooked");
+  await addQuestion(page, "Short text", "Your name");
+  await publish(page);
+
+  const visitor = await visit(context, `${host}/hooked`);
+  await visitor.getByLabel("Your name").fill("Ann");
+  await humanChecked(visitor);
+  await visitor.getByRole("button", { name: "Submit" }).click();
+  await expect(visitor.getByRole("heading", { name: "Thank you" })).toBeVisible();
+  await visitor.close();
+
+  const stored = await query<{ n: number }>(
+    "select count(*)::int as n from submission where form_id = $1",
+    [formIdOf(formUrl)],
+  );
+  expect(stored[0]?.n).toBe(1);
+  const jobs = await query<{ n: number }>(
+    "select count(*)::int as n from outbox where workspace_id = $1 and topic = 'webhook.fanout'",
+    [ws],
+  );
+  expect(jobs[0]?.n).toBe(0);
+});
+
+test("signed out, the page asks to sign in", async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(WEBHOOKS);
+  await expect(page).toHaveURL(/\/sign-in/);
+  await context.close();
+});

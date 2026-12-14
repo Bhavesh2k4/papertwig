@@ -91,6 +91,7 @@ export {
   SnapshotDeletePayload,
   WaitlistPositionsPayload,
   WaitlistVerifyPayload,
+  WebhookFanoutPayload,
 } from "./outbox.ts";
 export {
   formUrl,

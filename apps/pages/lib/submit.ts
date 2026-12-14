@@ -81,7 +81,7 @@ export type SubmitDeps = {
   ) => Promise<TurnstileResult>;
   plan: (workspaceId: string) => PlanKey;
   store: (target: SubmitTarget, row: NewSubmission) => Promise<StoreSubmissionResult>;
-  /** Seals waitlist confirmation jobs (OUTBOX_KEY). */
+  /** Seals waitlist confirmation and webhook jobs (OUTBOX_KEY). */
   outboxKey: () => Promise<CryptoKey>;
   /** Wakes the jobs Worker for a committed outbox row; never throws. */
   enqueue: (jobId: string) => Promise<void>;
@@ -163,10 +163,13 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
     waitlist: spam
       ? undefined
       : await waitlistJoin(target, definition, answers, origin, input.data.ref, deps),
+    // Only plans with webhooks pay for the store's endpoint check (Phase 5 slice 4).
+    webhooks: limits.webhooks > 0 ? { key: await deps.outboxKey() } : undefined,
     now,
   });
   if (stored.ok) {
     if (!stored.duplicate && stored.jobId) await deps.enqueue(stored.jobId);
+    if (!stored.duplicate && stored.webhookJobId) await deps.enqueue(stored.webhookJobId);
     const reply = submitReply(stored.duplicate ? 200 : 201, { ok: true });
     if (settings.onePerPerson) {
       const secure = deps.site.protocol === "https:";

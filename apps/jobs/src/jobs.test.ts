@@ -36,6 +36,7 @@ const deps = {
   claimDigest: async () => null,
   takeEmail: async () => true,
   recalculatePositions: async () => 0,
+  fanOutWebhooks: async () => 0,
   appUrl: "https://app.example",
 };
 
@@ -356,6 +357,7 @@ describe("snapshot handlers", () => {
       claimDigest: deps.claimDigest,
       takeEmail: deps.takeEmail,
       recalculatePositions: deps.recalculatePositions,
+      fanOutWebhooks: deps.fanOutWebhooks,
       appUrl: deps.appUrl,
     });
     const at = (topic: OutboxJob["topic"], payload: unknown, workspaceId: string | null = ws) =>
@@ -476,5 +478,41 @@ describe("consume", () => {
     expect(ok.state).toEqual({ acked: true, retried: false });
     expect(bad.state).toEqual({ acked: false, retried: true });
     expect(ok2.state).toEqual({ acked: true, retried: false });
+  });
+});
+
+describe("webhook.fanout handler", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const ws = "w-row";
+  const fanJob = (data: unknown, workspaceId: string | null = ws): OutboxJob => ({
+    id: "0190a000-0000-7000-8000-000000000009",
+    workspaceId,
+    topic: "webhook.fanout",
+    attempts: 1,
+    data,
+  });
+  const payload = {
+    submissionId: "0190a000-0000-7000-8000-0000000000aa",
+    createdAt: "2026-12-14T10:00:00.000Z",
+  };
+
+  it("adds the response's deliveries for the outbox row's workspace", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const fanOutWebhooks = vi.fn(async () => 1);
+    const handlers = createHandlers({ ...deps, send: vi.fn(), from: "x", fanOutWebhooks });
+    await handlers["webhook.fanout"](fanJob(payload), tx);
+    expect(fanOutWebhooks).toHaveBeenCalledWith(tx, ws, {
+      submissionId: payload.submissionId,
+      createdAt: new Date(payload.createdAt),
+    });
+  });
+
+  it("fails for good on a bad payload or a row without a workspace", async () => {
+    const fanOutWebhooks = vi.fn(async () => 1);
+    const handlers = createHandlers({ ...deps, send: vi.fn(), from: "x", fanOutWebhooks });
+    const handle = handlers["webhook.fanout"];
+    await expect(handle(fanJob({ submissionId: "x" }), tx)).rejects.toBeInstanceOf(PermanentError);
+    await expect(handle(fanJob(payload, null), tx)).rejects.toBeInstanceOf(PermanentError);
+    expect(fanOutWebhooks).not.toHaveBeenCalled();
   });
 });

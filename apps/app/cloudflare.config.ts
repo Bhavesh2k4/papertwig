@@ -48,6 +48,8 @@ export default defineConfig({
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       OUTBOX_KEY: bindings.secret(),
+      // Seals webhook signing secrets (Phase 5 slice 4); the jobs Worker unseals them.
+      WEBHOOK_ENCRYPTION_KEY: bindings.secret(),
       // Picture-choice images the owner uploads go here (Phase 3 slice 6); visitors' files
       // are written by the pages Worker. The app never serves files itself.
       UPLOADS: bindings.r2({ name: uploadsBucket(mode) }),

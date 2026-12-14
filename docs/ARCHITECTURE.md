@@ -105,8 +105,8 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `vote` | unique (workspace_id, idea_id, voter_hash) |
 | `testimonial` | workspace_id, project_id, author fields, rating, text, status, consent_at |
 | `wall` | workspace_id, project_id, slug, layout, filters |
-| `webhook_endpoint` | workspace_id, url, secret (encrypted), events, active |
-| `webhook_delivery` | workspace_id, endpoint_id, event_id, attempts, status, next_attempt_at |
+| `webhook_endpoint` | workspace_id, url, secret (sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the endpoint id), active; no events column while there is one event |
+| `webhook_delivery` | workspace_id, endpoint_id (cascade), event, submission_id and submission_created_at (no foreign key: a deleted response leaves its log line), status (pending, delivered, failed, gone, skipped), attempts, next_attempt_at (set only while pending), last_status_code, last_error (a short code), delivered_at; unique (endpoint_id, submission_id, event); its id is the `webhook-id` header |
 | `outbox` | workspace_id, topic, payload, attempts, processed_at |
 | `subscription` | workspace_id (unique), provider, provider ids, plan_key, status, current_period_end |
 | `billing_event` | unique (provider, event_id) |
@@ -295,9 +295,28 @@ new tab with no opener or referrer. Papertwig's own short notice is the app's `/
 start, step reached and completion. A cron job rolls them into `stats_daily` and usage
 counters. Counts are approximate; view caps are soft limits.
 
-**Outgoing webhooks.** Sign with the Standard Webhooks scheme. HTTPS only, no
-redirects, reject private, loopback and link-local targets, 10-second timeout,
-exponential backoff, dead-letter after the last attempt.
+**Outgoing webhooks** (Phase 5 slice 4). Sign with the Standard Webhooks scheme
+(`standardwebhooks`; secrets `whsec_` and 32 random bytes). HTTPS only, no redirects,
+reject private, loopback and link-local targets, 10-second timeout, exponential backoff,
+dead-letter after the last attempt. Settings › Webhooks (`/dashboard/settings/webhooks`,
+owner only): add (within `plans.ts` `webhooks`; Free has none), turn off or on, new
+secret (shown once, replaces the old at once), delete, and each endpoint's last 50
+deliveries with "Send again" for a finished one (same `webhook-id`). One event,
+`form.response.created`: an accepted response to a form or waitlist (not spam, not over
+the cap, not a waitlist rejoin). The submit transaction writes a `webhook.fanout` outbox
+row only when the plan has webhooks and an endpoint is on; its job adds one pending
+`webhook_delivery` per active endpoint (the oldest within the plan). The jobs Worker's
+minute task claims up to 12 due deliveries (`for update skip locked`, held two minutes),
+reads each endpoint and the response as it is now (deleted or moved to Spam: `gone`,
+never sent), sends them together and records each outcome; it waits 1, 5, 30 min, 2 h,
+8 h, so six tries, then `failed`. Before each send the host is resolved over DNS over
+HTTPS (`cloudflare-dns.com`) and every A and AAAA address must be public
+(core `isPublicAddress`); the URL rule (core `webhookUrl`) is checked on save and again
+before each send. The body: form id and name, response id and time, every question of
+the version it answered (`value` as stored, `text` as the dashboard shows it), hidden
+fields and file names (never links). Logs carry the delivery id, try, status and code;
+never the URL, body or reply. Finished deliveries older than 30 days are deleted at
+minute 30 of each hour.
 
 **Billing.** `BillingProvider` offers createCheckout, createPortal and
 verifyWebhook. Dodo signs with Standard Webhooks headers. Verify the raw body;
@@ -393,7 +412,8 @@ bursts; archive old rows to R2. These are estimates: load test first.
 
 `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`,
-`IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY`, `OUTBOX_KEY`, `SIGNUP_EMAILS` (app,
+`IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY` (app and jobs, secret; seals and unseals
+webhook signing secrets), `OUTBOX_KEY`, `SIGNUP_EMAILS` (app,
 production only; blank locally), `PAGES_URL` (app and pages,
 not secret), `APP_URL` (jobs and pages, not secret; the app's origin for email links and
 the form badge's link), `FILE_LINK_KEY` (app and pages, secret), `TURNSTILE_SITE_KEY` (pages, not
