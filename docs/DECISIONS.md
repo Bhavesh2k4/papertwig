@@ -16,16 +16,23 @@ Newest first. Format: date, decision, why, what would make us change it.
   (email clients cannot read CSS variables), each marked with its token. Fonts are the
   system's, not Bricolage or the design's Inter Tight and JetBrains Mono: Gmail ignores web
   fonts.
-- The logo is a PNG (Gmail shows no SVG), served by the app from `/email/` and made from
-  `packages/ui/src/wordmark.ts` by `pnpm --filter @papertwig/email images`. Its alt text is
-  "Papertwig", so the name shows when images are blocked. Images point at the jobs
-  Worker's `APP_URL`; from `vite dev` that is localhost, so a real inbox shows no logo there.
+- The logo and clock are PNGs (Gmail shows no SVG) attached inside the email and shown with
+  `cid:` links, made from `packages/ui/src/wordmark.ts` by `pnpm --filter @papertwig/email
+  images` into `src/images.ts`. First they were files the app served, but an email sent
+  from `vite dev` pointed at localhost and showed no images (owner). Inside the email they
+  show wherever it was sent from; each email is about 15 KB bigger. Alt text "Papertwig".
+  Change if: a client shows them as separate attachments; then host them on the app again.
 - The logo next to the sender's name in inbox lists (BIMI) is not done: it needs DMARC set
   to quarantine or reject and, for Gmail and Apple Mail, a paid mark certificate. Owner: not
   paying for it.
 - Footer address `support@papertwig.com` (owner). Receiving mail there is not set up yet
   (planned: Cloudflare Email Routing to the owner's inbox; owner sets it up later). Until
   then, mail to it bounces.
+- Sign-in page fixes (owner): the "Link sent" pill above "Check your inbox" is gone (it
+  looked machine-made; the green tick on the tile and the button already say it). The
+  address is one unit, so it moves to the next line whole instead of breaking at a hyphen
+  or mid-word. "Open it on this device within 10 minutes" became "It expires in 10
+  minutes": the link works on any device and signs in the one that opens it.
 - The waitlist confirmation and response summary emails stay plain for now (owner does
   them later). `MAGIC_LINK_MINUTES` moves to core `sign-in.ts` so the app and the jobs
   Worker share it.

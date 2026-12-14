@@ -138,7 +138,7 @@ the look for our emails: a white card with 24px corners on the muted paper, the 
 a bold title, one full-width ink button with 12px corners, quiet grey text, the link in a
 cream box to paste, and a centred footer with the grey logo, who it was sent to and
 `support@papertwig.com`. Tables and inline styles only; colours copied from `theme.css` in
-`packages/email`, system fonts, images as PNGs from `apps/app/public/email/`.
+`packages/email`, system fonts, images as PNGs attached inside the email (`cid:`).
 
 ## Page checklist (every page must pass)
 

@@ -213,6 +213,29 @@ test("Use a different email goes back to the form with the address", async ({ pa
   await expect(page.getByLabel("Email", { exact: true })).toBeFocused();
 });
 
+test("390px: the address in Check your inbox moves to a new line whole, never split", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const email = `wrap-${crypto.randomUUID().slice(0, 8)}@example.test`;
+  await page.goto(`${app}/sign-in`);
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+  const address = page.locator("strong", { hasText: email });
+  // One line tall: the whole address, hyphen and all, sits on one line.
+  const lines = () =>
+    address.evaluate(
+      (el) =>
+        el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight),
+    );
+  await expect.poll(lines).toBeLessThan(1.5);
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== "running"),
+  );
+  await page.screenshot({ path: "test-results/sign-in-sent-390.png" });
+});
+
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 

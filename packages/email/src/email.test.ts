@@ -14,7 +14,6 @@ describe("magicLinkEmail", () => {
     url: "https://app.example/api/auth/magic-link/verify?token=abc&callbackURL=%2Fdashboard",
     to: "person@example.test",
     minutes: 10,
-    appUrl: "https://app.example",
   };
 
   it("puts the link in the button, the copy box and the text part", () => {
@@ -42,11 +41,16 @@ describe("magicLinkEmail", () => {
     expect(email.html).toContain(`href="mailto:${SUPPORT_EMAIL}"`);
   });
 
-  it("loads the logo and icon from the app", () => {
+  it("carries its images inside, each one used by the HTML", () => {
     const email = magicLinkEmail(input);
-    expect(email.html).toContain('src="https://app.example/email/logo.png"');
-    expect(email.html).toContain('src="https://app.example/email/logo-muted.png"');
-    expect(email.html).toContain('src="https://app.example/email/clock.png"');
+    const ids = (email.attachments ?? []).map((a) => a.contentId);
+    expect(ids).toEqual(["logo", "logoMuted", "clock"]);
+    for (const a of email.attachments ?? []) {
+      expect(email.html).toContain(`src="cid:${a.contentId}"`);
+      expect(a.contentType).toBe("image/png");
+      expect(Buffer.from(a.content, "base64").subarray(1, 4).toString()).toBe("PNG");
+    }
+    expect(email.html).not.toMatch(/src="https?:/);
     expect(email.html).toContain('alt="Papertwig"');
   });
 
@@ -85,7 +89,6 @@ describe("sendEmail", () => {
       url: "https://x.example/",
       to: "b@example.test",
       minutes: 10,
-      appUrl: "https://x.example",
     }),
   };
 

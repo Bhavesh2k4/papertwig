@@ -41,18 +41,22 @@ and custom domains).
   this link?", and a footer with the grey logo, "This email was sent to {address}…" and
   `support@papertwig.com`. Subject "Sign in to Papertwig", inbox preview "Your one-time
   sign-in link."; the text part has the same words. `packages/email/src/magic-link.ts`.
-- Logo and clock are PNGs in `apps/app/public/email/`, made by `pnpm --filter
-  @papertwig/email images`; links use the jobs Worker's `APP_URL`. The built app serves
-  them (`vite preview`: 200 `image/png` for all three, 404 for a missing one).
+- Logo and clock are PNGs attached inside the email (`cid:`), made by `pnpm --filter
+  @papertwig/email images` into `src/images.ts`. Hosting them on the app showed no images
+  in an email sent from `vite dev` (localhost); attached, they show from anywhere.
+- Sign-in page, after the owner's look: the "Link sent" pill is gone; the address wraps
+  whole, never split; the line now says "It expires in 10 minutes".
 - `MAGIC_LINK_MINUTES` now lives in core `sign-in.ts`. No env variables or dependencies
   added.
 - Evidence: `pnpm check`, `typecheck`, `test` 1329/1329 (new tests: link in button, box and
-  text; subject, preview and minutes; recipient and support address; image URLs; escaping
-  of link and address), `build`, and `pnpm e2e e2e/auth.spec.ts` 19/19. Looked at the
-  rendered email at 720 and 390 px wide.
-- Not tested: a real email in Gmail, Apple Mail or Outlook (needs a send from preview; from
-  `vite dev` the logo points at localhost), dark-mode inboxes, and the support address,
-  which bounces until receiving is set up.
+  text; subject, preview and minutes; recipient and support address; every attached image
+  used by the HTML and nothing loaded from the web; escaping of link and address), `build`.
+  `pnpm e2e e2e/auth.spec.ts` 19/19 before the fixes; after them the layout tests pass 8/8
+  with a new one (the address stays on one line at 390px), but the link-reading tests were
+  not rerun because the owner's `pnpm dev` was running. Looked at the rendered email at 720
+  and 390 px, and with images blocked.
+- Not tested: a real email with the attached images in Gmail, Apple Mail or Outlook,
+  dark-mode inboxes, and the support address, which bounces until receiving is set up.
 
 ## Phase 5b item 1: sign-in restyle, 2026-12-14
 

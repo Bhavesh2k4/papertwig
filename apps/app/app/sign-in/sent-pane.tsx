@@ -40,25 +40,23 @@ export function SentPane({
           : "invisible translate-y-3.5 opacity-0 transition-[opacity,translate,visibility] duration-300 ease-soft",
       )}
     >
-      <span className="inline-flex h-6.5 items-center gap-1.5 rounded-full bg-success-soft px-2.5 text-xs font-semibold tracking-[0.06em] text-success uppercase">
-        <CheckIcon aria-hidden className="size-3" strokeWidth={3} />
-        Link sent
-      </span>
       <h1
         ref={headingRef}
         tabIndex={-1}
-        className="mt-4 font-display text-[40px] leading-[1.05] font-extrabold tracking-[-0.035em] outline-none short:text-[34px]"
+        className="font-display text-[40px] leading-[1.05] font-extrabold tracking-[-0.035em] outline-none short:text-[34px]"
       >
         Check your inbox
       </h1>
       <p className="mt-3 text-base leading-[1.55] text-muted-foreground">
         We sent a sign-in link to{" "}
         {sentTo ? (
-          <strong className="font-semibold break-all text-foreground">{sentTo}</strong>
+          <strong className="inline-block max-w-full font-semibold break-words text-foreground">
+            {sentTo}
+          </strong>
         ) : (
           "your inbox"
         )}
-        . Open it on this device within {minutes} minutes.
+        . It expires in {minutes} minutes.
       </p>
       <div className="mt-6 flex items-center justify-between gap-3 rounded-[14px] border border-border bg-muted/60 py-2.5 pr-2.5 pl-4 short:mt-5">
         <span className="text-sm text-muted-foreground">Didn’t get it? Check spam, or</span>

@@ -2,10 +2,25 @@
 // Hand-written HTML (no react-email; DECISIONS 2026-12-14, sign-in email): tables and
 // inline styles, because email clients drop most CSS. They cannot read our theme either,
 // so the colours below are copies of packages/ui/theme.css, and fonts are the system's
-// (Gmail ignores web fonts). The logo and clock are PNGs the app serves from
-// apps/app/public/email/, since Gmail shows no SVG.
+// (Gmail ignores web fonts). The logo and clock are PNGs attached inline (Gmail shows no
+// SVG); being inside the email, they show wherever it was sent from.
 
-export type EmailContent = { subject: string; text: string; html: string };
+import { EMAIL_IMAGES } from "./images.ts";
+
+/** An image inside the email, shown where the HTML says `cid:<contentId>`. */
+export type InlineImage = {
+  filename: string;
+  content: string;
+  contentType: "image/png";
+  contentId: string;
+};
+
+export type EmailContent = {
+  subject: string;
+  text: string;
+  html: string;
+  attachments?: InlineImage[];
+};
 
 const HTML_ESCAPES: Record<string, string> = {
   "&": "&amp;",
@@ -47,9 +62,18 @@ export type MagicLinkInput = {
   to: string;
   /** How long the link works (core MAGIC_LINK_MINUTES). */
   minutes: number;
-  /** The app's origin, which serves the logo and icon. */
-  appUrl: string;
 };
+
+type ImageName = keyof typeof EMAIL_IMAGES;
+
+function inline(name: ImageName): InlineImage {
+  return {
+    filename: `${name}.png`,
+    content: EMAIL_IMAGES[name].png,
+    contentType: "image/png",
+    contentId: name,
+  };
+}
 
 export function magicLinkEmail(input: MagicLinkInput): EmailContent {
   const expires = `Expires in ${input.minutes} minutes`;
@@ -72,12 +96,16 @@ export function magicLinkEmail(input: MagicLinkInput): EmailContent {
       `Papertwig · ${SUPPORT_EMAIL}`,
     ].join("\n"),
     html: magicLinkHtml(input, expires, sentTo),
+    attachments: [inline("logo"), inline("logoMuted"), inline("clock")],
   };
 }
 
 function magicLinkHtml(input: MagicLinkInput, expires: string, sentTo: string): string {
   const link = escapeHtml(input.url);
-  const asset = (file: string) => escapeHtml(new URL(`/email/${file}`, input.appUrl).href);
+  const img = (name: ImageName, alt: string, style: string) => {
+    const { width, height } = EMAIL_IMAGES[name];
+    return `<img src="cid:${name}" width="${width}" height="${height}" alt="${alt}" style="display:block;border:0;outline:none;${style}">`;
+  };
   const text = (size: string, extra = "") =>
     `font-family:${SANS};font-size:${size};color:${C.quiet};${extra}`;
   // Zero-width fillers keep clients from pulling body text into the inbox preview.
@@ -103,7 +131,7 @@ function magicLinkHtml(input: MagicLinkInput, expires: string, sentTo: string): 
 <tr><td align="center" style="padding:40px 12px 48px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
 <tr><td class="pt-card" style="background:${C.card};border:1px solid ${C.edge};border-radius:24px;padding:44px 44px 40px">
-<img src="${asset("logo.png")}" width="101" height="26" alt="Papertwig" style="display:block;border:0;outline:none;color:${C.ink};font-family:${SANS};font-size:22px;font-weight:800">
+${img("logo", "Papertwig", `color:${C.ink};font-family:${SANS};font-size:18px;line-height:26px;font-weight:800`)}
 <h1 class="pt-h1" style="margin:40px 0 0;font-family:${SANS};font-size:34px;line-height:1.1;font-weight:800;letter-spacing:-1px;color:${C.ink}">${MAGIC_LINK_SUBJECT}</h1>
 <p style="margin:12px 0 28px;${text("16px", "line-height:1.6")}">Click the button below to sign in. If you’re new, this also creates your account.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -113,7 +141,7 @@ function magicLinkHtml(input: MagicLinkInput, expires: string, sentTo: string): 
 </table>
 <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:16px auto 0">
 <tr>
-<td style="padding-right:6px;vertical-align:middle"><img src="${asset("clock.png")}" width="14" height="14" alt="" style="display:block;border:0"></td>
+<td style="padding-right:6px;vertical-align:middle">${img("clock", "", "")}</td>
 <td style="vertical-align:middle;${text("13px", "line-height:18px")}">${expires}</td>
 </tr>
 </table>
@@ -127,7 +155,7 @@ function magicLinkHtml(input: MagicLinkInput, expires: string, sentTo: string): 
 </div>
 </td></tr>
 <tr><td align="center" style="padding:28px 8px 0;${text("12.5px", "line-height:1.6")}">
-<img src="${asset("logo-muted.png")}" width="62" height="16" alt="Papertwig" style="display:block;margin:0 auto 8px;border:0;color:${C.quiet};font-family:${SANS};font-size:14px;font-weight:800">
+${img("logoMuted", "Papertwig", `margin:0 auto 8px;color:${C.quiet};font-family:${SANS};font-size:12px;line-height:16px;font-weight:800`)}
 <div>${escapeHtml(sentTo)}</div>
 <div>Papertwig · <a href="mailto:${SUPPORT_EMAIL}" style="color:${C.quiet};text-decoration:underline">${SUPPORT_EMAIL}</a></div>
 </td></tr>
