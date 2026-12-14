@@ -16,7 +16,7 @@ import { WEBHOOK_URL_MAX } from "./webhook-rules.ts";
 describe("webhookUrl", () => {
   it.each([
     "https://example.com/hooks",
-    "https://hooks.zapier.com/hooks/catch/1/abc/?x=1",
+    "https://receiver.example.org/hooks/in/?x=1",
     "https://EXAMPLE.com./a",
     "https://8.8.8.8/hook",
     "https://[2606:4700:4700::1111]/hook",
