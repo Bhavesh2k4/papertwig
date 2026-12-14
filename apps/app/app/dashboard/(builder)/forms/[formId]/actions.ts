@@ -1,12 +1,16 @@
 "use server";
 
-import { FORM_ERRORS } from "@papertwig/core";
+import { canManageWorkspace, FORM_ERRORS } from "@papertwig/core";
 import { hashPassword, PASSWORD_ERRORS, SetFormPasswordInput } from "@papertwig/core/form-password";
 import { hasFeature } from "@papertwig/core/plans";
 import { checkQrSave } from "@papertwig/core/qr";
 import { QR_ERRORS } from "@papertwig/core/qr-rules";
+import { WebhookFormInput } from "@papertwig/core/webhook";
+import { WEBHOOK_ERRORS } from "@papertwig/core/webhook-rules";
 import { setFormPassword } from "@papertwig/db/form-password";
 import { saveQrStyle } from "@papertwig/db/form-qr";
+import { setWebhookForm } from "@papertwig/db/webhook-forms";
+import { revalidatePath } from "next/cache";
 import { withWorkspace } from "@/lib/server.ts";
 
 export type PasswordResult = { ok: true; hasPassword: boolean } | { ok: false; message: string };
@@ -48,5 +52,26 @@ export async function saveQrStyleAction(input: unknown): Promise<QrStyleResult> 
     const result = await saveQrStyle(workspace.id, db, checked.id, checked.style);
     if (result.ok) return { ok: true };
     return { ok: false, message: result.error === "logo" ? QR_ERRORS.logo : FORM_ERRORS.notFound };
+  });
+}
+
+export type WebhookFormResult = { ok: true } | { ok: false; message: string };
+
+/**
+ * Includes this form in a webhook or leaves it out (Phase 5b), from the form's Settings.
+ * Applies at once. Only the workspace owner changes webhooks.
+ */
+export async function setWebhookFormAction(input: unknown): Promise<WebhookFormResult> {
+  return withWorkspace(async ({ db, workspace }): Promise<WebhookFormResult> => {
+    if (!canManageWorkspace(workspace.role))
+      return { ok: false, message: WEBHOOK_ERRORS.notAllowed };
+    const parsed = WebhookFormInput.safeParse(input);
+    if (!parsed.success) return { ok: false, message: WEBHOOK_ERRORS.notFound };
+    const { id, formId, on } = parsed.data;
+    if (!(await setWebhookForm(workspace.id, db, id, formId, on))) {
+      return { ok: false, message: WEBHOOK_ERRORS.notFound };
+    }
+    revalidatePath("/dashboard/settings/webhooks");
+    return { ok: true };
   });
 }

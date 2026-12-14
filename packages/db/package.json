@@ -30,7 +30,8 @@
     "./workspace": "./src/workspace.ts",
     "./workspace-data": "./src/workspace-data.ts",
     "./webhook": "./src/webhook.ts",
-    "./webhook-delivery": "./src/webhook-delivery.ts"
+    "./webhook-delivery": "./src/webhook-delivery.ts",
+    "./webhook-forms": "./src/webhook-forms.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

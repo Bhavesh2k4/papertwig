@@ -7,6 +7,9 @@ export const WEBHOOK_URL_MAX = 2048;
 /** The one event so far: a new accepted response to a form or waitlist. */
 export const WEBHOOK_EVENT = "form.response.created";
 
+/** The most forms one choice of "Only these forms" may name. */
+export const WEBHOOK_FORMS_MAX = 1000;
+
 /** Deliveries shown in an endpoint's log, newest first. */
 export const WEBHOOK_LOG_SIZE = 50;
 
@@ -17,6 +20,7 @@ export const WEBHOOK_ERRORS = {
   notFound: "That webhook is gone. Reload the page.",
   notAllowed: "Only the workspace owner can change webhooks.",
   replay: "Only a finished delivery can be sent again.",
+  saveFailed: "Could not save. Try again.",
 } as const;
 
 /** What the delivery log says for a status. */

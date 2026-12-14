@@ -4,6 +4,7 @@ import {
   formIdOf,
   humanChecked,
   newForm,
+  openNewForm,
   PHONE,
   publish,
   query,
@@ -173,6 +174,85 @@ test("on Free a new response writes no webhook job, even with an endpoint on", a
     [ws],
   );
   expect(jobs[0]?.n).toBe(0);
+});
+
+test("a webhook sends all forms or only those chosen, from either page", async ({ page }) => {
+  const email = await signInNew(page);
+  const ws = await workspaceOf(email);
+  const endpointId = await addEndpoint(ws);
+  const alpha = await newForm(page, "Alpha");
+  // Free has one project, so Beta goes in Alpha's.
+  await page.goto(`${app}/dashboard/forms`);
+  await (await openNewForm(page)).getByLabel("Name", { exact: true }).fill("Beta");
+  await page.getByRole("button", { name: "Create form" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/forms\/[0-9a-f-]{36}$/);
+  const chosen = () =>
+    query<{ all_forms: boolean; forms: string[] }>(
+      `select e.all_forms, coalesce(array_agg(f.name order by f.name)
+         filter (where f.name is not null), '{}') as forms
+       from webhook_endpoint e
+       left join webhook_endpoint_form ef on ef.endpoint_id = e.id
+       left join form f on f.id = ef.form_id
+       where e.id = $1 group by e.all_forms`,
+      [endpointId],
+    ).then((rows) => rows[0]);
+
+  // The Webhooks page: from all forms to Alpha only.
+  await page.goto(WEBHOOKS);
+  const card = page.getByRole("region", { name: `Webhook ${HOOK}` });
+  await expect(card.getByTestId("webhook-forms")).toHaveText("All forms");
+  await card.getByRole("button", { name: "Choose forms" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("switch", { name: /All forms/ }).click();
+  await expect(dialog.getByText("With none chosen, this webhook sends nothing.")).toBeVisible();
+  await dialog.getByRole("checkbox", { name: "Alpha" }).click();
+  await page.setViewportSize(PHONE);
+  await page.screenshot({ path: "test-results/webhook-forms-390.png" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(card.getByTestId("webhook-forms")).toHaveText("Alpha");
+  expect(await chosen()).toEqual({ all_forms: false, forms: ["Alpha"] });
+
+  // Alpha's own settings: the webhook is on for it; turning it off leaves none.
+  await page.goto(`${alpha.formUrl}?tab=settings`);
+  await page
+    .getByRole("navigation", { name: "Settings" })
+    .getByRole("button", {
+      name: "Webhooks",
+    })
+    .click();
+  const hook = page.getByRole("switch", { name: HOOK });
+  await expect(hook).toBeChecked();
+  await expect(page.getByRole("link", { name: "Manage webhooks" })).toHaveAttribute(
+    "href",
+    "/dashboard/settings/webhooks",
+  );
+  await page.screenshot({ path: "test-results/form-webhooks-1440.png" });
+  await hook.click();
+  await expect(hook).not.toBeChecked();
+  await expect.poll(chosen).toEqual({ all_forms: false, forms: [] });
+  await page.goto(WEBHOOKS);
+  await expect(card.getByTestId("webhook-forms")).toHaveText("No forms chosen, so nothing is sent");
+
+  // Back to all forms; then leaving Alpha out from its settings keeps Beta.
+  await card.getByRole("button", { name: "Choose forms" }).click();
+  await dialog.getByRole("switch", { name: /All forms/ }).click();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(card.getByTestId("webhook-forms")).toHaveText("All forms");
+  await page.goto(`${alpha.formUrl}?tab=settings`);
+  await page
+    .getByRole("navigation", { name: "Settings" })
+    .getByRole("button", {
+      name: "Webhooks",
+    })
+    .click();
+  await expect(page.getByText("Sends all forms.", { exact: false })).toBeVisible();
+  await page.setViewportSize(PHONE);
+  await page.screenshot({ path: "test-results/form-webhooks-390.png" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("switch", { name: HOOK }).click();
+  await expect.poll(chosen).toEqual({ all_forms: false, forms: ["Beta"] });
 });
 
 test("signed out, the page asks to sign in", async ({ browser }) => {

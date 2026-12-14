@@ -8,7 +8,8 @@ gate's last item runs (five real people joining and referring; abuse test below,
 and 2, the sign-in restyle and the sign-in email, are done on branch `signin-restyle`
 (below); not yet pushed. `support@papertwig.com`, named in the email's footer, forwards to
 the owner's inbox (Cloudflare Email Routing rule added by the owner, 2026-12-14; catch-all
-off). Not yet tested with a real message.
+off). Not yet tested with a real message. Item 3, webhooks per form, is done on branch
+`webhook-forms` (stacked on `signin-restyle`; below); not yet pushed.
 **Phase 5:** Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
 (`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) waits
 until after Phase 5b (owner, 2026-12-14). Production was not deployed for slice 7; its next
@@ -34,6 +35,29 @@ owner's check of a real summary on preview.
 owner names them; added 2026-12-14: pictures on any page of the form; slice 6 took the
 logo), then Phase 5 slice 8 (templates) and the Phase 5 exit gate, then Phase 6 (billing
 and custom domains).
+
+## Phase 5b item 3: webhooks per form, 2026-12-15
+
+- Each webhook sends all forms (default) or only those chosen: Settings › Webhooks shows
+  "Forms: …" per webhook and a "Choose forms" dialog (an "All forms" switch, then a
+  checkbox per form). Each form's Settings has a new Webhooks section: every webhook of
+  the workspace with a switch for this form, a hint, and "Manage webhooks". Owner only;
+  other members see the switches but cannot change them.
+- Migration 0020: `webhook_endpoint.all_forms` and the tenant table
+  `webhook_endpoint_form`. Repository `packages/db/src/webhook-forms.ts`; fanout and the
+  submit path's check follow the choice; core `WebhookFormsInput` and `WebhookFormInput`.
+  No env variables or dependencies added.
+- Evidence: `pnpm check`, `typecheck`, `test` 1333/1333 (new: the two inputs), `test:db`
+  289/289 (new `webhook-forms.db.test.ts`: choosing and going back, one form in or out,
+  out of all forms keeps the others, another workspace's endpoint or form changes nothing,
+  a row pairing two workspaces is refused, rows go with a deleted form or endpoint, the
+  fanout job only when a receiving endpoint is on, deliveries only to receiving endpoints
+  within the plan's oldest), `build`. `pnpm e2e e2e/webhooks.spec.ts` 6/6, including a new
+  test across both pages, and `form-builder` plus `exit-gate` 13/13 (full `pnpm e2e` not
+  run); screenshots at 390 and 1440 px looked at (a long URL overflowed
+  at 390 px and now wraps).
+- Not tested: real deliveries on a paid plan (every workspace is on Free until Phase 6;
+  the db tests cover the fanout).
 
 ## Phase 5b item 2: sign-in email, 2026-12-14
 

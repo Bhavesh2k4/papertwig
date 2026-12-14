@@ -6,12 +6,14 @@ import {
   newWebhookSecret,
   nextWebhookAttempt,
   WEBHOOK_MAX_ATTEMPTS,
+  WebhookFormInput,
+  WebhookFormsInput,
   WebhookSecret,
   webhookBody,
   webhookHeaders,
   webhookUrl,
 } from "./webhook.ts";
-import { WEBHOOK_URL_MAX } from "./webhook-rules.ts";
+import { WEBHOOK_FORMS_MAX, WEBHOOK_URL_MAX } from "./webhook-rules.ts";
 
 describe("webhookUrl", () => {
   it.each([
@@ -201,5 +203,31 @@ describe("webhookBody", () => {
     expect(body.data.response.files).toEqual([
       { id: "u1", name: "cv.pdf", size: 10, contentType: "application/pdf" },
     ]);
+  });
+});
+
+describe("choosing forms", () => {
+  const id = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+  const formId = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c";
+
+  it("takes all forms or a list of form ids, within the cap", () => {
+    expect(WebhookFormsInput.safeParse({ id, allForms: true, formIds: [] }).success).toBe(true);
+    expect(WebhookFormsInput.safeParse({ id, allForms: false, formIds: [formId] }).success).toBe(
+      true,
+    );
+    const many = Array.from({ length: WEBHOOK_FORMS_MAX + 1 }, () => formId);
+    expect(WebhookFormsInput.safeParse({ id, allForms: false, formIds: many }).success).toBe(false);
+    expect(WebhookFormsInput.safeParse({ id, allForms: false, formIds: ["x"] }).success).toBe(
+      false,
+    );
+    expect(WebhookFormsInput.safeParse({ id: "x", allForms: true, formIds: [] }).success).toBe(
+      false,
+    );
+  });
+
+  it("takes one form in or out", () => {
+    expect(WebhookFormInput.safeParse({ id, formId, on: false }).success).toBe(true);
+    expect(WebhookFormInput.safeParse({ id, formId, on: "false" }).success).toBe(false);
+    expect(WebhookFormInput.safeParse({ id, formId: "nope", on: true }).success).toBe(false);
   });
 });

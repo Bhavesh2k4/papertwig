@@ -1,6 +1,6 @@
 import { currentPeriod } from "@papertwig/core/plans";
 import type { AnswerUploads } from "@papertwig/core/submit";
-import { and, count, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, count, eq, exists, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { type Db, insertResolvedOutbox } from "./outbox.ts";
 import { addEntry, isEntryTaken, lockEntry, rejoin, type WaitlistJoin } from "./public-waitlist.ts";
@@ -9,7 +9,7 @@ import { project } from "./schema/project.ts";
 import { submission, submissionKey } from "./schema/submission.ts";
 import { upload } from "./schema/upload.ts";
 import { usageCounter } from "./schema/usage.ts";
-import { webhookEndpoint } from "./schema/webhook.ts";
+import { webhookEndpoint, webhookEndpointForm } from "./schema/webhook.ts";
 
 // Responses as the pages Worker stores them (Phase 3 slice 7; ARCHITECTURE.md, Submit).
 // Not a tenant repository: a visitor has no signed-in workspace. The workspace comes from
@@ -287,7 +287,9 @@ export async function storeSubmission(
             })
           : null;
       const webhookJobId =
-        input.webhooks && status === "accepted" && (await hasActiveWebhook(tx, workspaceId))
+        input.webhooks &&
+        status === "accepted" &&
+        (await hasActiveWebhook(tx, workspaceId, input.formId))
           ? (
               await insertResolvedOutbox(workspaceId, tx, input.webhooks.key, "webhook.fanout", {
                 submissionId: id,
@@ -307,13 +309,34 @@ export async function storeSubmission(
   }
 }
 
-// The submit path's cheap check before a webhook job (Phase 5 slice 4): kept here, not in
-// webhook-delivery.ts, so the pages Worker never loads the signing code.
-async function hasActiveWebhook(tx: Db, workspaceId: string): Promise<boolean> {
+// The submit path's cheap check before a webhook job (Phase 5 slice 4): an endpoint turned
+// on that receives this form (Phase 5b). Kept here, not in webhook-delivery.ts, so the
+// pages Worker never loads the signing code. The job applies the plan's limit.
+async function hasActiveWebhook(tx: Db, workspaceId: string, formId: string): Promise<boolean> {
   const [row] = await tx
     .select({ id: webhookEndpoint.id })
     .from(webhookEndpoint)
-    .where(and(eq(webhookEndpoint.workspaceId, workspaceId), eq(webhookEndpoint.active, true)))
+    .where(
+      and(
+        eq(webhookEndpoint.workspaceId, workspaceId),
+        eq(webhookEndpoint.active, true),
+        or(
+          eq(webhookEndpoint.allForms, true),
+          exists(
+            tx
+              .select({ one: sql`1` })
+              .from(webhookEndpointForm)
+              .where(
+                and(
+                  eq(webhookEndpointForm.workspaceId, workspaceId),
+                  eq(webhookEndpointForm.endpointId, webhookEndpoint.id),
+                  eq(webhookEndpointForm.formId, formId),
+                ),
+              ),
+          ),
+        ),
+      ),
+    )
     .limit(1);
   return row !== undefined;
 }

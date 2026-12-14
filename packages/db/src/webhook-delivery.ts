@@ -7,15 +7,16 @@ import type { Db, Tx } from "./outbox.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { submission } from "./schema/submission.ts";
 import { upload } from "./schema/upload.ts";
-import { webhookDelivery, webhookEndpoint } from "./schema/webhook.ts";
+import { webhookDelivery, webhookEndpoint, webhookEndpointForm } from "./schema/webhook.ts";
 
 // Sending outgoing webhooks (Phase 5 slice 4), for the jobs Worker. Not a tenant
 // repository: the workspace comes from the outbox row or the delivery row, never from
 // request input. Every statement after that is scoped by it.
 
 /**
- * One pending delivery of the response per active endpoint, the oldest `limit` of them
- * (the plan's webhooks). Running it twice adds nothing. Returns how many were added.
+ * One pending delivery of the response per active endpoint that receives its form, among
+ * the oldest `limit` active ones (the plan's webhooks, whatever forms they receive).
+ * Running it twice adds nothing. Returns how many were added.
  */
 export async function fanOutWebhooks(
   tx: Tx,
@@ -24,12 +25,18 @@ export async function fanOutWebhooks(
   limit: number,
 ): Promise<number> {
   if (limit <= 0) return 0;
-  const endpoints = await tx
-    .select({ id: webhookEndpoint.id })
+  const sending = await tx
+    .select({ id: webhookEndpoint.id, allForms: webhookEndpoint.allForms })
     .from(webhookEndpoint)
     .where(and(eq(webhookEndpoint.workspaceId, workspaceId), eq(webhookEndpoint.active, true)))
     .orderBy(asc(webhookEndpoint.createdAt), asc(webhookEndpoint.id))
     .limit(limit);
+  const chosen = sending.filter((e) => !e.allForms).map((e) => e.id);
+  const receiving =
+    chosen.length === 0
+      ? new Set<string>()
+      : await endpointsChoosingForm(tx, workspaceId, response, chosen);
+  const endpoints = sending.filter((e) => e.allForms || receiving.has(e.id));
   if (endpoints.length === 0) return 0;
   const rows = await tx
     .insert(webhookDelivery)
@@ -49,6 +56,35 @@ export async function fanOutWebhooks(
     })
     .returning({ id: webhookDelivery.id });
   return rows.length;
+}
+
+// Of `endpointIds` (all_forms off), those that chose the response's form. A response
+// deleted meanwhile has no form, so none of them.
+async function endpointsChoosingForm(
+  tx: Tx,
+  workspaceId: string,
+  response: { submissionId: string; createdAt: Date },
+  endpointIds: string[],
+): Promise<Set<string>> {
+  const rows = await tx
+    .select({ id: webhookEndpointForm.endpointId })
+    .from(webhookEndpointForm)
+    .innerJoin(
+      submission,
+      and(
+        eq(submission.workspaceId, webhookEndpointForm.workspaceId),
+        eq(submission.formId, webhookEndpointForm.formId),
+      ),
+    )
+    .where(
+      and(
+        eq(webhookEndpointForm.workspaceId, workspaceId),
+        inArray(webhookEndpointForm.endpointId, endpointIds),
+        eq(submission.createdAt, response.createdAt),
+        eq(submission.id, response.submissionId),
+      ),
+    );
+  return new Set(rows.map((r) => r.id));
 }
 
 export type ClaimedDelivery = {
