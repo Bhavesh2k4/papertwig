@@ -4,9 +4,11 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current slice:** 6 (themes, fonts and logo), PR #46, merged (`ccdde28`). Fix on branch
-`jobs-dev-config`: the jobs Worker's `vite dev` failed to start since about 2026-12-10
-(DECISIONS 2026-12-14, jobs dev server fix). Slices 4 (webhooks, PR #44) and 5
+**Current slice:** 6 (themes, fonts and logo), PR #46, merged (`ccdde28`). The jobs
+Worker's `vite dev`, broken since about 2026-12-10, starts again (PR #47, merged `5b86580`;
+DECISIONS 2026-12-14, jobs dev server fix). Stop `pnpm dev` before `pnpm e2e` (COMMANDS):
+its jobs Worker now really runs and clears the tests' outbox links. Full `pnpm e2e` on
+`5b86580` with `pnpm dev` stopped: 127/127 on 2026-12-14. Slices 4 (webhooks, PR #44) and 5
 (QR codes, PR #45) are merged. Preview runs `903f3a1` (the PR #45 merge) on all three
 Workers: deploy run 49213315765 on 2026-12-14 applied migration 0018 to the preview
 database and passed its smoke check (pages `APP_URL` is set on `papertwig-pages-preview`
@@ -57,10 +59,9 @@ Phase 6 (billing and custom domains).
   scroll; a closed form's message in the theme with the logo; back to default. Builder
   Design panel looked at at 1440 and 390 px. `form-builder.spec.ts` updated (Design tab).
   `pnpm check`, `typecheck`, `test` 1243/1243, `test:db` 275/275, `build`.
-- E2E run with a scratch Playwright config that skips the app dev server, because a stale
-  `vite dev` (two days old) holds :5173 and :9241 and answers 500: 94/94 specs passed
-  besides `design`, `form-renderer` and `shell`, which need that dev server and were not
-  run. Restart `pnpm dev` (or stop the old one) and run the full `pnpm e2e`.
+- E2E at first ran with a scratch config without the app dev server (a stale one held
+  :5173): 94/94. After the jobs fix, the full `pnpm e2e` (with `pnpm dev` stopped) passed
+  127/127, `design`, `form-renderer` and `shell` included.
 - Not tested: a real phone, Safari and Firefox (Chromium only), right-to-left text, very
   tall logos (they are capped at 40 or 48 px high), anything on preview or production.
 
