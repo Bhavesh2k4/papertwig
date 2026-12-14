@@ -4,7 +4,7 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current slice:** 5 (QR codes), on branch `qr-code`, not pushed. Slice 4 (webhooks) is
+**Current slice:** 5 (QR codes), pushed on branch `qr-code`, pull request to `main` (PR #45). Slice 4 (webhooks) is
 merged (PR #44). `APP_URL` was missing on both pages Workers, so the preview deploy of
 the PR #43 merge (`775fe39`) failed at the pages step (preview jobs runs #43's code,
 preview app and pages still run `9a46a01`); set on 2026-12-14 (owner approved):
