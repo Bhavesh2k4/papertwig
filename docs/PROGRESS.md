@@ -73,9 +73,12 @@ Phase 6 (billing and custom domains).
 - `pnpm dev`: all three servers start; at minute 7 the local jobs Worker logs a
   `stats.rollup` error (`analyticsSql` is remote only) and the webhook sweep still runs.
 - Not tested: real Analytics Engine writes and `analyticsSql` reads (needs a preview
-  deploy, owner approves); `SELF_VISIT_KEY` not yet set on the four deployed Workers (app
-  and pages, preview and production). The acceptance box in the phase file is left for
-  after the preview check.
+  deploy, owner approves). The acceptance box in the phase file is left for after the
+  preview check.
+- `SELF_VISIT_KEY` set with `cf` on 2026-12-14 (owner approved) on `papertwig-app-preview`,
+  `-pages-preview`, `papertwig-app` and `-pages`, a new random key per environment
+  (`PREVIEW_` and `PRODUCTION_SELF_VISIT_KEY` in `secrets/.env`); `cf workers secrets list`
+  shows it on all four, and production `/api/health` still answers 200.
 
 ## Phase 5 slice 6: themes, fonts and logo, 2026-12-14
 
