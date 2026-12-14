@@ -105,6 +105,38 @@ describe("rollup", () => {
     expect(q.query).not.toMatch(/accountTag|FORMAT/);
   });
 
+  it("never renames a column: the SQL API drops an aliased blob and refuses the alias", () => {
+    const q = rollupQuery("papertwig_form_events", rollupWindow(new Date()), 0).query;
+    expect(q).not.toMatch(/\bblob\d+\s+AS\b/i);
+    expect(q).toContain(
+      "SELECT toDate(timestamp) AS day, blob1, blob2, blob3, blob4, COUNT(*) AS n",
+    );
+    expect(q).toContain("GROUP BY day, blob1, blob2, blob3, blob4");
+  });
+
+  it("reads a row exactly as the SQL API sent it on preview", () => {
+    // From `cf sql query` on the preview dataset, 2026-12-14 (counts come as strings).
+    const sent = {
+      blob1: WS,
+      blob2: FORM,
+      blob3: "seen",
+      blob4: "q1",
+      day: "2026-12-14",
+      n: "2",
+    };
+    expect(dailyStats([sent]).stats).toEqual([
+      {
+        workspaceId: WS,
+        formId: FORM,
+        day: "2026-12-14",
+        views: 0,
+        starts: 0,
+        completions: 0,
+        questions: { q1: { seen: 2, passed: 0 } },
+      },
+    ]);
+  });
+
   it("refuses a dataset name that could change the SQL, and a bad page", () => {
     const window = rollupWindow(new Date());
     for (const name of ["", "x; DROP", "a-b", "a.b", 'a"', "A", "1abc", "a".repeat(65)]) {
@@ -115,12 +147,13 @@ describe("rollup", () => {
   });
 });
 
+// Columns as the SQL API names them: blobs by position, only expressions aliased.
 const row = (kind: string, n: number | string, question = "", day = "2026-12-13") => ({
   day,
-  workspace_id: WS,
-  form_id: FORM,
-  kind,
-  question_id: question,
+  blob1: WS,
+  blob2: FORM,
+  blob3: kind,
+  blob4: question,
   n,
 });
 
@@ -166,9 +199,9 @@ describe("dailyStats", () => {
       row("view", "many"),
       row("seen", 1, "__proto__"),
       row("seen", 1, ""),
-      { ...row("view", 1), form_id: "not-a-uuid" },
+      { ...row("view", 1), blob2: "not-a-uuid" },
       { ...row("view", 1), day: "yesterday" },
-      { ...row("view", 1), workspace_id: "" },
+      { ...row("view", 1), blob1: "" },
       null,
       row("view", 4),
     ]);

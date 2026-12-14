@@ -79,7 +79,9 @@ export function rollupWindow(now: Date): { since: Date; until: Date } {
 /**
  * One page of the rollup for the Analytics SQL binding. The dataset name cannot be a
  * parameter, so it must match DATASET (it comes from the Worker's config, never input).
- * COUNT(*) is weighted for sampling by the SQL API itself.
+ * COUNT(*) is weighted for sampling by the SQL API itself. Columns are never renamed: the
+ * SQL API drops a plain column given an alias (`blob1 AS x` comes back without it) and
+ * refuses the alias in GROUP BY, so only expressions (day, n) get one; RollupRow names them.
  */
 export function rollupQuery(
   dataset: string,
@@ -88,12 +90,11 @@ export function rollupQuery(
 ): { query: string; params: Record<string, string> } {
   if (!DATASET.test(dataset)) throw new Error("Invalid Analytics Engine dataset name");
   if (!Number.isInteger(page) || page < 0) throw new Error("Invalid rollup page");
-  const query = `SELECT toDate(timestamp) AS day, blob1 AS workspace_id, blob2 AS form_id,
-  blob3 AS kind, blob4 AS question_id, COUNT(*) AS n
+  const query = `SELECT toDate(timestamp) AS day, blob1, blob2, blob3, blob4, COUNT(*) AS n
 FROM events.analyticsEngine.${dataset}
 WHERE timestamp >= $since AND timestamp < $until
-GROUP BY day, workspace_id, form_id, kind, question_id
-ORDER BY day, workspace_id, form_id, kind, question_id
+GROUP BY day, blob1, blob2, blob3, blob4
+ORDER BY day, blob1, blob2, blob3, blob4
 LIMIT ${ROLLUP_PAGE_ROWS} OFFSET ${page * ROLLUP_PAGE_ROWS}`;
   return {
     query,
@@ -107,17 +108,27 @@ const Count = z
   .transform(Number)
   .pipe(z.number().finite().nonnegative());
 
-const RollupRow = z.object({
-  day: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}/)
-    .transform((s) => s.slice(0, 10)),
-  workspace_id: z.string().min(1).max(64),
-  form_id: z.uuid(),
-  kind: z.enum(FORM_EVENTS),
-  question_id: z.string().refine((v) => v === "" || isSafeId(v)),
-  n: Count,
-});
+/** A row as the SQL API sends it: the data point's blobs by position (eventDataPoints). */
+const RollupRow = z
+  .object({
+    day: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}/)
+      .transform((s) => s.slice(0, 10)),
+    blob1: z.string().min(1).max(64),
+    blob2: z.uuid(),
+    blob3: z.enum(FORM_EVENTS),
+    blob4: z.string().refine((v) => v === "" || isSafeId(v)),
+    n: Count,
+  })
+  .transform(({ day, blob1, blob2, blob3, blob4, n }) => ({
+    day,
+    workspace_id: blob1,
+    form_id: blob2,
+    kind: blob3,
+    question_id: blob4,
+    n,
+  }));
 
 export type QuestionCounts = Record<string, { seen: number; passed: number }>;
 

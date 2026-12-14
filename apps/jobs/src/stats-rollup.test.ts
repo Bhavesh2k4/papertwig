@@ -6,12 +6,13 @@ const FORM_A = "0193b0a0-0000-7000-8000-000000000001";
 const FORM_B = "0193b0a0-0000-7000-8000-000000000002";
 const NOW = new Date("2026-12-14T10:07:00Z");
 
+// As the SQL API names the columns (core rollupQuery): blobs by position.
 const row = (form: string, kind: string, n: number, question = "", day = "2026-12-14") => ({
   day,
-  workspace_id: "ws",
-  form_id: form,
-  kind,
-  question_id: question,
+  blob1: "ws",
+  blob2: form,
+  blob3: kind,
+  blob4: question,
   n,
 });
 
@@ -96,6 +97,7 @@ describe("rollUpFormStats", () => {
     const logged = error.mock.calls.map((c) => String(c[0])).join("\n");
     expect(logged).toContain("stats.rollup");
     expect(logged).toContain('"retryable":true');
+    expect(logged).toContain('"message":"boom"');
     error.mockRestore();
   });
 
