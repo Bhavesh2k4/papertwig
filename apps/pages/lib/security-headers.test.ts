@@ -20,6 +20,8 @@ describe("securityHeaders", () => {
       "/submit",
       "/w.js",
       "/x/embed/waitlist",
+      "/api/events",
+      "/api/self/x",
     ]) {
       expect(securityHeaders(path), path).toEqual(LOCKED);
     }
@@ -48,5 +50,9 @@ describe("securityHeaders", () => {
       "x-frame-options": "DENY",
       "x-content-type-options": "nosniff",
     });
+  });
+
+  it("sends no referrer from the owner's signed link, and is otherwise locked", () => {
+    expect(securityHeaders("/api/self")).toEqual({ ...LOCKED, "referrer-policy": "no-referrer" });
   });
 });

@@ -3,6 +3,8 @@
 // the sites its owner allows (`embedAncestors`, lib/embed-policy.ts: `*` when the owner
 // lists none) and drops X-Frame-Options, which cannot name sites. Stored files set a
 // stricter policy and referrer rule of their own (lib/files.ts), which these would replace.
+// The owner's signed link (`/api/self`, lib/events.ts) sends no referrer at all; set here,
+// since the proxy's headers replace a route's own.
 
 const BASE = "base-uri 'self'; object-src 'none'";
 
@@ -18,6 +20,7 @@ export function securityHeaders(
     "x-content-type-options": "nosniff",
   };
   if (embed) delete headers["x-frame-options"];
+  if (pathname === "/api/self") headers["referrer-policy"] = "no-referrer";
   if (pathname.startsWith("/files/")) {
     delete headers["content-security-policy"];
     delete headers["referrer-policy"];
