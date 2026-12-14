@@ -2,6 +2,49 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-14: Phase 5 slice 7 (form analytics)
+
+- Owner approved the plan. Events are Analytics Engine data points with IDs only (form,
+  workspace, kind, question); the jobs Worker rolls them into `stats_daily`, one row per
+  form and UTC day, so raw events never reach Postgres. Drop-off per question is "saw it"
+  minus "went on", which holds with logic jumps. Completion rate is completions out of
+  starts, not views: views include people who only glance. Change if: owners ask for the
+  rate out of views (both numbers are on the page).
+- No new cron: the rollup runs inside the existing minute task at minute 7 of each hour,
+  re-reading yesterday and today (UTC) and replacing those rows, so late points land and a
+  failed run is mended by the next. Why: a second cron schedule is one more thing to keep
+  in step for little gain. Change if: the minute task gets slow or the window must grow.
+- The jobs Worker reads Analytics Engine through the `analyticsSql` binding, not an API
+  token: no new secret, nothing to rotate. It is remote-only, so locally the rollup logs a
+  `stats.rollup` error and the e2e tests insert `stats_daily` rows with SQL. At most 5
+  pages of 10,000 rows a run (`ROLLUP_MAX_PAGES`): the minute task shares the Free plan's
+  50 subrequests a run with webhook sends. If cut short, the last form and day are dropped
+  rather than saved half-counted, and a warning is logged. Change if: Workers Paid (more
+  subrequests) or forms outgrow 50,000 rows a day.
+- Browser events go to `POST /api/events` and the owner's cookie is set by `GET /api/self`
+  on the pages host (`/api/` so no form slug can clash). The route always answers 204,
+  checks origin and the host's live form, keeps only the live version's question IDs and is
+  rate-limited per IP (120 a minute). Completions are written by the submit route itself
+  after an accepted, non-spam, non-duplicate response, not by the browser.
+- The owner's own visits: the dashboard's "Open the form" links go through
+  `/dashboard/forms/<id>/open`, which signs a 5-minute link for the pages host; the pages
+  host sets `pt_self` (HMAC of the workspace ID, host-only, HttpOnly, Lax, a year) and
+  redirects to the clean form URL. Events and completions from a browser with that cookie
+  are not counted. A separate secret, `SELF_VISIT_KEY` (app and pages), not
+  `FILE_LINK_KEY`: different purposes, rotated apart. Not covered: an owner who types the
+  address or opens it in another browser, and embeds on the owner's own site (a
+  third-party frame does not send a Lax cookie). Change if: owners report their own
+  visits in the numbers (then a "this is me" switch on the Analytics tab).
+- The builder's preview sends nothing (the renderer reports only when not editing).
+- Waitlists get the Analytics tab too: they are forms, and the plan said "forms" without
+  ruling them out.
+- Analytics Engine points cannot be deleted; they hold IDs only and expire after 3 months.
+  Deleting a form, project or workspace deletes its `stats_daily` rows.
+- Free plan: Analytics Engine takes 100,000 points a day across the account; each question
+  seen and passed is a point, so a 10-question form costs about 23 points a completed
+  visit. Usage counters for views (`usage_counter`) are not written yet: nothing reads
+  them until plan limits on views exist. Change if: view caps are added (Phase 6).
+
 ## 2026-12-14: jobs dev server fix
 
 - The jobs Worker's `vite dev` failed to start ("Failed to load url .../packages/core/src/

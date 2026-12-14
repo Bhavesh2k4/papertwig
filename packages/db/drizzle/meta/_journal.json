@@ -134,6 +134,13 @@
       "when": 1797219528128,
       "tag": "0018_form_qr_style",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797230519359,
+      "tag": "0019_stats_daily",
+      "breakpoints": true
     }
   ]
 }

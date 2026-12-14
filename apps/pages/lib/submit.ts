@@ -85,6 +85,11 @@ export type SubmitDeps = {
   outboxKey: () => Promise<CryptoKey>;
   /** Wakes the jobs Worker for a committed outbox row; never throws. */
   enqueue: (jobId: string) => Promise<void>;
+  /**
+   * Counts a completion in form analytics (Phase 5 slice 7), unless the request carries
+   * the owner's cookie; never throws.
+   */
+  completed: (target: SubmitTarget, request: Request) => Promise<void>;
   now: () => Date;
 };
 
@@ -170,6 +175,7 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
   if (stored.ok) {
     if (!stored.duplicate && stored.jobId) await deps.enqueue(stored.jobId);
     if (!stored.duplicate && stored.webhookJobId) await deps.enqueue(stored.webhookJobId);
+    if (!stored.duplicate && !spam) await deps.completed(target, request);
     const reply = submitReply(stored.duplicate ? 200 : 201, { ok: true });
     if (settings.onePerPerson) {
       const secure = deps.site.protocol === "https:";

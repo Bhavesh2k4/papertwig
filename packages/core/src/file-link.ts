@@ -10,16 +10,21 @@ export const FILE_LINK_SECONDS = 5 * 60;
 const encoder = new TextEncoder();
 
 // `base64` is 32 random bytes, for example from `openssl rand -base64 32`.
-export async function importFileLinkKey(base64: string): Promise<CryptoKey> {
+export function importFileLinkKey(base64: string): Promise<CryptoKey> {
+  return importHmacKey(base64, "FILE_LINK_KEY");
+}
+
+/** An HMAC-SHA256 key from 32 random bytes in base64; `name` is the variable, for errors. */
+export async function importHmacKey(base64: string, name: string): Promise<CryptoKey> {
   let raw: Uint8Array<ArrayBuffer>;
   try {
     const binary = atob(base64);
     raw = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) raw[i] = binary.charCodeAt(i);
   } catch {
-    throw new Error("FILE_LINK_KEY must be 32 bytes, base64");
+    throw new Error(`${name} must be 32 bytes, base64`);
   }
-  if (raw.byteLength !== 32) throw new Error("FILE_LINK_KEY must be 32 bytes, base64");
+  if (raw.byteLength !== 32) throw new Error(`${name} must be 32 bytes, base64`);
   return crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, [
     "sign",
     "verify",
@@ -29,13 +34,14 @@ export async function importFileLinkKey(base64: string): Promise<CryptoKey> {
 const message = (uploadId: string, expires: number) =>
   encoder.encode(`file/${uploadId}/${expires}`);
 
-function toBase64Url(bytes: Uint8Array): string {
+export function toBase64Url(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function fromBase64Url(value: string): Uint8Array<ArrayBuffer> | null {
+/** A 32-byte HMAC-SHA256 signature in base64url (43 characters), or null. */
+export function fromBase64Url(value: string): Uint8Array<ArrayBuffer> | null {
   if (!/^[A-Za-z0-9_-]{43}$/.test(value)) return null;
   const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
   const bytes = new Uint8Array(binary.length);

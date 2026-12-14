@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  eventsRateLimitNamespace,
+  formEventsDataset,
   hyperdriveId,
   outboxQueue,
   snapshotsKvId,
@@ -63,5 +65,23 @@ describe("submitRateLimitNamespace", () => {
       );
     }
     expect(() => submitRateLimitNamespace("prod")).toThrow(/Unknown build mode/);
+  });
+});
+
+describe("form analytics resources", () => {
+  it("keep preview and production apart, apart from the other limits", () => {
+    expect(formEventsDataset("production")).toBe("papertwig_form_events");
+    expect(formEventsDataset("preview")).toBe("papertwig_form_events_preview");
+    expect(formEventsDataset("development")).toBe("papertwig_form_events");
+    expect(eventsRateLimitNamespace("preview")).not.toBe(eventsRateLimitNamespace("production"));
+    const others = ["preview", "production"].flatMap((m) => [
+      uploadRateLimitNamespace(m),
+      submitRateLimitNamespace(m),
+    ]);
+    for (const m of ["preview", "production"]) {
+      expect(others).not.toContain(eventsRateLimitNamespace(m));
+    }
+    expect(() => formEventsDataset("prod")).toThrow(/Unknown build mode/);
+    expect(() => eventsRateLimitNamespace("prod")).toThrow(/Unknown build mode/);
   });
 });

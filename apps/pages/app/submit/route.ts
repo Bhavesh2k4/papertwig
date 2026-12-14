@@ -1,3 +1,4 @@
+import { eventDataPoints } from "@papertwig/core/form-events";
 import { verifyTurnstile } from "@papertwig/core/turnstile";
 import {
   findSubmitTarget,
@@ -5,13 +6,17 @@ import {
   submissionExists,
 } from "@papertwig/db/public-submission";
 import { workspacePlan } from "@papertwig/db/workspace";
+import { log } from "@papertwig/platform/log";
+import { isOwnVisit } from "@/lib/events.ts";
 import {
   allowSubmit,
   enqueue,
   outboxKey,
   pagesSite,
+  selfVisitKey,
   turnstileSecret,
   withPagesDb,
+  writeEvents,
 } from "@/lib/server.ts";
 import { handleSubmit } from "@/lib/submit.ts";
 
@@ -33,6 +38,14 @@ export function POST(request: Request): Promise<Response> {
       store: (t, row) => storeSubmission(db, t.workspaceId, row),
       outboxKey,
       enqueue,
+      completed: async (t, req) => {
+        try {
+          if (await isOwnVisit(req, t.workspaceId, { key: selfVisitKey })) return;
+          writeEvents(eventDataPoints(t.workspaceId, t.formId, "complete"));
+        } catch (err) {
+          log.warn("events.complete", { error: err instanceof Error ? err.name : "unknown" });
+        }
+      },
       now: () => new Date(),
     }),
   );

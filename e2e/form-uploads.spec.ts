@@ -114,6 +114,8 @@ test("a typed signature is saved as a PNG", async ({ page, context }) => {
 
   const visitor = await context.newPage();
   await visitor.goto(`${host}/consent`);
+  // Typed before React runs, the name is lost and Sign stays disabled.
+  await expect(visitor.locator("form[data-ready]")).toBeVisible();
   const uploaded = visitor.waitForResponse((r) => r.url().startsWith(`${host}/uploads?`));
   await visitor.getByLabel("Or type your name to sign").fill("Ada L");
   await visitor.getByRole("button", { name: "Sign", exact: true }).click();

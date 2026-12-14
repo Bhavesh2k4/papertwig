@@ -1,8 +1,8 @@
 "use client";
 
 import type { FormDefinition } from "@papertwig/core";
-import { FormRenderer, type Submit, type Upload } from "@papertwig/ui/form";
-import { useCallback, useRef, useState } from "react";
+import { type FormProgress, FormRenderer, type Submit, type Upload } from "@papertwig/ui/form";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Turnstile } from "./turnstile";
 
 const FAILED = "The file could not be saved. Please try again.";
@@ -32,6 +32,24 @@ function uploader(formSlug: string): Upload {
       return { ok: false, message: FAILED };
     } catch {
       return { ok: false, message: FAILED };
+    }
+  };
+}
+
+// Form analytics (Phase 5 slice 7): this host's /api/events, sent in the background and
+// never waited on or retried. keepalive lets the last one out as the visitor leaves. A
+// blocked or failed request is simply not counted; nothing on the page depends on it.
+function tracker(formSlug: string) {
+  return (event: { kind: "view" } | FormProgress) => {
+    try {
+      fetch("/api/events", {
+        method: "POST",
+        keepalive: true,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ form: formSlug, ...event }),
+      }).catch(() => {});
+    } catch {
+      // A browser without fetch or keepalive: not counted.
     }
   };
 }
@@ -75,6 +93,14 @@ export function PublicForm({
   const onReset = useCallback((reset: () => void) => {
     resetCheck.current = reset;
   }, []);
+  const [track] = useState(() => tracker(formSlug));
+  // Once per page load, even when React runs effects twice in development.
+  const viewed = useRef(false);
+  useEffect(() => {
+    if (viewed.current) return;
+    viewed.current = true;
+    track({ kind: "view" });
+  }, [track]);
 
   const submit: Submit = async ({ answers, hidden: hiddenValues }) => {
     if (!token.current) return { ok: false, message: WAIT };
@@ -116,6 +142,7 @@ export function PublicForm({
       shareUrl={shareUrl}
       badgeHref={badgeHref}
       onSubmit={submit}
+      onProgress={track}
       upload={uploader(formSlug)}
       imageUrl={imageUrl}
       beforeSubmit={

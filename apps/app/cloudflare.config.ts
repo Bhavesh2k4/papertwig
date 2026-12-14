@@ -56,6 +56,10 @@ export default defineConfig({
       // Signs short-lived links to visitors' files, checked by the pages Worker (core
       // file-link.ts). Same value as the pages Worker's.
       FILE_LINK_KEY: bindings.secret(),
+      // Signs the owner's "open the live page" links, which keep their own visits out of
+      // form analytics (Phase 5 slice 7; core self-visit.ts). Same value as the pages
+      // Worker's.
+      SELF_VISIT_KEY: bindings.secret(),
       // Production only: the addresses that may create an account, comma-separated, until
       // terms and abuse handling (Phase 7). Preview and local builds leave it out: anyone.
       ...(mode === "production" ? { SIGNUP_EMAILS: bindings.secret() } : {}),

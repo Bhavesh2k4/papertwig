@@ -16,7 +16,7 @@ All local values live in one git-ignored file, `secrets/.env`. `secrets/.env.exa
 (committed, names only, a test enforces it) is the only other file in `secrets/`. Every
 app's Vite `envDir` and the database scripts read it. A Worker gets only the secrets its
 `cloudflare.config.ts` declares, so the pages Worker sees only `PAGES_URL`, `APP_URL`,
-`FILE_LINK_KEY`, `OUTBOX_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, and the jobs Worker only
+`FILE_LINK_KEY`, `SELF_VISIT_KEY`, `OUTBOX_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, and the jobs Worker only
 `OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `RESEND_API_KEY` and `APP_URL` (`pnpm dev` sets `APP_URL` itself). Deployed Workers
 never read it.
 
@@ -37,7 +37,9 @@ Local values (never reused anywhere else):
   `openssl rand -base64 32` (the app, pages and jobs Workers share it); `FILE_LINK_KEY=` from
   `openssl rand -base64 32` (the app signs file links with it, the pages Worker checks
   them); `WEBHOOK_ENCRYPTION_KEY=` from `openssl rand -base64 32` (the app seals webhook
-  signing secrets with it, the jobs Worker unseals them).
+  signing secrets with it, the jobs Worker unseals them); `SELF_VISIT_KEY=` from
+  `openssl rand -base64 32` (the app signs its "open the live page" links with it, the
+  pages Worker checks them and the cookie that keeps the owner's visits out of analytics).
 - `TURNSTILE_SITE_KEY=1x00000000000000000000AA` and
   `TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`: Cloudflare's public
   always-pass test keys, for the local build and e2e (the widget then loads from
@@ -142,9 +144,10 @@ app and pages.
   `cf workers secrets update <name> --worker <worker> --type secret_text` (`--type` is
   required without a terminal; see its `--help`). Never in a file. App Worker: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `PAGES_URL`,
-  `FILE_LINK_KEY`, and in production `SIGNUP_EMAILS` (comma-separated addresses that may create an
+  `FILE_LINK_KEY`, `SELF_VISIT_KEY`, and in production `SIGNUP_EMAILS` (comma-separated addresses that may create an
   account; blank in `secrets/.env`, where the local build asks for the name).
-  Pages Worker: `PAGES_URL`, `FILE_LINK_KEY` and `OUTBOX_KEY` (same values as the app's),
+  Pages Worker: `PAGES_URL`, `FILE_LINK_KEY`, `SELF_VISIT_KEY` and `OUTBOX_KEY` (same values
+  as the app's),
   `APP_URL` (same value as the jobs Worker's; every form page fails without it),
   `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (from that environment's Turnstile
   widget, hostname `papertwig.link`, which covers its subdomains). Jobs Worker:

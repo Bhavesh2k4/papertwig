@@ -1,4 +1,6 @@
 import {
+  eventsRateLimitNamespace,
+  formEventsDataset,
   hyperdriveId,
   LOCAL_DATABASE_URL,
   outboxQueue,
@@ -59,6 +61,19 @@ export default defineConfig({
         namespace: submitRateLimitNamespace(mode),
         simple: { limit: 10, period: 60 },
       }),
+      // Form analytics events per visitor address: 120 a minute (Phase 5 slice 7). Counted at
+      // the edge only; the address is never stored.
+      EVENT_LIMIT: bindings.rateLimit({
+        namespace: eventsRateLimitNamespace(mode),
+        simple: { limit: 120, period: 60 },
+      }),
+      // Form analytics (Phase 5 slice 7): one data point per event, IDs only. The jobs
+      // Worker rolls them up into stats_daily. `vite dev` and local builds write nowhere.
+      FORM_EVENTS: bindings.analyticsEngineDataset({ name: formEventsDataset(mode) }),
+      // Checks the app's "open the live page" links and sets the cookie that keeps the
+      // owner's own visits out of analytics (core self-visit.ts). Same value as the app's:
+      // secrets/.env locally, cf for deployed Workers. Missing, visits are counted as usual.
+      SELF_VISIT_KEY: bindings.secret(),
       // Turnstile (Phase 3 slice 7). The site key is public (the page sends it to the
       // browser) but differs per environment, so it is set like PAGES_URL. In dev both are
       // Cloudflare's always-pass test keys; elsewhere secrets/.env locally, cf deployed.

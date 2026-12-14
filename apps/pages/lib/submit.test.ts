@@ -84,6 +84,7 @@ function deps(over: Partial<SubmitDeps> = {}) {
     ),
     outboxKey: vi.fn(() => importSealKey(btoa("k".repeat(32)))),
     enqueue: vi.fn(async () => {}),
+    completed: vi.fn(async () => {}),
     now: () => NOW,
     ...over,
   } satisfies SubmitDeps;
@@ -516,5 +517,37 @@ describe("handleSubmit on a waitlist", () => {
     const res = await handleSubmit(request({ ...join, ref: "x".repeat(33) }), d);
     expect(res.status).toBe(400);
     expect(d.store).not.toHaveBeenCalled();
+  });
+});
+
+describe("handleSubmit counts completions (form analytics)", () => {
+  it("counts an accepted response once, with the request (for the owner's cookie)", async () => {
+    const d = deps();
+    const req = request(valid);
+    expect((await handleSubmit(req, d)).status).toBe(201);
+    expect(d.completed).toHaveBeenCalledTimes(1);
+    expect(d.completed).toHaveBeenCalledWith(target, req);
+  });
+
+  it("does not count spam, a repeat of a stored response, or a refused one", async () => {
+    const spam = deps();
+    await handleSubmit(request({ ...valid, website: "x" }), spam);
+    expect(spam.completed).not.toHaveBeenCalled();
+
+    const again = deps({ store: vi.fn(async () => ({ ok: true, duplicate: true }) as const) });
+    await handleSubmit(request(valid), again);
+    expect(again.completed).not.toHaveBeenCalled();
+
+    const known = deps({ exists: vi.fn(async () => true) });
+    await handleSubmit(request(valid), known);
+    expect(known.completed).not.toHaveBeenCalled();
+
+    const full = deps({ store: vi.fn(async () => ({ ok: false, error: "full" }) as const) });
+    await handleSubmit(request(valid), full);
+    expect(full.completed).not.toHaveBeenCalled();
+
+    const invalid = deps();
+    await handleSubmit(request({ ...valid, answers: { skip: "no" } }), invalid);
+    expect(invalid.completed).not.toHaveBeenCalled();
   });
 });

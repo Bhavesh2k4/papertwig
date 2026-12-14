@@ -293,9 +293,15 @@ cascade and the delete trigger do the rest, as for the owner's Remove. Any form 
 an https "Privacy notice link" (`settings.privacyUrl`), shown under the public form in a
 new tab with no opener or referrer. Papertwig's own short notice is the app's `/privacy`.
 
-**Views and form funnel.** Write one Analytics Engine data point per view, form
-start, step reached and completion. A cron job rolls them into `stats_daily` and usage
-counters. Counts are approximate; view caps are soft limits.
+**Views and form funnel** (Phase 5 slice 7). Write one Analytics Engine data point per
+view, form start, question seen, question passed and completion (core `form-events.ts`;
+IDs only). The page sends the first four to the pages host's `POST /api/events`; the
+submit route writes the completion. The jobs Worker's minute task, at minute 7 of each
+hour, reads yesterday and today through the `analyticsSql` binding and replaces those
+days' rows in `stats_daily`. The builder's preview sends nothing, and a browser holding
+the pages host's `pt_self` cookie (set from the dashboard's "Open the form" link, signed
+with `SELF_VISIT_KEY`) is not counted. Form › Analytics shows 7, 30 or 90 days. Counts are
+approximate; view caps (later, in `usage_counter`) are soft limits.
 
 **Outgoing webhooks** (Phase 5 slice 4). Sign with the Standard Webhooks scheme
 (`standardwebhooks`; secrets `whsec_` and 32 random bytes). HTTPS only, no redirects,
@@ -450,7 +456,8 @@ bursts; archive old rows to R2. These are estimates: load test first.
 webhook signing secrets), `OUTBOX_KEY`, `SIGNUP_EMAILS` (app,
 production only; blank locally), `PAGES_URL` (app and pages,
 not secret), `APP_URL` (jobs and pages, not secret; the app's origin for email links and
-the form badge's link), `FILE_LINK_KEY` (app and pages, secret), `TURNSTILE_SITE_KEY` (pages, not
+the form badge's link), `FILE_LINK_KEY` (app and pages, secret), `SELF_VISIT_KEY` (app and
+pages, secret; the owner's "open the live page" links and own-visit cookie), `TURNSTILE_SITE_KEY` (pages, not
 secret) and `TURNSTILE_SECRET_KEY` (pages, secret), `CLOUDFLARE_ACCOUNT_ID`,
 `CLOUDFLARE_API_TOKEN`. Local values live in one git-ignored file, `secrets/.env`,
 read by every app's Vite `envDir` and the database scripts; `secrets/.env.example` is

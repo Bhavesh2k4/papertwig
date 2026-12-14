@@ -4,7 +4,8 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current slice:** 6 (themes, fonts and logo), PR #46, merged (`ccdde28`). The jobs
+**Current slice:** 7 (form analytics), branch `form-analytics`, not committed; below.
+Slice 6 (themes, fonts and logo), PR #46, merged (`ccdde28`). The jobs
 Worker's `vite dev`, broken since about 2026-12-10, starts again (PR #47, merged `5b86580`;
 DECISIONS 2026-12-14, jobs dev server fix). Stop `pnpm dev` before `pnpm e2e` (COMMANDS):
 its jobs Worker now really runs and clears the tests' outbox links. Full `pnpm e2e` on
@@ -24,6 +25,57 @@ owner's check of a real summary on preview.
 **Next phases:** Phase 5b, UI improvements (owner, 2026-12-13; items as the owner names
 them; added 2026-12-14: pictures on any page of the form; slice 6 took the logo), then
 Phase 6 (billing and custom domains).
+
+## Phase 5 slice 7: form analytics, 2026-12-14
+
+- Form › Analytics (forms and waitlists): views, starts, completions, completion rate
+  (completions out of starts) for 7, 30 or 90 days, and drop-off per question ("Saw it",
+  "Went on", "Left here" with a bar; questions no longer live show as "Removed question").
+  Empty states for a draft and for no visits. DECISIONS 2026-12-14; ARCHITECTURE (Views and
+  form funnel).
+- Events: Analytics Engine points with IDs only. The public page sends view, start, seen
+  and passed to the pages host's `POST /api/events` (origin, live form and question IDs
+  checked, 120 a minute per IP, always 204); the submit route writes complete. The
+  builder's preview sends nothing. The dashboard's "Open the form" links go through
+  `/dashboard/forms/<id>/open` → pages `GET /api/self` (signed 5-minute link) → `pt_self`
+  cookie; that browser is not counted.
+- Rollup: jobs minute task at minute 7 of each hour reads yesterday and today with the
+  `analyticsSql` binding and replaces those rows in `stats_daily` (core `form-events.ts`,
+  db `stats-rollup.ts`, jobs `stats-rollup.ts`). Deleting a form, project or workspace
+  deletes its rows.
+- Database: migration 0019 adds `stats_daily` (unique per workspace, resource and day;
+  checks on counts and the questions object). Applied locally only.
+- Env and secrets: new secret `SELF_VISIT_KEY` for the app and pages Workers (32 random
+  bytes, base64; `secrets/.env` has a local value, `.env.example` the names
+  `SELF_VISIT_KEY`, `PREVIEW_SELF_VISIT_KEY`, `PRODUCTION_SELF_VISIT_KEY`; CI generates
+  one). New bindings, no secrets: pages `EVENT_LIMIT` (rate limit) and `FORM_EVENTS`
+  (dataset `papertwig_form_events` or `_preview`); jobs `FORM_EVENTS_SQL` and
+  `FORM_EVENTS_DATASET`. No dependencies added.
+- Evidence: `pnpm check`, `typecheck`, `test` 1290/1290 (was 1243), `test:db` 283/283 (was
+  275), `build` (only the known vinext SOURCEMAP_BROKEN lines). New unit tests: core
+  `form-events.test.ts` (body schema incl. hostile keys and limits, data points, rollup SQL
+  and dataset name check, row parsing, funnel maths), `self-visit.test.ts` (link expiry,
+  forged and other-workspace links and cookies), pages `events.test.ts` (host, origin, rate
+  limit, size, unknown form, foreign questions dropped, owner cookie, `/api/self`), submit
+  tests (complete only for accepted non-spam, non-duplicate, not the owner), jobs
+  `stats-rollup.test.ts` (paging, cut-short drop, query errors). DB `form-stats.db.test.ts`
+  (replace not add, wrong workspace or form dropped, caps, checks, tenant guard, cascades).
+  E2E new `analytics.spec.ts` (3): the live page's event sequence and none from the
+  preview; the owner's link (clean URL, cookie flags, forged link no cookie, off-site 404);
+  the Analytics tab's states, periods by keyboard with focus ring, no sideways scroll at
+  390 and 1440 px. `form-publish.spec.ts` and `qr.spec.ts` updated for the `/open` link.
+  Looked at at 390, 1280 and 1440 px (with data, empty, focus).
+  A waitlist's 7 form tabs fit at 1024, 1280 and 1440 px. Full `pnpm e2e` with `pnpm dev`
+  stopped: 130/130. The first full run failed `form-uploads.spec.ts` "a typed signature"
+  (2 in 3 alone, the same with main's renderer and public form): it typed before React
+  hydrated. It now waits for `form[data-ready]` like its neighbours; 6/6 alone, then the
+  full run.
+- `pnpm dev`: all three servers start; at minute 7 the local jobs Worker logs a
+  `stats.rollup` error (`analyticsSql` is remote only) and the webhook sweep still runs.
+- Not tested: real Analytics Engine writes and `analyticsSql` reads (needs a preview
+  deploy, owner approves); `SELF_VISIT_KEY` not yet set on the four deployed Workers (app
+  and pages, preview and production). The acceptance box in the phase file is left for
+  after the preview check.
 
 ## Phase 5 slice 6: themes, fonts and logo, 2026-12-14
 
@@ -1817,8 +1869,8 @@ local `spike_submission` rows deleted; `RESEND_API_KEY` deleted from the web Wor
   production account too.
 - Slice 5: deployed `SPIKE_TOKEN` did not match local `.env`; with the owner's OK it was
   set to the local value on 2026-12-02 (the old deployed value is gone).
-- Not yet tried: the `analytics-sql` Worker binding (query AE without an API token);
-  possible fit for the Phase 1 rollup job.
+- The `analyticsSql` Worker binding is used by the slice 7 rollup but untried on Cloudflare
+  (remote only; locally it throws). First check on the preview deploy.
 
 ## Waiting on the owner
 

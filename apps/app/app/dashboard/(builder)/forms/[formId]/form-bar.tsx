@@ -16,11 +16,11 @@ import type { MouseEvent, ReactNode } from "react";
 // The full-screen builder's top bar (builder refresh): back to forms, the form's name, a
 // Draft or Live badge, the tabs, and the page's own actions on the right. The builder's
 // tabs switch in place (onTab) so unsaved edits stay; Waitlist (waitlist forms only, Phase
-// 4 slice 6) and Responses are their own pages. Laid out as in the owner's handoff: tabs
+// 4 slice 6), Responses and Analytics (Phase 5 slice 7) are their own pages. Laid out as in the owner's handoff: tabs
 // centred from 1280px, at the right on tablets, and in a ⋯ menu on phones.
 
-export type Tab = "build" | "logic" | "settings" | "share" | "waitlist" | "responses";
-export type BuilderTab = Exclude<Tab, "waitlist" | "responses">;
+export type Tab = "build" | "logic" | "settings" | "share" | "waitlist" | "responses" | "analytics";
+export type BuilderTab = Exclude<Tab, "waitlist" | "responses" | "analytics">;
 const TABS: { tab: Tab; label: string }[] = [
   { tab: "build", label: "Build" },
   { tab: "logic", label: "Logic" },
@@ -28,6 +28,7 @@ const TABS: { tab: Tab; label: string }[] = [
   { tab: "share", label: "Share" },
   { tab: "waitlist", label: "Waitlist" },
   { tab: "responses", label: "Responses" },
+  { tab: "analytics", label: "Analytics" },
 ];
 
 /** The bar's tabs: Waitlist only on a form of kind `waitlist`. */
@@ -35,7 +36,7 @@ export function formTabs(kind: FormKind): { tab: Tab; label: string }[] {
   return kind === "waitlist" ? TABS : TABS.filter((t) => t.tab !== "waitlist");
 }
 
-const isPage = (tab: Tab) => tab === "waitlist" || tab === "responses";
+const isPage = (tab: Tab) => tab === "waitlist" || tab === "responses" || tab === "analytics";
 
 export function tabHref(formId: string, tab: Tab): string {
   const base = `/dashboard/forms/${formId}`;
@@ -111,8 +112,8 @@ export function FormBar({
               size="icon"
               aria-label={
                 kind === "waitlist"
-                  ? "Logic, settings, share, waitlist and responses"
-                  : "Logic, settings, share and responses"
+                  ? "Logic, settings, share, waitlist, responses and analytics"
+                  : "Logic, settings, share, responses and analytics"
               }
               className="ml-auto size-10 md:hidden"
             />
