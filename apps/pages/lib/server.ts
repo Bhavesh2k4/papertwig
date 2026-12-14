@@ -35,6 +35,14 @@ export function badgeLink(): string {
   return badgeHref(origin);
 }
 
+/**
+ * The app's origin (APP_URL), which may read pictures for the QR code's logo, or null when
+ * it is missing: pictures still serve, only that read is refused.
+ */
+export function appOrigin(): string | null {
+  return parseAppOrigin(env.APP_URL ?? "");
+}
+
 export function snapshots(): SnapshotStore {
   return env.SNAPSHOTS;
 }

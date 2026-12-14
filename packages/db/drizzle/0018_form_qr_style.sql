@@ -1,0 +1,1 @@
+ALTER TABLE "form" ADD COLUMN "qr_style" jsonb;

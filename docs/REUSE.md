@@ -41,7 +41,7 @@ Run each command from the app that needs it and follow its current docs.
 | Email | `resend`, `react-email` | MIT |
 | Webhook signing and checking | `standardwebhooks` (1.3.0 installed in `packages/core` 2026-12-14) | MIT |
 | CSV | `papaparse` plus our formula escaping (installed in `packages/core` 2026-12-13; `csv.ts` since Phase 5 slice 3) | MIT |
-| QR codes | `qrcode` | MIT |
+| QR codes | `qrcode` (1.5.4 installed in `packages/core` 2026-12-14, encoder only; `@types/qrcode` dev); `jsqr` (Apache-2.0, 1.4.0, root dev, decodes in e2e) | MIT |
 | RSS | `feed` | MIT |
 | IDs | `uuidv7`, `nanoid` | Apache-2.0, MIT |
 | Default avatars | `@dicebear/core` (lite) and `@dicebear/styles` (Thumbs), drawn on the server | MIT, artwork CC0-1.0 |
@@ -57,7 +57,8 @@ bill workspaces rather than users and want to be able to change processor.
 
 Form schema, logic (rules, jumps, calculations, scoring, endings) and its expression
 evaluator, public form renderer (from shadcn parts), upload checks,
-waitlist ranking, plan entitlements, tenant repositories, the embed loader.
+waitlist ranking, plan entitlements, tenant repositories, the embed loader, the QR
+code's SVG drawing (on `qrcode`'s grid; DECISIONS 2026-12-14).
 These are the product.
 
 ## Read for ideas, never copy

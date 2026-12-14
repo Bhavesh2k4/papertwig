@@ -27,6 +27,7 @@ const picture: ServedFile = {
 function deps(file: ServedFile | null, linkOk = true) {
   return {
     site,
+    appOrigin: "https://app.papertwig.com",
     find: vi.fn(async () => file),
     checkLink: vi.fn(async () => linkOk),
     get: vi.fn(async () => ({ body: new Blob(["hello"]).stream(), size: 5 })),
@@ -71,6 +72,25 @@ describe("handleFile", () => {
       "default-src 'none'; frame-ancestors 'none'; sandbox",
     );
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("lets only the app's own pages read a picture (the QR code's logo)", async () => {
+    const res = await handleFile(get(`/files/${ID}`), ID, deps(picture));
+    expect(res.headers.get("access-control-allow-origin")).toBe("https://app.papertwig.com");
+    expect(res.headers.get("access-control-allow-credentials")).toBeNull();
+    expect(res.headers.get("cross-origin-resource-policy")).toBe("cross-origin");
+  });
+
+  it("never lets another site read a visitor's file", async () => {
+    const res = await handleFile(get(`/files/${ID}?expires=1&sig=x`), ID, deps(answer));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  it("sends no CORS header without APP_URL, and still serves the picture", async () => {
+    const res = await handleFile(get(`/files/${ID}`), ID, { ...deps(picture), appOrigin: null });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("access-control-allow-origin")).toBeNull();
   });
 
   it("is not found on another host, for a bad id, or when the file is gone", async () => {

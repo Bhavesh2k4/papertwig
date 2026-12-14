@@ -127,6 +127,13 @@
       "when": 1797188909522,
       "tag": "0017_webhooks",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797219528128,
+      "tag": "0018_form_qr_style",
+      "breakpoints": true
     }
   ]
 }

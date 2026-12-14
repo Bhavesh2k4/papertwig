@@ -1,5 +1,7 @@
 import { FormId, formProblems, formUrl, pagesHost } from "@papertwig/core";
+import { effectiveQrStyle } from "@papertwig/core/qr";
 import { getForm } from "@papertwig/db/form";
+import { getQrStyle } from "@papertwig/db/form-qr";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { pagesSite, withWorkspace } from "@/lib/server.ts";
@@ -25,10 +27,12 @@ export default async function FormBuilderPage({
   if (!parsed.success) notFound();
   const found = await withWorkspace(async ({ db, workspace }) => {
     const form = await getForm(workspace.id, db, parsed.data);
-    return form ? { form, plan: workspace.plan } : null;
+    if (!form) return null;
+    const qrStyle = effectiveQrStyle(workspace.plan, await getQrStyle(workspace.id, db, form.id));
+    return { form, plan: workspace.plan, qrStyle };
   });
   if (!found) notFound();
-  const { form, plan } = found;
+  const { form, plan, qrStyle } = found;
   const site = pagesSite();
   const asked = (await searchParams).tab;
   const tab = TABS.find((t) => t === asked) ?? "build";
@@ -44,6 +48,7 @@ export default async function FormBuilderPage({
       problems={formProblems(form.draft)}
       plan={plan}
       hasPassword={form.hasPassword}
+      qrStyle={qrStyle}
       tab={tab}
     />
   );

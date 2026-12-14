@@ -25,10 +25,16 @@ export type Limits = {
 
 /**
  * Form features only paid plans have (owner, 2026-12-12: Starter and up). The server
- * checks these at publish and when a password is set; the public page drops a feature a
- * workspace no longer has (form-access.ts, withPlan).
+ * checks these at publish and when a password or QR design is saved; the public page and
+ * the Share tab drop a feature a workspace no longer has (form-access.ts withPlan, qr.ts).
  */
-export const PAID_FEATURES = ["redirect", "password", "previewImage", "favicon"] as const;
+export const PAID_FEATURES = [
+  "redirect",
+  "password",
+  "previewImage",
+  "favicon",
+  "qrStyle",
+] as const;
 export type PaidFeature = (typeof PAID_FEATURES)[number];
 
 export const FEATURE_NAMES: Readonly<Record<PaidFeature, string>> = {
@@ -36,6 +42,7 @@ export const FEATURE_NAMES: Readonly<Record<PaidFeature, string>> = {
   password: "Password",
   previewImage: "Share image",
   favicon: "Favicon",
+  qrStyle: "QR code design",
 };
 
 export type Plan = {

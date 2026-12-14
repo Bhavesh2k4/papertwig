@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./badge": "./src/badge.ts",
+    "./contrast": "./src/contrast.ts",
     "./csv": "./src/csv.ts",
     "./dashboard": "./src/dashboard.ts",
     "./disposable-email": "./src/disposable-email.ts",
@@ -31,6 +32,8 @@
     "./pages-url": "./src/pages-url.ts",
     "./plans": "./src/plans.ts",
     "./project-rules": "./src/project-rules.ts",
+    "./qr": "./src/qr.ts",
+    "./qr-rules": "./src/qr-rules.ts",
     "./response-export": "./src/response-export.ts",
     "./submit": "./src/submit.ts",
     "./turnstile": "./src/turnstile.ts",
@@ -50,12 +53,14 @@
     "@papertwig/config": "workspace:*",
     "@types/node": "26.6.11",
     "@types/papaparse": "5.5.2",
+    "@types/qrcode": "1.5.6",
     "fast-check": "4.11.0",
     "typescript": "6.0.3"
   },
   "dependencies": {
     "mailchecker": "6.0.21",
     "papaparse": "5.7.1",
+    "qrcode": "1.5.4",
     "standardwebhooks": "1.3.0",
     "zod": "4.6.7"
   }

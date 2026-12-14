@@ -93,7 +93,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 |---|---|
 | `project` | workspace_id, name, slug (globally unique, used as subdomain, fixed once created), branding (added when pages use it) |
 | `custom_domain` | workspace_id, project_id, hostname (unique), status, provider_id |
-| `form` | workspace_id, project_id, kind (form, waitlist), name, slug, status (draft, published), draft_schema, draft_revision, published_version_id (one of its own versions) |
+| `form` | workspace_id, project_id, kind (form, waitlist), name, slug, status (draft, published), draft_schema, draft_revision, published_version_id (one of its own versions), password_hash, qr_style (the Share tab's QR code design, jsonb, not versioned; null for the plain code) |
 | `form_version` | workspace_id, form_id, number (1, 2, 3 per form), schema; immutable (trigger) |
 | `submission` | primary key (workspace_id, created_at, id); form_id, version_id (the version the visitor answered), answers and hidden (jsonb), email (null until the waitlist), status (accepted, over_quota, spam), counted (added to the monthly usage; only spam may be false), alerted_at (taken by the owners' daily summary; set at insert for spam and over_quota) |
 | `upload` | workspace_id, form_id, purpose (answer, picture), question_id (answers only), name, size, content type (from the bytes), submission_id and submission_created_at (null until submitted; together a foreign key to `submission`'s key, no cascade); R2 key `w/<workspace>/f/<form>/<id>`; storage used is the sum of `size` |
@@ -187,8 +187,10 @@ and redirects to the pages Worker, which checks it and serves the file with
 reaches the pages domain, and the app never serves files. Picture-choice images are
 uploaded by the owner through the app (`/api/forms/<id>/images`, same checks, images up to
 2 MB) and served publicly, inline, from their own project's pages host; publish refuses a
-picture that is not one of the form's own. Through the binding no R2 access keys are
-needed; direct browser-to-R2 uploads would add them.
+picture that is not one of the form's own. Pictures (never visitors' files) carry
+`Access-Control-Allow-Origin: <APP_URL>` so the builder can draw a QR code's logo into a
+PNG (Phase 5 slice 5). Through the binding no R2 access keys are needed; direct
+browser-to-R2 uploads would add them.
 
 **Waitlist join and verify** (Phase 4 slice 2). A waitlist publishes only with a required
 email question that is always shown and that no jump can skip. On submit, a response that
@@ -317,6 +319,21 @@ the version it answered (`value` as stored, `text` as the dashboard shows it), h
 fields and file names (never links). Logs carry the delivery id, try, status and code;
 never the URL, body or reply. Finished deliveries older than 30 days are deleted at
 minute 30 of each hour.
+
+**QR codes** (Phase 5 slice 5). The Share tab of a published form or waitlist shows a QR
+code for its link, drawn in the browser as SVG by core `renderQrSvg` (`qr-rules.ts`; the
+grid from `qrcode`'s encoder, `lib/core/qrcode.js` only, so no Node renderers are
+bundled), and downloads it as SVG or as a 1024 or 2048 px PNG drawn from that SVG. The
+code holds only the form's link as the server works it out. Starter and up may design it
+(`qrStyle` in `plans.ts`): presets, dot and corner shapes, colours, a caption band and a
+logo, saved in `form.qr_style` at once (Server Action, core `checkQrSave`, db
+`saveQrStyle`). Every accepted design scans: dark on light at 7:1 or more, a four-module
+quiet zone, timing and alignment modules always square, and a logo forces error correction
+H and covers at most 22% of the width (the dots under it are left out). The logo is one of
+the form's own pictures (checked on save); the browser reads it from the pages host (CORS,
+above), redraws it as PNG and embeds it in the SVG, so the download stands alone. Free,
+or a workspace that drops to Free, gets the plain black-on-white code; a saved design is
+kept but not drawn.
 
 **Billing.** `BillingProvider` offers createCheckout, createPortal and
 verifyWebhook. Dodo signs with Standard Webhooks headers. Verify the raw body;
