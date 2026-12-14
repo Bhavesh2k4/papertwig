@@ -174,9 +174,10 @@ export function Builder({
           ) : (
             <ShareTab
               url={url}
+              openHref={`/dashboard/forms/${id}/open`}
               name={doc.name}
               live={live !== null}
-              status={<LiveStatus url={url} live={live} />}
+              status={<LiveStatus url={url} openHref={`/dashboard/forms/${id}/open`} live={live} />}
               embedSites={settingsOf(doc.draft).embedSites}
               plan={plan}
               qrStyle={qrStyle}

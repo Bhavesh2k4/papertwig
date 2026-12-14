@@ -86,7 +86,9 @@ test("publish, open the live page, edit, republish; old versions stay as they we
   const link = page.getByRole("link", {
     name: new RegExp(`${project}\\.localhost:4302/wait-list`),
   });
-  await expect(link).toHaveAttribute("href", live);
+  // Through the app's /open route, which keeps the owner's visit out of analytics (Phase 5
+  // slice 7); followed at the end, since it sets the pages host's own cookie.
+  await expect(link).toHaveAttribute("href", `${new URL(page.url()).pathname}/open`);
   await expect(publishButton(page)).toBeDisabled(); // nothing new to publish
 
   // The live page, on its own host: the app's session cookie is not sent there.
@@ -129,6 +131,14 @@ test("publish, open the live page, edit, republish; old versions stay as they we
   await page.reload();
   await expect(page).toHaveURL(/\?tab=share$/);
   await expect(page.getByText("Live · version 2 at")).toBeVisible();
+  // The address opens the live page through the app's /open route.
+  const [opened] = await Promise.all([
+    context.waitForEvent("page"),
+    page.getByRole("link", { name: new RegExp(`${project}\\.localhost:4302/wait-list`) }).click(),
+  ]);
+  await expect(opened).toHaveURL(live);
+  await expect(opened.getByLabel("Work email")).toBeVisible();
+  await opened.close();
   await page.goto(FORMS);
   await expect(page.getByRole("table", { name: "Forms" })).toContainText("Live");
 });

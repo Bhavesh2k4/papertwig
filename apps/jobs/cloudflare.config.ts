@@ -1,4 +1,5 @@
 import {
+  formEventsDataset,
   hyperdriveId,
   LOCAL_DATABASE_URL,
   outboxQueue,
@@ -45,6 +46,12 @@ export default defineConfig({
             ? "Papertwig <onboarding@resend.dev>"
             : "Papertwig <hello@mail.papertwig.com>",
         ),
+        // Form analytics (Phase 5 slice 7): the minute task reads the pages Worker's
+        // Analytics Engine dataset once an hour through the Analytics SQL binding (no API
+        // token) and rolls it up into stats_daily. Under `vite dev` the binding reaches
+        // nothing, so the rollup logs a failure and skips; its logic is unit-tested.
+        FORM_EVENTS_SQL: bindings.analyticsSql(),
+        FORM_EVENTS_DATASET: bindings.text(formEventsDataset(mode)),
         // The app's origin, for the links in the daily summary (Phase 3 slice 9). Not secret;
         // pnpm dev's app is always on :5173; deployed Workers get it with cf, like PAGES_URL.
         APP_URL:

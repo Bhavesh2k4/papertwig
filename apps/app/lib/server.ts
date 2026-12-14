@@ -7,6 +7,7 @@ import {
   parsePagesUrl,
   parseSignupEmails,
 } from "@papertwig/core";
+import { importSelfVisitKey } from "@papertwig/core/self-visit";
 import { type Db, insertOutbox } from "@papertwig/db/outbox";
 import { ensureWorkspace, type Workspace } from "@papertwig/db/workspace";
 import { parseEnv } from "@papertwig/platform";
@@ -75,6 +76,20 @@ export function webhookKey(): Promise<CryptoKey> {
     throw new Error(result.error);
   }
   return importSealKey(result.env.WEBHOOK_ENCRYPTION_KEY, "WEBHOOK_ENCRYPTION_KEY");
+}
+
+/**
+ * Signs the owner's "open the live page" links (core self-visit.ts). Read on its own, not
+ * in secrets(), so a missing key only makes those links open the form without the cookie.
+ * Null when missing or invalid (logged).
+ */
+export async function selfVisitKey(): Promise<CryptoKey | null> {
+  try {
+    return await importSelfVisitKey(env.SELF_VISIT_KEY ?? "");
+  } catch {
+    log.error("app.env", { error: "Missing or invalid environment variables: SELF_VISIT_KEY" });
+    return null;
+  }
 }
 
 /** Signs short-lived links to visitors' files (core file-link.ts). */

@@ -48,6 +48,7 @@ const GLOBAL_MODULES = new Set([
   "response-digest.ts", // jobs: workspaces from waiting responses; each job's from its outbox row
   "seed.ts",
   "signup-source.ts", // the signed-in user's own row (user is global), found from the session
+  "stats-rollup.ts", // jobs: the hourly analytics rollup, all workspaces; each row's form checked
   "tenant.ts",
   "test-database.ts",
   "waitlist-position.ts", // jobs: changed waitlists, all workspaces; each job's from its outbox row

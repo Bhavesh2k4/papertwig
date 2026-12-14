@@ -9,6 +9,7 @@ import { formPictures } from "@papertwig/core/form-access";
 import type { FormKind } from "@papertwig/core/form-templates";
 import { and, desc, eq, inArray, like, max, or, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
+import { deleteFormStats } from "./form-stats.ts";
 import { type Db, insertOutbox, type Tx } from "./outbox.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { project } from "./schema/project.ts";
@@ -395,6 +396,9 @@ export async function queueFormCleanup(
   }
   const files = await queueFilesDelete(workspaceId, tx, key, formIds);
   if (files) ids.push(files);
+  // Analytics rows are not a foreign key of the form (schema/stats.ts): they go here, in
+  // the same transaction. Analytics Engine's own points expire after three months.
+  await deleteFormStats(workspaceId, tx, formIds);
   return ids;
 }
 

@@ -6,11 +6,13 @@ import {
   PLANS,
   RESPONSE_DIGEST_CRON,
 } from "@papertwig/core";
+import { ROLLUP_MINUTE } from "@papertwig/core/form-events";
 import { findStaleOutbox, processOutboxMessage } from "@papertwig/db/outbox";
 import { readSnapshotSource } from "@papertwig/db/public-form";
 import { sweepUnattachedUploads } from "@papertwig/db/public-upload";
 import { takeEmail } from "@papertwig/db/public-waitlist";
 import { claimResponseDigest, queueResponseDigests } from "@papertwig/db/response-digest";
+import { saveDailyStats } from "@papertwig/db/stats-rollup";
 import { queueDuePositions, recalculatePositions } from "@papertwig/db/waitlist-position";
 import {
   claimDueDeliveries,
@@ -28,6 +30,7 @@ import { log } from "@papertwig/platform/log";
 import { z } from "zod";
 import { consume } from "./consume.ts";
 import { createHandlers } from "./handlers.ts";
+import { rollUpFormStats } from "./stats-rollup.ts";
 import { sendDueWebhooks } from "./webhook-send.ts";
 
 // Unprocessed rows older than this were probably never enqueued (the app's queue send
@@ -150,6 +153,7 @@ export default {
       );
       log.info("uploads.sweep", { deleted: swept.length });
     }
+    if (new Date(controller.scheduledTime).getUTCMinutes() === ROLLUP_MINUTE) await rollUpStats();
     // Last, so a webhook failure (such as a missing key) never holds up the tasks above.
     await sendWebhooks(new Date(controller.scheduledTime));
   },
@@ -188,6 +192,24 @@ async function sendWebhooks(at: Date): Promise<void> {
       });
     }
   });
+}
+
+// Form analytics (Phase 5 slice 7): once an hour, Analytics Engine to stats_daily. Inside
+// the minute task, not a cron of its own: the Workers Free plan allows five per account. A
+// failure is logged and never stops the webhook sends after it.
+async function rollUpStats(): Promise<void> {
+  try {
+    await withDb(env.HYPERDRIVE, waitUntil, (db) =>
+      rollUpFormStats({
+        dataset: env.FORM_EVENTS_DATASET,
+        query: (request) => env.FORM_EVENTS_SQL.query(request),
+        save: (stats) => saveDailyStats(db, stats),
+        now: () => new Date(),
+      }),
+    );
+  } catch (err) {
+    log.error("stats.rollup", { error: err instanceof Error ? err.name : "unknown" });
+  }
 }
 
 // Waitlist positions (Phase 4 slice 4): one outbox row per changed waitlist, at most one a

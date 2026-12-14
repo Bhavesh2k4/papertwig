@@ -15,6 +15,12 @@ export type Submit = (response: {
   hidden: Record<string, string>;
 }) => Promise<SubmitResult>;
 
+/**
+ * What the live page reports for form analytics (Phase 5 slice 7): the first answer, and
+ * questions on screen or got past with Next or Submit. Each is reported once per page load.
+ */
+export type FormProgress = { kind: "start" } | { kind: "seen" | "passed"; questions: string[] };
+
 export type QuestionProps<T extends Question["type"] = Question["type"]> = {
   question: Extract<Question, { type: T }>;
   value: unknown;

@@ -41,10 +41,10 @@ import { QuestionField } from "./question";
 import { column, FormLogo, indent, MadeWith, stage } from "./stage";
 import { ThemeProvider } from "./theme";
 import { themeStyle } from "./theme-style";
-import type { Submit, SubmitResult, Upload } from "./types";
+import type { FormProgress, Submit, SubmitResult, Upload } from "./types";
 
 export { MadeWith } from "./stage";
-export type { Submit, SubmitResult, Upload, UploadResult } from "./types";
+export type { FormProgress, Submit, SubmitResult, Upload, UploadResult } from "./types";
 
 type Props = {
   definition: FormDefinition;
@@ -64,6 +64,11 @@ type Props = {
   badgeHref?: string;
   /** The builder's preview. Answers typed here go to onSubmit, which never stores them. */
   editing?: Editing;
+  /**
+   * Form analytics (Phase 5 slice 7): only the live page passes it, so the builder's
+   * preview never reports anything. Never called while editing.
+   */
+  onProgress?: (event: FormProgress) => void;
 };
 
 export type Editing = {
@@ -100,6 +105,7 @@ export function FormRenderer({
   shareUrl,
   badgeHref,
   editing,
+  onProgress,
 }: Props) {
   const settings = settingsOf(def);
   const theme = useMemo(() => themeStyle(def), [def]);
@@ -148,6 +154,23 @@ export function FormRenderer({
   }, [selected]);
   useEffect(() => () => clearTimeout(advance.current), []);
 
+  // Analytics: each question reported once as seen and once as passed, and one start.
+  const report = onProgress && !editing ? onProgress : undefined;
+  const reported = useRef({ start: false, seen: new Set<string>(), passed: new Set<string>() });
+  const reportQuestions = (kind: "seen" | "passed", ids: readonly string[]) => {
+    const done = reported.current[kind];
+    const fresh = ids.filter((id) => !done.has(id));
+    if (!report || fresh.length === 0) return;
+    for (const id of fresh) done.add(id);
+    report({ kind, questions: fresh });
+  };
+  const onScreen =
+    status === "filling" ? (current?.questions.map((q) => q.id).join(" ") ?? "") : "";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the questions shown change
+  useEffect(() => {
+    if (onScreen) reportQuestions("seen", onScreen.split(" "));
+  }, [onScreen]);
+
   // After Next or Back, put focus on the new page's first control (not on first render).
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the page changes
   useEffect(() => {
@@ -158,6 +181,10 @@ export function FormRenderer({
 
   const setAnswer = (id: string, value: unknown) => {
     setRaw((r) => ({ ...r, [id]: value }));
+    if (report && !reported.current.start) {
+      reported.current.start = true;
+      report({ kind: "start" });
+    }
     // A fixed answer clears its message; new messages wait for Next or Submit.
     setErrors(({ [id]: _, ...rest }) => rest);
     const q = current?.questions.find((x) => x.id === id);
@@ -190,6 +217,7 @@ export function FormRenderer({
     if (status !== "filling") return;
     const problems = pageProblems(current, raw);
     if (Object.keys(problems).length > 0) return showProblems(problems);
+    reportQuestions("passed", current?.questions.map((q) => q.id) ?? []);
     if (!last) return go(index + 1);
     setStatus("sending");
     setFailure("");

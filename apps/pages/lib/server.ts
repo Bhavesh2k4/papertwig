@@ -2,7 +2,9 @@ import { env, waitUntil } from "cloudflare:workers";
 import { importSealKey, type OutboxMessage } from "@papertwig/core";
 import { badgeHref, parseAppOrigin } from "@papertwig/core/badge";
 import { importFileLinkKey } from "@papertwig/core/file-link";
+import type { EventDataPoint } from "@papertwig/core/form-events";
 import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
+import { importSelfVisitKey } from "@papertwig/core/self-visit";
 import type { Db } from "@papertwig/db/outbox";
 import { withDb } from "@papertwig/platform/db";
 import type { FileStore } from "@papertwig/platform/files";
@@ -10,10 +12,11 @@ import { log } from "@papertwig/platform/log";
 import type { SnapshotStore } from "@papertwig/platform/snapshots";
 
 // The pages Worker's only reader of Cloudflare bindings. Everything else asks here. It
-// holds no session and three secrets: FILE_LINK_KEY, which only checks the app's file
-// links, TURNSTILE_SECRET_KEY, which only checks visitors' Turnstile tokens, and
-// OUTBOX_KEY, which only seals the waitlist's confirmation jobs. The app's cookies never
-// reach these hosts.
+// holds no session and four secrets: FILE_LINK_KEY, which only checks the app's file
+// links, TURNSTILE_SECRET_KEY, which only checks visitors' Turnstile tokens, OUTBOX_KEY,
+// which only seals the waitlist's confirmation jobs, and SELF_VISIT_KEY, which only checks
+// the app's "open the live page" links and the cookie that keeps the owner's own visits
+// out of analytics. The app's cookies never reach these hosts.
 
 /** Where published pages live: PAGES_URL. Throws (a 500, logged) when it is missing. */
 export function pagesSite(): PagesSite {
@@ -61,6 +64,34 @@ export async function allowUpload(key: string): Promise<boolean> {
 export async function allowSubmit(key: string): Promise<boolean> {
   const { success } = await env.SUBMIT_LIMIT.limit({ key });
   return success;
+}
+
+/** True while this key (a visitor's address) is under the analytics events rate limit. */
+export async function allowEvents(key: string): Promise<boolean> {
+  const { success } = await env.EVENT_LIMIT.limit({ key });
+  return success;
+}
+
+/** Writes form analytics data points. Never throws: analytics must never break a page. */
+export function writeEvents(points: readonly EventDataPoint[]): void {
+  try {
+    for (const point of points) env.FORM_EVENTS.writeDataPoint(point);
+  } catch (err) {
+    log.warn("events.write", { error: err instanceof Error ? err.name : "unknown" });
+  }
+}
+
+/**
+ * The key for the owner's own-visit links and cookie, or null when SELF_VISIT_KEY is
+ * missing or invalid (logged): then every visit is counted and the link just opens the form.
+ */
+export async function selfVisitKey(): Promise<CryptoKey | null> {
+  try {
+    return await importSelfVisitKey(env.SELF_VISIT_KEY ?? "");
+  } catch {
+    log.warn("pages.env", { error: "Missing or invalid environment variables: SELF_VISIT_KEY" });
+    return null;
+  }
 }
 
 /** Turnstile's public site key for the form's page. Throws (a 500, logged) when missing. */

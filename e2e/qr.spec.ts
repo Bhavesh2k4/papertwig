@@ -117,15 +117,19 @@ test("a published form's Share tab has a plain QR code to download as SVG and PN
   page,
 }) => {
   await signIn(page);
-  await newForm(page, "QR form");
+  const { host, formUrl: builder } = await newForm(page, "QR form");
   await addQuestion(page, "Email", "Your email");
   await openTab(page, "Share");
   await expect(page.getByText("Publish the form to get a QR code for its link.")).toBeVisible();
   await expect(preview(page)).toHaveCount(0);
 
   await publish(page);
-  const formUrl = await page.getByRole("link", { name: /^Open the form/ }).getAttribute("href");
-  if (!formUrl) throw new Error("no form link");
+  // "Open the form" goes through the app (Phase 5 slice 7); the code holds the live address.
+  const formUrl = `${host}/qr-form`;
+  await expect(page.getByRole("link", { name: /^Open the form/ })).toHaveAttribute(
+    "href",
+    `${new URL(builder).pathname}/open`,
+  );
   await expect(preview(page)).toHaveAttribute("alt", `QR code for ${formUrl}`);
   // Free: the plain code and what a paid plan adds; no designer.
   await expect(page.getByText(/Choose colours, shapes, a caption and your logo/)).toBeVisible();
@@ -209,8 +213,11 @@ test("a waitlist's Share tab has its QR code too", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));
   await publish(page);
   await openTab(page, "Share");
-  const formUrl = await page.getByRole("link", { name: /^Open the form/ }).getAttribute("href");
-  expect(formUrl).toBe(`http://${project}.localhost:4302/launch-list`);
+  const formUrl = `http://${project}.localhost:4302/launch-list`;
+  await expect(page.getByRole("link", { name: /^Open the form/ })).toHaveAttribute(
+    "href",
+    `${new URL(page.url()).pathname}/open`,
+  );
   const scan = await decoder(page);
   expect(await scan((await preview(page).getAttribute("src")) ?? "")).toBe(formUrl);
 });

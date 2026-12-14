@@ -15,6 +15,7 @@ import { QrCode } from "./qr-designer";
 // embed it on a site (Phase 5 slice 1), and its QR code (slice 5). Forms and waitlists alike.
 export function ShareTab({
   url,
+  openHref,
   name,
   live,
   status,
@@ -23,6 +24,8 @@ export function ShareTab({
   qrStyle,
 }: {
   url: string;
+  /** The app's /open route: the live page, without counting the owner's visit. */
+  openHref: string;
   name: string;
   live: boolean;
   /** The draft's allowed sites for embedding; empty means any site. */
@@ -49,7 +52,7 @@ export function ShareTab({
         </div>
         <div className="flex flex-wrap gap-2">
           <a
-            href={url}
+            href={openHref}
             target="_blank"
             rel="noopener"
             className={buttonVariants({ variant: "outline", size: "sm" })}

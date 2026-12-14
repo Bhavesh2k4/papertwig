@@ -11,8 +11,12 @@ export type Live = { number: number; upToDate: boolean } | null;
 
 type Publish = (input: { id: string; revision: number }) => Promise<PublishActionResult>;
 
-/** Where the form is, or will be, and whether the saved draft differs from what is live. */
-export function LiveStatus({ url, live }: { url: string; live: Live }) {
+/**
+ * Where the form is, or will be, and whether the saved draft differs from what is live. The
+ * address opens through `openHref` (the app's /open route), so the owner's visit is not
+ * counted in analytics.
+ */
+export function LiveStatus({ url, openHref, live }: { url: string; openHref: string; live: Live }) {
   const address = url.replace(/^https?:\/\//, "");
   if (!live) {
     return (
@@ -23,7 +27,7 @@ export function LiveStatus({ url, live }: { url: string; live: Live }) {
     <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
       <span>Live · version {live.number} at</span>
       <a
-        href={url}
+        href={openHref}
         target="_blank"
         rel="noopener"
         className="inline-flex min-w-0 items-center gap-1 truncate font-semibold text-foreground underline-offset-4 hover:underline"

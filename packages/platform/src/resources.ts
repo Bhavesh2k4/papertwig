@@ -62,3 +62,18 @@ export function submitRateLimitNamespace(mode: string | undefined): string {
   workerName("check", mode);
   return mode === "preview" ? "3604" : "3603";
 }
+
+// Form analytics events per visitor address on the pages Worker (Phase 5 slice 7).
+export function eventsRateLimitNamespace(mode: string | undefined): string {
+  workerName("check", mode);
+  return mode === "preview" ? "3606" : "3605";
+}
+
+// The Analytics Engine dataset for form analytics (Phase 5 slice 7): the pages Worker
+// writes, the jobs Worker reads it through the Analytics SQL binding. A dataset is made on
+// its first write; nothing is created by hand. Local dev and local builds write nowhere
+// (Miniflare's local dataset only forwards to a remote one, and none is set).
+export function formEventsDataset(mode: string | undefined): string {
+  workerName("check", mode);
+  return mode === "preview" ? "papertwig_form_events_preview" : "papertwig_form_events";
+}
