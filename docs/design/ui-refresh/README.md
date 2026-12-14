@@ -61,3 +61,9 @@ replaced with `you@example.com`. What was built from them, and what waits for a 
 (Design and themes, emails, embed and QR, the badge), is in `docs/DECISIONS.md`
 (2026-12-12, builder refresh). The 1080px cap above was dropped: dashboard pages use the
 full width (owner).
+
+## Sign-in email (2026-12-14)
+
+`signin-email.html` is the owner's design for the sign-in email. The preview Worker's
+address in its example link is replaced with `app.example`. What was built from it is in
+`docs/DECISIONS.md` (2026-12-14, sign-in email).

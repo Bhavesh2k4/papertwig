@@ -1,8 +1,7 @@
-import { SIGN_IN_ERRORS, signInErrorMessage } from "@papertwig/core";
+import { MAGIC_LINK_MINUTES, SIGN_IN_ERRORS, signInErrorMessage } from "@papertwig/core";
 import { readSignupSource } from "@papertwig/core/badge";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { MAGIC_LINK_MINUTES } from "@/lib/auth.ts";
 import { getSession } from "@/lib/server.ts";
 import { AuthShell } from "./auth-shell";
 import { type SendError, SignInCard } from "./sign-in-card";

@@ -17,7 +17,12 @@ empty, error and success states, keyboard and contrast, checked at 390 and 1440 
   (`docs/design/ui-refresh/signin-v2.html`, states in `signin-v2-states.html`). One card
   that fits the window without scrolling; "Check your inbox" in the same card (the
   check-email page is gone). DECISIONS 2026-12-14, sign-in restyle. PR: this branch.
+- [x] **Sign-in email** (owner, 2026-12-14): the owner's design
+  (`docs/design/ui-refresh/signin-email.html`) with the logo in the header and footer and
+  `support@papertwig.com` in the footer. DECISIONS 2026-12-14, sign-in email. PR: this
+  branch. Open: set up receiving for the support address (owner, later).
 - [ ] Pictures on any page of the form (owner, 2026-12-14).
+- [ ] Waitlist confirmation email in the same look (owner, later).
 
 ## Exit gate
 

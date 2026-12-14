@@ -1,6 +1,7 @@
 import {
   FilesDeletePayload,
   FormSnapshotPayload,
+  MAGIC_LINK_MINUTES,
   MagicLinkPayload,
   PermanentError,
   ResponseDigestPayload,
@@ -173,7 +174,11 @@ export function createHandlers(deps: {
       if (!parsed.success) throw new PermanentError("invalid_payload");
       const { email, url } = parsed.data;
       const result = await deps.send(
-        { from: deps.from, to: email, ...magicLinkEmail(url) },
+        {
+          from: deps.from,
+          to: email,
+          ...magicLinkEmail({ url, to: email, minutes: MAGIC_LINK_MINUTES, appUrl: deps.appUrl }),
+        },
         `magic-link/${job.id}`,
       );
       if (result.ok) return;

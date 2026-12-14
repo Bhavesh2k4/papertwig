@@ -131,6 +131,15 @@ The owner's sign-in design (`docs/design/ui-refresh/signin-v2.html` and
 - Motion: one entrance when the page opens, state changes and one shake on an error.
   Nothing loops.
 
+## Emails
+
+The sign-in email (`docs/design/ui-refresh/signin-email.html`, DECISIONS 2026-12-14) sets
+the look for our emails: a white card with 24px corners on the muted paper, the logo PNG,
+a bold title, one full-width ink button with 12px corners, quiet grey text, the link in a
+cream box to paste, and a centred footer with the grey logo, who it was sent to and
+`support@papertwig.com`. Tables and inline styles only; colours copied from `theme.css` in
+`packages/email`, system fonts, images as PNGs from `apps/app/public/email/`.
+
 ## Page checklist (every page must pass)
 
 - [ ] One main action per screen, an ink pill (or yellow on the ink header)

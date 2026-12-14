@@ -2,6 +2,34 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-14: Sign-in email (Phase 5b, item 2)
+
+- The sign-in email follows the owner's design (`docs/design/ui-refresh/signin-email.html`):
+  the logo, "Sign in to Papertwig", one ink button, "Expires in 10 minutes", the link in a
+  box to paste, "Didn't ask for this link?" and a footer naming the recipient. Subject "Sign
+  in to Papertwig", inbox preview "Your one-time sign-in link." No "works once" line (owner:
+  the preview line says one-time).
+- Hand-written HTML with tables and inline styles, still no react-email (no new dependency
+  for one template). Change if: more than a few emails need this layout; then share a shell
+  or move to react-email.
+- Exception to "theme tokens only": `packages/email` copies hex values from `theme.css`
+  (email clients cannot read CSS variables), each marked with its token. Fonts are the
+  system's, not Bricolage or the design's Inter Tight and JetBrains Mono: Gmail ignores web
+  fonts.
+- The logo is a PNG (Gmail shows no SVG), served by the app from `/email/` and made from
+  `packages/ui/src/wordmark.ts` by `pnpm --filter @papertwig/email images`. Its alt text is
+  "Papertwig", so the name shows when images are blocked. Images point at the jobs
+  Worker's `APP_URL`; from `vite dev` that is localhost, so a real inbox shows no logo there.
+- The logo next to the sender's name in inbox lists (BIMI) is not done: it needs DMARC set
+  to quarantine or reject and, for Gmail and Apple Mail, a paid mark certificate. Owner: not
+  paying for it.
+- Footer address `support@papertwig.com` (owner). Receiving mail there is not set up yet
+  (planned: Cloudflare Email Routing to the owner's inbox; owner sets it up later). Until
+  then, mail to it bounces.
+- The waitlist confirmation and response summary emails stay plain for now (owner does
+  them later). `MAGIC_LINK_MINUTES` moves to core `sign-in.ts` so the app and the jobs
+  Worker share it.
+
 ## 2026-12-14: Templates after Phase 5b
 
 - Phase 5 slice 8 (templates gallery) moves to after Phase 5b (UI improvements and styling),

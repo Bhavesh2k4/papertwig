@@ -4,8 +4,10 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current work:** Phase 5b (owner started it 2026-12-14, before Phase 5's exit gate). Item 1,
-the sign-in restyle, is done on branch `signin-restyle` (below); not yet pushed.
+**Current work:** Phase 5b (owner started it 2026-12-14, before Phase 5's exit gate). Items 1
+and 2, the sign-in restyle and the sign-in email, are done on branch `signin-restyle`
+(below); not yet pushed. Open: receiving mail at `support@papertwig.com` (Cloudflare Email
+Routing to the owner's inbox), which the email's footer names; the owner sets it up later.
 **Phase 5:** Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
 (`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) waits
 until after Phase 5b (owner, 2026-12-14). Production was not deployed for slice 7; its next
@@ -31,6 +33,26 @@ owner's check of a real summary on preview.
 owner names them; added 2026-12-14: pictures on any page of the form; slice 6 took the
 logo), then Phase 5 slice 8 (templates) and the Phase 5 exit gate, then Phase 6 (billing
 and custom domains).
+
+## Phase 5b item 2: sign-in email, 2026-12-14
+
+- The sign-in email is the owner's design: the logo, "Sign in to Papertwig", the ink
+  button, "Expires in 10 minutes" with a clock, the link in a box to paste, "Didn't ask for
+  this link?", and a footer with the grey logo, "This email was sent to {address}…" and
+  `support@papertwig.com`. Subject "Sign in to Papertwig", inbox preview "Your one-time
+  sign-in link."; the text part has the same words. `packages/email/src/magic-link.ts`.
+- Logo and clock are PNGs in `apps/app/public/email/`, made by `pnpm --filter
+  @papertwig/email images`; links use the jobs Worker's `APP_URL`. The built app serves
+  them (`vite preview`: 200 `image/png` for all three, 404 for a missing one).
+- `MAGIC_LINK_MINUTES` now lives in core `sign-in.ts`. No env variables or dependencies
+  added.
+- Evidence: `pnpm check`, `typecheck`, `test` 1329/1329 (new tests: link in button, box and
+  text; subject, preview and minutes; recipient and support address; image URLs; escaping
+  of link and address), `build`, and `pnpm e2e e2e/auth.spec.ts` 19/19. Looked at the
+  rendered email at 720 and 390 px wide.
+- Not tested: a real email in Gmail, Apple Mail or Outlook (needs a send from preview; from
+  `vite dev` the logo points at localhost), dark-mode inboxes, and the support address,
+  which bounces until receiving is set up.
 
 ## Phase 5b item 1: sign-in restyle, 2026-12-14
 

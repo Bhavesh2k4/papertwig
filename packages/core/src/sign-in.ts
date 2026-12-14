@@ -30,6 +30,10 @@ export function maySignUp(allowed: ReadonlySet<string> | null, email: string): b
   return allowed === null || allowed.has(email.trim().toLowerCase());
 }
 
+// How long a sign-in link works. Better Auth's expiry, the "Check your inbox" text and
+// the sign-in email all read it.
+export const MAGIC_LINK_MINUTES = 10;
+
 // Error codes the sign-in page shows. Better Auth adds its own codes when a link or a
 // Google sign-in fails (INVALID_TOKEN, access_denied and so on); `via` says which.
 export const SIGN_IN_ERRORS = {

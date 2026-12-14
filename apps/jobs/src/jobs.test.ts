@@ -60,6 +60,9 @@ describe("auth.magic_link handler", () => {
     expect(message.to).toBe(link.email);
     expect(message.from).toBe("Papertwig <from@example.test>");
     expect(message.text).toContain(link.url);
+    expect(message.subject).toBe("Sign in to Papertwig");
+    expect(message.html).toContain('src="https://app.example/email/logo.png"');
+    expect(message.text).toContain("Expires in 10 minutes");
     expect(key).toBe("magic-link/0190a000-0000-7000-8000-000000000001");
   });
 
