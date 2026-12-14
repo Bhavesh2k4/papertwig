@@ -4,13 +4,15 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current slice:** 5 (QR codes), pushed on branch `qr-code`, pull request to `main` (PR #45). Slice 4 (webhooks) is
-merged (PR #44). `APP_URL` was missing on both pages Workers, so the preview deploy of
-the PR #43 merge (`775fe39`) failed at the pages step (preview jobs runs #43's code,
-preview app and pages still run `9a46a01`); set on 2026-12-14 (owner approved):
-`papertwig-pages-preview` → `https://papertwig-app-preview.bhavesh-oct2k4.workers.dev`,
-`papertwig-pages` → `https://papertwig.com`. Re-run the failed preview deploy to bring
-preview up to date. Slice 1 (loader, PR #41; allowed sites, PR #42) is
+**Current slice:** 6 (themes and fonts), not started. Slices 4 (webhooks, PR #44) and 5
+(QR codes, PR #45) are merged. Preview runs `903f3a1` (the PR #45 merge) on all three
+Workers: deploy run 49213315765 on 2026-12-14 applied migration 0018 to the preview
+database and passed its smoke check (pages `APP_URL` is set on `papertwig-pages-preview`
+and `papertwig-pages` since 2026-12-14). Production was last deployed on 2026-12-13
+(`94b42ed`); its next deploy (owner starts and approves) applies migrations 0015 to 0018.
+Still open from slice 5: the owner's scan of a QR code with a phone on preview; the logo
+in a PNG on a deployed pages host waits for a paid workspace (Phase 6).
+Slice 1 (loader, PR #41; allowed sites, PR #42) is
 merged and its checks are done. Workers is on the Free plan until just before launch
 (owner, 2026-12-14): large exports need Paid. Still open from the waitlist link change: the
 owner's check of a real confirmation email on preview. Still open from Phase 3 slice 9:
