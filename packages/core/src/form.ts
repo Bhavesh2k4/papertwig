@@ -8,6 +8,7 @@ import { EMBED_SITE_PROBLEM, embedSiteSource } from "./embed-sites.ts";
 import { checkLogic } from "./form-logic-schema.ts";
 import { FormItemId, Help, hasControl, line, Question } from "./form-questions.ts";
 import { jsonBytes, FORM_LIMITS as L, LAYOUTS, type QuestionType } from "./form-rules.ts";
+import { COLOUR_PROBLEM, FORM_FONT_KEYS, HEX_COLOUR } from "./form-theme.ts";
 
 const Section = z.strictObject({ id: FormItemId, title: line(L.labelChars), description: Help });
 /** Filled from the form's link (?id=value) and stored with the response. */
@@ -54,6 +55,9 @@ const Ending = z
     path: ["redirect"],
   });
 
+/** A colour as the builder saves it: "#rrggbb", lower case, nothing else (it goes into CSS). */
+const Colour = z.string().regex(HEX_COLOUR, COLOUR_PROBLEM);
+
 /**
  * How the form behaves for visitors (builder refresh, DECISIONS 2026-12-12). Every field is
  * optional; form-settings.ts gives the defaults. Saved with the draft and live from the
@@ -96,6 +100,15 @@ const Settings = z.strictObject({
         .optional(),
       imageId: z.uuid().optional(),
       faviconId: z.uuid().optional(),
+    })
+    .optional(),
+  /** Colours, font and logo (Phase 5 slice 6, form-theme.ts); free on every plan. */
+  theme: z
+    .strictObject({
+      background: Colour.optional(),
+      button: Colour.optional(),
+      font: z.enum(FORM_FONT_KEYS).optional(),
+      logoId: z.uuid().optional(),
     })
     .optional(),
 });

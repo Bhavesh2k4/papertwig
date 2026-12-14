@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@papertwig/ui/components/select";
 import { COUNTRIES } from "./countries";
+import { usePopupTheme } from "./theme";
 import type { QuestionProps } from "./types";
 
 const ADDRESS: Record<AddressPart, { label: string; auto: string }> = {
@@ -65,6 +66,7 @@ export function Address({
 }: QuestionProps<"address">) {
   const parts = asParts(value);
   const set = (part: string, v: unknown) => onChange({ ...parts, [part]: v });
+  const popupTheme = usePopupTheme();
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {(Object.keys(ADDRESS) as AddressPart[]).flatMap((part) => {
@@ -88,7 +90,7 @@ export function Address({
                 >
                   <SelectValue placeholder="Pick a country" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent style={popupTheme}>
                   {COUNTRIES.map((c) => (
                     <SelectItem key={c.value} value={c.value}>
                       {c.label}

@@ -15,6 +15,7 @@ import { readRefCode } from "@papertwig/core/waitlist-referral";
 import { countResponses } from "@papertwig/db/public-submission";
 import { workspacePlan } from "@papertwig/db/workspace";
 import { MadeWith } from "@papertwig/ui/form";
+import { themeStyle } from "@papertwig/ui/form-theme";
 import { cn } from "@papertwig/ui/lib/utils";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -65,14 +66,29 @@ export async function FormView({
   for (const [k, v] of Object.entries(search)) if (typeof v === "string") link.set(k, v);
   const cookies = (await headers()).get("cookie");
   const badgeHref = badgeLink();
+  // The form's colours and font (Phase 5 slice 6) on the whole page, so the password prompt,
+  // a closed message and the privacy link match the form.
+  const theme = themeStyle(form.definition);
+  const logoId = settingsOf(form.definition).theme.logoId;
 
   // Owner's builder mockups: the form fills the window on a white stage; the name is read
   // out but not shown. A password prompt or a closed message sits in the same column, with
   // the badge in the corner as on the form.
   const frame = (body: React.ReactNode) => (
-    <main className={cn("flex flex-col bg-card", embed ? null : "min-h-dvh")}>
+    <main
+      style={theme}
+      className={cn("flex flex-col bg-card text-foreground", embed ? null : "min-h-dvh")}
+    >
       <div className="grid flex-1 place-items-center px-6 py-12">
         <div className="grid w-full max-w-[560px] gap-6">
+          {logoId ? (
+            <img
+              src={`/files/${logoId}`}
+              alt=""
+              data-testid="form-logo"
+              className="h-10 w-auto max-w-[min(240px,100%)] object-contain object-left sm:h-12"
+            />
+          ) : null}
           <h1 className="text-[1.75rem] leading-tight font-medium tracking-[-0.015em]">
             {form.name}
           </h1>
@@ -131,7 +147,10 @@ export async function FormView({
   const host = (await headers()).get("host") ?? "";
   const project = projectFromHost(site, host);
   return (
-    <main className={cn("flex flex-col bg-card", embed ? null : "min-h-dvh")}>
+    <main
+      style={theme}
+      className={cn("flex flex-col bg-card text-foreground", embed ? null : "min-h-dvh")}
+    >
       <h1 className="sr-only">{form.name}</h1>
       <PublicForm
         formSlug={formSlug}

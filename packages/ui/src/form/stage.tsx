@@ -25,6 +25,27 @@ export const lineInput =
 export const lineArea = `${lineInput} min-h-12 resize-none field-sizing-content`;
 
 /**
+ * The owner's logo (Phase 5 slice 6), at the top of the stage over the question column, on
+ * every page and the ending. Wide logos keep their shape: 40px tall (48px on a wide stage),
+ * up to 240px wide. Decorative: the form's name is the page's heading.
+ */
+export function FormLogo({ src }: { src: string | null }) {
+  if (!src) return null;
+  return (
+    <div className="shrink-0 px-6 pt-6 @xl:px-16 @xl:pt-8">
+      <div className={column}>
+        <img
+          src={src}
+          alt=""
+          data-testid="form-logo"
+          className="h-10 w-auto max-w-[min(240px,100%)] object-contain object-left @xl:h-12"
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
  * The badge (Phase 5 slice 2). On a public form it links to our landing page, tagged and
  * `nofollow` (PRODUCT.md), in a new tab: the visitor's answers stay and an embedded form
  * never navigates its frame. No referrer or opener, so the form's address and query

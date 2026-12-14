@@ -1,0 +1,11 @@
+/*
+ * Fonts a form may choose (Phase 5 slice 6; core form-theme.ts lists them). Self-hosted,
+ * all OFL-1.1. Declaring a font loads nothing: a browser fetches its files only when text
+ * on the page uses it, so a form loads only its own font. Inter comes with theme.css.
+ */
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/nunito";
+@import "@fontsource-variable/lora";
+@import "@fontsource-variable/playfair-display";
+@import "@fontsource-variable/fraunces";

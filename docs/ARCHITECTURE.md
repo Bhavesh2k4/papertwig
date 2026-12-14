@@ -335,6 +335,19 @@ above), redraws it as PNG and embeds it in the SVG, so the download stands alone
 or a workspace that drops to Free, gets the plain black-on-white code; a saved design is
 kept but not drawn.
 
+**Themes** (Phase 5 slice 6). A form's `settings.theme` (in the definition, so it is
+versioned and goes live at the next publish) holds an optional background and button colour
+(`#rrggbb`), a font from a fixed list and a logo (one of the form's own pictures, checked at
+publish like the others). Free on every plan. Core `themeColours` (`form-theme.ts`, no Zod)
+works out every other colour from the two: text is ink, white or black, whichever reads; quiet
+text, edges, fills and the error red step towards the text colour until they meet 4.5:1
+(edges 3:1); a button colour whose text would fall under 4.5:1 at rest or on hover moves just
+enough, and the builder says so. Nothing is refused. ui `themeStyle` writes them as theme.css's
+custom properties plus the font in an inline style on the form, its page's `<main>` and the
+builder's preview frame; select lists and the date picker take it from context, because they
+open in a portal. Fonts are `@fontsource-variable` packages declared in `form-fonts.css`; a
+browser downloads only the font the page's text uses. No theme keeps theme.css's look.
+
 **Billing.** `BillingProvider` offers createCheckout, createPortal and
 verifyWebhook. Dodo signs with Standard Webhooks headers. Verify the raw body;
 in one transaction store `webhook-id` and apply the change, so a failure is

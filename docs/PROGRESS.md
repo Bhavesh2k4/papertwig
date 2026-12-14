@@ -4,20 +4,63 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current slice:** 5 (QR codes), pushed on branch `qr-code`, pull request to `main` (PR #45). Slice 4 (webhooks) is
-merged (PR #44). `APP_URL` was missing on both pages Workers, so the preview deploy of
-the PR #43 merge (`775fe39`) failed at the pages step (preview jobs runs #43's code,
-preview app and pages still run `9a46a01`); set on 2026-12-14 (owner approved):
-`papertwig-pages-preview` → `https://papertwig-app-preview.bhavesh-oct2k4.workers.dev`,
-`papertwig-pages` → `https://papertwig.com`. Re-run the failed preview deploy to bring
-preview up to date. Slice 1 (loader, PR #41; allowed sites, PR #42) is
+**Current slice:** 6 (themes, fonts and logo), PR #46, open for the owner's review. Slices 4 (webhooks, PR #44) and 5
+(QR codes, PR #45) are merged. Preview runs `903f3a1` (the PR #45 merge) on all three
+Workers: deploy run 49213315765 on 2026-12-14 applied migration 0018 to the preview
+database and passed its smoke check (pages `APP_URL` is set on `papertwig-pages-preview`
+and `papertwig-pages` since 2026-12-14). Production was last deployed on 2026-12-13
+(`94b42ed`); its next deploy (owner starts and approves) applies migrations 0015 to 0018.
+Still open from slice 5: the owner's scan of a QR code with a phone on preview; the logo
+in a PNG on a deployed pages host waits for a paid workspace (Phase 6).
+Slice 1 (loader, PR #41; allowed sites, PR #42) is
 merged and its checks are done. Workers is on the Free plan until just before launch
 (owner, 2026-12-14): large exports need Paid. Still open from the waitlist link change: the
 owner's check of a real confirmation email on preview. Still open from Phase 3 slice 9:
 owner's check of a real summary on preview.
 **Next phases:** Phase 5b, UI improvements (owner, 2026-12-13; items as the owner names
-them; added 2026-12-14: a wide logo and pictures on any page of the form, unless slice 6
-takes them), then Phase 6 (billing and custom domains).
+them; added 2026-12-14: pictures on any page of the form; slice 6 took the logo), then
+Phase 6 (billing and custom domains).
+
+## Phase 5 slice 6: themes, fonts and logo, 2026-12-14
+
+- Build tab › Design (was "Coming soon"): presets (Default, Midnight, Forest, Sand, Lilac),
+  background and button colours (picker and `#rrggbb` text), a font (Inter, DM Sans, Space
+  Grotesk, Nunito, Lora, Playfair Display, Fraunces), a logo (a form picture, wide ones
+  kept in shape, on every page and the ending) and "Back to default" (keeps the logo).
+  Free on every plan (owner). Saved in the draft's `settings.theme`, live at the next
+  publish; the preview shows it at once. The hosted page, the embed, the password, closed,
+  full and answered screens, select lists and the date picker all follow it. DECISIONS
+  2026-12-14; ARCHITECTURE (Themes).
+- Core `form-theme.ts` (no Zod): presets, fonts, `themeColours` (every colour worked out
+  from the two choices, text at 4.5:1 or more, nothing refused; the button colour may move a
+  little and the builder says so). `form.ts` schema (hex only, fonts from the list, logo a
+  uuid); the logo is in `formPictures`, so publish checks it is the form's own. ui
+  `theme-style.ts`, `theme.tsx` (context for portaled popups), `form-fonts.css`, `FormLogo`.
+- Dependencies (owner approved): `@fontsource-variable/` dm-sans, space-grotesk, nunito,
+  lora, playfair-display 5.3.1 and fraunces 5.3.2, OFL-1.1, in `packages/ui`. About 1.7 KB
+  gzipped of `@font-face` CSS on the pages and app; font files load only when used.
+- Database: no change. Env and secrets: nothing new for any Worker.
+- Evidence: core `form-theme.test.ts` 35 (every preset, 3,000 random background and button
+  pairs and 1,000 single colours by fast-check, mid greys and extremes: every text pair at
+  4.5:1 including muted fills, button hover and text on the text colour, edges and ring at
+  3:1; colours refused unless `#rrggbb` lower case, incl. CSS injection attempts; unknown
+  fonts and prototype keys; settings round trip; logo in the publish picture check). ui
+  `form/theme.test.ts` (each font's family matches its package's CSS, `form-fonts.css`
+  imports only the list and nothing remote, `themeStyle` output, no red fills on themed
+  pages). E2E new `theme.spec.ts` (2): preset by keyboard with a visible focus ring, font,
+  a typed colour (a bad one refused with a message), logo; preview at once; live page
+  unchanged until publish; then the page, the embed and the dropdown's portaled list in the
+  theme, computed text readable (title, badge, buttons, error), focus ring by keyboard, only
+  Fraunces' files requested among the choices, screens at 390 and 1440 px with no sideways
+  scroll; a closed form's message in the theme with the logo; back to default. Builder
+  Design panel looked at at 1440 and 390 px. `form-builder.spec.ts` updated (Design tab).
+  `pnpm check`, `typecheck`, `test` 1243/1243, `test:db` 275/275, `build`.
+- E2E run with a scratch Playwright config that skips the app dev server, because a stale
+  `vite dev` (two days old) holds :5173 and :9241 and answers 500: 94/94 specs passed
+  besides `design`, `form-renderer` and `shell`, which need that dev server and were not
+  run. Restart `pnpm dev` (or stop the old one) and run the full `pnpm e2e`.
+- Not tested: a real phone, Safari and Firefox (Chromium only), right-to-left text, very
+  tall logos (they are capped at 40 or 48 px high), anything on preview or production.
 
 ## Phase 5 slice 5: QR codes, 2026-12-14
 

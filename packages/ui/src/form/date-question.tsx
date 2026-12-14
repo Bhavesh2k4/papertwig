@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@papertwig/ui/component
 import { cn } from "cn";
 import { CalendarIcon } from "lucide-react";
 import { useState } from "react";
+import { usePopupTheme } from "./theme";
 import type { QuestionProps } from "./types";
 
 /** "2026-12-08" to a local Date at midnight, or undefined. */
@@ -56,7 +57,7 @@ export default function DateQuestion({
           <CalendarIcon aria-hidden />
           {selected ? shown.format(selected) : "Pick a date"}
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
+        <PopoverContent className="w-auto p-0" align="start" style={usePopupTheme()}>
           <Calendar
             mode="single"
             selected={selected}
