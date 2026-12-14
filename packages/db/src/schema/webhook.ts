@@ -7,15 +7,18 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
 import { organization } from "./auth.ts";
+import { form } from "./form.ts";
 
 // Outgoing webhooks (Phase 5 slice 4; ARCHITECTURE.md, Outgoing webhooks). An endpoint
-// receives every new accepted response of its workspace's forms and waitlists. Its signing
+// receives every new accepted response of its workspace's forms and waitlists, or with
+// all_forms off only those of the forms in webhook_endpoint_form (Phase 5b). Its signing
 // secret is sealed with WEBHOOK_ENCRYPTION_KEY (core seal.ts, bound to the endpoint id).
 // One event type so far, so there is no events column yet.
 export const webhookEndpoint = pgTable(
@@ -28,12 +31,40 @@ export const webhookEndpoint = pgTable(
     url: text("url").notNull(),
     secret: jsonb("secret").notNull(),
     active: boolean("active").notNull().default(true),
+    allForms: boolean("all_forms").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     unique("webhook_endpoint_workspace_id_unique").on(t.workspaceId, t.id),
     index("webhook_endpoint_workspace_created_idx").on(t.workspaceId, t.createdAt),
     check("webhook_endpoint_url_length", sql`char_length(${t.url}) between 9 and 2048`),
+  ],
+);
+
+// The forms an endpoint with all_forms off receives (Phase 5b). Deleting the form or the
+// endpoint deletes the row; an endpoint left with none receives nothing until one is added.
+export const webhookEndpointForm = pgTable(
+  "webhook_endpoint_form",
+  {
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    endpointId: uuid("endpoint_id").notNull(),
+    formId: uuid("form_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "webhook_endpoint_form_pk", columns: [t.endpointId, t.formId] }),
+    foreignKey({
+      name: "webhook_endpoint_form_endpoint_fk",
+      columns: [t.workspaceId, t.endpointId],
+      foreignColumns: [webhookEndpoint.workspaceId, webhookEndpoint.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "webhook_endpoint_form_form_fk",
+      columns: [t.workspaceId, t.formId],
+      foreignColumns: [form.workspaceId, form.id],
+    }).onDelete("cascade"),
+    index("webhook_endpoint_form_workspace_form_idx").on(t.workspaceId, t.formId),
   ],
 );
 

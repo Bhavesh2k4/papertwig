@@ -1,7 +1,12 @@
 "use server";
 
 import { canManageWorkspace, PLANS } from "@papertwig/core";
-import { WebhookIdInput, WebhookUrlInput, webhookUrl } from "@papertwig/core/webhook";
+import {
+  WebhookFormsInput,
+  WebhookIdInput,
+  WebhookUrlInput,
+  webhookUrl,
+} from "@papertwig/core/webhook";
 import { WEBHOOK_ERRORS } from "@papertwig/core/webhook-rules";
 import {
   createWebhookEndpoint,
@@ -10,6 +15,7 @@ import {
   rotateWebhookSecret,
   setWebhookActive,
 } from "@papertwig/db/webhook";
+import { setWebhookForms } from "@papertwig/db/webhook-forms";
 import { log } from "@papertwig/platform/log";
 import { revalidatePath } from "next/cache";
 import { webhookKey, withWorkspace } from "@/lib/server.ts";
@@ -118,5 +124,30 @@ export async function replayDeliveryAction(
     if (result === "not_finished") return { status: "error", message: WEBHOOK_ERRORS.replay };
     revalidatePath(PAGE);
     return { status: "done" };
+  });
+}
+
+export type WebhookFormsResult = { ok: true } | { ok: false; message: string };
+
+/**
+ * Which forms an endpoint receives: all, or only those chosen (Phase 5b). Not limited by
+ * the plan, like turning one off: it only narrows what is sent.
+ */
+export async function setWebhookFormsAction(input: unknown): Promise<WebhookFormsResult> {
+  return withWorkspace(async ({ db, workspace }): Promise<WebhookFormsResult> => {
+    if (!canManageWorkspace(workspace.role))
+      return { ok: false, message: WEBHOOK_ERRORS.notAllowed };
+    const parsed = WebhookFormsInput.safeParse(input);
+    if (!parsed.success) return { ok: false, message: WEBHOOK_ERRORS.notFound };
+    const { id, allForms, formIds } = parsed.data;
+    const found = await setWebhookForms(
+      workspace.id,
+      db,
+      id,
+      allForms ? { allForms } : { allForms, formIds },
+    );
+    if (!found) return { ok: false, message: WEBHOOK_ERRORS.notFound };
+    revalidatePath(PAGE);
+    return { ok: true };
   });
 }

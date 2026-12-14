@@ -12,6 +12,7 @@ import { DisplaySettings } from "./settings-display";
 import { FieldSettings } from "./settings-fields";
 import { GeneralSettings } from "./settings-general";
 import { PreviewSettings } from "./settings-preview";
+import { type FormWebhooks, WebhookSettings } from "./settings-webhooks";
 
 const SECTIONS = [
   { key: "general", label: "General" },
@@ -19,6 +20,7 @@ const SECTIONS = [
   { key: "access", label: "Access" },
   { key: "fields", label: "Hidden fields & variables" },
   { key: "preview", label: "Link preview" },
+  { key: "webhooks", label: "Webhooks" },
 ] as const;
 type Section = (typeof SECTIONS)[number]["key"];
 
@@ -34,6 +36,7 @@ export function SettingsTab(props: {
   hasPassword: boolean;
   /** The form's public address. */
   url: string;
+  webhooks: FormWebhooks;
 }) {
   const [section, setSection] = useState<Section>("general");
   const { draft, edit } = props;
@@ -102,6 +105,8 @@ export function SettingsTab(props: {
             />
           ) : section === "fields" ? (
             <FieldSettings draft={draft} edit={edit} url={props.url} />
+          ) : section === "webhooks" ? (
+            <WebhookSettings formId={props.formId} webhooks={props.webhooks} />
           ) : (
             <PreviewSettings
               name={props.name}
@@ -115,9 +120,11 @@ export function SettingsTab(props: {
             <p className="-mt-3 text-xs text-subtle-foreground">
               {section === "access"
                 ? "Response settings take effect when you publish; the password applies at once."
-                : section === "general"
-                  ? "Layout and display take effect when you publish."
-                  : "These take effect when you publish."}
+                : section === "webhooks"
+                  ? "Changes apply at once, to new responses."
+                  : section === "general"
+                    ? "Layout and display take effect when you publish."
+                    : "These take effect when you publish."}
             </p>
           )}
         </section>

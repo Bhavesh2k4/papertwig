@@ -1,11 +1,21 @@
-import { FormId, formProblems, formUrl, pagesHost } from "@papertwig/core";
+import {
+  canManageWorkspace,
+  FormId,
+  formProblems,
+  formUrl,
+  PLANS,
+  pagesHost,
+} from "@papertwig/core";
 import { effectiveQrStyle } from "@papertwig/core/qr";
 import { getForm } from "@papertwig/db/form";
 import { getQrStyle } from "@papertwig/db/form-qr";
+import { listWebhookEndpoints } from "@papertwig/db/webhook";
+import { listWebhookForms } from "@papertwig/db/webhook-forms";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { pagesSite, withWorkspace } from "@/lib/server.ts";
 import { Builder } from "./builder/builder";
+import type { FormWebhooks } from "./builder/settings-webhooks";
 import type { BuilderTab } from "./form-bar";
 
 export const metadata: Metadata = { title: "Form builder" };
@@ -29,10 +39,35 @@ export default async function FormBuilderPage({
     const form = await getForm(workspace.id, db, parsed.data);
     if (!form) return null;
     const qrStyle = effectiveQrStyle(workspace.plan, await getQrStyle(workspace.id, db, form.id));
-    return { form, plan: workspace.plan, qrStyle };
+    const endpoints = await listWebhookEndpoints(workspace.id, db);
+    const choices = await listWebhookForms(workspace.id, db);
+    const limit = PLANS[workspace.plan].limits.webhooks;
+    // As on the Webhooks page: the oldest active endpoints within the plan send.
+    const sending = new Set(
+      endpoints
+        .filter((e) => e.active)
+        .slice(0, limit)
+        .map((e) => e.id),
+    );
+    const webhooks: FormWebhooks = {
+      endpoints: endpoints.map((e) => {
+        const choice = choices.find((c) => c.endpointId === e.id);
+        const allForms = choice?.allForms ?? true;
+        return {
+          id: e.id,
+          url: e.url,
+          allForms,
+          on: allForms || (choice?.formIds.includes(form.id) ?? false),
+          sending: sending.has(e.id),
+        };
+      }),
+      canManage: canManageWorkspace(workspace.role),
+      planHasWebhooks: limit > 0,
+    };
+    return { form, plan: workspace.plan, qrStyle, webhooks };
   });
   if (!found) notFound();
-  const { form, plan, qrStyle } = found;
+  const { form, plan, qrStyle, webhooks } = found;
   const site = pagesSite();
   const asked = (await searchParams).tab;
   const tab = TABS.find((t) => t === asked) ?? "build";
@@ -49,6 +84,7 @@ export default async function FormBuilderPage({
       plan={plan}
       hasPassword={form.hasPassword}
       qrStyle={qrStyle}
+      webhooks={webhooks}
       tab={tab}
     />
   );

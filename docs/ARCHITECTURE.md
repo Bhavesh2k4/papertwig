@@ -312,8 +312,11 @@ secret (shown once, replaces the old at once), delete, and each endpoint's last 
 deliveries with "Send again" for a finished one (same `webhook-id`). One event,
 `form.response.created`: an accepted response to a form or waitlist (not spam, not over
 the cap, not a waitlist rejoin). The submit transaction writes a `webhook.fanout` outbox
-row only when the plan has webhooks and an endpoint is on; its job adds one pending
-`webhook_delivery` per active endpoint (the oldest within the plan). The jobs Worker's
+row only when the plan has webhooks and an endpoint that receives the form is on; its job
+adds one pending `webhook_delivery` per active endpoint within the plan (the oldest) that
+receives the response's form. An endpoint receives all forms (`all_forms`, the default) or
+only those in `webhook_endpoint_form` (Phase 5b): chosen on Settings › Webhooks ("Choose
+forms") or switched per form in the form's Settings › Webhooks. The jobs Worker's
 minute task claims up to 12 due deliveries (`for update skip locked`, held two minutes),
 reads each endpoint and the response as it is now (deleted or moved to Spam: `gone`,
 never sent), sends them together and records each outcome; it waits 1, 5, 30 min, 2 h,

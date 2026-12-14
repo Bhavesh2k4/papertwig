@@ -2,7 +2,7 @@ import { Webhook } from "standardwebhooks";
 import { z } from "zod";
 import type { FormDefinition } from "./form.ts";
 import { answerCell } from "./response-export.ts";
-import { WEBHOOK_EVENT, WEBHOOK_URL_MAX } from "./webhook-rules.ts";
+import { WEBHOOK_EVENT, WEBHOOK_FORMS_MAX, WEBHOOK_URL_MAX } from "./webhook-rules.ts";
 
 // Outgoing webhooks (Phase 5 slice 4; ARCHITECTURE.md, Outgoing webhooks): which addresses
 // may receive them, the retry schedule, the body and the Standard Webhooks signature.
@@ -54,6 +54,16 @@ export const WebhookUrlInput = z.object({
 });
 
 export const WebhookIdInput = z.object({ id: z.uuid() });
+
+// Which forms an endpoint receives (Phase 5b): all, or only `formIds`, from the Webhooks
+// page; or one form in or out, from that form's settings. Ids of forms outside the
+// workspace are dropped by the repository (db webhook-forms.ts).
+export const WebhookFormsInput = z.object({
+  id: z.uuid(),
+  allForms: z.boolean(),
+  formIds: z.array(z.uuid()).max(WEBHOOK_FORMS_MAX),
+});
+export const WebhookFormInput = z.object({ id: z.uuid(), formId: z.uuid(), on: z.boolean() });
 
 // --- Addresses -------------------------------------------------------------------------
 

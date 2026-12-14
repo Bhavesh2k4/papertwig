@@ -22,6 +22,7 @@ import type { Place } from "./problems";
 import { type Live, LiveStatus, PublishButton } from "./publish";
 import { SaveIndicator } from "./save-indicator";
 import { SettingsTab } from "./settings-tab";
+import type { FormWebhooks } from "./settings-webhooks";
 import { ShareTab } from "./share-tab";
 import { useAutosave } from "./use-autosave";
 
@@ -41,6 +42,7 @@ export function Builder({
   plan,
   hasPassword,
   qrStyle,
+  webhooks,
   tab: initialTab,
 }: {
   id: string;
@@ -56,6 +58,8 @@ export function Builder({
   hasPassword: boolean;
   /** The Share tab's QR code design (the plain code unless the plan allows another). */
   qrStyle: QrStyle;
+  /** The workspace's webhooks and whether each receives this form (Settings tab). */
+  webhooks: FormWebhooks;
   tab: BuilderTab;
 }) {
   const [doc, setDoc] = useState<Doc>({ name: initial.name, draft: initial.draft });
@@ -170,6 +174,7 @@ export function Builder({
               plan={plan}
               hasPassword={hasPassword}
               url={url}
+              webhooks={webhooks}
             />
           ) : (
             <ShareTab

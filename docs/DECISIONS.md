@@ -2,6 +2,30 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-15: Webhooks per form (Phase 5b, item 3)
+
+- Owner asked why webhooks sit in the workspace's Settings, not a form's. They stay a
+  workspace thing: the plan counts webhooks per workspace (`plans.ts` `webhooks`), one
+  endpoint can serve many forms, and Owl Board events will use the same endpoints later.
+  Owner approved, 2026-12-14: each webhook sends **all forms** (the default, forms added
+  later too) or **only those chosen**; each form's Settings gets a Webhooks section.
+- Schema: `webhook_endpoint.all_forms` (default true, so every existing endpoint keeps
+  sending everything) and a tenant table `webhook_endpoint_form` (workspace, endpoint,
+  form), with composite foreign keys to the endpoint and the form in the same workspace,
+  both on delete cascade. Migration 0020.
+- The plan's limit is unchanged: the oldest active endpoints within it send, whatever forms
+  they chose; of those, a response goes to the ones that receive its form. The submit
+  path writes the `webhook.fanout` job only when an active endpoint receives the form;
+  the job reads the response's form from the submission row, so jobs already queued need
+  no new payload.
+- In a form's Settings, turning an all-forms webhook off for this form switches it to
+  every other form the workspace has now. Forms added later are then left out, and the
+  hint under the switch says so. Change if: owners expect new forms to keep sending; then
+  store left-out forms instead.
+- Choosing forms is not plan-gated (like turning a webhook off, it only narrows what is
+  sent), so a downgraded or Free workspace can still change it. Owner only, as for every
+  webhook change.
+
 ## 2026-12-14: Sign-in email (Phase 5b, item 2)
 
 - The sign-in email follows the owner's design (`docs/design/ui-refresh/signin-email.html`):
@@ -190,7 +214,8 @@ Newest first. Format: date, decision, why, what would make us change it.
 - Owner approved the plan: follow `plans.ts`, so Free (every workspace until Phase 6) has
   no webhooks; adding one is refused and the e2e tests set endpoints up through SQL. One
   endpoint per workspace receives every form's and waitlist's responses; the body names
-  the form. Change if: owners ask to pick forms per endpoint.
+  the form. Change if: owners ask to pick forms per endpoint. (Changed 2026-12-15: webhooks
+  per form, above.)
 - Retries come from the jobs Worker's minute task, not the queue: queue retries are 30 s
   apart five times (about three minutes), too short for "exponential backoff". The
   outbox still carries the side effect (`webhook.fanout`, written in the submit

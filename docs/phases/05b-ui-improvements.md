@@ -21,6 +21,10 @@ empty, error and success states, keyboard and contrast, checked at 390 and 1440 
   (`docs/design/ui-refresh/signin-email.html`) with the logo in the header and footer and
   `support@papertwig.com` in the footer. DECISIONS 2026-12-14, sign-in email. PR: this
   branch. The support address forwards to the owner (Email Routing, owner, 2026-12-14).
+- [x] **Webhooks per form** (owner, 2026-12-14): each webhook sends all forms or only those
+  chosen; each form's Settings has a Webhooks section with a switch per webhook and a link
+  to manage them. Webhooks stay a workspace setting (plan limits). DECISIONS 2026-12-15.
+  PR: branch `webhook-forms`.
 - [ ] Pictures on any page of the form (owner, 2026-12-14).
 - [ ] Waitlist confirmation email in the same look (owner, later).
 
