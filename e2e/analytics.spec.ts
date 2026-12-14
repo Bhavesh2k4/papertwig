@@ -114,6 +114,8 @@ test("the owner's link opens the live page and marks this browser as the owner's
   expect(forged.status()).toBe(303);
   expect(forged.headers().location).toBe("/mine");
   expect(forged.headers()["set-cookie"]).toBeUndefined();
+  // As sent, after the proxy's own headers: the signed link is never a referrer.
+  expect(forged.headers()["referrer-policy"]).toBe("no-referrer");
   const offsite = await opened.request.get(
     `${host}/api/self?form=${encodeURIComponent("//evil.example")}`,
     {
