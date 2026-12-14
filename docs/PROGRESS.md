@@ -5,9 +5,8 @@ Keep this short. Replace old detail with the current state.
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
 **Current slice:** 4 (outgoing webhooks), pushed on branch `webhooks`, pull request to
-`main` (slices 2 and 3 merged with PR #43). Before this merges, the
-owner sets `WEBHOOK_ENCRYPTION_KEY` on the preview and production **app** and **jobs**
-Workers. Before slice 2 merges, the owner sets `APP_URL` on the preview pages Worker
+`main` (PR #44; slices 2 and 3 merged with PR #43). `WEBHOOK_ENCRYPTION_KEY` is set on the
+preview and production app and jobs Workers (2026-12-14). Before slice 2 merges, the owner sets `APP_URL` on the preview pages Worker
 (every form page fails without it). Slice 1 (loader, PR #41; allowed sites, PR #42) is
 merged and its checks are done. Workers is on the Free plan until just before launch
 (owner, 2026-12-14): large exports need Paid. Still open from the waitlist link change: the
@@ -32,8 +31,11 @@ them), then Phase 6 (billing and custom domains).
 - Env: new secret `WEBHOOK_ENCRYPTION_KEY` (32 random bytes, base64) for the **app** and
   **jobs** Workers only; read on its own, so a missing key breaks only webhooks. Local:
   added to `secrets/.env` (generated, value never shown); CI writes a throwaway one;
-  `.env.example` and COMMANDS list it. Deployed: owner sets it with `cf` on the preview and
-  production app and jobs Workers (same value for both Workers in one environment).
+  `.env.example` and COMMANDS list it. Deployed: set with `cf` on 2026-12-14 (owner
+  approved) on `papertwig-app-preview`, `papertwig-jobs-preview`, `papertwig-app` and
+  `papertwig-jobs`; one new value per environment, shared by its app and jobs Workers;
+  the owner's copies are `PREVIEW_`/`PRODUCTION_WEBHOOK_ENCRYPTION_KEY` in `secrets/.env`.
+  `cf workers secrets list` shows the name on all four.
 - Evidence: core `webhook.test.ts` 77 (URL rule incl. hex, octal, one-number and short
   loopback, mapped and NAT64 IPv6, our domains; public-address ranges; retry waits;
   secret format; the reference library verifies our signature and rejects another secret
