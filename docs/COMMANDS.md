@@ -58,11 +58,13 @@ served by the pages Worker.
 Locally no email is needed to sign in: the link is in the outbox row, sealed with
 `OUTBOX_KEY`. The e2e tests read it that way (`e2e/sign-in-helpers.ts`).
 
-While `pnpm dev` runs, its jobs Worker (:5175) consumes the local queue for every local
-app, the e2e build on :4301 included. It then sends those links through Resend with your
-key (Resend refuses the `.test` addresses the tests use) and clears the row within about
-a second, which can race the e2e helper reading it. Stop `pnpm dev`, or at least the jobs
-Worker, before `pnpm e2e` if sign-in tests fail with "No magic link found".
+**Stop `pnpm dev` before `pnpm e2e`.** While `pnpm dev` runs, its jobs Worker (:5175)
+consumes the local queue for every local app, the e2e builds on :4301 and :4302 included.
+It sends those emails through Resend with your key (Resend refuses the `.test` addresses
+the tests use) and clears each row's sealed link within about a second, before the e2e
+helpers read it: `waitlist-leave` then always fails with "No waitlist.verify_email link
+found", and sign-in tests can fail with "No magic link found". `pnpm e2e` starts the app's
+dev server itself (no jobs Worker), so nothing else needs to run.
 
 ## Daily work
 
@@ -74,7 +76,7 @@ Worker, before `pnpm e2e` if sign-in tests fail with "No magic link found".
 | `pnpm typecheck` | Generates Worker and route types, then runs `tsc` in every package |
 | `pnpm test` | Vitest unit tests (`*.test.ts`); no Docker needed |
 | `pnpm test:db` | Database tests (`*.db.test.ts`) on a throwaway database; needs `pnpm db:up` |
-| `pnpm e2e` | Builds app and pages, serves them on :4301 and :4302, also starts the app dev server on :5173 (or reuses a running `pnpm dev`) for dev-only routes such as `/dashboard` until Phase 2, runs Playwright |
+| `pnpm e2e` | Stop `pnpm dev` first (above). Builds app and pages, serves them on :4301 and :4302, also starts the app dev server on :5173 for dev-only routes, runs Playwright |
 | `pnpm build` | Builds every app |
 
 Before calling a slice done, run:
