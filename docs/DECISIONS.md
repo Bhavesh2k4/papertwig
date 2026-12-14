@@ -2,6 +2,37 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-14: Phase 5 slice 6 (themes, fonts and logo)
+
+- Owner approved the plan: themes, colours, fonts and a logo on every plan, Free included
+  (`plans.ts` gains nothing). The logo moved into this slice from Phase 5b (owner); pictures
+  on any page of the form stay in Phase 5b.
+- Stored in the form's definition (`settings.theme`), not a column: it is versioned like the
+  rest of the form, so the live page changes only when the owner publishes, and no migration
+  is needed. Change if: owners expect a theme shared by many forms (then a workspace theme).
+- Two colours chosen, the rest worked out (core `themeColours`), rather than refusing
+  colours that would fail: every background and button colour gives text at 4.5:1 or more
+  (fast-check over 3,000 random pairs, every preset, the hardest mid greys). The button
+  colour may move a little so its text reads at rest and on hover; the builder says so. Where
+  the button colour is too faint as text, links use the text colour. Change if: owners want
+  exact colours even when unreadable (they would not get them).
+- Text is ink when it reads, else black or white: on mid tones ink (`#0b0b0c`) reaches only
+  about 4.43:1 where black reaches 4.58:1.
+- The error red has no soft red fills on a themed page (no destructive button or badge on
+  the form; a ui test checks): on mid-grey backgrounds no red reads on its own 10% tint.
+- Fonts: Inter (default) plus DM Sans, Space Grotesk, Nunito, Lora, Playfair Display and
+  Fraunces (`@fontsource-variable`, OFL-1.1, owner approved). All are declared in
+  `form-fonts.css` (about 1.7 KB gzipped of CSS on the pages and app); a browser fetches only
+  the font the text uses (e2e checks the requests). Change if: the CSS grows with many more
+  fonts (then one stylesheet per font).
+- Presets: Midnight, Forest, Sand, Lilac and Default (no theme). Picking one sets its two
+  colours and font; changing one afterwards leaves no preset selected.
+- With no theme the form keeps theme.css's tokens exactly. Known: in the builder the preview
+  sits inside `data-tool="forms"`, so an unthemed preview's selected scale buttons are blue
+  while the live page's are ink (as before this slice); a theme sets them on both.
+- Not themed: the waitlist's verify page (it does not load the form), the loader's loading
+  screen and the area past the page on overscroll (the body stays cream).
+
 ## 2026-12-14: Phase 5 slice 5 (QR codes)
 
 - Owner approved: a plain QR code on every plan (the phase asks for one per published
@@ -26,7 +57,8 @@ Newest first. Format: date, decision, why, what would make us change it.
   serves no customer content. Change if: custom domains (Phase 6) change a form's link,
   as printed codes then point at the old one (slugs are fixed, so today they never do).
 - Follow-up, not this slice (owner, 2026-12-14): a wide logo and pictures placed on any
-  page of the form, for slice 6 (themes) or Phase 5b; the upload path is the same.
+  page of the form, for slice 6 (themes) or Phase 5b; the upload path is the same. (Slice 6
+  took the logo, wide ones included; pictures on any page stay in Phase 5b.)
 
 ## 2026-12-14: Phase 5 slice 4 (outgoing webhooks)
 

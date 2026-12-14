@@ -368,7 +368,7 @@ test("endings: add one, edit it in place, make it the default; settings and shar
   await page.getByRole("menuitem", { name: "Make default" }).click();
   await expect(page.getByRole("button", { name: "Ending 1, default: See you soon" })).toBeVisible();
   await settings(page).getByRole("tab", { name: "Design" }).click();
-  await expect(settings(page).getByText("Coming soon")).toBeVisible();
+  await expect(settings(page).getByRole("group", { name: "Theme" })).toBeVisible();
   await saved(page);
 
   await openTab(page, "Settings");

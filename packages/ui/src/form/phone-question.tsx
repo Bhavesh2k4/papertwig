@@ -21,6 +21,7 @@ import {
 } from "libphonenumber-js/min";
 import { useEffect, useState } from "react";
 import { COUNTRIES } from "./countries";
+import { usePopupTheme } from "./theme";
 import type { QuestionProps } from "./types";
 
 const items = COUNTRIES.filter((c) => isSupportedCountry(c.value)).map((c) => ({
@@ -72,7 +73,7 @@ export default function PhoneQuestion({
         >
           <SelectValue placeholder="Country code" />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent style={usePopupTheme()}>
           {items.map((i) => (
             <SelectItem key={i.value} value={i.value}>
               {i.label}

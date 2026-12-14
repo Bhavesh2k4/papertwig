@@ -38,7 +38,9 @@ import { arrowStep } from "./arrow-keys";
 import { CornerArrows } from "./corner-arrows";
 import { EndingScreen } from "./ending-screen";
 import { QuestionField } from "./question";
-import { column, indent, MadeWith, stage } from "./stage";
+import { column, FormLogo, indent, MadeWith, stage } from "./stage";
+import { ThemeProvider } from "./theme";
+import { themeStyle } from "./theme-style";
 import type { Submit, SubmitResult, Upload } from "./types";
 
 export { MadeWith } from "./stage";
@@ -100,6 +102,9 @@ export function FormRenderer({
   editing,
 }: Props) {
   const settings = settingsOf(def);
+  const theme = useMemo(() => themeStyle(def), [def]);
+  const logoId = settings.theme.logoId;
+  const logo = logoId && imageUrl ? imageUrl(logoId) : null;
   const [raw, setRaw] = useState<Record<string, unknown>>(() => initial ?? {});
   const [page, setPage] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -251,15 +256,21 @@ export function FormRenderer({
     const ending = selectedEnding ?? def.endings?.find((x) => x.id === route.ending);
     const text = (t: string) => (editing ? t : recall(t, def, route));
     return (
-      <EndingScreen
-        ending={ending}
-        title={ending ? text(ending.title) : "Thank you"}
-        body={ending?.body ? text(ending.body) : editing && ending ? "" : "Your answers were sent."}
-        imageUrl={imageUrl}
-        shareUrl={shareUrl}
-        badgeHref={badgeHref}
-        onEdit={editing && ending ? (patch) => editing.onEnding(ending.id, patch) : undefined}
-      />
+      <ThemeProvider value={theme}>
+        <EndingScreen
+          style={theme}
+          logo={logo}
+          ending={ending}
+          title={ending ? text(ending.title) : "Thank you"}
+          body={
+            ending?.body ? text(ending.body) : editing && ending ? "" : "Your answers were sent."
+          }
+          imageUrl={imageUrl}
+          shareUrl={shareUrl}
+          badgeHref={badgeHref}
+          onEdit={editing && ending ? (patch) => editing.onEnding(ending.id, patch) : undefined}
+        />
+      </ThemeProvider>
     );
   }
 
@@ -274,113 +285,118 @@ export function FormRenderer({
   const several = (current?.questions.length ?? 0) > 1;
 
   return (
-    <form
-      ref={formRef}
-      // A click on the stage focuses the form, so the arrow keys reach it. Not a tab stop.
-      tabIndex={-1}
-      noValidate
-      onSubmit={next}
-      onKeyDown={onKeyDown}
-      data-ready={ready || undefined}
-      className={cn(stage, "outline-none")}
-    >
-      {paged && settings.progressBar && pages.length > 1 && !skipped ? (
-        <Progress.Root value={Math.round(progress(index, pages) * 100)} className="shrink-0">
-          <Progress.Label className="sr-only">
-            {def.layout === "steps" ? "Question" : "Page"} {index + 1} of {pages.length}
-          </Progress.Label>
-          <Progress.Track className="block h-1 bg-foreground/7">
-            <Progress.Indicator className="block h-full bg-foreground transition-all motion-reduce:transition-none" />
-          </Progress.Track>
-        </Progress.Root>
-      ) : null}
-      <div className="flex flex-1 px-6 py-10 @xl:px-16 @xl:py-14">
-        <div ref={pageRef} className={cn(column, "grid gap-10")}>
-          {skipped ? (
-            <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground @xl:ml-[2.875rem]">
-              The answers so far skip this question. Visitors see it only on a path that reaches it.
-            </p>
-          ) : null}
-          {section ? (
-            <header className={cn("grid gap-2", indent)}>
-              <h2 className="text-[1.375rem] font-semibold tracking-[-0.015em] @xl:text-[1.75rem]">
-                {section.title}
-              </h2>
-              {section.description ? (
-                <p className="whitespace-pre-line text-muted-foreground">{section.description}</p>
-              ) : null}
-            </header>
-          ) : null}
-          {(current?.questions ?? []).map((q) => (
-            <QuestionField
-              key={q.id}
-              question={q}
-              number={def.questions.indexOf(q) + 1}
-              label={editing ? q.label : recall(q.label, def, route)}
-              help={editing ? q.help : q.help ? recall(q.help, def, route) : undefined}
-              error={errors[q.id]}
-              value={raw[q.id]}
-              onChange={(v) => setAnswer(q.id, v)}
-              upload={upload}
-              imageUrl={imageUrl}
-              editing={
-                editing && {
-                  selected: several && editing.selected === q.id,
-                  onSelect: () => editing.onSelect(q.id),
-                  onEdit: (patch) => editing.onQuestion(q.id, patch),
-                }
-              }
-            />
-          ))}
-          {last && beforeSubmit ? <div className={indent}>{beforeSubmit}</div> : null}
-          <div className={cn("-mt-4 grid gap-3", indent)}>
-            <p role="alert" className="text-sm font-medium text-destructive empty:hidden">
-              {failure ||
-                (errorCount > 0
-                  ? `${errorCount === 1 ? "One answer needs" : `${errorCount} answers need`} attention.`
-                  : "")}
-            </p>
-            <div className="flex items-center gap-3">
-              {paged && index > 0 && !arrows ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-11 rounded-lg px-4 text-[0.9375rem] @xl:h-10"
-                  onClick={() => go(index - 1)}
-                >
-                  <ArrowLeftIcon aria-hidden /> Back
-                </Button>
-              ) : null}
-              <Button
-                type="submit"
-                disabled={!ready || status === "sending"}
-                className="h-11 flex-1 gap-2 rounded-lg px-[18px] text-[0.9375rem] font-semibold @xl:h-10 @xl:flex-none"
-              >
-                {status === "sending" ? "Sending…" : label || (last ? "Submit" : "OK")}
-                {status !== "sending" && !last ? (
-                  <CheckIcon aria-hidden className="size-4" strokeWidth={2.4} />
+    <ThemeProvider value={theme}>
+      <form
+        ref={formRef}
+        style={theme}
+        // A click on the stage focuses the form, so the arrow keys reach it. Not a tab stop.
+        tabIndex={-1}
+        noValidate
+        onSubmit={next}
+        onKeyDown={onKeyDown}
+        data-ready={ready || undefined}
+        className={cn(stage, "outline-none")}
+      >
+        {paged && settings.progressBar && pages.length > 1 && !skipped ? (
+          <Progress.Root value={Math.round(progress(index, pages) * 100)} className="shrink-0">
+            <Progress.Label className="sr-only">
+              {def.layout === "steps" ? "Question" : "Page"} {index + 1} of {pages.length}
+            </Progress.Label>
+            <Progress.Track className="block h-1 bg-foreground/7">
+              <Progress.Indicator className="block h-full bg-foreground transition-all motion-reduce:transition-none" />
+            </Progress.Track>
+          </Progress.Root>
+        ) : null}
+        <FormLogo src={logo} />
+        <div className="flex flex-1 px-6 py-10 @xl:px-16 @xl:py-14">
+          <div ref={pageRef} className={cn(column, "grid gap-10")}>
+            {skipped ? (
+              <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground @xl:ml-[2.875rem]">
+                The answers so far skip this question. Visitors see it only on a path that reaches
+                it.
+              </p>
+            ) : null}
+            {section ? (
+              <header className={cn("grid gap-2", indent)}>
+                <h2 className="text-[1.375rem] font-semibold tracking-[-0.015em] @xl:text-[1.75rem]">
+                  {section.title}
+                </h2>
+                {section.description ? (
+                  <p className="whitespace-pre-line text-muted-foreground">{section.description}</p>
                 ) : null}
-              </Button>
-              {paged && !last ? (
-                <span className="hidden text-xs text-muted-foreground @xl:inline">
-                  press <b className="font-semibold">Enter ↵</b>
-                </span>
-              ) : null}
+              </header>
+            ) : null}
+            {(current?.questions ?? []).map((q) => (
+              <QuestionField
+                key={q.id}
+                question={q}
+                number={def.questions.indexOf(q) + 1}
+                label={editing ? q.label : recall(q.label, def, route)}
+                help={editing ? q.help : q.help ? recall(q.help, def, route) : undefined}
+                error={errors[q.id]}
+                value={raw[q.id]}
+                onChange={(v) => setAnswer(q.id, v)}
+                upload={upload}
+                imageUrl={imageUrl}
+                editing={
+                  editing && {
+                    selected: several && editing.selected === q.id,
+                    onSelect: () => editing.onSelect(q.id),
+                    onEdit: (patch) => editing.onQuestion(q.id, patch),
+                  }
+                }
+              />
+            ))}
+            {last && beforeSubmit ? <div className={indent}>{beforeSubmit}</div> : null}
+            <div className={cn("-mt-4 grid gap-3", indent)}>
+              <p role="alert" className="text-sm font-medium text-destructive empty:hidden">
+                {failure ||
+                  (errorCount > 0
+                    ? `${errorCount === 1 ? "One answer needs" : `${errorCount} answers need`} attention.`
+                    : "")}
+              </p>
+              <div className="flex items-center gap-3">
+                {paged && index > 0 && !arrows ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11 rounded-lg px-4 text-[0.9375rem] @xl:h-10"
+                    onClick={() => go(index - 1)}
+                  >
+                    <ArrowLeftIcon aria-hidden /> Back
+                  </Button>
+                ) : null}
+                <Button
+                  type="submit"
+                  disabled={!ready || status === "sending"}
+                  className="h-11 flex-1 gap-2 rounded-lg px-[18px] text-[0.9375rem] font-semibold @xl:h-10 @xl:flex-none"
+                >
+                  {status === "sending" ? "Sending…" : label || (last ? "Submit" : "OK")}
+                  {status !== "sending" && !last ? (
+                    <CheckIcon aria-hidden className="size-4" strokeWidth={2.4} />
+                  ) : null}
+                </Button>
+                {paged && !last ? (
+                  <span className="hidden text-xs text-muted-foreground @xl:inline">
+                    press <b className="font-semibold">Enter ↵</b>
+                  </span>
+                ) : null}
+              </div>
             </div>
           </div>
         </div>
-      </div>
-      <div className="flex shrink-0 items-end justify-between gap-3 px-4 pb-4 @xl:px-6 @xl:pb-5">
-        <MadeWith href={badgeHref} />
-        {arrows ? (
-          <CornerArrows
-            atStart={index === 0}
-            last={last}
-            disabled={!ready || status === "sending"}
-            onBack={() => go(index - 1)}
-          />
-        ) : null}
-      </div>
-    </form>
+        <div className="flex shrink-0 items-end justify-between gap-3 px-4 pb-4 @xl:px-6 @xl:pb-5">
+          <MadeWith href={badgeHref} />
+          {arrows ? (
+            <CornerArrows
+              atStart={index === 0}
+              last={last}
+              disabled={!ready || status === "sending"}
+              onBack={() => go(index - 1)}
+            />
+          ) : null}
+        </div>
+      </form>
+    </ThemeProvider>
   );
 }

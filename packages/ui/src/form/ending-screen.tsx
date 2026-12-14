@@ -11,10 +11,10 @@ import { shareLinks } from "@papertwig/core/form-access";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
 import { ArrowRightIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { Confetti } from "./confetti";
 import { InlineText } from "./inline-text";
-import { MadeWith, stage } from "./stage";
+import { FormLogo, MadeWith, stage } from "./stage";
 
 type Ending = NonNullable<FormDefinition["endings"]>[number];
 
@@ -29,6 +29,8 @@ export function EndingScreen({
   shareUrl,
   badgeHref,
   onEdit,
+  style,
+  logo,
 }: {
   ending: Ending | undefined;
   /** Title and text with answers recalled, or as typed while editing. */
@@ -41,6 +43,9 @@ export function EndingScreen({
   badgeHref?: string;
   /** Set in the builder's preview: edits the ending's title and text in place. */
   onEdit?: (patch: { title?: string; body?: string }) => void;
+  /** The form's theme (theme-style.ts) and logo address. */
+  style?: CSSProperties;
+  logo?: string | null;
 }) {
   const redirect = ending?.redirect;
   const editing = onEdit !== undefined;
@@ -63,7 +68,8 @@ export function EndingScreen({
     "text-center text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.02em] @xl:text-4xl";
   const text = "text-center text-[0.9375rem] text-muted-foreground @xl:text-[1.0625rem]";
   return (
-    <div className={stage}>
+    <div className={stage} style={style}>
+      <FormLogo src={logo ?? null} />
       <section
         aria-live="polite"
         className="m-auto grid w-full max-w-[520px] justify-items-center px-6 py-12"

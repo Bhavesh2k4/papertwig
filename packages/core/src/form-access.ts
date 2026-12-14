@@ -23,6 +23,7 @@ export function settingsOf(def: FormDefinition) {
     privacyUrl: s.privacyUrl,
     embedSites: s.embedSites ?? [],
     preview: s.preview ?? {},
+    theme: s.theme ?? {},
   };
 }
 
@@ -144,7 +145,7 @@ export function paidFeaturesUsed(
 
 /**
  * Every picture the form shows, with its path: picture-choice options, ending covers, the
- * share image and the favicon. Publish checks each is one of the form's own uploads.
+ * share image, the favicon and the logo. Publish checks each is one of the form's own uploads.
  * Options without a picture yet come back with an empty id.
  */
 export function formPictures(
@@ -164,6 +165,8 @@ export function formPictures(
   const p = def.settings?.preview;
   if (p?.imageId) out.push({ imageId: p.imageId, path: ["settings", "preview", "imageId"] });
   if (p?.faviconId) out.push({ imageId: p.faviconId, path: ["settings", "preview", "faviconId"] });
+  const logo = def.settings?.theme?.logoId;
+  if (logo) out.push({ imageId: logo, path: ["settings", "theme", "logoId"] });
   return out;
 }
 

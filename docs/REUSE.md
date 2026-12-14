@@ -31,7 +31,7 @@ Run each command from the app that needs it and follow its current docs.
 | Date question | shadcn calendar (`react-day-picker`) | MIT |
 | Signature pad | `signature_pad` | MIT |
 | Logic map (builder only) | Our own HTML and SVG (`@xyflow/react` removed 2026-12-12, DECISIONS) | |
-| Form fonts, self-hosted | `@fontsource-variable/*` (fonts under OFL) | OFL-1.1 |
+| Form fonts, self-hosted | `@fontsource-variable/*` (fonts under OFL; dm-sans, space-grotesk, nunito, lora, playfair-display 5.3.1 and fraunces 5.3.2 installed in `packages/ui` 2026-12-14, `form-fonts.css`) | OFL-1.1 |
 | URL state | `nuqs` | MIT |
 | Markdown editor | `@mdxeditor/editor` | MIT |
 | Markdown display | `react-markdown`, `remark-gfm`, `rehype-sanitize` | MIT |
@@ -58,7 +58,8 @@ bill workspaces rather than users and want to be able to change processor.
 Form schema, logic (rules, jumps, calculations, scoring, endings) and its expression
 evaluator, public form renderer (from shadcn parts), upload checks,
 waitlist ranking, plan entitlements, tenant repositories, the embed loader, the QR
-code's SVG drawing (on `qrcode`'s grid; DECISIONS 2026-12-14).
+code's SVG drawing (on `qrcode`'s grid; DECISIONS 2026-12-14), the theme colours worked
+out from two choices (`form-theme.ts`: no library checks contrast for every derived pair).
 These are the product.
 
 ## Read for ideas, never copy

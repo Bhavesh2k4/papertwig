@@ -12,6 +12,7 @@ import {
 import { cn } from "cn";
 import { CheckIcon } from "lucide-react";
 import { Radio } from "./radio";
+import { usePopupTheme } from "./theme";
 import type { QuestionProps } from "./types";
 
 /**
@@ -171,7 +172,7 @@ export function Dropdown({
       >
         <SelectValue placeholder="Pick one" />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent style={usePopupTheme()}>
         {items.map((i) => (
           <SelectItem key={i.value} value={i.value}>
             {i.label}

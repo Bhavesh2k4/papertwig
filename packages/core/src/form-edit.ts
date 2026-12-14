@@ -349,6 +349,9 @@ export function setSettings(def: FormDefinition, patch: Partial<Settings>): Form
   const preview = patch.preview ?? def.settings?.preview;
   merged.preview = preview && dropUndefined(preview);
   if (merged.preview && Object.keys(merged.preview).length === 0) merged.preview = undefined;
+  const theme = patch.theme ?? def.settings?.theme;
+  merged.theme = theme && dropUndefined(theme);
+  if (merged.theme && Object.keys(merged.theme).length === 0) merged.theme = undefined;
   const settings = dropUndefined(merged) as Settings;
   const { settings: _, ...rest } = def;
   return Object.keys(settings).length === 0 ? rest : { ...rest, settings };

@@ -4,12 +4,11 @@ import type { FormDefinition } from "@papertwig/core";
 import type { PlanKey } from "@papertwig/core/plans";
 import { Button } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
-import { PaletteIcon } from "lucide-react";
 import { useState } from "react";
 import type { Edit, Selection } from "./builder";
+import { DesignSettings } from "./design-settings";
 import { EndingSettings } from "./ending-settings";
 import { ItemActions } from "./item-actions";
-import { SoonBadge } from "./plan-badge";
 import { QuestionSettings } from "./question-settings";
 
 /** column: the right column from 1280px. tablet: under the preview, in two columns. phone: the editing sheet. */
@@ -18,7 +17,7 @@ export type PanelLayout = "column" | "tablet" | "phone";
 // The Build tab's settings panel (builder refresh): "Question | Design", or "Ending |
 // Design" when an ending is selected. From 1280px a header with Duplicate and Delete sits
 // under the switch; on tablets and phones they share its row ("Question 3 | Design"), and
-// phones add Done. Design (themes) arrives in Phase 5; its tab says so.
+// phones add Done. Design holds the form's theme, font and logo (Phase 5 slice 6).
 export function SidePanel({
   draft,
   edit,
@@ -97,19 +96,7 @@ export function SidePanel({
 
   const body =
     view === "design" ? (
-      <div className="grid justify-items-start gap-2 p-4">
-        <span className="grid size-8 place-items-center rounded-lg bg-muted">
-          <PaletteIcon aria-hidden className="size-4" />
-        </span>
-        <div className="flex items-center gap-2">
-          <h3 className="text-[0.8125rem] font-semibold">Themes</h3>
-          <SoonBadge />
-        </div>
-        <p className="text-[0.8125rem] text-muted-foreground">
-          Colours, fonts, a background and your logo arrive in Phase 5. Until then every form uses
-          the look shown in the preview.
-        </p>
-      </div>
+      <DesignSettings draft={draft} edit={edit} />
     ) : question ? (
       <QuestionSettings
         key={question.id}

@@ -4,6 +4,7 @@ import type { FormDefinition } from "@papertwig/core";
 import { replaceEnding } from "@papertwig/core/form-edit";
 import { Button } from "@papertwig/ui/components/button";
 import { type Editing, FormRenderer, type Submit, type Upload } from "@papertwig/ui/form";
+import { themeStyle } from "@papertwig/ui/form-theme";
 import { cn } from "@papertwig/ui/lib/utils";
 import { MonitorIcon, RotateCcwIcon, SmartphoneIcon } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -90,10 +91,17 @@ export function Preview({
         editing={editing}
       />
     );
+  // The draft's theme on the frame too, so an empty form shows its background.
+  const theme = themeStyle(draft);
   const frame =
     "h-full overflow-y-auto bg-card shadow-[0_0_0_1px_var(--color-border),0_12px_30px_-18px_rgb(40_30_10/0.35)]";
 
-  if (bare) return <div className={cn(frame, "rounded-[10px] max-md:rounded-[14px]")}>{form}</div>;
+  if (bare)
+    return (
+      <div style={theme} className={cn(frame, "rounded-[10px] max-md:rounded-[14px]")}>
+        {form}
+      </div>
+    );
   return (
     <div className="grid h-full grid-rows-[auto_minmax(0,1fr)]">
       <div className="grid h-12 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4">
@@ -135,6 +143,7 @@ export function Preview({
       </div>
       <div className="min-h-0 px-6 pb-6">
         <div
+          style={theme}
           className={cn(
             frame,
             "mx-auto rounded-[10px]",
