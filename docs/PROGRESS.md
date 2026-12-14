@@ -6,8 +6,9 @@ Keep this short. Replace old detail with the current state.
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
 **Current work:** Phase 5b (owner started it 2026-12-14, before Phase 5's exit gate). Items 1
 and 2, the sign-in restyle and the sign-in email, are done on branch `signin-restyle`
-(below); not yet pushed. Open: receiving mail at `support@papertwig.com` (Cloudflare Email
-Routing to the owner's inbox), which the email's footer names; the owner sets it up later.
+(below); not yet pushed. `support@papertwig.com`, named in the email's footer, forwards to
+the owner's inbox (Cloudflare Email Routing rule added by the owner, 2026-12-14; catch-all
+off). Not yet tested with a real message.
 **Phase 5:** Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
 (`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) waits
 until after Phase 5b (owner, 2026-12-14). Production was not deployed for slice 7; its next
@@ -56,7 +57,8 @@ and custom domains).
   not rerun because the owner's `pnpm dev` was running. Looked at the rendered email at 720
   and 390 px, and with images blocked.
 - Not tested: a real email with the attached images in Gmail, Apple Mail or Outlook,
-  dark-mode inboxes, and the support address, which bounces until receiving is set up.
+  dark-mode inboxes, and a test message to the support address (routing set up by the
+  owner, 2026-12-14).
 
 ## Phase 5b item 1: sign-in restyle, 2026-12-14
 

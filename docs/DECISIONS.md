@@ -25,9 +25,9 @@ Newest first. Format: date, decision, why, what would make us change it.
 - The logo next to the sender's name in inbox lists (BIMI) is not done: it needs DMARC set
   to quarantine or reject and, for Gmail and Apple Mail, a paid mark certificate. Owner: not
   paying for it.
-- Footer address `support@papertwig.com` (owner). Receiving mail there is not set up yet
-  (planned: Cloudflare Email Routing to the owner's inbox; owner sets it up later). Until
-  then, mail to it bounces.
+- Footer address `support@papertwig.com` (owner). Cloudflare Email Routing forwards it to
+  the owner's inbox, like `privacy@papertwig.com` (rule added by the owner, 2026-12-14; the
+  catch-all stays off, so other addresses bounce).
 - Sign-in page fixes (owner): the "Link sent" pill above "Check your inbox" is gone (it
   looked machine-made; the green tick on the tile and the button already say it). The
   address is one unit, so it moves to the next line whole instead of breaking at a hyphen
