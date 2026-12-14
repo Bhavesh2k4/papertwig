@@ -1,4 +1,3 @@
-import { RESPONSE_DIGEST_CRON } from "@papertwig/core";
 import {
   hyperdriveId,
   LOCAL_DATABASE_URL,
@@ -61,7 +60,9 @@ export default defineConfig({
         }),
         triggers.scheduled({ schedule: "* * * * *" }),
         // The owners' daily summary of new responses, 08:00 UTC (owner, Phase 3 slice 9).
-        triggers.scheduled({ schedule: RESPONSE_DIGEST_CRON }),
+        // Core's RESPONSE_DIGEST_CRON, written out: the Vite plugin refuses to serve any file
+        // this config imports, and the Worker imports core (jobs.test.ts keeps them equal).
+        triggers.scheduled({ schedule: "0 8 * * *" }),
       ],
     };
   }),

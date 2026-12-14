@@ -2,6 +2,17 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-14: jobs dev server fix
+
+- The jobs Worker's `vite dev` failed to start ("Failed to load url .../packages/core/src/
+  index.ts"), likely since Phase 3 slice 9 (2026-12-10): its `cloudflare.config.ts`
+  imported `RESPONSE_DIGEST_CRON` from core, and the Cloudflare plugin denies serving every
+  file a config imports, so the Worker could not load core. No test starts the jobs dev
+  server, so nothing caught it. The config now writes the schedule out; `config.test.ts`
+  keeps it equal to core's and allows the config only platform's `resources` and
+  `worker-name` and `cf/config`. Not a binding: more code for one string. Change if: the
+  Worker needs more of the config's values (then pass them as text bindings).
+
 ## 2026-12-14: Phase 5 slice 6 (themes, fonts and logo)
 
 - Owner approved the plan: themes, colours, fonts and a logo on every plan, Free included

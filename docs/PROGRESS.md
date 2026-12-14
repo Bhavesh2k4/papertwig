@@ -4,7 +4,9 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current slice:** 6 (themes, fonts and logo), PR #46, open for the owner's review. Slices 4 (webhooks, PR #44) and 5
+**Current slice:** 6 (themes, fonts and logo), PR #46, merged (`ccdde28`). Fix on branch
+`jobs-dev-config`: the jobs Worker's `vite dev` failed to start since about 2026-12-10
+(DECISIONS 2026-12-14, jobs dev server fix). Slices 4 (webhooks, PR #44) and 5
 (QR codes, PR #45) are merged. Preview runs `903f3a1` (the PR #45 merge) on all three
 Workers: deploy run 49213315765 on 2026-12-14 applied migration 0018 to the preview
 database and passed its smoke check (pages `APP_URL` is set on `papertwig-pages-preview`

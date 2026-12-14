@@ -401,6 +401,10 @@ pages. Rules and reasons: `DECISIONS.md` (slice 6).
 - Analytics Engine must be switched on once per account in the dashboard before its SQL
   API answers. Secret changes take up to about 2 minutes to reach the edge.
 - Pages hosts are one label deep: the free certificate covers `*.papertwig.link` only.
+- `vite dev` refuses to serve a Worker's `cloudflare.config.ts` and every file it imports
+  (the Cloudflare plugin adds them to `server.fs.deny`). A config must not import a module
+  its Worker loads, or the dev server fails with "Failed to load url ... Does the file
+  exist?". The configs import only `@papertwig/platform/resources` and `worker-name`.
 
 ## Security checklist
 
