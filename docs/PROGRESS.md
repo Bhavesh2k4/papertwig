@@ -87,6 +87,13 @@ Phase 6 (billing and custom domains).
   preview dataset (times written in; the CLI cannot send `$since`/`$until`), gave one
   entry through `dailyStats`. Not yet seen: the binding with parameters, and a row in
   preview `stats_daily` (first rollup after this deploys).
+- Follow-up (branch `self-link-referrer`): on preview, `/api/self` answered
+  `referrer-policy: strict-origin-when-cross-origin`: the proxy's headers replace a route's
+  own, so the route's `no-referrer` was lost. Nothing leaked (the signed URL is never a page,
+  so never a referrer), but the code claimed otherwise. `securityHeaders` now gives
+  `/api/self` `no-referrer`; unit test, and `analytics.spec.ts` checks the header as sent
+  (failed without the fix). `check`, `typecheck`, `test` 1291/1291, `build`, e2e analytics
+  and security headers pass.
 
 ## Phase 5 slice 6: themes, fonts and logo, 2026-12-14
 
