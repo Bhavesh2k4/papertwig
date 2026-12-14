@@ -6,8 +6,12 @@ Keep this short. Replace old detail with the current state.
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
 **Current slice:** 4 (outgoing webhooks), pushed on branch `webhooks`, pull request to
 `main` (PR #44; slices 2 and 3 merged with PR #43). `WEBHOOK_ENCRYPTION_KEY` is set on the
-preview and production app and jobs Workers (2026-12-14). Before slice 2 merges, the owner sets `APP_URL` on the preview pages Worker
-(every form page fails without it). Slice 1 (loader, PR #41; allowed sites, PR #42) is
+preview and production app and jobs Workers (2026-12-14). `APP_URL` was missing on both pages Workers,
+so the preview deploy of the PR #43 merge (`775fe39`) failed at the pages step (`cf deploy`
+refuses a missing required secret): preview jobs runs #43's code, preview app and pages
+still run `9a46a01`. Set on 2026-12-14 (owner approved): `papertwig-pages-preview` →
+`https://papertwig-app-preview.bhavesh-oct2k4.workers.dev`, `papertwig-pages` →
+`https://papertwig.com`. Re-run the failed preview deploy to bring preview up to date. Slice 1 (loader, PR #41; allowed sites, PR #42) is
 merged and its checks are done. Workers is on the Free plan until just before launch
 (owner, 2026-12-14): large exports need Paid. Still open from the waitlist link change: the
 owner's check of a real confirmation email on preview. Still open from Phase 3 slice 9:
