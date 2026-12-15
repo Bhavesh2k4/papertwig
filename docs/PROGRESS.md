@@ -56,7 +56,11 @@ and custom domains).
   `contact`. The six waitlist specs start from Overview.
 - Screenshots looked at: Forms empty state and the dialog at 1440 px, the dialog at 390
   px, Overview with the sidebar's truncated email and Log out hovered.
-- Not checked: a screen reader reading the address line.
+- Webhooks page made to fit (owner): one row per webhook with a ⋯ menu, the log in a
+  scrolling box about five lines tall, "Headers and retries" folded, shorter copy.
+  `webhooks.spec` 6/6; screenshots at 1440 and 390 px with three deliveries looked at, no
+  sideways scrolling at 390 px.
+- Not checked: a screen reader reading the address line, or the scrolling log.
 
 ## Phase 5b item 6: plants instead of birds, 2026-12-15
 

@@ -26,6 +26,12 @@ Newest first. Format: date, decision, why, what would make us change it.
   site. Waitlists still show in the Forms list, tagged "Waitlist", until then.
 - Would change: the owner's templates (back in the dialog), or the waitlist moving out
   of Forms entirely.
+- Webhooks page (owner: did not fit, too much text). Each webhook is one header row (the
+  address, its state and which forms; Choose forms, Turn off, and a ⋯ menu with New
+  secret… and Delete…) over its log. The log keeps its 50 lines but shows about five,
+  scrolling inside a focusable box; one line per delivery, the response id on hover.
+  Headers and the delivery rules fold into one closed "Headers and retries" section
+  (a native `<details>`). Shorter copy throughout.
 
 ## 2026-12-15: Plants instead of birds (Phase 5b, item 6)
 
