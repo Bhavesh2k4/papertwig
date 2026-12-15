@@ -89,6 +89,10 @@ test.describe("dashboard shell (signed in)", () => {
     await projectAddress(page).fill(slug);
     await page.getByRole("button", { name: "Create project" }).click();
     await expect(page).toHaveURL(`${prod}/dashboard/projects/${slug}`);
+    // Each page draws its own top bar: wait for the Overview's, so the next click is not on
+    // the projects page's bar just before it goes (on a slow runner, the sheet then had no
+    // button to give focus back to).
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Overview");
     return slug;
   }
 
