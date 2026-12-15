@@ -51,7 +51,11 @@ describe("project routes", () => {
     const projects = [{ slug: "acme", name: "Acme" }];
     expect(crumbsFor("/dashboard/projects/acme/forms", projects)).toEqual([
       { label: "Acme", href: "/dashboard/projects/acme" },
-      { label: "Magpie Forms" },
+      { label: "Magpie Forms", tool: "forms" },
+    ]);
+    expect(crumbsFor("/dashboard/projects/acme/settings", projects)).toEqual([
+      { label: "Acme", href: "/dashboard/projects/acme" },
+      { label: "Project settings" },
     ]);
     expect(crumbsFor("/dashboard/projects/other", projects)).toEqual([]);
     expect(crumbsFor("/dashboard/projects", projects)).toEqual([{ label: "All projects" }]);

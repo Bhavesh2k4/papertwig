@@ -173,23 +173,28 @@ lands in that tool after sign-in.
 
 ## Dashboard
 
-- Quiet volume. A fixed-height 272px sidebar (owner's sidebar design, 2026-12-15): the
-  workspace menu, Search (⌘K), then Projects as a tree (the open project expands to
-  Overview, Forms, Feedback, Testimonials, Settings), the responses meter, Account
-  settings and Log out. A sticky top bar holds the sidebar button and the breadcrumb.
-  Only the main area scrolls; every page sits in one centred column of at most 1120px.
-  Built on the shadcn sidebar. Each tool's area sets its `data-tool`.
+- Quiet volume. A fixed-height 272px sidebar (owner's sidebar design, 2026-12-15): a
+  header row with the Papertwig mark, "/", the workspace menu (its DiceBear Sprouts
+  picture and name) and the button that hides the sidebar; Search (⌘K), then Projects
+  as a tree (the open project expands to Overview, Forms, Feedback, Testimonials,
+  Settings), the responses meter, Account settings and Log out. Each page draws a sticky
+  top bar: the breadcrumb on the left, the page's actions on the right, and a sidebar
+  button only while the sidebar is hidden or off-screen. Only the main area scrolls;
+  every page sits in one centred column of at most 1120px. Built on the shadcn sidebar.
+  Each tool's area sets its `data-tool`.
 - Projects in the sidebar: up to five in one list, starred first; past five, Starred and
   Recent (only projects this browser opened) up to five together, then "N more projects".
   Each project has a letter tile tinted from its id.
 - Names: the sidebar uses plain names (Forms, Feedback, Testimonials, Settings). The
-  breadcrumb and each page's own header use the page's name: the tool's bird name for a
-  tool, else Overview, Project settings, All projects, Settings, Account settings. Each
-  page's header holds its one h1, a line under it and its main actions.
+  breadcrumb uses the page's name: the tool's bird name with its tile for a tool, else
+  Overview, Project settings, All projects, Settings, Account settings. Its last crumb is
+  the page's one h1; the body repeats no title (owner, 2026-12-15) and starts with the
+  content. Main actions sit at the right of the top bar; under 640px they show their icon
+  only, with the label kept for screen readers.
 - Usage meter: green, orange from 70% of the month's limit, red when it is used up.
 - Responsive: as designed from 1280px; 1024 to 1279px tighter; under 1024px the sidebar
-  is hidden and opens over the page; under 768px a drawer, 16px padding, 24px titles,
-  main page buttons full width under the title, table rows as stacked cards.
+  is hidden and opens over the page; under 768px a drawer, 16px padding, table rows as
+  stacked cards.
 - Build only what a real feature backs; never show sample numbers. A planned feature may
   have a placeholder control that says it is coming (Upgrade, Invite people, New
   workspace; owner, 2026-12-15), never one that pretends to work.

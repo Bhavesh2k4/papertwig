@@ -2,6 +2,23 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-15: Page names only in the top bar; Papertwig and workspace in the sidebar (Phase 5b, item 5)
+
+- Owner: the page's name was in the top bar and again as the body's title; now only the
+  top bar has it. Its last crumb is the page's one h1. Main actions (New waitlist, Visit
+  site, New form) moved to the top bar's right (owner chose this over a toolbar row in
+  the body), so each page draws its own top bar (`PageFrame`), loading and error states
+  included. Short notes under the old titles went ("For everyone in this workspace.",
+  "Only you see these."); the projects count moved to the top bar. Replaces "each page's
+  header holds its h1 and actions" (2026-12-15, below).
+- Owner: the sidebar button belongs in the sidebar. It is at the right of the sidebar's
+  header; the top bar shows "Show sidebar" only while the sidebar is hidden (focus moves
+  between the two), and the menu button under 1024px, where the sidebar is off-screen.
+- The sidebar's header starts with the Papertwig mark (to all projects), then "/" and the
+  workspace. The workspace's picture is a DiceBear "Sprouts" avatar (owner; artwork CC0
+  1.0, already in `@dicebear/styles`, no new dependency), seeded by the workspace id so
+  a rename keeps it and drawn on the server like the account's picture.
+
 ## 2026-12-15: Dashboard shell with projects in the sidebar (Phase 5b, item 5)
 
 - Owner's sidebar design (Papertwig sidebar files, 2026-12-15), in our tokens: workspace

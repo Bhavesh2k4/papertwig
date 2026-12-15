@@ -3,12 +3,12 @@ import { parseHomeRange, rangeStart, timeAgo } from "@papertwig/core/dashboard";
 import { countResponsesSince, formResponseStats, latestResponses } from "@papertwig/db/activity";
 import { listForms } from "@papertwig/db/form";
 import { Button, buttonVariants } from "@papertwig/ui/components/button";
-import { PageHeader } from "@papertwig/ui/components/page-header";
 import { ExternalLinkIcon, PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { pagesSite } from "@/lib/server.ts";
 import { projectHref, projectPages } from "../../../nav";
+import { PageFrame } from "../../../page-frame";
 import { withProject } from "../../../project-context";
 import { RangeSelect } from "../../../range-select";
 import { ToolTile } from "../../../tool-tile";
@@ -58,36 +58,33 @@ export default async function ProjectOverview({
     .sort((a, b) => b.n - a.n)[0];
 
   return (
-    <>
-      <PageHeader
-        title="Overview"
-        description={<span className="font-mono text-[0.8125rem]">{host}</span>}
-        action={
-          <>
-            <a
-              href={`${site.protocol}//${host}`}
-              target="_blank"
-              rel="noreferrer"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              <ExternalLinkIcon aria-hidden />
-              Visit site
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-            <NewFormDialog
-              project={{ id: project.id, name: project.name }}
-              template="waitlist"
-              trigger={
-                <Button>
-                  <PlusIcon aria-hidden strokeWidth={2.2} />
-                  New waitlist
-                </Button>
-              }
-            />
-          </>
-        }
-      />
-
+    <PageFrame
+      actions={
+        <>
+          <a
+            href={`${site.protocol}//${host}`}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <ExternalLinkIcon aria-hidden />
+            <span className="sr-only">Visit </span>
+            <span className="font-mono text-[0.8125rem] font-normal max-sm:sr-only">{host}</span>
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+          <NewFormDialog
+            project={{ id: project.id, name: project.name }}
+            template="waitlist"
+            trigger={
+              <Button size="sm">
+                <PlusIcon aria-hidden strokeWidth={2.2} />
+                <span className="max-sm:sr-only">New waitlist</span>
+              </Button>
+            }
+          />
+        </>
+      }
+    >
       <section aria-label="This project in numbers" className="grid gap-4 sm:grid-cols-3">
         <div className={`${card} grid content-start gap-2 p-[18px]`}>
           <p className="text-[0.8125rem] text-muted-foreground">
@@ -197,6 +194,6 @@ export default async function ProjectOverview({
           </ul>
         </section>
       </div>
-    </>
+    </PageFrame>
   );
 }

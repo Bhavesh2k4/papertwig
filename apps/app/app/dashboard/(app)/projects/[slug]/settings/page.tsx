@@ -1,8 +1,8 @@
 import { pagesHost } from "@papertwig/core";
-import { PageHeader } from "@papertwig/ui/components/page-header";
 import type { Metadata } from "next";
 import { pagesSite } from "@/lib/server.ts";
 import { CopyButton } from "../../../../copy-button";
+import { PageFrame } from "../../../../page-frame";
 import { withProject } from "../../../../project-context";
 import { Group, Row } from "../../../settings/rows";
 import { DeleteProject, ProjectName } from "../../project-actions";
@@ -16,8 +16,7 @@ export default async function ProjectSettings({ params }: { params: Promise<{ sl
   const site = pagesSite();
   const host = pagesHost(site, project.slug);
   return (
-    <div className="grid gap-6">
-      <PageHeader title="Project settings" />
+    <PageFrame>
       <Group label="Project">
         <ProjectName id={project.id} name={project.name} />
         <Row title="Address" description="Where its pages live. It can’t be changed.">
@@ -40,6 +39,6 @@ export default async function ProjectSettings({ params }: { params: Promise<{ sl
           <DeleteProject id={project.id} name={project.name} host={host} />
         </Row>
       </Group>
-    </div>
+    </PageFrame>
   );
 }

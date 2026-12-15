@@ -47,7 +47,7 @@ export function isActive(href: string, pathname: string): boolean {
   return path === href || path.startsWith(`${href}/`);
 }
 
-export type Crumb = { label: string; href?: string };
+export type Crumb = { label: string; href?: string; tool?: ToolName };
 
 /**
  * The top bar's trail. On a project page: the project, then the page (a bird name for a
@@ -58,7 +58,11 @@ export function crumbsFor(pathname: string, projects: { slug: string; name: stri
   if (route) {
     const project = projects.find((p) => p.slug === route.slug);
     if (!project) return [];
-    return [{ label: project.name, href: projectHref(project.slug) }, { label: route.page.title }];
+    const { title, tool } = route.page;
+    return [
+      { label: project.name, href: projectHref(project.slug) },
+      tool ? { label: title, tool } : { label: title },
+    ];
   }
   const path = clean(pathname);
   if (path === PROJECTS_HREF) return [{ label: "All projects" }];

@@ -78,7 +78,11 @@ test("a new user gets a workspace and can create a project", async ({ page }) =>
   await signIn(page);
   await page.goto(PROJECTS);
   await expect(page).toHaveTitle("Projects · Papertwig");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Create your first project");
+  // The page's name is the top bar's h1; the create form's heading is under it.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("All projects");
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Create your first project" }),
+  ).toBeVisible();
 
   // The address follows the name until it is typed by hand.
   // (Typing before the page is ready fills nothing in, so this retries.)

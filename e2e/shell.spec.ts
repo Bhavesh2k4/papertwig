@@ -98,7 +98,11 @@ test.describe("dashboard shell (signed in)", () => {
     await signIn(page);
     await expect(page).toHaveURL(`${prod}/dashboard/projects`);
     await expect(page).toHaveTitle("Projects · Papertwig");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Create your first project");
+    // The top bar's last crumb is the page's one h1; the body repeats no title.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("All projects");
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Create your first project" }),
+    ).toBeVisible();
     await expect(crumbs(page)).toHaveText("All projects");
     await expect(projectsNav(page).getByRole("link")).toHaveText(["Create your first project"]);
   });
@@ -141,6 +145,8 @@ test.describe("dashboard shell (signed in)", () => {
       await nav.getByRole("link", { name: new RegExp(`^${p.label}`) }).click();
       await expect(page).toHaveURL(`${prod}/dashboard/projects/${slug}${p.path}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(p.h1);
+      // Only in the top bar: nothing in the page repeats it as a heading.
+      await expect(page.getByRole("heading", { name: p.h1, exact: true })).toHaveCount(1);
       await expect(page).toHaveTitle(`${p.h1} · Papertwig`);
       await expect(crumbs(page)).toHaveText(`Acme/${p.h1}`);
       const current = nav.locator('[aria-current="page"]');
@@ -212,6 +218,13 @@ test.describe("dashboard shell (signed in)", () => {
     await signIn(page);
     const menuButton = page.getByTestId("sidebar-workspace");
     await expect(menuButton).toContainText("My workspace");
+    // The workspace's Sprouts picture, drawn on the server (nothing fetched from DiceBear).
+    await expect(menuButton.locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml/);
+    // Papertwig's mark comes first and leads to all projects.
+    await expect(page.getByRole("link", { name: "Papertwig, all projects" })).toHaveAttribute(
+      "href",
+      "/dashboard/projects",
+    );
     await menuButton.click();
     await expect(page.getByRole("menu")).toContainText("Starter plan · just you");
     await page.getByRole("menuitem", { name: "Invite people" }).click();
@@ -293,10 +306,16 @@ test.describe("dashboard shell (signed in)", () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page);
-    const hide = page.getByRole("button", { name: "Hide sidebar" });
-    await expect(hide).toHaveAttribute("aria-expanded", "true");
-    await hide.click();
+    // The button is in the sidebar's header; the top bar has none while it is open.
+    const hide = page
+      .locator('[data-slot="sidebar"]')
+      .getByRole("button", { name: "Hide sidebar" });
     const show = page.getByRole("button", { name: "Show sidebar" });
+    await expect(hide).toHaveAttribute("aria-expanded", "true");
+    await expect(show).toHaveCount(0);
+    await hide.click();
+    // Focus follows to the top bar's button, then back.
+    await expect(show).toBeFocused();
     await expect(show).toHaveAttribute("aria-expanded", "false");
     const sidebar = page.locator('[data-slot="sidebar"][data-state]');
     await expect(sidebar).toHaveAttribute("data-state", "collapsed");
@@ -308,6 +327,8 @@ test.describe("dashboard shell (signed in)", () => {
     await expect(projectsNav(page)).not.toBeInViewport();
     await show.click();
     await expect(projectsNav(page)).toBeInViewport();
+    await expect(hide).toBeFocused();
+    await expect(show).toHaveCount(0);
   });
 
   test("a garbage sidebar cookie leaves the sidebar open", async ({ page, context }) => {
@@ -332,6 +353,10 @@ test.describe("dashboard shell (signed in)", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(trigger).toBeFocused();
+    // The sheet's own button closes it too.
+    await trigger.click();
+    await page.getByRole("dialog").getByRole("button", { name: "Close menu" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     // Choosing a page closes the sheet.
     await trigger.click();
     await projectsNav(page).getByRole("link", { name: "Feedback" }).click();

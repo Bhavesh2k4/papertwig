@@ -1,7 +1,7 @@
-import { PageHeader } from "@papertwig/ui/components/page-header";
 import type { Metadata } from "next";
 import { avatarSrc } from "@/lib/avatar.ts";
 import { withWorkspace } from "@/lib/server.ts";
+import { PageFrame } from "../../page-frame";
 import { UserAvatar } from "../../user-avatar";
 import { Group, Row } from "../settings/rows";
 import { ProfileName } from "../settings/settings-forms";
@@ -13,8 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function AccountPage() {
   const user = await withWorkspace(async ({ user }) => user);
   return (
-    <div className="grid gap-6">
-      <PageHeader title="Account settings" description="Only you see these." />
+    <PageFrame>
       <Group label="Profile">
         <Row title="Photo">
           <UserAvatar src={avatarSrc(user)} size={36} className="size-9" />
@@ -24,6 +23,6 @@ export default async function AccountPage() {
           <span className="min-w-0 text-sm break-all text-muted-foreground">{user.email}</span>
         </Row>
       </Group>
-    </div>
+    </PageFrame>
   );
 }

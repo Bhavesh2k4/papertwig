@@ -16,9 +16,11 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
+  SidebarTrigger,
   useSidebar,
 } from "@papertwig/ui/components/sidebar";
 import { cn } from "@papertwig/ui/lib/utils";
+import { LogoMark } from "@papertwig/ui/marks";
 import {
   ArrowRightIcon,
   CheckIcon,
@@ -66,7 +68,8 @@ export type ShellProject = {
 
 export type ShellData = {
   user: { name: string; email: string; avatar: string };
-  workspace: { name: string; plan: PlanKey; planName: string };
+  /** `avatar`: a DiceBear Sprouts data URI from lib/avatar.ts. */
+  workspace: { name: string; plan: PlanKey; planName: string; avatar: string };
   /** Inbox responses this calendar month against the plan's limit. */
   responses: { used: number; limit: number };
   projects: ShellProject[];
@@ -87,26 +90,30 @@ function readRecent(): string[] {
 const rowHover =
   "outline-hidden hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring";
 
+export function focusFirst(selector: string) {
+  document.querySelector<HTMLElement>(selector)?.focus();
+}
+
+// The workspace's Sprouts picture. Decorative: its name is always written next to it.
+function WorkspaceAvatar({ src, className }: { src: string; className: string }) {
+  return <img src={src} alt="" className={cn("shrink-0 bg-muted", className)} />;
+}
+
 function WorkspaceMenu({ data }: { data: ShellData }) {
   const [soon, setSoon] = useState<ComingSoon | null>(null);
   const { closeOverlays } = useSidebar();
-  const letter = [...data.workspace.name.trim()][0] ?? "W";
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
           data-testid="sidebar-workspace"
+          title={data.workspace.name}
           className={cn(
-            "group/ws flex h-11 w-full min-w-0 items-center gap-2.5 rounded-[10px] px-2 text-left data-popup-open:bg-foreground/5",
+            "group/ws flex h-10 min-w-0 flex-1 items-center gap-1.5 rounded-[10px] px-1 text-left data-popup-open:bg-foreground/5",
             rowHover,
           )}
         >
-          <span
-            aria-hidden="true"
-            className="inline-flex size-[26px] shrink-0 items-center justify-center rounded-[7px] bg-foreground text-xs font-semibold text-background uppercase"
-          >
-            {letter}
-          </span>
+          <WorkspaceAvatar src={data.workspace.avatar} className="size-6 rounded-[7px]" />
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">
             {data.workspace.name}
           </span>
@@ -151,12 +158,7 @@ function WorkspaceMenu({ data }: { data: ShellData }) {
             </DropdownMenuLabel>
             {/* The one workspace there is; choosing it just closes the menu. */}
             <DropdownMenuItem className="h-9 gap-2.5 px-2 text-[0.8125rem] font-medium">
-              <span
-                aria-hidden="true"
-                className="inline-flex size-5 shrink-0 items-center justify-center rounded-[5px] bg-foreground text-[0.625rem] font-semibold text-background uppercase"
-              >
-                {letter}
-              </span>
+              <WorkspaceAvatar src={data.workspace.avatar} className="size-5 rounded-[5px]" />
               <span className="min-w-0 flex-1 truncate">{data.workspace.name}</span>
               <CheckIcon aria-label="Current" role="img" className="text-success" />
             </DropdownMenuItem>
@@ -428,13 +430,37 @@ function Usage({ data }: { data: ShellData }) {
 
 export function AppSidebar({ data }: { data: ShellData }) {
   const { open: openSearch } = useSearch();
-  const { closeOverlays } = useSidebar();
+  const { closeOverlays, isMobile } = useSidebar();
   const pathname = usePathname();
   const accountActive = isActive(ACCOUNT_HREF, pathname);
   return (
     <Sidebar>
       <SidebarHeader className="gap-0 p-3 pb-0">
-        <WorkspaceMenu data={data} />
+        {/* Papertwig / workspace, then the button that hides the sidebar (owner: inside it). */}
+        <div className="flex min-w-0 items-center gap-0.5">
+          <Link
+            href={PROJECTS_HREF}
+            onClick={closeOverlays}
+            aria-label="Papertwig, all projects"
+            className={cn("shrink-0 rounded-[7px] p-0.5", rowHover)}
+          >
+            <LogoMark size={24} />
+          </Link>
+          <span aria-hidden="true" className="text-subtle-foreground">
+            /
+          </span>
+          <WorkspaceMenu data={data} />
+          <SidebarTrigger
+            data-sidebar-hide=""
+            className="size-7 shrink-0 pointer-coarse:size-11"
+            label={isMobile ? "Close menu" : "Hide sidebar"}
+            // On desktop this button slides away with the sidebar: focus goes to the top
+            // bar's "Show sidebar" instead of being lost.
+            onClick={() => {
+              if (!isMobile) requestAnimationFrame(() => focusFirst("[data-sidebar-show]"));
+            }}
+          />
+        </div>
         <button
           type="button"
           onClick={() => {

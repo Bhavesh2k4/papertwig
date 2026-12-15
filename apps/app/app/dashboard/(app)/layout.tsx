@@ -5,17 +5,17 @@ import { getUsage } from "@papertwig/db/usage";
 import { SidebarInset, SidebarProvider } from "@papertwig/ui/components/sidebar";
 import { SIDEBAR_COOKIE, sidebarOpenFromCookie } from "@papertwig/ui/lib/sidebar-state";
 import { cookies } from "next/headers";
-import { avatarSrc } from "@/lib/avatar.ts";
+import { avatarSrc, workspaceAvatarSrc } from "@/lib/avatar.ts";
 import { withWorkspace } from "@/lib/server.ts";
 import { AppSidebar, type ShellData } from "../app-sidebar";
 import { parseRecent, RECENT_COOKIE } from "../nav";
 import { type SearchItems, SearchProvider } from "../search-palette";
-import { TopBar } from "../top-bar";
+import { TopBarProvider } from "../top-bar";
 
 // App shell, for every dashboard page but the form builder. Signed-out visitors go to
-// /sign-in; a first visit creates the user's workspace. A layout may not re-render on client navigation, so this is a convenience,
-// not the guard: every page that reads data, every Server Action and every route handler
-// checks the session itself (AGENTS.md).
+// /sign-in; a first visit creates the user's workspace. A layout may not re-render on
+// client navigation, so this is a convenience, not the guard: every page that reads data,
+// every Server Action and every route handler checks the session itself (AGENTS.md).
 export default async function DashboardLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
@@ -36,7 +36,12 @@ export default async function DashboardLayout({
         shell: {
           // Magic-link accounts start without a name.
           user: { name: user.name || user.email, email: user.email, avatar: avatarSrc(user) },
-          workspace: { name: workspace.name, plan: workspace.plan, planName: plan.name },
+          workspace: {
+            name: workspace.name,
+            plan: workspace.plan,
+            planName: plan.name,
+            avatar: workspaceAvatarSrc(workspace.id),
+          },
           responses: { used, limit: plan.limits.responses },
           projects: projects.map((p) => ({
             id: p.id,
@@ -63,11 +68,8 @@ export default async function DashboardLayout({
       <SidebarProvider defaultOpen={defaultOpen}>
         <AppSidebar data={shell} />
         <SidebarInset>
-          <TopBar projects={search.projects} />
-          {/* Every page in one centred column, so moving between them nothing jumps. */}
-          <div className="mx-auto grid w-full max-w-[1120px] content-start gap-6 px-4 pt-6 pb-16 md:px-8 md:pt-10">
-            {children}
-          </div>
+          {/* Each page draws its own top bar and column (PageFrame), to hold its actions. */}
+          <TopBarProvider projects={search.projects}>{children}</TopBarProvider>
         </SidebarInset>
       </SidebarProvider>
     </SearchProvider>

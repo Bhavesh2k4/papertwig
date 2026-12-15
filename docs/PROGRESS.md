@@ -61,6 +61,13 @@ and custom domains).
   tests cover the tree, breadcrumb and titles, old addresses, the 404, stars, the
   workspace menu, ⌘K, meter colours, focus, hiding the sidebar and 390 px. Screenshots at
   390, 1024 and 1440 px looked at.
+- Follow-up (owner, 2026-12-15): page names only in the top bar (its last crumb is the
+  h1), page actions at its right; the sidebar button inside the sidebar's header; the
+  Papertwig mark and a DiceBear Sprouts workspace picture there. `check`, `typecheck`,
+  `test` 1359/1359, app build; screenshots at 1440 and 390 px looked at (overview,
+  forms, settings, webhooks, account, empty projects, menu, hidden sidebar, phone menu).
+  E2E specs updated but not run: the owner's `pnpm dev` was running (AGENTS: e2e only
+  with it stopped).
 - Not tested: the e2e tests that checked Free's gates now check Starter's (Free stays
   covered by unit and db tests); the builder's back arrow is a plain link now (a full page
   load to `/dashboard/forms?form=<id>`); no test clicks it.

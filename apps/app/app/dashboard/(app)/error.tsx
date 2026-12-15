@@ -1,16 +1,17 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { ErrorContent } from "../../error-content";
-import { isActive, SETTINGS_HREF } from "../nav";
+import { PageFrame } from "../page-frame";
 
-// Keeps the sidebar when a dashboard page fails (the layout is outside this boundary).
-// The page's own header did not render, so the error's heading is the h1, except under
-// Settings, whose layout keeps its "Settings" heading.
+// Keeps the sidebar and the top bar when a dashboard page fails (the layout is outside this
+// boundary). The top bar's last crumb is the page's h1, so the error's heading is an h2.
 export default function DashboardError(props: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const level = isActive(SETTINGS_HREF, usePathname()) ? 2 : 1;
-  return <ErrorContent {...props} level={level} />;
+  return (
+    <PageFrame>
+      <ErrorContent {...props} level={2} />
+    </PageFrame>
+  );
 }

@@ -4,22 +4,54 @@ import { SidebarTrigger, useSidebar } from "@papertwig/ui/components/sidebar";
 import { MenuIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment } from "react";
+import { createContext, Fragment, type ReactNode, useContext } from "react";
+import { focusFirst } from "./app-sidebar";
 import { crumbsFor } from "./nav";
+import { ToolTile } from "./tool-tile";
 
-// Sticky bar above every dashboard page: the sidebar button, then where you are ("Acme /
-// Magpie Forms"). Each page's own header holds its h1 and its actions.
-export function TopBar({ projects }: { projects: { slug: string; name: string }[] }) {
-  const crumbs = crumbsFor(usePathname(), projects);
+type Projects = { slug: string; name: string }[];
+
+// The layout loads the projects once; each page's top bar reads them for the project's name.
+const ProjectsContext = createContext<Projects>([]);
+
+export function TopBarProvider({
+  projects,
+  children,
+}: {
+  projects: Projects;
+  children: ReactNode;
+}) {
+  return <ProjectsContext.Provider value={projects}>{children}</ProjectsContext.Provider>;
+}
+
+/**
+ * Sticky bar above every dashboard page, drawn by the page itself (PageFrame) so it can hold
+ * the page's actions on the right. On the left, where you are ("Acme / Magpie Forms"): the
+ * last crumb is the page's one h1; the body repeats no title (owner, 2026-12-15). The
+ * sidebar button is inside the sidebar; this bar shows one only when the sidebar is hidden
+ * on desktop, or is off-screen under 1024px.
+ */
+export function TopBar({ actions }: { actions?: ReactNode }) {
+  const crumbs = crumbsFor(usePathname(), useContext(ProjectsContext));
   const { isMobile, state } = useSidebar();
-  const label = isMobile ? "Open menu" : state === "expanded" ? "Hide sidebar" : "Show sidebar";
+  const trigger = isMobile || state === "collapsed";
   return (
     <div className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-4 md:px-6">
-      <SidebarTrigger className="-ml-2" label={label}>
-        {isMobile ? <MenuIcon /> : undefined}
-      </SidebarTrigger>
+      {trigger ? (
+        <SidebarTrigger
+          data-sidebar-show=""
+          className="-ml-2"
+          label={isMobile ? "Open menu" : "Show sidebar"}
+          // Back in the sidebar's own button, as this one goes away.
+          onClick={() => {
+            if (!isMobile) requestAnimationFrame(() => focusFirst("[data-sidebar-hide]"));
+          }}
+        >
+          {isMobile ? <MenuIcon /> : undefined}
+        </SidebarTrigger>
+      ) : null}
       {crumbs.length > 0 ? (
-        <nav aria-label="Breadcrumb" className="min-w-0">
+        <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
           <ol className="flex min-w-0 items-center gap-2 text-sm">
             {crumbs.map((c, i) => {
               const last = i === crumbs.length - 1;
@@ -30,7 +62,7 @@ export function TopBar({ projects }: { projects: { slug: string; name: string }[
                       /
                     </li>
                   ) : null}
-                  <li className={last ? "shrink-0" : "min-w-0 truncate"}>
+                  <li className={last ? "flex min-w-0 shrink-0 items-center" : "min-w-0 truncate"}>
                     {c.href && !last ? (
                       <Link
                         href={c.href}
@@ -39,9 +71,13 @@ export function TopBar({ projects }: { projects: { slug: string; name: string }[
                         {c.label}
                       </Link>
                     ) : (
-                      <span aria-current={last ? "page" : undefined} className="font-medium">
+                      <h1
+                        aria-current={last ? "page" : undefined}
+                        className="flex items-center gap-2 text-[0.9375rem] font-semibold"
+                      >
+                        {c.tool ? <ToolTile tool={c.tool} /> : null}
                         {c.label}
-                      </span>
+                      </h1>
                     )}
                   </li>
                 </Fragment>
@@ -49,7 +85,10 @@ export function TopBar({ projects }: { projects: { slug: string; name: string }[
             })}
           </ol>
         </nav>
-      ) : null}
+      ) : (
+        <div className="flex-1" />
+      )}
+      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
     </div>
   );
 }
