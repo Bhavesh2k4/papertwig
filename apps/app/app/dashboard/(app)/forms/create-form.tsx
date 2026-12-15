@@ -4,20 +4,22 @@ import { formSlug, freeSlug } from "@papertwig/core";
 import { type FormTemplate, TEMPLATE_NAMES } from "@papertwig/core/form-templates";
 import { NAME_MAX } from "@papertwig/core/project-rules";
 import { Button } from "@papertwig/ui/components/button";
-import { DialogClose, DialogFooter } from "@papertwig/ui/components/dialog";
+import { DialogClose, DialogDescription, DialogTitle } from "@papertwig/ui/components/dialog";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
-import { Link2Icon } from "lucide-react";
+import { EyeOffIcon } from "lucide-react";
 import { useActionState, useState } from "react";
 import { FormError } from "../../form-error";
 import { initialState } from "../../form-state";
 import { createFormAction } from "./actions";
+import { FormPreview } from "./form-preview";
 
 const PLACEHOLDER: Record<FormTemplate, string> = { blank: "Contact us", waitlist: "Waitlist" };
 
 /**
- * A name, and the address it will get, worked out as the server does (`taken`: the
- * project's form slugs). On success the action opens the new form's builder.
+ * Name on the left, with the link it will get, worked out as the server does (`taken`: the
+ * project's form slugs); a live preview of the form's page on the right (wide screens
+ * only), as on "New project". On success the action opens the new form's builder.
  */
 export function CreateForm({
   project,
@@ -35,55 +37,97 @@ export function CreateForm({
   const typed = name.trim() !== "";
   const slug = freeSlug(formSlug(typed ? name : PLACEHOLDER[template]), new Set(taken));
   const error = state.fields?.name;
+  const waitlist = template === "waitlist";
+  // When it is too long, the host gives way first: the slug is the part being chosen.
+  const address = (
+    <span className="flex min-w-0">
+      <span className="min-w-0 truncate text-subtle-foreground">{host}</span>
+      <span
+        className={`max-w-[70%] shrink-0 truncate ${typed ? "text-foreground" : "text-subtle-foreground"}`}
+      >
+        /{slug}
+      </span>
+    </span>
+  );
 
   return (
-    <form action={action} className="grid gap-5">
-      <FormError message={state.message ?? state.fields?.projectId} />
-      <input type="hidden" name="projectId" value={project.id} />
-      <input type="hidden" name="template" value={template} />
-      <div className="grid gap-2">
-        <Label htmlFor="form-name">Name</Label>
-        <Input
-          id="form-name"
-          name="name"
-          required
-          autoFocus
-          maxLength={NAME_MAX}
-          autoComplete="off"
-          placeholder={PLACEHOLDER[template]}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? "form-name-error form-address" : "form-address"}
-          className="h-10"
-        />
-        {error ? (
-          <p id="form-name-error" className="text-sm text-destructive">
-            {error}
+    <div className="grid gap-2.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <form action={action} className="flex flex-col gap-5 p-4 sm:p-6 md:p-7">
+        <div className="grid gap-1.5">
+          <DialogTitle className="font-display text-2xl leading-none font-extrabold tracking-[-0.03em]">
+            {waitlist ? "New waitlist" : "New form"}
+          </DialogTitle>
+          <DialogDescription>
+            {waitlist
+              ? `Part of the ${project.name} project. It comes with email and name questions, which you can change.`
+              : `Part of the ${project.name} project. Give it a name; you add the questions right after.`}
+          </DialogDescription>
+        </div>
+        <FormError message={state.message ?? state.fields?.projectId} />
+        <input type="hidden" name="projectId" value={project.id} />
+        <input type="hidden" name="template" value={template} />
+        <div className="grid gap-2">
+          <Label htmlFor="form-name">Name</Label>
+          <Input
+            id="form-name"
+            name="name"
+            required
+            maxLength={NAME_MAX}
+            autoComplete="off"
+            placeholder={PLACEHOLDER[template]}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "form-name-error" : undefined}
+            className="h-10"
+          />
+          {error ? (
+            <p id="form-name-error" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+        </div>
+        <div className="grid gap-2">
+          <p aria-hidden className="text-sm font-medium">
+            Link
           </p>
-        ) : null}
-        <p
-          id="form-address"
-          className="flex min-w-0 items-center gap-1.5 text-[0.8125rem] text-muted-foreground"
-        >
-          <Link2Icon aria-hidden className="size-3.5 shrink-0" />
-          <span className="sr-only">Address once published: </span>
-          <span className="min-w-0 truncate font-mono text-xs">
-            {host}/
-            <span
-              className={typed ? "text-foreground transition-colors" : "text-subtle-foreground"}
-            >
-              {slug}
-            </span>
-          </span>
+          <p
+            id="form-address"
+            className="flex h-10 min-w-0 items-center rounded-lg border border-dashed border-border bg-muted/50 px-3 font-mono text-[0.8125rem]"
+          >
+            <span className="sr-only">Link: </span>
+            {address}
+          </p>
+          <p className="text-[0.8125rem] text-muted-foreground">
+            Where people open it. It comes from the name and stays the same if you rename it.
+          </p>
+        </div>
+        <p className="flex items-center gap-2 text-[0.8125rem] text-muted-foreground">
+          <EyeOffIcon aria-hidden className="size-4 shrink-0" />
+          Only you can see it until you publish.
         </p>
-      </div>
-      <DialogFooter>
-        <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-        <Button type="submit" disabled={pending} aria-busy={pending}>
-          {pending ? "Creating…" : template === "waitlist" ? "Create waitlist" : "Create form"}
-        </Button>
-      </DialogFooter>
-    </form>
+        <div className="mt-auto flex gap-2 pt-1">
+          <Button
+            type="submit"
+            disabled={pending}
+            aria-busy={pending}
+            className="h-10 px-4 max-sm:flex-1"
+          >
+            {pending ? "Creating…" : waitlist ? "Create waitlist" : "Create form"}
+          </Button>
+          <DialogClose
+            render={<Button type="button" variant="outline" className="h-10 px-4 max-sm:flex-1" />}
+          >
+            Cancel
+          </DialogClose>
+        </div>
+      </form>
+      <FormPreview
+        name={typed ? name : ""}
+        address={address}
+        waitlist={waitlist}
+        className="min-h-[360px] max-md:hidden"
+      />
+    </div>
   );
 }

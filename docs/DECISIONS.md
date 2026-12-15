@@ -12,8 +12,11 @@ Newest first. Format: date, decision, why, what would make us change it.
   4 dropped `cursor: pointer` on buttons, so Log out and every other button showed the
   arrow; one rule fixes them all instead of a class on each. Sidebar rows fade their
   hover fill in over 150ms.
-- Owner: no waitlist in Forms. "New form" is one field, Name, focused on open, with the
-  address under it as you type (`acme.papertwig.link/contact-us`); Enter creates it. The
+- Owner: no waitlist in Forms. "New form" asks for one thing, Name (focused on open),
+  and shows the link it will get (`acme.papertwig.link/contact-us`) and a live preview
+  of the form's page, laid out like New project. The owner found the first, one-column
+  version too plain and its wording unclear ("In test."), so it says "Part of the …
+  project" and explains the link. Enter creates it. The
   Forms empty state has one "New form" button in place of the Blank form and Waitlist
   cards. Templates come back before Phase 6 (owner). Why the address: a form's slug is
   set from its name once and never changes, so the dialog is the only place to see it.

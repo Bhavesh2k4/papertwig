@@ -198,9 +198,12 @@ lands in that tool after sign-in.
 - Usage meter: green, orange from 70% of the month's limit, red when it is used up.
 - Pointer and hover: every enabled button shows the pointer (a base rule in theme.css;
   Tailwind 4 leaves the arrow). Sidebar rows fade their hover fill in over 150ms.
-- New form: one field, Name, focused when the dialog opens, with the address the form
-  will get (`project.papertwig.link/slug`, worked out as the server does) under it as you
-  type. Enter creates it. No templates in Forms for now; "New waitlist" is on Overview
+- New form: laid out like New project. Left: title, which project it is part of, Name
+  (focused on open), its Link (`project.papertwig.link/slug`, worked out as the server
+  does; the host gives way first when it is too long), "only you can see it until you
+  publish", Create and Cancel. Right (768px and up): a live preview of the form's page
+  with its link, name and a Next button (a waitlist shows its two questions). Enter
+  creates it. No templates in Forms for now; "New waitlist" is on Overview
   and becomes "Open waitlist" once the project has one.
 - Responsive: as designed from 1280px; 1024 to 1279px tighter; under 1024px the sidebar
   is hidden and opens over the page; under 768px a drawer, 16px padding, table rows as
