@@ -34,7 +34,7 @@ async function newForm(page: Page, name: string): Promise<{ project: string; url
   await projectName(page).fill("Site");
   await projectAddress(page).fill(project);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("table", { name: "Projects" })).toContainText(project);
+  await expect(page.getByRole("list", { name: "Projects" })).toContainText(project);
   return { project, url: await addForm(page, name) };
 }
 

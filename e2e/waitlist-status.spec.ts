@@ -56,7 +56,7 @@ test("the confirmed link shows the place, the own link, shares and referrals", a
   await projectName(page).fill("Site");
   await projectAddress(page).fill(project);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("table", { name: "Projects" })).toContainText(project);
+  await expect(page.getByRole("list", { name: "Projects" })).toContainText(project);
   await page.goto(FORMS);
   const dialog = page.getByRole("dialog", { name: "New form" });
   await openWith(page.getByRole("button", { name: /^Waitlist/ }), dialog);

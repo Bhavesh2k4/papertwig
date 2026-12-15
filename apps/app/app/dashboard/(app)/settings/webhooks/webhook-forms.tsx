@@ -18,6 +18,7 @@ import { Label } from "@papertwig/ui/components/label";
 import { useActionState, useState } from "react";
 import { CopyButton } from "../../../copy-button";
 import { FormError } from "../../../form-error";
+import { rowClass } from "../rows";
 import {
   createWebhookAction,
   deleteWebhookAction,
@@ -55,51 +56,52 @@ export function AddWebhookForm({ full }: { full: boolean }) {
   const secret = state.status === "done" ? state.secret : undefined;
   if (full && !secret) return null;
   return (
-    <div className="grid gap-4">
-      {full ? null : (
-        <form
-          action={action}
-          className="grid gap-3 rounded-xl border border-border bg-card px-5 py-4"
-        >
-          <FormError message={state.message} />
-          <div className="grid gap-2">
-            <Label htmlFor="webhook-url">Endpoint URL</Label>
-            <div className="flex flex-wrap gap-3">
-              <Input
-                id="webhook-url"
-                name="url"
-                type="url"
-                inputMode="url"
-                required
-                maxLength={WEBHOOK_URL_MAX}
-                placeholder="https://example.com/hooks/papertwig"
-                autoComplete="off"
-                defaultValue={state.status === "error" ? state.url : ""}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? "webhook-url-hint webhook-url-error" : "webhook-url-hint"}
-                className="min-w-0 flex-[1_1_320px]"
-              />
-              <Button
-                type="submit"
-                disabled={pending}
-                aria-busy={pending}
-                className="max-sm:w-full"
-              >
-                {pending ? "Adding…" : "Add webhook"}
-              </Button>
-            </div>
-            <p id="webhook-url-hint" className="text-xs text-muted-foreground">
-              https only, on the standard port, on the public internet.
-            </p>
-            {error ? (
-              <p id="webhook-url-error" className="text-sm text-destructive">
-                {error}
+    <div className={rowClass}>
+      <div className="grid w-full gap-4 py-1.5">
+        {full ? null : (
+          <form action={action} className="grid gap-3">
+            <FormError message={state.message} />
+            <div className="grid gap-2">
+              <Label htmlFor="webhook-url">Endpoint URL</Label>
+              <div className="flex flex-wrap gap-3">
+                <Input
+                  id="webhook-url"
+                  name="url"
+                  type="url"
+                  inputMode="url"
+                  required
+                  maxLength={WEBHOOK_URL_MAX}
+                  placeholder="https://example.com/hooks/papertwig"
+                  autoComplete="off"
+                  defaultValue={state.status === "error" ? state.url : ""}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={
+                    error ? "webhook-url-hint webhook-url-error" : "webhook-url-hint"
+                  }
+                  className="min-w-0 flex-[1_1_320px]"
+                />
+                <Button
+                  type="submit"
+                  disabled={pending}
+                  aria-busy={pending}
+                  className="max-sm:w-full"
+                >
+                  {pending ? "Adding…" : "Add webhook"}
+                </Button>
+              </div>
+              <p id="webhook-url-hint" className="text-xs text-muted-foreground">
+                https only, on the standard port, on the public internet.
               </p>
-            ) : null}
-          </div>
-        </form>
-      )}
-      {secret ? <SecretNotice secret={secret} /> : null}
+              {error ? (
+                <p id="webhook-url-error" className="text-sm text-destructive">
+                  {error}
+                </p>
+              ) : null}
+            </div>
+          </form>
+        )}
+        {secret ? <SecretNotice secret={secret} /> : null}
+      </div>
     </div>
   );
 }

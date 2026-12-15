@@ -1,28 +1,27 @@
 import { PLANS, pagesHost } from "@papertwig/core";
 import { listForms } from "@papertwig/db/form";
 import { listProjects } from "@papertwig/db/project";
-import { EmptyState } from "@papertwig/ui/components/empty-state";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@papertwig/ui/components/table";
 import { ExternalLinkIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { pagesSite, withWorkspace } from "@/lib/server.ts";
 import { CopyButton } from "../../copy-button";
-import { ToolTile } from "../../tool-tile";
+import { UpgradeButton } from "../../upgrade-button";
+import { CreateProjectForm } from "./create-project-form";
+import { NewProject } from "./new-project";
 import { ProjectActions } from "./project-actions";
-import { ProjectsHeader } from "./projects-header";
+import { SitePreview } from "./site-preview";
 
 export const metadata: Metadata = { title: "Projects" };
 export const dynamic = "force-dynamic";
 
 const created = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 
+const iconLink =
+  "inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11";
+
+// Projects: a card per project with a small preview of its address, then "New project"
+// while the plan has room, or a note at the limit with Upgrade (a placeholder until
+// billing). With no project yet, the page is the create form with a live preview.
 export default async function ProjectsPage({
   searchParams,
 }: {
@@ -36,91 +35,83 @@ export default async function ProjectsPage({
   }));
   const limit = plan.limits.projects;
   const site = pagesSite();
-  const formsIn = (projectId: string) => forms.filter((f) => f.projectId === projectId).length;
 
-  return (
-    <>
-      <ProjectsHeader
-        note={`${projects.length} of ${limit}`}
-        suffix={site.hostSuffix}
-        planLine={`${plan.name} plan includes ${limit} ${limit === 1 ? "project" : "projects"}.`}
-        startOpen={projects.length === 0 || params.new === "1"}
-      />
-
-      {projects.length === 0 ? (
-        <EmptyState
-          title="No projects yet"
-          description="A project's address is where its pages live."
+  if (projects.length === 0) {
+    return (
+      <div className="mx-auto w-full max-w-[1000px] rounded-3xl border border-border bg-card p-2.5 shadow-auth-card md:mt-4">
+        <CreateProjectForm
+          suffix={site.hostSuffix}
+          title={
+            <h2 className="font-display text-[1.75rem] leading-[1.1] font-extrabold tracking-[-0.03em] md:text-3xl">
+              Create your first project
+            </h2>
+          }
         />
-      ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <Table aria-label="Projects">
-            <TableHeader className="max-md:hidden">
-              <TableRow className="border-divider bg-background hover:bg-background">
-                <TableHead className="h-auto px-[18px] py-2.5 font-medium text-xs text-subtle-foreground">
-                  Name
-                </TableHead>
-                <TableHead className="h-auto px-[18px] py-2.5 font-medium text-xs text-subtle-foreground">
-                  Address
-                </TableHead>
-                <TableHead className="h-auto px-[18px] py-2.5 font-medium text-xs text-subtle-foreground">
-                  Contents
-                </TableHead>
-                <TableHead className="h-auto px-[18px] py-2.5 font-medium text-xs text-subtle-foreground">
-                  Created
-                </TableHead>
-                <TableHead className="h-auto w-11 px-[18px] py-2.5 text-xs text-subtle-foreground">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {projects.map((p) => {
-                const host = pagesHost(site, p.slug);
-                const url = `${site.protocol}//${host}`;
-                const n = formsIn(p.id);
-                return (
-                  <TableRow
-                    key={p.id}
-                    className="border-divider hover:bg-background max-md:grid max-md:grid-cols-[1fr_auto] max-md:gap-y-1.5 max-md:px-4 max-md:py-3"
-                  >
-                    <TableCell className="whitespace-normal px-[18px] py-3.5 font-semibold max-md:p-0">
-                      {p.name}
-                    </TableCell>
-                    <TableCell className="whitespace-normal px-[18px] py-3.5 max-md:col-start-1 max-md:row-start-2 max-md:min-w-0 max-md:p-0">
-                      <span className="flex min-w-0 items-center gap-1">
-                        <span className="truncate font-mono text-[0.8125rem]">{host}</span>
-                        <CopyButton value={url} label={`Copy address of ${p.name}`} />
-                        <a
-                          href={url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`Open ${host} in a new tab`}
-                          className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
-                        >
-                          <ExternalLinkIcon aria-hidden className="size-3.5" />
-                        </a>
-                      </span>
-                    </TableCell>
-                    <TableCell className="whitespace-normal px-[18px] py-3.5 max-md:col-start-1 max-md:p-0">
-                      <span className="inline-flex h-6 items-center gap-1.5 rounded-md bg-sidebar pr-2 pl-1 text-xs font-medium text-foreground/80">
-                        <ToolTile tool="forms" className="size-4 rounded" />
-                        {n === 1 ? "1 form" : `${n} forms`}
-                      </span>
-                    </TableCell>
-                    <TableCell className="whitespace-normal px-[18px] py-3.5 text-muted-foreground max-md:hidden">
-                      {created.format(p.createdAt)}
-                    </TableCell>
-                    <TableCell className="whitespace-normal px-[18px] py-3.5 max-md:col-start-2 max-md:row-start-1 max-md:p-0">
-                      <ProjectActions id={p.id} name={p.name} host={host} />
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-    </>
+      </div>
+    );
+  }
+
+  const count = (projectId: string) => forms.filter((f) => f.projectId === projectId).length;
+  const noun = (n: number) => (n === 1 ? "project" : "projects");
+  return (
+    <div className="@container mx-auto grid w-full max-w-[1000px] gap-3.5">
+      <p className="px-0.5 text-[0.8125rem] text-muted-foreground tabular-nums">
+        {projects.length} of {limit} {noun(limit)} on {plan.name}
+      </p>
+      <ul aria-label="Projects" className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
+        {projects.map((p) => {
+          const host = pagesHost(site, p.slug);
+          const url = `${site.protocol}//${host}`;
+          const n = count(p.id);
+          return (
+            <li
+              key={p.id}
+              className="group/card rounded-2xl border border-border bg-card p-2 transition-[translate,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-auth-card motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+            >
+              <SitePreview
+                size="sm"
+                name={p.name}
+                slug={p.slug}
+                suffix={site.hostSuffix}
+                className="h-40"
+                actions={
+                  <>
+                    <CopyButton value={url} label={`Copy address of ${p.name}`} />
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Open ${host} in a new tab`}
+                      className={iconLink}
+                    >
+                      <ExternalLinkIcon aria-hidden className="size-3.5" />
+                    </a>
+                  </>
+                }
+              />
+              <div className="flex items-center justify-between gap-2 pt-2 pr-0.5 pl-2">
+                <p className="min-w-0 text-[0.8125rem] text-muted-foreground tabular-nums">
+                  {n === 1 ? "1 form" : `${n} forms`} · Created {created.format(p.createdAt)}
+                </p>
+                <ProjectActions id={p.id} name={p.name} host={host} />
+              </div>
+            </li>
+          );
+        })}
+        <li>
+          {projects.length < limit ? (
+            <NewProject suffix={site.hostSuffix} startOpen={params.new === "1"} />
+          ) : (
+            <div className="flex h-full min-h-28 flex-col items-center justify-center gap-1 rounded-2xl border border-border bg-sidebar p-6 text-center @xl:min-h-52">
+              <p className="text-sm font-semibold">Need another project?</p>
+              <p className="text-[0.8125rem] text-muted-foreground">
+                {plan.name} includes {limit}.
+              </p>
+              <UpgradeButton className="mt-2" />
+            </div>
+          )}
+        </li>
+      </ul>
+    </div>
   );
 }

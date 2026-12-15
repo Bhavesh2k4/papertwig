@@ -202,7 +202,7 @@ test("a waitlist's Share tab has its QR code too", async ({ page }) => {
   await projectName(page).fill("Site");
   await projectAddress(page).fill(project);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("table", { name: "Projects" })).toContainText(project);
+  await expect(page.getByRole("list", { name: "Projects" })).toContainText(project);
   await page.goto(FORMS);
   // No form yet: the Waitlist card opens the dialog with it picked.
   const dialog = page.getByRole("dialog", { name: "New form" });

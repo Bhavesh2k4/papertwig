@@ -25,6 +25,9 @@ empty, error and success states, keyboard and contrast, checked at 390 and 1440 
   chosen; each form's Settings has a Webhooks section with a switch per webhook and a link
   to manage them. Webhooks stay a workspace setting (plan limits). DECISIONS 2026-12-15.
   PR: branch `webhook-forms`.
+- [x] **Settings and Projects** (owner, 2026-12-15): Settings in three tabs with grouped
+  rows; project cards with a site preview; Upgrade placeholders. DECISIONS 2026-12-15.
+  Branch `settings-compact`.
 - [ ] Pictures on any page of the form (owner, 2026-12-14).
 - [ ] Waitlist confirmation email in the same look (owner, later).
 

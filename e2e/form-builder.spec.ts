@@ -29,7 +29,9 @@ async function newForm(page: Page, name = "Contact us"): Promise<string> {
   await projectName(page).fill("Site");
   await projectAddress(page).fill(`e2e-${crypto.randomUUID().slice(0, 8)}`);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("table", { name: "Projects" }).locator("tbody tr")).toHaveCount(1);
+  await expect(
+    page.getByRole("list", { name: "Projects" }).getByRole("heading", { level: 2 }),
+  ).toHaveCount(1);
   await page.goto(FORMS);
   await (await openNewForm(page)).getByLabel("Name", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Create form" }).click();

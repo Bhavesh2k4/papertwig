@@ -29,7 +29,7 @@ test("start a waitlist from the empty state by keyboard, publish it and join it"
   await projectName(page).fill("Site");
   await projectAddress(page).fill(project);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("table", { name: "Projects" })).toContainText(project);
+  await expect(page.getByRole("list", { name: "Projects" })).toContainText(project);
 
   // No form yet: the two template cards are the way to start, not the header button.
   await page.goto(FORMS);
@@ -102,7 +102,9 @@ test("with no form yet, New › Form in the top bar opens the dialog on Blank fo
   await projectName(page).fill("Site");
   await projectAddress(page).fill(`e2e-${crypto.randomUUID().slice(0, 8)}`);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("table", { name: "Projects" }).locator("tbody tr")).toHaveCount(1);
+  await expect(
+    page.getByRole("list", { name: "Projects" }).getByRole("heading", { level: 2 }),
+  ).toHaveCount(1);
 
   await page.goto(`${FORMS}?new=1`);
   const dialog = page.getByRole("dialog", { name: "New form" });

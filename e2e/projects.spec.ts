@@ -19,7 +19,7 @@ async function signIn(page: Page): Promise<void> {
 
 const newSlug = () => `e2e-${crypto.randomUUID().slice(0, 8)}`;
 
-// The "New project" card is open on an empty workspace and closes after a create.
+// An empty workspace's page is the create form; later, "New project" opens it in a dialog.
 async function create(page: Page, name: string, slug: string): Promise<void> {
   await openNewProject(page);
   await projectName(page).fill(name);
@@ -27,8 +27,11 @@ async function create(page: Page, name: string, slug: string): Promise<void> {
   await page.getByRole("button", { name: "Create project" }).click();
 }
 
-const list = (page: Page) => page.getByRole("table", { name: "Projects" });
-const rows = (page: Page) => list(page).locator("tbody tr");
+const list = (page: Page) => page.getByRole("list", { name: "Projects" });
+// Each project card's heading is its name.
+const rows = (page: Page) => list(page).getByRole("heading", { level: 2 });
+const firstProject = (page: Page) =>
+  page.getByRole("heading", { name: "Create your first project" });
 
 // Rename or Delete from a project row's ⋯ menu.
 async function menu(page: Page, name: string, item: "Rename" | "Delete"): Promise<void> {
@@ -68,16 +71,23 @@ test("a new user gets a workspace and can create a project", async ({ page }) =>
   await page.goto(PROJECTS);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projects");
   await expect(page).toHaveTitle("Projects · Papertwig");
-  await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+  await expect(firstProject(page)).toBeVisible();
+
+  // The address follows the name until it is typed by hand.
+  // (Typing before the page is ready fills nothing in, so this retries.)
+  await expect(async () => {
+    await projectName(page).fill("");
+    await projectName(page).fill("Café Launch!");
+    await expect(projectAddress(page)).toHaveValue("cafe-launch", { timeout: 500 });
+  }).toPass();
 
   const slug = newSlug();
   await create(page, "Launch page", ` ${slug.toUpperCase()} `);
   await expect(rows(page)).toHaveCount(1);
   await expect(list(page)).toContainText("Launch page");
   await expect(list(page)).toContainText(`${slug}.localhost:4302`);
-  await expect(page.getByRole("heading", { name: "No projects yet" })).toHaveCount(0);
-  // The card closes after a create.
-  await expect(page.getByRole("region", { name: "New project" })).toHaveCount(0);
+  await expect(firstProject(page)).toHaveCount(0);
+  await expect(page.getByText("1 of 1 project on Free")).toBeVisible();
 
   await page.reload();
   await expect(list(page)).toContainText(`${slug}.localhost:4302`);
@@ -115,35 +125,47 @@ test("bad, reserved and taken addresses show an error and keep what was typed", 
   await create(page, "Mine", slug);
   await expect(page.getByText("That address is taken. Choose another.")).toBeVisible();
   await expect(slugInput).toHaveValue(slug);
-  await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+  await expect(firstProject(page)).toBeVisible();
 });
 
-test("Free plan: a second project is refused with the limit, and what was typed stays", async ({
+test("Free plan: at the limit the page says so, and a second create is refused", async ({
   page,
 }) => {
   await signIn(page);
   await page.goto(PROJECTS);
-  await expect(page.getByText("0 of 1", { exact: true })).toBeVisible();
-  await expect(page.getByText("Free plan includes 1 project.")).toBeVisible();
-  await create(page, "First", newSlug());
+  const req = await capture(page, () => create(page, "First", newSlug()));
   await expect(rows(page)).toHaveCount(1);
-  await expect(page.getByText("1 of 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 of 1 project on Free")).toBeVisible();
+  await expect(page.getByText("Need another project?")).toBeVisible();
+  await expect(page.getByText("Free includes 1.", { exact: true })).toBeVisible();
+  // Upgrade is a placeholder until billing: it says paid plans are not open yet.
+  await page.getByRole("button", { name: "Upgrade" }).click();
+  const soon = page.getByRole("dialog", { name: "Paid plans are coming soon" });
+  await expect(soon).toBeVisible();
+  await soon.getByRole("button", { name: "OK" }).click();
+  await expect(soon).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "New project" })).toHaveCount(0);
+  // "New" › "Project" in the top bar opens nothing at the limit.
+  await page.goto(`${PROJECTS}?new=1`);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
+  // The server refuses a second project even when the create is sent again directly.
   const second = newSlug();
-  await create(page, "Second", second);
-  await expect(
-    page
-      .getByRole("alert")
-      .filter({ hasText: "The Free plan includes 1 project. Delete one to create another." }),
-  ).toBeVisible();
-  await expect(projectAddress(page)).toHaveValue(second);
-  await expect(projectName(page)).toHaveValue("Second");
+  const body = (req.postDataBuffer() ?? Buffer.alloc(0))
+    .toString("latin1")
+    .replace(/e2e-[0-9a-f]{8}/, second);
+  const res = await replay(page, req, app, Buffer.from(body, "latin1"));
+  expect(res.status()).toBe(200);
+  expect(await res.text()).toContain(
+    "The Free plan includes 1 project. Delete one to create another.",
+  );
   await page.reload();
   await expect(rows(page)).toHaveCount(1);
-  await expect(list(page)).not.toContainText("Second");
+  await expect(list(page)).not.toContainText(second);
 });
 
-test("rename and delete through the row menu and their dialogs", async ({ page }) => {
+test("rename and delete through the card menu and their dialogs", async ({ page }) => {
   await signIn(page);
   await page.goto(PROJECTS);
   const slug = newSlug();
@@ -169,9 +191,14 @@ test("rename and delete through the row menu and their dialogs", async ({ page }
   await expect(del).toHaveCount(0);
   await expect(list(page)).toContainText("New name");
 
+  // Delete stays off until the name is typed exactly.
   await menu(page, "New name", "Delete");
-  await page.getByRole("button", { name: "Delete project" }).click();
-  await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+  const confirm = del.getByLabel("Type “New name” to confirm");
+  await confirm.fill("new name");
+  await expect(del.getByRole("button", { name: "Delete project" })).toBeDisabled();
+  await confirm.fill("New name");
+  await del.getByRole("button", { name: "Delete project" }).click();
+  await expect(firstProject(page)).toBeVisible();
 });
 
 test("a Server Action posted from another site is refused", async ({ page }) => {
@@ -212,7 +239,7 @@ test("another user's project id reads as not found and is not changed", async ({
   expect(res.status()).toBe(200);
   expect(await res.text()).toContain("That project no longer exists.");
   await pageB.goto(PROJECTS);
-  await expect(pageB.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+  await expect(firstProject(pageB)).toBeVisible();
   await other.close();
 
   await page.reload();
@@ -236,6 +263,7 @@ test("another user replaying a delete of A's project gets not found; the project
     await route.abort();
   });
   await menu(page, "A keeps this", "Delete");
+  await page.getByLabel("Type “A keeps this” to confirm").fill("A keeps this");
   await page.getByRole("button", { name: "Delete project" }).click();
   await expect.poll(() => held).toBeDefined();
   await page.unrouteAll();

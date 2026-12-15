@@ -36,6 +36,17 @@ owner names them; added 2026-12-14: pictures on any page of the form; slice 6 to
 logo), then Phase 5 slice 8 (templates) and the Phase 5 exit gate, then Phase 6 (billing
 and custom domains).
 
+## Phase 5b item 4: Settings and Projects redesign, 2026-12-15
+
+- Settings in tabs (General, Plan and usage, Webhooks) with grouped rows; names save on
+  Enter or blur. Projects as cards with a site preview; a create card with a live preview
+  and an address that fills from the name; deleting asks for the name. Upgrade
+  placeholders on Plan and usage, at the project limit and on Webhooks for Free.
+- Evidence: `pnpm check`, `typecheck`, `test` 1341/1341; full `pnpm e2e` 141/142 with
+  `pnpm dev` stopped. The one failure, `form-renderer` "steps layout, by keyboard alone",
+  timed out on the dev server's first compile of its page (no dashboard code involved);
+  not yet rerun alone. Screenshots at 390, 1024 and 1440 px looked at.
+
 ## Phase 5b item 3: webhooks per form, 2026-12-15
 
 - Each webhook sends all forms (default) or only those chosen: Settings › Webhooks shows

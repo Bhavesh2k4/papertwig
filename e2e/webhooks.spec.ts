@@ -73,16 +73,20 @@ async function addDelivery(
 test("Free sees what webhooks are and cannot add one", async ({ page }) => {
   await signInNew(page);
   await page.goto(SETTINGS);
-  await page.getByRole("link", { name: "Webhooks" }).click();
+  const tabs = page.getByRole("navigation", { name: "Settings sections" });
+  await tabs.getByRole("link", { name: "Webhooks" }).click();
   await expect(page).toHaveURL(WEBHOOKS);
   await expect(page).toHaveTitle(/Webhooks/);
-  await expect(page.getByRole("heading", { name: "Webhooks", level: 2 })).toBeVisible();
-  await expect(
-    page.getByText("Webhooks come with Starter and Pro. Free includes none."),
-  ).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Webhooks" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByText("Starter and Pro only")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upgrade" })).toBeVisible();
   await expect(page.getByLabel("Endpoint URL")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Checking a webhook" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Settings" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Headers" })).toBeVisible();
+  await expect(page.getByText("webhook-signature")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Delivery" })).toBeVisible();
 });
 
 test("an endpoint's log, turning it off, deleting it, and nothing for another workspace", async ({

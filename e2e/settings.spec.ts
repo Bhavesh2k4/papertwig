@@ -28,14 +28,15 @@ async function createProject(page: Page, name: string, slug: string): Promise<vo
   await projectName(page).fill(name);
   await projectAddress(page).fill(slug);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("table", { name: "Projects" })).toContainText(name);
+  await expect(page.getByRole("list", { name: "Projects" })).toContainText(name);
 }
 
 async function saveName(page: Page, label: string, value: string): Promise<void> {
   const field = page.getByLabel(label, { exact: true });
   const form = page.locator("form").filter({ has: field });
   await form.getByLabel(label, { exact: true }).fill(value);
-  await form.getByRole("button", { name: "Save" }).click();
+  // No Save button: Enter (or leaving the field) saves.
+  await form.getByLabel(label, { exact: true }).press("Enter");
 }
 
 const sidebarWorkspace = (page: Page) => page.getByTestId("sidebar-workspace");
@@ -85,7 +86,7 @@ test("profile and workspace names save, show in the sidebar and survive a reload
   await expect(page.getByLabel("Name", { exact: true })).toHaveAttribute("aria-invalid", "true");
 
   await saveName(page, "Name", "Ada Lovelace");
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   await saveName(page, "Workspace name", "Analytical Engines 🐦");
   await expect(sidebarWorkspace(page)).toHaveText("Analytical Engines 🐦");
 
@@ -93,6 +94,24 @@ test("profile and workspace names save, show in the sidebar and survive a reload
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Ada Lovelace");
   await expect(page.getByLabel("Workspace name")).toHaveValue("Analytical Engines 🐦");
   await expect(page.getByTestId("sidebar-account")).toContainText("Ada Lovelace");
+});
+
+test("the tabs: Plan and usage shows the plan and what is used", async ({ page }) => {
+  await signIn(page);
+  await createProject(page, "Counted", newSlug());
+  await page.goto(SETTINGS);
+  const tabs = page.getByRole("navigation", { name: "Settings sections" });
+  await expect(tabs.getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
+  await tabs.getByRole("link", { name: "Plan and usage" }).click();
+  await expect(page).toHaveURL(`${SETTINGS}/plan`);
+  await expect(page).toHaveTitle("Plan and usage · Papertwig");
+  await expect(page.getByText("Your current plan")).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Projects" })).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main.getByText("1 / 1", { exact: true })).toBeVisible();
+  await expect(main.getByText("0 / 1,000", { exact: true })).toBeVisible();
+  await main.getByRole("button", { name: "Upgrade" }).click();
+  await expect(page.getByRole("dialog", { name: "Paid plans are coming soon" })).toBeVisible();
 });
 
 test("export downloads this workspace's data as JSON, and only this workspace's", async ({
@@ -163,7 +182,7 @@ test("delete needs the exact name, then leaves a new empty workspace", async ({ 
   await expect(sidebarWorkspace(page)).toHaveText("My workspace");
 
   await page.goto(PROJECTS);
-  await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create your first project" })).toBeVisible();
   // The address is free again at once.
   await createProject(page, "Reborn", slug);
 });
@@ -198,7 +217,7 @@ test("another user replaying A's rename or delete changes only their own workspa
   expect(delRes.status()).toBe(200);
   expect(await delRes.text()).toContain("Type the workspace name exactly as shown");
   await pageB.goto(PROJECTS);
-  await expect(pageB.getByRole("table", { name: "Projects" })).toContainText("B's project");
+  await expect(pageB.getByRole("list", { name: "Projects" })).toContainText("B's project");
 
   // A's rename, sent with B's session, renames B's own workspace, never A's.
   expect((await replay(pageB, rename, app)).status()).toBe(200);
@@ -209,7 +228,7 @@ test("another user replaying A's rename or delete changes only their own workspa
   await page.goto(SETTINGS);
   await expect(sidebarWorkspace(page)).toHaveText("A Corp");
   await page.goto(PROJECTS);
-  await expect(page.getByRole("table", { name: "Projects" })).toContainText("A keeps this");
+  await expect(page.getByRole("list", { name: "Projects" })).toContainText("A keeps this");
 });
 
 test("a delete posted from another site is refused", async ({ page }) => {
@@ -225,7 +244,7 @@ test("a delete posted from another site is refused", async ({ page }) => {
 
   expect((await replay(page, del, "https://evil.example")).status()).toBe(403);
   await page.goto(PROJECTS);
-  await expect(page.getByRole("table", { name: "Projects" })).toContainText("Stays");
+  await expect(page.getByRole("list", { name: "Projects" })).toContainText("Stays");
 });
 
 for (const width of [390, 1440]) {
@@ -234,7 +253,7 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(SETTINGS);
     await saveName(page, "Workspace name", "A workspace with a rather long name, to wrap");
-    await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );

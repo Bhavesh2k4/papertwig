@@ -18,6 +18,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@papertwig/ui/components/dropdown-menu";
+import { Input } from "@papertwig/ui/components/input";
+import { Label } from "@papertwig/ui/components/label";
 import { EllipsisIcon } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { Field } from "../../field";
@@ -63,15 +65,33 @@ function RenameForm({ id, name, setOpen }: Props & { setOpen: (open: boolean) =>
   );
 }
 
-function DeleteForm({ id, setOpen }: Props & { setOpen: (open: boolean) => void }) {
+// The button stays off until the project's name is typed, so a slip of the menu cannot
+// delete it.
+function DeleteForm({ id, name, setOpen }: Props & { setOpen: (open: boolean) => void }) {
   const { state, action, pending } = useDialogAction(deleteProjectAction, setOpen);
+  const [typed, setTyped] = useState("");
   return (
     <form action={action} className="grid gap-4">
       <input type="hidden" name="id" value={id} />
       <FormError message={state.message} />
+      <div className="grid gap-2">
+        <Label htmlFor={`delete-${id}`}>Type “{name}” to confirm</Label>
+        <Input
+          id={`delete-${id}`}
+          autoComplete="off"
+          spellCheck={false}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+        />
+      </div>
       <DialogFooter>
         <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-        <Button type="submit" variant="destructive" disabled={pending} aria-busy={pending}>
+        <Button
+          type="submit"
+          variant="destructive"
+          disabled={pending || typed.trim() !== name}
+          aria-busy={pending}
+        >
           {pending ? "Deleting…" : "Delete project"}
         </Button>
       </DialogFooter>
@@ -79,7 +99,7 @@ function DeleteForm({ id, setOpen }: Props & { setOpen: (open: boolean) => void 
   );
 }
 
-// The ⋯ menu of one project row: rename and delete, each in its dialog.
+// The ⋯ menu of one project card: rename and delete, each in its dialog.
 export function ProjectActions(props: Props) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -97,7 +117,7 @@ export function ProjectActions(props: Props) {
           <DropdownMenuItem onClick={() => setRenameOpen(true)}>Rename</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
-            Delete
+            Delete project…
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

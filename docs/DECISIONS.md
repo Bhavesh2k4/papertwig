@@ -2,6 +2,23 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-15: Settings and Projects redesign (Phase 5b, item 4)
+
+- Owner's references (Settings v3: tabs and grouped rows; Projects: empty, at the limit,
+  several). Settings has three tabs, each its own route with `aria-current`: General, Plan
+  and usage (`/dashboard/settings/plan`, new) and Webhooks. Rows sit in grouped cards
+  (`settings/rows.tsx`); names save on Enter or on leaving the field (no Save button), with
+  "Saving…" and "Saved" beside it. Profile and Workspace sit side by side when there is room.
+- Projects are cards with a preview of the project's site (its address in a browser
+  window), not a table. No projects: one card to create the first, with a live preview.
+  The address fills itself from the name until it is typed (`suggestProjectSlug` in core).
+  Deleting a project asks for its name to be typed.
+- Upgrade placeholders (owner, 2026-12-15): an Upgrade button on Plan and usage, on the
+  projects page at the limit and on Webhooks for Free. It opens "Paid plans are coming
+  soon"; nothing is charged. This replaces "At the limit the projects page ... offers no
+  upgrade button" (2026-12-07) and "upgrade" in the list left out on 2026-12-12. Change
+  if: billing exists (Phase 6); then the button goes to checkout.
+
 ## 2026-12-15: Webhooks per form (Phase 5b, item 3)
 
 - Owner asked why webhooks sit in the workspace's Settings, not a form's. They stay a
