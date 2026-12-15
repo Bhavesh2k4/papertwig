@@ -48,7 +48,7 @@ describe("verifyWebhook (docs example)", () => {
   const body = JSON.stringify(example);
   const sentAt = new Date("2026-12-16T09:30:00Z");
   const now = sentAt.getTime() / 1000;
-  const signed = webhookHeaders(secret, "0193c2a4-aaaa-7bbb-8ccc-dddddddddddd", sentAt, body);
+  const signed = webhookHeaders(secret, crypto.randomUUID(), sentAt, body);
   const headers = {
     id: signed["webhook-id"] ?? null,
     timestamp: signed["webhook-timestamp"] ?? null,
@@ -90,22 +90,12 @@ describe("readWebhook (docs example with the standardwebhooks library)", () => {
     new Request("https://example.com/hooks", { method: "POST", headers, body });
 
   it("returns the event for Papertwig's signature", () => {
-    const headers = webhookHeaders(
-      secret,
-      "0193c2a4-aaaa-7bbb-8ccc-dddddddddddd",
-      new Date(),
-      body,
-    );
+    const headers = webhookHeaders(secret, crypto.randomUUID(), new Date(), body);
     expect(readWebhook(secret, request(headers), body)).toEqual(example);
   });
 
   it("throws for another secret or a changed body", () => {
-    const headers = webhookHeaders(
-      secret,
-      "0193c2a4-aaaa-7bbb-8ccc-dddddddddddd",
-      new Date(),
-      body,
-    );
+    const headers = webhookHeaders(secret, crypto.randomUUID(), new Date(), body);
     expect(() => readWebhook(newWebhookSecret(), request(headers), body)).toThrow();
     expect(() => readWebhook(secret, request(headers), body.replace("Sam", "Max"))).toThrow();
   });
