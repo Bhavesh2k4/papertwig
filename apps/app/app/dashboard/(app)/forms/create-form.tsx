@@ -7,7 +7,7 @@ import { Button } from "@papertwig/ui/components/button";
 import { DialogClose, DialogTitle } from "@papertwig/ui/components/dialog";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { FormError } from "../../form-error";
 import { initialState } from "../../form-state";
 import { createFormAction } from "./actions";
@@ -31,13 +31,30 @@ export function CreateForm({
   host: string;
   taken: readonly string[];
   template: FormTemplate;
-  nameRef: React.Ref<HTMLInputElement>;
+  nameRef: React.RefObject<HTMLInputElement | null>;
 }) {
   const [state, action, pending] = useActionState(createFormAction, initialState);
   const [name, setName] = useState(state.values?.name ?? TEMPLATE_NAMES[template]);
   const typed = name.trim() !== "";
   const slug = freeSlug(formSlug(typed ? name : PLACEHOLDER[template]), new Set(taken));
   const error = state.fields?.name;
+
+  // The dialog focuses Name a frame after it opens (initialFocus), and drops that if anything
+  // else moves focus first, which a slow device can do. Two frames on, if focus is still
+  // outside the form, Name takes it.
+  useEffect(() => {
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        const input = nameRef.current;
+        if (input && !input.form?.contains(document.activeElement)) input.focus();
+      });
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [nameRef]);
   const waitlist = template === "waitlist";
   // When it is too long, the host gives way first: the slug is the part being chosen.
   const address = (

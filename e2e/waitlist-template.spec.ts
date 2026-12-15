@@ -48,7 +48,13 @@ test("start the project's waitlist from Overview by keyboard, publish it and joi
   // The name is suggested and focused; the address under it follows what is typed.
   const name = dialog.getByLabel("Name", { exact: true });
   const address = dialog.locator("#form-address");
-  await expect(name).toBeFocused();
+  await expect(name)
+    .toBeFocused()
+    .catch(async (error: unknown) => {
+      // Say where focus went: this failed on CI only (PR #56), never locally.
+      const active = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 200));
+      throw new Error(`Focus is on ${active ?? "nothing"}`, { cause: error });
+    });
   await expect(name).toHaveValue("Waitlist");
   await expect(address).toContainText(`${project}.localhost:4302/waitlist`);
   await name.fill("Launch list");
