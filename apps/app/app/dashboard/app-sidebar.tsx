@@ -109,11 +109,12 @@ function WorkspaceMenu({ data }: { data: ShellData }) {
           data-testid="sidebar-workspace"
           title={data.workspace.name}
           className={cn(
-            "group/ws flex h-10 min-w-0 flex-1 items-center gap-1.5 rounded-[10px] px-1 text-left data-popup-open:bg-foreground/5",
+            "group/ws flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 text-left data-popup-open:bg-foreground/5 pointer-coarse:h-11",
             rowHover,
           )}
         >
-          <WorkspaceAvatar src={data.workspace.avatar} className="size-6 rounded-[7px]" />
+          {/* 24px with the mark's corner radius (14 of 64), so the two read as a pair. */}
+          <WorkspaceAvatar src={data.workspace.avatar} className="size-6 rounded-[5px]" />
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">
             {data.workspace.name}
           </span>
@@ -442,17 +443,21 @@ export function AppSidebar({ data }: { data: ShellData }) {
             href={PROJECTS_HREF}
             onClick={closeOverlays}
             aria-label="Papertwig, all projects"
-            className={cn("shrink-0 rounded-[7px] p-0.5", rowHover)}
+            // A flex box, so the mark is centred, not set on a text line's baseline.
+            className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", rowHover)}
           >
             <LogoMark size={24} />
           </Link>
-          <span aria-hidden="true" className="text-subtle-foreground">
+          <span
+            aria-hidden="true"
+            className="flex h-8 items-center text-sm leading-none text-subtle-foreground"
+          >
             /
           </span>
           <WorkspaceMenu data={data} />
           <SidebarTrigger
             data-sidebar-hide=""
-            className="size-7 shrink-0 pointer-coarse:size-11"
+            className="size-8 shrink-0 pointer-coarse:size-11"
             label={isMobile ? "Close menu" : "Hide sidebar"}
             // On desktop this button slides away with the sidebar: focus goes to the top
             // bar's "Show sidebar" instead of being lost.
