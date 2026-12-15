@@ -12,32 +12,39 @@ import {
 import { useState } from "react";
 import { CreateForm } from "./create-form";
 
-// "New form": what to start from and a name, in a dialog; the form goes in `project`. On
-// success the action opens the builder. `trigger` is the element that opens it (the header button or an
-// empty-state card); `template` is the card picked when it opens.
+// "New form" (Forms) or "New waitlist" (Overview): a name in a dialog; the form goes in
+// `project`, at `host`. Forms has no templates for now (owner, Phase 5b); the waitlist
+// becomes the project's site later. `trigger` is the element that opens it.
 export function NewFormDialog({
   project,
+  host,
+  taken,
   defaultOpen = false,
   template = "blank",
   trigger,
 }: {
   project: { id: string; name: string };
+  host: string;
+  taken: readonly string[];
   defaultOpen?: boolean;
   template?: FormTemplate;
   trigger: React.ReactElement;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const what = template === "waitlist" ? "waitlist" : "form";
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={trigger} />
-      <DialogContent>
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>New form</DialogTitle>
+          <DialogTitle>New {what}</DialogTitle>
           <DialogDescription>
-            In {project.name}. It starts as a draft: nothing is public until you publish.
+            In {project.name}. It starts as a draft, so nothing is public until you publish.
           </DialogDescription>
         </DialogHeader>
-        {open ? <CreateForm project={project} template={template} /> : null}
+        {open ? (
+          <CreateForm project={project} host={host} taken={taken} template={template} />
+        ) : null}
       </DialogContent>
     </Dialog>
   );

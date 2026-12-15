@@ -50,6 +50,7 @@ export {
   FormId,
   FormName,
   formSlug,
+  freeSlug,
   RESERVED_FORM_SLUGS,
   SaveDraftInput,
 } from "./form-meta.ts";

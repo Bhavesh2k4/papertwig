@@ -2,6 +2,31 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-15: Account, and a New form without templates (Phase 5b, item 7)
+
+- Owner: the page is **Account** (tab, breadcrumb, ⌘K), not "Account settings"; the email
+  row says "You have signed in with this address." The sidebar's account link shows the
+  person's name (the email until they set one), truncated, with "Account:" for screen
+  readers and the full name and email on hover.
+- Every enabled button gets the pointer, from one base rule in `theme.css`. Why: Tailwind
+  4 dropped `cursor: pointer` on buttons, so Log out and every other button showed the
+  arrow; one rule fixes them all instead of a class on each. Sidebar rows fade their
+  hover fill in over 150ms.
+- Owner: no waitlist in Forms. "New form" is one field, Name, focused on open, with the
+  address under it as you type (`acme.papertwig.link/contact-us`); Enter creates it. The
+  Forms empty state has one "New form" button in place of the Blank form and Waitlist
+  cards. Templates come back before Phase 6 (owner). Why the address: a form's slug is
+  set from its name once and never changes, so the dialog is the only place to see it.
+  It is worked out with the server's own rule: `freeSlug` moved from `packages/db` to
+  core, so `-2` shows when the name is taken in the project.
+- A waitlist is still a form of kind `waitlist` (PRODUCT.md unchanged). It is started
+  from the project's Overview ("New waitlist"), which becomes "Open waitlist" once the
+  project has one: one waitlist per project (owner), shown in the UI only for now. The
+  server does not refuse a second one yet; that comes with the waitlist as the project's
+  site. Waitlists still show in the Forms list, tagged "Waitlist", until then.
+- Would change: the owner's templates (back in the dialog), or the waitlist moving out
+  of Forms entirely.
+
 ## 2026-12-15: Plants instead of birds (Phase 5b, item 6)
 
 - Owner: the three tools are named after plants. Magpie Forms becomes **Pitcher Forms**

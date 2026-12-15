@@ -24,7 +24,7 @@ import {
   usesOf,
 } from "./form-edit.ts";
 import { logicForm } from "./form-logic.arbitraries.ts";
-import { CreateFormInput, formSlug, SaveDraftInput } from "./form-meta.ts";
+import { CreateFormInput, formSlug, freeSlug, SaveDraftInput } from "./form-meta.ts";
 import { Question } from "./form-questions.ts";
 import { FORM_LIMITS, LAYOUTS } from "./form-rules.ts";
 
@@ -358,6 +358,14 @@ describe("formSlug", () => {
     ["A".repeat(100), "a".repeat(56)],
   ])("%s → %s", (name, slug) => {
     expect(formSlug(name)).toBe(slug);
+  });
+});
+
+describe("freeSlug", () => {
+  it("keeps a free slug and numbers a taken one from 2", () => {
+    expect(freeSlug("contact", new Set())).toBe("contact");
+    expect(freeSlug("contact", new Set(["contact"]))).toBe("contact-2");
+    expect(freeSlug("contact", new Set(["contact", "contact-2", "contact-4"]))).toBe("contact-3");
   });
 });
 

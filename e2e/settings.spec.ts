@@ -2,7 +2,7 @@ import { expect, type Page, type Request, test } from "@playwright/test";
 import { openNewProject, projectAddress, projectName } from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
-// Phase 2 slice 5: profile name (Account settings since Phase 5b item 5), workspace name, export (JSON), delete workspace,
+// Phase 2 slice 5: profile name (Account since Phase 5b item 5), workspace name, export (JSON), delete workspace,
 // and another user or another site replaying those requests. Each test signs in a new
 // user, so it starts with an empty "My workspace".
 
@@ -75,10 +75,13 @@ test("profile and workspace names save, show in the sidebar and survive a reload
   const account = page.getByTestId("sidebar-account");
   await account.click();
   await expect(page).toHaveURL(ACCOUNT);
-  await expect(page).toHaveTitle("Account settings · Papertwig");
+  await expect(page).toHaveTitle("Account · Papertwig");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Account");
+  await expect(page.getByText("You have signed in with this address.")).toBeVisible();
   await expect(account).toHaveAttribute("aria-current", "page");
-  // A magic-link account has no name yet, so the account link's title is the email.
+  // A magic-link account has no name yet, so the account link shows the email.
   await expect(account).toHaveAttribute("title", email);
+  await expect(account).toHaveText(`Account: ${email}`);
 
   // Every account has a picture: a DiceBear avatar drawn on the server, no outside fetch.
   await expect(account.locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml/);
@@ -90,6 +93,7 @@ test("profile and workspace names save, show in the sidebar and survive a reload
   await saveName(page, "Name", "Ada Lovelace");
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   await expect(account).toHaveAttribute("title", `Ada Lovelace (${email})`);
+  await expect(account).toHaveText("Account: Ada Lovelace");
 
   await page.goto(SETTINGS);
   await expect(page).toHaveTitle("Settings · Papertwig");

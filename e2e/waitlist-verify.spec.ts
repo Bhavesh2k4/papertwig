@@ -4,7 +4,7 @@ import {
   formIdOf,
   humanChecked,
   openNewProject,
-  openWith,
+  openNewWaitlist,
   PHONE,
   projectAddress,
   projectName,
@@ -35,11 +35,7 @@ test("join a waitlist, confirm by opening the emailed link, and join again unnot
   await projectAddress(page).fill(project);
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(page).toHaveURL(`${app}/dashboard/projects/${project}`);
-  await page.goto(FORMS);
-  // No form yet: the Waitlist card opens the dialog with the template picked.
-  const dialog = page.getByRole("dialog", { name: "New form" });
-  await openWith(page.getByRole("button", { name: /^Waitlist/ }), dialog);
-  await expect(dialog.getByRole("radio", { name: /^Waitlist/ })).toBeChecked();
+  const dialog = await openNewWaitlist(page, project);
   await dialog.getByLabel("Name", { exact: true }).fill("Launch");
   await dialog.getByRole("button", { name: "Create waitlist" }).click();
   await expect(page).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));

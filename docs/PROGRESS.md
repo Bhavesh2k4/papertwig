@@ -12,8 +12,8 @@ tested with a real message. Items 4 (Settings and Projects) and 5 (dashboard she
 on branch `settings-compact` (below); not yet pushed. Item 5 adds migration 0021
 (`project_star`) and sets every workspace to Starter until billing (owner, 2026-12-15): the
 next production deploy would do the same there.
-Item 6 (plants instead of birds) is on branch `plant-names`, cut from `settings-compact`;
-not pushed.
+Items 4 to 6 merged as PR #55 and deployed (2026-12-15). Item 7 (Account and New form) is
+on branch `account-and-new-form`; not pushed.
 **Phase 5:** Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
 (`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) waits
 until after Phase 5b (owner, 2026-12-14). Production was not deployed for slice 7; its next
@@ -39,6 +39,24 @@ owner's check of a real summary on preview.
 owner names them; added 2026-12-14: pictures on any page of the form; slice 6 took the
 logo), then Phase 5 slice 8 (templates) and the Phase 5 exit gate, then Phase 6 (billing
 and custom domains).
+
+## Phase 5b item 7: Account and New form, 2026-12-15
+
+- Branch `account-and-new-form` from `main` after PR #55 (plants, shell, settings) was
+  merged and deployed. Account renamed; the sidebar shows the person's name; buttons
+  point; sidebar hover fades. New form: Name only, with a live address; no templates or
+  waitlist in Forms; "New waitlist" (then "Open waitlist") on Overview (DECISIONS
+  2026-12-15, item 7). `template-cards.tsx` deleted (unused). `freeSlug` moved to core.
+- Evidence: `pnpm check`, `typecheck`, `test` 1357/1357 (the list grows 719 to 720 with
+  the `freeSlug` test; it passes), `build`. Full `pnpm e2e` with `pnpm dev` stopped:
+  143/145; the two failures (form-renderer steps layout, exit gate) pass alone (17/17).
+  New or changed e2e: Account title, h1, email text and the sidebar name; the waitlist
+  started from Overview by keyboard with the address following the name and "Open
+  waitlist" afterwards; `?new=1` with the name focused and `contact-2` past a taken
+  `contact`. The six waitlist specs start from Overview.
+- Screenshots looked at: Forms empty state and the dialog at 1440 px, the dialog at 390
+  px, Overview with the sidebar's truncated email and Log out hovered.
+- Not checked: a screen reader reading the address line.
 
 ## Phase 5b item 6: plants instead of birds, 2026-12-15
 

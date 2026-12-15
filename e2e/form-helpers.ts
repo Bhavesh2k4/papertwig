@@ -46,14 +46,23 @@ export async function openNewProject(page: Page): Promise<void> {
 
 /**
  * Opens the "New form" dialog on the forms page and returns it: from the header button,
- * or from the Blank form card while the workspace has no form (the button is hidden then).
+ * or from the empty state's button while the project has no form (one of them shows).
  */
 export async function openNewForm(page: Page): Promise<Locator> {
   const dialog = page.getByRole("dialog", { name: "New form" });
-  const trigger = page
-    .getByRole("button", { name: "New form", exact: true })
-    .or(page.getByRole("button", { name: /^Blank form/ }));
-  await openWith(trigger, dialog);
+  await openWith(page.getByRole("button", { name: "New form", exact: true }), dialog);
+  return dialog;
+}
+
+/**
+ * Opens "New waitlist" on the project's Overview and returns it. The Overview is loaded
+ * afresh: the one the create-project redirect lands on renders again about 200ms later,
+ * which would close a dialog opened on it.
+ */
+export async function openNewWaitlist(page: Page, project: string): Promise<Locator> {
+  await page.goto(`${app}/dashboard/projects/${project}`);
+  const dialog = page.getByRole("dialog", { name: "New waitlist" });
+  await openWith(page.getByRole("button", { name: "New waitlist" }), dialog);
   return dialog;
 }
 
