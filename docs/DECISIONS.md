@@ -38,6 +38,22 @@ Newest first. Format: date, decision, why, what would make us change it.
   scrolling inside a focusable box; one line per delivery, the response id on hover.
   Headers and the delivery rules fold into one closed "Headers and retries" section
   (a native `<details>`). Shorter copy throughout.
+## 2026-12-16: End-to-end tests on three runners; docs-only changes skip the slow jobs
+
+- Owner: CI took 6 to 7 minutes. The browser tests were 5.3 of them (145 tests on 2
+  workers, plus about 50 s building the apps); lint, types, unit tests and build take
+  1.3 minutes, database tests 1. Now Playwright's `--shard` splits the test files over
+  three runners. Each still builds the apps and runs the sign-in setup.
+- The ruleset on `main` requires a check named "End-to-end tests", so the shards are
+  "End-to-end tests (1/3)" and so on, and a last job with the old name passes only when
+  every shard passed (or all were skipped for docs).
+- A "What changed" job skips the database and browser tests when only `docs/` or
+  Markdown files changed. Not `paths-ignore`: a required check that never starts blocks
+  the merge, a skipped one counts as passed. Lint, types, unit tests and build always run.
+- Not chosen: more workers on one runner (tests already time out under load locally);
+  one build shared by the shards (artifact upload and download for about 50 s saved).
+- Would change: shards growing uneven (Playwright splits by file), or a paid plan's
+  bigger runners.
 
 ## 2026-12-15: Plants instead of birds (Phase 5b, item 6)
 
