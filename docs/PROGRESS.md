@@ -12,6 +12,8 @@ tested with a real message. Items 4 (Settings and Projects) and 5 (dashboard she
 on branch `settings-compact` (below); not yet pushed. Item 5 adds migration 0021
 (`project_star`) and sets every workspace to Starter until billing (owner, 2026-12-15): the
 next production deploy would do the same there.
+Item 6 (plants instead of birds) is on branch `plant-names`, cut from `settings-compact`;
+not pushed.
 **Phase 5:** Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
 (`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) waits
 until after Phase 5b (owner, 2026-12-14). Production was not deployed for slice 7; its next
@@ -37,6 +39,26 @@ owner's check of a real summary on preview.
 owner names them; added 2026-12-14: pictures on any page of the form; slice 6 took the
 logo), then Phase 5 slice 8 (templates) and the Phase 5 exit gate, then Phase 6 (billing
 and custom domains).
+
+## Phase 5b item 6: plants instead of birds, 2026-12-15
+
+- Pitcher Forms, Acorn Feedback and Dandelion Testimonials replace Magpie Forms, Owl Board
+  and Parrot Wall in page titles, the top bar, the form settings hint, `/dev/ui`, tests
+  and docs (DECISIONS 2026-12-15). Routes, tables and code words are unchanged.
+- Bird drawings, their WebP files, the `Bird` component and the bird marks are deleted.
+  `PlantMark` (line drawings from the owner's references) is used in tool tiles, empty
+  states and tool placeholders. New fixed artwork tokens `--plant-*`. No dependencies.
+- Evidence: `pnpm check`, `typecheck`, `test` 1357/1357, `build`. `/dev/ui` screenshots at
+  390 and 1440 px looked at (marks, badges, tool accents, empty state, drawings at 64 to
+  256 px), no console errors.
+- Tool tiles: the plant now fills its tile (20, 22 and 28 px marks; owner).
+- Full `pnpm e2e` with `pnpm dev` stopped: 135/145; rerun of the 10 failures alone: 9 pass
+  (timing under load). Still failing: shell "390px: the menu opens as a sheet, Escape
+  closes it and focus returns" (focus does not return to Open menu). It fails the same
+  without this branch's changes, on `67b2323` (sidebar header), so it is not from the
+  rename; not fixed here.
+- Signed-in screenshots at 390 and 1440 px looked at: overview Tools card, top bar tiles,
+  the Forms empty state, the Feedback and Testimonials placeholders.
 
 ## Phase 5b item 5: dashboard shell with projects in the sidebar, 2026-12-15
 

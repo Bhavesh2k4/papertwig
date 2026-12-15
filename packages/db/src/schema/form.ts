@@ -15,7 +15,7 @@ import {
 import { organization } from "./auth.ts";
 import { project } from "./project.ts";
 
-// A Magpie form (Phase 3 slice 4). The builder saves `draft_schema`, checked by core's
+// A Pitcher form (Phase 3 slice 4). The builder saves `draft_schema`, checked by core's
 // FormDraft before it gets here. `draft_revision` goes up by one on every save, so a save
 // from a stale tab is refused instead of overwriting newer work. The project key includes
 // workspace_id, so a form can only be in its own workspace's project. Publishing (slice 5)

@@ -115,18 +115,18 @@ test.describe("dashboard shell (signed in)", () => {
     const nav = projectsNav(page);
     const pages = [
       { label: "Overview", path: "", h1: "Overview", tool: null, empty: null },
-      { label: "Forms", path: "/forms", h1: "Magpie Forms", tool: "forms", empty: "No forms yet" },
+      { label: "Forms", path: "/forms", h1: "Pitcher Forms", tool: "forms", empty: "No forms yet" },
       {
         label: "Feedback",
         path: "/feedback",
-        h1: "Owl Board",
+        h1: "Acorn Feedback",
         tool: "feedback",
         empty: "No ideas yet",
       },
       {
         label: "Testimonials",
         path: "/testimonials",
-        h1: "Parrot Wall",
+        h1: "Dandelion Testimonials",
         tool: "testimonials",
         empty: "No testimonials yet",
       },
@@ -362,7 +362,7 @@ test.describe("dashboard shell (signed in)", () => {
     await projectsNav(page).getByRole("link", { name: "Feedback" }).click();
     await expect(page).toHaveURL(`${prod}/dashboard/projects/${slug}/feedback`);
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Owl Board");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Acorn Feedback");
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );

@@ -17,11 +17,11 @@ Refresh the UI of the Papertwig dashboard app (`app`) and the shared pages, usin
 1. `404.html`: shared not-found page for every tool. Use `brand/404-torn.svg` as the illustration. Return a real HTTP 404 status with `noindex`. One button, "Back to home". The "You asked for" box shows the requested URL.
 2. `signin.html` and `signin-check-email.html` (replaced on 2026-12-14 by the owner's `signin-v2.html` and `signin-v2-states.html`; see DESIGN.md, Sign-in): magic-link sign-in with Better Auth. Email comes first and Google second. After sending, show the check-your-email state, with "Send it again" and "Use a different email". Use the expiry from our Better Auth config, not a hard-coded "5 minutes". For Google, use the official Google sign-in button and its G logo.
 3. `dashboard-home.html`: the app shell (sidebar and top bar) plus the home page. Every app page uses this shell.
-4. `settings.html`, `projects.html`, `tool-forms.html`, `tool-forms-empty.html`: inside the shell. Owl Board and Parrot Wall follow the same tool-page pattern (header, filter tabs, table, empty state), with their own columns.
+4. `settings.html`, `projects.html`, `tool-forms.html`, `tool-forms-empty.html`: inside the shell. Acorn Feedback and Dandelion Testimonials follow the same tool-page pattern (header, filter tabs, table, empty state), with their own columns.
 
 **Design tokens**
 - Background cream `#fcfaf3`. Sidebar `#f6f3ea`. Cards white. Borders `#e4dfd2`, row dividers `#ece7db`. Ink `#0b0b0c`. Muted text `#5c5a54` and `#8a867c`. Danger `#b3261e`.
-- Tool tints, used only as small tiles behind tool icons: Magpie `#e1e5ff`, Owl `#fff1b8`, Parrot `#ffdcee`.
+- Tool tints, used only as small tiles behind tool icons: Forms `#e1e5ff`, Feedback `#fff1b8`, Testimonials `#ffdcee`.
 - Headings: Bricolage Grotesque 800 with tight tracking (about −0.035em). UI text: Inter 400/500/600. Addresses and links: monospace.
 - Radii: 8px for inputs and buttons, 12px for cards. Borders are 1px. No thick outlines, hard shadows or pill inputs inside the app.
 - Tool icons and the workspace icon are placeholders. Use my asset files for them.

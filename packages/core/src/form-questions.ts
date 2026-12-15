@@ -1,4 +1,4 @@
-// One Zod schema per question type (PRODUCT.md, Magpie Forms). Each checks only itself:
+// One Zod schema per question type (PRODUCT.md, Pitcher Forms). Each checks only itself:
 // its own ids, ranges and lists. Checks across questions are in form.ts and
 // form-logic-schema.ts.
 

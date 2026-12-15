@@ -56,7 +56,7 @@ export function DisplaySettings({ draft, edit }: { draft: FormDefinition; edit: 
         checked
         disabled
         onChange={() => {}}
-        hint="Always on: Magpie Forms keeps no IP address, device or location with responses."
+        hint="Always on: Pitcher Forms keeps no IP address, device or location with responses."
       />
       <SwitchField
         label="“Made with papertwig”"

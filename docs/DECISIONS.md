@@ -2,6 +2,31 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-15: Plants instead of birds (Phase 5b, item 6)
+
+- Owner: the three tools are named after plants. Magpie Forms becomes **Pitcher Forms**
+  (a pitcher plant catches what falls in), Owl Board becomes **Acorn Feedback** (small
+  ideas grow into oaks) and Parrot Wall becomes **Dandelion Testimonials** (its seeds
+  spread, like word of mouth). Each name pairs the plant with the tool's plain word, as
+  the sidebar labels do. Replaces "Three tools, three birds" (2026-12-02). Code, tables
+  and routes keep their plain words, so nothing in the database or URLs changes.
+- Considered: Sage, Bamboo, Sprout and Thyme for the board; Ivy, Laurel, Bouquet and
+  Sunflower for testimonials, with Wall, Field or Meadow as the second word. Bamboo
+  risks being confused with BambooHR, and Sprout with Sprout Social; Ivy and Laurel need
+  explaining. Trademarks and domains for the chosen names are not checked yet.
+- The bird drawings, the WebP files made from them and the flat bird marks are deleted
+  (owner). In their place, `PlantMark`: line drawings made from the owner's three
+  references, one SVG per plant for every size (12px tool tiles to 256px); from 48px up
+  the lines stay about 3px wide. This removes the `Bird` component, its `next/image` use and the
+  `cwebp` step.
+- Their colours are new fixed artwork tokens (`--plant-leaf`, `--plant-clay`,
+  `--plant-acorn`, `--plant-acorn-light`, `--plant-dandelion`). Why: the theme's only
+  green is `--success`, which DESIGN.md keeps for success messages. The marks are
+  decorative and always sit next to the tool's name, so they carry no text contrast.
+- Tool colours stay blue, yellow and pink. Old entries below keep the bird names as
+  history; `docs/design/landing-reference.html` still draws birds and stays as it was.
+- Would change: a trademark conflict on a name, or the owner's own artwork for the marks.
+
 ## 2026-12-15: Page names only in the top bar; Papertwig and workspace in the sidebar (Phase 5b, item 5)
 
 - Owner: the page's name was in the top bar and again as the body's title; now only the

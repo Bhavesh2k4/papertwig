@@ -98,7 +98,7 @@ export default async function AnalyticsPage({
 
         {funnel.views === 0 && funnel.starts === 0 && funnel.completions === 0 ? (
           <EmptyState
-            bird="magpie"
+            plant="pitcher"
             title={form.published ? "No visits yet" : "Not published yet"}
             description={
               form.published

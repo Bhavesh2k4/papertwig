@@ -26,7 +26,7 @@ export function TopBarProvider({
 
 /**
  * Sticky bar above every dashboard page, drawn by the page itself (PageFrame) so it can hold
- * the page's actions on the right. On the left, where you are ("Acme / Magpie Forms"): the
+ * the page's actions on the right. On the left, where you are ("Acme / Pitcher Forms"): the
  * last crumb is the page's one h1; the body repeats no title (owner, 2026-12-15). The
  * sidebar button is inside the sidebar; this bar shows one only when the sidebar is hidden
  * on desktop, or is off-screen under 1024px.

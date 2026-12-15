@@ -11,22 +11,23 @@ differentiator.
 
 ## Names
 
-The product is **Papertwig**. It has three tools, each a bird perched on the twig.
-Show the bird name with its plain function word: "Parrot Wall", never "Parrot" alone.
+The product is **Papertwig**. It has three tools, each a plant growing from the twig
+(owner, 2026-12-15; they were birds before). Show the plant name with its plain function
+word: "Dandelion Testimonials", never "Dandelion" alone.
 
-| Tool | Name | Like | Why this bird | Phases |
+| Tool | Name | Like | Why this plant | Phases |
 |---|---|---|---|---|
-| Forms, including the waitlist template | **Magpie Forms** | Youform | Magpies collect things | 3 to 4 |
-| Ideas board, roadmap and changelog tab | **Owl Board** | Canny | Listens to feedback | 8 |
-| Testimonials | **Parrot Wall** | Senja | Repeats what people say | 9 |
+| Forms, including the waitlist template | **Pitcher Forms** | Youform | A pitcher plant catches what falls in | 3 to 4 |
+| Ideas board, roadmap and changelog tab | **Acorn Feedback** | Canny | Small ideas grow into oaks | 8 |
+| Testimonials | **Dandelion Testimonials** | Senja | Its seeds spread, like word of mouth | 9 |
 
-A waitlist is a template inside Magpie Forms, not a separate tool. The changelog is a tab
-inside Owl Board. The dashboard is just "the dashboard". Do not add more bird names.
+A waitlist is a template inside Pitcher Forms, not a separate tool. The changelog is a tab
+inside Acorn Feedback. The dashboard is just "the dashboard". Do not add more plant names.
 
 In code, database tables, routes and API names use the plain words (`form`, `waitlist`,
-`idea`, `changelog_post`, `testimonial`). Bird names live only in UI copy, marketing and
+`idea`, `changelog_post`, `testimonial`). Plant names live only in UI copy, marketing and
 illustrations. In the dashboard the sidebar uses plain names (Forms, Feedback,
-Testimonials) and the top bar shows the bird name of the open tool. The tools live under the main domain (`/forms`, `/feedback`,
+Testimonials) and the top bar shows the plant name of the open tool. The tools live under the main domain (`/forms`, `/feedback`,
 `/testimonials`); do not buy separate domains for them.
 
 ## Principles
@@ -37,11 +38,11 @@ Testimonials) and the top bar shows the bird name of the open tool. The tools li
 
 ## Release order
 
-1. Magpie Forms, with the waitlist template (launch with this)
-2. Owl Board: ideas, roadmap and changelog tab
-3. Parrot Wall: testimonials
+1. Pitcher Forms, with the waitlist template (launch with this)
+2. Acorn Feedback: ideas, roadmap and changelog tab
+3. Dandelion Testimonials
 
-## 1. Magpie Forms (with a waitlist template)
+## 1. Pitcher Forms (with a waitlist template)
 
 **Question types:** short text, long text, email, phone, number, date, address,
 contact information (name, email, phone), single choice, multiple choice, dropdown,
@@ -92,7 +93,7 @@ disposable email domains.
   counted, and the owner is asked to upgrade. The visitor sees success.
 - Given an unverified invitee, then the referrer's position does not change.
 
-## 2. Owl Board (ideas, roadmap, changelog tab)
+## 2. Acorn Feedback (ideas, roadmap, changelog tab)
 
 - Markdown posts with tags, draft and publish, hosted page, RSS feed.
 - Embed: launcher button with unread dot, drawer with latest posts.
@@ -102,7 +103,7 @@ disposable email domains.
 - Webhook on new post, new idea and status change.
 - No open comments. No email digests in V1.
 
-## 3. Parrot Wall (testimonials)
+## 3. Dandelion Testimonials
 
 - Hosted collection form: rating, text, name, role, avatar (PNG, JPEG or WebP,
   up to 1 MB), optional YouTube or Loom link, explicit consent to publish.
@@ -146,7 +147,7 @@ with use, so it has its own allowance.
 **Emails.** Every plan gets a daily digest of new responses instead of an email per
 response; digests and sign-in links do not count against the allowance. Free's 100 are
 for waitlist and voter verification only. Paid plans can also switch on instant
-response emails, which count. Owl Board does not send a voter a second verification if
+response emails, which count. Acorn Feedback does not send a voter a second verification if
 they are already verified on the same project's waitlist. Over the allowance, new
 signups are saved but stay unverified until the next month, an upgrade or an email pack;
 nothing is refused and there is no surprise bill (owner confirmed). Email packs and extra domains are

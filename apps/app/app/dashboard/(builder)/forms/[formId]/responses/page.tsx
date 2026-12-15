@@ -143,7 +143,7 @@ export default async function ResponsesPage({
 
         {page.rows.length === 0 ? (
           <EmptyState
-            bird="magpie"
+            plant="pitcher"
             title={
               searching
                 ? "No responses match"

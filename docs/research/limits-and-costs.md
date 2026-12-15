@@ -27,7 +27,7 @@ We cannot win on "unlimited free responses", and do not need to. Our edge:
 
 1. **The bundle against its price.** Waitlist + testimonials + feedback board + a Pro
    form builder costs about $100+/mo across separate tools. Papertwig Pro is $19.
-2. **One audience across the tools.** A verified waitlist signup can vote on Owl Board
+2. **One audience across the tools.** A verified waitlist signup can vote on Acorn Feedback
    without verifying again, and later be asked for a testimonial. Separate tools cannot
    do this.
 3. **Built for launches.** Lead with the referral waitlist, where competitors' free
@@ -66,7 +66,7 @@ response.** At most 31 a month per workspace, only on days with new responses.
 | Daily digest to the owner | All plans. Not counted against the allowance (at most 31/mo). |
 | Instant "new response" email | Paid plans only, if switched on. Counts against the allowance. |
 | Waitlist verification | One per signup (referrals depend on it). Counts. |
-| Owl Board voter verification | Skipped if the person is already verified on the same project's waitlist. Otherwise counts. |
+| Acorn Feedback voter verification | Skipped if the person is already verified on the same project's waitlist. Otherwise counts. |
 | Sign-in links | Not counted (they go to our customers, not their visitors). |
 
 **Over the allowance:** nothing breaks and there is no surprise bill. New signups are saved

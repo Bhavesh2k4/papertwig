@@ -33,6 +33,9 @@ empty, error and success states, keyboard and contrast, checked at 390 and 1440 
   Settings), a workspace menu with placeholders, ⌘K search, a usage meter, Account
   settings on its own page. Every workspace on Starter until billing. DECISIONS
   2026-12-15. Branch `settings-compact`.
+- [x] **Plants instead of birds** (owner, 2026-12-15): Pitcher Forms, Acorn Feedback,
+  Dandelion Testimonials; bird drawings and marks deleted, plant line drawings
+  (`PlantMark`) in their place. DECISIONS 2026-12-15. Branch `plant-names`.
 - [ ] Pictures on any page of the form (owner, 2026-12-14).
 - [ ] Waitlist confirmation email in the same look (owner, later).
 

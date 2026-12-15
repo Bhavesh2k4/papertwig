@@ -19,14 +19,14 @@ describe("project routes", () => {
   it("reads the project and page from a path", () => {
     expect(projectRoute("/dashboard/projects/acme")?.page.label).toBe("Overview");
     expect(projectRoute("/dashboard/projects/acme/")?.slug).toBe("acme");
-    expect(projectRoute("/dashboard/projects/acme/forms")?.page.title).toBe("Magpie Forms");
+    expect(projectRoute("/dashboard/projects/acme/forms")?.page.title).toBe("Pitcher Forms");
     expect(projectRoute("/dashboard/projects/acme/settings")?.page.label).toBe("Settings");
     expect(projectRoute("/dashboard/projects")).toBeNull();
     expect(projectRoute("/dashboard/projects/acme/nothing")).toBeNull();
     expect(projectRoute("/dashboard/forms")).toBeNull();
   });
 
-  it("uses plain names in the sidebar and bird names as tool titles", () => {
+  it("uses plain names in the sidebar and plant names as tool titles", () => {
     expect(projectPages.map((p) => p.label)).toEqual([
       "Overview",
       "Forms",
@@ -35,9 +35,9 @@ describe("project routes", () => {
       "Settings",
     ]);
     expect(projectPages.filter((p) => p.tool).map((p) => p.title)).toEqual([
-      "Magpie Forms",
-      "Owl Board",
-      "Parrot Wall",
+      "Pitcher Forms",
+      "Acorn Feedback",
+      "Dandelion Testimonials",
     ]);
     expect(projectHref("acme", "/forms")).toBe("/dashboard/projects/acme/forms");
   });
@@ -51,7 +51,7 @@ describe("project routes", () => {
     const projects = [{ slug: "acme", name: "Acme" }];
     expect(crumbsFor("/dashboard/projects/acme/forms", projects)).toEqual([
       { label: "Acme", href: "/dashboard/projects/acme" },
-      { label: "Magpie Forms", tool: "forms" },
+      { label: "Pitcher Forms", tool: "forms" },
     ]);
     expect(crumbsFor("/dashboard/projects/acme/settings", projects)).toEqual([
       { label: "Acme", href: "/dashboard/projects/acme" },

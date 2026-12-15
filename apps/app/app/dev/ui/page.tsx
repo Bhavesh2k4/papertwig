@@ -1,4 +1,3 @@
-import { Bird } from "@papertwig/ui/bird";
 import { Alert, AlertDescription, AlertTitle } from "@papertwig/ui/components/alert";
 import { Badge } from "@papertwig/ui/components/badge";
 import { Button, ButtonArrow } from "@papertwig/ui/components/button";
@@ -19,7 +18,7 @@ import { Skeleton } from "@papertwig/ui/components/skeleton";
 import { Sticker } from "@papertwig/ui/components/sticker";
 import { Textarea } from "@papertwig/ui/components/textarea";
 import { Accent, Display, Eyebrow, Highlight } from "@papertwig/ui/components/typography";
-import { BirdMark, Logo, LogoMark } from "@papertwig/ui/marks";
+import { Logo, LogoMark, PlantMark } from "@papertwig/ui/marks";
 import { CircleAlertIcon, CircleCheckIcon, Loader2Icon, PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -132,18 +131,18 @@ export default function DevUiPage() {
 
       <Section
         id="marks"
-        title="Logo and bird marks"
-        note="Flat marks for nav, tool pages, the tool switcher and favicons."
+        title="Logo and plant marks"
+        note="Line drawings for the top bar, tool tiles, tool pages and empty states."
       >
         <div className="flex flex-wrap items-center gap-8">
           <Logo size={40} />
           <LogoMark size={48} title="Papertwig" />
-          <BirdMark bird="magpie" size={48} title="Magpie Forms" />
-          <BirdMark bird="owl" size={48} title="Owl Board" />
-          <BirdMark bird="parrot" size={48} title="Parrot Wall" />
-          <BirdMark bird="magpie" size={56} badge title="Magpie Forms" />
-          <BirdMark bird="owl" size={56} badge title="Owl Board" />
-          <BirdMark bird="parrot" size={56} badge title="Parrot Wall" />
+          <PlantMark plant="pitcher" size={48} title="Pitcher Forms" />
+          <PlantMark plant="acorn" size={48} title="Acorn Feedback" />
+          <PlantMark plant="dandelion" size={48} title="Dandelion Testimonials" />
+          <PlantMark plant="pitcher" size={56} badge title="Pitcher Forms" />
+          <PlantMark plant="acorn" size={56} badge title="Acorn Feedback" />
+          <PlantMark plant="dandelion" size={56} badge title="Dandelion Testimonials" />
         </div>
       </Section>
 
@@ -262,7 +261,7 @@ export default function DevUiPage() {
       >
         <div className="rounded-xl border bg-background p-6">
           <PageHeader
-            title="Magpie Forms"
+            title="Pitcher Forms"
             description="Forms and waitlists."
             action={
               <Button>
@@ -279,7 +278,7 @@ export default function DevUiPage() {
       <Section
         id="states"
         title="States"
-        note="The hand-drawn sketches live here: empty states and other in-app moments."
+        note="Plant drawings live here: empty states and other in-app moments."
       >
         <div className="grid gap-6 md:grid-cols-2">
           <div className="grid content-start gap-2">
@@ -291,7 +290,7 @@ export default function DevUiPage() {
           <div className="grid gap-2" data-tool="forms">
             <h3 className="font-semibold">Empty</h3>
             <EmptyState
-              bird="magpie"
+              plant="pitcher"
               title="No forms yet"
               description="Start from the waitlist template and publish in a minute."
               action={<Button>Create a form</Button>}
@@ -310,11 +309,11 @@ export default function DevUiPage() {
         </div>
       </Section>
 
-      <Section id="sketches" title="Sketches">
+      <Section id="drawings" title="Plant drawings">
         <div className="flex flex-wrap items-end gap-8">
-          <Bird bird="magpie" size={64} alt="Magpie, 64px" />
-          <Bird bird="owl" size={128} alt="Owl, 128px" />
-          <Bird bird="parrot" size={256} alt="Parrot, 256px" />
+          <PlantMark plant="pitcher" size={64} title="Pitcher plant, 64px" />
+          <PlantMark plant="acorn" size={128} title="Acorn, 128px" />
+          <PlantMark plant="dandelion" size={256} title="Dandelion, 256px" />
         </div>
       </Section>
     </main>

@@ -2,7 +2,6 @@ import { formUrl } from "@papertwig/core";
 import { timeAgo } from "@papertwig/core/dashboard";
 import { formResponseStats } from "@papertwig/db/activity";
 import { listForms } from "@papertwig/db/form";
-import { Bird } from "@papertwig/ui/bird";
 import { Badge } from "@papertwig/ui/components/badge";
 import { Button } from "@papertwig/ui/components/button";
 import {
@@ -14,6 +13,7 @@ import {
   TableRow,
 } from "@papertwig/ui/components/table";
 import { cn } from "@papertwig/ui/lib/utils";
+import { PlantMark } from "@papertwig/ui/marks";
 import { PlusIcon, SearchIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -27,7 +27,7 @@ import { FormRowActions } from "../../../forms/form-row-actions";
 import { NewFormDialog } from "../../../forms/new-form-dialog";
 import { TEMPLATE_CARDS, TemplateIcon, TemplateText } from "../../../forms/template-cards";
 
-export const metadata: Metadata = { title: "Magpie Forms" };
+export const metadata: Metadata = { title: "Pitcher Forms" };
 export const dynamic = "force-dynamic";
 
 const FILTERS = [
@@ -40,7 +40,7 @@ type Filter = (typeof FILTERS)[number]["key"];
 const number = new Intl.NumberFormat("en-GB");
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
 
-// One project's forms (Magpie Forms): status filter, a name filter and the table.
+// One project's forms (Pitcher Forms): status filter, a name filter and the table.
 export default async function FormsPage({
   params: route,
   searchParams,
@@ -100,7 +100,7 @@ export default async function FormsPage({
       <div data-tool="forms" className="grid gap-6">
         {forms.length === 0 ? (
           <div className="mt-12 flex flex-col items-center text-center">
-            <Bird bird="magpie" size={128} alt="" />
+            <PlantMark plant="pitcher" size={128} />
             <h2 className="mt-5 font-display text-2xl font-extrabold tracking-[-0.03em]">
               No forms yet
             </h2>

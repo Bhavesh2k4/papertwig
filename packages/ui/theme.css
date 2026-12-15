@@ -31,13 +31,13 @@
   --blue-300: #b6c9fe;
   --blue-400: #92adfd;
   --blue-500: #6a8cff;
-  --blue-600: #3447ff; /* base: Magpie Forms */
+  --blue-600: #3447ff; /* base: Pitcher Forms */
   --blue-700: #2c3cde;
   --blue-800: #1e29aa;
   --blue-900: #111679;
   --yellow-50: #fff7dc;
   --yellow-100: #ffedaf;
-  --yellow-200: #f9d44d; /* base: Owl Board, highlight */
+  --yellow-200: #f9d44d; /* base: Acorn Feedback, highlight */
   --yellow-300: #f6c307;
   --yellow-400: #dda813;
   --yellow-500: #bf8b07;
@@ -48,7 +48,7 @@
   --pink-50: #fff3f8;
   --pink-100: #ffe5f0;
   --pink-200: #ffcee5;
-  --pink-300: #ff9acd; /* base: Parrot Wall */
+  --pink-300: #ff9acd; /* base: Dandelion Testimonials */
   --pink-400: #fe7fc5;
   --pink-500: #e45aad;
   --pink-600: #c03991;
@@ -115,6 +115,13 @@
   /* Fixed artwork colours, used only where named. */
   --torn-edge: #d6ccb6; /* the 404 illustration: the paper's torn edge */
   --torn-shadow: #1e170c; /* and the shade inside the hole */
+  /* The plant marks (marks.tsx), one plant per tool. Decorative: the tool's name is
+     always written next to them. Leaf green is not --success and is never used for text. */
+  --plant-leaf: #93a84f;
+  --plant-clay: #d58e66; /* the pitcher's rim */
+  --plant-acorn: #c4873a;
+  --plant-acorn-light: #dcae5e;
+  --plant-dandelion: #e2b94f;
   --google-blue: #4285f4; /* Google's "G" on the sign-in button: Google's branding */
   --google-green: #34a853; /* guidelines require its own four colours */
   --google-yellow: #fbbc05;

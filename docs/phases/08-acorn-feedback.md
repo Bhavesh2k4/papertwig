@@ -1,4 +1,4 @@
-# Phase 8: Owl Board (ideas, roadmap, changelog)
+# Phase 8: Acorn Feedback (ideas, roadmap, changelog)
 
 **Precondition:** 20 paying users, or the owner overrides in `DECISIONS.md`.
 

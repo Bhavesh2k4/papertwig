@@ -1,6 +1,6 @@
 # Phase 7: launch
 
-**Goal:** a calm site that sells Magpie Forms (with the waitlist template), and a service you can run.
+**Goal:** a calm site that sells Pitcher Forms (with the waitlist template), and a service you can run.
 
 ## Slices
 
