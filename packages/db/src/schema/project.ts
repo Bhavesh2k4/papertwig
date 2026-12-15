@@ -1,6 +1,16 @@
 import { sql } from "drizzle-orm";
-import { check, index, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
-import { organization } from "./auth.ts";
+import {
+  check,
+  foreignKey,
+  index,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { organization, user } from "./auth.ts";
 
 // A project groups a workspace's forms, boards and walls, and its slug is the public
 // subdomain (`<slug>.papertwig.link`), unique across all workspaces. The format check
@@ -32,5 +42,31 @@ export const project = pgTable(
       sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(${t.slug}) between 3 and 40`,
     ),
     check("project_name_length", sql`char_length(${t.name}) between 1 and 60`),
+  ],
+);
+
+// A star one person puts on a project, so it stays at the top of their sidebar. Per person,
+// not per workspace: a teammate's stars are their own. The composite key keeps a star
+// inside the project's workspace, and both go with the project or the person.
+export const projectStar = pgTable(
+  "project_star",
+  {
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "project_star_pk", columns: [t.userId, t.projectId] }),
+    foreignKey({
+      name: "project_star_project_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [project.workspaceId, project.id],
+    }).onDelete("cascade"),
+    index("project_star_workspace_user_idx").on(t.workspaceId, t.userId),
   ],
 );

@@ -113,10 +113,10 @@ test("past the monthly cap a response is kept and hidden; the visitor sees succe
   await addQuestion(page, "Short text", "Comment");
   await publish(page);
   const formId = formIdOf(formUrl);
-  // The Free plan's 1,000 responses this month are used up.
+  // The Starter plan's 10,000 responses this month are used up.
   await query(
     `insert into usage_counter (workspace_id, metric, period, count)
-     select workspace_id, 'responses', to_char(now() at time zone 'utc', 'YYYY-MM'), 1000
+     select workspace_id, 'responses', to_char(now() at time zone 'utc', 'YYYY-MM'), 10000
      from form where id = $1`,
     [formId],
   );

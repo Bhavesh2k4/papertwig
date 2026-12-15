@@ -70,13 +70,15 @@ export function FormBar({
   const tabs = formTabs(kind);
   return (
     <header className="relative z-30 flex h-14 items-center gap-2.5 border-b border-border bg-background pr-3 pl-2 max-md:h-[52px] max-md:gap-1">
-      <Link
-        href="/dashboard/forms"
+      <a
+        // Back to the forms of this form's project: the old address finds it. A plain link,
+        // as that address is a route handler that redirects, not a page to fetch.
+        href={`/dashboard/forms?form=${formId}`}
         aria-label="Back to forms"
         className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring max-md:size-10"
       >
         <ChevronLeftIcon aria-hidden className="size-[18px]" />
-      </Link>
+      </a>
       <h1 className="truncate text-sm font-semibold max-md:text-[0.9375rem]">{name}</h1>
       <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-[7px] py-0.5 text-[0.6875rem] font-semibold text-muted-foreground">
         {live ? <span aria-hidden className="size-1.5 rounded-full bg-live" /> : null}

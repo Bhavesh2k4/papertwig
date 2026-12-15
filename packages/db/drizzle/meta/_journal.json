@@ -148,6 +148,13 @@
       "when": 1797266559565,
       "tag": "0020_webhook_forms",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797336454936,
+      "tag": "0021_project_star",
+      "breakpoints": true
     }
   ]
 }

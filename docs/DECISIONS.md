@@ -2,6 +2,54 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-15: Dashboard shell with projects in the sidebar (Phase 5b, item 5)
+
+- Owner's sidebar design (Papertwig sidebar files, 2026-12-15), in our tokens: workspace
+  menu, Search ⌘K, Projects as a tree, the responses meter with Upgrade, Account settings
+  and Log out. Everything a project holds moves under its address:
+  `/dashboard/projects/<slug>` (Overview), `/forms`, `/feedback`, `/testimonials`,
+  `/settings`. Why: owner, clicking a project did nothing and forms showed no project.
+  This replaces "Left out ...: search, project switcher" (2026-12-12) and the top bar
+  holding each page's h1 (2026-12-12): the top bar now shows a breadcrumb, and each page's
+  header holds its h1 and actions.
+- `/dashboard`, `/dashboard/forms`, `/feedback` and `/testimonials` redirect to the same
+  page of the project this browser opened last (cookie `recent_projects`, up to ten ids,
+  path `/dashboard`), else the oldest; with no project, to Projects. The builder's back
+  arrow uses `/dashboard/forms?form=<id>` to find the form's project. A new project opens
+  on its Overview. "New form" has no project picker: it goes in the page's project.
+- Those redirects are route handlers (`route.ts`), not pages: a page's `redirect()` came
+  after the loading boundary had streamed the shell, so it answered 200 and redirected in
+  the browser (an extra hop; tests that navigated meanwhile were aborted). For the same
+  reason the loading skeleton moved from `(app)/loading.tsx` to each section (project
+  pages, projects list, Settings, Account), below `projects/[slug]/layout.tsx`, which
+  checks the project: another workspace's address answers 404, not a 200 saying "not
+  found". vinext, like Next.js, sets the status only for what is thrown above every
+  loading boundary.
+- Home's greeting is gone; its summaries (responses in a range, busiest form, latest
+  activity, tools) are each project's Overview, counted for that project only.
+- Stars (owner): table `project_star` (workspace, user, project; migration 0021), per
+  person, with a composite key to the project in the same workspace; it goes with the
+  project or the person. Any member can star. Past five projects the sidebar shows
+  Starred and Recent (only projects this browser opened) up to five, then "N more".
+- Workspace menu placeholders (owner): Invite people and New workspace open a "coming
+  soon" dialog, like Upgrade. Switch workspace lists the one workspace. Change if: invites
+  and more workspaces are built (after billing).
+- Responses meter: green, orange (`orange-600`) from 70%, red when the month is used up
+  (owner), with "This month’s responses are used up." under it.
+- The icon-only collapsed sidebar is gone (a tree does not fit 64px): on desktop the
+  button hides the sidebar and the choice is remembered; under 1024px it opens over the
+  page. Profile moved from Settings to Account settings (`/dashboard/account`); Settings
+  is the workspace's.
+- ⌘K search is our own combobox on the Dialog we have (projects, forms, pages; filtered in
+  the browser from what the layout already loads). No library: a short list needs none.
+- Every workspace is on Starter until billing (owner, 2026-12-15: to try every feature
+  before deciding what each plan holds). `workspace.ts` is still the one place. Free's
+  limits stay covered by the db and unit tests, which pass the plan in; the e2e tests
+  that checked Free's gates (webhooks, QR designer, password, one project) now check
+  Starter's. Change if:
+  billing starts (Phase 6). The next production deploy would give every workspace
+  Starter too; the owner decides before deploying.
+
 ## 2026-12-15: Settings and Projects redesign (Phase 5b, item 4)
 
 - Owner's references (Settings v3: tabs and grouped rows; Projects: empty, at the limit,

@@ -32,8 +32,8 @@ test("magic link: request, sign in, sign out", async ({ page }) => {
 
   const link = await magicLinkFor(email);
   await page.goto(link);
-  await expect(page).toHaveURL(`${app}/dashboard`);
-  await expect(page).toHaveTitle("Home · Papertwig");
+  await expect(page).toHaveURL(`${app}/dashboard/projects`);
+  await expect(page).toHaveTitle("Projects · Papertwig");
 
   const cookie = (await page.context().cookies()).find(
     (c) => c.name === "__Secure-better-auth.session_token",
@@ -45,11 +45,11 @@ test("magic link: request, sign in, sign out", async ({ page }) => {
     domain: "localhost",
   });
 
-  // Signed in, /sign-in goes straight to the dashboard.
+  // Signed in, /sign-in goes straight to the dashboard (Projects, in a new workspace).
   await page.goto(`${app}/sign-in`);
-  await expect(page).toHaveURL(`${app}/dashboard`);
+  await expect(page).toHaveURL(`${app}/dashboard/projects`);
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(`${app}/sign-in`);
   await page.goto(`${app}/dashboard`);
   await expect(page).toHaveURL(`${app}/sign-in`);
@@ -263,7 +263,7 @@ for (const [width, height] of [
 ] as const) {
   test(`${width}x${height}: sign-in fits without scrolling`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto(`${app}/sign-in`);
+    await page.goto(`${app}/sign-in`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Email me a sign-in link" }).click();
     await expect(page.locator("#email-hint > [data-on]")).toHaveText(
       "Enter your email to continue.",

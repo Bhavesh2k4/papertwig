@@ -119,6 +119,7 @@ export {
   ProjectSlug,
   projectLimitMessage,
   RenameProjectInput,
+  StarProjectInput,
 } from "./project.ts";
 export {
   NAME_MAX,

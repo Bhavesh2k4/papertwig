@@ -31,7 +31,7 @@ test("a join through a ref link counts for the referrer once confirmed", async (
   await projectName(page).fill("Site");
   await projectAddress(page).fill(project);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("list", { name: "Projects" })).toContainText(project);
+  await expect(page).toHaveURL(`${app}/dashboard/projects/${project}`);
   await page.goto(FORMS);
   const dialog = page.getByRole("dialog", { name: "New form" });
   await openWith(page.getByRole("button", { name: /^Waitlist/ }), dialog);

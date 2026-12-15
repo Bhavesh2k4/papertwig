@@ -7,6 +7,6 @@ setup("sign in", async ({ page }) => {
   const res = await requestLink(page.request, email, uniqueIp());
   expect(res.status()).toBe(303);
   await page.goto(await magicLinkFor(email));
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/dashboard\/projects$/); // a new workspace: create a project
   await page.context().storageState({ path: STATE_FILE });
 });

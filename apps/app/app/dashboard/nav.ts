@@ -1,72 +1,143 @@
 import type { ToolName } from "@papertwig/ui/marks";
 
-// Dashboard navigation. Plain names in the sidebar (`label`), bird names in the top bar,
-// on Home and in tab titles (`title`); plain words in the routes (AGENTS.md, DECISIONS
-// 2026-12-12). The sidebar and Home are built from these arrays: adding a tool adds one
-// row to each.
-export type NavItem = {
+// Dashboard navigation. Everything a project holds lives under its address:
+// /dashboard/projects/<slug> (Overview), /forms, /feedback, /testimonials and /settings.
+// Plain names in the sidebar (`label`), bird names in the breadcrumb, page headings and tab
+// titles (`title`); plain words in the routes (AGENTS.md, DECISIONS 2026-12-12).
+
+export const PROJECTS_HREF = "/dashboard/projects";
+export const SETTINGS_HREF = "/dashboard/settings";
+export const ACCOUNT_HREF = "/dashboard/account";
+
+export type ProjectPage = {
   /** The sidebar's name. */
   label: string;
-  /** The page's name: the top bar's heading and the tab title. */
+  /** The page's name: breadcrumb, heading and tab title. */
   title: string;
-  href: string;
-  /** The tool this item opens; its tile takes the tool's tint. */
+  /** After the project's address; "" is its Overview. */
+  path: "" | "/forms" | "/feedback" | "/testimonials" | "/settings";
   tool?: ToolName;
-  /** One line under the tool's name (the tool's page header). */
-  description?: string;
 };
 
-export const homeItem: NavItem = { label: "Home", title: "Home", href: "/dashboard" };
-
-export const toolItems: (NavItem & { tool: ToolName })[] = [
-  {
-    label: "Forms",
-    title: "Magpie Forms",
-    href: "/dashboard/forms",
-    tool: "forms",
-    description: "Forms and waitlists.",
-  },
-  {
-    label: "Feedback",
-    title: "Owl Board",
-    href: "/dashboard/feedback",
-    tool: "feedback",
-    description: "Ideas, roadmap and changelog.",
-  },
-  {
-    label: "Testimonials",
-    title: "Parrot Wall",
-    href: "/dashboard/testimonials",
-    tool: "testimonials",
-    description: "Testimonials on a wall.",
-  },
+export const projectPages: ProjectPage[] = [
+  { label: "Overview", title: "Overview", path: "" },
+  { label: "Forms", title: "Magpie Forms", path: "/forms", tool: "forms" },
+  { label: "Feedback", title: "Owl Board", path: "/feedback", tool: "feedback" },
+  { label: "Testimonials", title: "Parrot Wall", path: "/testimonials", tool: "testimonials" },
+  { label: "Settings", title: "Project settings", path: "/settings" },
 ];
 
-export const projectsItem: NavItem = {
-  label: "Projects",
-  title: "Projects",
-  href: "/dashboard/projects",
-};
+export function projectHref(slug: string, path: ProjectPage["path"] = ""): string {
+  return `${PROJECTS_HREF}/${slug}${path}`;
+}
 
-export const settingsItem: NavItem = {
-  label: "Settings",
-  title: "Settings",
-  href: "/dashboard/settings",
-};
+const clean = (pathname: string) => (pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname);
 
-export const navItems: NavItem[] = [homeItem, ...toolItems, projectsItem, settingsItem];
+/** The project address and page a path is on, or null off project pages. */
+export function projectRoute(pathname: string): { slug: string; page: ProjectPage } | null {
+  const m = /^\/dashboard\/projects\/([a-z0-9-]+)(\/[a-z]+)?(?:\/.*)?$/.exec(clean(pathname));
+  if (!m?.[1]) return null;
+  const page = projectPages.find((p) => p.path === (m[2] ?? ""));
+  return page ? { slug: m[1], page } : null;
+}
 
-/** Home matches only itself; every other item also matches the pages below it. */
+/** Every other item also matches the pages below it. */
 export function isActive(href: string, pathname: string): boolean {
-  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  if (href === homeItem.href) return path === href;
+  const path = clean(pathname);
   return path === href || path.startsWith(`${href}/`);
 }
 
+export type Crumb = { label: string; href?: string };
+
 /**
- * The item whose name heads the top bar on `pathname`. None on Home (its greeting is the
- * heading) and none on a path no item owns.
+ * The top bar's trail. On a project page: the project, then the page (a bird name for a
+ * tool). Elsewhere: the page's own name. The last crumb is the current page.
  */
-export function titleFor(pathname: string): NavItem | undefined {
-  return navItems.find((item) => item !== homeItem && isActive(item.href, pathname));
+export function crumbsFor(pathname: string, projects: { slug: string; name: string }[]): Crumb[] {
+  const route = projectRoute(pathname);
+  if (route) {
+    const project = projects.find((p) => p.slug === route.slug);
+    if (!project) return [];
+    return [{ label: project.name, href: projectHref(project.slug) }, { label: route.page.title }];
+  }
+  const path = clean(pathname);
+  if (path === PROJECTS_HREF) return [{ label: "All projects" }];
+  if (isActive(SETTINGS_HREF, path)) return [{ label: "Settings" }];
+  if (isActive(ACCOUNT_HREF, path)) return [{ label: "Account settings" }];
+  return [];
+}
+
+// --- Projects in the sidebar --------------------------------------------------------
+
+export const RECENT_COOKIE = "recent_projects";
+const RECENT_KEEP = 10;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Project ids from the cookie, most recent first; anything odd is dropped. */
+export function parseRecent(value: string | undefined): string[] {
+  if (!value) return [];
+  const ids = decodeURIComponent(value)
+    .split(",")
+    .filter((id) => UUID.test(id));
+  return [...new Set(ids)].slice(0, RECENT_KEEP);
+}
+
+/** The cookie after opening `id`: it moves to the front. */
+export function recentCookie(current: string[], id: string): string {
+  const ids = [id, ...current.filter((x) => x !== id)].slice(0, RECENT_KEEP);
+  return `${RECENT_COOKIE}=${encodeURIComponent(ids.join(","))}; Path=/dashboard; Max-Age=${60 * 60 * 24 * 365}; SameSite=Lax`;
+}
+
+export type ProjectGroup<P> = { label: "Starred" | "Recent" | null; items: P[] };
+
+/**
+ * Which projects the sidebar lists. Up to `max` fit in one unlabelled list: starred, then
+ * opened most recently, then the rest as created. Past that: Starred, then Recent (only
+ * projects this browser opened) up to `max` together, and `more` counts the rest. The
+ * current project is always listed.
+ */
+export function arrangeProjects<P extends { id: string }>(
+  projects: P[],
+  {
+    starred,
+    recent,
+    currentId,
+    max = 5,
+  }: {
+    starred: string[];
+    recent: string[];
+    currentId?: string;
+    max?: number;
+  },
+): { groups: ProjectGroup<P>[]; more: number } {
+  const byId = new Map(projects.map((p) => [p.id, p]));
+  const pick = (ids: string[]) => ids.flatMap((id) => byId.get(id) ?? []);
+  const stars = pick([...new Set(starred)]);
+  const starSet = new Set(stars.map((p) => p.id));
+  // Opened most recently first (the current one leads), then the rest as created.
+  const order = pick([...new Set([...(currentId ? [currentId] : []), ...recent])]);
+  const seen = new Set(order.map((p) => p.id));
+  const rest = [...order, ...projects.filter((p) => !seen.has(p.id))].filter(
+    (p) => !starSet.has(p.id),
+  );
+
+  if (projects.length <= max) {
+    return { groups: [{ label: null, items: [...stars, ...rest] }], more: 0 };
+  }
+  // Keep a place for the current project when it is not starred.
+  const currentUnstarred =
+    currentId !== undefined && byId.has(currentId) && !starSet.has(currentId);
+  const shownStars = stars.slice(0, currentUnstarred ? max - 1 : max);
+  const opened = rest.filter((p) => seen.has(p.id));
+  const shownRest = opened.slice(0, max - shownStars.length);
+  const groups: ProjectGroup<P>[] = [];
+  if (shownStars.length > 0) groups.push({ label: "Starred", items: shownStars });
+  if (shownRest.length > 0) groups.push({ label: "Recent", items: shownRest });
+  return { groups, more: projects.length - shownStars.length - shownRest.length };
+}
+
+/** Responses meter colour: calm, then a warning from 70%, then over the month's limit. */
+export function meterLevel(used: number, limit: number): "ok" | "warn" | "over" {
+  if (limit <= 0 || used >= limit) return "over";
+  return used / limit >= 0.7 ? "warn" : "ok";
 }

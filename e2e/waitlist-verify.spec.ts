@@ -34,7 +34,7 @@ test("join a waitlist, confirm by opening the emailed link, and join again unnot
   await projectName(page).fill("Site");
   await projectAddress(page).fill(project);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("list", { name: "Projects" })).toContainText(project);
+  await expect(page).toHaveURL(`${app}/dashboard/projects/${project}`);
   await page.goto(FORMS);
   // No form yet: the Waitlist card opens the dialog with the template picked.
   const dialog = page.getByRole("dialog", { name: "New form" });

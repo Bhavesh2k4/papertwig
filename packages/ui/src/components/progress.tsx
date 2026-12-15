@@ -3,7 +3,16 @@
 import { Progress as ProgressPrimitive } from "@base-ui/react/progress";
 import { cn } from "cn";
 
-function Progress({ className, children, value, ...props }: ProgressPrimitive.Root.Props) {
+function Progress({
+  className,
+  indicatorClassName,
+  children,
+  value,
+  ...props
+}: ProgressPrimitive.Root.Props & {
+  /** Classes for the filled part, such as a warning colour near a limit. */
+  indicatorClassName?: string;
+}) {
   return (
     <ProgressPrimitive.Root
       value={value}
@@ -18,7 +27,10 @@ function Progress({ className, children, value, ...props }: ProgressPrimitive.Ro
       >
         <ProgressPrimitive.Indicator
           data-slot="progress-indicator"
-          className="h-full bg-tool transition-all motion-reduce:transition-none"
+          className={cn(
+            "h-full bg-tool transition-all motion-reduce:transition-none",
+            indicatorClassName,
+          )}
         />
       </ProgressPrimitive.Track>
     </ProgressPrimitive.Root>

@@ -1,13 +1,17 @@
+import Link from "next/link";
+
 // A small browser window on a dotted tile: the project's address in the bar and its name
 // over grey lines, standing in for its pages. "lg" is the create form's live preview
 // (decorative); "sm" is a project card's, whose name is the card's heading and whose bar
-// holds the card's copy and open buttons (`actions`).
+// holds the card's copy and open buttons (`actions`). With `href`, the name is a link that
+// covers the whole window, so the card opens its project.
 export function SitePreview({
   name,
   slug,
   suffix,
   size = "lg",
   actions,
+  href,
   className,
 }: {
   name: string;
@@ -15,6 +19,7 @@ export function SitePreview({
   suffix: string;
   size?: "lg" | "sm";
   actions?: React.ReactNode;
+  href?: string;
   className?: string;
 }) {
   const lg = size === "lg";
@@ -31,7 +36,7 @@ export function SitePreview({
             : "inset-x-4 top-5 -bottom-6 group-hover/card:-translate-y-1"
         }`}
       >
-        <div className="flex h-9 items-center gap-1 border-b border-divider pr-1 pl-3">
+        <div className="relative z-10 flex h-9 items-center gap-1 border-b border-divider pr-1 pl-3">
           <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-border" />
           <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-border" />
           <span
@@ -57,7 +62,16 @@ export function SitePreview({
                 title={name}
                 className="truncate font-display text-base leading-tight font-extrabold tracking-[-0.03em]"
               >
-                {name}
+                {href ? (
+                  <Link
+                    href={href}
+                    className="rounded-sm outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:underline focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                  >
+                    {name}
+                  </Link>
+                ) : (
+                  name
+                )}
               </h2>
             )
           ) : (

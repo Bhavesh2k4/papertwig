@@ -1,15 +1,17 @@
 import { PLANS, pagesHost } from "@papertwig/core";
 import { listForms } from "@papertwig/db/form";
 import { listProjects } from "@papertwig/db/project";
+import { PageHeader } from "@papertwig/ui/components/page-header";
 import { ExternalLinkIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { pagesSite, withWorkspace } from "@/lib/server.ts";
-import { CopyButton } from "../../copy-button";
-import { UpgradeButton } from "../../upgrade-button";
-import { CreateProjectForm } from "./create-project-form";
-import { NewProject } from "./new-project";
-import { ProjectActions } from "./project-actions";
-import { SitePreview } from "./site-preview";
+import { CopyButton } from "../../../copy-button";
+import { projectHref } from "../../../nav";
+import { UpgradeButton } from "../../../upgrade-button";
+import { CreateProjectForm } from "../create-project-form";
+import { NewProject } from "../new-project";
+import { ProjectActions } from "../project-actions";
+import { SitePreview } from "../site-preview";
 
 export const metadata: Metadata = { title: "Projects" };
 export const dynamic = "force-dynamic";
@@ -38,13 +40,13 @@ export default async function ProjectsPage({
 
   if (projects.length === 0) {
     return (
-      <div className="mx-auto w-full max-w-[1000px] rounded-3xl border border-border bg-card p-2.5 shadow-auth-card md:mt-4">
+      <div className="w-full rounded-3xl border border-border bg-card p-2.5 shadow-auth-card md:mt-4">
         <CreateProjectForm
           suffix={site.hostSuffix}
           title={
-            <h2 className="font-display text-[1.75rem] leading-[1.1] font-extrabold tracking-[-0.03em] md:text-3xl">
+            <h1 className="font-display text-[1.75rem] leading-[1.1] font-extrabold tracking-[-0.03em] md:text-3xl">
               Create your first project
-            </h2>
+            </h1>
           }
         />
       </div>
@@ -54,10 +56,15 @@ export default async function ProjectsPage({
   const count = (projectId: string) => forms.filter((f) => f.projectId === projectId).length;
   const noun = (n: number) => (n === 1 ? "project" : "projects");
   return (
-    <div className="@container mx-auto grid w-full max-w-[1000px] gap-3.5">
-      <p className="px-0.5 text-[0.8125rem] text-muted-foreground tabular-nums">
-        {projects.length} of {limit} {noun(limit)} on {plan.name}
-      </p>
+    <div className="@container grid gap-6">
+      <PageHeader
+        title="All projects"
+        description={
+          <span className="tabular-nums">
+            {projects.length} of {limit} {noun(limit)} on {plan.name}
+          </span>
+        }
+      />
       <ul aria-label="Projects" className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
         {projects.map((p) => {
           const host = pagesHost(site, p.slug);
@@ -74,6 +81,7 @@ export default async function ProjectsPage({
                 slug={p.slug}
                 suffix={site.hostSuffix}
                 className="h-40"
+                href={projectHref(p.slug)}
                 actions={
                   <>
                     <CopyButton value={url} label={`Copy address of ${p.name}`} />

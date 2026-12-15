@@ -10,7 +10,7 @@ import {
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
 // Phase 3 slice 4 and the builder refresh: the full-screen form builder. Each test signs in
-// a new user, so it starts with an empty workspace (the Free plan allows one project).
+// a new user, so it starts with an empty workspace.
 
 const FORMS = `${app}/dashboard/forms`;
 
@@ -20,18 +20,17 @@ async function signIn(page: Page): Promise<void> {
   const email = uniqueEmail("e2e-builder");
   expect((await requestLink(page.request, email, ip)).status()).toBe(303);
   await page.goto(await magicLinkFor(email));
-  await expect(page).toHaveURL(`${app}/dashboard`);
+  await expect(page).toHaveURL(`${app}/dashboard/projects`);
 }
 
 async function newForm(page: Page, name = "Contact us"): Promise<string> {
   await page.goto(`${app}/dashboard/projects`);
   await openNewProject(page);
   await projectName(page).fill("Site");
-  await projectAddress(page).fill(`e2e-${crypto.randomUUID().slice(0, 8)}`);
+  const project = `e2e-${crypto.randomUUID().slice(0, 8)}`;
+  await projectAddress(page).fill(project);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(
-    page.getByRole("list", { name: "Projects" }).getByRole("heading", { level: 2 }),
-  ).toHaveCount(1);
+  await expect(page).toHaveURL(`${app}/dashboard/projects/${project}`);
   await page.goto(FORMS);
   await (await openNewForm(page)).getByLabel("Name", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Create form" }).click();
@@ -86,12 +85,11 @@ test("signed out, the forms pages go to sign-in", async ({ page }) => {
   }
 });
 
-test("with no project, the forms page asks for one first", async ({ page }) => {
+test("with no project, the forms address asks for one first", async ({ page }) => {
   await signIn(page);
   await page.goto(FORMS);
-  await expect(page.getByRole("heading", { name: "Create a project first" })).toBeVisible();
-  await page.getByRole("link", { name: "Go to Projects" }).click();
-  await expect(page).toHaveURL(`${app}/dashboard/projects?new=1`);
+  await expect(page).toHaveURL(`${app}/dashboard/projects`);
+  await expect(page.getByRole("heading", { name: "Create your first project" })).toBeVisible();
 });
 
 test("build a form: add, edit, reorder by keyboard, delete, autosave survives a reload", async ({
@@ -101,7 +99,7 @@ test("build a form: add, edit, reorder by keyboard, delete, autosave survives a 
   const url = await newForm(page);
   await expect(page.getByText("No questions yet. Add one to start.")).toBeVisible();
   // Full screen: the app's sidebar is not there.
-  await expect(page.getByRole("navigation", { name: "Dashboard" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Projects" })).toHaveCount(0);
 
   await add(page, "Short text");
   await setLabel(page, "Your name");
@@ -379,8 +377,9 @@ test("endings: add one, edit it in place, make it the default; settings and shar
   await nav.getByRole("button", { name: "Access" }).click();
   await page.getByRole("switch", { name: "Accept responses" }).click();
   await saved(page);
-  // The password needs Starter: a Free workspace sees the plan, not the field.
-  await expect(page.getByText("Upgrade to add a password.")).toBeVisible();
+  // The password needs Starter, which every workspace has until billing.
+  await expect(page.getByText("Upgrade to add a password.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add password" })).toBeVisible();
   await nav.getByRole("button", { name: "Emails" }).click();
   await expect(page.getByText("Coming soon")).toBeVisible();
 

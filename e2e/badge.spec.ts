@@ -120,7 +120,7 @@ test("a new account from the badge records it; an existing one does not", async 
     "/sign-in?from=badge",
   );
   await page.goto(link);
-  await expect(page).toHaveURL(`${app}/dashboard`);
+  await expect(page).toHaveURL(`${app}/dashboard/projects`);
   expect(await sourceOf(ada)).toBe("badge");
   await page.context().close();
 
@@ -128,16 +128,16 @@ test("a new account from the badge records it; an existing one does not", async 
   const bo = uniqueEmail("e2e-badge");
   const first = await fresh();
   await first.goto(await emailLink(first, `${app}/sign-in`, bo));
-  await expect(first).toHaveURL(`${app}/dashboard`);
+  await expect(first).toHaveURL(`${app}/dashboard/projects`);
   await first.context().close();
   const later = await fresh();
   await later.goto(await emailLink(later, `${app}/sign-in?from=badge`, bo));
-  await expect(later).toHaveURL(`${app}/dashboard`);
+  await expect(later).toHaveURL(`${app}/dashboard/projects`);
   expect(await sourceOf(bo)).toBeNull();
 
   // Signed in, a made-up source is ignored; signed out, the welcome route asks to sign in.
   await later.goto(`${app}/sign-in/welcome?from=google`);
-  await expect(later).toHaveURL(`${app}/dashboard`);
+  await expect(later).toHaveURL(`${app}/dashboard/projects`);
   expect(await sourceOf(bo)).toBeNull();
   await later.context().close();
   const out = await fresh();

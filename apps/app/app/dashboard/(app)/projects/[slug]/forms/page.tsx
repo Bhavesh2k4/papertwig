@@ -2,11 +2,9 @@ import { formUrl } from "@papertwig/core";
 import { timeAgo } from "@papertwig/core/dashboard";
 import { formResponseStats } from "@papertwig/db/activity";
 import { listForms } from "@papertwig/db/form";
-import { listProjects } from "@papertwig/db/project";
 import { Bird } from "@papertwig/ui/bird";
 import { Badge } from "@papertwig/ui/components/badge";
-import { Button, buttonVariants } from "@papertwig/ui/components/button";
-import { EmptyState } from "@papertwig/ui/components/empty-state";
+import { Button } from "@papertwig/ui/components/button";
 import { PageHeader } from "@papertwig/ui/components/page-header";
 import {
   Table,
@@ -20,12 +18,15 @@ import { cn } from "@papertwig/ui/lib/utils";
 import { PlusIcon, SearchIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { pagesSite, withWorkspace } from "@/lib/server.ts";
-import { CopyButton } from "../../copy-button";
-import { StatusDot } from "../../status-dot";
-import { FormRowActions } from "./form-row-actions";
-import { NewFormDialog } from "./new-form-dialog";
-import { TEMPLATE_CARDS, TemplateIcon, TemplateText } from "./template-cards";
+import { pagesSite } from "@/lib/server.ts";
+import { CopyButton } from "../../../../copy-button";
+import { projectHref } from "../../../../nav";
+import { withProject } from "../../../../project-context";
+import { StatusDot } from "../../../../status-dot";
+import { ToolTile } from "../../../../tool-tile";
+import { FormRowActions } from "../../../forms/form-row-actions";
+import { NewFormDialog } from "../../../forms/new-form-dialog";
+import { TEMPLATE_CARDS, TemplateIcon, TemplateText } from "../../../forms/template-cards";
 
 export const metadata: Metadata = { title: "Magpie Forms" };
 export const dynamic = "force-dynamic";
@@ -40,22 +41,27 @@ type Filter = (typeof FILTERS)[number]["key"];
 const number = new Intl.NumberFormat("en-GB");
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
 
+// One project's forms (Magpie Forms): status filter, a name filter and the table.
 export default async function FormsPage({
+  params: route,
   searchParams,
 }: {
+  params: Promise<{ slug: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const { slug } = await route;
   const params = await searchParams;
   const filter: Filter = FILTERS.find((f) => f.key === params.status)?.key ?? "all";
   const q = one(params.q).trim().slice(0, 100);
-  const { forms, projects, stats } = await withWorkspace(async ({ db, workspace }) => ({
-    forms: await listForms(workspace.id, db),
-    projects: await listProjects(workspace.id, db),
+  const { forms, project, stats } = await withProject(slug, async ({ db, workspace, project }) => ({
+    forms: (await listForms(workspace.id, db)).filter((f) => f.projectId === project.id),
+    project,
     stats: await formResponseStats(workspace.id, db),
   }));
+  const base = projectHref(project.slug, "/forms");
   const site = pagesSite();
   const now = new Date();
-  const choices = projects.map((p) => ({ id: p.id, name: p.name }));
+  const choice = { id: project.id, name: project.name };
 
   const counts = {
     all: forms.length,
@@ -73,7 +79,7 @@ export default async function FormsPage({
     if (status !== "all") p.set("status", status);
     if (q) p.set("q", q);
     const s = p.toString();
-    return s ? `/dashboard/forms?${s}` : "/dashboard/forms";
+    return s ? `${base}?${s}` : base;
   };
 
   const newButton = (
@@ -85,31 +91,18 @@ export default async function FormsPage({
 
   return (
     <div data-tool="forms" className="grid gap-6">
-      {/* With no forms yet, the template cards below are the way to start. */}
-      {projects.length > 0 && forms.length > 0 ? (
-        <PageHeader
-          action={
-            <NewFormDialog
-              projects={choices}
-              defaultOpen={params.new === "1"}
-              trigger={newButton}
-            />
-          }
-        />
-      ) : null}
+      <PageHeader
+        icon={<ToolTile tool="forms" size="lg" />}
+        title="Magpie Forms"
+        // With no forms yet, the template cards below are the way to start.
+        action={
+          forms.length > 0 ? (
+            <NewFormDialog project={choice} defaultOpen={params.new === "1"} trigger={newButton} />
+          ) : null
+        }
+      />
 
-      {projects.length === 0 ? (
-        <EmptyState
-          bird="magpie"
-          title="Create a project first"
-          description="A form lives in a project, under the project's address."
-          action={
-            <Link href="/dashboard/projects?new=1" className={buttonVariants()}>
-              Go to Projects
-            </Link>
-          }
-        />
-      ) : forms.length === 0 ? (
+      {forms.length === 0 ? (
         <div className="mt-12 flex flex-col items-center text-center">
           <Bird bird="magpie" size={128} alt="" />
           <h2 className="mt-5 font-display text-2xl font-extrabold tracking-[-0.03em]">
@@ -119,7 +112,7 @@ export default async function FormsPage({
             {TEMPLATE_CARDS.map((c) => (
               <NewFormDialog
                 key={c.template}
-                projects={choices}
+                project={choice}
                 template={c.template}
                 defaultOpen={params.new === "1" && c.template === "blank"}
                 trigger={
@@ -160,7 +153,7 @@ export default async function FormsPage({
               ))}
             </nav>
             <search className="w-full sm:ml-auto sm:w-[220px]">
-              <form action="/dashboard/forms" className="relative">
+              <form action={base} className="relative">
                 {filter !== "all" ? <input type="hidden" name="status" value={filter} /> : null}
                 <label htmlFor="form-filter" className="sr-only">
                   Filter forms

@@ -37,3 +37,5 @@ export const ProjectId = z.uuid("That project no longer exists.");
 export const CreateProjectInput = z.object({ name: ProjectName, slug: ProjectSlug });
 export const RenameProjectInput = z.object({ id: ProjectId, name: ProjectName });
 export const DeleteProjectInput = z.object({ id: ProjectId });
+/** One person's star on a project (the sidebar keeps starred projects at the top). */
+export const StarProjectInput = z.object({ id: ProjectId, starred: z.boolean() });

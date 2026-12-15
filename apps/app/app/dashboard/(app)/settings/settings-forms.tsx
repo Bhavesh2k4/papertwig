@@ -24,8 +24,9 @@ type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 
 // A row whose one name field saves itself, on Enter or when the field loses focus after a
 // change. "Saved" shows beside it after. `hidden` is the name screen readers hear in place
-// of the short visible label ("Workspace name" for "Name").
-function NameRow({
+// of the short visible label ("Workspace name" for "Name"). `fields` are sent along unseen
+// (a project's id).
+export function NameRow({
   id,
   label,
   hidden,
@@ -33,6 +34,7 @@ function NameRow({
   fn,
   autoComplete,
   placeholder,
+  fields,
 }: {
   id: string;
   label: string;
@@ -41,6 +43,7 @@ function NameRow({
   fn: Action;
   autoComplete?: string;
   placeholder?: string;
+  fields?: Record<string, string>;
 }) {
   const [state, action, pending] = useActionState(fn, initialState);
   const [dirty, setDirty] = useState(false);
@@ -61,6 +64,9 @@ function NameRow({
       onSubmit={() => setDirty(false)}
       className={rowClass}
     >
+      {Object.entries(fields ?? {}).map(([k, v]) => (
+        <input key={k} type="hidden" name={k} value={v} />
+      ))}
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>

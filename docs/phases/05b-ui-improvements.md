@@ -28,6 +28,11 @@ empty, error and success states, keyboard and contrast, checked at 390 and 1440 
 - [x] **Settings and Projects** (owner, 2026-12-15): Settings in three tabs with grouped
   rows; project cards with a site preview; Upgrade placeholders. DECISIONS 2026-12-15.
   Branch `settings-compact`.
+- [x] **Dashboard shell** (owner, 2026-12-15): projects in the sidebar with stars and
+  recents, each project's pages under it (Overview, Forms, Feedback, Testimonials,
+  Settings), a workspace menu with placeholders, ⌘K search, a usage meter, Account
+  settings on its own page. Every workspace on Starter until billing. DECISIONS
+  2026-12-15. Branch `settings-compact`.
 - [ ] Pictures on any page of the form (owner, 2026-12-14).
 - [ ] Waitlist confirmation email in the same look (owner, later).
 

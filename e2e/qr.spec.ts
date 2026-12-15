@@ -26,10 +26,10 @@ import {
 } from "./form-helpers";
 import { app } from "./sign-in-helpers";
 
-// Phase 5 slice 5: the Share tab's QR code. Every workspace is on Free until billing
-// (Phase 6), so these cover the plain code, its downloads and that a saved design is not
-// drawn on Free. The designer on Starter was checked by hand (PROGRESS). Every design the
-// designer can make is checked here to scan, drawn by the same core function.
+// Phase 5 slice 5: the Share tab's QR code. Every workspace is on Starter until billing
+// (owner, 2026-12-15), so these cover the plain code, its downloads, the designer and a
+// saved design. Every design the designer can make is checked here to scan, drawn by the
+// same core function. What Free sees is covered by the unit tests of the plan checks.
 
 const JSQR = createRequire(import.meta.url).resolve("jsqr/dist/jsQR.js");
 
@@ -131,10 +131,10 @@ test("a published form's Share tab has a plain QR code to download as SVG and PN
     `${new URL(builder).pathname}/open`,
   );
   await expect(preview(page)).toHaveAttribute("alt", `QR code for ${formUrl}`);
-  // Free: the plain code and what a paid plan adds; no designer.
-  await expect(page.getByText(/Choose colours, shapes, a caption and your logo/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save design" })).toHaveCount(0);
-  await expect(page.getByLabel("Dot colour")).toHaveCount(0);
+  // Starter: the plain code, with the designer next to it.
+  await expect(page.getByText(/Choose colours, shapes, a caption and your logo/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save design" })).toBeDisabled();
+  await expect(page.getByLabel("Dot colour")).toBeVisible();
 
   const scan = await decoder(page);
   expect(await scan((await preview(page).getAttribute("src")) ?? "")).toBe(formUrl);
@@ -174,13 +174,13 @@ test("a published form's Share tab has a plain QR code to download as SVG and PN
   ] as const) {
     await page.setViewportSize(size);
     await preview(page).scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `test-results/qr-free-${name}.png`, fullPage: true });
+    await page.screenshot({ path: `test-results/qr-${name}.png`, fullPage: true });
   }
 });
 
-test("a design saved before a downgrade is not drawn on Free", async ({ page }) => {
+test("a saved design is drawn, and Back to plain undoes it", async ({ page }) => {
   await signIn(page);
-  const { formUrl: builder } = await newForm(page, "Downgraded");
+  const { formUrl: builder } = await newForm(page, "Designed");
   await addQuestion(page, "Email", "Your email");
   await publish(page);
   const ink = QR_PRESETS.find((p) => p.name === "Ink")?.style;
@@ -189,9 +189,15 @@ test("a design saved before a downgrade is not drawn on Free", async ({ page }) 
     JSON.stringify(ink),
   ]);
   await page.goto(`${builder}?tab=share`);
-  const src = decodeURIComponent((await preview(page).getAttribute("src")) ?? "");
-  expect(src).toContain('fill="#000000"');
-  expect(src).not.toContain("#111679");
+  const src = async () => decodeURIComponent((await preview(page).getAttribute("src")) ?? "");
+  expect(await src()).toContain("#111679");
+  await page.getByRole("button", { name: "Back to plain" }).click();
+  await expect.poll(src).not.toContain("#111679");
+  await expect
+    .poll(() =>
+      query<{ s: unknown }>("select qr_style as s from form where id = $1", [formIdOf(builder)]),
+    )
+    .toEqual([{ s: null }]);
 });
 
 test("a waitlist's Share tab has its QR code too", async ({ page }) => {
@@ -202,7 +208,7 @@ test("a waitlist's Share tab has its QR code too", async ({ page }) => {
   await projectName(page).fill("Site");
   await projectAddress(page).fill(project);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("list", { name: "Projects" })).toContainText(project);
+  await expect(page).toHaveURL(`${app}/dashboard/projects/${project}`);
   await page.goto(FORMS);
   // No form yet: the Waitlist card opens the dialog with it picked.
   const dialog = page.getByRole("dialog", { name: "New form" });

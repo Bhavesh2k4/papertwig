@@ -26,7 +26,7 @@ import * as React from "react";
 // from the registry when a screen needs them. Over 300 lines because it is shadcn's file,
 // kept whole so it can be compared with the registry.
 
-const SIDEBAR_WIDTH = "15.5rem";
+const SIDEBAR_WIDTH = "17rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "4rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
@@ -222,7 +222,8 @@ function Sidebar({
           "group-data-[collapsible=offcanvas]:w-0",
           "group-data-[side=right]:rotate-180",
           "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
-          "group-data-[overlay=true]:w-(--sidebar-width-icon)",
+          // A tablet's open overlay covers the page without moving it.
+          "group-data-[overlay=true]:w-0",
         )}
       />
       <div
@@ -254,7 +255,7 @@ function SidebarTrigger({
   label = "Toggle sidebar",
   ...props
 }: React.ComponentProps<typeof Button> & { label?: string }) {
-  const { toggleSidebar, isMobile, open, openMobile } = useSidebar();
+  const { toggleSidebar, isMobile, state, openMobile } = useSidebar();
 
   return (
     <Button
@@ -262,7 +263,7 @@ function SidebarTrigger({
       data-slot="sidebar-trigger"
       variant="ghost"
       size="icon"
-      aria-expanded={isMobile ? openMobile : open}
+      aria-expanded={isMobile ? openMobile : state === "expanded"}
       // No "pressed" fill while the sidebar is simply open.
       className={cn(
         "text-muted-foreground aria-expanded:bg-transparent hover:aria-expanded:bg-muted",

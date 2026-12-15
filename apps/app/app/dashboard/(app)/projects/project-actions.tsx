@@ -10,6 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@papertwig/ui/components/dialog";
 import {
   DropdownMenu,
@@ -21,10 +22,13 @@ import {
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
 import { EllipsisIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { Field } from "../../field";
 import { FormError } from "../../form-error";
 import { type FormState, initialState } from "../../form-state";
+import { PROJECTS_HREF } from "../../nav";
+import { NameRow } from "../settings/settings-forms";
 import { deleteProjectAction, renameProjectAction } from "./actions";
 
 type Props = { id: string; name: string; host: string };
@@ -143,5 +147,57 @@ export function ProjectActions(props: Props) {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/** The project's name on its Settings page, saved like the workspace's. */
+export function ProjectName({ id, name }: { id: string; name: string }) {
+  return (
+    <NameRow
+      id="project-name"
+      label="Name"
+      hidden="Project name"
+      current={name}
+      fn={renameProjectAction}
+      fields={{ id }}
+    />
+  );
+}
+
+/** Delete on the project's Settings page; afterwards the page is gone, so go to the list. */
+export function DeleteProject(props: Props) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
+        render={
+          <Button
+            variant="outline"
+            className="border-destructive/30 text-destructive hover:border-destructive hover:bg-destructive/5"
+          />
+        }
+      >
+        Delete<span className="sr-only"> project</span>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete {props.name}?</DialogTitle>
+          <DialogDescription>
+            This deletes its forms too and cannot be undone. The address {props.host} becomes free
+            for anyone to take.
+          </DialogDescription>
+        </DialogHeader>
+        {open ? (
+          <DeleteForm
+            {...props}
+            setOpen={(next) => {
+              setOpen(next);
+              if (!next) router.replace(PROJECTS_HREF);
+            }}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -30,7 +30,7 @@ test("exit gate: sign up, create, publish, submit on a phone, read", async ({ pa
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
   await page.goto(await magicLinkFor(email));
-  await expect(page).toHaveURL(`${app}/dashboard`);
+  await expect(page).toHaveURL(`${app}/dashboard/projects`);
 
   const { host, formUrl } = await newForm(page, "Early access");
   await addQuestion(page, "Email", "Your email");
@@ -170,8 +170,8 @@ test("access: prefill from the link, business emails, one response each, a passw
   await visitor.reload();
   await expect(visitor.getByText("You have already answered this form. Thank you.")).toBeVisible();
 
-  // A password, set on the row as a Starter workspace would (every workspace is on Free
-  // until billing): the questions stay on the server until the browser unlocks the form.
+  // A password, set on the row (the hash is made here): the questions stay on the server
+  // until the browser unlocks the form.
   await query("update form set password_hash = $1 where id = $2", [
     passwordHash("open sesame"),
     formId,

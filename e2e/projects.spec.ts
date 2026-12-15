@@ -14,7 +14,7 @@ async function signIn(page: Page): Promise<void> {
   const email = uniqueEmail("e2e-projects");
   expect((await requestLink(page.request, email, ip)).status()).toBe(303);
   await page.goto(await magicLinkFor(email));
-  await expect(page).toHaveURL(`${app}/dashboard`);
+  await expect(page).toHaveURL(PROJECTS); // a new workspace opens on Projects
 }
 
 const newSlug = () => `e2e-${crypto.randomUUID().slice(0, 8)}`;
@@ -25,6 +25,14 @@ async function create(page: Page, name: string, slug: string): Promise<void> {
   await projectName(page).fill(name);
   await projectAddress(page).fill(slug);
   await page.getByRole("button", { name: "Create project" }).click();
+}
+
+// Creates a project, which opens on its Overview, then goes back to the list.
+async function made(page: Page, name: string, slug: string): Promise<void> {
+  await create(page, name, slug.trim().toLowerCase());
+  await expect(page).toHaveURL(`${PROJECTS}/${slug.trim().toLowerCase()}`);
+  // Settled, so the page has hydrated before the next click.
+  await page.goto(PROJECTS, { waitUntil: "networkidle" });
 }
 
 const list = (page: Page) => page.getByRole("list", { name: "Projects" });
@@ -69,9 +77,8 @@ async function replay(page: Page, req: Request, origin: string, body?: Buffer) {
 test("a new user gets a workspace and can create a project", async ({ page }) => {
   await signIn(page);
   await page.goto(PROJECTS);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Projects");
   await expect(page).toHaveTitle("Projects · Papertwig");
-  await expect(firstProject(page)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Create your first project");
 
   // The address follows the name until it is typed by hand.
   // (Typing before the page is ready fills nothing in, so this retries.)
@@ -83,11 +90,15 @@ test("a new user gets a workspace and can create a project", async ({ page }) =>
 
   const slug = newSlug();
   await create(page, "Launch page", ` ${slug.toUpperCase()} `);
+  // A new project opens on its Overview.
+  await expect(page).toHaveURL(`${PROJECTS}/${slug}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Overview");
+  await page.goto(PROJECTS);
   await expect(rows(page)).toHaveCount(1);
   await expect(list(page)).toContainText("Launch page");
   await expect(list(page)).toContainText(`${slug}.localhost:4302`);
   await expect(firstProject(page)).toHaveCount(0);
-  await expect(page.getByText("1 of 1 project on Free")).toBeVisible();
+  await expect(page.getByText("1 of 3 projects on Starter")).toBeVisible();
 
   await page.reload();
   await expect(list(page)).toContainText(`${slug}.localhost:4302`);
@@ -112,13 +123,13 @@ test("bad, reserved and taken addresses show an error and keep what was typed", 
     page.getByText("Use letters, numbers and single hyphens, not at the start or end."),
   ).toBeVisible();
 
-  // Another user owns the address (Free allows one project, so it cannot be our own).
+  // Another user owns the address.
   const slug = newSlug();
   const other = await browser.newContext();
   const pageB = await other.newPage();
   await signIn(pageB);
   await pageB.goto(PROJECTS);
-  await create(pageB, "Theirs", slug);
+  await made(pageB, "Theirs", slug);
   await expect(rows(pageB)).toHaveCount(1);
   await other.close();
 
@@ -128,48 +139,52 @@ test("bad, reserved and taken addresses show an error and keep what was typed", 
   await expect(firstProject(page)).toBeVisible();
 });
 
-test("Free plan: at the limit the page says so, and a second create is refused", async ({
-  page,
-}) => {
+// Every workspace is on Starter until billing (DECISIONS 2026-12-15); Free's limit is
+// covered by the db tests.
+test("Starter: at the limit the page says so, and another create is refused", async ({ page }) => {
   await signIn(page);
+  await made(page, "First", newSlug());
+  await made(page, "Second", newSlug());
+  const third = newSlug();
+  const req = await capture(page, () => create(page, "Third", third));
+  await expect(page).toHaveURL(`${PROJECTS}/${third}`);
   await page.goto(PROJECTS);
-  const req = await capture(page, () => create(page, "First", newSlug()));
-  await expect(rows(page)).toHaveCount(1);
-  await expect(page.getByText("1 of 1 project on Free")).toBeVisible();
+  await expect(rows(page)).toHaveCount(3);
+  await expect(page.getByText("3 of 3 projects on Starter")).toBeVisible();
   await expect(page.getByText("Need another project?")).toBeVisible();
-  await expect(page.getByText("Free includes 1.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Starter includes 3.", { exact: true })).toBeVisible();
   // Upgrade is a placeholder until billing: it says paid plans are not open yet.
-  await page.getByRole("button", { name: "Upgrade" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Upgrade" }).click();
   const soon = page.getByRole("dialog", { name: "Paid plans are coming soon" });
   await expect(soon).toBeVisible();
   await soon.getByRole("button", { name: "OK" }).click();
   await expect(soon).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "New project" })).toHaveCount(0);
-  // "New" › "Project" in the top bar opens nothing at the limit.
+  await expect(page.getByRole("main").getByRole("button", { name: "New project" })).toHaveCount(0);
+  // The sidebar's + (Projects?new=1) opens nothing at the limit.
   await page.goto(`${PROJECTS}?new=1`);
-  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toHaveCount(3);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // The server refuses a second project even when the create is sent again directly.
-  const second = newSlug();
+  // The server refuses a fourth project even when the create is sent again directly.
+  const fourth = newSlug();
   const body = (req.postDataBuffer() ?? Buffer.alloc(0))
     .toString("latin1")
-    .replace(/e2e-[0-9a-f]{8}/, second);
+    .replace(/e2e-[0-9a-f]{8}/, fourth);
   const res = await replay(page, req, app, Buffer.from(body, "latin1"));
   expect(res.status()).toBe(200);
   expect(await res.text()).toContain(
-    "The Free plan includes 1 project. Delete one to create another.",
+    "The Starter plan includes 3 projects. Delete one to create another.",
   );
   await page.reload();
-  await expect(rows(page)).toHaveCount(1);
-  await expect(list(page)).not.toContainText(second);
+  await expect(rows(page)).toHaveCount(3);
+  await expect(list(page)).not.toContainText(fourth);
 });
 
 test("rename and delete through the card menu and their dialogs", async ({ page }) => {
   await signIn(page);
   await page.goto(PROJECTS);
   const slug = newSlug();
-  await create(page, "Old name", slug);
+  await made(page, "Old name", slug);
   await expect(list(page)).toContainText("Old name");
 
   await menu(page, "Old name", "Rename");
@@ -206,6 +221,8 @@ test("a Server Action posted from another site is refused", async ({ page }) => 
   await page.goto(PROJECTS);
   const slug = newSlug();
   const req = await capture(page, () => create(page, "Mine", slug));
+  await expect(page).toHaveURL(`${PROJECTS}/${slug}`);
+  await page.goto(PROJECTS);
   await expect(rows(page)).toHaveCount(1);
 
   const res = await replay(page, req, "https://evil.example");
@@ -221,7 +238,7 @@ test("another user's project id reads as not found and is not changed", async ({
   // User A makes a project and a rename request for it.
   await signIn(page);
   await page.goto(PROJECTS);
-  await create(page, "A's project", newSlug());
+  await made(page, "A's project", newSlug());
   await menu(page, "A's project", "Rename");
   const dialog = page.getByRole("dialog", { name: "Rename project" });
   await dialog.getByLabel("Name").fill("A renamed");
@@ -254,7 +271,7 @@ test("another user replaying a delete of A's project gets not found; the project
   // User A asks to delete their project; the request is held back, so it never runs.
   await signIn(page);
   await page.goto(PROJECTS);
-  await create(page, "A keeps this", newSlug());
+  await made(page, "A keeps this", newSlug());
   await expect(list(page)).toContainText("A keeps this");
   let held: Request | undefined;
   await page.route(`${PROJECTS}**`, async (route) => {
@@ -286,7 +303,7 @@ test("390px: the page fits without sideways scrolling", async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(PROJECTS);
-  await create(page, "A project with a fairly long name to wrap", newSlug());
+  await made(page, "A project with a fairly long name to wrap", newSlug());
   await expect(rows(page)).toHaveCount(1);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,

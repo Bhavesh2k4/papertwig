@@ -5,11 +5,13 @@ Keep this short. Replace old detail with the current state.
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
 **Current work:** Phase 5b (owner started it 2026-12-14, before Phase 5's exit gate). Items 1
-and 2, the sign-in restyle and the sign-in email, are done on branch `signin-restyle`
-(below); not yet pushed. `support@papertwig.com`, named in the email's footer, forwards to
-the owner's inbox (Cloudflare Email Routing rule added by the owner, 2026-12-14; catch-all
-off). Not yet tested with a real message. Item 3, webhooks per form, is done on branch
-`webhook-forms` (stacked on `signin-restyle`; below); not yet pushed.
+to 3 (sign-in restyle, sign-in email, webhooks per form) are merged (PRs #52, #53).
+`support@papertwig.com`, named in the email's footer, forwards to the owner's inbox
+(Cloudflare Email Routing rule added by the owner, 2026-12-14; catch-all off). Not yet
+tested with a real message. Items 4 (Settings and Projects) and 5 (dashboard shell) are
+on branch `settings-compact` (below); not yet pushed. Item 5 adds migration 0021
+(`project_star`) and sets every workspace to Starter until billing (owner, 2026-12-15): the
+next production deploy would do the same there.
 **Phase 5:** Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
 (`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) waits
 until after Phase 5b (owner, 2026-12-14). Production was not deployed for slice 7; its next
@@ -35,6 +37,33 @@ owner's check of a real summary on preview.
 owner names them; added 2026-12-14: pictures on any page of the form; slice 6 took the
 logo), then Phase 5 slice 8 (templates) and the Phase 5 exit gate, then Phase 6 (billing
 and custom domains).
+
+## Phase 5b item 5: dashboard shell with projects in the sidebar, 2026-12-15
+
+- The owner's sidebar design: workspace menu (Invite people, Switch workspace and New
+  workspace are "coming soon" placeholders), Search ⌘K, Projects as a tree with stars and
+  recents, the responses meter (orange from 70%, red when used up) with Upgrade, Account
+  settings and Log out. Each project's pages live under `/dashboard/projects/<slug>`
+  (Overview, Forms, Feedback, Testimonials, Settings); the old addresses redirect to the
+  project used last. Breadcrumb in the top bar; each page's header holds its h1. Profile
+  is on Account settings. Every workspace is on Starter until billing (owner).
+- Migration 0021 (`project_star`), applied locally only. The next production deploy
+  applies it and gives every workspace Starter; the owner decides before deploying. No
+  dependencies or env variables added.
+- Found while testing: a page's `redirect()` or `notFound()` under the dashboard's
+  loading boundary answered 200 and redirected in the browser. The old addresses are now
+  route handlers (307), and the loading skeleton sits below `projects/[slug]/layout.tsx`,
+  which checks the project (another workspace's address: 404). DECISIONS 2026-12-15.
+- Evidence: `pnpm check`, `typecheck`, `test` 1358/1358, `test:db` 295/295 (new
+  `project-star.db.test.ts`), `build`. Full `pnpm e2e` with `pnpm dev` stopped: 144/145;
+  the one failure was `form-renderer` timing out on the dev server's first compile again
+  (a different test this time); `form-renderer` and `exit-gate` alone: 17/17. New shell
+  tests cover the tree, breadcrumb and titles, old addresses, the 404, stars, the
+  workspace menu, ⌘K, meter colours, focus, hiding the sidebar and 390 px. Screenshots at
+  390, 1024 and 1440 px looked at.
+- Not tested: the e2e tests that checked Free's gates now check Starter's (Free stays
+  covered by unit and db tests); the builder's back arrow is a plain link now (a full page
+  load to `/dashboard/forms?form=<id>`); no test clicks it.
 
 ## Phase 5b item 4: Settings and Projects redesign, 2026-12-15
 

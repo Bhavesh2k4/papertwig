@@ -24,7 +24,10 @@ import type { FormState } from "../../form-state.ts";
 // another origin before they run, and caps their bodies at 1 MB; FormDraft caps a draft
 // at 256 KB.
 
-const LIST = "/dashboard/forms";
+// The builder's address. Lists of forms (a project's Forms, Overview, the sidebar's counts)
+// sit under the dashboard layout, so a change refreshes it all.
+const BUILDER = "/dashboard/forms";
+const refresh = () => revalidatePath("/dashboard", "layout");
 
 function field(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -61,9 +64,9 @@ export async function createFormAction(_prev: FormState, formData: FormData): Pr
     return result.id;
   });
   if (typeof id !== "string") return id;
-  revalidatePath(LIST);
+  refresh();
   // redirect() throws, so it stays outside withWorkspace's database scope.
-  redirect(`${LIST}/${id}`);
+  redirect(`${BUILDER}/${id}`);
 }
 
 export async function deleteFormAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -73,7 +76,7 @@ export async function deleteFormAction(_prev: FormState, formData: FormData): Pr
     const result = await deleteForm(workspace.id, db, await outboxKey(), parsed.data.id);
     if (!result.ok) return { status: "error", message: FORM_ERRORS.notFound };
     for (const id of result.jobIds) await enqueue(id); // KV copies and files
-    revalidatePath(LIST);
+    refresh();
     return { status: "done" };
   });
 }
@@ -144,7 +147,7 @@ export async function publishFormAction(input: unknown): Promise<PublishActionRe
     }
     await enqueue(result.jobId);
     log.info("form.published", { formId: parsed.data.id, version: result.number });
-    revalidatePath(LIST);
+    refresh();
     return { ok: true, number: result.number };
   });
 }

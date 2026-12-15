@@ -19,9 +19,10 @@ export const DEFAULT_WORKSPACE_NAME = "My workspace";
 
 export type Workspace = { id: WorkspaceId; name: string; role: string; plan: PlanKey };
 
-// Every workspace is on Free until subscriptions exist (Phase 6); this is where the
-// workspace's subscription will be read.
-const PLAN: PlanKey = "free";
+// Every workspace is on Starter until subscriptions exist (Phase 6), so the owner can try
+// every feature before deciding what each plan holds (owner, 2026-12-15; it was Free).
+// This is where the workspace's subscription will be read.
+const PLAN: PlanKey = "starter";
 
 /**
  * The plan of a workspace found without a session: from a public page's host (the pages

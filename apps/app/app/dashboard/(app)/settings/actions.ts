@@ -14,6 +14,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { enqueue, outboxKey, withWorkspace } from "@/lib/server.ts";
 import type { FormState } from "../../form-state.ts";
+import { PROJECTS_HREF } from "../../nav";
 
 // Each action authorises itself: withWorkspace reads this request's session and returns
 // the caller's workspace and role. Nothing here takes a workspace or user id from the
@@ -87,5 +88,6 @@ export async function deleteWorkspaceAction(
   });
   if (refused) return refused;
   refresh();
-  redirect("/dashboard");
+  // The new workspace has no project yet, so straight to Projects.
+  redirect(PROJECTS_HREF);
 }

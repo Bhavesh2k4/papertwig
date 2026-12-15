@@ -23,7 +23,7 @@ async function signIn(page: Page): Promise<void> {
   const email = uniqueEmail("e2e-publish");
   expect((await requestLink(page.request, email, ip)).status()).toBe(303);
   await page.goto(await magicLinkFor(email));
-  await expect(page).toHaveURL(`${app}/dashboard`);
+  await expect(page).toHaveURL(`${app}/dashboard/projects`);
 }
 
 /** A project with a new slug and a form called `name` in it; ends in the builder. */
@@ -34,7 +34,7 @@ async function newForm(page: Page, name: string): Promise<{ project: string; url
   await projectName(page).fill("Site");
   await projectAddress(page).fill(project);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("list", { name: "Projects" })).toContainText(project);
+  await expect(page).toHaveURL(`${app}/dashboard/projects/${project}`);
   return { project, url: await addForm(page, name) };
 }
 

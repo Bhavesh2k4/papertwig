@@ -1,57 +1,127 @@
 import { describe, expect, it } from "vitest";
-import { isActive, navItems, titleFor } from "./nav.ts";
+import {
+  arrangeProjects,
+  crumbsFor,
+  isActive,
+  meterLevel,
+  parseRecent,
+  projectHref,
+  projectPages,
+  projectRoute,
+  recentCookie,
+} from "./nav.ts";
 
-describe("dashboard nav", () => {
-  it("has unique hrefs under /dashboard", () => {
-    const hrefs = navItems.map((item) => item.href);
-    expect(new Set(hrefs).size).toBe(hrefs.length);
-    for (const href of hrefs) expect(href).toMatch(/^\/dashboard(\/[a-z]+)?$/);
-  });
+const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, "0")}`;
+const many = (n: number) => Array.from({ length: n }, (_, i) => ({ id: id(i + 1) }));
+const ids = (g: { items: { id: string }[] }[]) => g.map((x) => x.items.map((p) => p.id));
 
-  it("gives each tool exactly one item", () => {
-    const tools = navItems.flatMap((item) => (item.tool ? [item.tool] : []));
-    expect(tools.sort()).toEqual(["feedback", "forms", "testimonials"]);
-  });
-
-  it("marks Home active only on /dashboard", () => {
-    expect(isActive("/dashboard", "/dashboard")).toBe(true);
-    expect(isActive("/dashboard", "/dashboard/")).toBe(true);
-    expect(isActive("/dashboard", "/dashboard/forms")).toBe(false);
-  });
-
-  it("marks a tool active on its own pages only", () => {
-    expect(isActive("/dashboard/forms", "/dashboard/forms")).toBe(true);
-    expect(isActive("/dashboard/forms", "/dashboard/forms/abc")).toBe(true);
-    expect(isActive("/dashboard/forms", "/dashboard/formsx")).toBe(false);
-    expect(isActive("/dashboard/forms", "/dashboard/feedback")).toBe(false);
-  });
-
-  it("names the top bar from the page's item; nothing on Home or an unknown path", () => {
-    expect(titleFor("/dashboard/forms")?.title).toBe("Magpie Forms");
-    expect(titleFor("/dashboard/forms/")?.title).toBe("Magpie Forms");
-    expect(titleFor("/dashboard/feedback")?.title).toBe("Owl Board");
-    expect(titleFor("/dashboard/testimonials")?.title).toBe("Parrot Wall");
-    expect(titleFor("/dashboard/projects/abc")?.title).toBe("Projects");
-    expect(titleFor("/dashboard/settings")?.title).toBe("Settings");
-    expect(titleFor("/dashboard")).toBeUndefined();
-    expect(titleFor("/dashboard/")).toBeUndefined();
-    expect(titleFor("/dashboard/nothing")).toBeUndefined();
-    expect(titleFor("/dashboard/formsx")).toBeUndefined();
+describe("project routes", () => {
+  it("reads the project and page from a path", () => {
+    expect(projectRoute("/dashboard/projects/acme")?.page.label).toBe("Overview");
+    expect(projectRoute("/dashboard/projects/acme/")?.slug).toBe("acme");
+    expect(projectRoute("/dashboard/projects/acme/forms")?.page.title).toBe("Magpie Forms");
+    expect(projectRoute("/dashboard/projects/acme/settings")?.page.label).toBe("Settings");
+    expect(projectRoute("/dashboard/projects")).toBeNull();
+    expect(projectRoute("/dashboard/projects/acme/nothing")).toBeNull();
+    expect(projectRoute("/dashboard/forms")).toBeNull();
   });
 
   it("uses plain names in the sidebar and bird names as tool titles", () => {
-    expect(navItems.map((i) => i.label)).toEqual([
-      "Home",
+    expect(projectPages.map((p) => p.label)).toEqual([
+      "Overview",
       "Forms",
       "Feedback",
       "Testimonials",
-      "Projects",
       "Settings",
     ]);
-    expect(navItems.filter((i) => i.tool).map((i) => i.title)).toEqual([
+    expect(projectPages.filter((p) => p.tool).map((p) => p.title)).toEqual([
       "Magpie Forms",
       "Owl Board",
       "Parrot Wall",
     ]);
+    expect(projectHref("acme", "/forms")).toBe("/dashboard/projects/acme/forms");
+  });
+
+  it("marks an item active on its own pages only", () => {
+    expect(isActive("/dashboard/settings", "/dashboard/settings/plan")).toBe(true);
+    expect(isActive("/dashboard/settings", "/dashboard/settingsx")).toBe(false);
+  });
+
+  it("builds the breadcrumb", () => {
+    const projects = [{ slug: "acme", name: "Acme" }];
+    expect(crumbsFor("/dashboard/projects/acme/forms", projects)).toEqual([
+      { label: "Acme", href: "/dashboard/projects/acme" },
+      { label: "Magpie Forms" },
+    ]);
+    expect(crumbsFor("/dashboard/projects/other", projects)).toEqual([]);
+    expect(crumbsFor("/dashboard/projects", projects)).toEqual([{ label: "All projects" }]);
+    expect(crumbsFor("/dashboard/settings/webhooks", projects)).toEqual([{ label: "Settings" }]);
+    expect(crumbsFor("/dashboard/account", projects)).toEqual([{ label: "Account settings" }]);
+  });
+});
+
+describe("recent projects cookie", () => {
+  it("keeps well-formed ids once, newest first, and drops the rest", () => {
+    expect(parseRecent(undefined)).toEqual([]);
+    expect(parseRecent(`${id(2)},nope,${id(1)},${id(2)}`)).toEqual([id(2), id(1)]);
+    expect(parseRecent(encodeURIComponent(`${id(3)},${id(4)}`))).toEqual([id(3), id(4)]);
+  });
+
+  it("moves an opened project to the front and keeps ten", () => {
+    const list = Array.from({ length: 10 }, (_, i) => id(i + 1));
+    const cookie = recentCookie(list, id(5));
+    const value = cookie.split(";")[0]?.split("=")[1];
+    const parsed = parseRecent(value);
+    expect(parsed[0]).toBe(id(5));
+    expect(parsed).toHaveLength(10);
+    expect(new Set(parsed).size).toBe(10);
+    expect(cookie).toContain("Path=/dashboard");
+  });
+});
+
+describe("arrangeProjects", () => {
+  it("lists every project in one list when they fit, starred first", () => {
+    const r = arrangeProjects(many(3), { starred: [id(3)], recent: [id(2)] });
+    expect(r.more).toBe(0);
+    expect(r.groups.map((g) => g.label)).toEqual([null]);
+    expect(ids(r.groups)).toEqual([[id(3), id(2), id(1)]]);
+  });
+
+  it("past the cap: Starred, then Recent, and counts the rest", () => {
+    const r = arrangeProjects(many(50), {
+      starred: [id(10), id(20)],
+      recent: [id(7), id(10), id(8)],
+      currentId: id(7),
+    });
+    expect(r.groups.map((g) => g.label)).toEqual(["Starred", "Recent"]);
+    // Recent holds only projects opened here; nothing fills it up.
+    expect(ids(r.groups)).toEqual([
+      [id(10), id(20)],
+      [id(7), id(8)],
+    ]);
+    expect(r.more).toBe(46);
+  });
+
+  it("always lists the current project, even with many stars", () => {
+    const stars = Array.from({ length: 8 }, (_, i) => id(i + 1));
+    const r = arrangeProjects(many(50), { starred: stars, recent: [], currentId: id(40) });
+    expect(ids(r.groups)).toEqual([stars.slice(0, 4), [id(40)]]);
+    expect(r.more).toBe(45);
+  });
+
+  it("ignores stars and recent ids of projects that are gone", () => {
+    const r = arrangeProjects(many(2), { starred: [id(9)], recent: [id(8)] });
+    expect(ids(r.groups)).toEqual([[id(1), id(2)]]);
+  });
+});
+
+describe("meterLevel", () => {
+  it("warns from 70% and is over at the limit", () => {
+    expect(meterLevel(0, 1000)).toBe("ok");
+    expect(meterLevel(699, 1000)).toBe("ok");
+    expect(meterLevel(700, 1000)).toBe("warn");
+    expect(meterLevel(999, 1000)).toBe("warn");
+    expect(meterLevel(1000, 1000)).toBe("over");
+    expect(meterLevel(1500, 1000)).toBe("over");
   });
 });

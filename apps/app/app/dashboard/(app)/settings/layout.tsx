@@ -1,9 +1,11 @@
+import { PageHeader } from "@papertwig/ui/components/page-header";
 import { SettingsTabs } from "./settings-tabs";
 
-// Every settings page: the section tabs, then the page, centred at most 1000px wide.
+// Every settings page: the heading and the section tabs, then the page.
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto grid w-full max-w-[1000px] gap-6">
+    <div className="grid gap-6">
+      <PageHeader title="Settings" description="For everyone in this workspace." />
       <SettingsTabs />
       {children}
     </div>

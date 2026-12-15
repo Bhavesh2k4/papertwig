@@ -12,10 +12,9 @@ import {
 } from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
-// Phase 5 slice 4: Settings › Webhooks. Every workspace is on Free until billing (Phase 6),
-// and Free has no webhooks, so adding one is refused and an endpoint (as after a
-// downgrade) is set up through SQL. Adding, new secrets and replay on a paid plan are
-// covered by the db and unit tests.
+// Phase 5 slice 4: Settings › Webhooks. Every workspace is on Starter until billing (owner,
+// 2026-12-15), and Starter has one webhook. Endpoints with a delivery log are set up through
+// SQL; what Free sees (no webhooks) is covered by the unit tests of the plan checks.
 
 const SETTINGS = `${app}/dashboard/settings`;
 const WEBHOOKS = `${SETTINGS}/webhooks`;
@@ -29,7 +28,7 @@ async function signInNew(page: Page): Promise<string> {
   const email = uniqueEmail("e2e-webhooks");
   expect((await requestLink(page.request, email, ip)).status()).toBe(303);
   await page.goto(await magicLinkFor(email));
-  await expect(page).toHaveURL(`${app}/dashboard`);
+  await expect(page).toHaveURL(`${app}/dashboard/projects`);
   return email;
 }
 
@@ -70,7 +69,7 @@ async function addDelivery(
   );
 }
 
-test("Free sees what webhooks are and cannot add one", async ({ page }) => {
+test("Starter adds its one webhook and sees the secret once", async ({ page }) => {
   await signInNew(page);
   await page.goto(SETTINGS);
   const tabs = page.getByRole("navigation", { name: "Settings sections" });
@@ -81,9 +80,17 @@ test("Free sees what webhooks are and cannot add one", async ({ page }) => {
     "aria-current",
     "page",
   );
-  await expect(page.getByText("Starter and Pro only")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Upgrade" })).toBeVisible();
+  await expect(page.getByText("0 of 1", { exact: true })).toBeVisible();
+  await page.getByLabel("Endpoint URL").fill(HOOK);
+  await page.getByRole("button", { name: "Add webhook" }).click();
+  await expect(page.getByTestId("webhook-secret")).toBeVisible();
+  await expect(page.getByText("1 of 1", { exact: true })).toBeVisible();
+  // The plan's one webhook is in use, so the form is gone.
   await expect(page.getByLabel("Endpoint URL")).toHaveCount(0);
+  const card = page.getByRole("region", { name: `Webhook ${HOOK}` });
+  await expect(card.getByText("Sending")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("webhook-secret")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Headers" })).toBeVisible();
   await expect(page.getByText("webhook-signature")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Delivery" })).toBeVisible();
@@ -103,8 +110,7 @@ test("an endpoint's log, turning it off, deleting it, and nothing for another wo
   await page.goto(WEBHOOKS);
   const card = page.getByRole("region", { name: `Webhook ${HOOK}` });
   await expect(card).toContainText(HOOK);
-  // Free sends nothing, so the endpoint says so, and nothing can be sent again.
-  await expect(card.getByText("Not sending on Free")).toBeVisible();
+  await expect(card.getByText("Sending")).toBeVisible();
   const log = card.getByRole("list", { name: "Deliveries" });
   await expect(log.getByRole("listitem")).toHaveCount(3);
   await expect(log).toContainText("Delivered");
@@ -112,7 +118,8 @@ test("an endpoint's log, turning it off, deleting it, and nothing for another wo
   await expect(log).toContainText("500: The endpoint did not answer 2xx · 6 tries");
   await expect(log).toContainText("Waiting");
   await expect(log).toContainText("No answer within 10 seconds · 2 tries");
-  await expect(card.getByRole("button", { name: "Send again" })).toHaveCount(0);
+  // Delivered and failed can be sent again; the one still waiting cannot.
+  await expect(card.getByRole("button", { name: "Send again" })).toHaveCount(2);
 
   await page.setViewportSize(PHONE);
   await page.screenshot({ path: "test-results/webhooks-390.png", fullPage: true });
@@ -150,10 +157,7 @@ test("an endpoint's log, turning it off, deleting it, and nothing for another wo
   expect(left[0]?.n).toBe(0);
 });
 
-test("on Free a new response writes no webhook job, even with an endpoint on", async ({
-  page,
-  context,
-}) => {
+test("on Starter a new response writes one webhook job", async ({ page, context }) => {
   const email = await signInNew(page);
   const ws = await workspaceOf(email);
   await addEndpoint(ws);
@@ -177,7 +181,7 @@ test("on Free a new response writes no webhook job, even with an endpoint on", a
     "select count(*)::int as n from outbox where workspace_id = $1 and topic = 'webhook.fanout'",
     [ws],
   );
-  expect(jobs[0]?.n).toBe(0);
+  expect(jobs[0]?.n).toBe(1);
 });
 
 test("a webhook sends all forms or only those chosen, from either page", async ({ page }) => {
@@ -185,7 +189,7 @@ test("a webhook sends all forms or only those chosen, from either page", async (
   const ws = await workspaceOf(email);
   const endpointId = await addEndpoint(ws);
   const alpha = await newForm(page, "Alpha");
-  // Free has one project, so Beta goes in Alpha's.
+  // Beta goes in Alpha's project (the last one opened).
   await page.goto(`${app}/dashboard/forms`);
   await (await openNewForm(page)).getByLabel("Name", { exact: true }).fill("Beta");
   await page.getByRole("button", { name: "Create form" }).click();

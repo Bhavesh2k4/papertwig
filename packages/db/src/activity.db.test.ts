@@ -55,7 +55,7 @@ async function liveForm(ws: WorkspaceId, name: string) {
   if (!f.ok) throw new Error(f.error);
   const r = await publishForm(ws, db, key, "free", { id: f.id, revision: 0 });
   if (!r.ok) throw new Error(r.error);
-  return { ws, id: f.id, versionId: r.versionId };
+  return { ws, id: f.id, versionId: r.versionId, projectId: p.project.id };
 }
 
 async function store(
@@ -110,6 +110,26 @@ describe("dashboard summaries", () => {
     expect(latest.map((r) => r.formName)).toEqual(["Waitlist", "Waitlist"]);
     expect(latest[0]?.id).toBe(newest.id);
     expect(await latestResponses(wsA, db, 1)).toHaveLength(1);
+  });
+
+  it("narrow to one project's forms when asked", async () => {
+    const wsA = await workspace();
+    const wsB = await workspace();
+    const a1 = await liveForm(wsA, "Waitlist"); // each form gets its own project here
+    const a2 = await liveForm(wsA, "Survey");
+    const now = new Date(Date.now() - 60_000);
+    await store(a1, now);
+    await store(a2, now);
+    await store(a2, now);
+
+    expect(await countResponsesSince(wsA, db, null, a1.projectId)).toBe(1);
+    expect(await countResponsesSince(wsA, db, null, a2.projectId)).toBe(2);
+    expect((await latestResponses(wsA, db, 5, a1.projectId)).map((r) => r.formName)).toEqual([
+      "Waitlist",
+    ]);
+    // Another workspace's project counts nothing here.
+    expect(await countResponsesSince(wsB, db, null, a1.projectId)).toBe(0);
+    expect(await latestResponses(wsB, db, 5, a1.projectId)).toEqual([]);
   });
 
   it("are empty for a workspace with no responses", async () => {
