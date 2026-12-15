@@ -2,6 +2,19 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: Phase 5b closes; the rest of the UI, templates and open checks go to Phase 7b
+
+- Owner: the UI is not finished, but leave it as it is; more changes may come, so a new
+  phase after Phase 7 (launch) takes the UI, templates and checks. Phase 5b's open items
+  (waitlist as the project's site, pictures on any page of the form, the waitlist email
+  in the new look) and Phase 5 slice 8 (templates) move there.
+- Phase 7b also lists every check left open: real emails, real services, real phones and
+  browsers, a screen reader, and criteria left unticked in Phases 4 and 5. Phase 5's exit
+  gate keeps its two items (loader rollback, docs page) and comes next.
+- `docs/HOW-IT-WORKS.md` describes what the app does today (emails, timings, what each
+  screen does) so the owner can check it by hand; it changes with behaviour.
+- Would change: the owner wanting UI or templates before launch.
+
 ## 2026-12-15: Account, and a New form without templates (Phase 5b, item 7)
 
 - Owner: the page is **Account** (tab, breadcrumb, ⌘K), not "Account settings"; the email

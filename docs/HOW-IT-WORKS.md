@@ -1,0 +1,177 @@
+# How the app works
+
+What a person sees and gets when they use Papertwig today, so the owner can check it by
+hand (Phase 7b checks). It describes behaviour, not code. When behaviour changes, change
+this file in the same pull request. Written 2026-12-16, after PR #56.
+
+Hosts: the app (`papertwig.com/dashboard`, sign-in) and the pages host, where each project
+has `project.papertwig.link` for its live forms. Locally: app `localhost:5173`, pages
+`project.localhost:5174`. Sign-in cookies never reach the pages host.
+
+## Emails
+
+Every email is sent by the jobs Worker through Resend, from the outbox, so a retry never
+sends twice.
+
+| Email | Subject | Sent when | To | Counts against the monthly email allowance |
+|---|---|---|---|---|
+| Sign-in link | Sign in to Papertwig | Someone asks for a link on the sign-in page | That address | No |
+| Waitlist confirmation | Confirm your email for *waitlist name* | Someone joins a waitlist | The person who joined | Yes |
+| Daily summary | Your daily summary: *n* responses | 08:00 UTC, if the workspace had new responses since the last one | The workspace's owners (verified addresses) | No |
+
+Not sent yet: an email on every response and a thank-you email to the responder. Both
+show in the builder (Settings › Emails) as "Soon", switched off. Paid plans get them with
+billing (Phase 6).
+
+Allowances per month (UTC calendar month): Free 100 (waitlist confirmations only),
+Starter 5,000, Pro 20,000. Over the allowance a new waitlist member is saved but stays
+unconfirmed; nothing is refused.
+
+## Signing in
+
+1. **Sign-in page:** enter an email, then "Email me a sign-in link". The page changes to
+   "Check your inbox" and the sign-in email goes out. "Use a different email" goes back with the
+   address filled in.
+2. The link in the email works for **10 minutes**, once. Opening it signs you in and
+   opens All projects.
+3. **Continue with Google** goes to Google and back.
+4. An invalid email shows an error under the field and sends nothing. A sixth link
+   request within a minute from the same place is turned away.
+5. **Production only:** new accounts are accepted only for addresses on the sign-up list
+   (`SIGNUP_EMAILS`), until launch.
+6. A new account gets a workspace called "My workspace" on **Starter** (every workspace is
+   on Starter until billing).
+7. Signed out, any dashboard address goes to the sign-in page. **Log out** (sidebar,
+   bottom) signs out and goes to the sign-in page.
+
+## The dashboard
+
+- **Sidebar:** the Papertwig mark (All projects), the workspace menu, the hide-sidebar
+  button, Search (⌘K), the projects tree (the open project shows Overview, Forms,
+  Feedback, Testimonials, Settings), the responses meter (green; orange from 70% of the
+  month's limit; red when used up; Upgrade), your name (Account) and Log out.
+- **Workspace menu:** Settings, Plan and usage, Webhooks; Switch workspace, invite and
+  similar items say they are coming.
+- **Search (⌘K):** finds a project or a form by name and opens it.
+- **Stars:** a star keeps a project at the top of the sidebar.
+- Each page's name is in the top bar (the breadcrumb); its main actions are on the right.
+
+## Projects
+
+- **All projects:** one card per project with a preview of its pages host, its forms count
+  and created date. The ⋯ menu renames or deletes. Starter allows **3 projects**; at the
+  limit the page says so and creating another is refused.
+- **New project:** a name and an address (`acme` → `acme.papertwig.link`). The address
+  cannot be changed later. Bad, reserved or taken addresses show an error and keep what
+  was typed.
+- **Delete project:** type its name to confirm. It deletes its forms; the address becomes
+  free for anyone.
+- **Overview:** responses over a chosen range, forms count, busiest form, latest
+  activity, tools. Top right: the pages host (opens it) and **New waitlist**, which turns
+  into **Open waitlist** once the project has one.
+- **Feedback** and **Testimonials** pages say "Coming soon".
+
+## Forms (Pitcher Forms)
+
+- **Forms page:** the project's forms with All / Live / Draft and a name filter. Each row:
+  status, responses, the link (copy), a ⋯ menu (delete). Empty: one **New form** button.
+- **New form:** a name; the dialog shows the link it will get
+  (`acme.papertwig.link/contact-us`; `-2` when taken) and a preview. The link never changes,
+  even after a rename. **Create form** opens the builder.
+- **Builder tabs:** Build, Logic, Settings, Share, Responses, Analytics (and Waitlist for a
+  waitlist).
+  - **Build:** questions (20 types), endings, design (theme, fonts, logo, pictures).
+    Changes save by themselves; the indicator says "Saved". A save from an older tab is
+    refused, not merged.
+  - **Logic:** show/hide rules, jumps, calculations, scoring; a map of the paths. A move
+    that breaks a rule is saved and flagged.
+  - **Settings:** General (name, progress bar, navigation, privacy notice link), Emails
+    (Soon), Access (accept responses, close on a date or after a number, one response per
+    person, password, business emails only, allowed sites for embedding), Hidden fields
+    and variables, Link preview (title, share image, favicon), Webhooks (which webhooks
+    send this form).
+  - **Publish:** checks the draft; problems are listed and stop it. Publishing makes the
+    page live at its link. Editing after that changes only the draft until you publish
+    again; old responses keep the version they answered.
+  - **Share:** the link (copy, open), inline and popup embed code, the QR code (download SVG
+    or PNG; a designer for colours, logo and caption).
+- **Deleting a form** takes its page down and deletes its responses and files.
+
+## A visitor filling in a form
+
+- The live page shows the form in its theme with the "Made with Papertwig" badge (shown on
+  every plan until billing). Unpublished forms and unknown addresses show "not found".
+- One question per step, one page, or sections, as set. Answers can be recalled in later
+  labels; hidden fields come from the link (`?name=Ada`).
+- **Submit:** Turnstile checks for bots (invisible for most people). A double click or a
+  replay stores one response. A filled honeypot is stored as spam and not counted.
+- **Ending:** the thank-you screen chosen by the rules (confetti and share buttons if set).
+- **Files and signatures:** stored privately; the owner opens them by links that work for
+  5 minutes. Uploads never attached to a response are deleted after 24 hours.
+- **Over the month's response limit:** the response is kept, hidden and counted; the visitor
+  still sees success; the owner sees the meter red and is asked to upgrade.
+- **Closed form** (by date, count or switch): shows the closed message in the form's look.
+- **Password:** the page asks for it first.
+
+## Responses
+
+- **Responses tab:** Inbox and Spam; search; open one for every answer and its files;
+  move to Spam, restore, delete; **Download CSV** (all responses, safe to open in Excel).
+- New responses appear in the next daily summary email.
+
+## Waitlist
+
+A waitlist is a form of kind waitlist: an email question first, then any others.
+
+1. A person joins on the waitlist's page. They see the thank-you screen, and the
+   confirmation email goes out (it counts against the allowance).
+2. **Confirmation link:** works for **7 days**. Opening it in a browser confirms; mail
+   scanners that only fetch it confirm nothing. Joining again with the same email sends a
+   new link at most every 10 minutes and looks the same as a first join.
+3. After confirming, the same link becomes their **status page** for good: their place in
+   line, their own referral link (`?ref=`), share buttons and how many they referred.
+4. **Referrals** count only when the invited person confirms. Each confirmed referral moves
+   the referrer up 5 places by default (the owner can set 0 to 100). Self-referral and
+   disposable email domains do not count. Places are recalculated within about a minute.
+5. **Leaving:** the status page has a leave link; it asks before removing them.
+6. **Owner (Waitlist tab):** the list with places and referrals, top referrers, remove
+   someone, export CSV.
+
+## Webhooks (Settings › Webhooks)
+
+- Starter allows **1** webhook (Pro 5, Free none). **Add webhook:** a public https address;
+  private and local addresses are refused. The signing secret shows **once**.
+- Each new response (from all forms or only the chosen ones) is sent as a signed POST with
+  the Standard Webhooks headers (`webhook-id`, `webhook-timestamp`, `webhook-signature`).
+- Success is any 2xx within 10 s. Redirects are not followed. Failures retry after 1 min,
+  5 min, 30 min, 2 h and 8 h, then show as Failed; **Send again** retries one.
+- The log shows the last 50 deliveries; deliveries older than 30 days are deleted.
+- ⋯ menu: **New secret** (the old one stops at once), **Delete** (the log goes too).
+
+## Analytics (Analytics tab)
+
+- Views, starts, completions, completion rate and drop-off per question, for 7, 30 or 90
+  days. Counted from the live page only, not previews. Opening the live page from the
+  dashboard marks that browser as the owner's, so the owner's own visits do not count.
+- Numbers are rolled up **once an hour**, so new visits show up to an hour later.
+
+## Settings and Account
+
+- **Settings › General:** workspace name; **Export** downloads the workspace's data as
+  JSON; **Delete workspace** (type its name) deletes everything and leaves you a new empty
+  workspace.
+- **Settings › Plan and usage:** the plan and this month's use against its limits.
+- **Account:** photo (from Google, or a drawn avatar), name, and the email you signed in
+  with. The same in every workspace.
+
+## Background timings (jobs Worker)
+
+| What | When |
+|---|---|
+| Emails, snapshots of published forms, file deletes, webhook fan-out | Right away, through the queue; anything stuck is sent again within about 3 minutes |
+| Waitlist places | Every minute |
+| Webhook deliveries and retries | Every minute |
+| Analytics roll-up | Once an hour |
+| Deleting unattached uploads | Every few minutes, for uploads older than 24 hours |
+| Deleting old webhook deliveries | Once an hour, older than 30 days |
+| Daily summary | 08:00 UTC |
