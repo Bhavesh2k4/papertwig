@@ -13,8 +13,8 @@ describes what the app does today, for the Phase 7b checks.
 verifying a webhook), then Phase 6 (billing and custom domains). Templates (was slice 8)
 moved to Phase 7b.
 **Phase 5:** Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
-(`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) waits
-until after Phase 5b (owner, 2026-12-14). Production was not deployed for slice 7; its next
+(`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) moved
+to Phase 7b (owner, 2026-12-16). Production was not deployed for slice 7; its next
 deploy (owner starts and approves) applies migrations 0015 to 0019.
 Slice 6 (themes, fonts and logo), PR #46, merged (`ccdde28`). The jobs
 Worker's `vite dev`, broken since about 2026-12-10, starts again (PR #47, merged `5b86580`;
