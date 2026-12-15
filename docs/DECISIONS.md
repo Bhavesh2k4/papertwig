@@ -16,7 +16,10 @@ Newest first. Format: date, decision, why, what would make us change it.
   and shows the link it will get (`acme.papertwig.link/contact-us`) and a live preview
   of the form's page, laid out like New project. The owner found the first, one-column
   version too plain and its wording unclear ("In test."), so it says "Part of the …
-  project" and explains the link. Enter creates it. The
+  project" and explains the link. Enter creates it. Then (owner, 2026-12-16): still too
+  much text, so it is only the title, Name and Link on the left; the draft note moved
+  into the preview. Outer corners now match the preview inside them (`rounded-xl`) on
+  project cards, New project, New form and the first-project card. The
   Forms empty state has one "New form" button in place of the Blank form and Waitlist
   cards. Templates come back before Phase 6 (owner). Why the address: a form's slug is
   set from its name once and never changes, so the dialog is the only place to see it.

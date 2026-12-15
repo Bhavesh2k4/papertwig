@@ -2,7 +2,7 @@
 
 import type { FormTemplate } from "@papertwig/core/form-templates";
 import { Dialog, DialogContent, DialogTrigger } from "@papertwig/ui/components/dialog";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CreateForm } from "./create-form";
 
 // "New form" (Forms) or "New waitlist" (Overview), laid out like "New project"; the form goes in
@@ -24,16 +24,23 @@ export function NewFormDialog({
   trigger: React.ReactElement;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const nameRef = useRef<HTMLInputElement>(null);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={trigger} />
       <DialogContent
-        // Name first, every time: the default would pick the scrolling popup itself.
-        initialFocus={() => document.getElementById("form-name")}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-2.5 sm:max-w-[820px]"
+        // Name first, every time: the default can pick the scrolling popup itself.
+        initialFocus={nameRef}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl p-2.5 sm:max-w-[820px]"
       >
         {open ? (
-          <CreateForm project={project} host={host} taken={taken} template={template} />
+          <CreateForm
+            project={project}
+            host={host}
+            taken={taken}
+            template={template}
+            nameRef={nameRef}
+          />
         ) : null}
       </DialogContent>
     </Dialog>

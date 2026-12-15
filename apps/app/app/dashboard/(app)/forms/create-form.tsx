@@ -4,10 +4,9 @@ import { formSlug, freeSlug } from "@papertwig/core";
 import { type FormTemplate, TEMPLATE_NAMES } from "@papertwig/core/form-templates";
 import { NAME_MAX } from "@papertwig/core/project-rules";
 import { Button } from "@papertwig/ui/components/button";
-import { DialogClose, DialogDescription, DialogTitle } from "@papertwig/ui/components/dialog";
+import { DialogClose, DialogTitle } from "@papertwig/ui/components/dialog";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
-import { EyeOffIcon } from "lucide-react";
 import { useActionState, useState } from "react";
 import { FormError } from "../../form-error";
 import { initialState } from "../../form-state";
@@ -26,11 +25,13 @@ export function CreateForm({
   host,
   taken,
   template,
+  nameRef,
 }: {
   project: { id: string; name: string };
   host: string;
   taken: readonly string[];
   template: FormTemplate;
+  nameRef: React.Ref<HTMLInputElement>;
 }) {
   const [state, action, pending] = useActionState(createFormAction, initialState);
   const [name, setName] = useState(state.values?.name ?? TEMPLATE_NAMES[template]);
@@ -53,22 +54,16 @@ export function CreateForm({
   return (
     <div className="grid gap-2.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <form action={action} className="flex flex-col gap-5 p-4 sm:p-6 md:p-7">
-        <div className="grid gap-1.5">
-          <DialogTitle className="font-display text-2xl leading-none font-extrabold tracking-[-0.03em]">
-            {waitlist ? "New waitlist" : "New form"}
-          </DialogTitle>
-          <DialogDescription>
-            {waitlist
-              ? `Part of the ${project.name} project. It comes with email and name questions, which you can change.`
-              : `Part of the ${project.name} project. Give it a name; you add the questions right after.`}
-          </DialogDescription>
-        </div>
+        <DialogTitle className="font-display text-2xl leading-none font-extrabold tracking-[-0.03em]">
+          {waitlist ? "New waitlist" : "New form"}
+        </DialogTitle>
         <FormError message={state.message ?? state.fields?.projectId} />
         <input type="hidden" name="projectId" value={project.id} />
         <input type="hidden" name="template" value={template} />
         <div className="grid gap-2">
           <Label htmlFor="form-name">Name</Label>
           <Input
+            ref={nameRef}
             id="form-name"
             name="name"
             required
@@ -98,14 +93,7 @@ export function CreateForm({
             <span className="sr-only">Link: </span>
             {address}
           </p>
-          <p className="text-[0.8125rem] text-muted-foreground">
-            Where people open it. It comes from the name and stays the same if you rename it.
-          </p>
         </div>
-        <p className="flex items-center gap-2 text-[0.8125rem] text-muted-foreground">
-          <EyeOffIcon aria-hidden className="size-4 shrink-0" />
-          Only you can see it until you publish.
-        </p>
         <div className="mt-auto flex gap-2 pt-1">
           <Button
             type="submit"
@@ -126,7 +114,8 @@ export function CreateForm({
         name={typed ? name : ""}
         address={address}
         waitlist={waitlist}
-        className="min-h-[360px] max-md:hidden"
+        // Tall enough that the preview's button shows; a waitlist has two questions.
+        className={`${waitlist ? "min-h-[376px]" : "min-h-[340px]"} max-md:hidden`}
       />
     </div>
   );

@@ -12,7 +12,7 @@ export function FormPreview({
   waitlist: boolean;
   className?: string;
 }) {
-  const field = "h-9 rounded-lg border border-border bg-background";
+  const field = "h-8 rounded-lg border border-border bg-background";
   return (
     <div
       aria-hidden
@@ -27,9 +27,9 @@ export function FormPreview({
             {address}
           </span>
         </div>
-        <div className="grid gap-4 px-6 py-6">
+        <div className="grid gap-3.5 px-6 py-5">
           <span className="w-fit rounded-full bg-muted px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
-            Draft
+            Draft · only you can see it
           </span>
           {name ? (
             <p className="truncate font-display text-[1.375rem] leading-tight font-extrabold tracking-[-0.03em]">
@@ -50,7 +50,7 @@ export function FormPreview({
               </span>
             </>
           ) : (
-            <span className="grid h-[108px] place-items-center rounded-lg border border-dashed border-border text-[0.8125rem] text-subtle-foreground">
+            <span className="grid h-[72px] place-items-center rounded-lg border border-dashed border-border text-[0.8125rem] text-subtle-foreground">
               Your questions go here
             </span>
           )}

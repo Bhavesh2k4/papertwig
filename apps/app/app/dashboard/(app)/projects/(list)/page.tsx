@@ -41,7 +41,7 @@ export default async function ProjectsPage({
   if (projects.length === 0) {
     return (
       <PageFrame>
-        <div className="w-full rounded-3xl border border-border bg-card p-2.5 shadow-auth-card md:mt-4">
+        <div className="w-full rounded-xl border border-border bg-card p-2.5 shadow-auth-card md:mt-4">
           <CreateProjectForm
             suffix={site.hostSuffix}
             title={
@@ -74,7 +74,7 @@ export default async function ProjectsPage({
             return (
               <li
                 key={p.id}
-                className="group/card rounded-2xl border border-border bg-card p-2 transition-[translate,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-auth-card motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                className="group/card rounded-xl border border-border bg-card p-2 transition-[translate,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-auth-card motion-reduce:transition-none motion-reduce:hover:translate-y-0"
               >
                 <SitePreview
                   size="sm"
@@ -111,7 +111,7 @@ export default async function ProjectsPage({
             {projects.length < limit ? (
               <NewProject suffix={site.hostSuffix} startOpen={params.new === "1"} />
             ) : (
-              <div className="flex h-full min-h-28 flex-col items-center justify-center gap-1 rounded-2xl border border-border bg-sidebar p-6 text-center @xl:min-h-52">
+              <div className="flex h-full min-h-28 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-sidebar p-6 text-center @xl:min-h-52">
                 <p className="text-sm font-semibold">Need another project?</p>
                 <p className="text-[0.8125rem] text-muted-foreground">
                   {plan.name} includes {limit}.
