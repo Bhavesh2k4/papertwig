@@ -15,6 +15,31 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Docs-only changes (docs/ and Markdown files) skip the database and browser tests. The
+  # jobs still report: GitHub counts a skipped required check as passed, but waits forever
+  # for one that never starts, so this is decided here and not with paths-ignore.
+  changes:
+    name: What changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Anything unclear (no base, a failed diff, no files) runs everything.
+          if ! files=$(git diff --name-only "$BASE" HEAD) || [ -z "$files" ] ||
+            printf '%s\n' "$files" | grep -qvE '^docs/|\.md$'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   checks:
     name: Lint, types, unit tests, build
     runs-on: ubuntu-24.04
@@ -34,6 +59,8 @@ jobs:
 
   db:
     name: Database tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -63,10 +90,18 @@ jobs:
       - run: pnpm db:seed
       - run: pnpm test:db
 
+  # Three runners, each with a third of the test files (Playwright --shard): about 3 minutes
+  # instead of 6. Each builds the apps itself, about 50 s; the sign-in setup runs in each.
   e2e:
-    name: End-to-end tests
+    name: End-to-end tests (${{ matrix.shard }}/3)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     services:
       postgres:
         # Sign-in tests need the database (same setup as the db job).
@@ -118,4 +153,22 @@ jobs:
             echo "SIGNUP_EMAILS="
           } > secrets/.env
       - run: pnpm db:migrate
-      - run: pnpm e2e
+      - run: pnpm e2e --shard=${{ matrix.shard }}/3
+
+  # The required check named "End-to-end tests": passes when every shard passed, or when
+  # they were skipped for a docs-only change.
+  e2e-result:
+    name: End-to-end tests
+    needs: [changes, e2e]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Skipped counts only when "What changed" ran and found docs alone.
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          RESULT: ${{ needs.e2e.result }}
+        run: |
+          echo "What changed: $CHANGES; shards: $RESULT"
+          [ "$CHANGES" = "success" ] || exit 1
+          [ "$RESULT" = "success" ] || [ "$RESULT" = "skipped" ]
