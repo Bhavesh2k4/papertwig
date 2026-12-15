@@ -1,5 +1,6 @@
 "use client";
 
+import { DOCS_LINKS } from "@papertwig/core/docs-links";
 import { embedSnippets } from "@papertwig/core/embed-snippet";
 import { shareLinks } from "@papertwig/core/form-access";
 import type { PlanKey } from "@papertwig/core/plans";
@@ -107,7 +108,8 @@ function Embed({ url, name, sites }: { url: string; name: string; sites: readonl
         {sites.length === 0
           ? "Any site can show it."
           : `Only these sites can show it: ${sites.join(", ")}.`}{" "}
-        Change this in Settings › Access.
+        Change this in Settings › Access.{" "}
+        <DocsLink href={DOCS_LINKS.embed}>How embedding works</DocsLink>
       </p>
       <Snippet title="In the page" code={inline} />
       <Snippet title="As a button that opens it" code={popup} />
@@ -126,5 +128,21 @@ function Snippet({ title, code }: { title: string; code: string }) {
         <code>{code}</code>
       </pre>
     </div>
+  );
+}
+
+/** A link to the customer docs, in a new tab. */
+function DocsLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener"
+      className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
+    >
+      {children}
+      <ExternalLinkIcon aria-hidden className="size-3.5 shrink-0" />
+      <span className="sr-only">(opens in a new tab)</span>
+    </a>
   );
 }

@@ -2,6 +2,42 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: Customer docs on docs.papertwig.com, built with Starlight (Phase 5 exit gate)
+
+- Owner: the docs are their own site, `docs.papertwig.com`, laid out like other companies'
+  docs (sidebar of sections, "On this page", search), not loose pages inside the app.
+  `apps/docs` is Starlight 0.43.3 on Astro 7.5.1 (MIT): static HTML, Pagefind search,
+  served by an assets-only Worker (`papertwig-docs[-preview]`) with no bindings or secrets.
+  Why Starlight: it has that layout out of the box and builds plain files. Fumadocs shares
+  our Base UI and Tailwind but is built for Next.js, and running it on vinext is unproven;
+  pages inside the app would need a sidebar, search and mobile menu built by hand; hosted
+  tools (Mintlify, GitBook) cost money and carry their branding.
+- Astro 7.5.2 (one day old) was refused by pnpm's release-age rule, and pnpm wrote an
+  exception into `pnpm-workspace.yaml` by itself; the exception was removed and 7.5.1
+  pinned instead. Starlight 0.43.3 pins `@astrojs/markdown-satteri` 0.4.10 while its MDX
+  plugin asks for 0.5 as a peer: pnpm warns, the build and every page work. Change when a
+  Starlight release lines them up.
+- Look: light only, like the app. Starlight's colour variables point at our tokens, which
+  moved from `theme.css` to `packages/ui/tokens.css` (same values; `theme.css` imports
+  it) so the docs read the same file instead of a copy. The contrast and no-raw-hex tests
+  read it too, and the no-raw-hex scan now covers `apps/docs/src`. The theme switch is
+  removed and every visitor gets the light theme. Inter and Bricolage Grotesque as in the
+  app; the wordmark with a "Docs" tag.
+- Content now: Introduction, Embed a form, Allowed sites, Receive webhooks, Verify
+  signatures. More pages arrive with their features, never as empty pages. The code on the
+  webhook pages lives in `apps/docs/src/snippets` and is shown as it is: tests check that
+  the example body is exactly what we send for that response, and that both verify
+  examples (with the `standardwebhooks` library and with Node's crypto) accept our own
+  signature and refuse a changed body, another secret, another id or an old timestamp.
+- The dashboard links to the docs from the Share tab ("How embedding works") and from
+  Webhooks › Headers and retries ("How to check signatures, with code"), always to the
+  production docs (`packages/core/src/docs-links.ts`; a test checks the pages exist).
+- Deploys: `astro build`, then `cf deploy dist --mode <mode>`, after app, pages and jobs;
+  the smoke check asks for two pages and a 404. Production attaches `docs.papertwig.com`
+  through `domains`, as the app does with `papertwig.com`.
+- Would change: docs that need live data or sign-in (then a Worker entrypoint), or a
+  Starlight release that drops what we use.
+
 ## 2026-12-16: Phase 5b closes; the rest of the UI, templates and open checks go to Phase 7b
 
 - Owner: the UI is not finished, but leave it as it is; more changes may come, so a new

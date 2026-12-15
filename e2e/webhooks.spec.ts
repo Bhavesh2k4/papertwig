@@ -96,6 +96,11 @@ test("Starter adds its one webhook and sees the secret once", async ({ page }) =
   await page.getByText("Headers and retries").click();
   await expect(page.getByText("webhook-signature")).toBeVisible();
   await expect(page.getByText("1 min, 5 min, 30 min, 2 h, 8 h")).toBeVisible();
+  // How to check a signature, in the customer docs (apps/docs).
+  await expect(page.getByRole("link", { name: /How to check signatures/ })).toHaveAttribute(
+    "href",
+    "https://docs.papertwig.com/webhooks/verify/",
+  );
 });
 
 test("an endpoint's log, turning it off, deleting it, and nothing for another workspace", async ({

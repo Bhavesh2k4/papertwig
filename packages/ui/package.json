@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./theme.css": "./theme.css",
+    "./tokens.css": "./tokens.css",
     "./components/*": "./src/components/*.tsx",
     "./hooks/*": "./src/hooks/*.ts",
     "./lib/*": "./src/lib/*.ts",

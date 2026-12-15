@@ -1,0 +1,9 @@
+---
+// Light only, like the app (packages/ui/theme.css): Starlight would follow the visitor's
+// system setting. docs.css gives both of Starlight's themes our light colours, so a page
+// without scripts looks the same.
+---
+
+<script is:inline>
+  document.documentElement.dataset.theme = "light";
+</script>

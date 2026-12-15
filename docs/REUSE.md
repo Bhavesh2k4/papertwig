@@ -14,6 +14,7 @@ Check again when you install.
 | Workspaces, invites | Better Auth organization plugin | MIT |
 | Table patterns | [tablecn](https://github.com/sadmann7/tablecn), TanStack Table | MIT |
 | A few marketing accents | [Magic UI](https://github.com/magicuidesign/magicui) free components, sparingly | MIT |
+| Customer docs site | [Starlight](https://starlight.astro.build) (`@astrojs/starlight`, `astro`), installed in `apps/docs` (2026-12-16) | MIT |
 
 Run each command from the app that needs it and follow its current docs.
 

@@ -1,4 +1,5 @@
 import { canManageWorkspace, PLANS } from "@papertwig/core";
+import { DOCS_LINKS } from "@papertwig/core/docs-links";
 import {
   DELIVERY_ERROR_LABELS,
   DELIVERY_STATUS_LABELS,
@@ -12,7 +13,7 @@ import {
 } from "@papertwig/db/webhook";
 import { listWebhookForms, type WebhookForms } from "@papertwig/db/webhook-forms";
 import { Badge } from "@papertwig/ui/components/badge";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, ExternalLinkIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { withWorkspace } from "@/lib/server.ts";
 import { UpgradeButton } from "../../../upgrade-button";
@@ -219,6 +220,18 @@ export default async function WebhooksPage() {
             </div>
           ))}
         </dl>
+        <p className="border-t border-divider px-4 py-3.5 text-[0.8125rem]">
+          <a
+            href={DOCS_LINKS.verifyWebhooks}
+            target="_blank"
+            rel="noopener"
+            className="inline-flex items-center gap-1 font-medium underline underline-offset-4"
+          >
+            How to check signatures, with code
+            <ExternalLinkIcon aria-hidden className="size-3.5 shrink-0" />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        </p>
       </details>
     </div>
   );

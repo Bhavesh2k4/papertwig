@@ -9,7 +9,10 @@ const uiRoot = join(import.meta.dirname, "..", "..");
 const repoRoot = join(uiRoot, "..", "..");
 const require = createRequire(join(uiRoot, "package.json"));
 const formFontsCss = readFileSync(join(uiRoot, "form-fonts.css"), "utf8");
-const themeCss = readFileSync(join(uiRoot, "theme.css"), "utf8");
+// theme.css imports its colour blocks from tokens.css.
+const themeCss = ["tokens.css", "theme.css"]
+  .map((file) => readFileSync(join(uiRoot, file), "utf8"))
+  .join("\n");
 
 const firstFamily = (family: string) => family.split(",")[0]?.trim().replaceAll('"', "") ?? "";
 const base = { layout: "single" as const, questions: [] };

@@ -1,0 +1,69 @@
+/*
+ * The docs in Papertwig's look: Starlight's colour variables point at our tokens
+ * (packages/ui/tokens.css, the same values as the app), never at raw colours. Light only:
+ * both of Starlight's themes get the light values (components/ThemeProvider.astro).
+ * Text contrast is checked against these tokens by packages/ui/src/contrast.test.ts.
+ */
+@import "@papertwig/ui/tokens.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/bricolage-grotesque";
+
+:root,
+:root[data-theme="light"],
+::backdrop {
+  --sl-font: "Inter Variable";
+
+  --sl-color-white: var(--foreground); /* strongest text: headings */
+  --sl-color-gray-1: var(--foreground);
+  --sl-color-gray-2: var(--foreground); /* body text */
+  --sl-color-gray-3: var(--muted-foreground);
+  --sl-color-gray-4: var(--subtle-foreground);
+  --sl-color-gray-5: var(--border);
+  --sl-color-gray-6: var(--muted);
+  --sl-color-gray-7: var(--sidebar);
+  --sl-color-black: var(--background); /* the page */
+
+  --sl-color-accent-low: var(--blue-100);
+  --sl-color-accent: var(--blue-600);
+  --sl-color-accent-high: var(--blue-700);
+
+  --sl-color-text: var(--foreground);
+  --sl-color-text-accent: var(--blue-700);
+  --sl-color-text-invert: var(--card);
+  --sl-color-bg: var(--background);
+  --sl-color-bg-nav: var(--background);
+  --sl-color-bg-sidebar: var(--background);
+  --sl-color-bg-inline-code: var(--muted);
+  --sl-color-bg-accent: var(--blue-600);
+  --sl-color-hairline-light: var(--divider);
+  --sl-color-hairline: var(--border);
+  --sl-color-hairline-shade: var(--border);
+}
+
+/* Headings in the display face, as in the app's page titles. */
+h1#_top,
+.sl-markdown-content :is(h2, h3) {
+  font-family: "Bricolage Grotesque Variable", "Inter Variable", sans-serif;
+  letter-spacing: -0.03em;
+}
+
+/* "Docs" after the wordmark. Screen readers already hear the site title ("Papertwig
+   docs"), so the added word has empty alternative text. */
+.site-title::after {
+  content: "Docs" / "";
+  margin-inline-start: -0.5rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius);
+  background: var(--blue-100);
+  color: var(--blue-700);
+  font-size: var(--sl-text-sm);
+  font-weight: 600;
+}
+
+/* The current page in the sidebar: a soft tint, like the app's active nav. */
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover,
+.sidebar-content a[aria-current="page"]:focus {
+  color: var(--foreground);
+  background-color: var(--blue-100);
+}

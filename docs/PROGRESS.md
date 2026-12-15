@@ -9,9 +9,10 @@ rest waits for Phase 7b, `docs/phases/07b-ui-templates-checks.md`, after launch)
 items 1 to 7 are merged (PRs #52, #53, #55, #56). The CI speed-up (end-to-end tests on
 three runners, docs-only changes skip them) is merged too (PR #57). `docs/HOW-IT-WORKS.md`
 describes what the app does today, for the Phase 7b checks.
-**Next:** Phase 5's exit gate (loader rollback tested; a docs page on embedding and
-verifying a webhook), then Phase 6 (billing and custom domains). Templates (was slice 8)
-moved to Phase 7b.
+**Next:** Phase 5's exit gate. Docs: the site `docs.papertwig.com` (`apps/docs`,
+Starlight) is on branch `phase-5-exit-gate` (section below); it ticks once preview serves it.
+Then the loader rollback test on preview (needs the owner's `cf` login), then Phase 6
+(billing and custom domains). Templates (was slice 8) moved to Phase 7b.
 **Phase 5:** Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
 (`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) moved
 to Phase 7b (owner, 2026-12-16). Production was not deployed for slice 7; its next
@@ -37,6 +38,27 @@ owner's check of a real summary on preview.
 owner names them; added 2026-12-14: pictures on any page of the form; slice 6 took the
 logo), then Phase 5 slice 8 (templates) and the Phase 5 exit gate, then Phase 6 (billing
 and custom domains).
+
+## Phase 5 exit gate: customer docs, 2026-12-16
+
+- Branch `phase-5-exit-gate`. New app `apps/docs`: Starlight 0.43.3, Astro 7.5.1 (owner
+  approved Starlight; DECISIONS 2026-12-16). Pages: Introduction, Embed a form, Allowed
+  sites, Receive webhooks, Verify signatures. Colour tokens moved to
+  `packages/ui/tokens.css` (identical values; `theme.css` imports it). Links from the Share
+  tab and Webhooks › Headers and retries. Deploy workflow builds and deploys the docs as a
+  fourth Worker and smoke-checks it; production attaches `docs.papertwig.com`.
+- Evidence: `pnpm check`, `typecheck` (docs included), `test` 1374/1374 (new: the example
+  body equals what we send, both verify examples accept our signature and refuse tampering,
+  the linked docs pages exist), `build` (docs: 6 pages, search index, sitemap). `cf deploy
+  dist --dry-run` in both modes: `papertwig-docs-preview` with no domain,
+  `papertwig-docs` with `docs.papertwig.com`. Full `pnpm e2e` with `pnpm dev` stopped:
+  144/145; the failure (shell "keyboard reaches the project's pages") passes alone 3/3.
+  New e2e: the two docs links and their addresses.
+- Looked at in Chromium (local preview, dark system setting): every page light, 1440 and
+  390 px, no sideways scrolling, no console errors; search for "signature" finds Verify
+  signatures and Receive webhooks; unknown address 404.
+- Not checked: the deployed preview Worker (after merge), the custom domain (next
+  production deploy; the deploy token already attaches `papertwig.com`), a screen reader.
 
 ## Phase 5b item 7: Account and New form, 2026-12-15
 

@@ -1,0 +1,43 @@
+{
+  "type": "form.response.created",
+  "timestamp": "2026-12-16T09:30:00.000Z",
+  "data": {
+    "form": { "id": "0193c2a4-5b6d-7e8f-9a0b-1c2d3e4f5a6b", "name": "Contact us" },
+    "response": {
+      "id": "0193c2a4-7d8e-7f90-a1b2-c3d4e5f6a7b8",
+      "createdAt": "2026-12-16T09:30:00.000Z",
+      "answers": [
+        {
+          "id": "q1",
+          "label": "What's your name?",
+          "type": "short_text",
+          "value": "Sam Example",
+          "text": "Sam Example"
+        },
+        {
+          "id": "q2",
+          "label": "What's your email?",
+          "type": "email",
+          "value": "sam@example.com",
+          "text": "sam@example.com"
+        },
+        {
+          "id": "q3",
+          "label": "What is it about?",
+          "type": "single_choice",
+          "value": "o2",
+          "text": "Pricing"
+        },
+        {
+          "id": "q4",
+          "label": "Anything else?",
+          "type": "long_text",
+          "value": null,
+          "text": ""
+        }
+      ],
+      "hidden": { "source": "newsletter" },
+      "files": []
+    }
+  }
+}

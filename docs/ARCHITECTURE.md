@@ -63,6 +63,11 @@ at `apps/pages` (`/embed/<form>`), so the same React pages serve both hosted and
 views and customer sites never run our UI code in their own origin. The pages Worker
 builds it (a Vite plugin in its config) and serves it on each project's host.
 
+`apps/docs` is the customer docs on `docs.papertwig.com`: static pages built by Starlight
+(Astro) and served by an assets-only Worker with no bindings or secrets. It shares only the
+colour tokens (`packages/ui/tokens.css`) and fonts with the other apps. The dashboard links
+to it through `packages/core/src/docs-links.ts`.
+
 ## Repository
 
 ```
@@ -71,6 +76,7 @@ apps/
   pages/      Next.js: public pages and public routes
   jobs/       Worker: queue consumer and scheduled tasks
   widget/     embed loader, built with Vite
+  docs/       Starlight (Astro): customer docs, static, docs.papertwig.com
 packages/
   core/       pure domain logic: schemas, rules, positions, plans, billing interface
   db/         Drizzle schema, migrations, repositories
