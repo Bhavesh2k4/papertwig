@@ -16,7 +16,7 @@ export function NewProject({ suffix, startOpen }: { suffix: string; startOpen: b
         render={
           <button
             type="button"
-            className="flex min-h-28 w-full @xl:min-h-52 flex-col items-center justify-center gap-2.5 rounded-2xl border border-border bg-sidebar text-sm font-semibold outline-none transition-colors hover:border-foreground/20 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="flex min-h-28 w-full @xl:min-h-52 flex-col items-center justify-center gap-2.5 rounded-xl border border-border bg-sidebar text-sm font-semibold outline-none transition-colors hover:border-foreground/20 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           />
         }
       >
@@ -25,7 +25,7 @@ export function NewProject({ suffix, startOpen }: { suffix: string; startOpen: b
         </span>
         New project
       </DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-2.5 sm:max-w-[820px]">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl p-2.5 sm:max-w-[820px]">
         {open ? (
           <CreateProjectForm
             suffix={suffix}

@@ -60,7 +60,7 @@ describe("project routes", () => {
     expect(crumbsFor("/dashboard/projects/other", projects)).toEqual([]);
     expect(crumbsFor("/dashboard/projects", projects)).toEqual([{ label: "All projects" }]);
     expect(crumbsFor("/dashboard/settings/webhooks", projects)).toEqual([{ label: "Settings" }]);
-    expect(crumbsFor("/dashboard/account", projects)).toEqual([{ label: "Account settings" }]);
+    expect(crumbsFor("/dashboard/account", projects)).toEqual([{ label: "Account" }]);
   });
 });
 

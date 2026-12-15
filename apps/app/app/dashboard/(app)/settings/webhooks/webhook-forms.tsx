@@ -11,10 +11,17 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@papertwig/ui/components/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@papertwig/ui/components/dropdown-menu";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
+import { EllipsisIcon } from "lucide-react";
 import { useActionState, useState } from "react";
 import { CopyButton } from "../../../copy-button";
 import { FormError } from "../../../form-error";
@@ -40,7 +47,7 @@ function SecretNotice({ secret }: { secret: string }) {
           </code>
           <CopyButton value={secret} label="Copy signing secret" />
         </span>
-        <span>Copy it now. It is not shown again; you can make a new one at any time.</span>
+        <span>Copy it now: it is not shown again.</span>
       </AlertDescription>
     </Alert>
   );
@@ -90,7 +97,7 @@ export function AddWebhookForm({ full }: { full: boolean }) {
                 </Button>
               </div>
               <p id="webhook-url-hint" className="text-xs text-muted-foreground">
-                https only, on the standard port, on the public internet.
+                A public https address.
               </p>
               {error ? (
                 <p id="webhook-url-error" className="text-sm text-destructive">
@@ -151,11 +158,11 @@ function RotateForm({ id }: { id: string }) {
   );
 }
 
-function RotateDialog({ id }: { id: string }) {
-  const [open, setOpen] = useState(false);
+type Opened = { id: string; open: boolean; setOpen: (open: boolean) => void };
+
+function RotateDialog({ id, open, setOpen }: Opened) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="outline" size="sm" />}>New secret</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Make a new signing secret?</DialogTitle>
@@ -169,22 +176,10 @@ function RotateDialog({ id }: { id: string }) {
   );
 }
 
-function DeleteDialog({ id }: { id: string }) {
-  const [open, setOpen] = useState(false);
+function DeleteDialog({ id, open, setOpen }: Opened) {
   const [state, action, pending] = useActionState(deleteWebhookAction, initialWebhookState);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-destructive/30 text-destructive hover:border-destructive hover:bg-destructive/5"
-          />
-        }
-      >
-        Delete
-      </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Delete this webhook?</DialogTitle>
@@ -207,13 +202,32 @@ function DeleteDialog({ id }: { id: string }) {
   );
 }
 
+/** Turn off or on in view; a new secret and delete, less often used, in the ⋯ menu. */
 export function EndpointActions({ id, active }: { id: string; active: boolean }) {
+  const [rotateOpen, setRotateOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   return (
-    <div className="flex flex-wrap items-start gap-2">
+    <>
       <ToggleForm id={id} active={active} />
-      <RotateDialog id={id} />
-      <DeleteDialog id={id} />
-    </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button variant="outline" size="icon-sm" aria-label="More actions for this webhook" />
+          }
+        >
+          <EllipsisIcon aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-40">
+          <DropdownMenuItem onClick={() => setRotateOpen(true)}>New secret…</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
+            Delete…
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <RotateDialog id={id} open={rotateOpen} setOpen={setRotateOpen} />
+      <DeleteDialog id={id} open={deleteOpen} setOpen={setDeleteOpen} />
+    </>
   );
 }
 

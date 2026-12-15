@@ -1,84 +1,139 @@
 "use client";
 
-import { FORM_TEMPLATES, type FormTemplate, TEMPLATE_NAMES } from "@papertwig/core/form-templates";
+import { formSlug, freeSlug } from "@papertwig/core";
+import { type FormTemplate, TEMPLATE_NAMES } from "@papertwig/core/form-templates";
 import { NAME_MAX } from "@papertwig/core/project-rules";
 import { Button } from "@papertwig/ui/components/button";
-import { useActionState, useState } from "react";
-import { Field } from "../../field";
+import { DialogClose, DialogTitle } from "@papertwig/ui/components/dialog";
+import { Input } from "@papertwig/ui/components/input";
+import { Label } from "@papertwig/ui/components/label";
+import { useActionState, useEffect, useState } from "react";
 import { FormError } from "../../form-error";
 import { initialState } from "../../form-state";
 import { createFormAction } from "./actions";
-import { TEMPLATE_CARDS, TemplateIcon, TemplateText } from "./template-cards";
+import { FormPreview } from "./form-preview";
 
-const isTemplate = (v: string | undefined): v is FormTemplate =>
-  FORM_TEMPLATES.some((t) => t === v);
+const PLACEHOLDER: Record<FormTemplate, string> = { blank: "Contact us", waitlist: "Waitlist" };
 
-// On success the action opens the new form's builder. The form goes in `project`, the
-// project whose page this is.
+/**
+ * Name on the left, with the link it will get, worked out as the server does (`taken`: the
+ * project's form slugs); a live preview of the form's page on the right (wide screens
+ * only), as on "New project". On success the action opens the new form's builder.
+ */
 export function CreateForm({
   project,
-  template: initial,
+  host,
+  taken,
+  template,
+  nameRef,
 }: {
   project: { id: string; name: string };
+  host: string;
+  taken: readonly string[];
   template: FormTemplate;
+  nameRef: React.RefObject<HTMLInputElement | null>;
 }) {
   const [state, action, pending] = useActionState(createFormAction, initialState);
-  const [template, setTemplate] = useState<FormTemplate>(
-    isTemplate(state.values?.template) ? state.values.template : initial,
-  );
-  const projectError = state.fields?.projectId;
+  const [name, setName] = useState(state.values?.name ?? TEMPLATE_NAMES[template]);
+  const typed = name.trim() !== "";
+  const slug = freeSlug(formSlug(typed ? name : PLACEHOLDER[template]), new Set(taken));
+  const error = state.fields?.name;
 
-  // Swap the suggested name with the template, unless the owner typed their own.
-  function pick(next: FormTemplate, form: HTMLFormElement | null) {
-    const name = form?.elements.namedItem("name");
-    if (name instanceof HTMLInputElement && name.value === TEMPLATE_NAMES[template]) {
-      name.value = TEMPLATE_NAMES[next];
-    }
-    setTemplate(next);
-  }
+  // The dialog focuses Name a frame after it opens (initialFocus), and drops that if anything
+  // else moves focus first, which a slow device can do. Two frames on, if focus is still
+  // outside the form, Name takes it.
+  useEffect(() => {
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        const input = nameRef.current;
+        if (input && !input.form?.contains(document.activeElement)) input.focus();
+      });
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [nameRef]);
+  const waitlist = template === "waitlist";
+  // When it is too long, the host gives way first: the slug is the part being chosen.
+  const address = (
+    <span className="flex min-w-0">
+      <span className="min-w-0 truncate text-subtle-foreground">{host}</span>
+      <span
+        className={`max-w-[70%] shrink-0 truncate ${typed ? "text-foreground" : "text-subtle-foreground"}`}
+      >
+        /{slug}
+      </span>
+    </span>
+  );
 
   return (
-    <form action={action} className="grid gap-4">
-      <div className="empty:hidden">
-        <FormError message={state.message} />
-      </div>
-      <fieldset className="grid gap-2">
-        <legend className="mb-2 text-sm font-medium">Start from</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {TEMPLATE_CARDS.map((c) => (
-            <label
-              key={c.template}
-              className="relative flex cursor-pointer flex-col gap-3 rounded-xl border border-border bg-card p-3.5 transition-colors hover:border-foreground has-checked:border-foreground has-checked:ring-1 has-checked:ring-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background"
-            >
-              <input
-                type="radio"
-                name="template"
-                value={c.template}
-                checked={template === c.template}
-                onChange={(e) => pick(c.template, e.currentTarget.form)}
-                className="sr-only"
-              />
-              <TemplateIcon template={c.template} />
-              <TemplateText title={c.title} description={c.description} />
-            </label>
-          ))}
+    <div className="grid gap-2.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <form action={action} className="flex flex-col gap-5 p-4 sm:p-6 md:p-7">
+        <DialogTitle className="font-display text-2xl leading-none font-extrabold tracking-[-0.03em]">
+          {waitlist ? "New waitlist" : "New form"}
+        </DialogTitle>
+        <FormError message={state.message ?? state.fields?.projectId} />
+        <input type="hidden" name="projectId" value={project.id} />
+        <input type="hidden" name="template" value={template} />
+        <div className="grid gap-2">
+          <Label htmlFor="form-name">Name</Label>
+          <Input
+            ref={nameRef}
+            id="form-name"
+            name="name"
+            required
+            maxLength={NAME_MAX}
+            autoComplete="off"
+            placeholder={PLACEHOLDER[template]}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "form-name-error" : undefined}
+            className="h-10"
+          />
+          {error ? (
+            <p id="form-name-error" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
         </div>
-      </fieldset>
-      <Field
-        id="form-name"
-        name="name"
-        label="Name"
-        maxLength={NAME_MAX}
-        error={state.fields?.name}
-        defaultValue={state.values?.name ?? TEMPLATE_NAMES[initial]}
+        <div className="grid gap-2">
+          <p aria-hidden className="text-sm font-medium">
+            Link
+          </p>
+          <p
+            id="form-address"
+            className="flex h-10 min-w-0 items-center rounded-lg border border-dashed border-border bg-muted/50 px-3 font-mono text-[0.8125rem]"
+          >
+            <span className="sr-only">Link: </span>
+            {address}
+          </p>
+        </div>
+        <div className="mt-auto flex gap-2 pt-1">
+          <Button
+            type="submit"
+            disabled={pending}
+            aria-busy={pending}
+            className="h-10 px-4 max-sm:flex-1"
+          >
+            {pending ? "Creating…" : waitlist ? "Create waitlist" : "Create form"}
+          </Button>
+          <DialogClose
+            render={<Button type="button" variant="outline" className="h-10 px-4 max-sm:flex-1" />}
+          >
+            Cancel
+          </DialogClose>
+        </div>
+      </form>
+      <FormPreview
+        name={typed ? name : ""}
+        address={address}
+        waitlist={waitlist}
+        // Tall enough that the preview's button shows; a waitlist has two questions.
+        className={`${waitlist ? "min-h-[376px]" : "min-h-[340px]"} max-md:hidden`}
       />
-      <input type="hidden" name="projectId" value={project.id} />
-      {projectError ? <FormError message={projectError} /> : null}
-      <div className="flex justify-end">
-        <Button type="submit" disabled={pending} aria-busy={pending} className="max-sm:w-full">
-          {pending ? "Creating…" : template === "waitlist" ? "Create waitlist" : "Create form"}
-        </Button>
-      </div>
-    </form>
+    </div>
   );
 }

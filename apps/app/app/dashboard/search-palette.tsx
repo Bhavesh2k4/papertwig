@@ -58,7 +58,7 @@ const PAGES: Result[] = [
     note: "Page",
     href: `${SETTINGS_HREF}/webhooks`,
   },
-  { key: "p:account", kind: "page", label: "Account settings", note: "Page", href: ACCOUNT_HREF },
+  { key: "p:account", kind: "page", label: "Account", note: "Page", href: ACCOUNT_HREF },
 ];
 const SHOWN = 8;
 

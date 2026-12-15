@@ -3,7 +3,7 @@ import { parseHomeRange, rangeStart, timeAgo } from "@papertwig/core/dashboard";
 import { countResponsesSince, formResponseStats, latestResponses } from "@papertwig/db/activity";
 import { listForms } from "@papertwig/db/form";
 import { Button, buttonVariants } from "@papertwig/ui/components/button";
-import { ExternalLinkIcon, PlusIcon } from "lucide-react";
+import { ExternalLinkIcon, ListOrderedIcon, PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { pagesSite } from "@/lib/server.ts";
@@ -56,6 +56,8 @@ export default async function ProjectOverview({
   const busiest = forms
     .map((f) => ({ id: f.id, name: f.name, n: data.stats.get(f.id)?.responses ?? 0 }))
     .sort((a, b) => b.n - a.n)[0];
+  // One waitlist per project (owner, Phase 5b): once there is one, the button opens it.
+  const waitlist = forms.find((f) => f.kind === "waitlist");
 
   return (
     <PageFrame
@@ -72,16 +74,28 @@ export default async function ProjectOverview({
             <span className="font-mono text-[0.8125rem] font-normal max-sm:sr-only">{host}</span>
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
-          <NewFormDialog
-            project={{ id: project.id, name: project.name }}
-            template="waitlist"
-            trigger={
-              <Button size="sm">
-                <PlusIcon aria-hidden strokeWidth={2.2} />
-                <span className="max-sm:sr-only">New waitlist</span>
-              </Button>
-            }
-          />
+          {waitlist ? (
+            <Link
+              href={`/dashboard/forms/${waitlist.id}`}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <ListOrderedIcon aria-hidden />
+              <span className="max-sm:sr-only">Open waitlist</span>
+            </Link>
+          ) : (
+            <NewFormDialog
+              project={{ id: project.id, name: project.name }}
+              host={host}
+              taken={forms.map((f) => f.slug)}
+              template="waitlist"
+              trigger={
+                <Button size="sm">
+                  <PlusIcon aria-hidden strokeWidth={2.2} />
+                  <span className="max-sm:sr-only">New waitlist</span>
+                </Button>
+              }
+            />
+          )}
         </>
       }
     >

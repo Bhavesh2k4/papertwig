@@ -36,6 +36,14 @@ empty, error and success states, keyboard and contrast, checked at 390 and 1440 
 - [x] **Plants instead of birds** (owner, 2026-12-15): Pitcher Forms, Acorn Feedback,
   Dandelion Testimonials; bird drawings and marks deleted, plant line drawings
   (`PlantMark`) in their place. DECISIONS 2026-12-15. Branch `plant-names`.
+- [x] **Account and New form** (owner, 2026-12-15): the page is "Account" and the sidebar
+  shows your name; every enabled button points and sidebar rows fade their hover. "New
+  form" is one Name field with the address it will get; no templates or waitlist in
+  Forms. "New waitlist" stays on Overview, one per project. DECISIONS 2026-12-15.
+  Branch `account-and-new-form`.
+- [ ] Waitlist as the project's site (owner, 2026-12-15; before Phase 6, the owner sends
+  templates): one waitlist per project at `project.papertwig.link/`, from a template or
+  the customer's own site with our embed.
 - [ ] Pictures on any page of the form (owner, 2026-12-14).
 - [ ] Waitlist confirmation email in the same look (owner, later).
 

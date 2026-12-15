@@ -72,7 +72,7 @@ export function crumbsFor(pathname: string, projects: { slug: string; name: stri
   const path = clean(pathname);
   if (path === PROJECTS_HREF) return [{ label: "All projects" }];
   if (isActive(SETTINGS_HREF, path)) return [{ label: "Settings" }];
-  if (isActive(ACCOUNT_HREF, path)) return [{ label: "Account settings" }];
+  if (isActive(ACCOUNT_HREF, path)) return [{ label: "Account" }];
   return [];
 }
 

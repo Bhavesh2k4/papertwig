@@ -88,7 +88,7 @@ function readRecent(): string[] {
 
 // Rows: an 8px-radius fill on hover; the current page is a white chip with an edge.
 const rowHover =
-  "outline-hidden hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring";
+  "outline-hidden transition-colors duration-150 hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring";
 
 export function focusFirst(selector: string) {
   document.querySelector<HTMLElement>(selector)?.focus();
@@ -498,12 +498,15 @@ export function AppSidebar({ data }: { data: ShellData }) {
             }
             aria-current={accountActive ? "page" : undefined}
             className={cn(
-              "flex h-9 items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium text-foreground/80 aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:ring-1 aria-[current=page]:ring-border pointer-coarse:h-11",
+              "flex h-9 min-w-0 items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium text-foreground/80 aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:ring-1 aria-[current=page]:ring-border pointer-coarse:h-11",
               rowHover,
             )}
           >
             <UserAvatar src={data.user.avatar} size={22} className="size-[22px]" />
-            Account settings
+            <span className="min-w-0 truncate">
+              <span className="sr-only">Account: </span>
+              {data.user.name}
+            </span>
           </Link>
           {/* A plain form post: /sign-out refuses posts from other sites. */}
           <form method="post" action="/sign-out">

@@ -71,3 +71,12 @@ export function formSlug(name: string): string {
   if (!slug || !SLUG_PATTERN.test(slug)) return "form";
   return RESERVED_FORM_SLUGS.has(slug) ? `${slug}-form` : slug;
 }
+
+/** `base`, or `base-2`, `base-3`… when the project already has it (the dialog's preview too). */
+export function freeSlug(base: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) {
+    const slug = `${base}-${n}`;
+    if (!taken.has(slug)) return slug;
+  }
+}

@@ -91,9 +91,11 @@ test("Starter adds its one webhook and sees the secret once", async ({ page }) =
   await expect(card.getByText("Sending")).toBeVisible();
   await page.reload();
   await expect(page.getByTestId("webhook-secret")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Headers" })).toBeVisible();
+  // Headers and retries are folded away until asked for (a native <details>, no script).
+  await expect(page.getByText("webhook-signature")).toBeHidden();
+  await page.getByText("Headers and retries").click();
   await expect(page.getByText("webhook-signature")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Delivery" })).toBeVisible();
+  await expect(page.getByText("1 min, 5 min, 30 min, 2 h, 8 h")).toBeVisible();
 });
 
 test("an endpoint's log, turning it off, deleting it, and nothing for another workspace", async ({
@@ -146,7 +148,10 @@ test("an endpoint's log, turning it off, deleting it, and nothing for another wo
   );
   expect(off?.active).toBe(false);
 
-  await card.getByRole("button", { name: "Delete" }).click();
+  // Delete is in the ⋯ menu, behind a dialog.
+  const more = card.getByRole("button", { name: "More actions for this webhook" });
+  await more.click();
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
   await page.getByRole("button", { name: "Delete webhook" }).click();
   await expect(page.getByText(HOOK)).toHaveCount(0);
   const left = await query<{ n: number }>(

@@ -2,6 +2,42 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-15: Account, and a New form without templates (Phase 5b, item 7)
+
+- Owner: the page is **Account** (tab, breadcrumb, ⌘K), not "Account settings"; the email
+  row says "You have signed in with this address." The sidebar's account link shows the
+  person's name (the email until they set one), truncated, with "Account:" for screen
+  readers and the full name and email on hover.
+- Every enabled button gets the pointer, from one base rule in `theme.css`. Why: Tailwind
+  4 dropped `cursor: pointer` on buttons, so Log out and every other button showed the
+  arrow; one rule fixes them all instead of a class on each. Sidebar rows fade their
+  hover fill in over 150ms.
+- Owner: no waitlist in Forms. "New form" asks for one thing, Name (focused on open),
+  and shows the link it will get (`acme.papertwig.link/contact-us`) and a live preview
+  of the form's page, laid out like New project. The owner found the first, one-column
+  version too plain and its wording unclear ("In test."), so it says "Part of the …
+  project" and explains the link. Enter creates it. Then (owner, 2026-12-16): still too
+  much text, so it is only the title, Name and Link on the left; the draft note moved
+  into the preview. Outer corners now match the preview inside them (`rounded-xl`) on
+  project cards, New project, New form and the first-project card. The
+  Forms empty state has one "New form" button in place of the Blank form and Waitlist
+  cards. Templates come back before Phase 6 (owner). Why the address: a form's slug is
+  set from its name once and never changes, so the dialog is the only place to see it.
+  It is worked out with the server's own rule: `freeSlug` moved from `packages/db` to
+  core, so `-2` shows when the name is taken in the project.
+- A waitlist is still a form of kind `waitlist` (PRODUCT.md unchanged). It is started
+  from the project's Overview ("New waitlist"), which becomes "Open waitlist" once the
+  project has one: one waitlist per project (owner), shown in the UI only for now. The
+  server does not refuse a second one yet; that comes with the waitlist as the project's
+  site. Waitlists still show in the Forms list, tagged "Waitlist", until then.
+- Would change: the owner's templates (back in the dialog), or the waitlist moving out
+  of Forms entirely.
+- Webhooks page (owner: did not fit, too much text). Each webhook is one header row (the
+  address, its state and which forms; Choose forms, Turn off, and a ⋯ menu with New
+  secret… and Delete…) over its log. The log keeps its 50 lines but shows about five,
+  scrolling inside a focusable box; one line per delivery, the response id on hover.
+  Headers and the delivery rules fold into one closed "Headers and retries" section
+  (a native `<details>`). Shorter copy throughout.
 ## 2026-12-16: End-to-end tests on three runners; docs-only changes skip the slow jobs
 
 - Owner: CI took 6 to 7 minutes. The browser tests were 5.3 of them (145 tests on 2

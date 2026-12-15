@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 const EXPORT = "/dashboard/settings/export";
 
 // Settings › General: the workspace, then the danger zone. Plan and usage, and Webhooks,
-// are the other tabs (layout.tsx). Your own name and photo are in Account settings.
+// are the other tabs (layout.tsx). Your own name and photo are in Account.
 export default async function SettingsPage() {
   const workspace = await withWorkspace(async ({ workspace }) => workspace);
   const manage = canManageWorkspace(workspace.role);

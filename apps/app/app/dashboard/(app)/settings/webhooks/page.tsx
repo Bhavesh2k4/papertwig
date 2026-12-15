@@ -12,6 +12,7 @@ import {
 } from "@papertwig/db/webhook";
 import { listWebhookForms, type WebhookForms } from "@papertwig/db/webhook-forms";
 import { Badge } from "@papertwig/ui/components/badge";
+import { ChevronDownIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { withWorkspace } from "@/lib/server.ts";
 import { UpgradeButton } from "../../../upgrade-button";
@@ -36,16 +37,14 @@ const STATUS_VARIANT: Record<DeliveryStatus, "secondary" | "tool" | "destructive
   skipped: "secondary",
 };
 
-// The Standard Webhooks headers on every request, and how delivery behaves.
-const HEADERS = [
-  ["webhook-signature", "Signs the id, timestamp and body. Check it with your secret."],
-  ["webhook-id", "Unique per message. Ignore one you have already handled."],
-  ["webhook-timestamp", "Unix time, in seconds"],
-] as const;
-const DELIVERY = [
-  ["Success", "Any 2xx within 10 s"],
-  ["Redirects", "Not followed"],
-  ["Retries", "1 min, 5 min, 30 min, 2 h, 8 h"],
+// What every request carries and how it is sent (Standard Webhooks), folded away below.
+const REFERENCE = [
+  ["webhook-signature", "Signs the id, timestamp and body with your secret", true],
+  ["webhook-id", "Same on every retry: skip one you have handled", true],
+  ["webhook-timestamp", "Unix time, in seconds", true],
+  ["Success", "Any 2xx within 10 s", false],
+  ["Redirects", "Not followed", false],
+  ["Retries", "1 min, 5 min, 30 min, 2 h, 8 h", false],
 ] as const;
 
 function result(line: WebhookDeliveryLine): string {
@@ -67,39 +66,42 @@ function formsLine(choice: WebhookForms | undefined, forms: PickableForm[]): str
 
 function DeliveryLog({ lines, canReplay }: { lines: WebhookDeliveryLine[]; canReplay: boolean }) {
   if (lines.length === 0) {
-    return (
-      <p className="px-5 py-4 text-sm text-muted-foreground">
-        No deliveries yet. Each new response shows up here.
-      </p>
-    );
+    return <p className="px-5 py-3.5 text-sm text-muted-foreground">No deliveries yet.</p>;
   }
   return (
-    <ul aria-label="Deliveries" className="divide-y divide-divider">
+    // About five lines tall; the rest (up to 50) scroll inside it, so the page stays short.
+    // Focusable, so the keyboard can scroll it too.
+    <ul
+      aria-label="Deliveries"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take focus
+      tabIndex={0}
+      className="max-h-[17.5rem] divide-y divide-divider overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+    >
       {lines.map((line) => (
         <li
           key={line.id}
-          className="grid gap-x-4 gap-y-1 px-5 py-3 text-sm sm:grid-cols-[170px_120px_1fr_auto] sm:items-center"
+          className="grid min-h-14 grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 px-5 py-2 text-sm sm:grid-cols-[170px_96px_1fr_auto]"
         >
-          <span className="tabular-nums text-muted-foreground">
+          <span className="col-span-2 text-[0.8125rem] text-muted-foreground tabular-nums sm:col-span-1">
             {when.format(line.createdAt)} UTC
           </span>
-          <span>
+          <span className="row-start-2 sm:row-start-auto">
             <Badge variant={STATUS_VARIANT[line.status]}>
               {DELIVERY_STATUS_LABELS[line.status]}
             </Badge>
           </span>
-          <span className="min-w-0 text-muted-foreground">
+          <span
+            title={`Response ${line.submissionId}`}
+            className="row-start-2 min-w-0 text-muted-foreground sm:row-start-auto sm:truncate"
+          >
             {result(line)}
             {line.attempts > 1 ? ` · ${line.attempts} tries` : ""}
-            <span className="block truncate font-mono text-xs text-subtle-foreground">
-              Response {line.submissionId}
-            </span>
           </span>
-          {canReplay && line.status !== "pending" && line.status !== "gone" ? (
-            <ReplayButton id={line.id} />
-          ) : (
-            <span />
-          )}
+          <span className="col-start-3 row-span-2 row-start-1 sm:col-start-auto sm:row-span-1 sm:row-start-auto">
+            {canReplay && line.status !== "pending" && line.status !== "gone" ? (
+              <ReplayButton id={line.id} />
+            ) : null}
+          </span>
         </li>
       ))}
     </ul>
@@ -138,7 +140,7 @@ export default async function WebhooksPage() {
       <Group>
         <Row
           title="Endpoints"
-          description="Each new response goes to your server as a signed POST, from all forms or only those you choose."
+          description="New responses go to your server as signed POST requests."
         >
           {limit === 0 ? (
             <span className="flex items-center gap-3 text-sm text-muted-foreground">
@@ -166,10 +168,12 @@ export default async function WebhooksPage() {
             aria-label={`Webhook ${e.url}`}
             className="overflow-hidden rounded-xl border border-border bg-card"
           >
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-divider px-5 py-4">
-              <div className="grid min-w-0 flex-[1_1_280px] gap-1">
-                <span className="font-mono text-sm break-all">{e.url}</span>
-                <span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-divider px-5 py-3.5">
+              <div className="grid min-w-0 flex-[1_1_260px] gap-1">
+                <span className="truncate font-mono text-sm" title={e.url}>
+                  {e.url}
+                </span>
+                <span className="flex min-w-0 items-center gap-2 text-[0.8125rem] text-muted-foreground">
                   {sending.has(e.id) ? (
                     <Badge variant="tool">Sending</Badge>
                   ) : (
@@ -177,22 +181,21 @@ export default async function WebhooksPage() {
                       {e.active ? `Not sending on ${plan.name}` : "Off"}
                     </Badge>
                   )}
+                  <span data-testid="webhook-forms" className="truncate">
+                    {formsLine(choice, forms)}
+                  </span>
                 </span>
               </div>
-              {manage ? <EndpointActions id={e.id} active={e.active} /> : null}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-divider px-5 py-3 text-sm">
-              <p className="min-w-0 flex-[1_1_240px]">
-                <span className="text-muted-foreground">Forms: </span>
-                <span data-testid="webhook-forms">{formsLine(choice, forms)}</span>
-              </p>
               {manage ? (
-                <FormsPicker
-                  id={e.id}
-                  forms={forms}
-                  allForms={choice?.allForms ?? true}
-                  formIds={choice?.formIds ?? []}
-                />
+                <div className="flex flex-wrap items-start gap-2">
+                  <FormsPicker
+                    id={e.id}
+                    forms={forms}
+                    allForms={choice?.allForms ?? true}
+                    formIds={choice?.formIds ?? []}
+                  />
+                  <EndpointActions id={e.id} active={e.active} />
+                </div>
               ) : null}
             </div>
             <DeliveryLog lines={logs.get(e.id) ?? []} canReplay={manage && limit > 0} />
@@ -200,21 +203,23 @@ export default async function WebhooksPage() {
         );
       })}
 
-      <Group label="Headers">
-        {HEADERS.map(([name, what]) => (
-          <Row key={name} title={<code className="font-mono text-[0.8125rem]">{name}</code>}>
-            <span className="text-sm text-muted-foreground">{what}</span>
-          </Row>
-        ))}
-      </Group>
-
-      <Group label="Delivery">
-        {DELIVERY.map(([name, what]) => (
-          <Row key={name} title={name}>
-            <span className="text-sm text-muted-foreground tabular-nums">{what}</span>
-          </Row>
-        ))}
-      </Group>
+      <details className="group rounded-xl border border-border bg-card">
+        <summary className="flex h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          Headers and retries
+          <ChevronDownIcon
+            aria-hidden
+            className="size-4 text-muted-foreground transition-transform group-open:rotate-180"
+          />
+        </summary>
+        <dl className="grid gap-x-6 gap-y-1 border-t border-divider px-4 py-3.5 text-[0.8125rem] sm:grid-cols-[180px_1fr] sm:gap-y-2.5">
+          {REFERENCE.map(([name, what, header]) => (
+            <div key={name} className="contents">
+              <dt className={header ? "font-mono" : "font-medium"}>{name}</dt>
+              <dd className="text-muted-foreground tabular-nums max-sm:mb-2.5">{what}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
     </div>
   );
 }

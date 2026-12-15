@@ -1,4 +1,4 @@
-import { formUrl } from "@papertwig/core";
+import { formUrl, pagesHost } from "@papertwig/core";
 import { timeAgo } from "@papertwig/core/dashboard";
 import { formResponseStats } from "@papertwig/db/activity";
 import { listForms } from "@papertwig/db/form";
@@ -25,7 +25,6 @@ import { withProject } from "../../../../project-context";
 import { StatusDot } from "../../../../status-dot";
 import { FormRowActions } from "../../../forms/form-row-actions";
 import { NewFormDialog } from "../../../forms/new-form-dialog";
-import { TEMPLATE_CARDS, TemplateIcon, TemplateText } from "../../../forms/template-cards";
 
 export const metadata: Metadata = { title: "Pitcher Forms" };
 export const dynamic = "force-dynamic";
@@ -60,7 +59,12 @@ export default async function FormsPage({
   const base = projectHref(project.slug, "/forms");
   const site = pagesSite();
   const now = new Date();
-  const choice = { id: project.id, name: project.name };
+  const dialog = {
+    project: { id: project.id, name: project.name },
+    host: pagesHost(site, project.slug),
+    taken: forms.map((f) => f.slug),
+    defaultOpen: params.new === "1",
+  };
 
   const counts = {
     all: forms.length,
@@ -90,12 +94,8 @@ export default async function FormsPage({
 
   return (
     <PageFrame
-      // With no forms yet, the template cards below are the way to start.
-      actions={
-        forms.length > 0 ? (
-          <NewFormDialog project={choice} defaultOpen={params.new === "1"} trigger={newButton} />
-        ) : null
-      }
+      // With no forms yet, the empty state's button is the way to start.
+      actions={forms.length > 0 ? <NewFormDialog {...dialog} trigger={newButton} /> : null}
     >
       <div data-tool="forms" className="grid gap-6">
         {forms.length === 0 ? (
@@ -104,25 +104,19 @@ export default async function FormsPage({
             <h2 className="mt-5 font-display text-2xl font-extrabold tracking-[-0.03em]">
               No forms yet
             </h2>
-            <div className="mt-6 flex w-full flex-wrap justify-center gap-3.5">
-              {TEMPLATE_CARDS.map((c) => (
-                <NewFormDialog
-                  key={c.template}
-                  project={choice}
-                  template={c.template}
-                  defaultOpen={params.new === "1" && c.template === "blank"}
-                  trigger={
-                    <button
-                      type="button"
-                      className="flex w-full max-w-60 flex-col gap-3.5 rounded-xl border border-border bg-card p-[18px] text-left transition-colors outline-none hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <TemplateIcon template={c.template} />
-                      <TemplateText title={c.title} description={c.description} />
-                    </button>
-                  }
-                />
-              ))}
-            </div>
+            <p className="mt-2 max-w-sm text-sm text-pretty text-muted-foreground">
+              Build one, publish it and share its link. Each form gets its own address on{" "}
+              <span className="font-mono text-[0.8125rem] text-foreground">{dialog.host}</span>.
+            </p>
+            <NewFormDialog
+              {...dialog}
+              trigger={
+                <Button className="mt-6">
+                  <PlusIcon aria-hidden strokeWidth={2.2} />
+                  New form
+                </Button>
+              }
+            />
           </div>
         ) : (
           <>

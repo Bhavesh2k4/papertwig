@@ -2,6 +2,7 @@ import {
   type FormDefinition,
   type FormProblem,
   formSlug,
+  freeSlug,
   type PlanKey,
   publishProblems,
 } from "@papertwig/core";
@@ -170,14 +171,6 @@ export async function createForm(
     }
   }
   throw new Error("No free form slug after retries");
-}
-
-function freeSlug(base: string, taken: ReadonlySet<string>): string {
-  if (!taken.has(base)) return base;
-  for (let n = 2; ; n++) {
-    const slug = `${base}-${n}`;
-    if (!taken.has(slug)) return slug;
-  }
 }
 
 /**

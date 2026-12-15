@@ -420,6 +420,11 @@
   ::selection {
     @apply bg-highlight text-foreground;
   }
+  /* Tailwind 4 leaves buttons on the default arrow; every enabled button points. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
 }
 
 /* Motion respects users who ask for less (marquee, hover lifts, popups). */

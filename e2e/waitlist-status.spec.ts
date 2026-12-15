@@ -4,7 +4,7 @@ import {
   formIdOf,
   humanChecked,
   openNewProject,
-  openWith,
+  openNewWaitlist,
   PHONE,
   projectAddress,
   projectName,
@@ -57,9 +57,7 @@ test("the confirmed link shows the place, the own link, shares and referrals", a
   await projectAddress(page).fill(project);
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(page).toHaveURL(`${app}/dashboard/projects/${project}`);
-  await page.goto(FORMS);
-  const dialog = page.getByRole("dialog", { name: "New form" });
-  await openWith(page.getByRole("button", { name: /^Waitlist/ }), dialog);
+  const dialog = await openNewWaitlist(page, project);
   await dialog.getByLabel("Name", { exact: true }).fill("Launch");
   await dialog.getByRole("button", { name: "Create waitlist" }).click();
   await expect(page).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));
