@@ -4,19 +4,17 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current work:** Phase 5b (owner started it 2026-12-14, before Phase 5's exit gate). Items 1
-to 3 (sign-in restyle, sign-in email, webhooks per form) are merged (PRs #52, #53).
-`support@papertwig.com`, named in the email's footer, forwards to the owner's inbox
-(Cloudflare Email Routing rule added by the owner, 2026-12-14; catch-all off). Not yet
-tested with a real message. Items 4 (Settings and Projects) and 5 (dashboard shell) are
-on branch `settings-compact` (below); not yet pushed. Item 5 adds migration 0021
-(`project_star`) and sets every workspace to Starter until billing (owner, 2026-12-15): the
-next production deploy would do the same there.
-Items 4 to 6 merged as PR #55 and deployed (2026-12-15). Item 7 (Account and New form) is
-on branch `account-and-new-form`; not pushed.
+**Current work:** Phase 5b is closed (owner, 2026-12-16: the UI is not finished, but the
+rest waits for Phase 7b, `docs/phases/07b-ui-templates-checks.md`, after launch). Its
+items 1 to 7 are merged (PRs #52, #53, #55, #56). The CI speed-up (end-to-end tests on
+three runners, docs-only changes skip them) is merged too (PR #57). `docs/HOW-IT-WORKS.md`
+describes what the app does today, for the Phase 7b checks.
+**Next:** Phase 5's exit gate (loader rollback tested; a docs page on embedding and
+verifying a webhook), then Phase 6 (billing and custom domains). Templates (was slice 8)
+moved to Phase 7b.
 **Phase 5:** Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
-(`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) waits
-until after Phase 5b (owner, 2026-12-14). Production was not deployed for slice 7; its next
+(`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) moved
+to Phase 7b (owner, 2026-12-16). Production was not deployed for slice 7; its next
 deploy (owner starts and approves) applies migrations 0015 to 0019.
 Slice 6 (themes, fonts and logo), PR #46, merged (`ccdde28`). The jobs
 Worker's `vite dev`, broken since about 2026-12-10, starts again (PR #47, merged `5b86580`;
