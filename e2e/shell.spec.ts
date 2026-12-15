@@ -89,9 +89,6 @@ test.describe("dashboard shell (signed in)", () => {
     await projectAddress(page).fill(slug);
     await page.getByRole("button", { name: "Create project" }).click();
     await expect(page).toHaveURL(`${prod}/dashboard/projects/${slug}`);
-    // Each page draws its own top bar: wait for the Overview's, so the next click is not on
-    // the projects page's bar just before it goes (on a slow runner, the sheet then had no
-    // button to give focus back to).
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Overview");
     return slug;
   }
@@ -349,6 +346,10 @@ test.describe("dashboard shell (signed in)", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page);
     const slug = await newProject(page, "Phone");
+    // A fresh load: just after the create's redirect, the Overview renders a second time
+    // and replaces its top bar (each page draws its own), so the menu button pressed in
+    // between is gone by the time the menu closes, and focus has nowhere to return.
+    await open(page, `/dashboard/projects/${slug}`);
     await expect(projectsNav(page)).toHaveCount(0);
     const trigger = page.getByRole("button", { name: "Open menu" });
     await trigger.click();
