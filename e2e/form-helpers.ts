@@ -16,8 +16,10 @@ export async function signIn(page: Page): Promise<void> {
   await page.setExtraHTTPHeaders({ "cf-connecting-ip": ip });
   const email = uniqueEmail("e2e-forms");
   expect((await requestLink(page.request, email, ip)).status()).toBe(303);
-  await page.goto(await magicLinkFor(email));
-  await expect(page).toHaveURL(`${app}/dashboard`);
+  // A new workspace opens on Projects. Waiting for the network to settle lets the page
+  // hydrate, so a click straight after sign-in is not lost.
+  await page.goto(await magicLinkFor(email), { waitUntil: "networkidle" });
+  await expect(page).toHaveURL(`${app}/dashboard/projects`);
 }
 
 /** The project name and address fields (the address label includes a "Permanent" tag). */
@@ -34,7 +36,12 @@ export async function openWith(trigger: Locator, opened: Locator): Promise<void>
 
 /** Opens the "New project" card on the projects page, unless it is open already. */
 export async function openNewProject(page: Page): Promise<void> {
-  await openWith(page.getByRole("button", { name: "New project" }), projectName(page));
+  const name = projectName(page);
+  const button = page.getByRole("button", { name: "New project" });
+  // An empty workspace's page is the form itself; otherwise "New project" opens it.
+  await expect(name.or(button).first()).toBeVisible();
+  if (await name.isVisible()) return;
+  await openWith(button, name);
 }
 
 /**
@@ -61,7 +68,7 @@ export async function newForm(
   await projectName(page).fill("Site");
   await projectAddress(page).fill(project);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("table", { name: "Projects" })).toContainText(project);
+  await expect(page).toHaveURL(`${app}/dashboard/projects/${project}`);
   await page.goto(FORMS);
   await (await openNewForm(page)).getByLabel("Name", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Create form" }).click();

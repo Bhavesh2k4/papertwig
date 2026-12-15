@@ -1,5 +1,5 @@
-// Small, framework-free helpers for the dashboard's summaries (UI refresh): the Home time
-// range, relative times and the greeting. No Zod, so client components may import it.
+// Small, framework-free helpers for the dashboard's summaries (UI refresh): the Overview time
+// range, relative times and initials. No Zod, so client components may import it.
 
 export const HOME_RANGES = [
   { key: "week", label: "this week" },
@@ -41,19 +41,6 @@ export function timeAgo(then: Date, now: Date): string {
   if (ms < 2 * DAY) return "Yesterday";
   if (ms < 7 * DAY) return `${Math.floor(ms / DAY)} days ago`;
   return dateOnly.format(then);
-}
-
-/** Greeting for a local hour (0 to 23). */
-export function greeting(hour: number): string {
-  if (hour < 5 || hour >= 18) return "Good evening";
-  if (hour < 12) return "Good morning";
-  return "Good afternoon";
-}
-
-/** The first word of a person's name, or "" when the name is blank or an email address. */
-export function firstName(name: string): string {
-  const first = name.trim().split(/\s+/)[0] ?? "";
-  return first.includes("@") ? "" : first;
 }
 
 /** Up to two initials for an avatar fallback. */

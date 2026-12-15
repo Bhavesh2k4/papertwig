@@ -1,39 +1,26 @@
 # Assets
 
-Papertwig has three tools, each with one bird. The owner designed the marks and drew the
-sketches.
+Papertwig has three tools, each with one plant (owner, 2026-12-15; they were birds before).
 
-| Tool | Bird | Colour | Sketch |
-|---|---|---|---|
-| Forms (with a waitlist template) | Magpie | blue | `illustrations/magpie.png` |
-| Feedback board, roadmap and changelog | Owl | yellow | `illustrations/owl.png` |
-| Testimonials | Parrot | pink | `illustrations/parrot.png` |
+| Tool | Plant | Colour |
+|---|---|---|
+| Forms (with a waitlist template) | Pitcher plant | blue |
+| Feedback board, roadmap and changelog | Acorn | yellow |
+| Testimonials | Dandelion | pink |
 
-## Logo and bird marks
+## Logo and plant marks
 
-Flat SVG shapes from the owner's landing design (`docs/design/landing-reference.html`),
-built as React components in `packages/ui/src/marks.tsx`: `Logo` (twig mark plus the
-lowercase wordmark), `LogoMark` and `BirdMark`.
+Both are drawn as React components in `packages/ui/src/marks.tsx`, so there are no image
+files to keep here:
 
-- Use them in the nav, on the landing and tool pages, in the tool switcher and for
-  favicons.
-- Colours come from theme tokens. Do not change the shapes.
-
-## Sketches (`illustrations/`)
-
-Clean pen line art with one small green leaf. Transparent PNG, about 1000px on the long
-side.
-
-- Only for in-app moments: empty states, onboarding, success screens. Not on marketing
-  pages (use the marks there).
-- Use at 64px or larger. For smaller spots use a Lucide icon.
-- Served as pre-sized WebP from `packages/ui/src/birds/` through the `Bird` component.
-  Keep the PNG as the source.
-- The ink is dark. On a dark surface, put the sketch on a light card. Do not recolour it.
-- Never scatter birds as background decoration.
+- `Logo` (the wordmark) and `LogoMark` (the Sprout), from the owner's design files in
+  `docs/design/brand/`.
+- `PlantMark`, line drawings made from the owner's three references (2026-12-15). One SVG
+  serves every size, from 12px in a tool tile to 256px; from 48px up the lines stay
+  about 3px wide. Colours are the fixed `--plant-*` tokens in `packages/ui/theme.css`.
 
 ## Rules
 
-- A new bird, mark or sketch: ask the owner first. Sketches keep the same style: one
-  bird, one leaf, plain white background, then remove the background.
+- A new plant or mark: ask the owner first.
+- Never scatter plants as background decoration. Do not recolour them.
 - Never use another site's artwork.

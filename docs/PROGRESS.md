@@ -5,11 +5,15 @@ Keep this short. Replace old detail with the current state.
 **Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
 gate's last item runs (five real people joining and referring; abuse test below, PR #40).
 **Current work:** Phase 5b (owner started it 2026-12-14, before Phase 5's exit gate). Items 1
-and 2, the sign-in restyle and the sign-in email, are done on branch `signin-restyle`
-(below); not yet pushed. `support@papertwig.com`, named in the email's footer, forwards to
-the owner's inbox (Cloudflare Email Routing rule added by the owner, 2026-12-14; catch-all
-off). Not yet tested with a real message. Item 3, webhooks per form, is done on branch
-`webhook-forms` (stacked on `signin-restyle`; below); not yet pushed.
+to 3 (sign-in restyle, sign-in email, webhooks per form) are merged (PRs #52, #53).
+`support@papertwig.com`, named in the email's footer, forwards to the owner's inbox
+(Cloudflare Email Routing rule added by the owner, 2026-12-14; catch-all off). Not yet
+tested with a real message. Items 4 (Settings and Projects) and 5 (dashboard shell) are
+on branch `settings-compact` (below); not yet pushed. Item 5 adds migration 0021
+(`project_star`) and sets every workspace to Starter until billing (owner, 2026-12-15): the
+next production deploy would do the same there.
+Item 6 (plants instead of birds) is on branch `plant-names`, cut from `settings-compact`;
+not pushed.
 **Phase 5:** Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
 (`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) waits
 until after Phase 5b (owner, 2026-12-14). Production was not deployed for slice 7; its next
@@ -35,6 +39,71 @@ owner's check of a real summary on preview.
 owner names them; added 2026-12-14: pictures on any page of the form; slice 6 took the
 logo), then Phase 5 slice 8 (templates) and the Phase 5 exit gate, then Phase 6 (billing
 and custom domains).
+
+## Phase 5b item 6: plants instead of birds, 2026-12-15
+
+- Pitcher Forms, Acorn Feedback and Dandelion Testimonials replace Magpie Forms, Owl Board
+  and Parrot Wall in page titles, the top bar, the form settings hint, `/dev/ui`, tests
+  and docs (DECISIONS 2026-12-15). Routes, tables and code words are unchanged.
+- Bird drawings, their WebP files, the `Bird` component and the bird marks are deleted.
+  `PlantMark` (line drawings from the owner's references) is used in tool tiles, empty
+  states and tool placeholders. New fixed artwork tokens `--plant-*`. No dependencies.
+- Evidence: `pnpm check`, `typecheck`, `test` 1357/1357, `build`. `/dev/ui` screenshots at
+  390 and 1440 px looked at (marks, badges, tool accents, empty state, drawings at 64 to
+  256 px), no console errors.
+- Tool tiles: the plant now fills its tile (20, 22 and 28 px marks; owner).
+- Full `pnpm e2e` with `pnpm dev` stopped: 135/145; rerun of the 10 failures alone: 9 pass
+  (timing under load). Still failing: shell "390px: the menu opens as a sheet, Escape
+  closes it and focus returns" (focus does not return to Open menu). It fails the same
+  without this branch's changes, on `67b2323` (sidebar header), so it is not from the
+  rename; not fixed here.
+- Signed-in screenshots at 390 and 1440 px looked at: overview Tools card, top bar tiles,
+  the Forms empty state, the Feedback and Testimonials placeholders.
+
+## Phase 5b item 5: dashboard shell with projects in the sidebar, 2026-12-15
+
+- The owner's sidebar design: workspace menu (Invite people, Switch workspace and New
+  workspace are "coming soon" placeholders), Search ⌘K, Projects as a tree with stars and
+  recents, the responses meter (orange from 70%, red when used up) with Upgrade, Account
+  settings and Log out. Each project's pages live under `/dashboard/projects/<slug>`
+  (Overview, Forms, Feedback, Testimonials, Settings); the old addresses redirect to the
+  project used last. Breadcrumb in the top bar; each page's header holds its h1. Profile
+  is on Account settings. Every workspace is on Starter until billing (owner).
+- Migration 0021 (`project_star`), applied locally only. The next production deploy
+  applies it and gives every workspace Starter; the owner decides before deploying. No
+  dependencies or env variables added.
+- Found while testing: a page's `redirect()` or `notFound()` under the dashboard's
+  loading boundary answered 200 and redirected in the browser. The old addresses are now
+  route handlers (307), and the loading skeleton sits below `projects/[slug]/layout.tsx`,
+  which checks the project (another workspace's address: 404). DECISIONS 2026-12-15.
+- Evidence: `pnpm check`, `typecheck`, `test` 1358/1358, `test:db` 295/295 (new
+  `project-star.db.test.ts`), `build`. Full `pnpm e2e` with `pnpm dev` stopped: 144/145;
+  the one failure was `form-renderer` timing out on the dev server's first compile again
+  (a different test this time); `form-renderer` and `exit-gate` alone: 17/17. New shell
+  tests cover the tree, breadcrumb and titles, old addresses, the 404, stars, the
+  workspace menu, ⌘K, meter colours, focus, hiding the sidebar and 390 px. Screenshots at
+  390, 1024 and 1440 px looked at.
+- Follow-up (owner, 2026-12-15): page names only in the top bar (its last crumb is the
+  h1), page actions at its right; the sidebar button inside the sidebar's header; the
+  Papertwig mark and a DiceBear Sprouts workspace picture there. `check`, `typecheck`,
+  `test` 1359/1359, app build; screenshots at 1440 and 390 px looked at (overview,
+  forms, settings, webhooks, account, empty projects, menu, hidden sidebar, phone menu).
+  E2E specs updated but not run: the owner's `pnpm dev` was running (AGENTS: e2e only
+  with it stopped).
+- Not tested: the e2e tests that checked Free's gates now check Starter's (Free stays
+  covered by unit and db tests); the builder's back arrow is a plain link now (a full page
+  load to `/dashboard/forms?form=<id>`); no test clicks it.
+
+## Phase 5b item 4: Settings and Projects redesign, 2026-12-15
+
+- Settings in tabs (General, Plan and usage, Webhooks) with grouped rows; names save on
+  Enter or blur. Projects as cards with a site preview; a create card with a live preview
+  and an address that fills from the name; deleting asks for the name. Upgrade
+  placeholders on Plan and usage, at the project limit and on Webhooks for Free.
+- Evidence: `pnpm check`, `typecheck`, `test` 1341/1341; full `pnpm e2e` 141/142 with
+  `pnpm dev` stopped. The one failure, `form-renderer` "steps layout, by keyboard alone",
+  timed out on the dev server's first compile of its page (no dashboard code involved);
+  not yet rerun alone. Screenshots at 390, 1024 and 1440 px looked at.
 
 ## Phase 5b item 3: webhooks per form, 2026-12-15
 

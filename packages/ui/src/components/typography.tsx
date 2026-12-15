@@ -60,7 +60,7 @@ function Highlight({
   );
 }
 
-// Small uppercase label above a heading ("OWL BOARD", "COMING THIS SPRING").
+// Small uppercase label above a heading ("ACORN FEEDBACK", "COMING THIS SPRING").
 function Eyebrow({ className, ...props }: React.ComponentProps<"p">) {
   return (
     <p

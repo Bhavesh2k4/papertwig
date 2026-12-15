@@ -32,13 +32,13 @@ Read for ideas only. Never copy their colours, artwork, words or layout.
 
 Each tool owns one colour family. Everything else is ink, cream and white. In the quiet
 volume a tool's colour shows only as a pale tile behind its icon (`bg-tool-tint`:
-Magpie `#e1e5ff`, Owl `#fff1b8`, Parrot `#ffdcee`); the loud volume uses the full family.
+Forms `#e1e5ff`, Feedback `#fff1b8`, Testimonials `#ffdcee`); the loud volume uses the full family.
 
 | Where | Family | Base |
 |---|---|---|
-| Magpie Forms (dashboard, `/forms`, `/waitlist`) | blue | `--blue-600` `#3447ff` |
-| Owl Board (`/feedback`) | yellow | `--yellow-200` `#f9d44d` |
-| Parrot Wall (`/testimonials`) | pink | `--pink-300` `#ff9acd` |
+| Pitcher Forms (dashboard, `/forms`, `/waitlist`) | blue | `--blue-600` `#3447ff` |
+| Acorn Feedback (`/feedback`) | yellow | `--yellow-200` `#f9d44d` |
+| Dandelion Testimonials (`/testimonials`) | pink | `--pink-300` `#ff9acd` |
 | Home, account, billing, settings | none (ink) | yellow only as the highlight and "Start free" accent |
 | Marketing only (pricing section) | orange | `--orange-500` `#ee6746` |
 
@@ -90,19 +90,23 @@ edge with a soft halo. Light theme only in V1.
   marketing.
 - Tilt (a few degrees) only in the loud volume: stickers, demo frames, pricing cards.
 
-## Logo, marks and sketches
+## Logo and plant marks
 
 - **Logo**: the lowercase wordmark "papertwig" with a leaf for the dot of the i
   (`<Logo>`), and the Sprout app icon, the i with two leaves on an ink tile
   (`<LogoMark>`, also the favicon), in `@papertwig/ui/marks`. Owner's design; files in
   `docs/design/brand/` (ink and cream wordmark, Sprout, favicon, torn-paper 404).
-- **Bird marks**: flat shapes for Magpie, Owl and Parrot (`<BirdMark>`), optionally on a
-  round badge in the bird's colour. Use them in the nav, on landing and tool pages, in the
-  tool switcher and for favicons. Owner's design.
-- **Sketches**: the hand-drawn birds (`<Bird>`, files in `assets/illustrations/`) only for
-  in-app moments: empty states, onboarding, success screens. Not on marketing pages.
-- Never scatter any bird as background decoration. Do not recolour or redraw the
-  sketches. A new bird or mark needs the owner's approval.
+- **Plant marks**: line drawings of a pitcher plant (Forms), an acorn (Feedback) and a
+  dandelion (Testimonials), `<PlantMark>` in `@papertwig/ui/marks`, drawn after the
+  owner's references (2026-12-15). One SVG for every size: from 12px in tool tiles to
+  256px; from 48px up the lines stay about 3px wide, so empty states and tool
+  placeholders keep a fine line.
+  Optionally on a round badge in the tool's pale tint. Use them in the top bar, tool
+  tiles, on tool pages and in empty states.
+- Their colours are fixed artwork colours (`--plant-*` in `theme.css`), used only by the
+  marks. The leaf green is not `--success` and is never used for text.
+- Never scatter plants as background decoration. Do not recolour or redraw the marks.
+  A new mark needs the owner's approval.
 
 ## Components (`packages/ui`)
 
@@ -167,27 +171,38 @@ wordmark. Content rules still apply:
 `/forms`, `/feedback`, `/testimonials` share one template driven by a content object,
 each with its tool's colour as the hero: hero, live demo, three benefits, short
 comparison, pricing, questions, then "also included". Publish a page only when its tool
-works. `/waitlist` is an extra entry page for Magpie Forms showing the waitlist template.
+works. `/waitlist` is an extra entry page for Pitcher Forms showing the waitlist template.
 Their "Start free" links carry the tool, for example `?start=waitlist`, so the person
 lands in that tool after sign-in.
 
 ## Dashboard
 
-- Quiet volume, laid out as in `docs/design/ui-refresh/`: a fixed-height sidebar (tools
-  from a data array, then Workspace) and a sticky top bar; only the main area scrolls;
-  main content about 1080px wide. Built on the shadcn sidebar. Each tool's area sets its
-  `data-tool`.
-- Names: the sidebar uses plain names (Forms, Feedback, Testimonials, Projects,
-  Settings). The top bar holds the page's one h1: the tool's tile and bird name, or
-  Projects or Settings; Home has none there, its greeting is the heading. Pages put no
-  big title under the bar, only their note, description and main action.
-- Responsive: as designed from 1280px; 1024 to 1279px tighter (24px padding); 768 to
-  1023px a 64px icon rail with tooltips; under 768px a drawer, 16px padding, 24px titles,
-  main page buttons full width under the title, table rows as stacked cards.
-- Build only what a real feature backs. Parts of the references with no feature yet
-  (search, activity feed, other tools' data, billing) wait for their phase; never show
-  sample numbers.
-- Lists use the shadcn table on cards. Empty states show the tool's sketch and offer the
+- Quiet volume. A fixed-height 272px sidebar (owner's sidebar design, 2026-12-15): a
+  header row with the Papertwig mark, "/", the workspace menu (its DiceBear Sprouts
+  picture and name) and the button that hides the sidebar; Search (⌘K), then Projects
+  as a tree (the open project expands to Overview, Forms, Feedback, Testimonials,
+  Settings), the responses meter, Account settings and Log out. Each page draws a sticky
+  top bar: the breadcrumb on the left, the page's actions on the right, and a sidebar
+  button only while the sidebar is hidden or off-screen. Only the main area scrolls;
+  every page sits in one centred column of at most 1120px. Built on the shadcn sidebar.
+  Each tool's area sets its `data-tool`.
+- Projects in the sidebar: up to five in one list, starred first; past five, Starred and
+  Recent (only projects this browser opened) up to five together, then "N more projects".
+  Each project has a letter tile tinted from its id.
+- Names: the sidebar uses plain names (Forms, Feedback, Testimonials, Settings). The
+  breadcrumb uses the page's name: the tool's plant name with its tile for a tool, else
+  Overview, Project settings, All projects, Settings, Account settings. Its last crumb is
+  the page's one h1; the body repeats no title (owner, 2026-12-15) and starts with the
+  content. Main actions sit at the right of the top bar; under 640px they show their icon
+  only, with the label kept for screen readers.
+- Usage meter: green, orange from 70% of the month's limit, red when it is used up.
+- Responsive: as designed from 1280px; 1024 to 1279px tighter; under 1024px the sidebar
+  is hidden and opens over the page; under 768px a drawer, 16px padding, table rows as
+  stacked cards.
+- Build only what a real feature backs; never show sample numbers. A planned feature may
+  have a placeholder control that says it is coming (Upgrade, Invite people, New
+  workspace; owner, 2026-12-15), never one that pretends to work.
+- Lists use the shadcn table on cards. Empty states show the tool's plant and offer the
   main action.
 - Form builder: three panes (questions, live preview, settings). On mobile, tabs.
 - First run: pick a template, edit the title, publish, copy link.

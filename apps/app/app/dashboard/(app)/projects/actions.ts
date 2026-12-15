@@ -7,19 +7,25 @@ import {
   PROJECT_ERRORS,
   projectLimitMessage,
   RenameProjectInput,
+  StarProjectInput,
 } from "@papertwig/core";
-import { createProject, deleteProject, renameProject } from "@papertwig/db/project";
+import { createProject, deleteProject, renameProject, setProjectStar } from "@papertwig/db/project";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { enqueue, outboxKey, withWorkspace } from "@/lib/server.ts";
 import type { FormState } from "../../form-state.ts";
+import { projectHref } from "../../nav.ts";
 
 // Each action authorises itself: withWorkspace reads this request's session and returns
 // the caller's workspace. The workspace never comes from form fields, and a project id
 // from another workspace is "not found". vinext refuses actions posted from another
 // origin (Origin must match Host) before they run.
 
-const PATH = "/dashboard/projects";
+// The sidebar lists projects on every dashboard page, so a change refreshes them all.
+function refresh() {
+  revalidatePath("/dashboard", "layout");
+}
 
 function field(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -36,7 +42,7 @@ export async function createProjectAction(
   formData: FormData,
 ): Promise<FormState> {
   const values = { name: field(formData, "name"), slug: field(formData, "slug") };
-  return withWorkspace(async ({ db, workspace }) => {
+  const slug = await withWorkspace(async ({ db, workspace }): Promise<string | FormState> => {
     const parsed = CreateProjectInput.safeParse(values);
     if (!parsed.success) return { status: "error", fields: fieldErrors(parsed.error), values };
     const result = await createProject(workspace.id, db, workspace.plan, parsed.data);
@@ -45,9 +51,13 @@ export async function createProjectAction(
       return { status: "error", message, values };
     }
     if (!result.ok) return { status: "error", fields: { slug: PROJECT_ERRORS.slugTaken }, values };
-    revalidatePath(PATH);
-    return { status: "done" };
+    return result.project.slug;
   });
+  if (typeof slug !== "string") return slug;
+  refresh();
+  // A new project opens on its Overview. redirect() throws, so it stays outside
+  // withWorkspace's database scope.
+  redirect(projectHref(slug));
 }
 
 export async function renameProjectAction(
@@ -64,7 +74,7 @@ export async function renameProjectAction(
     }
     const result = await renameProject(workspace.id, db, parsed.data.id, parsed.data.name);
     if (!result.ok) return { status: "error", message: PROJECT_ERRORS.notFound, values };
-    revalidatePath(PATH);
+    refresh();
     return { status: "done" };
   });
 }
@@ -79,7 +89,18 @@ export async function deleteProjectAction(
     const result = await deleteProject(workspace.id, db, await outboxKey(), parsed.data.id);
     if (!result.ok) return { status: "error", message: PROJECT_ERRORS.notFound };
     for (const id of result.jobIds) await enqueue(id); // KV copies and files
-    revalidatePath(PATH);
+    refresh();
     return { status: "done" };
+  });
+}
+
+/** Stars or unstars a project for the person signed in; any member may star. */
+export async function starProjectAction(id: string, starred: boolean): Promise<{ ok: boolean }> {
+  return withWorkspace(async ({ db, workspace, userId }) => {
+    const parsed = StarProjectInput.safeParse({ id, starred });
+    if (!parsed.success) return { ok: false };
+    const result = await setProjectStar(workspace.id, db, userId, parsed.data.id, starred);
+    if (result.ok) refresh();
+    return { ok: result.ok };
   });
 }

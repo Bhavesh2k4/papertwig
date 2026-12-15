@@ -11,12 +11,11 @@ import {
   type WebhookDeliveryLine,
 } from "@papertwig/db/webhook";
 import { listWebhookForms, type WebhookForms } from "@papertwig/db/webhook-forms";
-import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Badge } from "@papertwig/ui/components/badge";
-import { ArrowLeftIcon } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { withWorkspace } from "@/lib/server.ts";
+import { UpgradeButton } from "../../../upgrade-button";
+import { Group, Row } from "../rows";
 import { FormsPicker, type PickableForm } from "./forms-picker";
 import { AddWebhookForm, EndpointActions, ReplayButton } from "./webhook-forms";
 
@@ -36,6 +35,18 @@ const STATUS_VARIANT: Record<DeliveryStatus, "secondary" | "tool" | "destructive
   gone: "secondary",
   skipped: "secondary",
 };
+
+// The Standard Webhooks headers on every request, and how delivery behaves.
+const HEADERS = [
+  ["webhook-signature", "Signs the id, timestamp and body. Check it with your secret."],
+  ["webhook-id", "Unique per message. Ignore one you have already handled."],
+  ["webhook-timestamp", "Unix time, in seconds"],
+] as const;
+const DELIVERY = [
+  ["Success", "Any 2xx within 10 s"],
+  ["Redirects", "Not followed"],
+  ["Retries", "1 min, 5 min, 30 min, 2 h, 8 h"],
+] as const;
 
 function result(line: WebhookDeliveryLine): string {
   const label = line.lastError ? (DELIVERY_ERROR_LABELS[line.lastError] ?? line.lastError) : "";
@@ -124,41 +135,28 @@ export default async function WebhooksPage() {
 
   return (
     <div className="grid gap-6">
-      <Link
-        href="/dashboard/settings"
-        className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:underline"
-      >
-        <ArrowLeftIcon aria-hidden className="size-4" /> Settings
-      </Link>
-      <div className="grid gap-1.5">
-        <h2 className="flex items-baseline gap-3 font-display text-2xl leading-[1.1] font-extrabold tracking-[-0.035em]">
-          Webhooks
-          {limit > 0 ? (
-            <span className="font-sans text-[0.8125rem] font-normal tracking-normal text-subtle-foreground tabular-nums">
+      <Group>
+        <Row
+          title="Endpoints"
+          description="Each new response goes to your server as a signed POST, from all forms or only those you choose."
+        >
+          {limit === 0 ? (
+            <span className="flex items-center gap-3 text-sm text-muted-foreground">
+              Starter and Pro only
+              <UpgradeButton />
+            </span>
+          ) : (
+            <span className="text-sm text-muted-foreground tabular-nums">
               {endpoints.length} of {limit}
             </span>
-          ) : null}
-        </h2>
-        <p className="max-w-prose text-sm text-muted-foreground">
-          Each new response to your forms and waitlists is sent to your server as a signed POST with
-          the answers as JSON. A webhook sends all forms, or only those you choose.
-        </p>
-      </div>
-
-      {limit === 0 ? (
-        <Alert variant="tool">
-          <AlertDescription>
-            Webhooks come with Starter and Pro. {plan.name} includes none.
-          </AlertDescription>
-        </Alert>
-      ) : null}
-      {!manage ? (
-        <Alert>
-          <AlertDescription>Only the workspace owner can change webhooks.</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {manage && limit > 0 ? <AddWebhookForm full={endpoints.length >= limit} /> : null}
+          )}
+        </Row>
+        {!manage ? (
+          <Row title="Only the workspace owner can change webhooks." />
+        ) : limit > 0 ? (
+          <AddWebhookForm full={endpoints.length >= limit} />
+        ) : null}
+      </Group>
 
       {endpoints.map((e) => {
         const choice = choices.find((c) => c.endpointId === e.id);
@@ -202,17 +200,21 @@ export default async function WebhooksPage() {
         );
       })}
 
-      <section className="grid gap-2 rounded-xl border border-border bg-card px-5 py-4 text-sm">
-        <h2 className="font-semibold">Checking a webhook</h2>
-        <p className="text-muted-foreground">
-          Each request carries <code>webhook-id</code>, <code>webhook-timestamp</code> and{" "}
-          <code>webhook-signature</code> headers in the Standard Webhooks format. Check the
-          signature with your secret before you trust the body, and ignore a <code>webhook-id</code>{" "}
-          you have already handled: a delivery can arrive more than once. Answer with any 2xx status
-          within 10 seconds. Failed deliveries are tried again after 1, 5 and 30 minutes, then 2 and
-          8 hours. Redirects are not followed.
-        </p>
-      </section>
+      <Group label="Headers">
+        {HEADERS.map(([name, what]) => (
+          <Row key={name} title={<code className="font-mono text-[0.8125rem]">{name}</code>}>
+            <span className="text-sm text-muted-foreground">{what}</span>
+          </Row>
+        ))}
+      </Group>
+
+      <Group label="Delivery">
+        {DELIVERY.map(([name, what]) => (
+          <Row key={name} title={name}>
+            <span className="text-sm text-muted-foreground tabular-nums">{what}</span>
+          </Row>
+        ))}
+      </Group>
     </div>
   );
 }

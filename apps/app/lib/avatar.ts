@@ -1,4 +1,5 @@
 import { Avatar, Style } from "@dicebear/core/lite";
+import sprouts from "@dicebear/styles/sprouts.json" with { type: "json" };
 import thumbs from "@dicebear/styles/thumbs.json" with { type: "json" };
 
 // A picture for every account (owner, Phase 2 slice 5): the user's own image when it is an
@@ -9,8 +10,17 @@ import thumbs from "@dicebear/styles/thumbs.json" with { type: "json" };
 // option is our own seed.
 
 const style = new Style(thumbs);
+const workspaceStyle = new Style(sprouts);
 
 export function avatarSrc(user: { id: string; image: string | null }): string {
   if (user.image && URL.parse(user.image)?.protocol === "https:") return user.image;
   return new Avatar(style, { seed: user.id }).toDataUri();
+}
+
+/**
+ * A workspace's picture (owner, 2026-12-15): a DiceBear "Sprouts" avatar (artwork CC0 1.0),
+ * seeded by the workspace id so a rename keeps it. Drawn here, like the account's.
+ */
+export function workspaceAvatarSrc(workspaceId: string): string {
+  return new Avatar(workspaceStyle, { seed: workspaceId }).toDataUri();
 }

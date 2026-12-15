@@ -39,9 +39,9 @@ import {
 import { CopyIcon, EllipsisIcon } from "lucide-react";
 
 const tools = [
-  { value: "forms", label: "Magpie Forms" },
-  { value: "feedback", label: "Owl Board" },
-  { value: "testimonials", label: "Parrot Wall" },
+  { value: "forms", label: "Pitcher Forms" },
+  { value: "feedback", label: "Acorn Feedback" },
+  { value: "testimonials", label: "Dandelion Testimonials" },
 ];
 
 export function Interactive() {

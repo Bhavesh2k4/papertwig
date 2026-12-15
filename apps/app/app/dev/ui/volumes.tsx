@@ -13,13 +13,13 @@ import { Section } from "@papertwig/ui/components/section";
 import { Sticker } from "@papertwig/ui/components/sticker";
 import { Switch } from "@papertwig/ui/components/switch";
 import { Accent, Display, Eyebrow, Highlight } from "@papertwig/ui/components/typography";
-import { BirdMark, birdOfTool, type ToolName } from "@papertwig/ui/marks";
+import { PlantMark, plantOfTool, type ToolName } from "@papertwig/ui/marks";
 import { InboxIcon, LayoutDashboardIcon, SettingsIcon } from "lucide-react";
 
 const tools: { tool: ToolName; name: string; line: string }[] = [
-  { tool: "forms", name: "Magpie Forms", line: "Forms and the waitlist template." },
-  { tool: "feedback", name: "Owl Board", line: "Ideas, roadmap and changelog." },
-  { tool: "testimonials", name: "Parrot Wall", line: "Kind words on a shareable wall." },
+  { tool: "forms", name: "Pitcher Forms", line: "Forms and the waitlist template." },
+  { tool: "feedback", name: "Acorn Feedback", line: "Ideas, roadmap and changelog." },
+  { tool: "testimonials", name: "Dandelion Testimonials", line: "Kind words on a shareable wall." },
 ];
 
 // Quiet volume: the same components as each tool's dashboard would use them. Only the
@@ -30,7 +30,7 @@ export function ToolAccents() {
       {tools.map(({ tool, name, line }) => (
         <div key={tool} data-tool={tool} className="grid gap-4 rounded-xl bg-tool-muted p-4">
           <div className="flex items-center gap-3">
-            <BirdMark bird={birdOfTool[tool]} size={40} badge />
+            <PlantMark plant={plantOfTool[tool]} size={40} badge />
             <div>
               <p className="font-display text-lg font-bold tracking-[-0.03em]">{name}</p>
               <p className="text-muted-foreground">{line}</p>
@@ -93,7 +93,7 @@ export function LoudSample() {
               tilt={[-3, 2, -1.5][i]}
               className="pl-1.5"
             >
-              <BirdMark bird={birdOfTool[tool]} size={32} badge />
+              <PlantMark plant={plantOfTool[tool]} size={32} badge />
               {name}
               <Accent className="text-lg text-muted-foreground">{i === 0 ? "live" : "soon"}</Accent>
             </Sticker>
@@ -120,7 +120,7 @@ export function LoudSample() {
         </div>
       </Section>
       <Section tone="yellow" className="py-16 sm:py-20">
-        <Eyebrow>Owl Board</Eyebrow>
+        <Eyebrow>Acorn Feedback</Eyebrow>
         <Display as="p" size="h3" className="mt-3">
           Ideas in. <Accent>Roadmap</Accent> out.
         </Display>

@@ -60,9 +60,13 @@ test.describe("signed in", () => {
   test.use({ storageState: STATE_FILE });
 
   test("the dashboard and the export carry the security headers", async ({ request }) => {
-    const dashboard = await request.get(`${app}/dashboard`, { maxRedirects: 0 });
+    const dashboard = await request.get(`${app}/dashboard/projects`, { maxRedirects: 0 });
     expect(dashboard.status()).toBe(200);
-    expectSecurityHeaders(dashboard, "/dashboard");
+    expectSecurityHeaders(dashboard, "/dashboard/projects");
+    // /dashboard itself is a route handler that redirects to a project; it carries them too.
+    const home = await request.get(`${app}/dashboard`, { maxRedirects: 0 });
+    expect(home.status()).toBe(307);
+    expectSecurityHeaders(home, "/dashboard");
     const exported = await request.get(`${app}/dashboard/settings/export`, { maxRedirects: 0 });
     expect(exported.status()).toBe(200);
     expectSecurityHeaders(exported, "the export");

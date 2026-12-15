@@ -1,37 +1,31 @@
 import { expect, type Page, test } from "@playwright/test";
-import { STATE_FILE } from "./sign-in-helpers";
+import { Client } from "pg";
+import { openNewProject, projectAddress, projectName, signIn } from "./form-helpers";
+import { localEnv } from "./sign-in-helpers";
 
-// Phase 1 slice 4: app shell, on the production build since Phase 2 added sign-in (the
-// session comes from auth.setup.ts). /dev/* stays dev only, so the error page is tested
-// on the dev server.
+// The app shell (Phase 1 slice 4; sidebar with projects, Phase 5b), on the production
+// build. Signed-in tests each sign in their own user. /dev/* stays dev only, so the error
+// page is tested on the dev server.
 const prod = "http://localhost:4301";
 const dev = "http://localhost:5173";
 
-// `label`: the sidebar's plain name; `title`: the bird name heading the top bar.
-const tools = [
-  // The shared user has no project, so Magpie Forms asks for one before its first form.
-  {
-    path: "/dashboard/forms",
-    tool: "forms",
-    label: "Forms",
-    title: "Magpie Forms",
-    empty: /^(Create a project first|No forms yet)$/,
-  },
-  {
-    path: "/dashboard/feedback",
-    tool: "feedback",
-    label: "Feedback",
-    title: "Owl Board",
-    empty: "No ideas yet",
-  },
-  {
-    path: "/dashboard/testimonials",
-    tool: "testimonials",
-    label: "Testimonials",
-    title: "Parrot Wall",
-    empty: "No testimonials yet",
-  },
-];
+// Sets this month's response count of the workspace that owns `slug` (local database).
+async function setResponses(slug: string, count: number): Promise<void> {
+  const db = new Client({ connectionString: localEnv().DATABASE_URL });
+  await db.connect();
+  try {
+    const now = new Date();
+    const period = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+    await db.query(
+      `insert into usage_counter (workspace_id, metric, period, count)
+       select workspace_id, 'responses', $2, $3 from project where slug = $1
+       on conflict (workspace_id, metric, period) do update set count = excluded.count`,
+      [slug, period, count],
+    );
+  } finally {
+    await db.end();
+  }
+}
 
 test.describe("production build", () => {
   test("/dev/error is a 404", async ({ page }) => {
@@ -80,108 +74,250 @@ test.describe("production build", () => {
 });
 
 test.describe("dashboard shell (signed in)", () => {
-  test.use({ storageState: STATE_FILE });
-
-  const nav = (page: Page) => page.getByRole("navigation", { name: "Dashboard" });
-  // The page's one h1, in the sticky top bar (DECISIONS 2026-12-12).
-  const topTitle = (page: Page) => page.locator("div.sticky h1");
+  // Each test signs in its own user (form-helpers), so projects and stars do not leak
+  // between tests.
+  const projectsNav = (page: Page) => page.getByRole("navigation", { name: "Projects" });
+  const crumbs = (page: Page) => page.getByRole("navigation", { name: "Breadcrumb" });
   const open = (page: Page, path: string) =>
     page.goto(`${prod}${path}`, { waitUntil: "networkidle" });
 
-  // Nav rows: the tools from the data array (plain names), then Projects and Settings.
-  // Forms and Projects show a count after the name.
-  const navNames = [/^Forms/, "Feedback", "Testimonials", /^Projects/, "Settings"];
-
-  test("home shows the greeting, the sidebar and the tools", async ({ page }) => {
-    const res = await open(page, `/dashboard`);
-    expect(res?.status()).toBe(200);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      /^(Hello|Good (morning|afternoon|evening))/,
-    );
-    await expect(page).toHaveTitle("Home · Papertwig");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-    await expect(topTitle(page)).toHaveCount(0); // the greeting is Home's heading
-    await expect(nav(page).getByRole("link")).toHaveText(navNames);
-    await expect(nav(page).locator('[aria-current="page"]')).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Papertwig home" })).toHaveAttribute(
-      "href",
-      "/dashboard",
-    );
-    await expect(
-      page.getByRole("region", { name: "Your tools" }).getByRole("link", { name: /Magpie Forms/ }),
-    ).toHaveAttribute("href", "/dashboard/forms");
-  });
-
-  for (const t of tools) {
-    test(`${t.title} page uses its tool colour and shows its empty state`, async ({ page }) => {
-      await open(page, `${t.path}`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-      await expect(topTitle(page)).toHaveText(t.title);
-      await expect(page).toHaveTitle(`${t.title} · Papertwig`);
-      await expect(page.locator(`main [data-tool="${t.tool}"]`).first()).toBeVisible();
-      await expect(page.getByRole("heading", { name: t.empty })).toBeVisible();
-      const active = nav(page).locator('[aria-current="page"]');
-      await expect(active).toHaveText(new RegExp(`^${t.label}`));
-      // The active row has a filled background.
-      const bg = await active.evaluate((el) => getComputedStyle(el).backgroundColor);
-      expect(bg).not.toBe("rgba(0, 0, 0, 0)");
-      await expect(nav(page).locator('[aria-current="page"]')).toHaveCount(1);
-    });
+  async function newProject(page: Page, name: string): Promise<string> {
+    const slug = `e2e-${crypto.randomUUID().slice(0, 8)}`;
+    await open(page, "/dashboard/projects?new=1");
+    await openNewProject(page);
+    await projectName(page).fill(name);
+    await projectAddress(page).fill(slug);
+    await page.getByRole("button", { name: "Create project" }).click();
+    await expect(page).toHaveURL(`${prod}/dashboard/projects/${slug}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Overview");
+    return slug;
   }
 
-  test("nav links move between pages", async ({ page }) => {
-    await open(page, `/dashboard`);
-    await nav(page).getByRole("link", { name: "Settings" }).click();
-    await expect(page).toHaveURL(`${prod}/dashboard/settings`);
-    await expect(topTitle(page)).toHaveText("Settings");
-    // Client navigation renames the top bar without a reload.
-    await nav(page)
-      .getByRole("link", { name: /^Projects/ })
-      .click();
+  test("a new workspace opens on Projects, and the sidebar asks for a first project", async ({
+    page,
+  }) => {
+    await signIn(page);
     await expect(page).toHaveURL(`${prod}/dashboard/projects`);
-    await expect(topTitle(page)).toHaveText("Projects");
-    await nav(page)
-      .getByRole("link", { name: /^Forms/ })
-      .click();
-    await expect(topTitle(page)).toHaveText("Magpie Forms");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(page).toHaveTitle("Projects · Papertwig");
+    // The top bar's last crumb is the page's one h1; the body repeats no title.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("All projects");
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Create your first project" }),
+    ).toBeVisible();
+    await expect(crumbs(page)).toHaveText("All projects");
+    await expect(projectsNav(page).getByRole("link")).toHaveText(["Create your first project"]);
   });
 
-  test("keyboard reaches every nav item with a visible focus ring", async ({ page }) => {
-    await open(page, `/dashboard`);
-    await expect(nav(page)).toBeVisible();
+  test("a project's pages: the tree, the breadcrumb, one h1 and the tab title", async ({
+    page,
+  }) => {
+    await signIn(page);
+    const slug = await newProject(page, "Acme");
+    const nav = projectsNav(page);
+    const pages = [
+      { label: "Overview", path: "", h1: "Overview", tool: null, empty: null },
+      { label: "Forms", path: "/forms", h1: "Pitcher Forms", tool: "forms", empty: "No forms yet" },
+      {
+        label: "Feedback",
+        path: "/feedback",
+        h1: "Acorn Feedback",
+        tool: "feedback",
+        empty: "No ideas yet",
+      },
+      {
+        label: "Testimonials",
+        path: "/testimonials",
+        h1: "Dandelion Testimonials",
+        tool: "testimonials",
+        empty: "No testimonials yet",
+      },
+      { label: "Settings", path: "/settings", h1: "Project settings", tool: null, empty: null },
+    ];
+    await expect(nav.getByRole("link")).toHaveText([
+      /^A\s*Acme$/, // the tile's letter, hidden from screen readers, then the name
+      "Overview",
+      /^Forms\s*0$/,
+      "Feedback",
+      "Testimonials",
+      "Settings",
+      "All projects",
+    ]);
+    for (const p of pages) {
+      await nav.getByRole("link", { name: new RegExp(`^${p.label}`) }).click();
+      await expect(page).toHaveURL(`${prod}/dashboard/projects/${slug}${p.path}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(p.h1);
+      // Only in the top bar: nothing in the page repeats it as a heading.
+      await expect(page.getByRole("heading", { name: p.h1, exact: true })).toHaveCount(1);
+      await expect(page).toHaveTitle(`${p.h1} · Papertwig`);
+      await expect(crumbs(page)).toHaveText(`Acme/${p.h1}`);
+      const current = nav.locator('[aria-current="page"]');
+      await expect(current).toHaveCount(1);
+      await expect(current).toHaveText(new RegExp(`^${p.label}`));
+      // The current row is a filled chip.
+      const bg = await current.evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(bg).not.toBe("rgba(0, 0, 0, 0)");
+      if (p.tool) await expect(page.locator(`main [data-tool="${p.tool}"]`).first()).toBeVisible();
+      if (p.empty) await expect(page.getByRole("heading", { name: p.empty })).toBeVisible();
+    }
+    // The project in the breadcrumb leads back to its Overview.
+    await crumbs(page).getByRole("link", { name: "Acme" }).click();
+    await expect(page).toHaveURL(`${prod}/dashboard/projects/${slug}`);
+  });
+
+  test("old addresses open the same page of the last project used", async ({ page }) => {
+    await signIn(page);
+    await newProject(page, "First");
+    const second = await newProject(page, "Second");
+    await open(page, "/dashboard");
+    await expect(page).toHaveURL(`${prod}/dashboard/projects/${second}`);
+    await open(page, "/dashboard/feedback");
+    await expect(page).toHaveURL(`${prod}/dashboard/projects/${second}/feedback`);
+    await open(page, "/dashboard/forms?new=1");
+    await expect(page).toHaveURL(`${prod}/dashboard/projects/${second}/forms?new=1`);
+  });
+
+  test("another workspace's project address is not found", async ({ page, browser }) => {
+    await signIn(page);
+    const slug = await newProject(page, "Mine");
+    const other = await browser.newContext();
+    const pageB = await other.newPage();
+    await signIn(pageB);
+    for (const path of ["", "/forms", "/feedback", "/settings"]) {
+      const res = await pageB.goto(`${prod}/dashboard/projects/${slug}${path}`);
+      expect(res?.status(), path).toBe(404);
+    }
+    await other.close();
+  });
+
+  test("a star keeps a project first, survives a reload and comes off again", async ({ page }) => {
+    await signIn(page);
+    await newProject(page, "One");
+    await newProject(page, "Two");
+    await newProject(page, "Three");
+    const rows = projectsNav(page).locator("li > div a");
+    // Opened most recently first; each link starts with its tile's letter.
+    await expect(rows).toHaveText([/Three$/, /Two$/, /One$/]);
+    const star = page.getByRole("button", { name: "Star One" });
+    await expect(star).toHaveAttribute("aria-pressed", "false");
+    await star.click();
+    await expect(star).toHaveAttribute("aria-pressed", "true");
+    await expect(rows).toHaveText([/One$/, /Three$/, /Two$/]);
+    await page.reload();
+    await expect(rows).toHaveText([/One$/, /Three$/, /Two$/]);
+    await page.getByRole("button", { name: "Star One" }).click();
+    await expect(page.getByRole("button", { name: "Star One" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await page.reload();
+    await expect(rows).toHaveText([/Three$/, /Two$/, /One$/]);
+  });
+
+  test("the workspace menu: settings links, and placeholders that say they are coming", async ({
+    page,
+  }) => {
+    await signIn(page);
+    const menuButton = page.getByTestId("sidebar-workspace");
+    await expect(menuButton).toContainText("My workspace");
+    // The workspace's Sprouts picture, drawn on the server (nothing fetched from DiceBear).
+    await expect(menuButton.locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml/);
+    // Papertwig's mark comes first and leads to all projects.
+    await expect(page.getByRole("link", { name: "Papertwig, all projects" })).toHaveAttribute(
+      "href",
+      "/dashboard/projects",
+    );
+    await menuButton.click();
+    await expect(page.getByRole("menu")).toContainText("Starter plan · just you");
+    await page.getByRole("menuitem", { name: "Invite people" }).click();
+    await expect(page.getByRole("dialog", { name: "Invites are coming soon" })).toBeVisible();
+    await page.getByRole("button", { name: "OK" }).click();
+    await menuButton.click();
+    await page.getByRole("menuitem", { name: "New workspace" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "More workspaces are coming soon" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "OK" }).click();
+    await menuButton.click();
+    await page.getByRole("menuitem", { name: "Plan and usage" }).click();
+    await expect(page).toHaveURL(`${prod}/dashboard/settings/plan`);
+  });
+
+  test("⌘K finds a project or a form by name and opens it", async ({ page }) => {
+    await signIn(page);
+    const slug = await newProject(page, "Northwind");
+    await newProject(page, "Orbit");
+    await page.keyboard.press("ControlOrMeta+k");
+    const box = page.getByRole("combobox", { name: "Search projects, forms and pages" });
+    await expect(box).toBeFocused();
+    await box.fill("north");
+    const options = page.getByRole("option");
+    await expect(options).toHaveText([/^NNorthwindProject$/]);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`${prod}/dashboard/projects/${slug}`);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // From the sidebar's button too; nothing found says so; Escape closes.
+    await page.getByRole("button", { name: "Search ⌘K" }).click();
+    await box.fill("zzz");
+    await expect(page.getByText("Nothing matches “zzz”")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("the responses meter warns from 70% and turns red when the month is used up", async ({
+    page,
+  }) => {
+    await signIn(page);
+    const slug = await newProject(page, "Meter");
+    const meter = page.getByRole("progressbar", { name: "Responses this month" });
+    const fill = page.locator('[data-slot="progress-indicator"]');
+    await expect(fill).toHaveClass(/bg-success/);
+    const set = (n: number) => setResponses(slug, n);
+    await set(7_000);
+    await page.reload();
+    await expect(fill).toHaveClass(/bg-orange-600/);
+    await set(10_000);
+    await page.reload();
+    await expect(fill).toHaveClass(/bg-destructive/);
+    await expect(meter).toHaveAttribute("aria-valuetext", "10,000 of 10,000, limit reached");
+    await expect(page.getByText("This month’s responses are used up.")).toBeVisible();
+  });
+
+  test("keyboard reaches the project's pages with a visible focus ring", async ({ page }) => {
+    await signIn(page);
+    await newProject(page, "Keys");
     const seen: string[] = [];
-    for (let i = 0; i < 14 && seen.length < 5; i++) {
+    for (let i = 0; i < 20 && seen.length < 5; i++) {
       await page.keyboard.press("Tab");
       const info = await page.evaluate(() => {
         const el = document.activeElement;
-        if (!el?.closest('nav[aria-label="Dashboard"]')) return null;
+        if (!el?.closest('nav[aria-label="Projects"] ul ul')) return null;
         return { text: el.textContent ?? "", shadow: getComputedStyle(el).boxShadow };
       });
       if (info) {
         expect(info.shadow).not.toBe("none");
-        seen.push(info.text);
+        seen.push(info.text.replace(/\d+$/, ""));
       }
     }
-    expect(seen.map((text) => text.replace(/\d+$/, ""))).toEqual([
-      "Forms",
-      "Feedback",
-      "Testimonials",
-      "Projects",
-      "Settings",
-    ]);
+    expect(seen).toEqual(["Overview", "Forms", "Feedback", "Testimonials", "Settings"]);
   });
 
-  test("desktop: the trigger collapses the sidebar and the choice survives a reload", async ({
+  test("desktop: the button hides the sidebar and the choice survives a reload", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await open(page, `/dashboard`);
-    const collapse = page.getByRole("button", { name: "Collapse sidebar" });
-    await expect(collapse).toHaveAttribute("aria-expanded", "true");
-    await collapse.click();
-    const expand = page.getByRole("button", { name: "Expand sidebar" });
-    await expect(expand).toHaveAttribute("aria-expanded", "false");
+    await signIn(page);
+    // The button is in the sidebar's header; the top bar has none while it is open.
+    const hide = page
+      .locator('[data-slot="sidebar"]')
+      .getByRole("button", { name: "Hide sidebar" });
+    const show = page.getByRole("button", { name: "Show sidebar" });
+    await expect(hide).toHaveAttribute("aria-expanded", "true");
+    await expect(show).toHaveCount(0);
+    await hide.click();
+    // Focus follows to the top bar's button, then back.
+    await expect(show).toBeFocused();
+    await expect(show).toHaveAttribute("aria-expanded", "false");
     const sidebar = page.locator('[data-slot="sidebar"][data-state]');
     await expect(sidebar).toHaveAttribute("data-state", "collapsed");
     const cookie = (await page.context().cookies()).find((c) => c.name === "sidebar_state");
@@ -189,15 +325,17 @@ test.describe("dashboard shell (signed in)", () => {
     expect(cookie?.sameSite).toBe("Lax");
     await page.reload();
     await expect(sidebar).toHaveAttribute("data-state", "collapsed");
-    await expect(expand).toBeVisible();
-    // Collapsed items still have names (labels stay in the DOM for screen readers).
-    await expect(nav(page).getByRole("link", { name: "Feedback" })).toBeVisible();
+    await expect(projectsNav(page)).not.toBeInViewport();
+    await show.click();
+    await expect(projectsNav(page)).toBeInViewport();
+    await expect(hide).toBeFocused();
+    await expect(show).toHaveCount(0);
   });
 
   test("a garbage sidebar cookie leaves the sidebar open", async ({ page, context }) => {
     await context.addCookies([{ name: "sidebar_state", value: "%%junk", url: prod }]);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await open(page, `/dashboard`);
+    await signIn(page);
     await expect(page.locator('[data-slot="sidebar"][data-state]')).toHaveAttribute(
       "data-state",
       "expanded",
@@ -206,22 +344,30 @@ test.describe("dashboard shell (signed in)", () => {
 
   test("390px: the menu opens as a sheet, Escape closes it and focus returns", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await open(page, `/dashboard/forms`);
-    await expect(nav(page)).toHaveCount(0);
+    await signIn(page);
+    const slug = await newProject(page, "Phone");
+    // A fresh load: just after the create's redirect, the Overview renders a second time
+    // and replaces its top bar (each page draws its own), so the menu button pressed in
+    // between is gone by the time the menu closes, and focus has nowhere to return.
+    await open(page, `/dashboard/projects/${slug}`);
+    await expect(projectsNav(page)).toHaveCount(0);
     const trigger = page.getByRole("button", { name: "Open menu" });
     await trigger.click();
     await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
-    await expect(nav(page).getByRole("link")).toHaveCount(5);
+    await expect(projectsNav(page).getByRole("link", { name: "Feedback" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(trigger).toBeFocused();
+    // The sheet's own button closes it too.
+    await trigger.click();
+    await page.getByRole("dialog").getByRole("button", { name: "Close menu" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     // Choosing a page closes the sheet.
     await trigger.click();
-    await nav(page).getByRole("link", { name: "Feedback" }).click();
-    await expect(page).toHaveURL(`${prod}/dashboard/feedback`);
+    await projectsNav(page).getByRole("link", { name: "Feedback" }).click();
+    await expect(page).toHaveURL(`${prod}/dashboard/projects/${slug}/feedback`);
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(topTitle(page)).toHaveText("Owl Board");
-    await expect(topTitle(page)).toBeInViewport();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Acorn Feedback");
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstName, greeting, parseHomeRange, rangeStart, timeAgo } from "./dashboard.ts";
+import { parseHomeRange, rangeStart, timeAgo } from "./dashboard.ts";
 
 describe("parseHomeRange", () => {
   it("keeps a known range and falls back to week", () => {
@@ -42,19 +42,5 @@ describe("timeAgo", () => {
     expect(ago(30 * 60 * 60_000)).toBe("Yesterday");
     expect(ago(4 * 24 * 60 * 60_000)).toBe("4 days ago");
     expect(ago(10 * 24 * 60 * 60_000)).toBe("29 Nov 2026");
-  });
-});
-
-describe("greeting and names", () => {
-  it("greets by the hour", () => {
-    expect(greeting(3)).toBe("Good evening");
-    expect(greeting(8)).toBe("Good morning");
-    expect(greeting(13)).toBe("Good afternoon");
-    expect(greeting(20)).toBe("Good evening");
-  });
-  it("takes a first name, never an email address", () => {
-    expect(firstName("  Ada Lovelace ")).toBe("Ada");
-    expect(firstName("ada@example.com")).toBe("");
-    expect(firstName("")).toBe("");
   });
 });

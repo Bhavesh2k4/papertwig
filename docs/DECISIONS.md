@@ -2,6 +2,113 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-15: Plants instead of birds (Phase 5b, item 6)
+
+- Owner: the three tools are named after plants. Magpie Forms becomes **Pitcher Forms**
+  (a pitcher plant catches what falls in), Owl Board becomes **Acorn Feedback** (small
+  ideas grow into oaks) and Parrot Wall becomes **Dandelion Testimonials** (its seeds
+  spread, like word of mouth). Each name pairs the plant with the tool's plain word, as
+  the sidebar labels do. Replaces "Three tools, three birds" (2026-12-02). Code, tables
+  and routes keep their plain words, so nothing in the database or URLs changes.
+- Considered: Sage, Bamboo, Sprout and Thyme for the board; Ivy, Laurel, Bouquet and
+  Sunflower for testimonials, with Wall, Field or Meadow as the second word. Bamboo
+  risks being confused with BambooHR, and Sprout with Sprout Social; Ivy and Laurel need
+  explaining. Trademarks and domains for the chosen names are not checked yet.
+- The bird drawings, the WebP files made from them and the flat bird marks are deleted
+  (owner). In their place, `PlantMark`: line drawings made from the owner's three
+  references, one SVG per plant for every size (12px tool tiles to 256px); from 48px up
+  the lines stay about 3px wide. This removes the `Bird` component, its `next/image` use and the
+  `cwebp` step.
+- Their colours are new fixed artwork tokens (`--plant-leaf`, `--plant-clay`,
+  `--plant-acorn`, `--plant-acorn-light`, `--plant-dandelion`). Why: the theme's only
+  green is `--success`, which DESIGN.md keeps for success messages. The marks are
+  decorative and always sit next to the tool's name, so they carry no text contrast.
+- Tool colours stay blue, yellow and pink. Old entries below keep the bird names as
+  history; `docs/design/landing-reference.html` still draws birds and stays as it was.
+- Would change: a trademark conflict on a name, or the owner's own artwork for the marks.
+
+## 2026-12-15: Page names only in the top bar; Papertwig and workspace in the sidebar (Phase 5b, item 5)
+
+- Owner: the page's name was in the top bar and again as the body's title; now only the
+  top bar has it. Its last crumb is the page's one h1. Main actions (New waitlist, Visit
+  site, New form) moved to the top bar's right (owner chose this over a toolbar row in
+  the body), so each page draws its own top bar (`PageFrame`), loading and error states
+  included. Short notes under the old titles went ("For everyone in this workspace.",
+  "Only you see these."); the projects count moved to the top bar. Replaces "each page's
+  header holds its h1 and actions" (2026-12-15, below).
+- Owner: the sidebar button belongs in the sidebar. It is at the right of the sidebar's
+  header; the top bar shows "Show sidebar" only while the sidebar is hidden (focus moves
+  between the two), and the menu button under 1024px, where the sidebar is off-screen.
+- The sidebar's header starts with the Papertwig mark (to all projects), then "/" and the
+  workspace. The workspace's picture is a DiceBear "Sprouts" avatar (owner; artwork CC0
+  1.0, already in `@dicebear/styles`, no new dependency), seeded by the workspace id so
+  a rename keeps it and drawn on the server like the account's picture.
+
+## 2026-12-15: Dashboard shell with projects in the sidebar (Phase 5b, item 5)
+
+- Owner's sidebar design (Papertwig sidebar files, 2026-12-15), in our tokens: workspace
+  menu, Search ⌘K, Projects as a tree, the responses meter with Upgrade, Account settings
+  and Log out. Everything a project holds moves under its address:
+  `/dashboard/projects/<slug>` (Overview), `/forms`, `/feedback`, `/testimonials`,
+  `/settings`. Why: owner, clicking a project did nothing and forms showed no project.
+  This replaces "Left out ...: search, project switcher" (2026-12-12) and the top bar
+  holding each page's h1 (2026-12-12): the top bar now shows a breadcrumb, and each page's
+  header holds its h1 and actions.
+- `/dashboard`, `/dashboard/forms`, `/feedback` and `/testimonials` redirect to the same
+  page of the project this browser opened last (cookie `recent_projects`, up to ten ids,
+  path `/dashboard`), else the oldest; with no project, to Projects. The builder's back
+  arrow uses `/dashboard/forms?form=<id>` to find the form's project. A new project opens
+  on its Overview. "New form" has no project picker: it goes in the page's project.
+- Those redirects are route handlers (`route.ts`), not pages: a page's `redirect()` came
+  after the loading boundary had streamed the shell, so it answered 200 and redirected in
+  the browser (an extra hop; tests that navigated meanwhile were aborted). For the same
+  reason the loading skeleton moved from `(app)/loading.tsx` to each section (project
+  pages, projects list, Settings, Account), below `projects/[slug]/layout.tsx`, which
+  checks the project: another workspace's address answers 404, not a 200 saying "not
+  found". vinext, like Next.js, sets the status only for what is thrown above every
+  loading boundary.
+- Home's greeting is gone; its summaries (responses in a range, busiest form, latest
+  activity, tools) are each project's Overview, counted for that project only.
+- Stars (owner): table `project_star` (workspace, user, project; migration 0021), per
+  person, with a composite key to the project in the same workspace; it goes with the
+  project or the person. Any member can star. Past five projects the sidebar shows
+  Starred and Recent (only projects this browser opened) up to five, then "N more".
+- Workspace menu placeholders (owner): Invite people and New workspace open a "coming
+  soon" dialog, like Upgrade. Switch workspace lists the one workspace. Change if: invites
+  and more workspaces are built (after billing).
+- Responses meter: green, orange (`orange-600`) from 70%, red when the month is used up
+  (owner), with "This month’s responses are used up." under it.
+- The icon-only collapsed sidebar is gone (a tree does not fit 64px): on desktop the
+  button hides the sidebar and the choice is remembered; under 1024px it opens over the
+  page. Profile moved from Settings to Account settings (`/dashboard/account`); Settings
+  is the workspace's.
+- ⌘K search is our own combobox on the Dialog we have (projects, forms, pages; filtered in
+  the browser from what the layout already loads). No library: a short list needs none.
+- Every workspace is on Starter until billing (owner, 2026-12-15: to try every feature
+  before deciding what each plan holds). `workspace.ts` is still the one place. Free's
+  limits stay covered by the db and unit tests, which pass the plan in; the e2e tests
+  that checked Free's gates (webhooks, QR designer, password, one project) now check
+  Starter's. Change if:
+  billing starts (Phase 6). The next production deploy would give every workspace
+  Starter too; the owner decides before deploying.
+
+## 2026-12-15: Settings and Projects redesign (Phase 5b, item 4)
+
+- Owner's references (Settings v3: tabs and grouped rows; Projects: empty, at the limit,
+  several). Settings has three tabs, each its own route with `aria-current`: General, Plan
+  and usage (`/dashboard/settings/plan`, new) and Webhooks. Rows sit in grouped cards
+  (`settings/rows.tsx`); names save on Enter or on leaving the field (no Save button), with
+  "Saving…" and "Saved" beside it. Profile and Workspace sit side by side when there is room.
+- Projects are cards with a preview of the project's site (its address in a browser
+  window), not a table. No projects: one card to create the first, with a live preview.
+  The address fills itself from the name until it is typed (`suggestProjectSlug` in core).
+  Deleting a project asks for its name to be typed.
+- Upgrade placeholders (owner, 2026-12-15): an Upgrade button on Plan and usage, on the
+  projects page at the limit and on Webhooks for Free. It opens "Paid plans are coming
+  soon"; nothing is charged. This replaces "At the limit the projects page ... offers no
+  upgrade button" (2026-12-07) and "upgrade" in the list left out on 2026-12-12. Change
+  if: billing exists (Phase 6); then the button goes to checkout.
+
 ## 2026-12-15: Webhooks per form (Phase 5b, item 3)
 
 - Owner asked why webhooks sit in the workspace's Settings, not a form's. They stay a

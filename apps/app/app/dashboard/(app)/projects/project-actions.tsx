@@ -10,6 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@papertwig/ui/components/dialog";
 import {
   DropdownMenu,
@@ -18,11 +19,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@papertwig/ui/components/dropdown-menu";
+import { Input } from "@papertwig/ui/components/input";
+import { Label } from "@papertwig/ui/components/label";
 import { EllipsisIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { Field } from "../../field";
 import { FormError } from "../../form-error";
 import { type FormState, initialState } from "../../form-state";
+import { PROJECTS_HREF } from "../../nav";
+import { NameRow } from "../settings/settings-forms";
 import { deleteProjectAction, renameProjectAction } from "./actions";
 
 type Props = { id: string; name: string; host: string };
@@ -63,15 +69,33 @@ function RenameForm({ id, name, setOpen }: Props & { setOpen: (open: boolean) =>
   );
 }
 
-function DeleteForm({ id, setOpen }: Props & { setOpen: (open: boolean) => void }) {
+// The button stays off until the project's name is typed, so a slip of the menu cannot
+// delete it.
+function DeleteForm({ id, name, setOpen }: Props & { setOpen: (open: boolean) => void }) {
   const { state, action, pending } = useDialogAction(deleteProjectAction, setOpen);
+  const [typed, setTyped] = useState("");
   return (
     <form action={action} className="grid gap-4">
       <input type="hidden" name="id" value={id} />
       <FormError message={state.message} />
+      <div className="grid gap-2">
+        <Label htmlFor={`delete-${id}`}>Type “{name}” to confirm</Label>
+        <Input
+          id={`delete-${id}`}
+          autoComplete="off"
+          spellCheck={false}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+        />
+      </div>
       <DialogFooter>
         <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-        <Button type="submit" variant="destructive" disabled={pending} aria-busy={pending}>
+        <Button
+          type="submit"
+          variant="destructive"
+          disabled={pending || typed.trim() !== name}
+          aria-busy={pending}
+        >
           {pending ? "Deleting…" : "Delete project"}
         </Button>
       </DialogFooter>
@@ -79,7 +103,7 @@ function DeleteForm({ id, setOpen }: Props & { setOpen: (open: boolean) => void 
   );
 }
 
-// The ⋯ menu of one project row: rename and delete, each in its dialog.
+// The ⋯ menu of one project card: rename and delete, each in its dialog.
 export function ProjectActions(props: Props) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -97,7 +121,7 @@ export function ProjectActions(props: Props) {
           <DropdownMenuItem onClick={() => setRenameOpen(true)}>Rename</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
-            Delete
+            Delete project…
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -123,5 +147,57 @@ export function ProjectActions(props: Props) {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/** The project's name on its Settings page, saved like the workspace's. */
+export function ProjectName({ id, name }: { id: string; name: string }) {
+  return (
+    <NameRow
+      id="project-name"
+      label="Name"
+      hidden="Project name"
+      current={name}
+      fn={renameProjectAction}
+      fields={{ id }}
+    />
+  );
+}
+
+/** Delete on the project's Settings page; afterwards the page is gone, so go to the list. */
+export function DeleteProject(props: Props) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
+        render={
+          <Button
+            variant="outline"
+            className="border-destructive/30 text-destructive hover:border-destructive hover:bg-destructive/5"
+          />
+        }
+      >
+        Delete<span className="sr-only"> project</span>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete {props.name}?</DialogTitle>
+          <DialogDescription>
+            This deletes its forms too and cannot be undone. The address {props.host} becomes free
+            for anyone to take.
+          </DialogDescription>
+        </DialogHeader>
+        {open ? (
+          <DeleteForm
+            {...props}
+            setOpen={(next) => {
+              setOpen(next);
+              if (!next) router.replace(PROJECTS_HREF);
+            }}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 }

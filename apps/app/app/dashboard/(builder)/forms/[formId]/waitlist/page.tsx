@@ -95,7 +95,7 @@ export default async function WaitlistPage({
 
         {page.joined === 0 ? (
           <EmptyState
-            bird="magpie"
+            plant="pitcher"
             title="No one has joined yet"
             description={
               page.form.live

@@ -25,6 +25,17 @@ empty, error and success states, keyboard and contrast, checked at 390 and 1440 
   chosen; each form's Settings has a Webhooks section with a switch per webhook and a link
   to manage them. Webhooks stay a workspace setting (plan limits). DECISIONS 2026-12-15.
   PR: branch `webhook-forms`.
+- [x] **Settings and Projects** (owner, 2026-12-15): Settings in three tabs with grouped
+  rows; project cards with a site preview; Upgrade placeholders. DECISIONS 2026-12-15.
+  Branch `settings-compact`.
+- [x] **Dashboard shell** (owner, 2026-12-15): projects in the sidebar with stars and
+  recents, each project's pages under it (Overview, Forms, Feedback, Testimonials,
+  Settings), a workspace menu with placeholders, ⌘K search, a usage meter, Account
+  settings on its own page. Every workspace on Starter until billing. DECISIONS
+  2026-12-15. Branch `settings-compact`.
+- [x] **Plants instead of birds** (owner, 2026-12-15): Pitcher Forms, Acorn Feedback,
+  Dandelion Testimonials; bird drawings and marks deleted, plant line drawings
+  (`PlantMark`) in their place. DECISIONS 2026-12-15. Branch `plant-names`.
 - [ ] Pictures on any page of the form (owner, 2026-12-14).
 - [ ] Waitlist confirmation email in the same look (owner, later).
 

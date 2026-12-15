@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, max } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, max } from "drizzle-orm";
 import type { Db } from "./outbox.ts";
 import { form } from "./schema/form.ts";
 import { submission } from "./schema/submission.ts";
@@ -10,6 +10,18 @@ import type { WorkspaceId } from "./tenant.ts";
 
 const inInbox = (workspaceId: WorkspaceId) =>
   and(eq(submission.workspaceId, workspaceId), eq(submission.status, "accepted"));
+
+// Responses to one project's forms (a project's Overview); every project when undefined.
+const inProject = (db: Db, workspaceId: WorkspaceId, projectId: string | undefined) =>
+  projectId === undefined
+    ? undefined
+    : inArray(
+        submission.formId,
+        db
+          .select({ id: form.id })
+          .from(form)
+          .where(and(eq(form.workspaceId, workspaceId), eq(form.projectId, projectId))),
+      );
 
 export type FormResponseStats = { responses: number; lastAt: Date | null };
 
@@ -30,17 +42,22 @@ export async function formResponseStats(
   return new Map(rows.map((r) => [r.formId, { responses: r.responses, lastAt: r.lastAt }]));
 }
 
-/** Inbox responses since `since` (all of them when null). */
+/** Inbox responses since `since` (all of them when null), of one project if given. */
 export async function countResponsesSince(
   workspaceId: WorkspaceId,
   db: Db,
   since: Date | null,
+  projectId?: string,
 ): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(submission)
     .where(
-      since ? and(inInbox(workspaceId), gte(submission.createdAt, since)) : inInbox(workspaceId),
+      and(
+        inInbox(workspaceId),
+        since ? gte(submission.createdAt, since) : undefined,
+        inProject(db, workspaceId, projectId),
+      ),
     );
   return row?.n ?? 0;
 }
@@ -53,11 +70,12 @@ export type RecentResponse = {
   email: string | null;
 };
 
-/** The newest Inbox responses with their form's name, newest first. */
+/** The newest Inbox responses with their form's name, newest first; of one project if given. */
 export async function latestResponses(
   workspaceId: WorkspaceId,
   db: Db,
   limit: number,
+  projectId?: string,
 ): Promise<RecentResponse[]> {
   return db
     .select({
@@ -72,7 +90,12 @@ export async function latestResponses(
       form,
       and(eq(form.workspaceId, submission.workspaceId), eq(form.id, submission.formId)),
     )
-    .where(inInbox(workspaceId))
+    .where(
+      and(
+        inInbox(workspaceId),
+        projectId === undefined ? undefined : eq(form.projectId, projectId),
+      ),
+    )
     .orderBy(desc(submission.createdAt), desc(submission.id))
     .limit(limit);
 }

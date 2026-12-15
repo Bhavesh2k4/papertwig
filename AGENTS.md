@@ -4,9 +4,9 @@ Read this file, `docs/PROGRESS.md` and the current file in `docs/phases/` before
 
 ## Project
 
-A micro-SaaS suite of three tools, each named after a bird: Magpie Forms (waitlist is a
-form template), Owl Board (ideas, roadmap and a changelog tab) and Parrot Wall
-(testimonials). Use the bird names in the dashboard's top bar and page titles, on
+A micro-SaaS suite of three tools, each named after a plant: Pitcher Forms (waitlist is a
+form template), Acorn Feedback (ideas, roadmap and a changelog tab) and Dandelion
+Testimonials. Use the plant names in the dashboard's top bar and page titles, on
 landing pages and in copy; the dashboard sidebar uses plain names (Forms, Feedback,
 Testimonials). Use plain function words in code, tables and routes (`form`,
 `waitlist`, `idea`, `changelog_post`, `testimonial`).

@@ -1,4 +1,4 @@
-// The Magpie Forms inbox (Phase 3 slice 8): what its URL may say, what its actions take,
+// The Pitcher Forms inbox (Phase 3 slice 8): what its URL may say, what its actions take,
 // and how a stored answer reads to the owner. Answers were checked against their version
 // when stored, but they are read back as unknown JSON: anything that does not match its
 // question still shows, as plain text, rather than breaking the page.

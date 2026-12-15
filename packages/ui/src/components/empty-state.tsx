@@ -1,17 +1,17 @@
-import { Bird, type BirdName } from "@papertwig/ui/bird";
+import { PlantMark, type PlantName } from "@papertwig/ui/marks";
 import { cn } from "cn";
 import type * as React from "react";
 
-// Empty state (DESIGN.md, Dashboard): explain, show the tool's sketch, offer one action.
+// Empty state (DESIGN.md, Dashboard): explain, show the tool's plant, offer one action.
 // Sits in the tool's faint wash, so put it inside the tool's data-tool.
 function EmptyState({
-  bird,
+  plant,
   title,
   description,
   action,
   className,
 }: {
-  bird?: BirdName;
+  plant?: PlantName;
   title: React.ReactNode;
   description?: React.ReactNode;
   action?: React.ReactNode;
@@ -25,7 +25,7 @@ function EmptyState({
         className,
       )}
     >
-      {bird ? <Bird bird={bird} size={96} alt="" /> : null}
+      {plant ? <PlantMark plant={plant} size={96} /> : null}
       <h2 className="font-display text-lg font-bold">{title}</h2>
       {description ? <p className="max-w-xs text-sm text-muted-foreground">{description}</p> : null}
       {action ? <div className="mt-1">{action}</div> : null}

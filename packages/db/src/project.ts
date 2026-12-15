@@ -4,7 +4,7 @@ import { uuidv7 } from "uuidv7";
 import { lockForms, queueFormCleanup } from "./form.ts";
 import type { Db } from "./outbox.ts";
 import { form } from "./schema/form.ts";
-import { project } from "./schema/project.ts";
+import { project, projectStar } from "./schema/project.ts";
 import type { WorkspaceId } from "./tenant.ts";
 
 // Tenant repository for projects. Every function takes the workspace id first and scopes
@@ -49,6 +49,65 @@ export async function getProject(
     .from(project)
     .where(and(eq(project.workspaceId, workspaceId), eq(project.id, id)));
   return row ?? null;
+}
+
+/** A project by its address. Slugs are unique everywhere; another workspace's reads as none. */
+export async function getProjectBySlug(
+  workspaceId: WorkspaceId,
+  db: Db,
+  slug: string,
+): Promise<Project | null> {
+  const [row] = await db
+    .select(columns)
+    .from(project)
+    .where(and(eq(project.workspaceId, workspaceId), eq(project.slug, slug)));
+  return row ?? null;
+}
+
+/** The ids of the projects this person starred in this workspace, oldest star first. */
+export async function listStarredProjectIds(
+  workspaceId: WorkspaceId,
+  db: Db,
+  userId: string,
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: projectStar.projectId })
+    .from(projectStar)
+    .where(and(eq(projectStar.workspaceId, workspaceId), eq(projectStar.userId, userId)))
+    .orderBy(asc(projectStar.createdAt), asc(projectStar.projectId));
+  return rows.map((r) => r.id);
+}
+
+/**
+ * Stars or unstars a project for one person. Starring twice keeps one star. A project of
+ * another workspace is not found: the insert reads the project inside this workspace.
+ */
+export async function setProjectStar(
+  workspaceId: WorkspaceId,
+  db: Db,
+  userId: string,
+  projectId: string,
+  starred: boolean,
+): Promise<ChangeProjectResult> {
+  const found = await getProject(workspaceId, db, projectId);
+  if (!found) return { ok: false, error: "not_found" };
+  if (starred) {
+    await db
+      .insert(projectStar)
+      .values({ workspaceId, userId, projectId })
+      .onConflictDoNothing({ target: [projectStar.userId, projectStar.projectId] });
+  } else {
+    await db
+      .delete(projectStar)
+      .where(
+        and(
+          eq(projectStar.workspaceId, workspaceId),
+          eq(projectStar.userId, userId),
+          eq(projectStar.projectId, projectId),
+        ),
+      );
+  }
+  return { ok: true };
 }
 
 // The plan's project limit is checked here, not only in the UI. A per-workspace lock

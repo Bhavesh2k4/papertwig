@@ -3,24 +3,23 @@
 import { FORM_TEMPLATES, type FormTemplate, TEMPLATE_NAMES } from "@papertwig/core/form-templates";
 import { NAME_MAX } from "@papertwig/core/project-rules";
 import { Button } from "@papertwig/ui/components/button";
-import { Label } from "@papertwig/ui/components/label";
 import { useActionState, useState } from "react";
 import { Field } from "../../field";
 import { FormError } from "../../form-error";
 import { initialState } from "../../form-state";
 import { createFormAction } from "./actions";
-import { NativeSelect } from "./native-select";
 import { TEMPLATE_CARDS, TemplateIcon, TemplateText } from "./template-cards";
 
 const isTemplate = (v: string | undefined): v is FormTemplate =>
   FORM_TEMPLATES.some((t) => t === v);
 
-// On success the action opens the new form's builder.
+// On success the action opens the new form's builder. The form goes in `project`, the
+// project whose page this is.
 export function CreateForm({
-  projects,
+  project,
   template: initial,
 }: {
-  projects: { id: string; name: string }[];
+  project: { id: string; name: string };
   template: FormTemplate;
 }) {
   const [state, action, pending] = useActionState(createFormAction, initialState);
@@ -73,27 +72,8 @@ export function CreateForm({
         error={state.fields?.name}
         defaultValue={state.values?.name ?? TEMPLATE_NAMES[initial]}
       />
-      <div className="grid gap-2">
-        <Label htmlFor="form-project">Project</Label>
-        <NativeSelect
-          id="form-project"
-          name="projectId"
-          defaultValue={state.values?.projectId ?? projects[0]?.id}
-          aria-invalid={projectError ? true : undefined}
-          aria-describedby={projectError ? "form-project-error" : undefined}
-        >
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </NativeSelect>
-        {projectError ? (
-          <p id="form-project-error" className="text-sm text-destructive">
-            {projectError}
-          </p>
-        ) : null}
-      </div>
+      <input type="hidden" name="projectId" value={project.id} />
+      {projectError ? <FormError message={projectError} /> : null}
       <div className="flex justify-end">
         <Button type="submit" disabled={pending} aria-busy={pending} className="max-sm:w-full">
           {pending ? "Creating…" : template === "waitlist" ? "Create waitlist" : "Create form"}

@@ -35,3 +35,20 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   "assets",
   "papertwig",
 ]);
+
+/**
+ * The address the create form fills in from a project's name, until the address is typed
+ * by hand: lower-case ASCII letters and digits joined by single hyphens, accents dropped.
+ * Empty when nothing is left (a name in another script). Only a suggestion: the server
+ * still checks it (taken, reserved, too short).
+ */
+export function suggestProjectSlug(name: string): string {
+  return name
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+/, "")
+    .slice(0, SLUG_MAX)
+    .replace(/-+$/, "");
+}

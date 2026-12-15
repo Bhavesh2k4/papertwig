@@ -2,13 +2,14 @@ import { expect, type Page, type Request, test } from "@playwright/test";
 import { openNewProject, projectAddress, projectName } from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
-// Phase 2 slice 5: profile name, workspace name, export (JSON), delete workspace,
+// Phase 2 slice 5: profile name (Account settings since Phase 5b item 5), workspace name, export (JSON), delete workspace,
 // and another user or another site replaying those requests. Each test signs in a new
 // user, so it starts with an empty "My workspace".
 
 const SETTINGS = `${app}/dashboard/settings`;
 const PROJECTS = `${app}/dashboard/projects`;
 const EXPORT = `${SETTINGS}/export`;
+const ACCOUNT = `${app}/dashboard/account`;
 
 async function signIn(page: Page): Promise<string> {
   const ip = uniqueIp();
@@ -16,7 +17,7 @@ async function signIn(page: Page): Promise<string> {
   const email = uniqueEmail("e2e-settings");
   expect((await requestLink(page.request, email, ip)).status()).toBe(303);
   await page.goto(await magicLinkFor(email));
-  await expect(page).toHaveURL(`${app}/dashboard`);
+  await expect(page).toHaveURL(PROJECTS);
   return email;
 }
 
@@ -28,14 +29,15 @@ async function createProject(page: Page, name: string, slug: string): Promise<vo
   await projectName(page).fill(name);
   await projectAddress(page).fill(slug);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("table", { name: "Projects" })).toContainText(name);
+  await expect(page).toHaveURL(`${PROJECTS}/${slug}`);
 }
 
 async function saveName(page: Page, label: string, value: string): Promise<void> {
   const field = page.getByLabel(label, { exact: true });
   const form = page.locator("form").filter({ has: field });
   await form.getByLabel(label, { exact: true }).fill(value);
-  await form.getByRole("button", { name: "Save" }).click();
+  // No Save button: Enter (or leaving the field) saves.
+  await form.getByLabel(label, { exact: true }).press("Enter");
 }
 
 const sidebarWorkspace = (page: Page) => page.getByTestId("sidebar-workspace");
@@ -70,29 +72,55 @@ test("profile and workspace names save, show in the sidebar and survive a reload
   page,
 }) => {
   const email = await signIn(page);
-  await page.goto(SETTINGS);
-  await expect(page).toHaveTitle("Settings · Papertwig");
-  await expect(sidebarWorkspace(page)).toHaveText("My workspace");
-  // A magic-link account has no name yet, so the sidebar shows the email.
-  await expect(page.getByTestId("sidebar-account")).toContainText(email);
+  const account = page.getByTestId("sidebar-account");
+  await account.click();
+  await expect(page).toHaveURL(ACCOUNT);
+  await expect(page).toHaveTitle("Account settings · Papertwig");
+  await expect(account).toHaveAttribute("aria-current", "page");
+  // A magic-link account has no name yet, so the account link's title is the email.
+  await expect(account).toHaveAttribute("title", email);
 
   // Every account has a picture: a DiceBear avatar drawn on the server, no outside fetch.
-  const avatar = page.getByTestId("sidebar-account").locator("img");
-  await expect(avatar).toHaveAttribute("src", /^data:image\/svg\+xml/);
+  await expect(account.locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml/);
 
   await saveName(page, "Name", "   ");
   await expect(page.getByText("Enter a name.")).toBeVisible();
   await expect(page.getByLabel("Name", { exact: true })).toHaveAttribute("aria-invalid", "true");
 
   await saveName(page, "Name", "Ada Lovelace");
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  await expect(account).toHaveAttribute("title", `Ada Lovelace (${email})`);
+
+  await page.goto(SETTINGS);
+  await expect(page).toHaveTitle("Settings · Papertwig");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+  await expect(sidebarWorkspace(page)).toContainText("My workspace");
   await saveName(page, "Workspace name", "Analytical Engines 🐦");
-  await expect(sidebarWorkspace(page)).toHaveText("Analytical Engines 🐦");
+  await expect(sidebarWorkspace(page)).toContainText("Analytical Engines 🐦");
 
   await page.reload();
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Ada Lovelace");
   await expect(page.getByLabel("Workspace name")).toHaveValue("Analytical Engines 🐦");
-  await expect(page.getByTestId("sidebar-account")).toContainText("Ada Lovelace");
+  await page.goto(ACCOUNT);
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Ada Lovelace");
+  await expect(account).toHaveAttribute("title", `Ada Lovelace (${email})`);
+});
+
+test("the tabs: Plan and usage shows the plan and what is used", async ({ page }) => {
+  await signIn(page);
+  await createProject(page, "Counted", newSlug());
+  await page.goto(SETTINGS);
+  const tabs = page.getByRole("navigation", { name: "Settings sections" });
+  await expect(tabs.getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
+  await tabs.getByRole("link", { name: "Plan and usage" }).click();
+  await expect(page).toHaveURL(`${SETTINGS}/plan`);
+  await expect(page).toHaveTitle("Plan and usage · Papertwig");
+  await expect(page.getByText("Your current plan")).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Projects" })).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main.getByText("1 / 3", { exact: true })).toBeVisible();
+  await expect(main.getByText("0 / 10,000", { exact: true })).toBeVisible();
+  await main.getByRole("button", { name: "Upgrade" }).click();
+  await expect(page.getByRole("dialog", { name: "Paid plans are coming soon" })).toBeVisible();
 });
 
 test("export downloads this workspace's data as JSON, and only this workspace's", async ({
@@ -116,7 +144,7 @@ test("export downloads this workspace's data as JSON, and only this workspace's"
   expect(res.headers()["cache-control"]).toBe("no-store");
   expect(res.headers()["content-disposition"]).toMatch(/^attachment; filename="papertwig-/);
   const data = await res.json();
-  expect(data.workspace).toMatchObject({ name: "My workspace", plan: "free" });
+  expect(data.workspace).toMatchObject({ name: "My workspace", plan: "starter" });
   expect(data.members).toEqual([expect.objectContaining({ email, role: "owner" })]);
   expect(data.projects).toEqual([
     expect.objectContaining({ name: "Launch page", address: `${slug}.localhost:4302` }),
@@ -145,7 +173,7 @@ test("delete needs the exact name, then leaves a new empty workspace", async ({ 
   await signIn(page);
   await page.goto(SETTINGS);
   await saveName(page, "Workspace name", "Doomed Co");
-  await expect(sidebarWorkspace(page)).toHaveText("Doomed Co");
+  await expect(sidebarWorkspace(page)).toContainText("Doomed Co");
   const slug = newSlug();
   await createProject(page, "Doomed project", slug);
   await page.goto(SETTINGS);
@@ -159,11 +187,11 @@ test("delete needs the exact name, then leaves a new empty workspace", async ({ 
 
   await dialog.getByLabel("Type “Doomed Co” to confirm").fill("Doomed Co");
   await dialog.getByRole("button", { name: "Delete workspace" }).click();
-  await expect(page).toHaveURL(`${app}/dashboard`);
-  await expect(sidebarWorkspace(page)).toHaveText("My workspace");
+  await expect(page).toHaveURL(`${app}/dashboard/projects`);
+  await expect(sidebarWorkspace(page)).toContainText("My workspace");
 
   await page.goto(PROJECTS);
-  await expect(page.getByRole("heading", { name: "No projects yet" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create your first project" })).toBeVisible();
   // The address is free again at once.
   await createProject(page, "Reborn", slug);
 });
@@ -175,7 +203,7 @@ test("another user replaying A's rename or delete changes only their own workspa
   await signIn(page);
   await page.goto(SETTINGS);
   await saveName(page, "Workspace name", "A Corp");
-  await expect(sidebarWorkspace(page)).toHaveText("A Corp");
+  await expect(sidebarWorkspace(page)).toContainText("A Corp");
   await createProject(page, "A keeps this", newSlug());
   await page.goto(SETTINGS);
 
@@ -198,18 +226,18 @@ test("another user replaying A's rename or delete changes only their own workspa
   expect(delRes.status()).toBe(200);
   expect(await delRes.text()).toContain("Type the workspace name exactly as shown");
   await pageB.goto(PROJECTS);
-  await expect(pageB.getByRole("table", { name: "Projects" })).toContainText("B's project");
+  await expect(pageB.getByRole("list", { name: "Projects" })).toContainText("B's project");
 
   // A's rename, sent with B's session, renames B's own workspace, never A's.
   expect((await replay(pageB, rename, app)).status()).toBe(200);
   await pageB.goto(SETTINGS);
-  await expect(sidebarWorkspace(pageB)).toHaveText("Renamed by A");
+  await expect(sidebarWorkspace(pageB)).toContainText("Renamed by A");
   await other.close();
 
   await page.goto(SETTINGS);
-  await expect(sidebarWorkspace(page)).toHaveText("A Corp");
+  await expect(sidebarWorkspace(page)).toContainText("A Corp");
   await page.goto(PROJECTS);
-  await expect(page.getByRole("table", { name: "Projects" })).toContainText("A keeps this");
+  await expect(page.getByRole("list", { name: "Projects" })).toContainText("A keeps this");
 });
 
 test("a delete posted from another site is refused", async ({ page }) => {
@@ -225,7 +253,7 @@ test("a delete posted from another site is refused", async ({ page }) => {
 
   expect((await replay(page, del, "https://evil.example")).status()).toBe(403);
   await page.goto(PROJECTS);
-  await expect(page.getByRole("table", { name: "Projects" })).toContainText("Stays");
+  await expect(page.getByRole("list", { name: "Projects" })).toContainText("Stays");
 });
 
 for (const width of [390, 1440]) {
@@ -234,7 +262,7 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(SETTINGS);
     await saveName(page, "Workspace name", "A workspace with a rather long name, to wrap");
-    await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );

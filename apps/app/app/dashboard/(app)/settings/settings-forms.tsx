@@ -13,130 +13,122 @@ import {
   DialogTrigger,
 } from "@papertwig/ui/components/dialog";
 import { Input } from "@papertwig/ui/components/input";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Field } from "../../field";
 import { FormError } from "../../form-error";
 import { type FormState, initialState } from "../../form-state";
 import { deleteWorkspaceAction, renameWorkspaceAction, updateProfileAction } from "./actions";
+import { rowClass } from "./rows";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 
-// One settings row: label on the left (above on phones), the control on the right.
-export function SettingsRow({
-  label,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  htmlFor?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    // A line between rows only: React puts hidden inputs first in a form with an action,
-    // so :first-child would not be the first row.
-    <div
-      data-settings-row
-      className="grid gap-2 border-divider py-[22px] md:grid-cols-[220px_1fr] md:gap-8 [[data-settings-row]+&]:border-t"
-    >
-      {htmlFor ? (
-        <label htmlFor={htmlFor} className="text-sm font-semibold">
-          {label}
-        </label>
-      ) : (
-        <div className="text-sm font-semibold">{label}</div>
-      )}
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
-
-// A card section whose one name field saves with the bar at its foot. `children` are
-// more rows shown after the field (read-only, outside what Save sends).
-function NameForm({
+// A row whose one name field saves itself, on Enter or when the field loses focus after a
+// change. "Saved" shows beside it after. `hidden` is the name screen readers hear in place
+// of the short visible label ("Workspace name" for "Name"). `fields` are sent along unseen
+// (a project's id).
+export function NameRow({
   id,
   label,
+  hidden,
   current,
   fn,
   autoComplete,
-  before,
-  children,
+  placeholder,
+  fields,
 }: {
   id: string;
   label: string;
+  hidden?: string;
   current: string;
   fn: Action;
   autoComplete?: string;
-  before?: React.ReactNode;
-  children?: React.ReactNode;
+  placeholder?: string;
+  fields?: Record<string, string>;
 }) {
   const [state, action, pending] = useActionState(fn, initialState);
   const [dirty, setDirty] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  // A name typed before the page was ready changed nothing in state: check it once ready.
+  useEffect(() => {
+    if (input.current && input.current.value !== current) setDirty(true);
+  }, [current]);
   const error = state.fields?.name;
-  let status = dirty ? "Unsaved changes" : "No unsaved changes";
-  if (state.status === "done" && !pending && !dirty) status = "Saved.";
+  const status = pending ? "Saving…" : state.status === "done" && !dirty ? "Saved" : "";
   return (
     <form
       action={action}
       onInput={(e) => {
-        const input = e.currentTarget.elements.namedItem("name");
-        if (input instanceof HTMLInputElement) setDirty(input.value !== current);
+        const field = e.currentTarget.elements.namedItem("name");
+        if (field instanceof HTMLInputElement) setDirty(field.value !== current);
       }}
       onSubmit={() => setDirty(false)}
-      className="rounded-xl border border-border bg-card px-6"
+      className={rowClass}
     >
-      {before}
-      <SettingsRow label={label} htmlFor={id}>
-        <div className="grid gap-2">
-          <FormError message={state.message} />
+      {Object.entries(fields ?? {}).map(([k, v]) => (
+        <input key={k} type="hidden" name={k} value={v} />
+      ))}
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <div className="grid w-full gap-1.5 sm:w-auto">
+        <FormError message={state.message} />
+        <div className="flex items-center justify-end">
+          <p
+            role="status"
+            className={`mr-2.5 shrink-0 text-xs font-medium empty:mr-0 ${pending ? "text-muted-foreground" : "text-success"}`}
+          >
+            {status}
+          </p>
           <Input
+            ref={input}
             id={id}
             name="name"
             required
             maxLength={NAME_MAX}
             autoComplete={autoComplete ?? "off"}
+            placeholder={placeholder}
             defaultValue={state.values?.name ?? current}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-error` : undefined}
-            className="md:max-w-[380px]"
+            aria-label={hidden}
+            onBlur={(e) => {
+              if (dirty && !pending) e.currentTarget.form?.requestSubmit();
+            }}
+            className="min-w-0 flex-1 sm:w-64 sm:flex-none"
           />
-          {error ? (
-            <p id={`${id}-error`} className="text-sm text-destructive">
-              {error}
-            </p>
-          ) : null}
         </div>
-      </SettingsRow>
-      {children}
-      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-divider py-3.5">
-        <p role="status" className="mr-auto text-[0.8125rem] text-subtle-foreground">
-          {status}
-        </p>
-        <Button type="submit" disabled={pending} aria-busy={pending} className="max-sm:w-full">
-          {pending ? "Saving…" : "Save"}
-        </Button>
+        {error ? (
+          <p id={`${id}-error`} className="text-sm text-destructive sm:text-right">
+            {error}
+          </p>
+        ) : null}
       </div>
     </form>
   );
 }
 
-export function ProfileForm({ name, before }: { name: string; before: React.ReactNode }) {
+export function ProfileName({ name }: { name: string }) {
   return (
-    <NameForm
+    <NameRow
       id="profile-name"
       label="Name"
       current={name}
       fn={updateProfileAction}
       autoComplete="name"
-      before={before}
+      placeholder="Your name"
     />
   );
 }
 
-export function WorkspaceForm({ name, children }: { name: string; children: React.ReactNode }) {
+export function WorkspaceName({ name }: { name: string }) {
   return (
-    <NameForm id="workspace-name" label="Workspace name" current={name} fn={renameWorkspaceAction}>
-      {children}
-    </NameForm>
+    <NameRow
+      id="workspace-name"
+      label="Name"
+      hidden="Workspace name"
+      current={name}
+      fn={renameWorkspaceAction}
+    />
   );
 }
 
@@ -171,11 +163,11 @@ export function DeleteWorkspace({ name }: { name: string }) {
         render={
           <Button
             variant="outline"
-            className="border-destructive/30 text-destructive hover:border-destructive hover:bg-destructive/5 max-sm:w-full"
+            className="border-destructive/30 text-destructive hover:border-destructive hover:bg-destructive/5"
           />
         }
       >
-        Delete workspace
+        Delete<span className="sr-only"> workspace</span>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

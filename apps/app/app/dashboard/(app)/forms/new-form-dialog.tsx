@@ -12,16 +12,16 @@ import {
 import { useState } from "react";
 import { CreateForm } from "./create-form";
 
-// "New form": what to start from, name and project in a dialog; on success the action
-// opens the builder. `trigger` is the element that opens it (the header button or an
+// "New form": what to start from and a name, in a dialog; the form goes in `project`. On
+// success the action opens the builder. `trigger` is the element that opens it (the header button or an
 // empty-state card); `template` is the card picked when it opens.
 export function NewFormDialog({
-  projects,
+  project,
   defaultOpen = false,
   template = "blank",
   trigger,
 }: {
-  projects: { id: string; name: string }[];
+  project: { id: string; name: string };
   defaultOpen?: boolean;
   template?: FormTemplate;
   trigger: React.ReactElement;
@@ -34,10 +34,10 @@ export function NewFormDialog({
         <DialogHeader>
           <DialogTitle>New form</DialogTitle>
           <DialogDescription>
-            Starts as a draft. Nothing is public until you publish.
+            In {project.name}. It starts as a draft: nothing is public until you publish.
           </DialogDescription>
         </DialogHeader>
-        {open ? <CreateForm projects={projects} template={template} /> : null}
+        {open ? <CreateForm project={project} template={template} /> : null}
       </DialogContent>
     </Dialog>
   );

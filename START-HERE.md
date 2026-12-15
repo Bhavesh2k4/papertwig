@@ -14,7 +14,7 @@ The product is **Papertwig**. The app domain is `papertwig.com` and the pages do
 | `docs/DESIGN.md` | Design tokens, layouts, calm-design rules | You |
 | `docs/REUSE.md` | Open-source code to use instead of writing your own | AI, with approval |
 | `docs/phases/*.md` | The plan, one phase per file | You |
-| `assets/` | The three bird sketches (see `assets/README.md`) | You |
+| `assets/` | Notes on the three plant marks (see `assets/README.md`) | You |
 | `docs/PROGRESS.md` | The AI's memory between sessions | AI |
 | `docs/DECISIONS.md` | Why things were decided | AI |
 
@@ -40,9 +40,9 @@ The product is **Papertwig**. The app domain is `papertwig.com` and the pages do
 
 ```text
 You are the principal engineer and design lead for Papertwig, a micro-SaaS suite
-for founders and creators. Each tool is named after a bird (see docs/PRODUCT.md):
-Magpie Forms first (a waitlist is one of its templates), then Owl Board (ideas,
-roadmap, changelog tab), then Parrot Wall for testimonials. One login, one database,
+for founders and creators. Each tool is named after a plant (see docs/PRODUCT.md):
+Pitcher Forms first (a waitlist is one of its templates), then Acorn Feedback (ideas,
+roadmap, changelog tab), then Dandelion Testimonials. One login, one database,
 one embed script.
 I am a solo founder in India building this with AI assistance. I will approve
 plans and test results; you design and write the code.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CreateProjectInput, ProjectName, ProjectSlug, RenameProjectInput } from "./project.ts";
-import { RESERVED_SLUGS } from "./project-rules.ts";
+import { RESERVED_SLUGS, suggestProjectSlug } from "./project-rules.ts";
 
 const slugError = (value: unknown) => {
   const r = ProjectSlug.safeParse(value);
@@ -98,5 +98,22 @@ describe("inputs", () => {
       name: "New",
     });
     expect(RenameProjectInput.safeParse({ id: "1 or 1=1", name: "New" }).success).toBe(false);
+  });
+});
+
+describe("suggestProjectSlug", () => {
+  it("turns a name into an address the slug rules accept", () => {
+    expect(suggestProjectSlug("Launch waitlist")).toBe("launch-waitlist");
+    expect(suggestProjectSlug("  Café   Crème! ")).toBe("cafe-creme");
+    expect(suggestProjectSlug("A--B__C")).toBe("a-b-c");
+    expect(ProjectSlug.safeParse(suggestProjectSlug("My Site 2027")).success).toBe(true);
+  });
+
+  it("is empty when nothing is left, and never ends in a hyphen", () => {
+    expect(suggestProjectSlug("東京")).toBe("");
+    expect(suggestProjectSlug("!!!")).toBe("");
+    const long = suggestProjectSlug(`${"a".repeat(39)} b`);
+    expect(long).toBe("a".repeat(39));
+    expect(long.length).toBeLessThanOrEqual(40);
   });
 });
