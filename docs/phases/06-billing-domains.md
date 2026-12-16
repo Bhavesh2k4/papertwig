@@ -19,7 +19,9 @@ before approving, so the legal pages are drafted in this phase (slice 3), not at
 3. **Legal drafts** (owner, 2026-12-16), for the processor's approval: terms, privacy,
    refunds, acceptable use and subprocessors, served on `papertwig.com`. Drafts only, marked
    as drafts: the owner gets them reviewed before launch (Phase 12).
-   - [ ] Every page linked from the app's footer and from checkout's policy links.
+   - [ ] Every page linked from the app's footer and from checkout's policy links. (Footer,
+         sign-in, sidebar and Plan page done, 2026-12-16; checkout's links wait for the owner
+         to set them on the Dodo brand.)
 4. **Enforcement.** Limits, upgrade prompts, badge removal, grace on failed payment.
    Instant response emails for paid plans that switch them on, counted against the email
    allowance (PRODUCT.md "Emails"); every plan keeps the daily summary from Phase 3 slice 9

@@ -5,6 +5,7 @@ import { getUsage } from "@papertwig/db/usage";
 import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Progress } from "@papertwig/ui/components/progress";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { billing, withWorkspace } from "@/lib/server.ts";
 import { Group, Row } from "../rows";
 import { ManageBilling } from "./manage-billing";
@@ -84,6 +85,18 @@ export default async function PlanPage({
           Plans
         </h2>
         <PlanPicker current={workspace.plan} billingOn={billingOn} />
+        <p className="px-0.5 text-[0.8125rem] text-muted-foreground">
+          Payments are processed by Dodo Payments, our merchant of record. By upgrading you agree to
+          our{" "}
+          <Link href="/terms" className="text-tool-ink underline underline-offset-4">
+            terms
+          </Link>{" "}
+          and{" "}
+          <Link href="/refunds" className="text-tool-ink underline underline-offset-4">
+            refund policy
+          </Link>
+          .
+        </p>
       </section>
     </div>
   );

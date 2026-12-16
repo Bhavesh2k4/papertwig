@@ -1,6 +1,6 @@
 import { PLANS } from "@papertwig/core/plans";
 import { describe, expect, it } from "vitest";
-import { linesOf, PLAN_ORDER, priceOf } from "./compare.ts";
+import { linesOf, PLAN_ORDER, priceOf } from "./plan-compare.ts";
 
 describe("priceOf", () => {
   it("shows Free as $0 for either period", () => {

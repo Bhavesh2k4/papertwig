@@ -299,7 +299,7 @@ limit keyed `leave:`). db `leaveWaitlist` takes a live or confirmed link on the 
 project, locks the entry, detaches the response's files and deletes the response; the
 cascade and the delete trigger do the rest, as for the owner's Remove. Any form can carry
 an https "Privacy notice link" (`settings.privacyUrl`), shown under the public form in a
-new tab with no opener or referrer. Papertwig's own short notice is the app's `/privacy`.
+new tab with no opener or referrer. Papertwig's own privacy policy is the app's `/privacy`.
 
 **Views and form funnel** (Phase 5 slice 7). Write one Analytics Engine data point per
 view, form start, question seen, question passed and completion (core `form-events.ts`;
@@ -375,7 +375,18 @@ The Plan page's form sends only a plan and an interval; the person, the workspac
 plan come from the session, the product id from the app's config. Only the workspace's
 owner buys from its Plan page. Checkout and portal links are followed only if they are
 https on `dodopayments.com`. A person with a subscription that can still charge gets no
-second checkout. Deleting a workspace leaves its owner's subscription.
+second checkout. Deleting a workspace leaves its owner's subscription. Checkout sessions set
+`require_terms_acceptance`: Dodo shows a required tick box linking the policy URLs set on the
+Dodo brand, and refuses the session if the brand has none.
+
+**Public pages and policies** (Phase 6 slice 3): the app's `(site)` route group serves `/`,
+`/pricing`, `/terms`, `/privacy`, `/refunds`, `/acceptable-use` and `/subprocessors` on
+papertwig.com, static server components with one footer (`site-footer.tsx`) linking them all,
+support email and the merchant-of-record line. The sign-in page and the dashboard sidebar
+show the Terms, Privacy and Refunds links; the Plan page says who processes payments and what
+an upgrade agrees to. `/pricing` and the Plan page share `lib/plan-compare.ts` and
+`plan-lines.tsx`, so both read plans.ts. The seller and governing law are one constant
+(`(site)/legal.tsx`). The policies are drafts until the Phase 12 review.
 
 **Billing webhooks** (Phase 6 slice 2): `POST /api/billing/dodo` on the app Worker, no
 session or origin check. Bodies over 64 KB are refused unread; the Standard Webhooks

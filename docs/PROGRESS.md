@@ -2,8 +2,10 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 06-billing-domains. Slices 1 and 2 merged (PRs #61 and #62, `223ccc4`).
-Next: slice 3 (legal drafts for Dodo's approval) and the rest of Phase 6.
+**Current phase:** 06-billing-domains. Slices 1 and 2 merged (PRs #61 and #62, `223ccc4`;
+fixes #63, #64). Slice 3 (policy drafts and pricing page) is on branch `phase-6-slice-3`, in
+a pull request, not merged. Next: slice 4 (enforcement, keep the plan to the period's end,
+change plan and interval).
 **Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
 invites, 7 Acorn Feedback, 8 Dandelion Testimonials, 9 UI, checks and docs, 10 templates,
 11 pricing check, 12 launch (last).
@@ -12,6 +14,37 @@ addresses, contrast for every theme) are in Phase 9's checks. Production still r
 2026-12-13 (`94b42ed`): the next production deploy (owner) applies migrations 0015 to 0023,
 attaches `docs.papertwig.com` and puts every production account on Free (no live Dodo
 values there yet, so paid plans show as not on sale).
+
+## Phase 6 slice 3: policy drafts and pricing page, 2026-12-16
+
+- Owner's answers (DECISIONS 2026-12-16): independent developer in India; refunds within 7
+  days of a first payment or a yearly renewal; a public pricing page now; "Last updated"
+  instead of a DRAFT banner; accounts 18 and over.
+- `(site)` route group on papertwig.com: `/` (plain description of the three tools, two marked
+  as coming), `/pricing` (from plans.ts, shared with the Plan page through
+  `lib/plan-compare.ts` and `plan-lines.tsx`), `/terms`, `/privacy` (replaces the short
+  notice, same URL), `/refunds`, `/acceptable-use`, `/subprocessors`. One footer links them
+  all with `support@papertwig.com` and "Payments are processed by Dodo Payments, our merchant
+  of record." Sign-in and the dashboard sidebar link Terms, Privacy and Refunds; the Plan
+  page names Dodo as merchant of record and links the terms and refund policy.
+- Checkout sessions set `require_terms_acceptance: true` (unit test).
+- **The policies are drafts**, written from what the code does, for Dodo's review; the
+  adviser reviews them in Phase 12. Not legal advice. Open: the seller's legal name and city
+  (`SELLER` in `(site)/legal.tsx`).
+- Evidence: check, typecheck, test (1548) pass. e2e: new `legal.spec.ts` (footer on every
+  public page, each page 200 with its title, dated, refunds 7 days, pricing numbers, sign-in
+  links, no sideways scroll at 390px), plus smoke, exit gate, settings, waitlist-leave, auth,
+  badge and shell: 62/63, the one failure (settings' cross-site delete, a timeout) passed
+  alone.
+- Preview, 2026-12-16 (slice 2 follow-up): real Dodo deliveries work after #64. A resent
+  `subscription.cancelled` was saved (account back to Free) and its second delivery was a
+  duplicate; an automatic retry of `subscription.active` re-read the subscription and kept it
+  cancelled.
+- Owner, before merge: set the Terms, Refund and Privacy URLs on the Dodo brand in test mode
+  (preview URLs; done), or checkout on preview fails. After merge: live-mode products, key,
+  webhook and brand URLs (papertwig.com); deploy production; submit Dodo's verification.
+  "Allow Immediate Cancellation" off in live mode (the policies promise the plan lasts to the
+  period's end); test mode keeps it on.
 
 ## Dodo webhooks: null ids, 2026-12-16
 

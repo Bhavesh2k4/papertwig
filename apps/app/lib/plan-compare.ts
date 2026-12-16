@@ -1,8 +1,9 @@
 import type { BillingInterval } from "@papertwig/core/billing";
 import { FEATURE_NAMES, PAID_FEATURES, type Plan, type PlanKey } from "@papertwig/core/plans";
 
-// The Plan page's comparison: every number comes from plans.ts (AGENTS.md), so changing a
-// price or limit there changes this page. No Zod here: the picker is a client component.
+// The plans compared, on Settings › Plan and usage and the public /pricing page: every number
+// comes from plans.ts (AGENTS.md), so changing a price or limit there changes both pages. No
+// Zod or server code here: the picker is a client component.
 
 export const PLAN_ORDER: readonly PlanKey[] = ["free", "starter", "pro"];
 
