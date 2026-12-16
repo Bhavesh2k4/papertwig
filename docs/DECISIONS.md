@@ -25,6 +25,17 @@ Newest first. Format: date, decision, why, what would make us change it.
 - Written in our own words; no other site's policy text is copied (AGENTS.md). Basecamp's
   open policies are CC BY 4.0, which is not on our licence list. Not legal advice.
 
+## 2026-12-16: Billing on in production; the deploy switch removed
+
+- `PAPERTWIG_BILLING=off` only left the Dodo secrets out of the config so a deploy wouldn't
+  require them; a Worker that already had them kept receiving them, so it never turned
+  billing off. The production Worker has the seven live values (2026-12-16), so the switch
+  went: every deployed app Worker declares and has them.
+- Production billing is on in live mode (owner). Live payments fail until Dodo approves the
+  account, which the owner does just before launch (Phase 12); until then only
+  `SIGNUP_EMAILS` (the owner) can sign in there, and testing happens on preview. Change if:
+  sign-ups open before approval; then the live secrets come off the production Worker.
+
 ## 2026-12-16: Production deploys with billing off until live Dodo values
 
 - `cf deploy` fails while any declared secret is unset; there is no optional secret. The

@@ -35,7 +35,8 @@ before approving, so the legal pages are drafted in this phase (slice 3), not at
 
 ## Exit gate
 
-- [ ] Full test-mode run, then one real purchase and refund by the owner.
+- [ ] Full test-mode run. (The owner's real purchase and refund need Dodo's approval, which
+      waits until just before launch: Phase 12's launch gate; owner, 2026-12-16.)
 - [ ] Switching provider needs only a new adapter and data migration plan.
 
 **Not now:** coupons, usage billing, a second processor adapter.

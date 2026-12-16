@@ -18,7 +18,8 @@ phase (owner, 2026-12-16).
 ## Launch gate
 
 - [ ] Restore tested. Rollback tested. No open high findings.
-- [ ] Support email works. Processor approved.
+- [ ] Support email works. Processor approved (submit Dodo's verification just before
+      launch), then one real purchase and refund by the owner (moved from Phase 6).
 - [ ] Signups open to everyone (until now only `SIGNUP_EMAILS` may sign up in production).
 
 ## After launch

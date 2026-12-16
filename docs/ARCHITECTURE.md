@@ -497,8 +497,7 @@ bursts; archive old rows to R2. These are estimates: load test first.
 `test_mode` on preview), `DODO_PRODUCT_STARTER_MONTHLY`, `DODO_PRODUCT_STARTER_YEARLY`,
 `DODO_PRODUCT_PRO_MONTHLY`, `DODO_PRODUCT_PRO_YEARLY` (app, not secret, set like
 `PAGES_URL`; all six or none), `DODO_PAYMENTS_WEBHOOK_KEY` (app, secret; apart from the
-six, without it webhooks get 503; a deploy needs every one declared unless the deploy workflow's
-`PAPERTWIG_BILLING=off` leaves them out of the config, as for production until live mode),
+six, without it webhooks get 503; a deploy fails while any of them is unset),
 `IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY` (app and jobs, secret; seals and unseals
 webhook signing secrets), `OUTBOX_KEY`, `SIGNUP_EMAILS` (app,
 production only; blank locally), `PAGES_URL` (app and pages,

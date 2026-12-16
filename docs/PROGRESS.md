@@ -53,6 +53,17 @@ values there yet, so paid plans show as not on sale).
   `payment_id: null` on every subscription event but `renewed` (its docs), and the event
   parser took a missing id but not null. Both ids now accept null; tests cover it. After the
   fix deploys, Resend the refused events in Dodo; each reads the subscription again.
+## Billing on in production, 2026-12-16
+
+- Production deployed `132da23` (slice 3): `/`, `/pricing` and the five policy pages answer
+  200 on papertwig.com. The seven live Dodo values are on `papertwig-app` (set 2026-12-16,
+  checked after the deploy; the live key lists subscriptions); an unsigned webhook POST gets
+  401, so production billing is on. The `PAPERTWIG_BILLING` switch never turned billing off
+  where the secrets were set, so it was removed (DECISIONS 2026-12-16).
+- Dodo verification waits until just before launch (owner): live checkout fails until then,
+  and only the owner can sign in to production. Testing stays on preview. So the Phase 6 exit
+  gate's real purchase and refund move to Phase 12's launch gate.
+
 ## Billing off in production deploys, 2026-12-16
 
 - `cf deploy` refuses a Worker while any secret its config declares is unset, so the app's
