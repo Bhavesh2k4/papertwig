@@ -3,7 +3,7 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 06-billing-domains. Slices 1 to 4a merged (PRs #61, #62, #65, #66;
-fixes #63, #64). Plans while payments wait is on branch `plan-while-pending`, not pushed.
+fixes #63, #64). Plans while payments wait is PR #67 (CI passes), not merged.
 Next: try both on preview in Dodo's test mode, then 4b (badge toggle, instant emails, views
 meter, downgrade test), 5 (failure watch), 6 (custom domains).
 **Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
@@ -30,10 +30,24 @@ preview and production with the next deploy.
   passed on main and then 3/3 on this branch); the test now waits for the save, and
   shell.spec passes twice over (39/39). New e2e: waiting upgrade, failed upgrade, first
   payment processing, a week's grace, after the week.
-- Not tested against Dodo: all of it. Owner, before trying on preview: make sure the Dodo
-  webhook endpoint sends `payment.succeeded`, `payment.failed` and `payment.cancelled`. Then
-  in test mode: an upgrade paid with Indian test card 4576 2389 1277 1450 (success, about two
-  days) and 4706 1312 1121 2123 (declined), checking the plan during and after.
+- Not tested against Dodo: all of it. The test-mode webhook sends `payment.*` (owner, done);
+  the live endpoint still needs them ticked. An upgrade has no card form: Dodo charges the
+  card saved at checkout, and a declined card fails checkout itself. To try on preview, with
+  a new test account (the owner's current one has an upgrade payment still processing, so a
+  switch there should say "waiting for its payment"):
+  1. Upgrade paid: subscribe to Starter with Indian card 4576 2389 1277 1450 (06/32, 123),
+     switch to Pro. Expect Pro at once with "Your payment is processing", kept once Dodo
+     settles it (about 2 days; unknown whether test mode ever settles).
+  2. Upgrade failed: subscribe with a success card, then in Dodo's Customer Portal update
+     the payment method to 4000 0000 0000 0341 (12/34, 123; saves, every charge declines),
+     switch to Pro. Expect "Your payment didn't go through, so you're still on Starter".
+     It declines at once, so Pro-meanwhile-then-back isn't seen; no Dodo test card
+     processes and then fails, so that path has only the database tests.
+  3. Downgrade: on Pro switch to Starter. Expect Pro kept, Starter from the next billing
+     date, Keep Pro offered.
+  4. Optional, renewal failed: with the failure card saved, set `next_billing_date` about a
+     minute ahead (Dodo's update-subscription API). Expect past due or on hold and "You keep
+     Pro until" a date 7 days on.
 
 ## Phase 6 slice 4a: switching plans, keeping a plan, 2026-12-16
 
