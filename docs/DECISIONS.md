@@ -2,6 +2,14 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: Production deploys with billing off until live Dodo values
+
+- `cf deploy` fails while any declared secret is unset; there is no optional secret. The
+  deploy workflow sets `PAPERTWIG_BILLING=off` for production, and the app's config then
+  declares no Dodo secrets, so a fix or a legal page can ship before Dodo approves live mode.
+  Preview and local builds leave it unset (on). Change when: the production Worker has the
+  seven live values; then set it to `on` in `deploy.yml` (or remove the switch).
+
 ## 2026-12-16: Phase 6 slice 2 (billing webhooks)
 
 - **Read the subscription again for every event** (owner). Under an advisory lock per

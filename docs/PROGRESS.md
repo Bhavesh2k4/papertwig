@@ -2,9 +2,8 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 06-billing-domains. Slice 1 merged (PR #61, `84a031e`). Slice 2 (billing
-webhooks) is on branch `phase-6-slice-2`, in a pull request, not merged. Next: slice 3 (legal drafts
-for Dodo's approval) and the rest of Phase 6.
+**Current phase:** 06-billing-domains. Slices 1 and 2 merged (PRs #61 and #62, `223ccc4`).
+Next: slice 3 (legal drafts for Dodo's approval) and the rest of Phase 6.
 **Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
 invites, 7 Acorn Feedback, 8 Dandelion Testimonials, 9 UI, checks and docs, 10 templates,
 11 pricing check, 12 launch (last).
@@ -13,6 +12,16 @@ addresses, contrast for every theme) are in Phase 9's checks. Production still r
 2026-12-13 (`94b42ed`): the next production deploy (owner) applies migrations 0015 to 0023,
 attaches `docs.papertwig.com` and puts every production account on Free (no live Dodo
 values there yet, so paid plans show as not on sale).
+
+## Billing off in production deploys, 2026-12-16
+
+- `cf deploy` refuses a Worker while any secret its config declares is unset, so the app's
+  preview deploys of `84a031e` and `223ccc4` failed (no `DODO_*` secrets on the Worker), and
+  production would have too. The six were set on `papertwig-app-preview` (2026-12-16, from
+  the test-mode values in `secrets/.env`). The deploy workflow now sets
+  `PAPERTWIG_BILLING=off` for production, which leaves the Dodo secrets out of the app's
+  config there (billing off) until the live values are set; preview and local builds are on.
+  DECISIONS 2026-12-16.
 
 ## Phase 6 slice 2: billing webhooks, 2026-12-16
 

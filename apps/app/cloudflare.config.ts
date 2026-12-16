@@ -63,17 +63,23 @@ export default defineConfig({
       // Billing (Phase 6): the Dodo API key, its mode and the four products (plan and
       // interval). All or none (lib/billing/config.ts): with none billing is off. Product ids
       // are not secret; they are set like PAGES_URL because they differ per environment.
-      // Preview is always test mode.
-      DODO_PAYMENTS_API_KEY: bindings.secret(),
-      DODO_PAYMENTS_ENVIRONMENT:
-        mode === "preview" ? bindings.text("test_mode") : bindings.secret(),
-      DODO_PRODUCT_STARTER_MONTHLY: bindings.secret(),
-      DODO_PRODUCT_STARTER_YEARLY: bindings.secret(),
-      DODO_PRODUCT_PRO_MONTHLY: bindings.secret(),
-      DODO_PRODUCT_PRO_YEARLY: bindings.secret(),
-      // Signs Dodo's webhooks to us (slice 2; `whsec_...`, from the endpoint in Dodo's
-      // dashboard). Apart from the six: without it checkout works and webhooks get 503.
-      DODO_PAYMENTS_WEBHOOK_KEY: bindings.secret(),
+      // Preview is always test mode. A deploy fails while any declared secret is unset, so
+      // the deploy workflow sets PAPERTWIG_BILLING=off for an environment whose Worker has no
+      // Dodo values yet (production until Dodo approves live mode): billing is then off there.
+      ...(process.env.PAPERTWIG_BILLING === "off"
+        ? {}
+        : {
+            DODO_PAYMENTS_API_KEY: bindings.secret(),
+            DODO_PAYMENTS_ENVIRONMENT:
+              mode === "preview" ? bindings.text("test_mode") : bindings.secret(),
+            DODO_PRODUCT_STARTER_MONTHLY: bindings.secret(),
+            DODO_PRODUCT_STARTER_YEARLY: bindings.secret(),
+            DODO_PRODUCT_PRO_MONTHLY: bindings.secret(),
+            DODO_PRODUCT_PRO_YEARLY: bindings.secret(),
+            // Signs Dodo's webhooks to us (slice 2; `whsec_...`, from the endpoint in Dodo's
+            // dashboard). Apart from the six: without it checkout works and webhooks get 503.
+            DODO_PAYMENTS_WEBHOOK_KEY: bindings.secret(),
+          }),
       // Production only: the addresses that may create an account, comma-separated, until
       // terms and abuse handling (Phase 7). Preview and local builds leave it out: anyone.
       ...(mode === "production" ? { SIGNUP_EMAILS: bindings.secret() } : {}),
