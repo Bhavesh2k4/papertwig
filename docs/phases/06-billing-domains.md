@@ -12,9 +12,10 @@ before approving, so the legal pages are drafted in this phase (slice 3), not at
 
 1. **Interface and Dodo adapter.** Checkout (annual selected) and customer portal.
 2. **Webhooks.** Verified, once-only, order-safe.
-   - [ ] Tests for new, renewal, upgrade, downgrade, past due, cancel, refund,
+   - [x] Tests for new, renewal, upgrade, downgrade, past due, cancel, refund,
          dispute, replay and out-of-order delivery. Take event names from Dodo's
-         current event catalog.
+         current event catalog. (`apps/app/lib/billing/webhook.db.test.ts`, 2026-12-16;
+         real Dodo deliveries checked on preview after the merge.)
 3. **Legal drafts** (owner, 2026-12-16), for the processor's approval: terms, privacy,
    refunds, acceptable use and subprocessors, served on `papertwig.com`. Drafts only, marked
    as drafts: the owner gets them reviewed before launch (Phase 12).

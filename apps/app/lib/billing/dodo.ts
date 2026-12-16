@@ -1,13 +1,21 @@
-import type { BillingLink, BillingProvider } from "@papertwig/core/billing";
+import {
+  type BillingLink,
+  type BillingProvider,
+  type BillingWebhook,
+  type PaidPlanKey,
+  readSubscriptionStatus,
+} from "@papertwig/core/billing";
+import { verifyStandardWebhook } from "@papertwig/core/webhook-verify";
 import { log } from "@papertwig/platform/log";
 import DodoPayments from "dodopayments";
+import { z } from "zod";
 import type { BillingConfig } from "./config.ts";
 
-// The Dodo Payments adapter (ARCHITECTURE.md, Billing). Only the calls slice 1 needs:
-// a customer per person, a checkout for one plan, and the customer portal. Webhooks
-// arrive in slice 2.
+// The Dodo Payments adapter (ARCHITECTURE.md, Billing): a customer per person, a checkout
+// for one plan, the customer portal, and webhooks (slice 2): verified on the raw body, then
+// the subscription read again from Dodo, so the order events arrive in never matters.
 
-/** The three SDK calls we make, so tests can stand in for Dodo. */
+/** The SDK calls we make, so tests can stand in for Dodo. */
 export type DodoApi = {
   createCustomer(params: {
     email: string;
@@ -25,6 +33,14 @@ export type DodoApi = {
     customerId: string,
     params: { return_url: string },
   ): Promise<{ link: string }>;
+  retrieveSubscription(subscriptionId: string): Promise<{
+    subscription_id: string;
+    customer: { customer_id: string };
+    product_id: string;
+    status: string;
+    next_billing_date: string;
+  }>;
+  retrievePayment(paymentId: string): Promise<{ subscription_id?: string | null }>;
 };
 
 // A button waits on these, so give up sooner than the SDK's minute, and retry once.
@@ -42,7 +58,40 @@ export function dodoApi(config: BillingConfig): DodoApi {
     createCheckoutSession: (params) => client.checkoutSessions.create(params),
     createPortalSession: (customerId, params) =>
       client.customers.customerPortal.create(customerId, params),
+    retrieveSubscription: (subscriptionId) => client.subscriptions.retrieve(subscriptionId),
+    retrievePayment: (paymentId) => client.payments.retrieve(paymentId),
   };
+}
+
+// The part of an event we read: what it is and what it is about. Everything else in the
+// body (the customer's name and email among it) is neither kept nor logged.
+const DodoEvent = z.object({
+  type: z.string().min(1).max(100),
+  data: z.object({
+    subscription_id: z.string().min(1).max(200).optional(),
+    payment_id: z.string().min(1).max(200).optional(),
+  }),
+});
+
+/** Subscription events name the subscription; refunds and disputes only the payment. */
+function subjectOf(event: z.infer<typeof DodoEvent>): BillingWebhook["subject"] {
+  const { type, data } = event;
+  if (type.startsWith("subscription.")) {
+    return data.subscription_id ? { kind: "subscription", id: data.subscription_id } : null;
+  }
+  if (type.startsWith("refund.") || type.startsWith("dispute.")) {
+    return data.payment_id ? { kind: "payment", id: data.payment_id } : null;
+  }
+  return null;
+}
+
+function parseEvent(rawBody: string): z.infer<typeof DodoEvent> | null {
+  try {
+    const parsed = DodoEvent.safeParse(JSON.parse(rawBody));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Links we send people to must be Dodo's own pages, over HTTPS. */
@@ -80,7 +129,18 @@ function link(op: string, url: string | null | undefined): BillingLink {
   return { ok: false, error: "unavailable" };
 }
 
-export function createDodoProvider(config: BillingConfig, api: DodoApi): BillingProvider {
+export function createDodoProvider(
+  config: BillingConfig,
+  api: DodoApi,
+  webhookKey: string | null,
+): BillingProvider {
+  const planOfProduct = (productId: string): PaidPlanKey | null => {
+    for (const plan of ["starter", "pro"] as const) {
+      if (Object.values(config.products[plan]).includes(productId)) return plan;
+    }
+    return null;
+  };
+
   return {
     name: "dodo",
 
@@ -119,6 +179,46 @@ export function createDodoProvider(config: BillingConfig, api: DodoApi): Billing
         return link("portal", session.link);
       } catch (err) {
         return failed("portal", err);
+      }
+    },
+
+    verifyWebhook(rawBody, headers) {
+      if (!webhookKey) return null;
+      const verified = verifyStandardWebhook(rawBody, headers, webhookKey);
+      if (!verified) return null;
+      const event = parseEvent(rawBody);
+      if (!event) return null;
+      return { id: verified.id, type: event.type, subject: subjectOf(event) };
+    },
+
+    async getSubscription(subscriptionId) {
+      try {
+        const sub = await api.retrieveSubscription(subscriptionId);
+        const status = readSubscriptionStatus(sub.status);
+        // A status Dodo adds later: fail, so the event is retried and the failure seen.
+        if (!status) return failed("subscription", new Error("unknown_status"));
+        const end = new Date(sub.next_billing_date);
+        return {
+          ok: true,
+          subscription: {
+            subscriptionId: sub.subscription_id,
+            customerId: sub.customer.customer_id,
+            planKey: planOfProduct(sub.product_id),
+            status,
+            currentPeriodEnd: Number.isNaN(end.getTime()) ? null : end,
+          },
+        };
+      } catch (err) {
+        return failed("subscription", err);
+      }
+    },
+
+    async subscriptionOfPayment(paymentId) {
+      try {
+        const payment = await api.retrievePayment(paymentId);
+        return { ok: true, subscriptionId: payment.subscription_id ?? null };
+      } catch (err) {
+        return failed("payment", err);
       }
     },
   };

@@ -14,6 +14,10 @@ function provider(overrides: Partial<BillingProvider> = {}): BillingProvider {
       ok: true as const,
       url: "https://customer.dodopayments.com/p/1",
     })),
+    // Webhooks are not part of checkout (webhook.test.ts).
+    verifyWebhook: vi.fn(() => null),
+    getSubscription: vi.fn(),
+    subscriptionOfPayment: vi.fn(),
     ...overrides,
   };
 }

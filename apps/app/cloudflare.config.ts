@@ -71,6 +71,9 @@ export default defineConfig({
       DODO_PRODUCT_STARTER_YEARLY: bindings.secret(),
       DODO_PRODUCT_PRO_MONTHLY: bindings.secret(),
       DODO_PRODUCT_PRO_YEARLY: bindings.secret(),
+      // Signs Dodo's webhooks to us (slice 2; `whsec_...`, from the endpoint in Dodo's
+      // dashboard). Apart from the six: without it checkout works and webhooks get 503.
+      DODO_PAYMENTS_WEBHOOK_KEY: bindings.secret(),
       // Production only: the addresses that may create an account, comma-separated, until
       // terms and abuse handling (Phase 7). Preview and local builds leave it out: anyone.
       ...(mode === "production" ? { SIGNUP_EMAILS: bindings.secret() } : {}),

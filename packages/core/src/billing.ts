@@ -28,22 +28,29 @@ export const SUBSCRIPTION_STATUSES = [
   "cancelled",
   "failed",
   "expired",
+  "past_due",
 ] as const;
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
-// Only an active subscription gives its plan. Grace after a failed payment (on_hold) is
-// Phase 6 slice 3's to decide.
-const ENTITLED: readonly SubscriptionStatus[] = ["active"];
+// An active subscription gives its plan, and so does one past due: the processor is still
+// retrying a failed renewal inside its grace window (owner, 2026-12-16). On hold, after
+// that window, is Free until Phase 6 slice 4 decides grace.
+const ENTITLED: readonly SubscriptionStatus[] = ["active", "past_due"];
 
 // Still able to charge: a second checkout would bill the customer twice.
-const LIVE: readonly SubscriptionStatus[] = ["pending", "active", "on_hold", "paused"];
+const LIVE: readonly SubscriptionStatus[] = ["pending", "active", "past_due", "on_hold", "paused"];
 
 export type SubscriptionPlan = { planKey: PaidPlanKey; status: SubscriptionStatus };
+
+/** A stored status, or null if it is not one of ours. */
+export function readSubscriptionStatus(status: string): SubscriptionStatus | null {
+  return SUBSCRIPTION_STATUSES.find((s) => s === status) ?? null;
+}
 
 /** A stored row's plan and status, or null if either is not one of ours (then: Free). */
 export function readSubscriptionPlan(planKey: string, status: string): SubscriptionPlan | null {
   const plan = PAID_PLANS.find((p) => p === planKey);
-  const state = SUBSCRIPTION_STATUSES.find((s) => s === status);
+  const state = readSubscriptionStatus(status);
   return plan && state ? { planKey: plan, status: state } : null;
 }
 
@@ -68,7 +75,7 @@ export type CheckoutRefusal = "not_allowed" | "not_upgrade" | "subscribed" | "of
 
 /**
  * Why a checkout may not start, or null. A person who already pays changes plan another
- * way (Phase 6 slice 2), never through a second checkout.
+ * way (Phase 6 slice 4), never through a second checkout.
  */
 export function checkoutRefusal(input: {
   canManage: boolean;
@@ -97,6 +104,26 @@ export const BILLING_ERRORS = {
 export type BillingFailure = { ok: false; error: "unavailable" };
 export type BillingLink = { ok: true; url: string } | BillingFailure;
 
+/**
+ * A verified webhook, reduced to what we act on: its id (one delivery of one event, the same
+ * on every retry) and the subscription or payment it is about. `subject` is null for events
+ * that change no plan; they are answered and dropped.
+ */
+export type BillingWebhook = {
+  id: string;
+  type: string;
+  subject: { kind: "subscription" | "payment"; id: string } | null;
+};
+
+/** A subscription as the processor has it now. `planKey` is null for a product not ours. */
+export type ProviderSubscription = {
+  subscriptionId: string;
+  customerId: string;
+  planKey: PaidPlanKey | null;
+  status: SubscriptionStatus;
+  currentPeriodEnd: Date | null;
+};
+
 export interface BillingProvider {
   /** Stored in our tables' `provider` column. */
   readonly name: string;
@@ -114,4 +141,14 @@ export interface BillingProvider {
     cancelUrl: string;
   }): Promise<BillingLink>;
   createPortal(input: { customerId: string; returnUrl: string }): Promise<BillingLink>;
+  /** Checks the signature on the raw body; null when it fails or the body is not an event. */
+  verifyWebhook(rawBody: string, headers: Headers): BillingWebhook | null;
+  /** Read again for every event, so the order events arrive in never matters. */
+  getSubscription(
+    subscriptionId: string,
+  ): Promise<{ ok: true; subscription: ProviderSubscription } | BillingFailure>;
+  /** The subscription a payment was for (refunds and disputes name only the payment). */
+  subscriptionOfPayment(
+    paymentId: string,
+  ): Promise<{ ok: true; subscriptionId: string | null } | BillingFailure>;
 }

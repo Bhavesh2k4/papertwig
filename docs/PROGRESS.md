@@ -2,18 +2,43 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 06-billing-domains. Slice 1 (billing interface, Dodo checkout and portal)
-is built on branch `phase-6-slice-1` (renamed from `phase-5-close`, which holds the "Phase 5
-closes" commit), committed and in pull request #61, not merged. Next: slice 2 (webhooks),
-then slice 3 (legal drafts for Dodo's approval) and the rest of Phase 6.
+**Current phase:** 06-billing-domains. Slice 1 merged (PR #61, `84a031e`). Slice 2 (billing
+webhooks) is on branch `phase-6-slice-2`, in a pull request, not merged. Next: slice 3 (legal drafts
+for Dodo's approval) and the rest of Phase 6.
 **Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
 invites, 7 Acorn Feedback, 8 Dandelion Testimonials, 9 UI, checks and docs, 10 templates,
 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Production still runs
-2026-12-13 (`94b42ed`): the next production deploy (owner) applies migrations 0015 to 0022,
+2026-12-13 (`94b42ed`): the next production deploy (owner) applies migrations 0015 to 0023,
 attaches `docs.papertwig.com` and puts every production account on Free (no live Dodo
 values there yet, so paid plans show as not on sale).
+
+## Phase 6 slice 2: billing webhooks, 2026-12-16
+
+- Owner's answers (DECISIONS 2026-12-16): read the subscription again from Dodo under a lock
+  for every event (instead of comparing timestamps); past due keeps the plan, on hold is
+  Free until slice 4; Starter to Pro for a subscriber waits for slice 4; a refund or dispute
+  only mirrors what Dodo then says.
+- New: `POST /api/billing/dodo` (app Worker), core `webhook-verify.ts` (Standard Webhooks,
+  through the `standardwebhooks` core already had), `lib/billing/webhook.ts` and
+  `webhook-store.ts`, the Dodo adapter's verifyWebhook, getSubscription and
+  subscriptionOfPayment, migration `0023_billing_events` (`billing_event`; `past_due` allowed
+  in `subscription`), applied locally. New variable `DODO_PAYMENTS_WEBHOOK_KEY` (app Worker,
+  secret; apart from the six). Event names from SDK 2.66.0's catalog.
+- Evidence: `pnpm check`, `typecheck`, `test` 1536/1536 (was 1496), `test:db` 329/329 (was
+  314), `build` (exit 0; vinext's usual sourcemap warnings). `webhook.db.test.ts` runs the
+  real handler, signature check and database with only Dodo's API faked: new, renewal,
+  upgrade, downgrade, past due, on hold, cancel, expiry, refund, dispute, replay, out of
+  order, the same delivery twice at once (one read of Dodo, one row), several events at
+  once, a late event of an old subscription, A and B, a customer not ours, Dodo failing
+  (500, no row), unsigned (401). Breaking the "old subscription" rule on purpose made its
+  test fail. Local build: an unsigned POST gets 503 without the key, GET 405.
+  Full `pnpm e2e`: 141/142; the failure ("keyboard reaches the project's pages") is the
+  known flake and passed alone 3/3.
+- Not tested: real Dodo webhooks (Dodo cannot reach this machine; tried on preview after the
+  merge, once the owner has set up the endpoint and secrets), a screen reader (no UI change).
+  No e2e: every path needs Dodo's API.
 
 ## Phase 6 slice 1: billing interface, Dodo checkout and portal, 2026-12-16
 
