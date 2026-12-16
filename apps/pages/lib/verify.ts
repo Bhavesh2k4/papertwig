@@ -1,7 +1,7 @@
-import { type PagesSite, projectFromHost } from "@papertwig/core/pages-url";
 import { readCapped } from "@papertwig/core/upload";
 import { hashVerifyToken, VERIFY_PATH, VERIFY_TOKEN_PATTERN } from "@papertwig/core/waitlist";
 import { LINK_TOKEN_PARAM } from "@papertwig/core/waitlist-status";
+import { type HostSite, projectOfHost } from "./host.ts";
 
 // POST /verify/confirm: confirms a waitlist signup (Phase 4 slice 2). The emailed link's
 // page posts its form here by itself once it opens in a browser (owner, 2026-12-13), or
@@ -20,7 +20,7 @@ export type VerifyStatus = (typeof VERIFY_STATUS)[number];
 export const LEAVE_PARAM = "leave";
 
 type TokenDeps = {
-  site: PagesSite;
+  site: HostSite;
   /** False when this visitor has tried too many times in the last minute. */
   allow: (key: string) => Promise<boolean>;
   now: () => Date;
@@ -75,7 +75,7 @@ async function readTokenPost(
   bucket: "verify" | "leave",
 ): Promise<TokenPost | Response> {
   const host = request.headers.get("host");
-  const projectSlug = host ? projectFromHost(deps.site, host) : null;
+  const projectSlug = host ? await projectOfHost(deps.site, host) : null;
   if (!host || !projectSlug) return notFound();
   // Browsers send Origin on a form POST; another site cannot press the button for a visitor.
   if (request.headers.get("origin") !== `${deps.site.protocol}//${host}`) return notFound();

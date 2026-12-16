@@ -9,6 +9,7 @@
     "./billing": "./src/billing.ts",
     "./contrast": "./src/contrast.ts",
     "./csv": "./src/csv.ts",
+    "./custom-domain": "./src/custom-domain.ts",
     "./dashboard": "./src/dashboard.ts",
     "./disposable-email": "./src/disposable-email.ts",
     "./docs-links": "./src/docs-links.ts",

@@ -1,4 +1,6 @@
-import { pagesHost } from "@papertwig/core";
+import { isLocked, PLANS, pagesHost } from "@papertwig/core";
+import { listDomains, workspaceDomainLimits } from "@papertwig/db/custom-domain";
+import { listProjects } from "@papertwig/db/project";
 import type { Metadata } from "next";
 import { pagesSite } from "@/lib/server.ts";
 import { CopyButton } from "../../../../copy-button";
@@ -6,13 +8,26 @@ import { PageFrame } from "../../../../page-frame";
 import { withProject } from "../../../../project-context";
 import { Group, Row } from "../../../settings/rows";
 import { DeleteProject, ProjectName } from "../../project-actions";
+import { CustomDomainGroup } from "./custom-domain";
 
 export const metadata: Metadata = { title: "Project settings" };
 export const dynamic = "force-dynamic";
 
-// A project's own settings: its name, its address (fixed) and deleting it.
+// A project's own settings: its name, its address (fixed), its custom domain and deleting it.
 export default async function ProjectSettings({ params }: { params: Promise<{ slug: string }> }) {
-  const project = await withProject((await params).slug, async ({ project }) => project);
+  const { project, domains, projects, limits, planName } = await withProject(
+    (await params).slug,
+    async ({ db, workspace, project }) => ({
+      project,
+      domains: await listDomains(workspace.id, db),
+      projects: await listProjects(workspace.id, db),
+      limits: await workspaceDomainLimits(workspace.id, db),
+      planName: PLANS[workspace.plan].name,
+    }),
+  );
+  const domain = domains.find((d) => d.projectId === project.id) ?? null;
+  // Oldest first, so the index is the count of older projects (core isLocked).
+  const older = projects.findIndex((p) => p.id === project.id);
   const site = pagesSite();
   const host = pagesHost(site, project.slug);
   return (
@@ -31,6 +46,17 @@ export default async function ProjectSettings({ params }: { params: Promise<{ sl
           </span>
         </Row>
       </Group>
+      <CustomDomainGroup
+        projectId={project.id}
+        domain={domain}
+        slots={{
+          allowance: limits.allowance,
+          connected: domains.filter((d) => d.status !== "paused").length,
+          planName,
+          projectLocked: isLocked(older, limits.projects),
+        }}
+        now={new Date()}
+      />
       <Group label="Danger zone" danger>
         <Row
           title="Delete project"

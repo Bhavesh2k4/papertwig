@@ -1,5 +1,5 @@
-import { type PagesSite, projectFromHost } from "@papertwig/core/pages-url";
 import type { ServedFile } from "@papertwig/db/public-upload";
+import { type HostSite, projectOfHost } from "./host.ts";
 
 // Serves a stored file from the pages domain (Phase 3 slice 6; ARCHITECTURE.md, Upload).
 // Its own file, with database, storage and link check passed in, so it is tested without
@@ -17,7 +17,7 @@ import type { ServedFile } from "@papertwig/db/public-upload";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type FileDeps = {
-  site: PagesSite;
+  site: HostSite;
   /** The app's origin (APP_URL), allowed to read pictures; null when it is not set. */
   appOrigin: string | null;
   find: (projectSlug: string, uploadId: string) => Promise<ServedFile | null>;
@@ -40,7 +40,7 @@ export async function handleFile(
   deps: FileDeps,
 ): Promise<Response> {
   const host = request.headers.get("host");
-  const projectSlug = host ? projectFromHost(deps.site, host) : null;
+  const projectSlug = host ? await projectOfHost(deps.site, host) : null;
   if (!projectSlug || !UUID.test(uploadId)) return text(404, "File not found.");
   const file = await deps.find(projectSlug, uploadId);
   if (!file) return text(404, "File not found.");

@@ -10,7 +10,7 @@ import {
   unlockCookie,
 } from "@papertwig/core/form-access";
 import { checkUnlock } from "@papertwig/core/form-password";
-import { type PagesSite, projectFromHost } from "@papertwig/core/pages-url";
+import { pagesHost } from "@papertwig/core/pages-url";
 import { PLANS, type PlanKey } from "@papertwig/core/plans";
 import {
   answerUploads,
@@ -38,6 +38,7 @@ import type {
   SubmitTarget,
 } from "@papertwig/db/public-submission";
 import type { WaitlistJoin } from "@papertwig/db/public-waitlist";
+import { type HostSite, projectOfHost } from "./host.ts";
 
 // A visitor's response (Phase 3 slice 7; ARCHITECTURE.md, Submit). Its own file, with the
 // database, Turnstile and rate limiter passed in, so it is tested without Workers.
@@ -66,7 +67,7 @@ import type { WaitlistJoin } from "@papertwig/db/public-waitlist";
 // same either way.
 
 export type SubmitDeps = {
-  site: PagesSite;
+  site: HostSite;
   /** False when this visitor has sent too many responses in the last minute. */
   allow: (key: string) => Promise<boolean>;
   findTarget: (
@@ -99,7 +100,7 @@ const refuse = (status: number, message: string, problems?: Record<string, strin
 
 export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<Response> {
   const host = request.headers.get("host");
-  const projectSlug = host ? projectFromHost(deps.site, host) : null;
+  const projectSlug = host ? await projectOfHost(deps.site, host) : null;
   if (!host || !projectSlug) return refuse(404, SUBMIT_ERRORS.notTaking);
   // Only the form's own page may send responses: another site cannot post through a
   // visitor's browser. Fetch sends Origin on every POST.
@@ -150,7 +151,9 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
   });
   if (open !== "open") return refuse(403, AVAILABILITY_MESSAGES[open]);
 
-  const human = await deps.verify(input.data.turnstileToken, ip, host);
+  // The token is made on the project's own pages host: by the widget there, or on a custom
+  // domain by the challenge frame served from it (app/api/challenge), so that is its host.
+  const human = await deps.verify(input.data.turnstileToken, ip, pagesHost(deps.site, projectSlug));
   if (!human.ok) return refuse(403, SUBMIT_ERRORS.human);
 
   const spam = isHoneypotFilled(input.data.website);

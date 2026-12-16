@@ -1,4 +1,6 @@
 import {
+  DomainCheckPayload,
+  DomainRemovePayload,
   FilesDeletePayload,
   FormSnapshotPayload,
   MAGIC_LINK_MINUTES,
@@ -45,6 +47,12 @@ type TakeEmail = (tx: Tx, workspaceId: string) => Promise<boolean>;
 /** Ranks the waitlist's confirmed entries again in `tx`; how many positions it wrote. */
 type Recalculate = (tx: Tx, workspaceId: string, formId: string) => Promise<number>;
 
+/** Checks one custom domain in `tx` (db custom-domain-check.ts); null while domains are off. */
+type CheckDomain = (tx: Tx, workspaceId: string, domainId: string) => Promise<string | null>;
+
+/** Takes domains off Cloudflare and the host list; false while domains are off. */
+type RemoveDomains = (domains: DomainRemovePayload["domains"]) => Promise<boolean>;
+
 /** Adds the response's deliveries within the workspace's plan (db webhook-delivery.ts). */
 type FanOut = (
   tx: Tx,
@@ -63,6 +71,8 @@ export function createHandlers(deps: {
   takeEmail: TakeEmail;
   recalculatePositions: Recalculate;
   fanOutWebhooks: FanOut;
+  checkDomain: CheckDomain;
+  removeDomains: RemoveDomains;
   /** The app's origin, for the links to the responses. */
   appUrl: string;
 }): OutboxHandlers {
@@ -169,6 +179,23 @@ export function createHandlers(deps: {
         createdAt: new Date(parsed.data.createdAt),
       });
       log.info("webhook.fanout", { jobId: job.id, added });
+    },
+    // A custom domain checked now (added, Check now, Reconnect; Phase 6 slice 6), the row's
+    // workspace's only. The regular check does the same every few minutes, so with domains
+    // off here (no Cloudflare token) the job just ends.
+    "domain.check": async (job, tx) => {
+      const parsed = DomainCheckPayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      const outcome = await deps.checkDomain(tx, job.workspaceId, parsed.data.domainId);
+      log.info("domain.check", { jobId: job.id, outcome: outcome ?? "off" });
+    },
+    // Removed domains off Cloudflare and the pages Worker's host list. With domains off here
+    // it fails, to be retried: the hostnames must not stay at Cloudflare.
+    "domain.remove": async (job) => {
+      const parsed = DomainRemovePayload.safeParse(job.data);
+      if (!parsed.success) throw new PermanentError("invalid_payload");
+      if (!(await deps.removeDomains(parsed.data.domains))) throw new Error("domains off");
+      log.info("domain.remove", { jobId: job.id, domains: parsed.data.domains.length });
     },
     "auth.magic_link": async (job) => {
       const parsed = MagicLinkPayload.safeParse(job.data);

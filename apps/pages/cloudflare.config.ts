@@ -21,14 +21,16 @@ export default defineConfig({
     // Until custom domains (Phase 2 and 3), the workers.dev URL is how each environment is reached.
     workersDev: true,
     // Preview forms live on <project>--preview.papertwig.link (DECISIONS, slice 5), and
-    // production's on <project>.papertwig.link (Phase 4 slice 7). Cloudflare runs the most
-    // specific matching route, so preview hosts stay with the preview Worker. A local build
-    // (production mode) is never deployed, so its route list does nothing.
+    // production's on <project>.papertwig.link (Phase 4 slice 7) and on customers' own
+    // domains (Phase 6 slice 6): Cloudflare for SaaS sends those through the papertwig.link
+    // zone, where only `*/*` matches them. Cloudflare runs the most specific matching route,
+    // so preview hosts stay with the preview Worker. A local build (production mode) is never
+    // deployed, so its route list does nothing.
     triggers:
       mode === "preview"
         ? [triggers.fetch({ pattern: "*--preview.papertwig.link/*", zone: "papertwig.link" })]
         : mode === "production"
-          ? [triggers.fetch({ pattern: "*.papertwig.link/*", zone: "papertwig.link" })]
+          ? [triggers.fetch({ pattern: "*/*", zone: "papertwig.link" })]
           : [],
     observability: { enabled: true },
     // Next to the database, like app and jobs: every form view asks Postgres which version

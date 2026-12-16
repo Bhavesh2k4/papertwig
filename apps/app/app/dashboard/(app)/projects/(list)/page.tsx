@@ -1,4 +1,5 @@
 import { isLocked, PLANS, pagesHost } from "@papertwig/core";
+import { listDomains } from "@papertwig/db/custom-domain";
 import { listForms } from "@papertwig/db/form";
 import { listProjects } from "@papertwig/db/project";
 import { Badge } from "@papertwig/ui/components/badge";
@@ -33,9 +34,10 @@ export default async function ProjectsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const { projects, forms, plan } = await withWorkspace(async ({ db, workspace }) => ({
+  const { projects, forms, domains, plan } = await withWorkspace(async ({ db, workspace }) => ({
     projects: await listProjects(workspace.id, db),
     forms: await listForms(workspace.id, db),
+    domains: await listDomains(workspace.id, db),
     plan: PLANS[workspace.plan],
   }));
   const limit = plan.limits.projects;
@@ -72,6 +74,7 @@ export default async function ProjectsPage({
         <ul aria-label="Projects" className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
           {projects.map((p, i) => {
             const locked = isLocked(i, limit);
+            const domain = domains.find((d) => d.projectId === p.id && d.status === "active");
             const host = pagesHost(site, p.slug);
             const url = `${site.protocol}//${host}`;
             const n = count(p.id);
@@ -106,6 +109,7 @@ export default async function ProjectsPage({
                   <p className="flex min-w-0 items-center gap-2 text-[0.8125rem] text-muted-foreground tabular-nums">
                     {locked ? <Badge variant="secondary">Locked</Badge> : null}
                     <span className="truncate">
+                      {domain ? `${domain.hostname} · ` : null}
                       {n === 1 ? "1 form" : `${n} forms`} · Created {created.format(p.createdAt)}
                     </span>
                   </p>

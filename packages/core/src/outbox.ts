@@ -14,6 +14,8 @@ export const OutboxTopic = z.enum([
   "waitlist.verify_email",
   "waitlist.positions",
   "webhook.fanout",
+  "domain.check",
+  "domain.remove",
 ]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 
@@ -97,3 +99,19 @@ export const WebhookFanoutPayload = z.object({
   createdAt: z.iso.datetime(),
 });
 export type WebhookFanoutPayload = z.infer<typeof WebhookFanoutPayload>;
+
+// Payload of `domain.check` (Phase 6 slice 6): look at one custom domain now, for the
+// dashboard's Check now and Reconnect; the jobs Worker also checks every few minutes. Only
+// the jobs Worker holds the Cloudflare token. A check of a domain that is gone does nothing.
+export const DomainCheckPayload = z.object({ domainId: z.uuid() });
+export type DomainCheckPayload = z.infer<typeof DomainCheckPayload>;
+
+// Payload of `domain.remove`: custom domains whose row is gone (removed, or with their
+// project or workspace). Each comes off Cloudflare (when it got that far) and out of the
+// pages Worker's host list. Removing what is already gone is harmless.
+export const DomainRemovePayload = z.object({
+  domains: z
+    .array(z.object({ hostname: z.string().min(1).max(253), providerId: z.string().nullable() }))
+    .min(1),
+});
+export type DomainRemovePayload = z.infer<typeof DomainRemovePayload>;

@@ -127,6 +127,32 @@ async function json(res: Response) {
 }
 
 describe("handleSubmit", () => {
+  it("takes a response on a listed custom domain, checking the token against the project's host", async () => {
+    const customHost = vi.fn(async (h: string) => (h === "forms.example.com" ? "acme" : null));
+    const d = deps({ site: { ...site, customHost } });
+    const res = await handleSubmit(
+      request(valid, { host: "forms.example.com", origin: "https://forms.example.com" }),
+      d,
+    );
+    expect(res.status).toBe(201);
+    expect(d.findTarget).toHaveBeenCalledWith("acme", "apply", VERSION);
+    expect(d.verify).toHaveBeenCalledWith("token", "203.0.113.9", "acme.papertwig.link");
+    // A host that is not listed, or posted from the pages address, is refused.
+    const other = deps({ site: { ...site, customHost } });
+    expect(
+      (
+        await handleSubmit(
+          request(valid, { host: "x.example.org", origin: "https://x.example.org" }),
+          other,
+        )
+      ).status,
+    ).toBe(404);
+    expect((await handleSubmit(request(valid, { host: "forms.example.com" }), other)).status).toBe(
+      403,
+    );
+    expect(other.findTarget).not.toHaveBeenCalled();
+  });
+
   it("stores a valid response under the version's workspace with the plan's limits", async () => {
     const d = deps();
     expect(await json(await handleSubmit(request(valid), d))).toEqual({

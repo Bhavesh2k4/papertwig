@@ -1,6 +1,5 @@
 import type { FormDefinition } from "@papertwig/core";
 import { isLocked } from "@papertwig/core/entitlements";
-import { type PagesSite, projectFromHost } from "@papertwig/core/pages-url";
 import { PLANS, type PlanKey } from "@papertwig/core/plans";
 import {
   answerUploadRule,
@@ -10,6 +9,7 @@ import {
   uploadReply,
 } from "@papertwig/core/upload";
 import type { InsertUploadResult, NewUpload } from "@papertwig/db/public-upload";
+import { type HostSite, projectOfHost } from "./host.ts";
 
 // A visitor's file for a live form (Phase 3 slice 6; ARCHITECTURE.md, Upload). Its own
 // file, with storage, database and rate limiter passed in, so it is tested without Workers.
@@ -28,7 +28,7 @@ export type LiveTarget = {
 };
 
 export type UploadDeps = {
-  site: PagesSite;
+  site: HostSite;
   /** False when this visitor has uploaded too much in the last minute. */
   allow: (key: string) => Promise<boolean>;
   findLive: (projectSlug: string, formSlug: string) => Promise<LiveTarget | null>;
@@ -47,7 +47,7 @@ const refuse = (status: number, message: string) => uploadReply(status, { ok: fa
 
 export async function handleUpload(request: Request, deps: UploadDeps): Promise<Response> {
   const host = request.headers.get("host");
-  const projectSlug = host ? projectFromHost(deps.site, host) : null;
+  const projectSlug = host ? await projectOfHost(deps.site, host) : null;
   if (!host || !projectSlug) return refuse(404, UPLOAD_ERRORS.notTaking);
   // Only the form's own page may upload: another site cannot fill a workspace's storage
   // through a visitor's browser. (The x-file-name header also forces a CORS preflight,

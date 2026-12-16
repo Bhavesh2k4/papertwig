@@ -5,6 +5,7 @@ import { checkBilling } from "@papertwig/billing/reconcile";
 import { webhookStore } from "@papertwig/billing/webhook-store";
 import {
   currentPeriod,
+  errorCode,
   importSealKey,
   type OutboxMessage,
   PLANS,
@@ -13,6 +14,11 @@ import {
 import type { BillingProvider } from "@papertwig/core/billing";
 import { ROLLUP_MINUTE } from "@papertwig/core/form-events";
 import { customersToCheck, markChecked, subscriptionsToCheck } from "@papertwig/db/billing";
+import {
+  checkDomain,
+  type DomainServices,
+  domainsToCheck,
+} from "@papertwig/db/custom-domain-check";
 import type { Db } from "@papertwig/db/outbox";
 import { findStaleOutbox, processOutboxMessage } from "@papertwig/db/outbox";
 import { readSnapshotSource } from "@papertwig/db/public-form";
@@ -31,6 +37,12 @@ import {
 import { workspacePlan } from "@papertwig/db/workspace";
 import { IDEMPOTENCY_KEY_USED, opsAlertEmail, sendEmail } from "@papertwig/email";
 import { parseEnv } from "@papertwig/platform";
+import {
+  CloudflareError,
+  cloudflareHostnames,
+  deleteCustomHost,
+  lookupTxt,
+} from "@papertwig/platform/custom-hostnames";
 import { withDb } from "@papertwig/platform/db";
 import { deleteFiles, fileKey } from "@papertwig/platform/files";
 import { log } from "@papertwig/platform/log";
@@ -58,6 +70,16 @@ const UPLOAD_SWEEP_EVERY_MINUTES = 10;
 const BILLING_CHECK_EVERY_MINUTES = 10;
 const BILLING_CHECK_MINUTE = 3;
 const BillingCheckTask = z.object({ task: z.literal("billing.check"), endpoint: z.boolean() });
+
+// Custom domains not live yet are checked every 5 minutes, live ones once a day (Phase 6
+// slice 6), a batch at a time: each check makes up to four outside requests (32 of the Free
+// plan's 50 per invocation; KV calls count apart). A queue message too, at minute 1, 6, 11
+// and so on.
+const DOMAIN_CHECK_EVERY_MINUTES = 5;
+const DOMAIN_CHECK_MINUTE = 1;
+const DOMAIN_CHECK_BATCH = 8;
+const DomainCheckTask = z.object({ task: z.literal("domains.check") });
+const Task = z.discriminatedUnion("task", [BillingCheckTask, DomainCheckTask]);
 
 // A queue takes at most 100 messages in one sendBatch.
 const QUEUE_BATCH = 100;
@@ -129,6 +151,19 @@ export default {
           PLANS[await workspacePlan(tx, workspaceId)].limits.emails,
         ),
       recalculatePositions,
+      checkDomain: async (tx, workspaceId, domainId) => {
+        const services = domainServices();
+        return services ? checkDomain(tx, services, domainId, workspaceId) : null;
+      },
+      removeDomains: async (domains) => {
+        const services = domainServices();
+        if (!services) return false;
+        for (const d of domains) {
+          if (d.providerId) await services.hostnames.remove(d.providerId);
+          await deleteCustomHost(services.hosts, d.hostname);
+        }
+        return true;
+      },
       fanOutWebhooks: async (tx, workspaceId, response) =>
         fanOutWebhooks(
           tx,
@@ -140,9 +175,10 @@ export default {
     });
     await withDb(env.HYPERDRIVE, waitUntil, (db) =>
       consume(batch.messages, async (body) => {
-        const task = BillingCheckTask.safeParse(body);
+        const task = Task.safeParse(body);
         if (!task.success) return processOutboxMessage(db, key, body, handlers);
-        await runBillingCheck(db, task.data.endpoint);
+        if (task.data.task === "billing.check") await runBillingCheck(db, task.data.endpoint);
+        else await runDomainCheck(db);
         return "done";
       }),
     );
@@ -175,6 +211,7 @@ export default {
     }
     if (new Date(controller.scheduledTime).getUTCMinutes() === ROLLUP_MINUTE) await rollUpStats();
     await queueBillingCheck(new Date(controller.scheduledTime));
+    await queueDomainCheck(new Date(controller.scheduledTime));
     // Last, so a webhook failure (such as a missing key) never holds up the tasks above.
     await sendWebhooks(new Date(controller.scheduledTime));
   },
@@ -207,6 +244,60 @@ async function queueBillingCheck(at: Date): Promise<void> {
   } catch (err) {
     log.error("billing.check", { error: err instanceof Error ? err.name : "unknown" });
   }
+}
+
+// The custom domain check's turn, like the billing check's.
+async function queueDomainCheck(at: Date): Promise<void> {
+  if (at.getUTCMinutes() % DOMAIN_CHECK_EVERY_MINUTES !== DOMAIN_CHECK_MINUTE) return;
+  try {
+    await env.QUEUE.send({ task: "domains.check" } satisfies z.infer<typeof DomainCheckTask>);
+  } catch (err) {
+    log.error("domains.check", { error: err instanceof Error ? err.name : "unknown" });
+  }
+}
+
+/** Cloudflare, DNS and the host list for custom domains; null while they are off here. */
+function domainServices(): DomainServices | null {
+  const token = env.CUSTOM_HOSTNAMES_TOKEN ?? "";
+  const zoneId = env.PAGES_ZONE_ID ?? "";
+  if (!token || !zoneId) {
+    if (token || zoneId)
+      log.error("jobs.env", { error: "Set both CUSTOM_HOSTNAMES_TOKEN and PAGES_ZONE_ID" });
+    return null;
+  }
+  return {
+    hostnames: cloudflareHostnames({ token, zoneId }),
+    lookupTxt: (name) => lookupTxt(name),
+    hosts: env.SNAPSHOTS,
+    now: new Date(),
+  };
+}
+
+// The regular custom domain check (db custom-domain-check.ts). One domain's failure is
+// logged and the rest go on; each is tried again on the next turn.
+async function runDomainCheck(db: Db): Promise<void> {
+  const services = domainServices();
+  if (!services) {
+    log.info("domains.check", { skipped: "off" });
+    return;
+  }
+  const ids = await domainsToCheck(db, services.now, DOMAIN_CHECK_BATCH);
+  const outcomes: Record<string, number> = {};
+  for (const id of ids) {
+    try {
+      const outcome = await checkDomain(db, services, id);
+      outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
+    } catch (err) {
+      outcomes.failed = (outcomes.failed ?? 0) + 1;
+      log.warn("domains.check", {
+        domainId: id,
+        // Cloudflare's status and codes; for anything else only its name (a query's text
+        // would carry its parameters).
+        error: err instanceof CloudflareError ? err.message : errorCode(err),
+      });
+    }
+  }
+  log.info("domains.check", { checked: ids.length, ...outcomes });
 }
 
 /** The payment provider, or null while billing is off here (or misconfigured, logged). */

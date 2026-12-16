@@ -70,6 +70,12 @@ export default defineConfig({
         // Where the check's alerts go: Papertwig's owner, not a customer. Blank locally:
         // alerts are only logged.
         ALERT_EMAIL: bindings.secret(),
+        // Custom domains (Phase 6 slice 6): the only Worker that talks to Cloudflare for SaaS.
+        // A token with "SSL and Certificates Write" on the papertwig.link zone, and that
+        // zone's id (not secret, set the same way). Both or neither: blank, custom domains
+        // stay pending and removals wait for them (db custom-domain-check.ts).
+        CUSTOM_HOSTNAMES_TOKEN: bindings.secret(),
+        PAGES_ZONE_ID: bindings.secret(),
       },
       triggers: [
         triggers.queue({

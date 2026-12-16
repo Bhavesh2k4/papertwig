@@ -79,6 +79,8 @@ export {
   type SubmissionResult,
 } from "./form-submission.ts";
 export {
+  DomainCheckPayload,
+  DomainRemovePayload,
   errorCode,
   FilesDeletePayload,
   FormSnapshotPayload,

@@ -37,6 +37,8 @@ const deps = {
   takeEmail: async () => true,
   recalculatePositions: async () => 0,
   fanOutWebhooks: async () => 0,
+  checkDomain: async () => null,
+  removeDomains: async () => true,
   appUrl: "https://app.example",
 };
 
@@ -361,6 +363,8 @@ describe("snapshot handlers", () => {
       takeEmail: deps.takeEmail,
       recalculatePositions: deps.recalculatePositions,
       fanOutWebhooks: deps.fanOutWebhooks,
+      checkDomain: deps.checkDomain,
+      removeDomains: deps.removeDomains,
       appUrl: deps.appUrl,
     });
     const at = (topic: OutboxJob["topic"], payload: unknown, workspaceId: string | null = ws) =>
@@ -517,5 +521,52 @@ describe("webhook.fanout handler", () => {
     await expect(handle(fanJob({ submissionId: "x" }), tx)).rejects.toBeInstanceOf(PermanentError);
     await expect(handle(fanJob(payload, null), tx)).rejects.toBeInstanceOf(PermanentError);
     expect(fanOutWebhooks).not.toHaveBeenCalled();
+  });
+});
+
+describe("custom domain handlers", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const ws = "w-domain";
+  const domainJob = (
+    topic: "domain.check" | "domain.remove",
+    data: unknown,
+    workspaceId: string | null = ws,
+  ) => ({
+    ...job(data),
+    topic,
+    workspaceId,
+  });
+  const domainId = "0190a000-0000-7000-8000-0000000000dd";
+
+  it("checks the domain for the outbox row's workspace", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const checkDomain = vi.fn(async () => "waiting_txt");
+    const handlers = createHandlers({ ...deps, send: vi.fn(), from: "x", checkDomain });
+    await handlers["domain.check"](domainJob("domain.check", { domainId }), tx);
+    expect(checkDomain).toHaveBeenCalledWith(tx, ws, domainId);
+    await expect(
+      handlers["domain.check"](domainJob("domain.check", { domainId }, null), tx),
+    ).rejects.toBeInstanceOf(PermanentError);
+  });
+
+  it("removes the domains, and retries while domains are off", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const removeDomains = vi.fn(async () => true);
+    const handlers = createHandlers({ ...deps, send: vi.fn(), from: "x", removeDomains });
+    const domains = [{ hostname: "forms.example.com", providerId: "ch_1" }];
+    await handlers["domain.remove"](domainJob("domain.remove", { domains }), tx);
+    expect(removeDomains).toHaveBeenCalledWith(domains);
+    const off = createHandlers({
+      ...deps,
+      send: vi.fn(),
+      from: "x",
+      removeDomains: async () => false,
+    });
+    await expect(off["domain.remove"](domainJob("domain.remove", { domains }), tx)).rejects.toThrow(
+      "domains off",
+    );
+    await expect(
+      handlers["domain.remove"](domainJob("domain.remove", { domains: [] }), tx),
+    ).rejects.toBeInstanceOf(PermanentError);
   });
 });

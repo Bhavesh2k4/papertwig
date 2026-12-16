@@ -11,7 +11,7 @@ import {
 } from "@papertwig/core/form-access";
 import { checkUnlock } from "@papertwig/core/form-password";
 import { hiddenFromLink } from "@papertwig/core/form-recall";
-import { formUrl, projectFromHost } from "@papertwig/core/pages-url";
+import { formUrl, pagesHost } from "@papertwig/core/pages-url";
 import { PLANS } from "@papertwig/core/plans";
 import { readRefCode } from "@papertwig/core/waitlist-referral";
 import { countResponses } from "@papertwig/db/public-submission";
@@ -22,6 +22,8 @@ import { cn } from "@papertwig/ui/lib/utils";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { challengeUrl } from "@/lib/challenge.ts";
+import { isCustomHost, projectOfHost } from "@/lib/host.ts";
 import { loadPublishedForm } from "@/lib/published-form.ts";
 import { badgeLink, pagesSite, turnstileSiteKey, withPagesDb } from "@/lib/server.ts";
 import { PasswordPrompt } from "./password-prompt";
@@ -151,7 +153,23 @@ export async function FormView({
 
   const site = pagesSite();
   const host = (await headers()).get("host") ?? "";
-  const project = projectFromHost(site, host);
+  const project = await projectOfHost(site, host);
+  // On a custom domain the share link stays on it, and Turnstile runs in a frame from the
+  // project's pages host (lib/challenge.ts).
+  const custom = project !== null && isCustomHost(site, host);
+  const shareUrl = !project
+    ? undefined
+    : custom
+      ? `${site.protocol}//${host.toLowerCase()}/${formSlug}`
+      : formUrl(site, project, formSlug);
+  const turnstileFrame =
+    project && custom
+      ? challengeUrl(
+          `${site.protocol}//${pagesHost(site, project)}`,
+          host.toLowerCase(),
+          embed ? formSlug : null,
+        )
+      : undefined;
   return (
     <main
       style={theme}
@@ -165,9 +183,10 @@ export async function FormView({
         hidden={hiddenFromLink(form.definition, link)}
         initial={prefillFromLink(form.definition, link)}
         refCode={readRefCode(link.get("ref") ?? undefined)}
-        shareUrl={project ? formUrl(site, project, formSlug) : undefined}
+        shareUrl={shareUrl}
         badgeHref={badgeHref}
         turnstileSiteKey={turnstileSiteKey()}
+        turnstileFrame={turnstileFrame}
       />
       <PrivacyLink url={settingsOf(form.definition).privacyUrl} />
     </main>
