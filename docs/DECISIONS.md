@@ -2,6 +2,27 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: Loader rollback tested on preview; Phase 5 closes
+
+- Test: the pages app built from `main` (db97959) with one temporary, uncommitted change
+  to the loader (a CSS variable `--pt-build: rollback-test` on the frame), deployed to
+  `papertwig-pages-preview` with the message "rollback test, not from main". `/w.js` then
+  named `/w/0c91f235fad8.js` (the old `6c4f01d8168e.js` answered 404). A customer-style
+  page on localhost embedding from `rollbacktest--preview.papertwig.link` ran the marked
+  loader.
+- Rollback with `cf workers deployments create` (COMMANDS, Roll back) to version
+  `0c80fd4e` at 02:43 UTC: within 8 s `/w.js` named the old file, the test file answered
+  404 and a fresh browser ran the old loader. A browser that had loaded the page just before
+  kept the test loader from its own cache until the stub's 5 minutes ran out, then ran
+  the old one. The host page worked throughout. `/w.js` is not cached at Cloudflare's edge
+  (no cache status header), so only browsers lag.
+- So a loader rollback reaches new visitors at once and returning ones within 5 minutes,
+  as ARCHITECTURE expects. The 404 gap DECISIONS 2026-12-13 describes (a cached stub naming
+  a file the Worker no longer has) did not show: the browser had both files cached.
+- Phase 5's exit gate is met (with the docs site, PR #59). Next is Phase 6, which needs the
+  owner's approved processor account.
+- Would change: rollbacks needing all Workers at once, or the 5-minute lag mattering.
+
 ## 2026-12-16: Customer docs on docs.papertwig.com, built with Starlight (Phase 5 exit gate)
 
 - Owner: the docs are their own site, `docs.papertwig.com`, laid out like other companies'
