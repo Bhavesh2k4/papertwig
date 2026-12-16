@@ -72,7 +72,7 @@ dev server itself (no jobs Worker), so nothing else needs to run.
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Runs all apps: app on :5173, pages on :5174, jobs on :5175 |
+| `pnpm dev` | Runs all apps: app on :5173, pages on :5174, jobs on :5175, docs on :5176 |
 | `pnpm check` | Biome lint and format check |
 | `pnpm exec biome check --write .` | Fixes what Biome can fix |
 | `pnpm typecheck` | Generates Worker and route types, then runs `tsc` in every package |
@@ -109,7 +109,13 @@ every signup that did not come through the badge, and every account made before 
 pnpm --filter @papertwig/app dev        # or build, start (preview), typecheck
 pnpm --filter @papertwig/pages dev      # or build, start (preview), typecheck
 pnpm --filter @papertwig/jobs dev       # or build, typecheck
+pnpm --filter @papertwig/docs dev       # or build, start (preview), typecheck
 ```
+
+The docs (`apps/docs`) are Markdown pages in `src/content/docs`; the sidebar is in
+`astro.config.ts`. Code they show lives in `src/snippets` with tests. After changing
+`astro.config.ts`, delete `apps/docs/.astro` before a local build: Astro keeps rendered
+pages in that cache and does not re-render them for a config change.
 
 ## CI (GitHub Actions)
 
@@ -122,7 +128,7 @@ requires a pull request and all three checks, so a red run blocks the merge.
 
 | | Preview | Production |
 |---|---|---|
-| Workers | `papertwig-app-preview`, `-pages-preview`, `-jobs-preview` | `papertwig-app`, `-pages`, `-jobs` |
+| Workers | `papertwig-app-preview`, `-pages-preview`, `-jobs-preview`, `-docs-preview` | `papertwig-app`, `-pages`, `-jobs`, `-docs` |
 | Database | Neon Frankfurt, endpoint `ep-jolly-darkness-bgkt7d7l` | Neon Frankfurt, endpoint `ep-restless-sunset-bhfp72yh` |
 | Secrets | GitHub environment `preview` | GitHub environment `production` |
 | Deploys | automatically, after CI passes on a push to `main` | by hand, after the owner approves |
@@ -130,7 +136,9 @@ requires a pull request and all three checks, so a red run blocks the merge.
 `.github/workflows/deploy.yml` builds with `cf build --mode <preview|production>`, migrates
 that database (`pnpm db:migrate:remote`), deploys jobs, pages and app with `cf deploy
 --prebuilt --mode <same>`, then checks home and `/api/health` 200 and an unknown path 404 on
-app and pages.
+app and pages. The docs are built with `astro build` and uploaded with `cf deploy dist --mode
+<same>` (an assets-only Worker: no bindings, no secrets); the check asks for two pages and
+an unknown path there.
 
 - Production: GitHub, Actions, Deploy, Run workflow (branch `main`), then approve.
 - Any mode other than `preview` or `production` fails the build (`workerName`), and a build
@@ -161,7 +169,8 @@ app and pages.
   namespace `papertwig-snapshots[-preview]` (its ID in `SNAPSHOTS_KV_IDS`, same file), and
   the R2 bucket `papertwig-uploads[-preview]` (bound by name; R2 must be enabled on the
   account in the dashboard first). Routes are in each Worker's `cloudflare.config.ts`
-  (`triggers.fetch`; the app's production custom domain `papertwig.com` under `domains`)
+  (`triggers.fetch`; the production custom domains `papertwig.com` for the app and
+  `docs.papertwig.com` for the docs under `domains`)
   and applied by `cf deploy`, or alone with
   `cf workers triggers deploy --prebuilt --mode <mode>` after `cf build`. The upload and submit rate limiters need nothing
   created: their namespace numbers are in `uploadRateLimitNamespace` and

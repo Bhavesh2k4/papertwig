@@ -1,0 +1,8 @@
+{
+  "extends": "@papertwig/config/tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": [".astro/types.d.ts", "src/**/*.ts", "astro.config.ts", "cloudflare.config.ts"],
+  "exclude": ["dist"]
+}

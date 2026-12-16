@@ -1,0 +1,63 @@
+---
+title: Verify signatures
+description: Check that a webhook request really came from Papertwig before you use it.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import library from "../../../snippets/verify-with-library.ts?raw";
+import verify from "../../../snippets/verify-webhook.ts?raw";
+
+Anyone can send a request to your endpoint, so check the `webhook-signature` header
+before you trust one. Papertwig signs every request with your webhook's signing secret,
+following [Standard Webhooks](https://www.standardwebhooks.com/).
+
+Two rules matter whichever way you check:
+
+- **Use the raw body,** exactly as it arrived. If your framework parses the JSON first and
+  you turn it back into text, the bytes can change and the signature will not match.
+- **Skip repeats.** Keep the `webhook-id` of each request you have handled and ignore a
+  request whose ID you have seen. Retries and **Send again** reuse the ID.
+
+## With a library
+
+The Standard Webhooks libraries check the signature and the timestamp for you. In
+JavaScript or TypeScript, with the
+[`standardwebhooks`](https://www.npmjs.com/package/standardwebhooks) package:
+
+<Code code={library} lang="ts" title="read-webhook.ts" />
+
+The [Standard Webhooks site](https://www.standardwebhooks.com/) lists libraries for other
+languages.
+
+## Without a library
+
+The signature is an HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<body>`, keyed with
+your secret: the part after `whsec_`, decoded from base64. The header holds one or more
+signatures separated by spaces, each written `v1,<base64>`. This Node.js function checks
+it, and refuses requests more than five minutes old so a captured request cannot be sent
+again later:
+
+<Code code={verify} lang="ts" title="verify-webhook.ts" />
+
+Use it with the raw body, for example in a route handler that receives a standard
+`Request`:
+
+```ts
+const body = await request.text();
+const ok = verifyWebhook(
+  process.env.PAPERTWIG_WEBHOOK_SECRET ?? "",
+  {
+    id: request.headers.get("webhook-id"),
+    timestamp: request.headers.get("webhook-timestamp"),
+    signature: request.headers.get("webhook-signature"),
+  },
+  body,
+);
+if (!ok) return new Response("Invalid signature", { status: 401 });
+```
+
+## Test it
+
+Add a webhook pointing at your endpoint, submit a response to one of its forms, and check
+the delivery log on the Webhooks page. **Send again** repeats a delivery, which is handy
+while you work on your endpoint.

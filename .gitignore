@@ -5,6 +5,7 @@ node_modules/
 .cloudflare/
 .wrangler/
 dist/
+.astro/
 .DS_Store
 *.log
 # Private business document, kept out of git

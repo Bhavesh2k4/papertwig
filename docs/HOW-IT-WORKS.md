@@ -93,8 +93,9 @@ unconfirmed; nothing is refused.
   - **Publish:** checks the draft; problems are listed and stop it. Publishing makes the
     page live at its link. Editing after that changes only the draft until you publish
     again; old responses keep the version they answered.
-  - **Share:** the link (copy, open), inline and popup embed code, the QR code (download SVG
-    or PNG; a designer for colours, logo and caption).
+  - **Share:** the link (copy, open), inline and popup embed code with **How embedding
+    works** (opens the docs in a new tab), the QR code (download SVG or PNG; a designer for
+    colours, logo and caption).
 - **Deleting a form** takes its page down and deletes its responses and files.
 
 ## A visitor filling in a form
@@ -147,6 +148,8 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
   5 min, 30 min, 2 h and 8 h, then show as Failed; **Send again** retries one.
 - The log shows the last 50 deliveries; deliveries older than 30 days are deleted.
 - ⋯ menu: **New secret** (the old one stops at once), **Delete** (the log goes too).
+- **Headers and retries** (folded) ends with **How to check signatures, with code**, which
+  opens the docs in a new tab.
 
 ## Analytics (Analytics tab)
 
@@ -163,6 +166,13 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
 - **Settings › Plan and usage:** the plan and this month's use against its limits.
 - **Account:** photo (from Google, or a drawn avatar), name, and the email you signed in
   with. The same in every workspace.
+
+## Customer docs (docs.papertwig.com)
+
+- A separate site: Introduction, Embed a form, Allowed sites, Receive webhooks, Verify
+  signatures. Sidebar, "On this page", search (type a word, results by page and heading);
+  light only. No sign-in, no emails, nothing stored. Preview: the `papertwig-docs-preview`
+  workers.dev address. An unknown address shows the docs' 404 page.
 
 ## Background timings (jobs Worker)
 

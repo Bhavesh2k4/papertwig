@@ -79,6 +79,10 @@ async function publishedForm(page: Page) {
     `<div data-papertwig-form="contact"></div>\n<script src="${host}/w.js" async></script>`,
   );
   expect(popup).toContain('<button type="button" data-papertwig-popup="contact">Contact</button>');
+  // The customer docs explain the snippets (apps/docs), in a new tab.
+  const docs = embed.getByRole("link", { name: /How embedding works/ });
+  await expect(docs).toHaveAttribute("href", "https://docs.papertwig.com/forms/embed/");
+  await expect(docs).toHaveAttribute("target", "_blank");
   return { host, formId: formIdOf(formUrl), inline: inline ?? "", popup: popup ?? "" };
 }
 

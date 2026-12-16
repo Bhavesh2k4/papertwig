@@ -5,12 +5,15 @@ import { contrastRatio } from "./contrast.ts";
 
 const uiRoot = join(import.meta.dirname, "..");
 const repoRoot = join(uiRoot, "..", "..");
-const themeCss = readFileSync(join(uiRoot, "theme.css"), "utf8");
+// The colour blocks live in tokens.css (shared with the docs site); theme.css imports it.
+const themeCss = ["tokens.css", "theme.css"]
+  .map((file) => readFileSync(join(uiRoot, file), "utf8"))
+  .join("\n");
 
 // Custom properties declared in one block, as written (a hex or a var() reference).
 function declarations(selector: RegExp): Map<string, string> {
   const block = themeCss.match(selector);
-  if (!block?.[1]) throw new Error(`theme.css has no block matching ${selector}`);
+  if (!block?.[1]) throw new Error(`tokens.css or theme.css has no block matching ${selector}`);
   const found = new Map<string, string>();
   for (const m of block[1].matchAll(/--([a-z0-9-]+):\s*([^;]+);/gi)) {
     if (m[1] && m[2]) found.set(m[1], m[2].trim().toLowerCase());
@@ -214,17 +217,20 @@ describe("light only", () => {
 });
 
 // Components use theme tokens, never raw hex values (AGENTS.md, UI standards).
-describe("no raw hex colours outside theme.css", () => {
+describe("no raw hex colours outside tokens.css", () => {
   const roots = [
     join(uiRoot, "src"),
     ...["app", "pages"].map((name) => join(repoRoot, "apps", name, "app")),
+    join(repoRoot, "apps", "docs", "src"),
   ];
 
   function files(dir: string): string[] {
     return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) return files(path);
-      return /\.(tsx?|css)$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : [];
+      return /\.(tsx?|css|astro)$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)
+        ? [path]
+        : [];
     });
   }
 

@@ -222,3 +222,13 @@ lands in that tool after sign-in.
 - Customer logo and one brand colour. Compute a readable text colour for it.
 - Large touch targets (44px), Enter to continue in step mode, visible progress.
 - Badge is small and quiet. No other advertising.
+
+## Customer docs (docs.papertwig.com)
+
+- Starlight's layout (`apps/docs`): sidebar of sections, "On this page", search. Quiet
+  volume, light only: the page is cream paper, text ink, links and the current page in
+  Pitcher blue (blue-700 text, blue-100 tint), the same tokens as the app
+  (`packages/ui/tokens.css`). Inter for text, Bricolage Grotesque for headings.
+- Header: the wordmark and a small "Docs" tag. Code blocks wrap on phones.
+- Plain words, short pages, one task each. Examples use placeholders (`acme`, "Sam
+  Example", `example.com`), never real customers.

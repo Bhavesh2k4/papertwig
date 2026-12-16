@@ -9,6 +9,7 @@
     "./contrast": "./src/contrast.ts",
     "./csv": "./src/csv.ts",
     "./dashboard": "./src/dashboard.ts",
+    "./docs-links": "./src/docs-links.ts",
     "./disposable-email": "./src/disposable-email.ts",
     "./email-domains": "./src/email-domains.ts",
     "./email-hint": "./src/email-hint.ts",

@@ -24,6 +24,8 @@
 ## Exit gate
 
 - [ ] Rollback of the loader tested.
-- [ ] Docs page: how to embed and how to verify a webhook.
+- [ ] Docs page: how to embed and how to verify a webhook. Written as the docs site
+      `docs.papertwig.com` (`apps/docs`, owner 2026-12-16; DECISIONS). Tick when preview
+      serves it after the merge.
 
 **Not now:** native integrations.

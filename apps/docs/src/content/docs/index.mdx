@@ -1,0 +1,33 @@
+---
+title: Introduction
+description: What Pitcher Forms does, and how projects, forms and their addresses fit together.
+---
+
+import { LinkCard, CardGrid } from "@astrojs/starlight/components";
+
+Papertwig makes small tools for people launching things. The first one is **Pitcher Forms**:
+forms and waitlists you build in the dashboard, publish, and share as a link, a QR code or
+part of your own site.
+
+## Projects and addresses
+
+Everything lives in a **project**. Each project gets its own address on `papertwig.link`,
+and each form in it gets a path on that address:
+
+```text
+https://acme.papertwig.link/contact      a form called "Contact"
+https://acme.papertwig.link/waitlist     the project's waitlist
+```
+
+Here `acme` stands for your project's name. A form's path is set from its name when you
+create it and does not change, so links you have shared keep working.
+
+A form shows nothing to visitors until you **publish** it. Changes after that go live the
+next time you publish.
+
+## Next steps
+
+<CardGrid>
+  <LinkCard title="Embed a form" href="/forms/embed/" description="Show a form inside your own site, in the page or behind a button." />
+  <LinkCard title="Receive webhooks" href="/webhooks/receive/" description="Get each new response on your server as it arrives." />
+</CardGrid>
