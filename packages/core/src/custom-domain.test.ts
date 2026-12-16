@@ -4,9 +4,11 @@ import {
   domainAllowance,
   domainFits,
   hasOwnershipValue,
+  maxExtraDomains,
   ownershipRecord,
   parseHostname,
 } from "./custom-domain.ts";
+import { PLANS } from "./plans.ts";
 
 describe("parseHostname", () => {
   it.each([
@@ -71,6 +73,11 @@ describe("domain allowance", () => {
   it("adds extras only where the plan sells them", () => {
     expect(domainAllowance(5, 2, true)).toBe(7);
     expect(domainAllowance(1, 2, false)).toBe(1);
+  });
+
+  it("caps extras at one domain per project: Pro 20 projects, 5 included, 15 extras", () => {
+    expect(maxExtraDomains(PLANS.pro.limits)).toBe(15);
+    expect(maxExtraDomains({ projects: 3, customDomains: 5 })).toBe(0);
     expect(domainAllowance(5, -1, true)).toBe(5);
   });
 

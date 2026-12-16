@@ -1,4 +1,5 @@
 import { activeUpgrade, BILLING_ERRORS, type BillingProvider } from "@papertwig/core/billing";
+import { maxExtraDomains } from "@papertwig/core/custom-domain";
 import { PLANS } from "@papertwig/core/plans";
 import type { SubscriptionDetails } from "@papertwig/db/billing";
 import {
@@ -35,6 +36,7 @@ export const EXTRA_ERRORS = {
   dropping:
     "Fewer extra domains are set for your renewal. Keep them first, then add one. Nothing was charged.",
   none: "You have no extra domains to remove.",
+  full: `Pro has room for ${PLANS.pro.limits.projects} custom domains, one per project, and you have them all. Nothing was charged.`,
 } as const;
 
 type Found = { provider: BillingProvider; sub: SubscriptionDetails; price: string };
@@ -55,10 +57,13 @@ async function checked(
   return { ok: true, value: { provider: found.provider, sub, price } };
 }
 
-/** Checks for one more: nothing else may be waiting for the renewal. */
+/** Checks for one more: room for it, and nothing else waiting for the renewal. */
 async function checkedAdd(deps: ExtrasDeps) {
   const found = await checked(deps);
   if (!found.ok) return found;
+  if (found.value.sub.extraDomains >= maxExtraDomains(PLANS.pro.limits)) {
+    return fail(EXTRA_ERRORS.full);
+  }
   const waiting = found.value.sub.scheduledChange;
   if (waiting) {
     return fail(

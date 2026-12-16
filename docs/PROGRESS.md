@@ -6,7 +6,7 @@ Keep this short. Replace old detail with the current state.
 (PRs #61 to #67), slices 5 and 6 in PR #68 (merged and deployed to preview 2026-12-16).
 A real custom domain works on preview (2026-12-17). Next on preview: extra domains in Dodo
 test mode, then the earlier slices' test-mode checks; then 4b (badge toggle, instant
-emails, views meter). Phase 8b (MCP server) planned in PR #69.
+emails, views meter). Phase 8b (MCP server) planned (PR #69, merged).
 **Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
 invites, 7 Acorn Feedback, 8 Dandelion Testimonials, 8b MCP server (Starter and Pro), 9 UI,
 checks and docs, 10 templates, 11 pricing check, 12 launch (last).
@@ -35,6 +35,11 @@ preview and production with the next deploy.
   certificate valid; the form loads and a submission arrived (Turnstile through the frame).
   Resolvers that had looked the name up before the records existed answered "no such name"
   for up to 10 minutes (the zone's negative caching).
+- Extras capped at 15 on Pro (one domain per project; owner, 2026-12-17).
+- The owner's preview account is blocked: a Starter to Pro test payment from 2026-12-16
+  11:17 UTC (before PR #67's waiting upgrades reached preview) still shows "processing" in
+  Dodo, and Dodo refuses every change (409) until it settles, so the Plan page says the last
+  change is waiting. Extras are to be tried on a second preview account meanwhile.
 - Not tested yet: an extra domain added and removed in Dodo test mode (monthly and yearly),
   a downgrade to Starter pausing domains past the limit.
 

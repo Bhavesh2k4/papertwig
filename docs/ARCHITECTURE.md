@@ -468,7 +468,8 @@ token's hostname against the pages host.
 
 **Extra custom domains** (owner, 2026-12-16): $3 a month or $25 a year each, a Dodo add-on
 on the same Pro subscription in its interval (`BillingProvider` setExtraDomains and
-previewExtraDomains). One more now: monthly free until the renewal (`do_not_bill`), yearly
+previewExtraDomains). At most 15 (core `maxExtraDomains`: Pro's projects minus its included
+domains, since a domain needs a project). One more now: monthly free until the renewal (`do_not_bill`), yearly
 the prorated rest of the year, counted once paid. One fewer waits for the renewal. A
 switch between intervals carries the extras to the other add-on; a switch to Starter
 drops them. The count comes back on the subscription (webhook or sync) as

@@ -168,6 +168,20 @@ describe("addExtraDomain", () => {
     expect(message(await addExtraDomain(deps(dropping)))).toBe(EXTRA_ERRORS.dropping);
   });
 
+  it("refuses past one domain per project (15 extras on Pro) and asks Dodo nothing", async () => {
+    const full: SubscriptionDetails = { ...PRO, extraDomains: 15 };
+    const dodo = provider();
+    expect(message(await addExtraDomain(deps(full, full, { provider: dodo })))).toBe(
+      EXTRA_ERRORS.full,
+    );
+    expect(message(await previewExtraDomain(deps({ ...YEARLY, extraDomains: 15 })))).toBe(
+      EXTRA_ERRORS.full,
+    );
+    expect(dodo.setExtraDomains).not.toHaveBeenCalled();
+    const room = deps({ ...PRO, extraDomains: 14 }, { ...PRO, extraDomains: 15 });
+    expect((await addExtraDomain(room)).ok).toBe(true);
+  });
+
   it("says so when Dodo refuses, and saves nothing", async () => {
     const d = deps(PRO, PRO, {
       provider: provider({
