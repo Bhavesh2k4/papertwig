@@ -64,12 +64,13 @@ export function dodoApi(config: BillingConfig): DodoApi {
 }
 
 // The part of an event we read: what it is and what it is about. Everything else in the
-// body (the customer's name and email among it) is neither kept nor logged.
+// body (the customer's name and email among it) is neither kept nor logged. Either id may be
+// null: subscription events carry `payment_id`, set only on `subscription.renewed`.
 const DodoEvent = z.object({
   type: z.string().min(1).max(100),
   data: z.object({
-    subscription_id: z.string().min(1).max(200).optional(),
-    payment_id: z.string().min(1).max(200).optional(),
+    subscription_id: z.string().min(1).max(200).nullish(),
+    payment_id: z.string().min(1).max(200).nullish(),
   }),
 });
 
