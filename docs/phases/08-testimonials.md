@@ -33,3 +33,5 @@ product reference (ideas only; no text or code copied).
 **Not now:** video hosting or recording in the browser, importing from other platforms (no
 scraping), social share images. The `/testimonials` landing page and our own wall are in
 Phase 12.
+
+**Next:** Phase 8b, the MCP server (`08b-mcp.md`).

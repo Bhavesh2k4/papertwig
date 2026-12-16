@@ -7,8 +7,8 @@ Keep this short. Replace old detail with the current state.
 branch `billing-watch-domains`, not pushed. Next: try all of it on preview (Dodo test mode,
 Cloudflare for SaaS), then 4b (badge toggle, instant emails, views meter).
 **Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
-invites, 7 Acorn Feedback, 8 Dandelion Testimonials, 9 UI, checks and docs, 10 templates,
-11 pricing check, 12 launch (last).
+invites, 7 Acorn Feedback, 8 Dandelion Testimonials, 8b MCP server (Starter and Pro), 9 UI,
+checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
