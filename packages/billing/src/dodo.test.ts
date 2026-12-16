@@ -36,6 +36,8 @@ function fakeApi(overrides: Partial<DodoApi> = {}): DodoApi {
     })),
     cancelChangePlan: vi.fn(async () => undefined),
     updateSubscription: vi.fn(async () => ({})),
+    listSubscriptions: vi.fn(async () => []),
+    listWebhooks: vi.fn(async () => []),
     ...overrides,
   };
 }
@@ -531,5 +533,63 @@ describe("changing plan", () => {
     expect(await provider.previewChange("sub_1", target)).toEqual(failure);
     expect(await provider.cancelScheduledChange("sub_1")).toEqual(failure);
     expect(await provider.resume("sub_1")).toEqual(failure);
+  });
+});
+
+describe("the regular check's reads (slice 5)", () => {
+  it("lists a customer's subscriptions newest first", async () => {
+    const api = fakeApi({
+      listSubscriptions: vi.fn(async () => [
+        { subscription_id: "sub_old", created_at: "2026-11-01T00:00:00Z" },
+        { subscription_id: "sub_new", created_at: "2026-12-01T00:00:00Z" },
+      ]),
+    });
+    const result = await createDodoProvider(config, api, null).subscriptionsOf("cus_1");
+    expect(result).toEqual({ ok: true, subscriptionIds: ["sub_new", "sub_old"] });
+    expect(api.listSubscriptions).toHaveBeenCalledWith("cus_1");
+  });
+
+  it("finds our webhook endpoint by its URL", async () => {
+    const url = "https://papertwig.com/api/billing/dodo";
+    const api = fakeApi({
+      listWebhooks: vi.fn(async () => [
+        { url: "https://elsewhere.example/hook", disabled: false },
+        { url, disabled: true, filter_types: ["subscription.active"] },
+      ]),
+    });
+    const provider = createDodoProvider(config, api, null);
+    expect(await provider.webhookEndpoint(url)).toEqual({
+      ok: true,
+      endpoint: { disabled: true, eventTypes: ["subscription.active"] },
+    });
+    expect(await provider.webhookEndpoint("https://papertwig.com/other")).toEqual({
+      ok: true,
+      endpoint: null,
+    });
+  });
+
+  it("reads no filter as every event, and fails typed when Dodo can't be read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const url = "https://papertwig.com/api/billing/dodo";
+    const open = createDodoProvider(
+      config,
+      fakeApi({ listWebhooks: vi.fn(async () => [{ url, filter_types: null }]) }),
+      null,
+    );
+    expect(await open.webhookEndpoint(url)).toEqual({
+      ok: true,
+      endpoint: { disabled: false, eventTypes: null },
+    });
+    const reject = vi.fn(async () => {
+      throw Object.assign(new Error("forbidden"), { status: 403 });
+    });
+    const down = createDodoProvider(
+      config,
+      fakeApi({ listWebhooks: reject, listSubscriptions: reject }),
+      null,
+    );
+    const failure = { ok: false, error: "unavailable" };
+    expect(await down.webhookEndpoint(url)).toEqual(failure);
+    expect(await down.subscriptionsOf("cus_1")).toEqual(failure);
   });
 });

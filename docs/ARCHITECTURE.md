@@ -115,8 +115,8 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `webhook_endpoint` | workspace_id, url, secret (sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the endpoint id), active; no events column while there is one event |
 | `webhook_delivery` | workspace_id, endpoint_id (cascade), event, submission_id and submission_created_at (no foreign key: a deleted response leaves its log line), status (pending, delivered, failed, gone, skipped), attempts, next_attempt_at (set only while pending), last_status_code, last_error (a short code), delivered_at; unique (endpoint_id, submission_id, event); its id is the `webhook-id` header |
 | `outbox` | workspace_id, topic, payload, attempts, processed_at |
-| `billing_customer` | user_id (primary key; the account pays, not the workspace), provider, provider_customer_id (unique per provider); made just before the person's first checkout, so the portal can open |
-| `subscription` | user_id (primary key), provider, provider_customer_id, provider_subscription_id (unique per provider), plan_key (starter, pro), status (pending, active, past_due, on_hold, paused, cancelled, failed, expired), interval (monthly, yearly), current_period_end, cancel_at_period_end, scheduled_plan_key, scheduled_interval and scheduled_at (a switch waiting for the period's end: all three or none), status_since, payment_failed_at (first failure since last paid), pending_plan_key, pending_interval, pending_payment_id and pending_since (an upgrade waiting for its payment: all four or none), upgrade_failed_plan_key and upgrade_failed_at; a workspace's plan is decided by core `planOf` from these and the time now (see Billing) |
+| `billing_customer` | user_id (primary key; the account pays, not the workspace), provider, provider_customer_id (unique per provider), checked_at (the billing check's last look for its subscription); made just before the person's first checkout, so the portal can open |
+| `subscription` | user_id (primary key), provider, provider_customer_id, provider_subscription_id (unique per provider), plan_key (starter, pro), status (pending, active, past_due, on_hold, paused, cancelled, failed, expired), interval (monthly, yearly), current_period_end, cancel_at_period_end, scheduled_plan_key, scheduled_interval and scheduled_at (a switch waiting for the period's end: all three or none), status_since, payment_failed_at (first failure since last paid), pending_plan_key, pending_interval, pending_payment_id and pending_since (an upgrade waiting for its payment: all four or none), upgrade_failed_plan_key and upgrade_failed_at, checked_at (the billing check's last comparison with the provider); a workspace's plan is decided by core `planOf` from these and the time now (see Billing) |
 | `billing_event` | primary key (provider, event_id: the `webhook-id` of a delivery), type, created_at; one row per webhook event handled, no body (it names the customer) |
 | `usage_counter` | primary key (workspace_id, metric, period); metric responses, views or emails; period `YYYY-MM` (UTC) |
 | `stats_daily` | unique (workspace_id, resource_type, resource_id, day) |
@@ -367,7 +367,10 @@ browser downloads only the font the page's text uses. No theme keeps theme.css's
 
 **Billing.** `BillingProvider` (core `billing.ts`) offers createCustomer, createCheckout,
 createPortal, verifyWebhook, getSubscription, subscriptionOfPayment, previewChange,
-changePlan, cancelScheduledChange and resume; the Dodo adapter is `apps/app/lib/billing`.
+changePlan, cancelScheduledChange, resume, paymentOutcome, subscriptionsOf and
+webhookEndpoint; the Dodo adapter, webhook handling and the billing check are
+`packages/billing` (the app and jobs Workers both use it), the Plan page's flows
+`apps/app/lib/billing`.
 The account (person) pays, not the workspace (owner, 2026-12-16): `subscription` and
 `billing_customer` are keyed by user, a workspace's plan is its owner's, and plan limits
 cover all of a person's workspaces together (shared usage arrives with more workspaces).
@@ -426,6 +429,20 @@ timestamps). A failure rolls the event back and answers 500, so Dodo sends it ag
 product or customer that is not ours is recorded and dropped. An ended subscription never
 replaces a different one that can still charge. Entitlements are read from our database,
 never live from Dodo.
+
+**Billing check** (Phase 6 slice 5): Dodo retries a failing webhook 8 times over about 38
+hours, then stops and tells nobody; a disabled endpoint goes quiet. So every 10 minutes the
+jobs Worker's minute task queues one `billing.check` message (its own run, so its Dodo
+requests don't share the minute task's budget), and the consumer (`packages/billing`
+`reconcile.ts`) reads up to 5 subscriptions again with the webhook's own lock-read-save:
+upgrades waiting for their payment first, then those checked longest ago, every one that
+can still charge and ended ones for a week. Up to 2 customers whose checkout began 15
+minutes to a week ago with no subscription saved are looked up too (a checkout whose
+webhook never came). Once an hour it checks our endpoint at Dodo: there, enabled, sending
+the events core `NEEDED_BILLING_EVENTS` names. A save that changed our row (db
+`saveSubscription` answers "unchanged" otherwise), an endpoint problem, or a run whose every
+read failed emails `ALERT_EMAIL` (`opsAlertEmail`), at most one of each kind a day
+(Resend's idempotency key). Ids only in the email and logs.
 
 ## Environments
 

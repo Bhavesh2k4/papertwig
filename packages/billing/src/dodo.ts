@@ -63,6 +63,12 @@ export type DodoApi = {
     subscriptionId: string,
     params: { cancel_at_next_billing_date: boolean },
   ): Promise<unknown>;
+  /** One page of a customer's subscriptions; few people have more than one. */
+  listSubscriptions(customerId: string): Promise<{ subscription_id: string; created_at: string }[]>;
+  /** Every webhook endpoint of the business (a handful). */
+  listWebhooks(): Promise<
+    { url: string; disabled?: boolean | null; filter_types?: string[] | null }[]
+  >;
 };
 
 export type ChangePlanParams = {
@@ -107,6 +113,13 @@ export function dodoApi(config: BillingConfig): DodoApi {
     cancelChangePlan: (subscriptionId) => client.subscriptions.cancelChangePlan(subscriptionId),
     updateSubscription: (subscriptionId, params) =>
       client.subscriptions.update(subscriptionId, params),
+    listSubscriptions: async (customerId) =>
+      (await client.subscriptions.list({ customer_id: customerId, page_size: 20 })).items,
+    listWebhooks: async () => {
+      const all = [];
+      for await (const endpoint of client.webhooks.list()) all.push(endpoint);
+      return all;
+    },
   };
 }
 
@@ -362,6 +375,30 @@ export function createDodoProvider(
         return { ok: true, outcome: paymentOutcomeOf(payment.status) };
       } catch (err) {
         return failed("payment_outcome", err);
+      }
+    },
+
+    async subscriptionsOf(customerId) {
+      try {
+        const subs = await api.listSubscriptions(customerId);
+        const newest = [...subs].sort((a, b) => b.created_at.localeCompare(a.created_at));
+        return { ok: true, subscriptionIds: newest.map((s) => s.subscription_id) };
+      } catch (err) {
+        return failed("list_subscriptions", err);
+      }
+    },
+
+    async webhookEndpoint(url) {
+      try {
+        const found = (await api.listWebhooks()).find((w) => w.url === url);
+        return {
+          ok: true,
+          endpoint: found
+            ? { disabled: found.disabled === true, eventTypes: found.filter_types ?? null }
+            : null,
+        };
+      } catch (err) {
+        return failed("webhook_endpoint", err);
       }
     },
   };

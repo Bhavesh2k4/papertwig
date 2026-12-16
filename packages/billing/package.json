@@ -1,0 +1,32 @@
+{
+  "name": "@papertwig/billing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./config": "./src/config.ts",
+    "./dodo": "./src/dodo.ts",
+    "./reconcile": "./src/reconcile.ts",
+    "./webhook": "./src/webhook.ts",
+    "./webhook-store": "./src/webhook-store.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@papertwig/config": "workspace:*",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1",
+    "typescript": "6.0.3",
+    "uuidv7": "1.2.1"
+  },
+  "dependencies": {
+    "@papertwig/core": "workspace:*",
+    "@papertwig/db": "workspace:*",
+    "@papertwig/platform": "workspace:*",
+    "dodopayments": "2.66.0",
+    "drizzle-orm": "0.45.4",
+    "zod": "4.6.7"
+  }
+}

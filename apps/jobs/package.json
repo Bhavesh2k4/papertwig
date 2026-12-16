@@ -18,6 +18,7 @@
     "vite": "8.3.8"
   },
   "dependencies": {
+    "@papertwig/billing": "workspace:*",
     "@papertwig/core": "workspace:*",
     "@papertwig/db": "workspace:*",
     "@papertwig/email": "workspace:*",

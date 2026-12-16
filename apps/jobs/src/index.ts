@@ -1,4 +1,8 @@
 import { env, waitUntil } from "cloudflare:workers";
+import { parseBillingConfig } from "@papertwig/billing/config";
+import { createDodoProvider, dodoApi } from "@papertwig/billing/dodo";
+import { checkBilling } from "@papertwig/billing/reconcile";
+import { webhookStore } from "@papertwig/billing/webhook-store";
 import {
   currentPeriod,
   importSealKey,
@@ -6,7 +10,10 @@ import {
   PLANS,
   RESPONSE_DIGEST_CRON,
 } from "@papertwig/core";
+import type { BillingProvider } from "@papertwig/core/billing";
 import { ROLLUP_MINUTE } from "@papertwig/core/form-events";
+import { customersToCheck, markChecked, subscriptionsToCheck } from "@papertwig/db/billing";
+import type { Db } from "@papertwig/db/outbox";
 import { findStaleOutbox, processOutboxMessage } from "@papertwig/db/outbox";
 import { readSnapshotSource } from "@papertwig/db/public-form";
 import { sweepUnattachedUploads } from "@papertwig/db/public-upload";
@@ -22,7 +29,7 @@ import {
   readDeliveryTarget,
 } from "@papertwig/db/webhook-delivery";
 import { workspacePlan } from "@papertwig/db/workspace";
-import { sendEmail } from "@papertwig/email";
+import { IDEMPOTENCY_KEY_USED, opsAlertEmail, sendEmail } from "@papertwig/email";
 import { parseEnv } from "@papertwig/platform";
 import { withDb } from "@papertwig/platform/db";
 import { deleteFiles, fileKey } from "@papertwig/platform/files";
@@ -43,6 +50,14 @@ const SWEEP_LIMIT = 50;
 const UNATTACHED_AFTER_MS = 24 * 3600_000;
 const UPLOAD_SWEEP_LIMIT = 200;
 const UPLOAD_SWEEP_EVERY_MINUTES = 10;
+
+// The billing check (Phase 6 slice 5): every 10 minutes, at minute 3, 13, 23 and so on;
+// the webhook endpoint too at minute 3. It runs as a queue message, not in this minute
+// task, so its requests to Dodo don't share this run's budget (Workers Free: 50 a run;
+// customer webhooks take up to 36). A lost message is made up for 10 minutes later.
+const BILLING_CHECK_EVERY_MINUTES = 10;
+const BILLING_CHECK_MINUTE = 3;
+const BillingCheckTask = z.object({ task: z.literal("billing.check"), endpoint: z.boolean() });
 
 // A queue takes at most 100 messages in one sendBatch.
 const QUEUE_BATCH = 100;
@@ -124,7 +139,12 @@ export default {
       appUrl: APP_URL,
     });
     await withDb(env.HYPERDRIVE, waitUntil, (db) =>
-      consume(batch.messages, (body) => processOutboxMessage(db, key, body, handlers)),
+      consume(batch.messages, async (body) => {
+        const task = BillingCheckTask.safeParse(body);
+        if (!task.success) return processOutboxMessage(db, key, body, handlers);
+        await runBillingCheck(db, task.data.endpoint);
+        return "done";
+      }),
     );
   },
 
@@ -154,6 +174,7 @@ export default {
       log.info("uploads.sweep", { deleted: swept.length });
     }
     if (new Date(controller.scheduledTime).getUTCMinutes() === ROLLUP_MINUTE) await rollUpStats();
+    await queueBillingCheck(new Date(controller.scheduledTime));
     // Last, so a webhook failure (such as a missing key) never holds up the tasks above.
     await sendWebhooks(new Date(controller.scheduledTime));
   },
@@ -171,6 +192,80 @@ async function queueDigests(at: Date): Promise<void> {
     await env.QUEUE.sendBatch(batch.map((id) => ({ body: { id } satisfies OutboxMessage })));
   }
   log.info("digest.queue", { day, workspaces: ids.length });
+}
+
+// The billing check's turn: a queue message (see BILLING_CHECK_EVERY_MINUTES). A failed send
+// is logged; the next turn makes up for it.
+async function queueBillingCheck(at: Date): Promise<void> {
+  const minute = at.getUTCMinutes();
+  if (minute % BILLING_CHECK_EVERY_MINUTES !== BILLING_CHECK_MINUTE) return;
+  try {
+    await env.QUEUE.send({
+      task: "billing.check",
+      endpoint: minute === BILLING_CHECK_MINUTE,
+    } satisfies z.infer<typeof BillingCheckTask>);
+  } catch (err) {
+    log.error("billing.check", { error: err instanceof Error ? err.name : "unknown" });
+  }
+}
+
+/** The payment provider, or null while billing is off here (or misconfigured, logged). */
+function billingProvider(): BillingProvider | null {
+  const result = parseBillingConfig({
+    DODO_PAYMENTS_API_KEY: env.DODO_PAYMENTS_API_KEY,
+    DODO_PAYMENTS_ENVIRONMENT: env.DODO_PAYMENTS_ENVIRONMENT,
+    DODO_PRODUCT_STARTER_MONTHLY: env.DODO_PRODUCT_STARTER_MONTHLY,
+    DODO_PRODUCT_STARTER_YEARLY: env.DODO_PRODUCT_STARTER_YEARLY,
+    DODO_PRODUCT_PRO_MONTHLY: env.DODO_PRODUCT_PRO_MONTHLY,
+    DODO_PRODUCT_PRO_YEARLY: env.DODO_PRODUCT_PRO_YEARLY,
+  });
+  if (result.status === "invalid") log.error("jobs.env", { error: result.error });
+  if (result.status !== "on") return null;
+  // No webhook key: the check never verifies a delivery.
+  return createDodoProvider(result.config, dodoApi(result.config), null);
+}
+
+// The billing check (Phase 6 slice 5; billing reconcile.ts). Never throws: a run that fails
+// is logged and the next one, 10 minutes later, starts over.
+async function runBillingCheck(db: Db, endpoint: boolean): Promise<void> {
+  const provider = billingProvider();
+  if (!provider) {
+    log.info("billing.check", { skipped: "off" });
+    return;
+  }
+  try {
+    const { RESEND_API_KEY, APP_URL } = secrets();
+    const alertTo = z.email().safeParse(env.ALERT_EMAIL);
+    const webhookUrl = new URL("/api/billing/dodo", APP_URL).toString();
+    await checkBilling({
+      provider,
+      transaction: (work) => db.transaction((tx) => work(webhookStore(tx, provider.name))),
+      now: () => new Date(),
+      webhookUrl,
+      // Dodo can't reach a local app, so only deployed Workers check the endpoint.
+      checkEndpoint: endpoint && webhookUrl.startsWith("https://"),
+      subscriptionsToCheck: (now, limit) => subscriptionsToCheck(db, provider.name, now, limit),
+      customersToCheck: (now, limit) => customersToCheck(db, provider.name, now, limit),
+      markChecked: (target, at) => markChecked(db, provider.name, target, at),
+      alert: async (alert) => {
+        if (!alertTo.success) {
+          log.warn("billing.alert", { kind: alert.kind, sent: false });
+          return;
+        }
+        // One of each kind a day: the same key again is refused or answered from before.
+        const day = new Date().toISOString().slice(0, 10);
+        const sent = await sendEmail(
+          RESEND_API_KEY,
+          { from: env.EMAIL_FROM, to: alertTo.data, ...opsAlertEmail(alert) },
+          `billing-alert:${alert.kind}:${day}`,
+        );
+        if (!sent.ok && sent.code !== IDEMPOTENCY_KEY_USED) throw new Error(sent.code);
+        log.warn("billing.alert", { kind: alert.kind, sent: sent.ok });
+      },
+    });
+  } catch (err) {
+    log.error("billing.check", { error: err instanceof Error ? err.name : "unknown" });
+  }
 }
 
 // Due webhook deliveries (Phase 5 slice 4), and once an hour the old ones' cleanup.

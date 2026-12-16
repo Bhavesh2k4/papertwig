@@ -1,4 +1,8 @@
 import { env, waitUntil } from "cloudflare:workers";
+import { parseBillingConfig } from "@papertwig/billing/config";
+import { createDodoProvider, dodoApi } from "@papertwig/billing/dodo";
+import type { WebhookDeps } from "@papertwig/billing/webhook";
+import { webhookStore } from "@papertwig/billing/webhook-store";
 import {
   importFileLinkKey,
   importSealKey,
@@ -20,10 +24,6 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { type Auth, createAuth } from "./auth.ts";
-import { parseBillingConfig } from "./billing/config.ts";
-import { createDodoProvider, dodoApi } from "./billing/dodo.ts";
-import type { WebhookDeps } from "./billing/webhook.ts";
-import { webhookStore } from "./billing/webhook-store.ts";
 
 // The app's only reader of Cloudflare bindings and secrets. Everything else asks here.
 
@@ -126,7 +126,7 @@ function billingWebhookKey(): string | null {
 }
 
 /**
- * What a billing webhook needs (lib/billing/webhook.ts). No provider without the webhook key
+ * What a billing webhook needs (billing webhook.ts). No provider without the webhook key
  * (answered 503). The database is opened only once a delivery has passed its signature check.
  */
 export function billingWebhookDeps(): WebhookDeps {

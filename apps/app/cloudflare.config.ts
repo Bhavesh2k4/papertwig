@@ -61,7 +61,7 @@ export default defineConfig({
       // Worker's.
       SELF_VISIT_KEY: bindings.secret(),
       // Billing (Phase 6): the Dodo API key, its mode and the four products (plan and
-      // interval). All or none (lib/billing/config.ts): with none billing is off. Product ids
+      // interval). All or none (billing config.ts): with none billing is off. Product ids
       // are not secret; they are set like PAGES_URL because they differ per environment.
       // Preview is always test mode. A deploy fails while any declared secret is unset, so
       // every deployed app Worker has them (DECISIONS 2026-12-16).

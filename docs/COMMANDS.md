@@ -17,8 +17,9 @@ All local values live in one git-ignored file, `secrets/.env`. `secrets/.env.exa
 app's Vite `envDir` and the database scripts read it. A Worker gets only the secrets its
 `cloudflare.config.ts` declares, so the pages Worker sees only `PAGES_URL`, `APP_URL`,
 `FILE_LINK_KEY`, `SELF_VISIT_KEY`, `OUTBOX_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, and the jobs Worker only
-`OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `RESEND_API_KEY` and `APP_URL` (`pnpm dev` sets `APP_URL` itself). Only the app
-Worker gets the `DODO_*` billing values. Deployed Workers never read it.
+`OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `RESEND_API_KEY`, `APP_URL` (`pnpm dev` sets `APP_URL` itself), the six `DODO_*`
+billing values (not the webhook key) and `ALERT_EMAIL`. The app Worker gets every `DODO_*`
+value. Deployed Workers never read it.
 
 Local values (never reused anywhere else):
 
@@ -52,7 +53,7 @@ Local values (never reused anywhere else):
 - Billing (optional; leave all six blank and paid plans show as not on sale):
   `DODO_PAYMENTS_API_KEY` (a Dodo **test mode** key, `dodo_test_...`, made under Developer
   › API Keys with Customers and Checkout Sessions set to Write, and Subscriptions and
-  Payments to Read for webhooks), `DODO_PAYMENTS_ENVIRONMENT=test_mode`
+  Payments and Webhooks to Read, for webhooks and the billing check), `DODO_PAYMENTS_ENVIRONMENT=test_mode`
   and the four test products' ids (`pdt_...`): `DODO_PRODUCT_STARTER_MONTHLY`,
   `DODO_PRODUCT_STARTER_YEARLY`, `DODO_PRODUCT_PRO_MONTHLY`, `DODO_PRODUCT_PRO_YEARLY`
   (subscriptions in USD at the prices in `packages/core/src/plans.ts`). Some but not all
@@ -61,6 +62,9 @@ Local values (never reused anywhere else):
   `DODO_PAYMENTS_WEBHOOK_KEY` (the `whsec_...` signing secret of a Dodo webhook endpoint)
   is apart from the six: without it `/api/billing/dodo` answers 503. Dodo cannot reach
   this machine, so locally it is used only by tests; real webhooks are tried on preview.
+  With the six set, `pnpm dev`'s jobs Worker runs the billing check every 10 minutes
+  against test mode. `ALERT_EMAIL` (optional locally): where its alerts go; blank, they
+  are only logged.
 - The `PREVIEW_*` and `PRODUCTION_*` lines are the owner's copies of remote values.
   Nothing reads them; the deployed Workers get theirs with `cf`.
 
@@ -177,7 +181,9 @@ an unknown path there.
   values), and in production `DODO_PAYMENTS_ENVIRONMENT=live_mode` (preview's config fixes
   `test_mode`). `DODO_PAYMENTS_WEBHOOK_KEY`: the signing secret of that environment's
   webhook endpoint in Dodo (Developer › Webhooks, URL `<app origin>/api/billing/dodo`,
-  events: subscription, refund and dispute).
+  events: subscription, payment, refund and dispute, or every event; the hourly billing
+  check emails `ALERT_EMAIL` if one is missing). The key needs Webhooks: Read for that
+  check.
   Pages Worker: `PAGES_URL`, `FILE_LINK_KEY`, `SELF_VISIT_KEY` and `OUTBOX_KEY` (same values
   as the app's),
   `APP_URL` (same value as the jobs Worker's; every form page fails without it),
@@ -186,7 +192,9 @@ an unknown path there.
   `OUTBOX_KEY` and `WEBHOOK_ENCRYPTION_KEY` (same values as the app's in that environment),
   `RESEND_API_KEY`, `APP_URL`
   (the app's origin, for links in emails; not secret, same value as the app's
-  `BETTER_AUTH_URL`).
+  `BETTER_AUTH_URL`), the same `DODO_*` values as the app's except the webhook key (six;
+  five on preview) for the billing check, and `ALERT_EMAIL` (who gets its alerts: the
+  owner's address).
 - Per environment, the Workers also need a Hyperdrive config (caching off, direct Neon
   host; its ID goes in `HYPERDRIVE_IDS` in `packages/platform/src/resources.ts`) and the
   queues `papertwig-outbox[-preview]` and `papertwig-outbox[-preview]-dlq`, and the KV

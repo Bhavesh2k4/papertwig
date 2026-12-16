@@ -37,6 +37,8 @@ function fakeProvider(overrides: Partial<BillingProvider> = {}): BillingProvider
     cancelScheduledChange: vi.fn(),
     resume: vi.fn(),
     paymentOutcome: vi.fn(async () => ({ ok: true as const, outcome: "processing" as const })),
+    subscriptionsOf: vi.fn(),
+    webhookEndpoint: vi.fn(),
     ...overrides,
   };
 }

@@ -16,6 +16,9 @@ export const billingCustomer = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     provider: text("provider").notNull(),
     providerCustomerId: text("provider_customer_id").notNull(),
+    // When the regular check (slice 5) last asked the provider for this customer's
+    // subscriptions: a checkout whose webhook never came is found that way.
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique("billing_customer_provider_customer_unique").on(t.provider, t.providerCustomerId)],
@@ -59,6 +62,8 @@ export const subscription = pgTable(
     // The last upgrade whose payment failed, for the Plan page: both, or none.
     upgradeFailedPlanKey: text("upgrade_failed_plan_key"),
     upgradeFailedAt: timestamp("upgrade_failed_at", { withTimezone: true }),
+    // When the regular check (slice 5) last compared this row with the provider.
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

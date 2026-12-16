@@ -227,6 +227,9 @@ importers:
       '@dnd-kit/utilities':
         specifier: 3.2.2
         version: 3.2.2(react@19.3.1)
+      '@papertwig/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@papertwig/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -242,9 +245,6 @@ importers:
       better-auth:
         specifier: 1.7.29
         version: 1.7.29(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.11)(vite@8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)))
-      dodopayments:
-        specifier: 2.66.0
-        version: 2.66.0
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
@@ -361,6 +361,9 @@ importers:
 
   apps/jobs:
     dependencies:
+      '@papertwig/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@papertwig/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -480,6 +483,46 @@ importers:
       vite:
         specifier: 8.3.8
         version: 8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
+
+  packages/billing:
+    dependencies:
+      '@papertwig/core':
+        specifier: workspace:*
+        version: link:../core
+      '@papertwig/db':
+        specifier: workspace:*
+        version: link:../db
+      '@papertwig/platform':
+        specifier: workspace:*
+        version: link:../platform
+      dodopayments:
+        specifier: 2.66.0
+        version: 2.66.0
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@papertwig/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      uuidv7:
+        specifier: 1.2.1
+        version: 1.2.1
 
   packages/config: {}
 

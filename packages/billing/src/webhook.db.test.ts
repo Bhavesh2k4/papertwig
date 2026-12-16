@@ -1,15 +1,22 @@
 import { webhookHeaders } from "@papertwig/core/webhook";
 import { schema } from "@papertwig/db";
-import { getSubscriptionDetails, saveBillingCustomer } from "@papertwig/db/billing";
+import {
+  customersToCheck,
+  getSubscriptionDetails,
+  markChecked,
+  saveBillingCustomer,
+  subscriptionsToCheck,
+} from "@papertwig/db/billing";
 import { createTestDatabase } from "@papertwig/db/test-database";
 import { ensureWorkspace, workspacePlan } from "@papertwig/db/workspace";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BillingConfig } from "./config.ts";
 import { createDodoProvider, type DodoApi } from "./dodo.ts";
+import { type Alert, type CheckDeps, checkBilling } from "./reconcile.ts";
 import { handleBillingWebhook, syncSubscription, type WebhookDeps } from "./webhook.ts";
 import { webhookStore } from "./webhook-store.ts";
 
@@ -29,6 +36,8 @@ const config: BillingConfig = {
 
 type DodoSub = {
   customer: string;
+  /** When Dodo made it; the order a customer's subscriptions are listed in. */
+  created?: string;
   product: string;
   status: string;
   next: string;
@@ -70,7 +79,14 @@ const api: DodoApi = {
   previewChangePlan: vi.fn(),
   cancelChangePlan: vi.fn(),
   updateSubscription: vi.fn(),
+  listSubscriptions: async (customerId) =>
+    [...dodo]
+      .filter(([, sub]) => sub.customer === customerId)
+      .map(([id, sub]) => ({ subscription_id: id, created_at: sub.created ?? "2026-12-01" })),
+  listWebhooks: async () => endpoints,
 };
+/** Our webhook endpoints at Dodo. */
+const endpoints: { url: string; disabled?: boolean | null; filter_types?: string[] | null }[] = [];
 
 let pool: Pool;
 let db: NodePgDatabase;
@@ -600,5 +616,176 @@ describe("payments that wait, and payments that fail", () => {
       null,
     ]);
     expect(await workspacePlan(db, a.ws)).toBe("pro");
+  });
+});
+
+describe("the regular check (slice 5)", () => {
+  const URL = "https://papertwig.com/api/billing/dodo";
+  const HOUR = 3600_000;
+  let alerts: Alert[];
+
+  const check = (checkEndpoint = false): CheckDeps => ({
+    ...syncDeps(),
+    now: () => new Date(),
+    webhookUrl: URL,
+    checkEndpoint,
+    subscriptionsToCheck: (now, limit) => subscriptionsToCheck(db, "dodo", now, limit),
+    customersToCheck: (now, limit) => customersToCheck(db, "dodo", now, limit),
+    markChecked: (target, at) => markChecked(db, "dodo", target, at),
+    alert: async (alert) => {
+      alerts.push(alert);
+    },
+  });
+
+  // Earlier tests' rows were all checked just now and wait for nothing, so each test here
+  // sees only its own rows first.
+  beforeEach(async () => {
+    alerts = [];
+    endpoints.length = 0;
+    await db.update(schema.subscription).set({
+      checkedAt: new Date(),
+      pendingPlanKey: null,
+      pendingInterval: null,
+      pendingPaymentId: null,
+      pendingSince: null,
+    });
+    await db.update(schema.billingCustomer).set({ checkedAt: new Date() });
+  });
+
+  async function subscribed(product = "pdt_pm") {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, { customer: a.cus, product, status: "active", next: "2027-01-16" });
+    await subEvent("subscription.active", sub);
+    return { a, sub };
+  }
+
+  it("finds a change whose webhook never came, saves Dodo's state and tells the owner", async () => {
+    const { a, sub } = await subscribed();
+    // Dodo moves it on; the event is lost.
+    dodo.set(sub, { customer: a.cus, product: "pdt_pm", status: "on_hold", next: "2027-01-16" });
+    const report = await checkBilling(check());
+    expect(report.fixed).toEqual([sub]);
+    expect((await stored(a.userId))?.status).toBe("on_hold");
+    expect((await stored(a.userId))?.checkedAt).not.toBeNull();
+    expect(alerts.map((x) => x.kind)).toEqual(["missed_events"]);
+    expect(alerts[0]?.lines.join(" ")).toContain(sub);
+  });
+
+  it("is quiet when every row matches Dodo, and takes those checked longest ago", async () => {
+    const subs: string[] = [];
+    for (let i = 0; i < 7; i++) subs.push((await subscribed()).sub);
+    const first = await checkBilling(check());
+    expect(first).toMatchObject({ checked: 5, fixed: [], alerts: [] });
+    const rows = await db
+      .select({ id: schema.subscription.providerSubscriptionId, at: schema.subscription.checkedAt })
+      .from(schema.subscription)
+      .where(inArray(schema.subscription.providerSubscriptionId, subs));
+    const unchecked = rows.filter((r) => r.at === null).map((r) => r.id);
+    expect(unchecked).toHaveLength(2);
+    // The two not yet checked come first in the next run.
+    const second = await subscriptionsToCheck(db, "dodo", new Date(), 5);
+    expect(second.slice(0, 2).sort()).toEqual(unchecked.sort());
+    expect(alerts).toEqual([]);
+  });
+
+  it("an upgrade waiting for its payment is checked first and settled once it succeeded", async () => {
+    const { a, sub } = await subscribed("pdt_sm");
+    const pay = `pay_${uuidv7()}`;
+    payments.set(pay, sub);
+    const pending = {
+      plan: "pro",
+      interval: "monthly",
+      paymentId: pay,
+      since: new Date(),
+    } as const;
+    expect(await syncSubscription(syncDeps(), sub, pending)).toBe(true);
+    await db
+      .update(schema.subscription)
+      .set({ checkedAt: new Date() })
+      .where(eq(schema.subscription.userId, a.userId));
+    expect((await subscriptionsToCheck(db, "dodo", new Date(), 1))[0]).toBe(sub);
+    // Paid and moved to Pro at Dodo; payment.succeeded and plan_changed were both lost.
+    paymentStatus.set(pay, "succeeded");
+    dodo.set(sub, { customer: a.cus, product: "pdt_pm", status: "active", next: "2027-01-16" });
+    const report = await checkBilling(check());
+    expect(report.fixed).toContain(sub);
+    const row = await stored(a.userId);
+    expect([row?.planKey, row?.pendingPlanKey]).toEqual(["pro", null]);
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+  });
+
+  it("a checkout whose webhook never came is found through its customer", async () => {
+    const a = await customer();
+    await db
+      .update(schema.billingCustomer)
+      .set({ createdAt: new Date(Date.now() - HOUR), checkedAt: null })
+      .where(eq(schema.billingCustomer.userId, a.userId));
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, {
+      customer: a.cus,
+      created: "2026-12-16T10:00:00Z",
+      product: "pdt_py",
+      status: "active",
+      next: "2027-12-16",
+    });
+    expect(await workspacePlan(db, a.ws)).toBe("free");
+    const report = await checkBilling(check());
+    expect(report.found).toEqual([sub]);
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+    expect(alerts[0]?.lines.join(" ")).toContain(`Never saved after checkout: ${sub}`);
+  });
+
+  it("customers are looked for from 15 minutes to a week after their checkout began", async () => {
+    const recent = await customer();
+    const old = await customer();
+    const due = await customer();
+    const at = (userId: string, ms: number) =>
+      db
+        .update(schema.billingCustomer)
+        .set({ createdAt: new Date(Date.now() - ms), checkedAt: null })
+        .where(eq(schema.billingCustomer.userId, userId));
+    await at(recent.userId, 5 * 60_000);
+    await at(old.userId, 8 * 24 * HOUR);
+    await at(due.userId, HOUR);
+    expect(await customersToCheck(db, "dodo", new Date(), 10)).toEqual([due.cus]);
+  });
+
+  it("an ended subscription is checked for a week, then left alone", async () => {
+    const { a, sub } = await subscribed();
+    dodo.set(sub, { customer: a.cus, product: "pdt_pm", status: "cancelled", next: "2027-01-16" });
+    await subEvent("subscription.cancelled", sub);
+    await db
+      .update(schema.subscription)
+      .set({ checkedAt: null })
+      .where(eq(schema.subscription.userId, a.userId));
+    expect(await subscriptionsToCheck(db, "dodo", new Date(), 1)).toEqual([sub]);
+    await db
+      .update(schema.subscription)
+      .set({ statusSince: new Date(Date.now() - 8 * 24 * HOUR) })
+      .where(eq(schema.subscription.userId, a.userId));
+    expect(await subscriptionsToCheck(db, "dodo", new Date(), 1000)).not.toContain(sub);
+  });
+
+  it("the endpoint check reads Dodo's endpoints and tells the owner when ours is off", async () => {
+    // The endpoint alone: no rows checked.
+    const only = (): CheckDeps => ({
+      ...check(true),
+      subscriptionsToCheck: async () => [],
+      customersToCheck: async () => [],
+    });
+    endpoints.push({ url: URL, disabled: true });
+    await checkBilling(only());
+    expect(alerts).toEqual([
+      expect.objectContaining({
+        kind: "endpoint",
+        subject: "Billing webhook endpoint is disabled",
+      }),
+    ]);
+    alerts = [];
+    endpoints.length = 0;
+    endpoints.push({ url: URL, disabled: false, filter_types: null });
+    await checkBilling(only());
+    expect(alerts).toEqual([]);
   });
 });

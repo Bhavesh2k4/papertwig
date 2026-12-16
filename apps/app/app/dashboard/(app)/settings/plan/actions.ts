@@ -1,5 +1,7 @@
 "use server";
 
+import { syncSubscription } from "@papertwig/billing/webhook";
+import { webhookStore } from "@papertwig/billing/webhook-store";
 import {
   getBillingCustomer,
   getSubscriptionDetails,
@@ -17,8 +19,6 @@ import {
   previewSwitch,
   switchPlan,
 } from "@/lib/billing/manage.ts";
-import { syncSubscription } from "@/lib/billing/webhook.ts";
-import { webhookStore } from "@/lib/billing/webhook-store.ts";
 import { appOrigin, billing, type WorkspaceContext, withWorkspace } from "@/lib/server.ts";
 import type { BillingState, ManageState, PreviewState } from "./billing-state.ts";
 

@@ -2,6 +2,38 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: Billing check (Phase 6 slice 5)
+
+- Owner approved the plan. **What:** every 10 minutes the jobs Worker reads a few
+  subscriptions again from Dodo and saves them with the webhook's own lock-read-save, looks
+  up customers whose checkout never produced a saved subscription, and once an hour checks
+  our webhook endpoint at Dodo. It emails the owner (`ALERT_EMAIL`) when it fixed a row,
+  found the endpoint missing, disabled or short of events, or could read nothing. **Why:**
+  Dodo retries a failing webhook for about 38 hours and then stops without telling anyone,
+  and its dashboard sends no email about failing endpoints; a plan that is wrong in our
+  database is either revenue lost or a plan given away. Fixing through the same
+  lock-read-save means the check can't make anything worse than a webhook could.
+- **Where it runs:** in the jobs Worker, not the app. The app Worker's entry is vinext's
+  fetch handler (no cron), and the Workers Free plan allows 5 cron triggers per account,
+  4 already used by the jobs Workers (preview and production). The Dodo adapter and
+  webhook code moved from `apps/app/lib/billing` to `packages/billing` so both Workers use
+  one copy; the jobs Worker gets the six `DODO_*` values (not the webhook key).
+- **As a queue message, not in the minute task:** the Free plan allows 50 outside requests
+  per run and the minute task's customer webhooks may take 36; a check run makes up to 15.
+- **How much:** 5 subscriptions (waiting upgrades first, then oldest checked) and 2
+  customers per run, 720 and 288 a day: every subscription is seen at least daily until
+  there are about 700. Ended ones are checked for a week (the grace week, refunds).
+- **Drift is any save that changed our row** (`saveSubscription` now answers "unchanged"
+  and writes nothing when the row already matches). A check can beat a webhook by seconds
+  and report a false one; the email says so. Change if: those false alerts become common
+  (then count drift only on rows unchanged by a webhook for an hour).
+- **Alerts:** one email of each kind a day at most (Resend idempotency key
+  `billing-alert:<kind>:<day>`); ids only, never names or emails. A run with some reads
+  failing only logs; one with every read failing alerts (Dodo down or the key refused).
+- The API key needs Webhooks: Read for the endpoint check (the test key had no such scope on
+  2026-12-16: 403, logged until the owner adds it). Change if: Dodo adds delivery logs to
+  its API; then failed deliveries can be alerted on directly.
+
 ## 2026-12-16: Plans while payments wait, and a week's grace (replaces "on hold is Free at once")
 
 - **Why:** payments by Indian card or UPI after checkout are taken under an RBI e-mandate:

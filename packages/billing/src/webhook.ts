@@ -46,7 +46,7 @@ export type WebhookStore = {
     userId: string,
     state: SavedState,
     upgrade: "keep" | "clear" | "failed",
-  ): Promise<"saved" | "kept">;
+  ): Promise<"saved" | "unchanged" | "kept">;
 };
 
 export type WebhookDeps = {
@@ -57,6 +57,7 @@ export type WebhookDeps = {
 
 export type WebhookOutcome =
   | "saved"
+  | "unchanged"
   | "kept"
   | "duplicate"
   | "ignored"
@@ -68,6 +69,7 @@ export type WebhookOutcome =
 
 const STATUS: Readonly<Record<WebhookOutcome, number>> = {
   saved: 200,
+  unchanged: 200,
   kept: 200,
   duplicate: 200,
   ignored: 200,
@@ -92,7 +94,7 @@ async function readBody(request: Request): Promise<string | "too_big" | null> {
   const bytes = await readCapped(request.body, WEBHOOK_BODY_MAX);
   if (bytes === "too_big") return bytes;
   try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes);
   } catch {
     return null;
   }
@@ -142,7 +144,7 @@ async function apply(
   store: WebhookStore,
   provider: BillingProvider,
   sub: ProviderSubscription,
-): Promise<"saved" | "kept" | "not_ours"> {
+): Promise<"saved" | "unchanged" | "kept" | "not_ours"> {
   const { planKey } = sub;
   // Another product on the same Dodo account, or a customer we did not make: not ours.
   if (!planKey) return "not_ours";
@@ -184,28 +186,44 @@ async function apply(
  * now; the webhook settles it later. False if the provider could not be read.
  */
 export async function syncSubscription(
-  deps: { provider: BillingProvider; transaction: WebhookDeps["transaction"] },
+  deps: SyncDeps,
   subscriptionId: string,
   pending?: PendingUpgrade,
 ): Promise<boolean> {
+  return (await resync(deps, subscriptionId, pending)) !== "unread";
+}
+
+export type SyncDeps = { provider: BillingProvider; transaction: WebhookDeps["transaction"] };
+
+/**
+ * What reading a subscription again found: "saved" changed our row (the regular check, slice
+ * 5, reads that as an event that never arrived), "unchanged" matched it. "unread" when the
+ * provider (or an upgrade's payment) could not be read, or saving failed (logged).
+ */
+export type SyncOutcome = "saved" | "unchanged" | "kept" | "not_ours" | "unread";
+
+export async function resync(
+  deps: SyncDeps,
+  subscriptionId: string,
+  pending?: PendingUpgrade,
+): Promise<SyncOutcome> {
   try {
     return await deps.transaction(async (store) => {
       await store.lock(subscriptionId);
       if (pending) await store.markPending(subscriptionId, pending);
       const current = await deps.provider.getSubscription(subscriptionId);
-      if (!current.ok) return false;
+      if (!current.ok) return "unread" as const;
       try {
-        await apply(store, deps.provider, current.subscription);
+        return await apply(store, deps.provider, current.subscription);
       } catch (err) {
         // Keep the upgrade recorded; the payment's webhook settles it.
-        if (err instanceof PaymentUnread) return false;
+        if (err instanceof PaymentUnread) return "unread" as const;
         throw err;
       }
-      return true;
     });
   } catch (err) {
     log.error("billing.sync", { error: err instanceof Error ? err.name : "unknown" });
-    return false;
+    return "unread";
   }
 }
 
