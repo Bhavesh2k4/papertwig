@@ -80,6 +80,16 @@ proposed from the research above, to confirm when this phase is planned in detai
   the connection stays listed but every call is refused with an upgrade message.
 - **Sign-in:** OAuth only, no API keys. One connection is bound to one workspace, chosen on
   the consent screen; the workspace comes from the token, never from a tool's input.
+- **Account or workspace:**
+  - *Whether MCP is allowed* follows the plan of the account that owns the workspace (the
+    account pays; PRODUCT "Who pays").
+  - *What a connection reaches* is one workspace. Someone with three workspaces connects
+    three times, or reconnects to switch. A stolen or misled connection is then limited
+    to one workspace.
+  - *The call limits* are per owning account, shared by all its connections, like every
+    other allowance.
+  - A member invited into a workspace (Phase 6b) can connect to it; the calls count
+    against the owner's plan, and the member reaches only what membership allows.
 - **Scopes:**
   - `read`: projects, forms, statistics, roadmap; no personal data.
   - `responses`: answers, waitlist emails, voter and testimonial contact details.
