@@ -79,7 +79,11 @@ describe("plans", () => {
     expect(PLANS.free.emailPack).toBeNull();
     expect(PLANS.starter.emailPack).toEqual({ emails: 5_000, price: 500 });
     expect(PLANS.pro.emailPack).toEqual({ emails: 5_000, price: 500 });
-    expect(plans.map((k) => PLANS[k].extraDomainPrice)).toEqual([null, null, 200]);
+    expect(plans.map((k) => PLANS[k].extraDomainPrice)).toEqual([
+      null,
+      null,
+      { monthly: 300, yearly: 2_500 },
+    ]);
   });
 
   it("each plan's key matches its entry", () => {

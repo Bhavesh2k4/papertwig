@@ -2,7 +2,7 @@ import { isLocked, PLANS, pagesHost } from "@papertwig/core";
 import { listDomains, workspaceDomainLimits } from "@papertwig/db/custom-domain";
 import { listProjects } from "@papertwig/db/project";
 import type { Metadata } from "next";
-import { pagesSite } from "@/lib/server.ts";
+import { pagesSite, sellsExtraDomains } from "@/lib/server.ts";
 import { CopyButton } from "../../../../copy-button";
 import { PageFrame } from "../../../../page-frame";
 import { withProject } from "../../../../project-context";
@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 // A project's own settings: its name, its address (fixed), its custom domain and deleting it.
 export default async function ProjectSettings({ params }: { params: Promise<{ slug: string }> }) {
-  const { project, domains, projects, limits, planName } = await withProject(
+  const { project, domains, projects, limits, planName, extraDomainPrice } = await withProject(
     (await params).slug,
     async ({ db, workspace, project }) => ({
       project,
@@ -23,6 +23,7 @@ export default async function ProjectSettings({ params }: { params: Promise<{ sl
       projects: await listProjects(workspace.id, db),
       limits: await workspaceDomainLimits(workspace.id, db),
       planName: PLANS[workspace.plan].name,
+      extraDomainPrice: PLANS[workspace.plan].extraDomainPrice,
     }),
   );
   const domain = domains.find((d) => d.projectId === project.id) ?? null;
@@ -54,6 +55,7 @@ export default async function ProjectSettings({ params }: { params: Promise<{ sl
           connected: domains.filter((d) => d.status !== "paused").length,
           planName,
           projectLocked: isLocked(older, limits.projects),
+          sellsExtras: extraDomainPrice !== null && sellsExtraDomains(),
         }}
         now={new Date()}
       />

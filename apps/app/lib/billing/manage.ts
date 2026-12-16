@@ -43,10 +43,10 @@ export type SwitchPreview =
 
 export type ManageResult = { ok: true; message: string } | { ok: false; message: string };
 
-const fail = (message: string) => ({ ok: false as const, message });
+export const fail = (message: string) => ({ ok: false as const, message });
 
 /** The provider's refusal in words: another change waiting for its payment, or an outage. */
-const refused = (failure: ChangeFailure) =>
+export const refused = (failure: ChangeFailure) =>
   fail(failure.error === "busy" ? BILLING_ERRORS.waiting : BILLING_ERRORS.unavailable);
 
 const LONG_DATE = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
@@ -61,6 +61,17 @@ export function money(amount: number, currency: string): string {
   } catch {
     return `${(amount / 100).toFixed(2)} ${currency}`;
   }
+}
+
+/** The same plan and interval: a change waiting only to drop extra domains (slice 6). */
+export function sameChoice(a: PlanChoice | null, b: PlanChoice | null): boolean {
+  return a !== null && b !== null && a.plan === b.plan && a.interval === b.interval;
+}
+
+/** "1 extra domain", "3 extra domains", "no extra domains". */
+export function extraDomainCount(n: number): string {
+  if (n === 0) return "no extra domains";
+  return `${n} extra ${n === 1 ? "domain" : "domains"}`;
 }
 
 type Checked = {
@@ -156,7 +167,7 @@ function afterUpgrade(
   return `Your plan changes to ${choiceName(target)} as soon as Dodo Payments confirms the payment.`;
 }
 
-async function owned(
+export async function owned(
   deps: ManageDeps,
 ): Promise<
   { ok: true; provider: BillingProvider; sub: SubscriptionDetails } | { ok: false; message: string }
@@ -187,8 +198,12 @@ export async function keepCurrentPlan(deps: ManageDeps): Promise<ManageResult> {
   const found = await owned(deps);
   if (!found.ok) return found;
   if (!found.sub.scheduledChange) return fail(BILLING_ERRORS.noSwitch);
+  const { scheduledChange, current, extraDomains } = found.sub;
   const cancelled = await found.provider.cancelScheduledChange(found.sub.providerSubscriptionId);
   if (!cancelled.ok) return refused(cancelled);
   await deps.sync(found.provider, found.sub.providerSubscriptionId);
+  if (sameChoice(scheduledChange, current)) {
+    return { ok: true, message: `You keep your ${extraDomainCount(extraDomains)}.` };
+  }
   return { ok: true, message: `You’re staying on ${PLANS[found.sub.planKey].name}.` };
 }

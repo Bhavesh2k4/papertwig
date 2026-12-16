@@ -72,6 +72,10 @@ export default defineConfig({
       DODO_PRODUCT_STARTER_YEARLY: bindings.secret(),
       DODO_PRODUCT_PRO_MONTHLY: bindings.secret(),
       DODO_PRODUCT_PRO_YEARLY: bindings.secret(),
+      // The extra custom domain add-ons on Pro (slice 6; `adn_...`), monthly and yearly. Both
+      // or neither: with neither, extra domains are not on sale.
+      DODO_ADDON_DOMAIN_MONTHLY: bindings.secret(),
+      DODO_ADDON_DOMAIN_YEARLY: bindings.secret(),
       // Signs Dodo's webhooks to us (slice 2; `whsec_...`, from the endpoint in Dodo's
       // dashboard). Apart from the six: without it checkout works and webhooks get 503.
       DODO_PAYMENTS_WEBHOOK_KEY: bindings.secret(),

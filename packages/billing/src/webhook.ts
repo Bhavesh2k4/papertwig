@@ -29,6 +29,7 @@ export type SavedState = {
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
   scheduledChange: ScheduledChange | null;
+  extraDomains: number;
 };
 
 /** The database work of one event, inside its transaction. */
@@ -173,6 +174,7 @@ async function apply(
       currentPeriodEnd: sub.currentPeriodEnd,
       cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
       scheduledChange: sub.scheduledChange,
+      extraDomains: sub.extraDomains,
     },
     upgrade,
   );

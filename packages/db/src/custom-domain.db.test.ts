@@ -44,7 +44,7 @@ async function person(plan?: "starter" | "pro"): Promise<Person> {
   return { userId, ws: (await ensureWorkspace(db, userId)).id };
 }
 
-async function setPlan(userId: string, planKey: "free" | "starter" | "pro") {
+async function setPlan(userId: string, planKey: "free" | "starter" | "pro", extraDomains = 0) {
   await db.delete(subscription).where(eq(subscription.userId, userId));
   if (planKey === "free") return;
   await db.insert(subscription).values({
@@ -56,6 +56,7 @@ async function setPlan(userId: string, planKey: "free" | "starter" | "pro") {
     status: "active",
     interval: "monthly",
     currentPeriodEnd: new Date(Date.now() + 20 * 24 * 3600_000),
+    extraDomains,
   });
 }
 
@@ -175,6 +176,34 @@ describe("adding a domain", () => {
     });
     const q = await newProject(a.ws);
     expect(await addDomain(a.ws, db, key, { projectId: q.id, hostname: host() })).toEqual({
+      ok: false,
+      error: "limit",
+      allowance: 1,
+    });
+  });
+
+  it("counts Pro's extra domains, and none on a plan that doesn't sell them", async () => {
+    const a = await person();
+    await setPlan(a.userId, "pro", 1);
+    const added: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const p = await newProject(a.ws);
+      const r = await addDomain(a.ws, db, key, { projectId: p.id, hostname: host() });
+      if (r.ok) added.push(r.domain.id);
+      else expect(r).toEqual({ ok: false, error: "limit", allowance: 6 });
+    }
+    expect(added).toHaveLength(6);
+    // The extra dropped at the renewal: the newest pauses at its next check.
+    await setPlan(a.userId, "pro", 0);
+    expect(await checkDomain(db, services(), added[5] ?? "")).toBe("paused");
+    expect(await checkDomain(db, services(), added[4] ?? "")).toBe("waiting_txt");
+
+    const b = await person();
+    await setPlan(b.userId, "starter", 2);
+    const p = await newProject(b.ws);
+    expect((await addDomain(b.ws, db, key, { projectId: p.id, hostname: host() })).ok).toBe(true);
+    const q = await newProject(b.ws);
+    expect(await addDomain(b.ws, db, key, { projectId: q.id, hostname: host() })).toEqual({
       ok: false,
       error: "limit",
       allowance: 1,

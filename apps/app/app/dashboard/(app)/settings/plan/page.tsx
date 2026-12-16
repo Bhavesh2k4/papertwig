@@ -11,10 +11,11 @@ import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Progress } from "@papertwig/ui/components/progress";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { longDate } from "@/lib/billing/manage.ts";
+import { longDate, money, sameChoice } from "@/lib/billing/manage.ts";
 import { noticeOf } from "@/lib/billing/notice.ts";
-import { billing, withWorkspace } from "@/lib/server.ts";
+import { billing, sellsExtraDomains, withWorkspace } from "@/lib/server.ts";
 import { Group, Row } from "../rows";
+import { ExtraDomains } from "./extra-domains";
 import { ManageBilling } from "./manage-billing";
 import { PlanPicker, type Subscribed } from "./plan-picker";
 import { SubscriptionNotice } from "./subscription";
@@ -47,6 +48,27 @@ function billedLine(sub: SubscriptionDetails | null): string | null {
     ? `${sub.cancelAtPeriodEnd ? "ends" : "renews"} ${longDate(sub.currentPeriodEnd)}`
     : null;
   return [billed, end].filter(Boolean).join(" · ") || null;
+}
+
+/** Pro's extra custom domains row (slice 6), for a Pro subscriber while they're on sale. */
+function extrasOf(sub: SubscriptionDetails | null, sells: boolean) {
+  const prices = PLANS.pro.extraDomainPrice;
+  if (!sells || !prices || sub?.status !== "active" || sub.current?.plan !== "pro") return null;
+  if (!sub.currentPeriodEnd) return null;
+  const { interval } = sub.current;
+  const price = `${money(prices[interval], "USD")} a ${interval === "yearly" ? "year" : "month"}`;
+  const waiting = sub.scheduledChange;
+  const left =
+    waiting && sameChoice(waiting, sub.current) ? waiting.extraDomains : sub.extraDomains;
+  const included = PLANS.pro.limits.customDomains;
+  return {
+    description:
+      sub.extraDomains > 0
+        ? `Pro includes ${included}. You have ${sub.extraDomains} more, at ${price} each.`
+        : `Pro includes ${included}. Add more at ${price} each.`,
+    canRemove: left > 0,
+    renewal: longDate(sub.currentPeriodEnd),
+  };
 }
 
 function subscribedOf(
@@ -96,6 +118,7 @@ export default async function PlanPage({
   );
   const plan = PLANS[workspace.plan];
   const billed = billedLine(sub);
+  const extras = extrasOf(sub, sellsExtraDomains());
 
   return (
     <div className="grid gap-6">
@@ -121,6 +144,11 @@ export default async function PlanPage({
         <Row title="Responses this month">
           <Meter label="Responses this month" used={responses} limit={plan.limits.responses} />
         </Row>
+        {extras ? (
+          <Row title="Extra custom domains" description={extras.description}>
+            <ExtraDomains canRemove={extras.canRemove} renewal={extras.renewal} />
+          </Row>
+        ) : null}
       </Group>
       <section aria-labelledby="plans-heading" className="grid gap-3">
         <h2

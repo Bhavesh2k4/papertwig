@@ -1,5 +1,14 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, pgTable, primaryKey, text, timestamp, unique } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  check,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+} from "drizzle-orm/pg-core";
 import { user } from "./auth.ts";
 
 // Billing (Phase 6; ARCHITECTURE.md, Billing). The account pays, not the workspace (owner,
@@ -43,10 +52,14 @@ export const subscription = pgTable(
     interval: text("interval"),
     // Ends at current_period_end instead of renewing; Keep undoes it.
     cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
-    // A switch down waiting for the end of the period: all three, or none.
+    // A switch down waiting for the end of the period: all three, or none. With them, the
+    // extra custom domains it will have (Phase 6 slice 6).
     scheduledPlanKey: text("scheduled_plan_key"),
     scheduledInterval: text("scheduled_interval"),
     scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    scheduledExtraDomains: integer("scheduled_extra_domains"),
+    // Extra custom domains paid for: the add-on's quantity (Phase 6 slice 6).
+    extraDomains: integer("extra_domains").notNull().default(0),
     // When the status last changed: a first checkout still processing ("pending") gives its
     // plan for a few days from here (core planOf).
     statusSince: timestamp("status_since", { withTimezone: true }).notNull().defaultNow(),
@@ -77,6 +90,11 @@ export const subscription = pgTable(
     check(
       "subscription_scheduled",
       sql`(${t.scheduledPlanKey} is null and ${t.scheduledInterval} is null and ${t.scheduledAt} is null) or (${t.scheduledPlanKey} in ('starter', 'pro') and ${t.scheduledInterval} in ('monthly', 'yearly') and ${t.scheduledAt} is not null)`,
+    ),
+    check("subscription_extra_domains", sql`${t.extraDomains} between 0 and 1000`),
+    check(
+      "subscription_scheduled_extra_domains",
+      sql`(${t.scheduledPlanKey} is null) = (${t.scheduledExtraDomains} is null) and coalesce(${t.scheduledExtraDomains}, 0) between 0 and 1000`,
     ),
     check(
       "subscription_pending",

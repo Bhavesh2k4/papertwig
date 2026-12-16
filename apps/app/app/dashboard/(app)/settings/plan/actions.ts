@@ -11,6 +11,12 @@ import {
 import { revalidatePath } from "next/cache";
 import { type BillingDeps, openPortal, startCheckout } from "@/lib/billing/checkout.ts";
 import {
+  addExtraDomain,
+  type ExtrasDeps,
+  previewExtraDomain,
+  removeExtraDomain,
+} from "@/lib/billing/extra-domains.ts";
+import {
   keepCurrentPlan,
   keepPlan,
   longDate,
@@ -19,8 +25,19 @@ import {
   previewSwitch,
   switchPlan,
 } from "@/lib/billing/manage.ts";
-import { appOrigin, billing, type WorkspaceContext, withWorkspace } from "@/lib/server.ts";
-import type { BillingState, ManageState, PreviewState } from "./billing-state.ts";
+import {
+  appOrigin,
+  billing,
+  sellsExtraDomains,
+  type WorkspaceContext,
+  withWorkspace,
+} from "@/lib/server.ts";
+import type {
+  BillingState,
+  ExtrasPreviewState,
+  ManageState,
+  PreviewState,
+} from "./billing-state.ts";
 
 // Upgrade, Manage billing, and a subscriber's switch or keep. Each action authorises itself: withWorkspace reads this
 // request's session, and the workspace, its plan and the person come from there. The
@@ -116,4 +133,36 @@ export async function switchPlanAction(
 export async function keepAction(_prev: ManageState, formData: FormData): Promise<ManageState> {
   const keep = field(formData, "keep") === "plan" ? keepPlan : keepCurrentPlan;
   return withWorkspace(async (ctx) => manageState(await keep(manageDeps(ctx))));
+}
+
+// Extra custom domains on Pro (slice 6): one more now, or one fewer from the renewal. The
+// form sends nothing; the count comes from the stored subscription.
+
+function extrasDeps(ctx: WorkspaceContext): ExtrasDeps {
+  return { ...manageDeps(ctx), sellsExtras: sellsExtraDomains() };
+}
+
+/** What one more extra domain costs now. Changes nothing. */
+export async function previewExtraDomainAction(): Promise<ExtrasPreviewState> {
+  return withWorkspace(async (ctx) => {
+    const preview = await previewExtraDomain(extrasDeps(ctx));
+    if (!preview.ok) return { status: "error", message: preview.message };
+    return preview.kind === "free"
+      ? { status: "free", until: longDate(preview.until), price: preview.price }
+      : { status: "now", amount: preview.amount, price: preview.price };
+  });
+}
+
+export async function addExtraDomainAction(
+  _prev: ManageState,
+  _formData: FormData,
+): Promise<ManageState> {
+  return withWorkspace(async (ctx) => manageState(await addExtraDomain(extrasDeps(ctx))));
+}
+
+export async function removeExtraDomainAction(
+  _prev: ManageState,
+  _formData: FormData,
+): Promise<ManageState> {
+  return withWorkspace(async (ctx) => manageState(await removeExtraDomain(extrasDeps(ctx))));
 }

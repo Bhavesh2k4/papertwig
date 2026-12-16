@@ -116,6 +116,8 @@ export type SubscriptionDetails = {
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
   scheduledChange: ScheduledChange | null;
+  /** Extra custom domains paid for (Phase 6 slice 6). */
+  extraDomains: number;
   /** What decides the plan now (core planOf, activeUpgrade, graceEnd). */
   entitlement: Entitlement;
   /** The last upgrade whose payment failed. */
@@ -144,8 +146,14 @@ export async function getSubscriptionDetails(
     cancelAtPeriodEnd: row.cancelAtPeriodEnd,
     scheduledChange:
       scheduledPlan && scheduledInterval && row.scheduledAt
-        ? { plan: scheduledPlan, interval: scheduledInterval, at: row.scheduledAt }
+        ? {
+            plan: scheduledPlan,
+            interval: scheduledInterval,
+            at: row.scheduledAt,
+            extraDomains: row.scheduledExtraDomains ?? 0,
+          }
         : null,
+    extraDomains: row.extraDomains,
     entitlement,
     upgradeFailed:
       failedPlan && row.upgradeFailedAt ? { plan: failedPlan, at: row.upgradeFailedAt } : null,
@@ -207,6 +215,8 @@ export type SubscriptionState = {
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
   scheduledChange: ScheduledChange | null;
+  /** Extra custom domains paid for (Phase 6 slice 6). */
+  extraDomains: number;
 };
 
 /** What becomes of an upgrade waiting for its payment (core settleUpgrade). */
@@ -256,6 +266,7 @@ export async function saveSubscription(
     scheduledPlanKey: scheduledChange?.plan ?? null,
     scheduledInterval: scheduledChange?.interval ?? null,
     scheduledAt: scheduledChange?.at ?? null,
+    scheduledExtraDomains: scheduledChange?.extraDomains ?? null,
     statusSince: same && current?.status === state.status ? current.statusSince : now,
     paymentFailedAt:
       state.status === "active" ? null : failing ? (failedBefore ?? now) : failedBefore,

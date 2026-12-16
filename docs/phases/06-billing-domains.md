@@ -37,12 +37,17 @@ before approving, so the legal pages are drafted in this phase (slice 3), not at
    Instant response emails for paid plans that switch them on, counted against the email
    allowance (PRODUCT.md "Emails"); every plan keeps the daily summary from Phase 3 slice 9
    (DECISIONS 2026-12-10).
-   - [ ] Downgrade hides extras and deletes nothing.
+   - [x] Downgrade hides extras and deletes nothing. (Owner, 2026-12-16: newer projects past
+         the limit are locked, newer custom domains past it paused, nothing deleted.
+         Database tests for both, and for webhooks' oldest-first rule.)
 5. **Failure watch.** Alert when billing events fail or stop arriving; Dodo's
    dashboard does not email you about failing webhooks. Reconciliation job.
 6. **Custom domains.** Cloudflare for SaaS: add, verify, status, remove.
    - [ ] A hostname cannot be claimed by a second workspace. Removed or unpaid
-         domains are cleaned up.
+         domains are cleaned up. (Built with unit and database tests against fakes of
+         Cloudflare and DNS, 2026-12-16; ticked once a real subdomain connects on preview.)
+   - [ ] Extra domains on Pro, $3 a month or $25 a year (owner, 2026-12-16). (Built with
+         tests; ticked after adding and removing one in Dodo's test mode on preview.)
 
 ## Exit gate
 

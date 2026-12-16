@@ -3,7 +3,7 @@ import { domainAllowance } from "@papertwig/core/custom-domain";
 import { and, count, eq, ne, type SQL, sql } from "drizzle-orm";
 import type { Db, Tx } from "./outbox.ts";
 import { customDomain } from "./schema/custom-domain.ts";
-import { workspacePlan } from "./workspace.ts";
+import { workspaceBilling } from "./workspace.ts";
 
 // A workspace's custom domain slots (Phase 6 slice 6), shared by the dashboard's repository
 // (custom-domain.ts, workspace from the session) and the jobs Worker's check
@@ -17,8 +17,9 @@ export async function domainLimits(
   db: Db | Tx,
   workspaceId: string,
 ): Promise<{ allowance: number; projects: number; included: number }> {
-  const plan = PLANS[await workspacePlan(db, workspaceId)];
-  const extras = 0;
+  const billing = await workspaceBilling(db, workspaceId);
+  const plan = PLANS[billing.plan];
+  const extras = billing.extraDomains;
   return {
     allowance: domainAllowance(plan.limits.customDomains, extras, plan.extraDomainPrice !== null),
     projects: plan.limits.projects,

@@ -2,6 +2,43 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: Extra custom domains, $3 a month or $25 a year (Phase 6 slice 6)
+
+- Owner: Pro includes 5 custom domains; more cost $3 a month or $25 a year each (the
+  first draft said $2, too little for Cloudflare for SaaS at $0.10 per hostname past 100,
+  support and the certificate checks). **What:** a Dodo add-on on the same Pro
+  subscription, one per interval, its quantity the number of extras; one bill, following
+  the plan's interval (no monthly extras on a yearly plan, or the reverse). One more now:
+  monthly free until the renewal (`do_not_bill`), yearly the prorated rest of the year,
+  counted only once paid (`prevent_change` on a failed payment). One fewer waits for the
+  renewal, so what was paid for keeps working. A switch between intervals moves the extras
+  to the other add-on; a switch to Starter drops them, and the notice says so. Past the
+  new allowance after a renewal, the newest domains pause (nothing deleted). **Why:** one
+  subscription means one renewal date and one place to cancel; Dodo add-ons exist for
+  this. Free extras until the renewal on monthly keeps the change simple for a $3 item;
+  a year's prorated amount is worth charging now. **Change if:** owners want extras on a
+  different interval from the plan, or Dodo bills add-on proration differently from what
+  the preview shows (to check on preview: not yet tried against Dodo).
+
+## 2026-12-16: Custom domains through Cloudflare for SaaS (Phase 6 slice 6)
+
+- Owner approved the plan. **What:** one subdomain per project (Starter 1, Pro 5), no apex
+  domains (Enterprise only at Cloudflare). The customer proves the name with our own TXT
+  record before anything is made at Cloudflare, then points a CNAME at
+  `customers.papertwig.link`. The first account to prove a name keeps it; unproven claims
+  expire after 3 days, so nobody can squat a name. Only the jobs Worker holds the
+  Cloudflare token; the app queues `domain.check` and `domain.remove` outbox jobs. The jobs
+  Worker checks domains not live every 5 minutes and live ones daily, and lists live hosts
+  in KV for the pages Worker, whose production route becomes `*/*` on the zone. Both
+  addresses keep working. A domain past the plan (oldest kept) or on a locked project is
+  paused, not deleted; Reconnect brings it back. **Why:** Cloudflare for SaaS gives free
+  certificates and needs no per-customer route; the TXT check stops one customer taking
+  another's hostname at Cloudflare; keeping the token in one Worker keeps it off the
+  request path. **Turnstile:** its widget runs only on hostnames listed for it, and the
+  list can't grow per customer, so on a custom domain the widget runs in a frame from the
+  project's `papertwig.link` host, which posts the token to the parent (origins checked
+  both ways). **Change if:** customers need apex domains, or Turnstile allows any hostname.
+
 ## 2026-12-16: Projects past the plan's limit are locked (replaces "extra projects stay live")
 
 - Owner: after a downgrade nothing is deleted, but the newer projects stop working as forms.

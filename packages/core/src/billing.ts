@@ -260,7 +260,11 @@ export type BillingWebhook = {
 };
 
 /** A switch waiting for the end of the period paid for. */
-export type ScheduledChange = PlanChoice & { at: Date };
+/**
+ * A change waiting for the end of the period: a plan or interval, and the extra custom
+ * domains it will have (Phase 6 slice 6; the same plan with fewer extras is a change too).
+ */
+export type ScheduledChange = PlanChoice & { at: Date; extraDomains: number };
 
 /**
  * A subscription as the processor has it now. `planKey` (and `interval`) are null for a
@@ -277,6 +281,8 @@ export type ProviderSubscription = {
   /** Ends at `currentPeriodEnd` instead of renewing. */
   cancelAtPeriodEnd: boolean;
   scheduledChange: ScheduledChange | null;
+  /** Extra custom domains paid for (the add-on's quantity; Phase 6 slice 6). */
+  extraDomains: number;
 };
 
 /**
@@ -367,6 +373,18 @@ export interface BillingProvider {
   ): Promise<{ ok: true; paymentId: string | null } | ChangeFailure>;
   /** Drops a switch waiting for the end of the period. */
   cancelScheduledChange(subscriptionId: string): Promise<{ ok: true } | ChangeFailure>;
+  /**
+   * Sets the number of extra custom domains (Phase 6 slice 6): more now (monthly: free
+   * until the renewal; yearly: the prorated part charged now, given once paid), fewer at
+   * the end of the period. The plan and interval stay.
+   */
+  setExtraDomains(
+    subscriptionId: string,
+    extras: number,
+    when: "now" | "period_end",
+  ): Promise<{ ok: true; paymentId: string | null } | ChangeFailure>;
+  /** What adding extras now would charge (nothing on a monthly plan). */
+  previewExtraDomains(subscriptionId: string, extras: number): Promise<ChangePreview>;
   /** Undoes a cancel set for the end of the period: the plan renews again. */
   resume(subscriptionId: string): Promise<{ ok: true } | ChangeFailure>;
   /** Where a payment stands, to settle an upgrade waiting for it. */

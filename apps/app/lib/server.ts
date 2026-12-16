@@ -1,5 +1,5 @@
 import { env, waitUntil } from "cloudflare:workers";
-import { parseBillingConfig } from "@papertwig/billing/config";
+import { type BillingConfig, parseBillingConfig } from "@papertwig/billing/config";
 import { createDodoProvider, dodoApi } from "@papertwig/billing/dodo";
 import type { WebhookDeps } from "@papertwig/billing/webhook";
 import { webhookStore } from "@papertwig/billing/webhook-store";
@@ -102,7 +102,7 @@ export async function selfVisitKey(): Promise<CryptoKey | null> {
  * The payment provider, or null while billing is off. Read on its own, not in secrets(), so
  * missing or wrong billing settings only turn billing off (logged), never the dashboard.
  */
-export function billing(): BillingProvider | null {
+function billingConfig(): BillingConfig | null {
   const result = parseBillingConfig({
     DODO_PAYMENTS_API_KEY: env.DODO_PAYMENTS_API_KEY,
     DODO_PAYMENTS_ENVIRONMENT: env.DODO_PAYMENTS_ENVIRONMENT,
@@ -110,10 +110,21 @@ export function billing(): BillingProvider | null {
     DODO_PRODUCT_STARTER_YEARLY: env.DODO_PRODUCT_STARTER_YEARLY,
     DODO_PRODUCT_PRO_MONTHLY: env.DODO_PRODUCT_PRO_MONTHLY,
     DODO_PRODUCT_PRO_YEARLY: env.DODO_PRODUCT_PRO_YEARLY,
+    DODO_ADDON_DOMAIN_MONTHLY: env.DODO_ADDON_DOMAIN_MONTHLY,
+    DODO_ADDON_DOMAIN_YEARLY: env.DODO_ADDON_DOMAIN_YEARLY,
   });
   if (result.status === "invalid") log.error("app.env", { error: result.error });
-  if (result.status !== "on") return null;
-  return createDodoProvider(result.config, dodoApi(result.config), billingWebhookKey());
+  return result.status === "on" ? result.config : null;
+}
+
+export function billing(): BillingProvider | null {
+  const config = billingConfig();
+  return config ? createDodoProvider(config, dodoApi(config), billingWebhookKey()) : null;
+}
+
+/** Extra custom domains are on sale: billing is on and both add-ons are set (slice 6). */
+export function sellsExtraDomains(): boolean {
+  return billingConfig()?.domainAddons != null;
 }
 
 /** Dodo's webhook signing secret, or null while unset (or wrong, which is logged). */

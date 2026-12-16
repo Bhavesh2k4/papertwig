@@ -7,6 +7,8 @@ import {
 import { timeAgo } from "@papertwig/core/dashboard";
 import type { Domain } from "@papertwig/db/custom-domain";
 import { Badge } from "@papertwig/ui/components/badge";
+import { buttonVariants } from "@papertwig/ui/components/button";
+import Link from "next/link";
 import { CopyButton } from "../../../../copy-button";
 import { UpgradeButton } from "../../../../upgrade-button";
 import { Group, Row } from "../../../settings/rows";
@@ -44,6 +46,8 @@ export type DomainSlots = {
   connected: number;
   planName: string;
   projectLocked: boolean;
+  /** The plan sells extra domains and they are on sale (Pro). */
+  sellsExtras: boolean;
 };
 
 export function CustomDomainGroup({
@@ -59,10 +63,13 @@ export function CustomDomainGroup({
 }) {
   if (!domain) {
     let blocked: string | null = null;
+    let buyMore = false;
     if (slots.projectLocked) blocked = "This project is locked on your plan.";
     else if (slots.allowance === 0) blocked = `${slots.planName} doesn’t include custom domains.`;
     else if (slots.connected >= slots.allowance) {
       blocked = `Your plan’s ${slots.allowance === 1 ? "custom domain is" : `${slots.allowance} custom domains are`} in use.`;
+      buyMore = slots.sellsExtras;
+      if (buyMore) blocked += " Add another on the Plan page.";
     }
     return (
       <Group label="Custom domain">
@@ -71,7 +78,13 @@ export function CustomDomainGroup({
             title="Use your own address"
             description={`Put this project’s pages on a subdomain you own, such as forms.example.com. ${blocked}`}
           >
-            <UpgradeButton />
+            {buyMore ? (
+              <Link href="/dashboard/settings/plan" className={buttonVariants({ size: "sm" })}>
+                Add a domain
+              </Link>
+            ) : (
+              <UpgradeButton />
+            )}
           </Row>
         ) : (
           <AddDomainForm projectId={projectId} />

@@ -30,8 +30,30 @@ describe("parseBillingConfig", () => {
           starter: { monthly: "pdt_sm", yearly: "pdt_sy" },
           pro: { monthly: "pdt_pm", yearly: "pdt_py" },
         },
+        domainAddons: null,
       },
     });
+  });
+
+  it("sells extra domains with both add-ons, and is invalid with one", () => {
+    const both = parseBillingConfig({
+      ...full,
+      DODO_ADDON_DOMAIN_MONTHLY: "adn_m",
+      DODO_ADDON_DOMAIN_YEARLY: "adn_y",
+    });
+    expect(both.status === "on" && both.config.domainAddons).toEqual({
+      monthly: "adn_m",
+      yearly: "adn_y",
+    });
+    const one = parseBillingConfig({ ...full, DODO_ADDON_DOMAIN_MONTHLY: "adn_m" });
+    expect(one.status).toBe("invalid");
+    expect(one.status === "invalid" && one.error).toContain("DODO_ADDON_DOMAIN_YEARLY");
+    const wrong = parseBillingConfig({
+      ...full,
+      DODO_ADDON_DOMAIN_MONTHLY: "pdt_m",
+      DODO_ADDON_DOMAIN_YEARLY: "adn_y",
+    });
+    expect(wrong.status).toBe("invalid");
   });
 
   it.each(BILLING_VARS)("is invalid without %s, naming it and no value", (name) => {

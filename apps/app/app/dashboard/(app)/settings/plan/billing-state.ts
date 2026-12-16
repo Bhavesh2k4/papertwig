@@ -21,3 +21,9 @@ export type PreviewState =
   | { status: "now"; amount: string }
   | { status: "period_end"; at: string }
   | { status: "error"; message: string };
+
+/** What one more extra custom domain costs (lib/billing/extra-domains.ts). Dates are long. */
+export type ExtrasPreviewState =
+  | { status: "free"; until: string; price: string }
+  | { status: "now"; amount: string; price: string }
+  | { status: "error"; message: string };
