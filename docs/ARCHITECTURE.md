@@ -444,7 +444,8 @@ the events core `NEEDED_BILLING_EVENTS` names. A save that changed our row (db
 read failed emails `ALERT_EMAIL` (`opsAlertEmail`), at most one of each kind a day
 (Resend's idempotency key). Ids only in the email and logs.
 
-**Custom domains** (Phase 6 slice 6; core `custom-domain.ts`, db `custom-domain.ts`). A
+**Custom domains** (Phase 6 slice 6; core `custom-domain.ts`, db `custom-domain.ts`; explained
+from the basics in `CUSTOM-DOMAINS.md`). A
 project on Starter (1) or Pro (5, then extras) can use one subdomain the customer owns,
 such as `forms.example.com`; apex domains are refused (Enterprise-only at Cloudflare). The
 customer adds two records: `TXT _papertwig.<host>` = `papertwig-verify=<token>` (proves the

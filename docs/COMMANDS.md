@@ -204,7 +204,8 @@ an unknown path there.
   Zone › SSL and Certificates › Edit on that environment's custom hostnames zone only) and
   `CUSTOM_HOSTNAMES_ZONE_ID` (that zone's id). Every declared secret must be set before
   `cf deploy`.
-- Custom domains (Cloudflare for SaaS), once per environment on its own zone:
+- Custom domains (Cloudflare for SaaS; why and how in `docs/CUSTOM-DOMAINS.md`), once per
+  environment on its own zone:
   `papertwig.link` for production, `papertwigstg.page` for preview (registered at name.com
   on 2026-12-16 for a year; its nameservers point at Cloudflare, same account as the
   Workers, so routes can be set on it). On that zone: enable Custom Hostnames, add a
