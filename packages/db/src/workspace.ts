@@ -1,8 +1,11 @@
 import type { PlanKey } from "@papertwig/core";
-import { asc, eq, sql } from "drizzle-orm";
+import { planOf, readSubscriptionPlan } from "@papertwig/core/billing";
+import { and, asc, eq, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { uuidv7 } from "uuidv7";
 import type { Db } from "./outbox.ts";
 import { member, organization } from "./schema/auth.ts";
+import { subscription } from "./schema/billing.ts";
 import type { WorkspaceId } from "./tenant.ts";
 
 // Our workspace is Better Auth's `organization`; membership is its `member` table. We write
@@ -19,31 +22,52 @@ export const DEFAULT_WORKSPACE_NAME = "My workspace";
 
 export type Workspace = { id: WorkspaceId; name: string; role: string; plan: PlanKey };
 
-// Every workspace is on Starter until subscriptions exist (Phase 6), so the owner can try
-// every feature before deciding what each plan holds (owner, 2026-12-15; it was Free).
-// This is where the workspace's subscription will be read.
-const PLAN: PlanKey = "starter";
+// The account pays, not the workspace (owner, 2026-12-16): a workspace's plan is its
+// owner's subscription's while that is active, otherwise Free (core planOf). Rows come
+// from the payment provider's webhooks. `owner` is the workspace's owner membership.
+const owner = alias(member, "owner");
+
+function planFrom(row: { planKey: string | null; status: string | null } | undefined): PlanKey {
+  if (!row?.planKey || !row.status) return "free";
+  return planOf(readSubscriptionPlan(row.planKey, row.status));
+}
 
 /**
- * The plan of a workspace found without a session: from a public page's host (the pages
- * Worker's upload checks). Same answer as `findWorkspace(...).plan`.
+ * The plan of a workspace found without a session: from a public page's host, or from a
+ * job's outbox row. Same answer as `findWorkspace(...).plan`.
  */
-export function workspacePlan(_workspaceId: string): PlanKey {
-  return PLAN;
+export async function workspacePlan(db: Db | Tx, workspaceId: string): Promise<PlanKey> {
+  const [row] = await db
+    .select({ planKey: subscription.planKey, status: subscription.status })
+    .from(owner)
+    .innerJoin(subscription, eq(subscription.userId, owner.userId))
+    .where(and(eq(owner.organizationId, workspaceId), eq(owner.role, "owner")))
+    .orderBy(asc(owner.createdAt), asc(owner.id))
+    .limit(1);
+  return planFrom(row);
 }
 
 // The user's workspace. With one workspace per user (no invites yet) this is the one they
 // own; the oldest membership wins once there can be more.
 export async function findWorkspace(db: Db | Tx, userId: string): Promise<Workspace | null> {
   const [row] = await db
-    .select({ id: organization.id, name: organization.name, role: member.role })
+    .select({
+      id: organization.id,
+      name: organization.name,
+      role: member.role,
+      planKey: subscription.planKey,
+      status: subscription.status,
+    })
     .from(member)
     .innerJoin(organization, eq(organization.id, member.organizationId))
+    .leftJoin(owner, and(eq(owner.organizationId, organization.id), eq(owner.role, "owner")))
+    .leftJoin(subscription, eq(subscription.userId, owner.userId))
     .where(eq(member.userId, userId))
-    .orderBy(asc(member.createdAt), asc(member.id))
+    .orderBy(asc(member.createdAt), asc(member.id), asc(owner.createdAt), asc(owner.id))
     .limit(1);
+  if (!row) return null;
   // The one place a membership row becomes a WorkspaceId (see tenant.ts).
-  return row ? { ...row, id: row.id as WorkspaceId, plan: PLAN } : null;
+  return { id: row.id as WorkspaceId, name: row.name, role: row.role, plan: planFrom(row) };
 }
 
 // Returns the user's workspace, creating it (with the user as owner) the first time. A
@@ -64,6 +88,8 @@ export async function ensureWorkspace(db: Db, userId: string): Promise<Workspace
     await tx
       .insert(member)
       .values({ id: uuidv7(), organizationId: id, userId, role: "owner", createdAt: now });
-    return { id: id as WorkspaceId, name: DEFAULT_WORKSPACE_NAME, role: "owner", plan: PLAN };
+    // The owner may already pay (a deleted workspace's subscription stays with them).
+    const plan = await workspacePlan(tx, id);
+    return { id: id as WorkspaceId, name: DEFAULT_WORKSPACE_NAME, role: "owner", plan };
   });
 }

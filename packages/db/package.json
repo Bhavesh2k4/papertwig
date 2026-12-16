@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./activity": "./src/activity.ts",
+    "./billing": "./src/billing.ts",
     "./form": "./src/form.ts",
     "./form-password": "./src/form-password.ts",
     "./form-qr": "./src/form-qr.ts",

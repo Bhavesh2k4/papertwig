@@ -17,8 +17,8 @@ All local values live in one git-ignored file, `secrets/.env`. `secrets/.env.exa
 app's Vite `envDir` and the database scripts read it. A Worker gets only the secrets its
 `cloudflare.config.ts` declares, so the pages Worker sees only `PAGES_URL`, `APP_URL`,
 `FILE_LINK_KEY`, `SELF_VISIT_KEY`, `OUTBOX_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, and the jobs Worker only
-`OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `RESEND_API_KEY` and `APP_URL` (`pnpm dev` sets `APP_URL` itself). Deployed Workers
-never read it.
+`OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `RESEND_API_KEY` and `APP_URL` (`pnpm dev` sets `APP_URL` itself). Only the app
+Worker gets the `DODO_*` billing values. Deployed Workers never read it.
 
 Local values (never reused anywhere else):
 
@@ -49,6 +49,14 @@ Local values (never reused anywhere else):
   you only use email links).
 - `RESEND_API_KEY` (a placeholder makes every email fail as permanent, which is fine
   unless you need a real inbox).
+- Billing (optional; leave all six blank and paid plans show as not on sale):
+  `DODO_PAYMENTS_API_KEY` (a Dodo **test mode** key, `dodo_test_...`, made under Developer
+  › API Keys with Customers and Checkout Sessions set to Write), `DODO_PAYMENTS_ENVIRONMENT=test_mode`
+  and the four test products' ids (`pdt_...`): `DODO_PRODUCT_STARTER_MONTHLY`,
+  `DODO_PRODUCT_STARTER_YEARLY`, `DODO_PRODUCT_PRO_MONTHLY`, `DODO_PRODUCT_PRO_YEARLY`
+  (subscriptions in USD at the prices in `packages/core/src/plans.ts`). Some but not all
+  set turns billing off and logs the missing names. A live key in test mode, or the
+  reverse, is refused. With them set, `pnpm e2e` never opens a checkout.
 - The `PREVIEW_*` and `PRODUCTION_*` lines are the owner's copies of remote values.
   Nothing reads them; the deployed Workers get theirs with `cf`.
 
@@ -79,10 +87,14 @@ dev server itself (no jobs Worker), so nothing else needs to run.
 | `pnpm test` | Vitest unit tests (`*.test.ts`); no Docker needed |
 | `pnpm test:db` | Database tests (`*.db.test.ts`) on a throwaway database; needs `pnpm db:up` |
 | `pnpm e2e` | Stop `pnpm dev` first (above). Builds app and pages, serves them on :4301 and :4302, also starts the app dev server on :5173 for dev-only routes, runs Playwright |
+| `pnpm e2e:quick <spec files>` | Like `pnpm e2e`, but runs only `smoke.spec.ts` and `exit-gate.spec.ts` (each app's home page and 404; sign up, create, publish, submit on a phone, read) plus the spec files named |
 | `pnpm build` | Builds every app |
 
 Before calling a slice done, run:
 `pnpm check && pnpm typecheck && pnpm test && pnpm test:db && pnpm build`.
+While a slice is in progress, run `pnpm e2e:quick` with the spec files it touches (for
+example `pnpm e2e:quick settings.spec.ts`). Run the full `pnpm e2e` once before opening a
+pull request and at each phase's exit gate. Playwright runs 2 workers (`playwright.config.ts`).
 
 ## Database (local only)
 
@@ -153,7 +165,11 @@ an unknown path there.
   required without a terminal; see its `--help`). Never in a file. App Worker: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `PAGES_URL`,
   `FILE_LINK_KEY`, `SELF_VISIT_KEY`, and in production `SIGNUP_EMAILS` (comma-separated addresses that may create an
-  account; blank in `secrets/.env`, where the local build asks for the name).
+  account; blank in `secrets/.env`, where the local build asks for the name). Billing,
+  all or none (none: paid plans not on sale): `DODO_PAYMENTS_API_KEY` and the four
+  `DODO_PRODUCT_*` ids (test mode on preview, live on production; the owner enters live
+  values), and in production `DODO_PAYMENTS_ENVIRONMENT=live_mode` (preview's config fixes
+  `test_mode`).
   Pages Worker: `PAGES_URL`, `FILE_LINK_KEY`, `SELF_VISIT_KEY` and `OUTBOX_KEY` (same values
   as the app's),
   `APP_URL` (same value as the jobs Worker's; every form page fails without it),

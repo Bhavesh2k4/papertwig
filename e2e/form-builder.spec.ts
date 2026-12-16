@@ -377,9 +377,9 @@ test("endings: add one, edit it in place, make it the default; settings and shar
   await nav.getByRole("button", { name: "Access" }).click();
   await page.getByRole("switch", { name: "Accept responses" }).click();
   await saved(page);
-  // The password needs Starter, which every workspace has until billing.
-  await expect(page.getByText("Upgrade to add a password.")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Add password" })).toBeVisible();
+  // A password needs Starter; a new workspace is on Free (Phase 6).
+  await expect(page.getByText("Upgrade to add a password.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add password" })).toHaveCount(0);
   await nav.getByRole("button", { name: "Emails" }).click();
   await expect(page.getByText("Coming soon")).toBeVisible();
 

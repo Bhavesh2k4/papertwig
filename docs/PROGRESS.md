@@ -2,13 +2,56 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 05-distribution is closed (2026-12-16): its exit gate passed (loader
-rollback tested on preview; the docs site `apps/docs`, PR #59, on preview). Its two unticked slice checks (webhook
-redirects to private addresses, contrast for every theme) are in Phase 7b's checks.
-**Next:** Phase 6 (billing and custom domains), which needs the owner's approved processor
-account (Dodo) and live products. Production still runs 2026-12-13 (`94b42ed`): the next
-production deploy (owner) applies migrations 0015 to 0021 and attaches `docs.papertwig.com`.
-UI, templates and open checks wait for Phase 7b, after launch.
+**Current phase:** 06-billing-domains. Slice 1 (billing interface, Dodo checkout and
+portal) is built on branch `phase-6-slice-1` (renamed from `phase-5-close`, which holds the
+"Phase 5 closes" commit; not committed or pushed yet). Next: slice 2 (webhooks), then a plan
+for more workspaces and invites: enforce the workspace and invite limits, and count usage
+across all of an owner's workspaces (owner, 2026-12-16).
+Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
+addresses, contrast for every theme) are in Phase 7b's checks. Production still runs
+2026-12-13 (`94b42ed`): the next production deploy (owner) applies migrations 0015 to 0022,
+attaches `docs.papertwig.com` and puts every production account on Free (no live Dodo
+values there yet, so paid plans show as not on sale). UI, templates and open checks wait for
+Phase 7b, after launch.
+
+## Phase 6 slice 1: billing interface, Dodo checkout and portal, 2026-12-16
+
+- Owner's answers: Plan page as a pricing comparison (Free, Starter, Pro; current marked,
+  lower greyed, Upgrade above, none on Pro; Annual first); everyone on Free; Manage billing
+  now (`billing_customer`); `dodopayments` 2.66.0; the `subscription` table moved into this
+  slice so e2e tests can put a workspace on a paid plan (DECISIONS 2026-12-16).
+- Billing is per account, not per workspace (owner, 2026-12-16): `billing_customer` and
+  `subscription` are keyed by `user_id`; a workspace's plan is its owner's plan. Plans gain
+  account-wide `workspaces` and `invites` limits (Free 1/0, Starter 3/3, Pro 5/5) and an
+  extra invite price ($10 a month) in `plans.ts` and PRODUCT.md. Not enforced or sold yet:
+  more than one workspace and invites are a separate feature with no phase file.
+- New: core `billing.ts` (BillingProvider, CheckoutChoice, planOf, checkoutRefusal), db
+  `billing.ts` and migration `0022_billing` (applied locally), `apps/app/lib/billing`
+  (config, Dodo adapter, checkout and portal logic), Plan page picker and Manage billing.
+  Plan reads are async in the pages and jobs Workers. Deleting a workspace keeps the
+  subscription; the new empty workspace has the same plan. Upgrade elsewhere links to the
+  Plan page. vinext advisories checked: none new.
+- Evidence: `pnpm check`, `typecheck`, `test` 1496/1496 (was 1374), `test:db` 314/314
+  (billing isolation A/B per person for both tables, plan from the owner's subscription, a
+  member's workspace has the owner's plan, plan kept after deleting a workspace), `build`
+  (exit 0; vinext's usual warnings). App Worker JavaScript +20.7 KB gzipped against
+  `3d5ac4f`, server only. Full `pnpm e2e` with `pnpm dev` stopped: with the default 4
+  workers two runs timed out under load (144/147, 138/147; different tests each time, no
+  server errors, load average up to 28 on 8 cores; every failing spec passed alone). With
+  `--workers=2`: 146/147 in 7.0 min; the failure (the New waitlist dialog not opening on
+  Enter) passed alone 3/3. The owner's plan query takes under 1 ms on indexes. New or
+  changed e2e: the plan comparison (Annual first, keyboard to Monthly, 390 px without
+  sideways scroll), Starter offers only Pro, Pro offers nothing, sidebar Upgrade; specs of
+  paid features subscribe their user through SQL.
+- Real Dodo test mode, local dev server (owner's test key and products), run again after the
+  move to account billing: Upgrade to Pro opened `test.checkout.dodopayments.com` ("Pro
+  Annual", 1.5 s); back on the page Manage billing opened `test.customer.dodopayments.com`;
+  one `billing_customer` row for the user. The key first had only `customers:write` (403 on
+  checkout); the owner added Checkout Sessions write. Dodo showed INR with GST for an Indian
+  location and the business name "PaperTwig".
+- Not tested: paying (no test card entered), anything after payment (slice 2), a deployed
+  Worker, a screen reader. Left in Dodo test mode: a few test customers with
+  `@example.test` addresses from these checks.
 **Phase 5:** Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
 (`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) moved
 to Phase 7b (owner, 2026-12-16). Production was not deployed for slice 7; its next
@@ -30,10 +73,6 @@ merged and its checks are done. Workers is on the Free plan until just before la
 (owner, 2026-12-14): large exports need Paid. Still open from the waitlist link change: the
 owner's check of a real confirmation email on preview. Still open from Phase 3 slice 9:
 owner's check of a real summary on preview.
-**Next phases:** Phase 5b, UI improvements and styling (owner, 2026-12-13; items as the
-owner names them; added 2026-12-14: pictures on any page of the form; slice 6 took the
-logo), then Phase 5 slice 8 (templates) and the Phase 5 exit gate, then Phase 6 (billing
-and custom domains).
 
 ## Phase 5 exit gate: loader rollback, 2026-12-16
 

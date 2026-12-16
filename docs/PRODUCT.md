@@ -131,6 +131,9 @@ with use, so it has its own allowance.
 | | Free | Starter | Pro |
 |---|---|---|---|
 | Price | $0 | $9/mo or $84/yr | $19/mo or $180/yr |
+| Workspaces | 1 | 3 | 5 |
+| Invites (people, across all workspaces) | none | 3 | 5 |
+| Extra invites | none | $10 each/mo | $10 each/mo |
 | Projects | 1 | 3 | 20 |
 | Responses per month (waitlist signups included) | 1,000 | 10,000 | 100,000 |
 | Page and widget views per month | 50,000 | 250,000 | 2,000,000 |
@@ -143,6 +146,12 @@ with use, so it has its own allowance.
 | Largest file | 10 MB | 25 MB | 25 MB |
 | Files per submission, in total | 25 MB | 100 MB | 100 MB |
 | Badge | yes | removable | removable |
+
+**Who pays** (owner, 2026-12-16). The account (the person) pays, not the workspace. Their
+plan covers every workspace they own, and every limit in the table counts all of their
+workspaces together (one allowance of responses, emails, storage and so on, not one per
+workspace). Invites are people in total across those workspaces. More workspaces and invites
+are not built yet: until they are, every account has one workspace and no invites.
 
 **Emails.** Every plan gets a daily digest of new responses instead of an email per
 response; digests and sign-in links do not count against the allowance. Free's 100 are

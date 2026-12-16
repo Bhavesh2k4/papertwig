@@ -23,12 +23,13 @@ import {
   publish,
   query,
   signIn,
+  subscribe,
 } from "./form-helpers";
 import { app } from "./sign-in-helpers";
 
-// Phase 5 slice 5: the Share tab's QR code. Every workspace is on Starter until billing
-// (owner, 2026-12-15), so these cover the plain code, its downloads, the designer and a
-// saved design. Every design the designer can make is checked here to scan, drawn by the
+// Phase 5 slice 5: the Share tab's QR code. New workspaces are on Free, so the tests of the
+// designer and a saved design put theirs on Starter through SQL, as billing's webhook will.
+// These cover the plain code, its downloads, the designer and a saved design. Every design the designer can make is checked here to scan, drawn by the
 // same core function. What Free sees is covered by the unit tests of the plan checks.
 
 const JSQR = createRequire(import.meta.url).resolve("jsqr/dist/jsQR.js");
@@ -117,6 +118,7 @@ test("a published form's Share tab has a plain QR code to download as SVG and PN
   page,
 }) => {
   await signIn(page);
+  await subscribe(page, "starter");
   const { host, formUrl: builder } = await newForm(page, "QR form");
   await addQuestion(page, "Email", "Your email");
   await openTab(page, "Share");
@@ -180,6 +182,7 @@ test("a published form's Share tab has a plain QR code to download as SVG and PN
 
 test("a saved design is drawn, and Back to plain undoes it", async ({ page }) => {
   await signIn(page);
+  await subscribe(page, "starter");
   const { formUrl: builder } = await newForm(page, "Designed");
   await addQuestion(page, "Email", "Your email");
   await publish(page);

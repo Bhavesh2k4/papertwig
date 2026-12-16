@@ -48,11 +48,12 @@ Run each command from the app that needs it and follow its current docs.
 | Default avatars | `@dicebear/core` (lite) and `@dicebear/styles` (Thumbs), drawn on the server | MIT, artwork CC0-1.0 |
 | Disposable email list | `mailchecker` (its `blacklist()`; installed 2026-12-12) | MIT |
 | Database | `drizzle-orm`, `drizzle-kit`, `pg` | Apache-2.0, MIT, MIT |
-| Payments | `dodopayments` | Apache-2.0 |
+| Payments | `dodopayments` (2.66.0 installed in `apps/app` 2026-12-16) | Apache-2.0 |
 | Errors (optional) | `@sentry/cloudflare` | MIT |
 
-Note: Dodo also publishes `@dodopayments/better-auth`. We do not use it, because we
-bill workspaces rather than users and want to be able to change processor.
+Note: Dodo also publishes `@dodopayments/better-auth`. We do not use it, because we want
+to be able to change processor: billing stays behind our own `BillingProvider`. (We bill
+the account, not the workspace, since 2026-12-16.)
 
 ## We do write ourselves
 

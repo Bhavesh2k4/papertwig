@@ -388,6 +388,7 @@ function Projects({ data }: { data: ShellData }) {
 }
 
 function Usage({ data }: { data: ShellData }) {
+  const { closeOverlays } = useSidebar();
   const { used, limit } = data.responses;
   const level = meterLevel(used, limit);
   return (
@@ -404,7 +405,7 @@ function Usage({ data }: { data: ShellData }) {
           {data.workspace.plan === "pro" ? null : (
             <>
               {" · "}
-              <UpgradeButton variant="link" />
+              <UpgradeButton variant="link" onClick={closeOverlays} />
             </>
           )}
         </span>

@@ -39,8 +39,9 @@ unconfirmed; nothing is refused.
    request within a minute from the same place is turned away.
 5. **Production only:** new accounts are accepted only for addresses on the sign-up list
    (`SIGNUP_EMAILS`), until launch.
-6. A new account gets a workspace called "My workspace" on **Starter** (every workspace is
-   on Starter until billing).
+6. A new account gets a workspace called "My workspace" on **Free**. The account pays, not
+   the workspace: a workspace is on Starter or Pro while its owner has an active
+   subscription (Phase 6).
 7. Signed out, any dashboard address goes to the sign-in page. **Log out** (sidebar,
    bottom) signs out and goes to the sign-in page.
 
@@ -59,8 +60,8 @@ unconfirmed; nothing is refused.
 ## Projects
 
 - **All projects:** one card per project with a preview of its pages host, its forms count
-  and created date. The ⋯ menu renames or deletes. Starter allows **3 projects**; at the
-  limit the page says so and creating another is refused.
+  and created date. The ⋯ menu renames or deletes. Free allows **1 project**, Starter 3, Pro
+  20; at the limit the page says so, offers Upgrade and refuses another.
 - **New project:** a name and an address (`acme` → `acme.papertwig.link`). The address
   cannot be changed later. Bad, reserved or taken addresses show an error and keep what
   was typed.
@@ -162,8 +163,18 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
 
 - **Settings › General:** workspace name; **Export** downloads the workspace's data as
   JSON; **Delete workspace** (type its name) deletes everything and leaves you a new empty
-  workspace.
-- **Settings › Plan and usage:** the plan and this month's use against its limits.
+  workspace. A subscription belongs to the person, so it stays: the new workspace has the
+  same plan.
+- **Settings › Plan and usage:** the plan and this month's use against its limits, then
+  Free, Starter and Pro side by side (stacked on a phone) with every limit from the plan
+  list. Monthly or Annual (Annual first). The current plan says "Current plan"; plans below
+  it are greyed; plans above it have **Upgrade to …** (owner only), which opens Dodo's
+  checkout (the person's Dodo customer is made first, once). No Upgrade on Pro. **Manage billing**
+  (once the owner has a billing account) opens Dodo's customer portal. Coming back from
+  checkout says the plan changes once the payment is confirmed: that needs the billing
+  webhooks (Phase 6 slice 2), so in slice 1 the plan does not change yet. While billing is
+  off (no Dodo settings), the page says paid plans aren't on sale and Upgrade is disabled.
+  Every other Upgrade (sidebar, Projects, Webhooks) leads here.
 - **Account:** photo (from Google, or a drawn avatar), name, and the email you signed in
   with. The same in every workspace.
 

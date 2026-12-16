@@ -4,7 +4,15 @@
 
 export type PlanKey = "free" | "starter" | "pro";
 
+// The account pays, not the workspace (owner, 2026-12-16): these limits cover all of a
+// person's workspaces together. Workspaces and invites are counted per account too; they
+// arrive with more workspaces and invites (not built yet), and until then every account has
+// one workspace and no invites.
 export type Limits = {
+  /** Workspaces the account may own. */
+  workspaces: number;
+  /** People the account may invite, across all its workspaces. More are an add-on. */
+  invites: number;
   projects: number;
   /** Per calendar month (UTC). Waitlist signups are responses. */
   responses: number;
@@ -58,6 +66,8 @@ export type Plan = {
   emailPack: { emails: number; price: number } | null;
   /** Add-on sold in Phase 6: price per custom domain above the included number. */
   extraDomainPrice: number | null;
+  /** Add-on: US cents a month per invite above the included number (owner, 2026-12-16). */
+  extraInvitePrice: number | null;
 };
 
 const EMAIL_PACK = { emails: 5_000, price: 500 };
@@ -71,6 +81,8 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
     name: "Free",
     price: { monthly: 0, yearly: 0 },
     limits: {
+      workspaces: 1,
+      invites: 0,
       projects: 1,
       responses: 1_000,
       views: 50_000,
@@ -86,12 +98,15 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
     features: [],
     emailPack: null,
     extraDomainPrice: null,
+    extraInvitePrice: null,
   },
   starter: {
     key: "starter",
     name: "Starter",
     price: { monthly: 900, yearly: 8_400 },
     limits: {
+      workspaces: 3,
+      invites: 3,
       projects: 3,
       responses: 10_000,
       views: 250_000,
@@ -107,12 +122,15 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
     features: PAID_FEATURES,
     emailPack: EMAIL_PACK,
     extraDomainPrice: null,
+    extraInvitePrice: 1_000,
   },
   pro: {
     key: "pro",
     name: "Pro",
     price: { monthly: 1_900, yearly: 18_000 },
     limits: {
+      workspaces: 5,
+      invites: 5,
       projects: 20,
       responses: 100_000,
       views: 2_000_000,
@@ -128,6 +146,7 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
     features: PAID_FEATURES,
     emailPack: EMAIL_PACK,
     extraDomainPrice: 200,
+    extraInvitePrice: 1_000,
   },
 };
 

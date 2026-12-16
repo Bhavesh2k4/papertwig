@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./badge": "./src/badge.ts",
+    "./billing": "./src/billing.ts",
     "./contrast": "./src/contrast.ts",
     "./csv": "./src/csv.ts",
     "./dashboard": "./src/dashboard.ts",

@@ -8,6 +8,9 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: !!process.env.CI,
+  // Two, not Playwright's half of the cores: with four, two builds and three servers on an
+  // 8-core laptop made random tests time out; two was both steadier and faster (2026-12-16).
+  workers: 2,
   retries: process.env.CI ? 1 : 0,
   use: { trace: "retain-on-failure" },
   projects: [
