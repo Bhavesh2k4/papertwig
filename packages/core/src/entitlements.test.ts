@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Action, can } from "./entitlements.ts";
+import { type Action, can, isLocked } from "./entitlements.ts";
 import {
   currentPeriod,
   type Limits,
@@ -142,5 +142,19 @@ describe("currentPeriod", () => {
     for (const p of ["2026-01", "2026-09", "2026-12"]) expect(p).toMatch(PERIOD_PATTERN);
     for (const p of ["2026-00", "2026-13", "2026-1", "26-01"])
       expect(p).not.toMatch(PERIOD_PATTERN);
+  });
+});
+
+describe("isLocked", () => {
+  it("keeps the oldest items up to the limit live and locks the newer ones", () => {
+    // Free allows 1 project: the oldest stays, every later one is locked.
+    const limit = PLANS.free.limits.projects;
+    expect([0, 1, 2].map((older) => isLocked(older, limit))).toEqual([false, true, true]);
+    expect(isLocked(2, PLANS.starter.limits.projects)).toBe(false);
+    expect(isLocked(3, PLANS.starter.limits.projects)).toBe(true);
+  });
+
+  it("locks everything when the plan allows none", () => {
+    expect(isLocked(0, 0)).toBe(true);
   });
 });

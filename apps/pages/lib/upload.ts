@@ -1,4 +1,5 @@
 import type { FormDefinition } from "@papertwig/core";
+import { isLocked } from "@papertwig/core/entitlements";
 import { type PagesSite, projectFromHost } from "@papertwig/core/pages-url";
 import { PLANS, type PlanKey } from "@papertwig/core/plans";
 import {
@@ -18,7 +19,13 @@ import type { InsertUploadResult, NewUpload } from "@papertwig/db/public-upload"
 // bytes, stores it in R2 and records the row within the workspace's storage (removing the
 // file again if the row cannot be recorded).
 
-export type LiveTarget = { workspaceId: string; formId: string; definition: FormDefinition };
+export type LiveTarget = {
+  workspaceId: string;
+  formId: string;
+  definition: FormDefinition;
+  /** Projects of the workspace made before this form's (core isLocked). */
+  olderProjects: number;
+};
 
 export type UploadDeps = {
   site: PagesSite;
@@ -61,6 +68,10 @@ export async function handleUpload(request: Request, deps: UploadDeps): Promise<
   const target = await deps.findLive(projectSlug, query.data.form);
   if (!target) return refuse(404, UPLOAD_ERRORS.notTaking);
   const plan = await deps.plan(target.workspaceId);
+  // A project beyond the plan after a downgrade takes no responses, so no files either.
+  if (isLocked(target.olderProjects, PLANS[plan].limits.projects)) {
+    return refuse(403, UPLOAD_ERRORS.notTaking);
+  }
   const rule = answerUploadRule(target.definition, query.data.question, plan);
   if (!rule) return refuse(400, UPLOAD_ERRORS.notTaking);
 

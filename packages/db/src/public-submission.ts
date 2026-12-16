@@ -3,6 +3,7 @@ import type { AnswerUploads } from "@papertwig/core/submit";
 import { and, count, eq, exists, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { type Db, insertResolvedOutbox } from "./outbox.ts";
+import { olderProjects } from "./project.ts";
 import { addEntry, isEntryTaken, lockEntry, rejoin, type WaitlistJoin } from "./public-waitlist.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { project } from "./schema/project.ts";
@@ -27,6 +28,8 @@ export type SubmitTarget = {
   kind: "form" | "waitlist";
   /** The form's name, for the waitlist's confirmation email. */
   name: string;
+  /** Projects of the workspace made before this form's (core isLocked). */
+  olderProjects: number;
 };
 
 /**
@@ -50,6 +53,7 @@ export async function findSubmitTarget(
       passwordHash: form.passwordHash,
       kind: form.kind,
       name: form.name,
+      olderProjects,
     })
     .from(project)
     .innerJoin(

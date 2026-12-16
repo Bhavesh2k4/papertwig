@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { Db, Tx } from "./outbox.ts";
+import { olderProjects } from "./project.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { project } from "./schema/project.ts";
 
@@ -16,6 +17,8 @@ export type LiveForm = {
   number: number;
   /** Set when visitors must type a password first (builder refresh). Never sent to them. */
   passwordHash: string | null;
+  /** Projects of the workspace made before this form's (core isLocked). */
+  olderProjects: number;
 };
 
 /**
@@ -36,6 +39,7 @@ export async function findLiveForm(
       versionId: formVersion.id,
       number: formVersion.number,
       passwordHash: form.passwordHash,
+      olderProjects,
     })
     .from(project)
     .innerJoin(

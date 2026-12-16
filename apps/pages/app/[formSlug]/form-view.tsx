@@ -1,3 +1,4 @@
+import { isLocked } from "@papertwig/core/entitlements";
 import {
   AVAILABILITY_MESSAGES,
   answeredCookie,
@@ -11,6 +12,7 @@ import {
 import { checkUnlock } from "@papertwig/core/form-password";
 import { hiddenFromLink } from "@papertwig/core/form-recall";
 import { formUrl, projectFromHost } from "@papertwig/core/pages-url";
+import { PLANS } from "@papertwig/core/plans";
 import { readRefCode } from "@papertwig/core/waitlist-referral";
 import { countResponses } from "@papertwig/db/public-submission";
 import { workspacePlan } from "@papertwig/db/workspace";
@@ -38,10 +40,13 @@ export const loadForm = cache(async (formSlug: string) => {
   return withPagesDb(async (db) => {
     const form = await loadPublishedForm(db, host, formSlug);
     if (!form) return null;
-    const definition = withPlan(form.definition, await workspacePlan(db, form.workspaceId));
+    const plan = await workspacePlan(db, form.workspaceId);
+    const definition = withPlan(form.definition, plan);
+    // A project beyond the plan after a downgrade shows that it takes no responses.
+    const locked = isLocked(form.olderProjects, PLANS[plan].limits.projects);
     const cap = settingsOf(definition).maxResponses;
-    const responses = cap ? await countResponses(db, form.workspaceId, form.formId) : 0;
-    return { ...form, definition, responses };
+    const responses = cap && !locked ? await countResponses(db, form.workspaceId, form.formId) : 0;
+    return { ...form, definition, responses, locked };
   });
 });
 
@@ -134,6 +139,7 @@ export async function FormView({
     now: new Date(),
     responses: form.responses,
     answeredBefore: readCookie(cookies, answeredCookie(form.formId)) === "1",
+    locked: form.locked,
   });
   if (open !== "open") {
     return frame(

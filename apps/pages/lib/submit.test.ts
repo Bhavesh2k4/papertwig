@@ -61,6 +61,7 @@ const target: SubmitTarget = {
   passwordHash: null,
   kind: "form",
   name: "Apply",
+  olderProjects: 0,
 };
 const NOW = new Date("2026-12-09T10:00:00Z");
 
@@ -191,6 +192,23 @@ describe("handleSubmit", () => {
       body: { ok: false, message: SUBMIT_ERRORS.human },
     });
     expect(d.store).not.toHaveBeenCalled();
+  });
+
+  it("refuses a form whose project is beyond the plan, before Turnstile, and stores nothing", async () => {
+    // Free allows one project: a form in the second oldest is locked after a downgrade.
+    const d = deps({ findTarget: vi.fn(async () => ({ ...target, olderProjects: 1 })) });
+    expect(await json(await handleSubmit(request(valid), d))).toEqual({
+      status: 403,
+      body: { ok: false, message: AVAILABILITY_MESSAGES.locked },
+    });
+    expect(d.verify).not.toHaveBeenCalled();
+    expect(d.store).not.toHaveBeenCalled();
+    // On Starter (3 projects) the same form takes responses.
+    const starter = deps({
+      findTarget: vi.fn(async () => ({ ...target, olderProjects: 1 })),
+      plan: vi.fn(async () => "starter" as const),
+    });
+    expect((await handleSubmit(request(valid), starter)).status).toBe(201);
   });
 
   it("stores a filled honeypot as spam and tells the visitor it worked", async () => {

@@ -2,6 +2,23 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: Projects past the plan's limit are locked (replaces "extra projects stay live")
+
+- Owner: after a downgrade nothing is deleted, but the newer projects stop working as forms.
+  **What:** the oldest projects up to the plan's limit (by creation time, then id) stay
+  live; each newer one is locked. Its forms' pages say "This form isn't taking responses
+  right now", the submit and upload routes refuse it (403, before Turnstile), and the
+  events route counts no views. The dashboard still shows, exports and deletes everything,
+  marks the project Locked, and says how to unlock it (upgrade, or delete an older
+  project). Waitlist confirm and leave links keep working, and webhooks already follow the
+  same oldest-first rule. Custom domains will too (slice 6). **How:** the lock is never
+  stored: `isLocked(olderProjects, limit)` in core, with the count of older projects read in
+  the same query as the public form, so upgrading or deleting unlocks at once.
+  **Why:** a downgrade that kept every project live would make the limit meaningless, and
+  deleting customer data on a plan change is not acceptable. Oldest first keeps the
+  projects people have had longest, and it needs no choice screen.
+  **Change if:** owners ask to choose which projects stay live.
+
 ## 2026-12-16: Billing check (Phase 6 slice 5)
 
 - Owner approved the plan. **What:** every 10 minutes the jobs Worker reads a few

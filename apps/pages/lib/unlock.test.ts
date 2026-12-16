@@ -17,6 +17,7 @@ beforeAll(async () => {
     name: "Wait list",
     versionId: "v",
     number: 1,
+    olderProjects: 0,
     passwordHash: await hashPassword("open sesame"),
   };
 });

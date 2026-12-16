@@ -10,12 +10,13 @@
     "./contrast": "./src/contrast.ts",
     "./csv": "./src/csv.ts",
     "./dashboard": "./src/dashboard.ts",
-    "./docs-links": "./src/docs-links.ts",
     "./disposable-email": "./src/disposable-email.ts",
+    "./docs-links": "./src/docs-links.ts",
     "./email-domains": "./src/email-domains.ts",
     "./email-hint": "./src/email-hint.ts",
     "./embed-sites": "./src/embed-sites.ts",
     "./embed-snippet": "./src/embed-snippet.ts",
+    "./entitlements": "./src/entitlements.ts",
     "./file-link": "./src/file-link.ts",
     "./file-sniff": "./src/file-sniff.ts",
     "./form-access": "./src/form-access.ts",
@@ -50,8 +51,8 @@
     "./waitlist-referral": "./src/waitlist-referral.ts",
     "./waitlist-status": "./src/waitlist-status.ts",
     "./webhook": "./src/webhook.ts",
-    "./webhook-verify": "./src/webhook-verify.ts",
-    "./webhook-rules": "./src/webhook-rules.ts"
+    "./webhook-rules": "./src/webhook-rules.ts",
+    "./webhook-verify": "./src/webhook-verify.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

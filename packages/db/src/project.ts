@@ -24,6 +24,16 @@ export type DeleteProjectResult =
   | { ok: true; jobIds: string[] }
   | { ok: false; error: "not_found" };
 
+/**
+ * How many projects of the same workspace were made before this one, for core isLocked:
+ * after a downgrade the oldest stay live and newer ones are locked. A subquery, so a page's
+ * one lookup also says whether the project is live. `listProjects`' order is the same.
+ */
+export const olderProjects =
+  sql<number>`(select count(*) from project as earlier where earlier.workspace_id = ${project.workspaceId} and (earlier.created_at, earlier.id) < (${project.createdAt}, ${project.id}))`.mapWith(
+    Number,
+  );
+
 const columns = {
   id: project.id,
   name: project.name,

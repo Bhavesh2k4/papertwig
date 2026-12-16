@@ -1,7 +1,9 @@
-import { pagesHost } from "@papertwig/core";
+import { isLocked, PLANS, pagesHost } from "@papertwig/core";
 import { parseHomeRange, rangeStart, timeAgo } from "@papertwig/core/dashboard";
 import { countResponsesSince, formResponseStats, latestResponses } from "@papertwig/db/activity";
 import { listForms } from "@papertwig/db/form";
+import { listProjects } from "@papertwig/db/project";
+import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Button, buttonVariants } from "@papertwig/ui/components/button";
 import { ExternalLinkIcon, ListOrderedIcon, PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
@@ -12,6 +14,7 @@ import { PageFrame } from "../../../page-frame";
 import { withProject } from "../../../project-context";
 import { RangeSelect } from "../../../range-select";
 import { ToolTile } from "../../../tool-tile";
+import { UpgradeButton } from "../../../upgrade-button";
 import { NewFormDialog } from "../../forms/new-form-dialog";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -34,14 +37,21 @@ export default async function ProjectOverview({
   const range = parseHomeRange((await searchParams).range);
   const now = new Date();
   const data = await withProject(slug, async ({ db, workspace, project }) => {
-    const [forms, stats, latest, responses] = await Promise.all([
+    const [projects, forms, stats, latest, responses] = await Promise.all([
+      listProjects(workspace.id, db),
       listForms(workspace.id, db),
       formResponseStats(workspace.id, db),
       latestResponses(workspace.id, db, 6, project.id),
       countResponsesSince(workspace.id, db, rangeStart(range, now), project.id),
     ]);
+    // Oldest first, so the index is the count of older projects (the pages Worker's rule).
+    const limit = PLANS[workspace.plan].limits.projects;
+    const older = projects.findIndex((p) => p.id === project.id);
     return {
       project,
+      limit,
+      planName: PLANS[workspace.plan].name,
+      locked: isLocked(older, limit),
       forms: forms.filter((f) => f.projectId === project.id),
       stats,
       latest,
@@ -99,6 +109,18 @@ export default async function ProjectOverview({
         </>
       }
     >
+      {data.locked ? (
+        <Alert role="status">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              This project is locked: {data.planName} includes {data.limit}{" "}
+              {data.limit === 1 ? "project" : "projects"}, so its forms don’t take responses.
+              Everything here stays; upgrade, or delete an older project, to unlock it.
+            </span>
+            <UpgradeButton />
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <section aria-label="This project in numbers" className="grid gap-4 sm:grid-cols-3">
         <div className={`${card} grid content-start gap-2 p-[18px]`}>
           <p className="text-[0.8125rem] text-muted-foreground">

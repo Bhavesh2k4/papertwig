@@ -1,4 +1,4 @@
-export { type Action, can, type Decision } from "./entitlements.ts";
+export { type Action, can, type Decision, isLocked } from "./entitlements.ts";
 export {
   checkFileLink,
   FILE_LINK_SECONDS,

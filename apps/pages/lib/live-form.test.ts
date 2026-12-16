@@ -13,6 +13,7 @@ const live: LiveForm = {
   versionId: "v2",
   number: 2,
   passwordHash: null,
+  olderProjects: 0,
 };
 const def = { layout: "single", questions: [] };
 
@@ -36,6 +37,7 @@ describe("loadLiveForm", () => {
       definition: def,
       versionId: "v2",
       passwordHash: null,
+      olderProjects: 0,
       source: "kv",
     });
     expect(d.findLive).toHaveBeenCalledWith("acme", "wait-list");

@@ -1,4 +1,5 @@
 import { checkSubmission, type FormDefinition } from "@papertwig/core";
+import { isLocked } from "@papertwig/core/entitlements";
 import {
   AVAILABILITY_MESSAGES,
   answeredCookie,
@@ -140,17 +141,18 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
 
   const settings = settingsOf(definition);
   const now = deps.now();
+  const limits = PLANS[await deps.plan(target.workspaceId)].limits;
   const open = availability(definition, {
     now,
     responses: 0, // the cap is checked in the store's transaction
     answeredBefore: readCookie(cookies, answeredCookie(target.formId)) === "1",
+    locked: isLocked(target.olderProjects, limits.projects),
   });
   if (open !== "open") return refuse(403, AVAILABILITY_MESSAGES[open]);
 
   const human = await deps.verify(input.data.turnstileToken, ip, host);
   if (!human.ok) return refuse(403, SUBMIT_ERRORS.human);
 
-  const limits = PLANS[await deps.plan(target.workspaceId)].limits;
   const spam = isHoneypotFilled(input.data.website);
   const answers = checked.data.answers;
   const origin = `${deps.site.protocol}//${host}`;

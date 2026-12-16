@@ -25,6 +25,8 @@ export type Loaded = {
   versionId: string;
   /** Set when visitors must type a password first; checked on the server, never sent. */
   passwordHash: string | null;
+  /** Projects of the workspace made before this form's (core isLocked). */
+  olderProjects: number;
   source: "kv" | "db";
 };
 
@@ -52,6 +54,7 @@ export async function loadLiveForm(
     definition,
     versionId: live.versionId,
     passwordHash: live.passwordHash,
+    olderProjects: live.olderProjects,
     source,
   };
 }
