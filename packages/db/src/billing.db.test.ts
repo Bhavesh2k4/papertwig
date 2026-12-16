@@ -7,6 +7,8 @@ import {
   getBillingCustomer,
   getSubscriptionDetails,
   getSubscriptionPlan,
+  markPendingUpgrade,
+  pendingUpgradeOf,
   saveBillingCustomer,
 } from "./billing.ts";
 import type { Db } from "./outbox.ts";
@@ -144,8 +146,8 @@ describe("subscription and plan", () => {
     expect(await getSubscriptionPlan(a.userId, db)).toEqual({ planKey: "pro", status: "active" });
   });
 
-  it.each(["pending", "on_hold", "paused", "cancelled", "failed", "expired"])(
-    "a %s subscription is Free",
+  it.each(["on_hold", "paused", "cancelled", "failed", "expired"])(
+    "a %s subscription without a failed payment is Free",
     async (status) => {
       const a = await person();
       await subscribe(a.userId, "starter", status);
@@ -153,6 +155,17 @@ describe("subscription and plan", () => {
       expect(await workspacePlan(db, a.ws)).toBe("free");
     },
   );
+
+  it("a first checkout still processing gives its plan for three days, then Free", async () => {
+    const a = await person();
+    await subscribe(a.userId, "starter", "pending");
+    expect(await workspacePlan(db, a.ws)).toBe("starter");
+    await db
+      .update(subscription)
+      .set({ statusSince: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) })
+      .where(eq(subscription.userId, a.userId));
+    expect((await findWorkspace(db, a.userId))?.plan).toBe("free");
+  });
 
   it("person B's subscription gives A nothing, and A cannot read it", async () => {
     const a = await person();
@@ -241,6 +254,14 @@ describe("subscription details", () => {
       currentPeriodEnd: at,
       cancelAtPeriodEnd: true,
       scheduledChange: { plan: "starter", interval: "monthly", at },
+      entitlement: {
+        planKey: "pro",
+        status: "active",
+        statusSince: expect.any(Date),
+        paymentFailedAt: null,
+        pendingUpgrade: null,
+      },
+      upgradeFailed: null,
     });
   });
 
@@ -278,5 +299,60 @@ describe("subscription details", () => {
         scheduledAt: new Date(),
       }),
     ).rejects.toThrow();
+  });
+});
+
+describe("payment waits (owner, 2026-12-16)", () => {
+  const row = (userId: string) => ({
+    userId,
+    provider: "dodo",
+    providerCustomerId: `cus_${uuidv7()}`,
+    providerSubscriptionId: `sub_${uuidv7()}`,
+    planKey: "starter",
+    status: "active",
+  });
+
+  it("refuses an upgrade or a failed-upgrade note missing a part, or not ours", async () => {
+    const a = await person();
+    await expect(
+      db.insert(subscription).values({ ...row(a.userId), pendingPlanKey: "pro" }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(subscription).values({
+        ...row(a.userId),
+        pendingPlanKey: "enterprise",
+        pendingInterval: "monthly",
+        pendingPaymentId: "pay_1",
+        pendingSince: new Date(),
+      }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(subscription).values({ ...row(a.userId), upgradeFailedPlanKey: "pro" }),
+    ).rejects.toThrow();
+  });
+
+  it("an upgrade waiting for its payment gives the new plan; A's never reaches B", async () => {
+    const a = await person();
+    const b = await person();
+    const aRow = row(a.userId);
+    await db.insert(subscription).values(aRow);
+    await db.insert(subscription).values(row(b.userId));
+    await db.transaction((tx) =>
+      markPendingUpgrade(tx, "dodo", aRow.providerSubscriptionId, {
+        plan: "pro",
+        interval: "yearly",
+        paymentId: "pay_1",
+        since: new Date(),
+      }),
+    );
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+    expect(await workspacePlan(db, b.ws)).toBe("starter");
+    expect(await db.transaction((tx) => pendingUpgradeOf(tx, a.userId))).toMatchObject({
+      providerSubscriptionId: aRow.providerSubscriptionId,
+      plan: "pro",
+      interval: "yearly",
+      paymentId: "pay_1",
+    });
+    expect(await db.transaction((tx) => pendingUpgradeOf(tx, b.userId))).toBeNull();
   });
 });

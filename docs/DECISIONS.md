@@ -2,6 +2,30 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: Plans while payments wait, and a week's grace (replaces "on hold is Free at once")
+
+- **Why:** payments by Indian card or UPI after checkout are taken under an RBI e-mandate:
+  the bank sends a pre-debit notice and debits about 48 hours later (Dodo's India docs). A
+  checkout is instant because the customer approves it there. An upgrade's payment
+  therefore waits about two days.
+- **Upgrade** (owner): the new plan is given at once while its payment processes. Dodo moves
+  the subscription only once the payment succeeds (`prevent_change`), so on success the plan
+  stays and on failure it goes back to exactly the old plan and interval, with a notice.
+  Given for 4 days at most if Dodo never answers (Dodo: within about 51 hours). Not Dodo's
+  `apply_change` for upgrades: it can't be undone, and Dodo would renew at the new price.
+- **Downgrade** (owner): at the period's end Dodo moves the plan whatever the payment does
+  (`apply_change`), so a failed payment is retried at the lower price, never the plan the
+  person asked to leave.
+- **First checkout still processing:** its plan for 3 days; Free if it fails.
+- **Failed payment** (owner): the plan stays 7 days from the first failure, whatever Dodo's
+  status meanwhile (past due, on hold, or cancelled by Dodo), then Free; nothing is deleted.
+  A cancel the person chose gets no grace: the plan ends with the period. Change if: Dodo's
+  own retries prove shorter or longer than customers need.
+- **Mandate limit** (owner): new checkouts register Indian-card mandates at ₹25,000
+  (`mandate_min_amount_inr_paise`), not Dodo's ₹15,000, so monthly to Pro yearly (about
+  ₹20,000) isn't refused. Existing subscribers keep theirs; a refused upgrade goes back.
+- Schema: migration 0025 (owner approved). Dodo's `payment.*` events are now handled.
+
 ## 2026-12-16: Phase 6 slice 4a (switching plans, keeping a plan)
 
 - **Slice 4 is split** (owner): 4a lets a subscriber switch plan or interval, undo a cancel or

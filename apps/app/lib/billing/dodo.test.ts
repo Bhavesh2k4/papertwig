@@ -30,7 +30,7 @@ function fakeApi(overrides: Partial<DodoApi> = {}): DodoApi {
       cancel_at_next_billing_date: false,
     })),
     retrievePayment: vi.fn(async () => ({ subscription_id: "sub_1" })),
-    changePlan: vi.fn(async () => ({})),
+    changePlan: vi.fn(async () => ({ payment_id: "pay_up" })),
     previewChangePlan: vi.fn(async () => ({
       immediate_charge: { summary: { total_amount: 1234, currency: "USD" } },
     })),
@@ -128,6 +128,8 @@ describe("createCheckout", () => {
       cancel_url: checkout.cancelUrl,
       metadata: { user_id: "user-1", plan, interval },
       require_terms_acceptance: true,
+      // An Indian card's e-mandate covers Pro yearly with tax (owner, 2026-12-16).
+      mandate_min_amount_inr_paise: 2_500_000,
     });
   });
 
@@ -260,18 +262,23 @@ describe("verifyWebhook", () => {
     expect(provider.verifyWebhook(raw, headers)?.subject).toBeNull();
   });
 
-  it.each(["refund.succeeded", "dispute.opened", "dispute.lost"])(
-    "names the payment of %s",
-    (type) => {
-      const { raw, headers } = delivery({ type, data: { payment_id: "pay_3" } });
-      expect(provider.verifyWebhook(raw, headers)?.subject).toEqual({
-        kind: "payment",
-        id: "pay_3",
-      });
-    },
-  );
+  it.each([
+    "refund.succeeded",
+    "dispute.opened",
+    "dispute.lost",
+    "payment.succeeded",
+    "payment.failed",
+    "payment.cancelled",
+    "payment.processing",
+  ])("names the payment of %s", (type) => {
+    const { raw, headers } = delivery({ type, data: { payment_id: "pay_3" } });
+    expect(provider.verifyWebhook(raw, headers)?.subject).toEqual({
+      kind: "payment",
+      id: "pay_3",
+    });
+  });
 
-  it.each(["payment.succeeded", "invoice.paid", "dunning.started", "license_key.created"])(
+  it.each(["invoice.paid", "dunning.started", "license_key.created"])(
     "has no subject for %s",
     (type) => {
       const { raw, headers } = delivery({ type, data: { payment_id: "pay_3" } });
@@ -400,28 +407,80 @@ describe("changing plan", () => {
   const base = {
     quantity: 1,
     proration_billing_mode: "prorated_immediately",
-    on_payment_failure: "prevent_change",
     cancel_scheduled_change_plan: true,
   };
 
-  it("switches now, charging the prorated difference, or at the period's end", async () => {
+  it("switches up now, waiting for its payment; down at the period's end, whatever the payment", async () => {
     const api = fakeApi();
     const provider = createDodoProvider(config, api, KEY);
     expect(await provider.changePlan("sub_1", { plan: "pro", interval: "yearly" }, "now")).toEqual({
       ok: true,
+      paymentId: "pay_up",
     });
-    expect(
-      await provider.changePlan("sub_1", { plan: "starter", interval: "monthly" }, "period_end"),
-    ).toEqual({ ok: true });
+    await provider.changePlan("sub_1", { plan: "starter", interval: "monthly" }, "period_end");
     expect(api.changePlan).toHaveBeenNthCalledWith(1, "sub_1", {
       ...base,
       product_id: "pdt_py",
       effective_at: "immediately",
+      on_payment_failure: "prevent_change",
     });
+    // A failed payment must not renew the plan the person asked to leave.
     expect(api.changePlan).toHaveBeenNthCalledWith(2, "sub_1", {
       ...base,
       product_id: "pdt_sm",
       effective_at: "next_billing_date",
+      on_payment_failure: "apply_change",
+    });
+  });
+
+  it("has no payment to wait for when Dodo charges nothing", async () => {
+    const api = fakeApi({ changePlan: vi.fn(async () => ({ payment_id: null })) });
+    expect(
+      await createDodoProvider(config, api, KEY).changePlan(
+        "sub_1",
+        { plan: "pro", interval: "monthly" },
+        "now",
+      ),
+    ).toEqual({ ok: true, paymentId: null });
+  });
+
+  it("answers busy, not unavailable, while another change waits for its payment (409)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const conflict = vi.fn(async () => {
+      throw Object.assign(new Error("conflict"), { status: 409 });
+    });
+    const provider = createDodoProvider(
+      config,
+      fakeApi({
+        changePlan: conflict,
+        previewChangePlan: conflict,
+        cancelChangePlan: conflict,
+        updateSubscription: conflict,
+      }),
+      KEY,
+    );
+    const target = { plan: "pro", interval: "monthly" } as const;
+    const busy = { ok: false, error: "busy" };
+    expect(await provider.changePlan("sub_1", target, "now")).toEqual(busy);
+    expect(await provider.previewChange("sub_1", target)).toEqual(busy);
+    expect(await provider.cancelScheduledChange("sub_1")).toEqual(busy);
+    expect(await provider.resume("sub_1")).toEqual(busy);
+  });
+
+  it.each([
+    ["succeeded", "succeeded"],
+    ["failed", "failed"],
+    ["cancelled", "failed"],
+    ["processing", "processing"],
+    ["requires_customer_action", "processing"],
+    [null, "processing"],
+  ] as const)("reads a payment that is %s as %s", async (status, outcome) => {
+    const api = fakeApi({
+      retrievePayment: vi.fn(async () => ({ subscription_id: "sub_1", status })),
+    });
+    expect(await createDodoProvider(config, api, KEY).paymentOutcome("pay_up")).toEqual({
+      ok: true,
+      outcome,
     });
   });
 
@@ -436,6 +495,7 @@ describe("changing plan", () => {
       ...base,
       product_id: "pdt_pm",
       effective_at: "immediately",
+      on_payment_failure: "prevent_change",
     });
   });
 

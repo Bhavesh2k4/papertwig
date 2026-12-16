@@ -1,9 +1,12 @@
 import { canManageWorkspace } from "@papertwig/core";
 import {
+  activeUpgrade,
   BILLING_ERRORS,
   type BillingProvider,
+  type ChangeFailure,
   CheckoutChoice,
   changeKind,
+  type PendingUpgrade,
   type PlanChoice,
   switchRefusal,
 } from "@papertwig/core/billing";
@@ -16,13 +19,21 @@ import { choiceName } from "../plan-compare.ts";
 // from the framework, like checkout.ts, so the checks can be tested. The person and their
 // subscription come from the session; the form sends only a plan and an interval. After any
 // change the subscription is read again from the provider and saved (webhook.ts
-// syncSubscription), so the page shows it before the webhook arrives.
+// syncSubscription), so the page shows it before the webhook arrives. A switch up whose
+// payment is still processing (Indian cards and UPI: about two days) gives the new plan
+// meanwhile, and the old one back if the payment fails (owner, 2026-12-16).
 
 export type ManageDeps = {
   provider: BillingProvider | null;
   workspace: { role: string };
   subscription: () => Promise<SubscriptionDetails | null>;
-  sync: (provider: BillingProvider, subscriptionId: string) => Promise<boolean>;
+  /** Reads the subscription again and saves it; `pending` records an upgrade first. */
+  sync: (
+    provider: BillingProvider,
+    subscriptionId: string,
+    pending?: PendingUpgrade,
+  ) => Promise<boolean>;
+  now: () => Date;
 };
 
 export type SwitchPreview =
@@ -33,6 +44,10 @@ export type SwitchPreview =
 export type ManageResult = { ok: true; message: string } | { ok: false; message: string };
 
 const fail = (message: string) => ({ ok: false as const, message });
+
+/** The provider's refusal in words: another change waiting for its payment, or an outage. */
+const refused = (failure: ChangeFailure) =>
+  fail(failure.error === "busy" ? BILLING_ERRORS.waiting : BILLING_ERRORS.unavailable);
 
 const LONG_DATE = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
 
@@ -70,7 +85,10 @@ async function check(
   const refusal = switchRefusal({
     canManage: canManageWorkspace(deps.workspace.role),
     billingOn: deps.provider !== null,
-    subscription: sub,
+    subscription: sub && {
+      ...sub,
+      upgradeWaiting: activeUpgrade(sub.entitlement, deps.now()) !== null,
+    },
     target: parsed.data,
   });
   if (refusal) return fail(BILLING_ERRORS[refusal]);
@@ -91,7 +109,7 @@ export async function previewSwitch(deps: ManageDeps, input: unknown): Promise<S
     return { ok: true, kind: "period_end", at: sub.currentPeriodEnd };
   }
   const preview = await provider.previewChange(sub.providerSubscriptionId, target);
-  if (!preview.ok) return fail(BILLING_ERRORS.unavailable);
+  if (!preview.ok) return refused(preview);
   return { ok: true, kind: "now", amount: money(preview.amount, preview.currency) };
 }
 
@@ -101,18 +119,15 @@ export async function switchPlan(deps: ManageDeps, input: unknown): Promise<Mana
   const { provider, sub, current, target } = checked.value;
   const when = changeKind(current, target) === "now" ? "now" : "period_end";
   const changed = await provider.changePlan(sub.providerSubscriptionId, target, when);
-  if (!changed.ok) return fail(BILLING_ERRORS.unavailable);
-  await deps.sync(provider, sub.providerSubscriptionId);
+  if (!changed.ok) return refused(changed);
+  const pending =
+    when === "now" && changed.paymentId
+      ? { ...target, paymentId: changed.paymentId, since: deps.now() }
+      : undefined;
+  await deps.sync(provider, sub.providerSubscriptionId, pending);
   const after = await deps.subscription();
-  if (when === "now") {
-    const done = after?.current?.plan === target.plan && after.current.interval === target.interval;
-    return {
-      ok: true,
-      message: done
-        ? `You’re now on ${choiceName(target)}.`
-        : `Your plan changes to ${choiceName(target)} as soon as Dodo Payments confirms the payment.`,
-    };
-  }
+  if (when === "now")
+    return { ok: true, message: afterUpgrade(after, current, target, deps.now()) };
   const at = after?.scheduledChange?.at ?? sub.currentPeriodEnd;
   return {
     ok: true,
@@ -120,6 +135,25 @@ export async function switchPlan(deps: ManageDeps, input: unknown): Promise<Mana
       ? `Your plan moves to ${choiceName(target)} on ${longDate(at)}.`
       : `Your plan moves to ${choiceName(target)} at the end of this period.`,
   };
+}
+
+/** What a switch up did, once the subscription is read again. */
+function afterUpgrade(
+  after: SubscriptionDetails | null,
+  before: PlanChoice,
+  target: PlanChoice,
+  now: Date,
+): string {
+  const same = (a: PlanChoice | null | undefined) =>
+    a?.plan === target.plan && a.interval === target.interval;
+  if (same(after?.current)) return `You’re now on ${choiceName(target)}.`;
+  if (after && same(activeUpgrade(after.entitlement, now))) {
+    return `You have ${choiceName(target)} now. Your payment is processing; Indian cards and UPI can take up to 2 days. If it doesn’t go through, you’ll be back on ${choiceName(before)}.`;
+  }
+  if (after?.upgradeFailed?.plan === target.plan) {
+    return `Your payment didn’t go through, so you’re still on ${choiceName(before)}. Nothing was charged.`;
+  }
+  return `Your plan changes to ${choiceName(target)} as soon as Dodo Payments confirms the payment.`;
 }
 
 async function owned(
@@ -140,7 +174,7 @@ export async function keepPlan(deps: ManageDeps): Promise<ManageResult> {
   if (!found.ok) return found;
   if (!found.sub.cancelAtPeriodEnd) return fail(BILLING_ERRORS.notEnding);
   const resumed = await found.provider.resume(found.sub.providerSubscriptionId);
-  if (!resumed.ok) return fail(BILLING_ERRORS.unavailable);
+  if (!resumed.ok) return refused(resumed);
   await deps.sync(found.provider, found.sub.providerSubscriptionId);
   return {
     ok: true,
@@ -154,7 +188,7 @@ export async function keepCurrentPlan(deps: ManageDeps): Promise<ManageResult> {
   if (!found.ok) return found;
   if (!found.sub.scheduledChange) return fail(BILLING_ERRORS.noSwitch);
   const cancelled = await found.provider.cancelScheduledChange(found.sub.providerSubscriptionId);
-  if (!cancelled.ok) return fail(BILLING_ERRORS.unavailable);
+  if (!cancelled.ok) return refused(cancelled);
   await deps.sync(found.provider, found.sub.providerSubscriptionId);
   return { ok: true, message: `You’re staying on ${PLANS[found.sub.planKey].name}.` };
 }

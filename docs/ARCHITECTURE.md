@@ -116,7 +116,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `webhook_delivery` | workspace_id, endpoint_id (cascade), event, submission_id and submission_created_at (no foreign key: a deleted response leaves its log line), status (pending, delivered, failed, gone, skipped), attempts, next_attempt_at (set only while pending), last_status_code, last_error (a short code), delivered_at; unique (endpoint_id, submission_id, event); its id is the `webhook-id` header |
 | `outbox` | workspace_id, topic, payload, attempts, processed_at |
 | `billing_customer` | user_id (primary key; the account pays, not the workspace), provider, provider_customer_id (unique per provider); made just before the person's first checkout, so the portal can open |
-| `subscription` | user_id (primary key), provider, provider_customer_id, provider_subscription_id (unique per provider), plan_key (starter, pro), status (pending, active, past_due, on_hold, paused, cancelled, failed, expired), interval (monthly, yearly), current_period_end, cancel_at_period_end, scheduled_plan_key, scheduled_interval and scheduled_at (a switch waiting for the period's end: all three or none); a workspace's plan is its owner's plan_key while active or past due, otherwise Free |
+| `subscription` | user_id (primary key), provider, provider_customer_id, provider_subscription_id (unique per provider), plan_key (starter, pro), status (pending, active, past_due, on_hold, paused, cancelled, failed, expired), interval (monthly, yearly), current_period_end, cancel_at_period_end, scheduled_plan_key, scheduled_interval and scheduled_at (a switch waiting for the period's end: all three or none), status_since, payment_failed_at (first failure since last paid), pending_plan_key, pending_interval, pending_payment_id and pending_since (an upgrade waiting for its payment: all four or none), upgrade_failed_plan_key and upgrade_failed_at; a workspace's plan is decided by core `planOf` from these and the time now (see Billing) |
 | `billing_event` | primary key (provider, event_id: the `webhook-id` of a delivery), type, created_at; one row per webhook event handled, no body (it names the customer) |
 | `usage_counter` | primary key (workspace_id, metric, period); metric responses, views or emails; period `YYYY-MM` (UTC) |
 | `stats_daily` | unique (workspace_id, resource_type, resource_id, day) |
@@ -389,8 +389,19 @@ preview, or the date, before anything changes. A switch is refused while a payme
 on hold, or the plan is set to end. Keep undoes a cancel set for the period's end (`resume`)
 or drops a waiting switch (`cancelScheduledChange`). After each change the subscription is
 read again from Dodo and saved under the webhook's lock (`syncSubscription`), so the page
-shows it at once; the webhook that follows changes nothing new. On hold is Free at once and
-deletes nothing: Dodo's past_due retries are the grace.
+shows it at once; the webhook that follows changes nothing new.
+
+**Plans while payments wait** (owner, 2026-12-16): Indian-card and UPI payments after
+checkout wait about two days at the bank. Core `planOf` decides a workspace's plan from the
+owner's row and the time now: active, its plan, or an upgrade waiting for its payment (up to
+4 days); a first checkout still `pending`, its plan for 3 days; after a failed payment, the
+plan for 7 days from the first failure whatever the status; otherwise Free, nothing deleted.
+A switch up records its payment id with the upgrade (`markPendingUpgrade`, under the
+subscription's lock, before reading Dodo again). Every save under that lock settles it (core
+`settleUpgrade`): Dodo on the new plan, done; payment failed or cancelled, dropped and noted;
+otherwise kept. Payment events (`payment.*`) re-read their subscription like refunds, so the
+order events arrive in never matters. A switch down uses `apply_change`, so a failed payment
+retries at the lower price. Checkout registers Indian-card mandates at ₹25,000.
 
 **Public pages and policies** (Phase 6 slice 3): the app's `(site)` route group serves `/`,
 `/pricing`, `/terms`, `/privacy`, `/refunds`, `/acceptable-use` and `/subprocessors` on

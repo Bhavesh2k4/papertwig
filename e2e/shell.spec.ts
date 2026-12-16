@@ -200,12 +200,18 @@ test.describe("dashboard shell (signed in)", () => {
     await expect(rows).toHaveText([/Three$/, /Two$/, /One$/]);
     const star = page.getByRole("button", { name: "Star One" });
     await expect(star).toHaveAttribute("aria-pressed", "false");
+    // The star shows at once; wait for the server to save it before reloading.
+    const saved = () => page.waitForResponse((r) => r.request().method() === "POST");
+    let save = saved();
     await star.click();
+    await save;
     await expect(star).toHaveAttribute("aria-pressed", "true");
     await expect(rows).toHaveText([/One$/, /Three$/, /Two$/]);
     await page.reload();
     await expect(rows).toHaveText([/One$/, /Three$/, /Two$/]);
+    save = saved();
     await page.getByRole("button", { name: "Star One" }).click();
+    await save;
     await expect(page.getByRole("button", { name: "Star One" })).toHaveAttribute(
       "aria-pressed",
       "false",

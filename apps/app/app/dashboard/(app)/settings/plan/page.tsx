@@ -1,5 +1,5 @@
 import { currentPeriod, PLANS } from "@papertwig/core";
-import { BILLING_ERRORS, hasLiveSubscription } from "@papertwig/core/billing";
+import { activeUpgrade, BILLING_ERRORS, hasLiveSubscription } from "@papertwig/core/billing";
 import {
   getBillingCustomer,
   getSubscriptionDetails,
@@ -12,12 +12,12 @@ import { Progress } from "@papertwig/ui/components/progress";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { longDate } from "@/lib/billing/manage.ts";
-import { choiceName } from "@/lib/plan-compare.ts";
+import { noticeOf } from "@/lib/billing/notice.ts";
 import { billing, withWorkspace } from "@/lib/server.ts";
 import { Group, Row } from "../rows";
 import { ManageBilling } from "./manage-billing";
 import { PlanPicker, type Subscribed } from "./plan-picker";
-import { type Notice, SubscriptionNotice } from "./subscription";
+import { SubscriptionNotice } from "./subscription";
 
 export const metadata: Metadata = { title: "Plan and usage" };
 export const dynamic = "force-dynamic";
@@ -39,27 +39,6 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
   );
 }
 
-/** What is set to happen to the subscription, most pressing first. */
-function noticeOf(sub: SubscriptionDetails | null): Notice | null {
-  if (!sub) return null;
-  const plan = PLANS[sub.planKey].name;
-  if (sub.status === "on_hold") return { kind: "onHold", plan };
-  if (sub.status === "past_due") return { kind: "pastDue", plan };
-  if (sub.status !== "active") return null;
-  if (sub.cancelAtPeriodEnd && sub.currentPeriodEnd) {
-    return { kind: "ending", plan, at: longDate(sub.currentPeriodEnd) };
-  }
-  if (sub.scheduledChange) {
-    return {
-      kind: "scheduled",
-      plan,
-      next: choiceName(sub.scheduledChange),
-      at: longDate(sub.scheduledChange.at),
-    };
-  }
-  return null;
-}
-
 /** "Billed monthly · renews 16 January 2027". */
 function billedLine(sub: SubscriptionDetails | null): string | null {
   if (sub?.status !== "active") return null;
@@ -70,17 +49,23 @@ function billedLine(sub: SubscriptionDetails | null): string | null {
   return [billed, end].filter(Boolean).join(" · ") || null;
 }
 
-function subscribedOf(sub: SubscriptionDetails | null, billingOn: boolean): Subscribed | null {
+function subscribedOf(
+  sub: SubscriptionDetails | null,
+  billingOn: boolean,
+  now: Date,
+): Subscribed | null {
   if (!sub || !hasLiveSubscription(sub.status)) return null;
   const locked = !billingOn
     ? BILLING_ERRORS.off
-    : sub.status === "past_due" || sub.status === "on_hold"
-      ? BILLING_ERRORS.paymentDue
-      : sub.status !== "active"
-        ? BILLING_ERRORS.notSubscribed
-        : sub.cancelAtPeriodEnd
-          ? BILLING_ERRORS.ending
-          : null;
+    : sub.status === "pending" || activeUpgrade(sub.entitlement, now)
+      ? BILLING_ERRORS.waiting
+      : sub.status === "past_due" || sub.status === "on_hold"
+        ? BILLING_ERRORS.paymentDue
+        : sub.status !== "active"
+          ? BILLING_ERRORS.notSubscribed
+          : sub.cancelAtPeriodEnd
+            ? BILLING_ERRORS.ending
+            : null;
   return { plan: sub.planKey, interval: sub.current?.interval ?? null, locked };
 }
 
@@ -94,6 +79,7 @@ export default async function PlanPage({
 }) {
   const params = await searchParams;
   const billingOn = billing() !== null;
+  const now = new Date();
   const { workspace, projects, responses, hasCustomer, sub } = await withWorkspace(
     async ({ db, workspace, user }) => {
       // Billing is the signed-in person's, and only the owner's billing sets this
@@ -121,7 +107,7 @@ export default async function PlanPage({
           </AlertDescription>
         </Alert>
       ) : null}
-      <SubscriptionNotice notice={noticeOf(sub)} canKeep={billingOn} />
+      <SubscriptionNotice notice={noticeOf(sub, now)} canKeep={billingOn} />
       <Group>
         <Row
           title={<span className="text-lg font-semibold leading-tight">{plan.name}</span>}
@@ -146,7 +132,7 @@ export default async function PlanPage({
         <PlanPicker
           current={workspace.plan}
           billingOn={billingOn}
-          subscribed={subscribedOf(sub, billingOn)}
+          subscribed={subscribedOf(sub, billingOn, now)}
         />
         <p className="px-0.5 text-[0.8125rem] text-muted-foreground">
           Payments are processed by Dodo Payments, our merchant of record. By upgrading or switching

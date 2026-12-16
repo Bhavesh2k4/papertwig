@@ -32,12 +32,6 @@ export const SUBSCRIPTION_STATUSES = [
 ] as const;
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
-// An active subscription gives its plan, and so does one past due: the processor is still
-// retrying a failed renewal inside its grace window (owner, 2026-12-16). On hold, after
-// that window, is Free at once, deleting nothing; the Plan page asks for a new card (owner,
-// Phase 6 slice 4: the processor's past-due window is the grace).
-const ENTITLED: readonly SubscriptionStatus[] = ["active", "past_due"];
-
 // Still able to charge: a second checkout would bill the customer twice.
 const LIVE: readonly SubscriptionStatus[] = ["pending", "active", "past_due", "on_hold", "paused"];
 
@@ -65,17 +59,97 @@ export function readSubscriptionPlan(planKey: string, status: string): Subscript
   return plan && state ? { planKey: plan, status: state } : null;
 }
 
-/** The plan a subscription gives while active, otherwise Free. */
-export function planOf(subscription: SubscriptionPlan | null): PlanKey {
-  return subscription && ENTITLED.includes(subscription.status) ? subscription.planKey : "free";
+// What a subscription gives, and for how long (owner, 2026-12-16). Payments by Indian card or
+// UPI after checkout wait about two days at the bank (RBI e-mandates), so a plan is given
+// while its payment is processing and taken back if the payment fails. Nothing is deleted
+// when a plan goes. A cancel the person chose gets no grace: the plan ends with the period.
+
+const RANK: Readonly<Record<PlanKey, number>> = { free: 0, starter: 1, pro: 2 };
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A first checkout whose payment is still processing gives its plan this long. */
+export const PENDING_CHECKOUT_DAYS = 3;
+/** An upgrade waiting for its payment gives the new plan this long (Dodo: within ~51 hours). */
+export const PENDING_UPGRADE_DAYS = 4;
+/** After a payment fails, the plan stays this long, whatever the processor does meanwhile. */
+export const PAYMENT_GRACE_DAYS = 7;
+
+function within(since: Date | null, days: number, now: Date): boolean {
+  return since !== null && now.getTime() - since.getTime() < days * DAY_MS;
+}
+
+function daysAfter(since: Date, days: number): Date {
+  return new Date(since.getTime() + days * DAY_MS);
+}
+
+/** An upgrade switched to now, waiting for its payment (`paymentId`). */
+export type PendingUpgrade = PlanChoice & { paymentId: string; since: Date };
+
+/** What our own row says, from which a plan is decided (never read live from the processor). */
+export type Entitlement = SubscriptionPlan & {
+  /** When the row's status last changed. */
+  statusSince: Date;
+  /** The first failed payment since the plan was last paid for; null once paid again. */
+  paymentFailedAt: Date | null;
+  pendingUpgrade: (PlanChoice & { since: Date }) | null;
+};
+
+/** The upgrade still waiting for its payment, within its time; otherwise null. */
+export function activeUpgrade(e: Entitlement, now: Date): (PlanChoice & { since: Date }) | null {
+  const up = e.pendingUpgrade;
+  return e.status === "active" && up && within(up.since, PENDING_UPGRADE_DAYS, now) ? up : null;
+}
+
+/** The end of the grace after a failed payment, or null when no payment has failed. */
+export function graceEnd(e: Entitlement): Date | null {
+  return e.paymentFailedAt ? daysAfter(e.paymentFailedAt, PAYMENT_GRACE_DAYS) : null;
+}
+
+/**
+ * The plan a subscription gives now. Active: its plan, or the upgrade waiting for its
+ * payment. A first checkout still processing: its plan, for a few days. A failed payment:
+ * the plan for a week from the first failure, whatever the status meanwhile (past due, on
+ * hold, or ended by the processor). Anything else, a cancel the person chose included: Free.
+ */
+export function planOf(e: Entitlement | null, now: Date): PlanKey {
+  if (!e) return "free";
+  if (e.status === "active") {
+    const up = activeUpgrade(e, now);
+    return up && RANK[up.plan] > RANK[e.planKey] ? up.plan : e.planKey;
+  }
+  if (e.status === "pending")
+    return within(e.statusSince, PENDING_CHECKOUT_DAYS, now) ? e.planKey : "free";
+  return within(e.paymentFailedAt, PAYMENT_GRACE_DAYS, now) ? e.planKey : "free";
+}
+
+/** A payment the processor still holds, or its end. */
+export type PaymentOutcome = "processing" | "succeeded" | "failed";
+
+/**
+ * What becomes of an upgrade waiting for its payment, once the subscription is read again.
+ * The processor moves the subscription only when the payment succeeds (`prevent_change`),
+ * so: on the new plan, done ("clear"); payment failed, back to the plan the processor still
+ * has ("failed"); still processing, or paid but not moved yet, keep waiting ("keep"). A
+ * subscription no longer active drops the upgrade. `payment` is read only when needed.
+ */
+export async function settleUpgrade(
+  pending: PlanChoice,
+  sub: {
+    status: SubscriptionStatus;
+    planKey: PaidPlanKey | null;
+    interval: BillingInterval | null;
+  },
+  payment: () => Promise<PaymentOutcome>,
+): Promise<"keep" | "clear" | "failed"> {
+  if (sub.status !== "active") return "clear";
+  if (sub.planKey === pending.plan && sub.interval === pending.interval) return "clear";
+  return (await payment()) === "failed" ? "failed" : "keep";
 }
 
 /** True while the person has a subscription that can still charge them. */
 export function hasLiveSubscription(status: SubscriptionStatus | null): boolean {
   return status !== null && LIVE.includes(status);
 }
-
-const RANK: Readonly<Record<PlanKey, number>> = { free: 0, starter: 1, pro: 2 };
 
 export type PlanChoice = { plan: PaidPlanKey; interval: BillingInterval };
 
@@ -106,6 +180,7 @@ export type SwitchRefusal =
   | "notSubscribed"
   | "paymentDue"
   | "ending"
+  | "waiting"
   | "same";
 
 /** Why a subscriber may not switch plan or interval, or null. */
@@ -116,12 +191,15 @@ export function switchRefusal(input: {
     status: SubscriptionStatus;
     cancelAtPeriodEnd: boolean;
     current: PlanChoice | null;
+    /** An upgrade still waiting for its payment. */
+    upgradeWaiting: boolean;
   } | null;
   target: PlanChoice;
 }): SwitchRefusal | null {
   if (!input.canManage) return "not_allowed";
   if (!input.billingOn) return "off";
   const sub = input.subscription;
+  if (sub?.status === "pending" || sub?.upgradeWaiting) return "waiting";
   if (!sub?.current) return "notSubscribed";
   if (sub.status === "past_due" || sub.status === "on_hold") return "paymentDue";
   if (sub.status !== "active") return "notSubscribed";
@@ -156,6 +234,8 @@ export const BILLING_ERRORS = {
   paymentDue: "Your last payment didn’t go through. Update your card in Manage billing first.",
   ending: "Your plan is set to end. Keep it first, then switch.",
   same: "That’s already your plan.",
+  waiting:
+    "Your last change is waiting for its payment. Try again once it goes through; Indian cards and UPI can take up to 2 days.",
   notEnding: "Your plan isn’t set to end.",
   noSwitch: "No change is waiting for the end of this period.",
   off: "Paid plans aren’t on sale yet. Nothing was charged.",
@@ -164,6 +244,8 @@ export const BILLING_ERRORS = {
 } as const;
 
 export type BillingFailure = { ok: false; error: "unavailable" };
+/** A change refused because another is still waiting for its payment ("busy"). */
+export type ChangeFailure = { ok: false; error: "unavailable" | "busy" };
 export type BillingLink = { ok: true; url: string } | BillingFailure;
 
 /**
@@ -198,7 +280,7 @@ export type ProviderSubscription = {
 };
 
 /** What switching now costs, in the currency's smallest unit, before tax is known. */
-export type ChangePreview = { ok: true; amount: number; currency: string } | BillingFailure;
+export type ChangePreview = { ok: true; amount: number; currency: string } | ChangeFailure;
 
 export interface BillingProvider {
   /** Stored in our tables' `provider` column. */
@@ -229,14 +311,22 @@ export interface BillingProvider {
   ): Promise<{ ok: true; subscriptionId: string | null } | BillingFailure>;
   /** What switching now would charge (Phase 6 slice 4). */
   previewChange(subscriptionId: string, target: PlanChoice): Promise<ChangePreview>;
-  /** Switches now (charging the prorated difference) or at the end of the period. */
+  /**
+   * Switches now (charging the prorated difference; the processor moves the plan only once
+   * that payment succeeds) or at the end of the period (moving whatever the payment does).
+   * `paymentId` is the payment a switch now waits for, if any.
+   */
   changePlan(
     subscriptionId: string,
     target: PlanChoice,
     when: "now" | "period_end",
-  ): Promise<{ ok: true } | BillingFailure>;
+  ): Promise<{ ok: true; paymentId: string | null } | ChangeFailure>;
   /** Drops a switch waiting for the end of the period. */
-  cancelScheduledChange(subscriptionId: string): Promise<{ ok: true } | BillingFailure>;
+  cancelScheduledChange(subscriptionId: string): Promise<{ ok: true } | ChangeFailure>;
   /** Undoes a cancel set for the end of the period: the plan renews again. */
-  resume(subscriptionId: string): Promise<{ ok: true } | BillingFailure>;
+  resume(subscriptionId: string): Promise<{ ok: true } | ChangeFailure>;
+  /** Where a payment stands, to settle an upgrade waiting for it. */
+  paymentOutcome(
+    paymentId: string,
+  ): Promise<{ ok: true; outcome: PaymentOutcome } | BillingFailure>;
 }

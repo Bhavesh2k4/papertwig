@@ -2,6 +2,8 @@ import {
   type BillingLink,
   type BillingProvider,
   type BillingWebhook,
+  type ChangeFailure,
+  type PaymentOutcome,
   type PlanChoice,
   readSubscriptionStatus,
 } from "@papertwig/core/billing";
@@ -30,6 +32,7 @@ export type DodoApi = {
     cancel_url: string;
     metadata: Record<string, string>;
     require_terms_acceptance: boolean;
+    mandate_min_amount_inr_paise: number;
   }): Promise<{ checkout_url?: string | null }>;
   createPortalSession(
     customerId: string,
@@ -44,8 +47,13 @@ export type DodoApi = {
     cancel_at_next_billing_date: boolean;
     scheduled_change?: { product_id: string; effective_at: string } | null;
   }>;
-  retrievePayment(paymentId: string): Promise<{ subscription_id?: string | null }>;
-  changePlan(subscriptionId: string, params: ChangePlanParams): Promise<unknown>;
+  retrievePayment(
+    paymentId: string,
+  ): Promise<{ subscription_id?: string | null; status?: string | null }>;
+  changePlan(
+    subscriptionId: string,
+    params: ChangePlanParams,
+  ): Promise<{ payment_id?: string | null }>;
   previewChangePlan(
     subscriptionId: string,
     params: ChangePlanParams,
@@ -62,11 +70,19 @@ export type ChangePlanParams = {
   quantity: number;
   proration_billing_mode: "prorated_immediately";
   effective_at: "immediately" | "next_billing_date";
-  // A switch now waits for its payment: a declined card leaves the plan as it was.
-  on_payment_failure: "prevent_change";
+  // A switch up now waits for its payment: a declined card leaves the plan as it was, and
+  // we give the new plan meanwhile (core settleUpgrade). A switch down at the period's end
+  // happens whatever its payment does: the person asked to pay less, so a failed payment
+  // is retried at the lower price, never the old one (owner, 2026-12-16).
+  on_payment_failure: "prevent_change" | "apply_change";
   // A new switch replaces one waiting for the period's end.
   cancel_scheduled_change_plan: boolean;
 };
+
+// An Indian card's e-mandate lets Dodo charge up to this without the customer authorising
+// again; Dodo's default is ₹15,000, below Pro yearly with tax, so a switch from monthly to
+// Pro yearly would fail (owner, 2026-12-16). In paise. Other cards ignore it.
+export const MANDATE_LIMIT_INR_PAISE = 2_500_000;
 
 // A button waits on these, so give up sooner than the SDK's minute, and retry once.
 const TIMEOUT_MS = 10_000;
@@ -105,13 +121,16 @@ const DodoEvent = z.object({
   }),
 });
 
-/** Subscription events name the subscription; refunds and disputes only the payment. */
+/**
+ * Subscription events name the subscription; payments, refunds and disputes the payment
+ * (a payment's end settles an upgrade waiting for it, core settleUpgrade).
+ */
 function subjectOf(event: z.infer<typeof DodoEvent>): BillingWebhook["subject"] {
   const { type, data } = event;
   if (type.startsWith("subscription.")) {
     return data.subscription_id ? { kind: "subscription", id: data.subscription_id } : null;
   }
-  if (type.startsWith("refund.") || type.startsWith("dispute.")) {
+  if (type.startsWith("payment.") || type.startsWith("refund.") || type.startsWith("dispute.")) {
     return data.payment_id ? { kind: "payment", id: data.payment_id } : null;
   }
   return null;
@@ -143,16 +162,37 @@ export function isDodoUrl(value: string | null | undefined): value is string {
 
 // Never the error's message: Dodo's can repeat what was sent, the customer's email included.
 function failed(op: string, err: unknown): { ok: false; error: "unavailable" } {
-  const status =
-    typeof err === "object" && err !== null && "status" in err && typeof err.status === "number"
-      ? err.status
-      : undefined;
   log.error("billing.dodo", {
     op,
-    status,
+    status: statusOf(err),
     error: err instanceof Error ? err.name : "unknown",
   });
   return { ok: false, error: "unavailable" };
+}
+
+function statusOf(err: unknown): number | undefined {
+  return typeof err === "object" &&
+    err !== null &&
+    "status" in err &&
+    typeof err.status === "number"
+    ? err.status
+    : undefined;
+}
+
+/** Dodo answers 409 while another change waits for its payment: not an outage. */
+function changeFailed(op: string, err: unknown): ChangeFailure {
+  if (statusOf(err) === 409) {
+    log.warn("billing.dodo", { op, status: 409 });
+    return { ok: false, error: "busy" };
+  }
+  return failed(op, err);
+}
+
+/** Dodo's payment statuses, reduced to whether an upgrade waiting on one may settle. */
+export function paymentOutcomeOf(status: string | null | undefined): PaymentOutcome {
+  if (status === "succeeded") return "succeeded";
+  if (status === "failed" || status === "cancelled") return "failed";
+  return "processing";
 }
 
 function link(op: string, url: string | null | undefined): BillingLink {
@@ -183,7 +223,7 @@ export function createDodoProvider(
     quantity: 1,
     proration_billing_mode: "prorated_immediately",
     effective_at: when === "now" ? "immediately" : "next_billing_date",
-    on_payment_failure: "prevent_change",
+    on_payment_failure: when === "now" ? "prevent_change" : "apply_change",
     cancel_scheduled_change_plan: true,
   });
 
@@ -216,6 +256,7 @@ export function createDodoProvider(
           // Dodo brand (Phase 6 slice 3); Dodo keeps the acceptance on the payment. Dodo
           // refuses the session if the brand has no policy links, so set them first.
           require_terms_acceptance: true,
+          mandate_min_amount_inr_paise: MANDATE_LIMIT_INR_PAISE,
         });
         return link("checkout", session.checkout_url);
       } catch (err) {
@@ -284,16 +325,16 @@ export function createDodoProvider(
         const { total_amount, currency } = preview.immediate_charge.summary;
         return { ok: true, amount: total_amount, currency };
       } catch (err) {
-        return failed("preview_change", err);
+        return changeFailed("preview_change", err);
       }
     },
 
     async changePlan(subscriptionId, target, when) {
       try {
-        await api.changePlan(subscriptionId, changeParams(target, when));
-        return { ok: true };
+        const changed = await api.changePlan(subscriptionId, changeParams(target, when));
+        return { ok: true, paymentId: changed.payment_id ?? null };
       } catch (err) {
-        return failed("change_plan", err);
+        return changeFailed("change_plan", err);
       }
     },
 
@@ -302,7 +343,7 @@ export function createDodoProvider(
         await api.cancelChangePlan(subscriptionId);
         return { ok: true };
       } catch (err) {
-        return failed("cancel_change", err);
+        return changeFailed("cancel_change", err);
       }
     },
 
@@ -311,7 +352,16 @@ export function createDodoProvider(
         await api.updateSubscription(subscriptionId, { cancel_at_next_billing_date: false });
         return { ok: true };
       } catch (err) {
-        return failed("resume", err);
+        return changeFailed("resume", err);
+      }
+    },
+
+    async paymentOutcome(paymentId) {
+      try {
+        const payment = await api.retrievePayment(paymentId);
+        return { ok: true, outcome: paymentOutcomeOf(payment.status) };
+      } catch (err) {
+        return failed("payment_outcome", err);
       }
     },
   };

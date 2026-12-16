@@ -29,6 +29,11 @@ before approving, so the legal pages are drafted in this phase (slice 3), not at
    response emails, the views meter and notice, the downgrade test.
    - [ ] 4a: switch, keep, notices. (Built with unit, database and e2e tests, 2026-12-16;
          ticked once real switches work in Dodo's test mode on preview.)
+   - [ ] Plans while payments wait (owner, 2026-12-16): an upgrade's plan given while its
+         payment processes and taken back if it fails; a first checkout's for 3 days; a week's
+         grace after a failed payment; downgrades never renew the old plan; ₹25,000 mandate.
+         (Built with tests, 2026-12-16; ticked after Dodo test mode on preview: Indian test
+         cards for success and failure.)
    Instant response emails for paid plans that switch them on, counted against the email
    allowance (PRODUCT.md "Emails"); every plan keeps the daily summary from Phase 3 slice 9
    (DECISIONS 2026-12-10).

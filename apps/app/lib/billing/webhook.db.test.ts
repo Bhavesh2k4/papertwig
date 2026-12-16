@@ -38,6 +38,8 @@ type DodoSub = {
 /** What Dodo says now, per subscription; and which subscription each payment was for. */
 const dodo = new Map<string, DodoSub>();
 const payments = new Map<string, string | null>();
+/** Each payment's status at Dodo; processing until set. */
+const paymentStatus = new Map<string, string>();
 let reads = 0;
 
 const api: DodoApi = {
@@ -60,7 +62,10 @@ const api: DodoApi = {
         : null,
     };
   },
-  retrievePayment: async (id) => ({ subscription_id: payments.get(id) ?? null }),
+  retrievePayment: async (id) => ({
+    subscription_id: payments.get(id) ?? null,
+    status: paymentStatus.get(id) ?? "processing",
+  }),
   changePlan: vi.fn(),
   previewChangePlan: vi.fn(),
   cancelChangePlan: vi.fn(),
@@ -175,7 +180,7 @@ describe("billing webhooks", () => {
     expect(await workspacePlan(db, a.ws)).toBe("starter");
   });
 
-  it("past due keeps the plan while Dodo retries; on hold is Free", async () => {
+  it("a failed payment keeps the plan, past due and then on hold (the week is tested below)", async () => {
     const a = await customer();
     const sub = `sub_${uuidv7()}`;
     dodo.set(sub, { customer: a.cus, product: "pdt_py", status: "past_due", next: "2027-01-16" });
@@ -183,7 +188,7 @@ describe("billing webhooks", () => {
     expect(await workspacePlan(db, a.ws)).toBe("pro");
     dodo.set(sub, { customer: a.cus, product: "pdt_py", status: "on_hold", next: "2027-01-16" });
     await subEvent("subscription.on_hold", sub);
-    expect(await workspacePlan(db, a.ws)).toBe("free");
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
   });
 
   it("cancel and expiry put the person back on Free", async () => {
@@ -394,5 +399,206 @@ describe("billing webhooks", () => {
       }),
     );
     expect(res.status).toBe(401);
+  });
+});
+
+// Owner, 2026-12-16: a plan is given while its payment processes (Indian cards and UPI wait
+// about two days) and taken back if it fails; a failed payment keeps the plan a week.
+describe("payments that wait, and payments that fail", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const ago = (days: number) => new Date(Date.now() - days * DAY);
+  const backdate = (userId: string, values: Partial<typeof schema.subscription.$inferInsert>) =>
+    db.update(schema.subscription).set(values).where(eq(schema.subscription.userId, userId));
+  const payEvent = (type: string, pay: string, id?: string) =>
+    deliver(type, { payment_id: pay, customer: { email: "ada@example.test" } }, id);
+
+  /** Starter monthly, active; then a switch to Pro monthly whose payment `pay` processes. */
+  async function upgrading() {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    const pay = `pay_${uuidv7()}`;
+    payments.set(pay, sub);
+    const starter = { customer: a.cus, product: "pdt_sm", status: "active", next: "2027-01-16" };
+    dodo.set(sub, starter);
+    await subEvent("subscription.active", sub);
+    const pending = {
+      plan: "pro",
+      interval: "monthly",
+      paymentId: pay,
+      since: new Date(),
+    } as const;
+    expect(await syncSubscription(syncDeps(), sub, pending)).toBe(true);
+    return { a, sub, pay, starter };
+  }
+
+  it("upgrade: Pro at once while the payment processes, then kept once it succeeds", async () => {
+    const { a, sub, pay, starter } = await upgrading();
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+    expect((await stored(a.userId))?.pendingPaymentId).toBe(pay);
+    // Any event meanwhile keeps waiting.
+    await subEvent("subscription.updated", sub);
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+
+    paymentStatus.set(pay, "succeeded");
+    dodo.set(sub, { ...starter, product: "pdt_pm" });
+    expect(await payEvent("payment.succeeded", pay)).toBe(200);
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+    const row = await stored(a.userId);
+    expect([row?.planKey, row?.pendingPlanKey, row?.upgradeFailedPlanKey]).toEqual([
+      "pro",
+      null,
+      null,
+    ]);
+  });
+
+  it("upgrade: back to exactly the old plan when its payment fails, and the page is told", async () => {
+    const { a, pay } = await upgrading();
+    paymentStatus.set(pay, "failed");
+    const id = `msg_${uuidv7()}`;
+    expect(await payEvent("payment.failed", pay, id)).toBe(200);
+    expect(await workspacePlan(db, a.ws)).toBe("starter");
+    const details = await getSubscriptionDetails(a.userId, db);
+    expect(details?.current).toEqual({ plan: "starter", interval: "monthly" });
+    expect(details?.entitlement.pendingUpgrade).toBeNull();
+    expect(details?.upgradeFailed?.plan).toBe("pro");
+    // The same delivery again changes nothing.
+    expect(await payEvent("payment.failed", pay, id)).toBe(200);
+    expect(await workspacePlan(db, a.ws)).toBe("starter");
+  });
+
+  it("upgrade: a payment that failed before the page saved the switch is settled at once", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    const pay = `pay_${uuidv7()}`;
+    payments.set(pay, sub);
+    paymentStatus.set(pay, "failed");
+    dodo.set(sub, { customer: a.cus, product: "pdt_sm", status: "active", next: "2027-01-16" });
+    await subEvent("subscription.active", sub);
+    // Dodo's payment.failed came first and found no upgrade to settle.
+    expect(await payEvent("payment.failed", pay)).toBe(200);
+    const pending = {
+      plan: "pro",
+      interval: "monthly",
+      paymentId: pay,
+      since: new Date(),
+    } as const;
+    await syncSubscription(syncDeps(), sub, pending);
+    expect(await workspacePlan(db, a.ws)).toBe("starter");
+    expect((await getSubscriptionDetails(a.userId, db))?.upgradeFailed?.plan).toBe("pro");
+  });
+
+  it("upgrade: given for four days at most while Dodo never answers", async () => {
+    const { a } = await upgrading();
+    await backdate(a.userId, { pendingSince: ago(4) });
+    expect(await workspacePlan(db, a.ws)).toBe("starter");
+  });
+
+  it("upgrade: kept even when Dodo can't be read right after the switch", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, { customer: a.cus, product: "pdt_sm", status: "active", next: "2027-01-16" });
+    await subEvent("subscription.active", sub);
+    const saved = dodo.get(sub);
+    dodo.delete(sub);
+    const pending = {
+      plan: "pro",
+      interval: "yearly",
+      paymentId: "pay_x",
+      since: new Date(),
+    } as const;
+    expect(await syncSubscription(syncDeps(), sub, pending)).toBe(false);
+    if (saved) dodo.set(sub, saved);
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+  });
+
+  it("person B's failed payment never settles A's upgrade", async () => {
+    const { a } = await upgrading();
+    const b = await customer();
+    const bSub = `sub_${uuidv7()}`;
+    const bPay = `pay_${uuidv7()}`;
+    payments.set(bPay, bSub);
+    paymentStatus.set(bPay, "failed");
+    dodo.set(bSub, { customer: b.cus, product: "pdt_sm", status: "active", next: "2027-01-16" });
+    await subEvent("subscription.active", bSub);
+    expect(await payEvent("payment.failed", bPay)).toBe(200);
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+    expect((await stored(a.userId))?.pendingPlanKey).toBe("pro");
+  });
+
+  it("first checkout still processing: its plan for three days", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, { customer: a.cus, product: "pdt_py", status: "pending", next: "2027-12-16" });
+    await subEvent("subscription.updated", sub);
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+    await backdate(a.userId, { statusSince: ago(3) });
+    expect(await workspacePlan(db, a.ws)).toBe("free");
+    // Failed at Dodo: Free, nothing to undo.
+    dodo.set(sub, { customer: a.cus, product: "pdt_py", status: "failed", next: "2027-12-16" });
+    await subEvent("subscription.failed", sub);
+    expect(await workspacePlan(db, a.ws)).toBe("free");
+  });
+
+  it("failed renewal: a week from the first failure, through on hold and Dodo's cancel", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    const base = { customer: a.cus, product: "pdt_sm", next: "2027-01-16" };
+    dodo.set(sub, { ...base, status: "active" });
+    await subEvent("subscription.active", sub);
+    dodo.set(sub, { ...base, status: "past_due" });
+    await subEvent("subscription.past_due", sub);
+    const first = (await stored(a.userId))?.paymentFailedAt;
+    expect(first).toBeInstanceOf(Date);
+    dodo.set(sub, { ...base, status: "on_hold" });
+    await subEvent("subscription.on_hold", sub);
+    dodo.set(sub, { ...base, status: "cancelled" });
+    await subEvent("subscription.cancelled", sub);
+    // Still counted from the first failure.
+    expect((await stored(a.userId))?.paymentFailedAt).toEqual(first);
+    expect(await workspacePlan(db, a.ws)).toBe("starter");
+    await backdate(a.userId, { paymentFailedAt: ago(7) });
+    expect(await workspacePlan(db, a.ws)).toBe("free");
+  });
+
+  it("failed renewal paid within the week: back to normal, the failure forgotten", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    const base = { customer: a.cus, product: "pdt_sm", next: "2027-01-16" };
+    dodo.set(sub, { ...base, status: "on_hold" });
+    await subEvent("subscription.on_hold", sub);
+    dodo.set(sub, { ...base, status: "active", next: "2027-02-16" });
+    await subEvent("subscription.active", sub);
+    expect((await stored(a.userId))?.paymentFailedAt).toBeNull();
+    expect(await workspacePlan(db, a.ws)).toBe("starter");
+  });
+
+  it("a cancel the person chose: Free at the end, no week of grace", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    const base = { customer: a.cus, product: "pdt_pm", next: "2027-01-16" };
+    dodo.set(sub, { ...base, status: "active", cancelAtEnd: true });
+    await subEvent("subscription.updated", sub);
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+    dodo.set(sub, { ...base, status: "cancelled" });
+    await subEvent("subscription.cancelled", sub);
+    expect(await workspacePlan(db, a.ws)).toBe("free");
+  });
+
+  it("a new subscription starts afresh: no old failure, upgrade or note", async () => {
+    const { a, sub, pay } = await upgrading();
+    paymentStatus.set(pay, "failed");
+    await payEvent("payment.failed", pay);
+    dodo.set(sub, { customer: a.cus, product: "pdt_sm", status: "cancelled", next: "2027-01-16" });
+    await subEvent("subscription.cancelled", sub);
+    const next = `sub_${uuidv7()}`;
+    dodo.set(next, { customer: a.cus, product: "pdt_py", status: "active", next: "2027-12-16" });
+    await subEvent("subscription.active", next);
+    const row = await stored(a.userId);
+    expect([row?.paymentFailedAt, row?.pendingPlanKey, row?.upgradeFailedPlanKey]).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
   });
 });

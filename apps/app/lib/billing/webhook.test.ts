@@ -36,6 +36,7 @@ function fakeProvider(overrides: Partial<BillingProvider> = {}): BillingProvider
     changePlan: vi.fn(),
     cancelScheduledChange: vi.fn(),
     resume: vi.fn(),
+    paymentOutcome: vi.fn(async () => ({ ok: true as const, outcome: "processing" as const })),
     ...overrides,
   };
 }
@@ -45,6 +46,8 @@ function fakeStore(overrides: Partial<WebhookStore> = {}): WebhookStore {
     record: vi.fn(async () => true),
     lock: vi.fn(async () => {}),
     userOf: vi.fn(async () => "user-1"),
+    pendingUpgrade: vi.fn(async () => null),
+    markPending: vi.fn(async () => {}),
     save: vi.fn(async () => "saved" as const),
     ...overrides,
   };
@@ -75,16 +78,20 @@ describe("handleBillingWebhook", () => {
     expect(store.record).toHaveBeenCalledWith({ eventId: "msg_1", type: "subscription.active" });
     expect(store.lock).toHaveBeenCalledWith("sub_1");
     expect(provider.getSubscription).toHaveBeenCalledWith("sub_1");
-    expect(store.save).toHaveBeenCalledWith("user-1", {
-      providerCustomerId: "cus_1",
-      providerSubscriptionId: "sub_1",
-      planKey: "pro",
-      interval: "monthly",
-      status: "active",
-      currentPeriodEnd: SUB.currentPeriodEnd,
-      cancelAtPeriodEnd: false,
-      scheduledChange: null,
-    });
+    expect(store.save).toHaveBeenCalledWith(
+      "user-1",
+      {
+        providerCustomerId: "cus_1",
+        providerSubscriptionId: "sub_1",
+        planKey: "pro",
+        interval: "monthly",
+        status: "active",
+        currentPeriodEnd: SUB.currentPeriodEnd,
+        cancelAtPeriodEnd: false,
+        scheduledChange: null,
+      },
+      "keep",
+    );
   });
 
   it("saves a cancel and a switch set for the period's end (Phase 6 slice 4)", async () => {
@@ -107,7 +114,74 @@ describe("handleBillingWebhook", () => {
         cancelAtPeriodEnd: true,
         scheduledChange: { plan: "starter", interval: "monthly", at },
       }),
+      "keep",
     );
+  });
+
+  describe("an upgrade waiting for its payment (owner, 2026-12-16)", () => {
+    const waiting = {
+      providerSubscriptionId: "sub_1",
+      plan: "pro" as const,
+      interval: "monthly" as const,
+      paymentId: "pay_up",
+      since: new Date("2027-01-05T00:00:00Z"),
+    };
+    const onStarter = {
+      getSubscription: vi.fn(async () => ({
+        ok: true as const,
+        subscription: { ...SUB, planKey: "starter" as const },
+      })),
+    };
+
+    it("is done once the provider has the new plan, without reading the payment", async () => {
+      const store = fakeStore({ pendingUpgrade: vi.fn(async () => waiting) });
+      const provider = fakeProvider();
+      await handleBillingWebhook(deps(provider, store), post());
+      expect(store.save).toHaveBeenCalledWith("user-1", expect.anything(), "clear");
+      expect(provider.paymentOutcome).not.toHaveBeenCalled();
+    });
+
+    it("goes back to the old plan when its payment failed", async () => {
+      const store = fakeStore({ pendingUpgrade: vi.fn(async () => waiting) });
+      const provider = fakeProvider({
+        ...onStarter,
+        paymentOutcome: vi.fn(async () => ({ ok: true as const, outcome: "failed" as const })),
+      });
+      await handleBillingWebhook(deps(provider, store), post());
+      expect(provider.paymentOutcome).toHaveBeenCalledWith("pay_up");
+      expect(store.save).toHaveBeenCalledWith(
+        "user-1",
+        expect.objectContaining({ planKey: "starter" }),
+        "failed",
+      );
+    });
+
+    it("keeps waiting while the payment processes", async () => {
+      const store = fakeStore({ pendingUpgrade: vi.fn(async () => waiting) });
+      await handleBillingWebhook(deps(fakeProvider(onStarter), store), post());
+      expect(store.save).toHaveBeenCalledWith("user-1", expect.anything(), "keep");
+    });
+
+    it("answers 500 when the payment can't be read, so the event comes again", async () => {
+      const store = fakeStore({ pendingUpgrade: vi.fn(async () => waiting) });
+      const provider = fakeProvider({
+        ...onStarter,
+        paymentOutcome: vi.fn(async () => ({ ok: false as const, error: "unavailable" as const })),
+      });
+      const res = await handleBillingWebhook(deps(provider, store), post());
+      expect(res.status).toBe(500);
+      expect(store.save).not.toHaveBeenCalled();
+    });
+
+    it("leaves another subscription's upgrade to the save", async () => {
+      const store = fakeStore({
+        pendingUpgrade: vi.fn(async () => ({ ...waiting, providerSubscriptionId: "sub_old" })),
+      });
+      const provider = fakeProvider(onStarter);
+      await handleBillingWebhook(deps(provider, store), post());
+      expect(provider.paymentOutcome).not.toHaveBeenCalled();
+      expect(store.save).toHaveBeenCalledWith("user-1", expect.anything(), "keep");
+    });
   });
 
   it("locks the subscription before reading it from the provider", async () => {

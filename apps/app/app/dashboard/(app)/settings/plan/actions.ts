@@ -74,14 +74,16 @@ function manageDeps({ db, workspace, user }: WorkspaceContext): ManageDeps {
     provider: billing(),
     workspace,
     subscription: () => getSubscriptionDetails(user.id, db),
-    sync: (provider, id) =>
+    sync: (provider, id, pending) =>
       syncSubscription(
         {
           provider,
           transaction: (work) => db.transaction((tx) => work(webhookStore(tx, provider.name))),
         },
         id,
+        pending,
       ),
+    now: () => new Date(),
   };
 }
 

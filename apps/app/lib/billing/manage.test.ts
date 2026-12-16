@@ -11,6 +11,7 @@ import {
 } from "./manage.ts";
 
 const END = new Date("2027-01-16T00:00:00Z");
+const NOW = new Date("2026-12-20T00:00:00Z");
 
 const SUB: SubscriptionDetails = {
   providerSubscriptionId: "sub_1",
@@ -20,6 +21,23 @@ const SUB: SubscriptionDetails = {
   currentPeriodEnd: END,
   cancelAtPeriodEnd: false,
   scheduledChange: null,
+  entitlement: {
+    planKey: "starter",
+    status: "active",
+    statusSince: new Date("2026-12-16T00:00:00Z"),
+    paymentFailedAt: null,
+    pendingUpgrade: null,
+  },
+  upgradeFailed: null,
+};
+
+/** Starter, with an upgrade to Pro monthly given while its payment processes. */
+const WAITING: SubscriptionDetails = {
+  ...SUB,
+  entitlement: {
+    ...SUB.entitlement,
+    pendingUpgrade: { plan: "pro", interval: "monthly", since: NOW },
+  },
 };
 
 function provider(overrides: Partial<BillingProvider> = {}): BillingProvider {
@@ -32,9 +50,10 @@ function provider(overrides: Partial<BillingProvider> = {}): BillingProvider {
     getSubscription: vi.fn(),
     subscriptionOfPayment: vi.fn(),
     previewChange: vi.fn(async () => ({ ok: true as const, amount: 1000, currency: "USD" })),
-    changePlan: vi.fn(async () => ({ ok: true as const })),
+    changePlan: vi.fn(async () => ({ ok: true as const, paymentId: null })),
     cancelScheduledChange: vi.fn(async () => ({ ok: true as const })),
     resume: vi.fn(async () => ({ ok: true as const })),
+    paymentOutcome: vi.fn(async () => ({ ok: true as const, outcome: "processing" as const })),
     ...overrides,
   };
 }
@@ -54,6 +73,7 @@ function deps(
       synced = true;
       return true;
     }),
+    now: () => NOW,
     ...overrides,
   };
 }
@@ -106,7 +126,7 @@ describe("switchPlan", () => {
     expect(result).toEqual({ ok: true, message: "You’re now on Pro, billed yearly." });
     const p = d.provider as BillingProvider;
     expect(p.changePlan).toHaveBeenCalledWith("sub_1", { plan: "pro", interval: "yearly" }, "now");
-    expect(d.sync).toHaveBeenCalledWith(p, "sub_1");
+    expect(d.sync).toHaveBeenCalledWith(p, "sub_1", undefined);
   });
 
   it("says the plan changes once paid when the switch isn't saved yet", async () => {
@@ -205,6 +225,71 @@ describe("switchPlan", () => {
       message: BILLING_ERRORS.unavailable,
     });
     expect(d.sync).not.toHaveBeenCalled();
+  });
+});
+
+describe("switching up while its payment processes (owner, 2026-12-16)", () => {
+  const toPro = { plan: "pro", interval: "monthly" } as const;
+  const paid = (paymentId: string | null) =>
+    provider({ changePlan: vi.fn(async () => ({ ok: true as const, paymentId })) });
+
+  it("records the upgrade with its payment, so the new plan is given at once", async () => {
+    const d = deps(SUB, WAITING, { provider: paid("pay_up") });
+    const result = await switchPlan(d, toPro);
+    expect(d.sync).toHaveBeenCalledWith(d.provider, "sub_1", {
+      ...toPro,
+      paymentId: "pay_up",
+      since: NOW,
+    });
+    expect(result).toEqual({
+      ok: true,
+      message:
+        "You have Pro, billed monthly now. Your payment is processing; Indian cards and UPI can take up to 2 days. If it doesn’t go through, you’ll be back on Starter, billed monthly.",
+    });
+  });
+
+  it("says the switch failed when the payment was refused at once", async () => {
+    const after = { ...SUB, upgradeFailed: { plan: "pro" as const, at: NOW } };
+    const result = await switchPlan(deps(SUB, after, { provider: paid("pay_up") }), toPro);
+    expect(result).toEqual({
+      ok: true,
+      message:
+        "Your payment didn’t go through, so you’re still on Starter, billed monthly. Nothing was charged.",
+    });
+  });
+
+  it("records nothing for a switch down, or one with no payment to wait for", async () => {
+    const pro = { ...SUB, planKey: "pro" as const, current: toPro };
+    const down = deps(pro, pro, { provider: paid("pay_x") });
+    await switchPlan(down, { plan: "starter", interval: "monthly" });
+    expect(down.sync).toHaveBeenCalledWith(down.provider, "sub_1", undefined);
+    const free = deps(SUB, SUB, { provider: paid(null) });
+    await switchPlan(free, toPro);
+    expect(free.sync).toHaveBeenCalledWith(free.provider, "sub_1", undefined);
+  });
+
+  it("refuses another switch while one waits, without asking the provider", async () => {
+    const d = deps(WAITING);
+    for (const run of [switchPlan, previewSwitch]) {
+      expect(await run(d, { plan: "pro", interval: "yearly" })).toEqual({
+        ok: false,
+        message: BILLING_ERRORS.waiting,
+      });
+    }
+    expect((d.provider as BillingProvider).changePlan).not.toHaveBeenCalled();
+    expect((d.provider as BillingProvider).previewChange).not.toHaveBeenCalled();
+  });
+
+  it("lets a switch through once the upgrade's four days are up", async () => {
+    const d = deps(WAITING, WAITING, { now: () => new Date("2026-12-24T00:00:01Z") });
+    expect(await previewSwitch(d, { plan: "pro", interval: "yearly" })).toMatchObject({ ok: true });
+  });
+
+  it("says a change is waiting when the provider answers busy", async () => {
+    const busy = vi.fn(async () => ({ ok: false as const, error: "busy" as const }));
+    const d = deps(SUB, SUB, { provider: provider({ changePlan: busy, previewChange: busy }) });
+    expect(await switchPlan(d, toPro)).toEqual({ ok: false, message: BILLING_ERRORS.waiting });
+    expect(await previewSwitch(d, toPro)).toEqual({ ok: false, message: BILLING_ERRORS.waiting });
   });
 });
 
