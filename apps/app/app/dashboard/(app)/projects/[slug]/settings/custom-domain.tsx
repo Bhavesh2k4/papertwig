@@ -1,9 +1,4 @@
-import {
-  CLAIM_DAYS,
-  CUSTOM_DOMAIN_TARGET,
-  type DomainStatus,
-  ownershipRecord,
-} from "@papertwig/core/custom-domain";
+import { CLAIM_DAYS, type DomainStatus, ownershipRecord } from "@papertwig/core/custom-domain";
 import { timeAgo } from "@papertwig/core/dashboard";
 import type { Domain } from "@papertwig/db/custom-domain";
 import { Badge } from "@papertwig/ui/components/badge";
@@ -48,6 +43,8 @@ export type DomainSlots = {
   projectLocked: boolean;
   /** The plan sells extra domains and they are on sale (Pro). */
   sellsExtras: boolean;
+  /** Where the CNAME points in this environment (lib/server.ts customDomainTarget). */
+  target: string;
 };
 
 export function CustomDomainGroup({
@@ -162,7 +159,7 @@ export function CustomDomainGroup({
               </thead>
               <tbody className="font-mono">
                 <DnsRow type="TXT" name={txt.name} value={txt.value} />
-                <DnsRow type="CNAME" name={domain.hostname} value={CUSTOM_DOMAIN_TARGET} />
+                <DnsRow type="CNAME" name={domain.hostname} value={slots.target} />
               </tbody>
             </table>
           </div>

@@ -2,6 +2,24 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: Preview gets its own custom hostnames zone, papertwigstg.page
+
+- Owner: preview must handle custom domains like production, to verify them there.
+  **What:** preview's customers' domains go through a separate zone, `papertwigstg.page`
+  (registered by the owner at name.com for a year, on Cloudflare in the same account), with
+  its own Cloudflare for SaaS setup, fallback origin, `customers.` CNAME target, `*/*` route
+  to the preview pages Worker, and a token limited to that zone. Preview forms stay on
+  `<project>--preview.papertwig.link`. **Why:** a zone has one `*/*` route and one custom
+  hostname list. Sharing `papertwig.link` would send preview's custom domains to the
+  production Worker (404) and let preview's token change production's hostnames; a route per
+  hostname works only when the customer's record is DNS only (Cloudflare's hostname
+  routing docs), so it would not test what production runs. A subdomain can't be its own
+  zone below Enterprise. **Also:** `*/*` in a local build sends every request, static files
+  included, to the Worker (the local runtime turns routes into local ones and `*/*`
+  matches localhost), so the e2e build drops the pages routes (`PAPERTWIG_E2E_BUILD`);
+  deploys keep them. **Change if:** the domain lapses (renew it, or move preview to another
+  zone by changing `customHostnamesZone`).
+
 ## 2026-12-16: Extra custom domains, $3 a month or $25 a year (Phase 6 slice 6)
 
 - Owner: Pro includes 5 custom domains; more cost $3 a month or $25 a year each (the

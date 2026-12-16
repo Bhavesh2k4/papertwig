@@ -22,7 +22,10 @@ preview and production with the next deploy.
 - Slice 6: custom domains through Cloudflare for SaaS (TXT proof, CNAME, jobs Worker checks,
   KV host list, Turnstile frame), migration 0027; extra domains on Pro ($3/mo, $25/yr) as a
   Dodo add-on, migration 0028 (both applied locally). New variables: `DODO_ADDON_DOMAIN_*`
-  (app and jobs), `CUSTOM_HOSTNAMES_TOKEN` and `PAGES_ZONE_ID` (jobs); setup in COMMANDS.
+  (app and jobs), `CUSTOM_HOSTNAMES_TOKEN` and `CUSTOM_HOSTNAMES_ZONE_ID` (jobs); setup in COMMANDS.
+- Preview has its own custom hostnames zone, `papertwigstg.page` (owner bought it,
+  2026-12-16; DECISIONS), with production's setup, so custom domains can be tried there.
+  The e2e build drops the pages routes: `*/*` made the local runtime skip static files.
 - Not tested against Cloudflare, DNS or Dodo (fakes only): domains, add-on charges and the
   frame in a real browser on a custom domain. Owner on preview: connect a subdomain, add and
   remove an extra on Pro monthly and yearly, downgrade to Starter.

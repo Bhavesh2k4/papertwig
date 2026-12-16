@@ -449,7 +449,8 @@ project on Starter (1) or Pro (5, then extras) can use one subdomain the custome
 such as `forms.example.com`; apex domains are refused (Enterprise-only at Cloudflare). The
 customer adds two records: `TXT _papertwig.<host>` = `papertwig-verify=<token>` (proves the
 name is theirs; nothing is made at Cloudflare before it) and `CNAME <host>` →
-`customers.papertwig.link`. Only the jobs Worker holds the Cloudflare token: adding, Check
+`customers.papertwig.link` (preview: `customers.papertwigstg.page`, its own zone, so preview
+never shares production's custom hostnames; app `CUSTOM_DOMAIN_TARGET`). Only the jobs Worker holds the Cloudflare token: adding, Check
 now (at most every 30 s) and Reconnect queue a `domain.check` outbox job; the regular check
 runs every 5 minutes for domains not live and daily for live ones, 8 at a time
 (db `custom-domain-check.ts`). The check reads the TXT through DNS over HTTPS, creates or
@@ -478,7 +479,10 @@ Local (Docker Postgres), preview and production. Production: the app on `papertw
 (a custom domain in the app's config) and forms on `<project>.papertwig.link` and
 customers' own subdomains (route `*/*` on the `papertwig.link` zone, so Cloudflare for SaaS
 hostnames reach the pages Worker too; preview's `*--preview.papertwig.link/*` is more
-specific). Until
+specific). Preview's customers' domains come through its own zone, `papertwigstg.page`,
+with its own `*/*` route. The local runtime turns routes into local ones and `*/*` matches
+localhost, skipping the static files, so the e2e build sets `PAPERTWIG_E2E_BUILD` and has
+no routes. Until
 launch (Phase 12) only the addresses in the app's `SIGNUP_EMAILS` secret may create a production
 account. Email comes from `hello@mail.papertwig.com` (Resend, EU region) on preview and
 production; `vite dev` keeps Resend's test sender. Preview and production are separate
@@ -572,8 +576,11 @@ bursts; archive old rows to R2. These are estimates: load test first.
 (app and jobs, not secret; Pro's extra custom domain add-ons, both or neither),
 `DODO_PAYMENTS_WEBHOOK_KEY` (app, secret; apart from the
 six, without it webhooks get 503; a deploy fails while any of them is unset),
-`CUSTOM_HOSTNAMES_TOKEN` (jobs, secret; Cloudflare for SaaS) and `PAGES_ZONE_ID` (jobs, not
-secret; the `papertwig.link` zone),
+`CUSTOM_HOSTNAMES_TOKEN` (jobs, secret; Cloudflare for SaaS) and `CUSTOM_HOSTNAMES_ZONE_ID`
+(jobs, not secret; `papertwig.link` in production, `papertwigstg.page` on preview),
+`CUSTOM_DOMAIN_TARGET` (app, text in its config, not in `secrets/.env`; where customers'
+CNAMEs point), `PAPERTWIG_E2E_BUILD` (set only by the e2e build command; drops the pages
+routes),
 `IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY` (app and jobs, secret; seals and unseals
 webhook signing secrets), `OUTBOX_KEY`, `SIGNUP_EMAILS` (app,
 production only; blank locally), `PAGES_URL` (app and pages,

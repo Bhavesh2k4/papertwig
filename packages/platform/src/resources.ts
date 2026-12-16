@@ -77,3 +77,18 @@ export function formEventsDataset(mode: string | undefined): string {
   workerName("check", mode);
   return mode === "preview" ? "papertwig_form_events_preview" : "papertwig_form_events";
 }
+
+// The zone customers' own domains come through (Cloudflare for SaaS, Phase 6 slice 6;
+// DECISIONS 2026-12-16): papertwig.link in production. Preview has its own domain,
+// papertwigstg.page (owner, 2026-12-16; registered for a year), so it gets the same `*/*`
+// route and setup as production while its token can never touch production's hostnames.
+// Local builds show production's; a domain added locally never connects.
+export function customHostnamesZone(mode: string | undefined): string {
+  workerName("check", mode);
+  return mode === "preview" ? "papertwigstg.page" : "papertwig.link";
+}
+
+/** Where a customer's CNAME points: `customers.` in that zone. */
+export function customDomainTarget(mode: string | undefined): string {
+  return `customers.${customHostnamesZone(mode)}`;
+}

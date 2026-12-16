@@ -2,7 +2,7 @@ import { isLocked, PLANS, pagesHost } from "@papertwig/core";
 import { listDomains, workspaceDomainLimits } from "@papertwig/db/custom-domain";
 import { listProjects } from "@papertwig/db/project";
 import type { Metadata } from "next";
-import { pagesSite, sellsExtraDomains } from "@/lib/server.ts";
+import { customDomainTarget, pagesSite, sellsExtraDomains } from "@/lib/server.ts";
 import { CopyButton } from "../../../../copy-button";
 import { PageFrame } from "../../../../page-frame";
 import { withProject } from "../../../../project-context";
@@ -56,6 +56,7 @@ export default async function ProjectSettings({ params }: { params: Promise<{ sl
           planName,
           projectLocked: isLocked(older, limits.projects),
           sellsExtras: extraDomainPrice !== null && sellsExtraDomains(),
+          target: customDomainTarget(),
         }}
         now={new Date()}
       />

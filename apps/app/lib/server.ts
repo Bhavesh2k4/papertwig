@@ -161,6 +161,11 @@ export function uploads(): FileStore {
   return env.UPLOADS;
 }
 
+/** Where customers point their custom domain's CNAME (this environment's zone; slice 6). */
+export function customDomainTarget(): string {
+  return env.CUSTOM_DOMAIN_TARGET;
+}
+
 /** The app's own origin, for checking that a request came from its pages. */
 export function appOrigin(): string {
   return new URL(secrets().BETTER_AUTH_URL).origin;

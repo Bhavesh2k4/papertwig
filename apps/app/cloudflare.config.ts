@@ -1,4 +1,5 @@
 import {
+  customDomainTarget,
   hyperdriveId,
   LOCAL_DATABASE_URL,
   outboxQueue,
@@ -85,6 +86,9 @@ export default defineConfig({
       // vinext prints every request error's message and stack unless this is set. Built
       // Workers keep it on so only logRequestError's redacted line reaches Workers Logs;
       // `vite dev` leaves it off to keep full stack traces locally.
+      // Where a customer's custom domain CNAME points (slice 6): customers.papertwig.link,
+      // or preview's own zone (platform resources.ts). Not secret.
+      CUSTOM_DOMAIN_TARGET: bindings.text(customDomainTarget(mode)),
       ...(mode === "development" ? {} : { VINEXT_QUIET: bindings.text("1") }),
     },
   })),

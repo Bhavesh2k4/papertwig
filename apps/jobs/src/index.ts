@@ -259,10 +259,12 @@ async function queueDomainCheck(at: Date): Promise<void> {
 /** Cloudflare, DNS and the host list for custom domains; null while they are off here. */
 function domainServices(): DomainServices | null {
   const token = env.CUSTOM_HOSTNAMES_TOKEN ?? "";
-  const zoneId = env.PAGES_ZONE_ID ?? "";
+  const zoneId = env.CUSTOM_HOSTNAMES_ZONE_ID ?? "";
   if (!token || !zoneId) {
     if (token || zoneId)
-      log.error("jobs.env", { error: "Set both CUSTOM_HOSTNAMES_TOKEN and PAGES_ZONE_ID" });
+      log.error("jobs.env", {
+        error: "Set both CUSTOM_HOSTNAMES_TOKEN and CUSTOM_HOSTNAMES_ZONE_ID",
+      });
     return null;
   }
   return {

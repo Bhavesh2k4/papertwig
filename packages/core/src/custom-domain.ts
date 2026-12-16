@@ -4,13 +4,10 @@
 //
 // The customer adds two DNS records: a TXT record that proves the name is theirs (checked
 // by us before anything is made at Cloudflare, so nobody can take a name someone else
-// points at us), then a CNAME to CUSTOM_DOMAIN_TARGET, which Cloudflare needs to issue the
-// certificate. Until the TXT record is found the claim is only a claim: several workspaces
-// may hold one for the same name, the first to prove it wins, and an unproven claim goes
-// after CLAIM_DAYS.
-
-/** Where a custom domain's CNAME points: a name in the pages zone (Cloudflare for SaaS). */
-export const CUSTOM_DOMAIN_TARGET = "customers.papertwig.link";
+// points at us), then a CNAME to `customers.` in this environment's custom hostnames zone
+// (platform resources.ts), which Cloudflare needs to issue the certificate. Until the TXT
+// record is found the claim is only a claim: several workspaces may hold one for the same
+// name, the first to prove it wins, and an unproven claim goes after CLAIM_DAYS.
 
 /** Days an unproven or unfinished claim is kept before it is removed. */
 export const CLAIM_DAYS = 3;
@@ -21,7 +18,7 @@ export type DomainStatus = "pending" | "connecting" | "active" | "paused";
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const MAX_CHARS = 253;
 // Our own domains, and names no customer can own.
-const OURS = ["papertwig.link", "papertwig.com", "localhost", "workers.dev"];
+const OURS = ["papertwig.link", "papertwig.com", "papertwigstg.page", "localhost", "workers.dev"];
 
 export type HostnameResult = { ok: true; hostname: string } | { ok: false; error: string };
 

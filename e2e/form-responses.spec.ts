@@ -195,7 +195,8 @@ test("on a phone the owner opens a response's file; other workspaces see nothing
   for (const url of [`${formUrl}/responses`, `${formUrl}/responses/${row?.id}`]) {
     await stranger.goto(url);
     await expect(stranger.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
-    await expect(stranger.getByText("Ada")).toHaveCount(0);
+    // Exact: the random ids in the address can contain "ada".
+    await expect(stranger.getByText("Ada", { exact: true })).toHaveCount(0);
   }
   await other.close();
 });

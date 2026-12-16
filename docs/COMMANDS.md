@@ -19,7 +19,7 @@ app's Vite `envDir` and the database scripts read it. A Worker gets only the sec
 `FILE_LINK_KEY`, `SELF_VISIT_KEY`, `OUTBOX_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, and the jobs Worker only
 `OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `RESEND_API_KEY`, `APP_URL` (`pnpm dev` sets `APP_URL` itself), the six `DODO_*`
 billing values and the two `DODO_ADDON_*` ids (not the webhook key), `ALERT_EMAIL`,
-`CUSTOM_HOSTNAMES_TOKEN` and `PAGES_ZONE_ID`. The app Worker gets every `DODO_*` value. Deployed Workers never read it.
+`CUSTOM_HOSTNAMES_TOKEN` and `CUSTOM_HOSTNAMES_ZONE_ID`. The app Worker gets every `DODO_*` value. Deployed Workers never read it.
 
 Local values (never reused anywhere else):
 
@@ -68,7 +68,7 @@ Local values (never reused anywhere else):
   both or neither): the test-mode ids (`adn_...`) of Pro's extra custom domain add-ons,
   $3 a month and $25 a year, each attached to the Pro product of its interval. Blank,
   extra domains aren't on sale.
-- Custom domains: leave `CUSTOM_HOSTNAMES_TOKEN` and `PAGES_ZONE_ID` blank. Cloudflare
+- Custom domains: leave `CUSTOM_HOSTNAMES_TOKEN` and `CUSTOM_HOSTNAMES_ZONE_ID` blank. Cloudflare
   cannot reach this machine, so a domain added locally stays "Waiting for DNS".
 - The `PREVIEW_*` and `PRODUCTION_*` lines are the owner's copies of remote values.
   Nothing reads them; the deployed Workers get theirs with `cf`.
@@ -201,13 +201,19 @@ an unknown path there.
   `BETTER_AUTH_URL`), the same `DODO_*` values as the app's except the webhook key (eight;
   seven on preview) for the billing check, `ALERT_EMAIL` (who gets its alerts: the
   owner's address), and for custom domains `CUSTOM_HOSTNAMES_TOKEN` (an API token with
-  Zone › SSL and Certificates › Edit on `papertwig.link`) and `PAGES_ZONE_ID` (that
-  zone's id). Every declared secret must be set before `cf deploy`.
-- Custom domains (Cloudflare for SaaS, once per account, on the `papertwig.link` zone):
-  enable Custom Hostnames, add a proxied `AAAA` record `fallback` → `100::` and make
-  `fallback.papertwig.link` the fallback origin, and add a proxied `CNAME` `customers` →
-  `fallback.papertwig.link` (the target customers point their subdomain at). The pages
-  Worker's production route `*/*` on that zone then serves every custom hostname.
+  Zone › SSL and Certificates › Edit on that environment's custom hostnames zone only) and
+  `CUSTOM_HOSTNAMES_ZONE_ID` (that zone's id). Every declared secret must be set before
+  `cf deploy`.
+- Custom domains (Cloudflare for SaaS), once per environment on its own zone:
+  `papertwig.link` for production, `papertwigstg.page` for preview (registered at name.com
+  on 2026-12-16 for a year; its nameservers point at Cloudflare, same account as the
+  Workers, so routes can be set on it). On that zone: enable Custom Hostnames, add a
+  proxied `AAAA` record `fallback` → `100::` and make `fallback.<zone>` the fallback origin,
+  and add a proxied `CNAME` `customers` → `fallback.<zone>` (the target customers point
+  their subdomain at; `customHostnamesZone` in `packages/platform/src/resources.ts`). The
+  pages Worker's `*/*` route on that zone (production; preview has it as well as
+  `*--preview.papertwig.link/*`) then serves every custom hostname. Renew
+  `papertwigstg.page` before it lapses, or preview's custom domains stop.
 - Per environment, the Workers also need a Hyperdrive config (caching off, direct Neon
   host; its ID goes in `HYPERDRIVE_IDS` in `packages/platform/src/resources.ts`) and the
   queues `papertwig-outbox[-preview]` and `papertwig-outbox[-preview]-dlq`, and the KV

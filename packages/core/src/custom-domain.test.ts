@@ -37,6 +37,7 @@ describe("parseHostname", () => {
 
   it.each([
     "acme.papertwig.link",
+    "forms.papertwigstg.page",
     "papertwig.link",
     "x.papertwig.com",
     "a.b.localhost",
