@@ -40,7 +40,7 @@ Testimonials) and the top bar shows the plant name of the open tool. The tools l
 
 All three tools launch together (owner, 2026-12-16). Build order: Pitcher Forms with the
 waitlist template, billing, workspaces and invites, Acorn Feedback, Dandelion
-Testimonials, then UI and checks, templates and a pricing check; launch is last.
+Testimonials, the MCP server, then UI and checks, templates and a pricing check; launch is last.
 
 ## 1. Pitcher Forms (with a waitlist template)
 
@@ -161,6 +161,7 @@ with use, so it has its own allowance.
 | Largest file | 10 MB | 25 MB | 25 MB |
 | Files per submission, in total | 25 MB | 100 MB | 100 MB |
 | Badge | yes | removable | removable |
+| Connect your own AI (MCP server) | no | yes | yes |
 
 **Who pays** (owner, 2026-12-16). The account (the person) pays, not the workspace. Their
 plan covers every workspace they own, and every limit in the table counts all of their
@@ -189,7 +190,8 @@ customer's page offline without notice. No lifetime deal at launch.
 ## Not in V1
 
 Short links and bio pages, booking, legally binding e-signatures, newsletter,
-comments outside Acorn Feedback, team roles, public API, dark mode.
+comments outside Acorn Feedback, team roles, a public REST API and API keys, dark mode.
+(The MCP server is in V1: Phase 8b, OAuth sign-in only.)
 
 **Later, decided after launch** (owner, 2026-12-08): payments inside forms (first confirm
 a processor can pay out to our customers), video and audio questions (storage, streaming

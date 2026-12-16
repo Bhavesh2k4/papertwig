@@ -2,6 +2,31 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: An MCP server in V1, after Phase 8, on Starter and Pro
+
+- Owner: customers bring their own AI (Claude, ChatGPT, Cursor); we run none. **What:**
+  an MCP server as Phase 8b (`docs/phases/08b-mcp.md`), after all three tools exist and
+  before launch, on Starter and Pro only. PRODUCT's "public API" in Not in V1 now reads "a
+  public REST API and API keys"; MCP with OAuth sign-in is in. Proposed with it, to confirm
+  when the phase is planned:
+  - a separate `papertwig-mcp` Worker with its own off switch;
+  - OAuth through Better Auth's MCP and CIMD plugins, one workspace per connection;
+  - scopes read, responses, write and publish;
+  - drafts by default, publishing confirmed in two steps;
+  - no deletes, emails, webhooks, domains or billing through MCP;
+  - visitor-written text returned in a marked field;
+  - every write audited, connections revocable.
+- **Why:** form, feedback and testimonial tools already ship MCP servers (Typeform, Tally,
+  Jotform, Paperform, Canny, Featurebase, Senja), so customers expect it. Our business
+  logic is in `packages/core` behind workspace-scoped repository functions, so tools reuse
+  it with every limit. Paid plans only because Free accounts are the cheapest to abuse
+  (AI-made forms at scale, phishing), because it is a reason to upgrade, and because Canny
+  does the same. With no way to send data out through our tools, a prompt injection in a
+  visitor's answer cannot use us to exfiltrate. **Change if:** the slice 0 spike shows
+  Better Auth's MCP plugin or the MCP SDK v2 cannot run on Workers (then
+  `@cloudflare/workers-oauth-provider`), Free users ask for it often enough to outweigh the
+  abuse risk (then read-only on Free), or the MCP specification moves on from 2026-07-28.
+
 ## 2026-12-16: Preview gets its own custom hostnames zone, papertwigstg.page
 
 - Owner: preview must handle custom domains like production, to verify them there.
