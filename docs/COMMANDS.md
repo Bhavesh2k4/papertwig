@@ -17,8 +17,9 @@ All local values live in one git-ignored file, `secrets/.env`. `secrets/.env.exa
 app's Vite `envDir` and the database scripts read it. A Worker gets only the secrets its
 `cloudflare.config.ts` declares, so the pages Worker sees only `PAGES_URL`, `APP_URL`,
 `FILE_LINK_KEY`, `SELF_VISIT_KEY`, `OUTBOX_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, and the jobs Worker only
-`OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `RESEND_API_KEY` and `APP_URL` (`pnpm dev` sets `APP_URL` itself). Only the app
-Worker gets the `DODO_*` billing values. Deployed Workers never read it.
+`OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `RESEND_API_KEY`, `APP_URL` (`pnpm dev` sets `APP_URL` itself), the six `DODO_*`
+billing values and the two `DODO_ADDON_*` ids (not the webhook key), `ALERT_EMAIL`,
+`CUSTOM_HOSTNAMES_TOKEN` and `CUSTOM_HOSTNAMES_ZONE_ID`. The app Worker gets every `DODO_*` value. Deployed Workers never read it.
 
 Local values (never reused anywhere else):
 
@@ -52,7 +53,7 @@ Local values (never reused anywhere else):
 - Billing (optional; leave all six blank and paid plans show as not on sale):
   `DODO_PAYMENTS_API_KEY` (a Dodo **test mode** key, `dodo_test_...`, made under Developer
   › API Keys with Customers and Checkout Sessions set to Write, and Subscriptions and
-  Payments to Read for webhooks), `DODO_PAYMENTS_ENVIRONMENT=test_mode`
+  Payments and Webhooks to Read, for webhooks and the billing check), `DODO_PAYMENTS_ENVIRONMENT=test_mode`
   and the four test products' ids (`pdt_...`): `DODO_PRODUCT_STARTER_MONTHLY`,
   `DODO_PRODUCT_STARTER_YEARLY`, `DODO_PRODUCT_PRO_MONTHLY`, `DODO_PRODUCT_PRO_YEARLY`
   (subscriptions in USD at the prices in `packages/core/src/plans.ts`). Some but not all
@@ -61,6 +62,14 @@ Local values (never reused anywhere else):
   `DODO_PAYMENTS_WEBHOOK_KEY` (the `whsec_...` signing secret of a Dodo webhook endpoint)
   is apart from the six: without it `/api/billing/dodo` answers 503. Dodo cannot reach
   this machine, so locally it is used only by tests; real webhooks are tried on preview.
+  With the six set, `pnpm dev`'s jobs Worker runs the billing check every 10 minutes
+  against test mode. `ALERT_EMAIL` (optional locally): where its alerts go; blank, they
+  are only logged. `DODO_ADDON_DOMAIN_MONTHLY` and `DODO_ADDON_DOMAIN_YEARLY` (optional,
+  both or neither): the test-mode ids (`adn_...`) of Pro's extra custom domain add-ons,
+  $3 a month and $25 a year, each attached to the Pro product of its interval. Blank,
+  extra domains aren't on sale.
+- Custom domains: leave `CUSTOM_HOSTNAMES_TOKEN` and `CUSTOM_HOSTNAMES_ZONE_ID` blank. Cloudflare
+  cannot reach this machine, so a domain added locally stays "Waiting for DNS".
 - The `PREVIEW_*` and `PRODUCTION_*` lines are the owner's copies of remote values.
   Nothing reads them; the deployed Workers get theirs with `cf`.
 
@@ -171,13 +180,16 @@ an unknown path there.
   `FILE_LINK_KEY`, `SELF_VISIT_KEY`, and in production `SIGNUP_EMAILS` (comma-separated addresses that may create an
   account; blank in `secrets/.env`, where the local build asks for the name). Billing:
   `cf deploy` fails while any declared secret is unset, so a deployed app Worker needs every
-  `DODO_*` value below (seven; six on preview, whose mode is fixed). Both have them; billing
+  `DODO_*` value below (nine; eight on preview, whose mode is fixed). Both have them; billing
   is on wherever they are set. `DODO_PAYMENTS_API_KEY` and the four
   `DODO_PRODUCT_*` ids (test mode on preview, live on production; the owner enters live
   values), and in production `DODO_PAYMENTS_ENVIRONMENT=live_mode` (preview's config fixes
-  `test_mode`). `DODO_PAYMENTS_WEBHOOK_KEY`: the signing secret of that environment's
+  `test_mode`), and `DODO_ADDON_DOMAIN_MONTHLY` and `DODO_ADDON_DOMAIN_YEARLY`: the ids of
+  that mode's extra custom domain add-ons. `DODO_PAYMENTS_WEBHOOK_KEY`: the signing secret of that environment's
   webhook endpoint in Dodo (Developer › Webhooks, URL `<app origin>/api/billing/dodo`,
-  events: subscription, refund and dispute).
+  events: subscription, payment, refund and dispute, or every event; the hourly billing
+  check emails `ALERT_EMAIL` if one is missing). The key needs Webhooks: Read for that
+  check.
   Pages Worker: `PAGES_URL`, `FILE_LINK_KEY`, `SELF_VISIT_KEY` and `OUTBOX_KEY` (same values
   as the app's),
   `APP_URL` (same value as the jobs Worker's; every form page fails without it),
@@ -186,7 +198,23 @@ an unknown path there.
   `OUTBOX_KEY` and `WEBHOOK_ENCRYPTION_KEY` (same values as the app's in that environment),
   `RESEND_API_KEY`, `APP_URL`
   (the app's origin, for links in emails; not secret, same value as the app's
-  `BETTER_AUTH_URL`).
+  `BETTER_AUTH_URL`), the same `DODO_*` values as the app's except the webhook key (eight;
+  seven on preview) for the billing check, `ALERT_EMAIL` (who gets its alerts: the
+  owner's address), and for custom domains `CUSTOM_HOSTNAMES_TOKEN` (an API token with
+  Zone › SSL and Certificates › Edit on that environment's custom hostnames zone only) and
+  `CUSTOM_HOSTNAMES_ZONE_ID` (that zone's id). Every declared secret must be set before
+  `cf deploy`.
+- Custom domains (Cloudflare for SaaS; why and how in `docs/CUSTOM-DOMAINS.md`), once per
+  environment on its own zone:
+  `papertwig.link` for production, `papertwigstg.page` for preview (registered at name.com
+  on 2026-12-16 for a year; its nameservers point at Cloudflare, same account as the
+  Workers, so routes can be set on it). On that zone: enable Custom Hostnames, add a
+  proxied `AAAA` record `fallback` → `100::` and make `fallback.<zone>` the fallback origin,
+  and add a proxied `CNAME` `customers` → `fallback.<zone>` (the target customers point
+  their subdomain at; `customHostnamesZone` in `packages/platform/src/resources.ts`). The
+  pages Worker's `*/*` route on that zone (production; preview has it as well as
+  `*--preview.papertwig.link/*`) then serves every custom hostname. Renew
+  `papertwigstg.page` before it lapses, or preview's custom domains stop.
 - Per environment, the Workers also need a Hyperdrive config (caching off, direct Neon
   host; its ID goes in `HYPERDRIVE_IDS` in `packages/platform/src/resources.ts`) and the
   queues `papertwig-outbox[-preview]` and `papertwig-outbox[-preview]-dlq`, and the KV

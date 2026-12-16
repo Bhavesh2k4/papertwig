@@ -6,7 +6,6 @@ import {
   eventDataPoints,
   FormEventBody,
 } from "@papertwig/core/form-events";
-import { type PagesSite, projectFromHost } from "@papertwig/core/pages-url";
 import { FORM_SLUG_MAX, SLUG_PATTERN } from "@papertwig/core/project-rules";
 import {
   checkSelfLink,
@@ -15,6 +14,7 @@ import {
   selfCookieValue,
 } from "@papertwig/core/self-visit";
 import { readCapped } from "@papertwig/core/upload";
+import { type HostSite, projectOfHost } from "./host.ts";
 
 // Form analytics on the pages Worker (Phase 5 slice 7; core form-events.ts). Its own file,
 // with the database, Analytics Engine and rate limiter passed in, so it is tested without
@@ -32,7 +32,7 @@ import { readCapped } from "@papertwig/core/upload";
 export type LiveTarget = { workspaceId: string; formId: string; definition: FormDefinition };
 
 export type EventsDeps = {
-  site: PagesSite;
+  site: HostSite;
   /** False when this visitor has sent too many events in the last minute. */
   allow: (key: string) => Promise<boolean>;
   findLive: (projectSlug: string, formSlug: string) => Promise<LiveTarget | null>;
@@ -46,7 +46,7 @@ const counted = () => new Response(null, { status: 204, headers: { "cache-contro
 
 export async function handleEvents(request: Request, deps: EventsDeps): Promise<Response> {
   const host = request.headers.get("host");
-  const projectSlug = host ? projectFromHost(deps.site, host) : null;
+  const projectSlug = host ? await projectOfHost(deps.site, host) : null;
   if (!host || !projectSlug) return counted();
   // Only the form's own page (hosted or embedded, both on this host) reports events.
   if (request.headers.get("origin") !== `${deps.site.protocol}//${host}`) return counted();
@@ -85,7 +85,7 @@ export type SelfDeps = Pick<EventsDeps, "site" | "findLive" | "key"> & { now: ()
 
 export async function handleSelf(request: Request, deps: SelfDeps): Promise<Response> {
   const host = request.headers.get("host");
-  const projectSlug = host ? projectFromHost(deps.site, host) : null;
+  const projectSlug = host ? await projectOfHost(deps.site, host) : null;
   const url = new URL(request.url);
   const form = url.searchParams.get("form") ?? "";
   if (!projectSlug || form.length > FORM_SLUG_MAX || !SLUG_PATTERN.test(form)) {

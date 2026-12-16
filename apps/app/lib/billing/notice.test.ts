@@ -16,6 +16,7 @@ function sub(over: Partial<SubscriptionDetails> = {}): SubscriptionDetails {
     currentPeriodEnd: END,
     cancelAtPeriodEnd: false,
     scheduledChange: null,
+    extraDomains: 0,
     entitlement: {
       planKey: "starter",
       status: "active",
@@ -104,12 +105,38 @@ describe("noticeOf", () => {
     const pro = sub({
       planKey: "pro",
       current: { plan: "pro", interval: "yearly" },
-      scheduledChange: { plan: "starter", interval: "yearly", at: END },
+      scheduledChange: { plan: "starter", interval: "yearly", at: END, extraDomains: 0 },
     });
     expect(noticeOf(pro, NOW)).toEqual({
       text: "Your plan moves to Starter, billed yearly on 20 February 2027. You keep Pro until then.",
       urgent: false,
       keep: { kind: "current", plan: "Pro" },
+    });
+  });
+
+  it("a switch to Starter says the extra domains end with Pro", () => {
+    const pro = sub({
+      planKey: "pro",
+      current: { plan: "pro", interval: "monthly" },
+      extraDomains: 2,
+      scheduledChange: { plan: "starter", interval: "monthly", at: END, extraDomains: 0 },
+    });
+    expect(noticeOf(pro, NOW)?.text).toBe(
+      "Your plan moves to Starter, billed monthly on 20 February 2027. You keep Pro until then. Your 2 extra domains end then too.",
+    );
+  });
+
+  it("fewer extra domains at the renewal, with Keep", () => {
+    const pro = sub({
+      planKey: "pro",
+      current: { plan: "pro", interval: "monthly" },
+      extraDomains: 2,
+      scheduledChange: { plan: "pro", interval: "monthly", at: END, extraDomains: 1 },
+    });
+    expect(noticeOf(pro, NOW)).toEqual({
+      text: "You go from 2 extra domains to 1 extra domain on 20 February 2027. All of them keep working until then.",
+      urgent: false,
+      keep: { kind: "current", plan: "2 extra domains" },
     });
   });
 

@@ -2,16 +2,33 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 06-billing-domains. Slices 1 to 4a merged (PRs #61, #62, #65, #66;
-fixes #63, #64). Plans while payments wait is on branch `plan-while-pending`, not pushed.
-Next: try both on preview in Dodo's test mode, then 4b (badge toggle, instant emails, views
-meter, downgrade test), 5 (failure watch), 6 (custom domains).
+**Current phase:** 06-billing-domains. Slices 1 to 4a and plans while payments wait merged
+(PRs #61 to #67). Slices 5 (billing check) and 6 (custom domains, extra domains) are on
+branch `billing-watch-domains`, not pushed. Next: try all of it on preview (Dodo test mode,
+Cloudflare for SaaS), then 4b (badge toggle, instant emails, views meter).
 **Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
 invites, 7 Acorn Feedback, 8 Dandelion Testimonials, 9 UI, checks and docs, 10 templates,
 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 6 slices 5 and 6, 2026-12-16 (branch `billing-watch-domains`)
+
+- Slice 5: the jobs Worker re-reads subscriptions from Dodo every 10 minutes, finds lost
+  checkouts, checks our webhook endpoint hourly, and emails `ALERT_EMAIL` (DECISIONS).
+- Locked projects: past the plan's limit the newest are locked (no responses, views or
+  analytics), nothing deleted (DECISIONS).
+- Slice 6: custom domains through Cloudflare for SaaS (TXT proof, CNAME, jobs Worker checks,
+  KV host list, Turnstile frame), migration 0027; extra domains on Pro ($3/mo, $25/yr) as a
+  Dodo add-on, migration 0028 (both applied locally). New variables: `DODO_ADDON_DOMAIN_*`
+  (app and jobs), `CUSTOM_HOSTNAMES_TOKEN` and `CUSTOM_HOSTNAMES_ZONE_ID` (jobs); setup in COMMANDS.
+- Preview has its own custom hostnames zone, `papertwigstg.page` (owner bought it,
+  2026-12-16; DECISIONS), with production's setup, so custom domains can be tried there.
+  The e2e build drops the pages routes: `*/*` made the local runtime skip static files.
+- Not tested against Cloudflare, DNS or Dodo (fakes only): domains, add-on charges and the
+  frame in a real browser on a custom domain. Owner on preview: connect a subdomain, add and
+  remove an extra on Pro monthly and yearly, downgrade to Starter.
 
 ## Plans while payments wait, 2026-12-16
 

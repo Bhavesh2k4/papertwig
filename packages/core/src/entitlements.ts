@@ -24,6 +24,16 @@ const LIMIT_OF: Readonly<Record<Action, keyof Limits>> = {
   "webhook.create": "webhooks",
 };
 
+/**
+ * After a downgrade nothing is deleted (owner, 2026-12-16): the oldest items up to the plan's
+ * limit stay live and newer ones are locked. `older` counts items of the same kind made
+ * before this one, in the same workspace. Worked out each time, never stored, so upgrading
+ * or deleting a live one unlocks the next at once.
+ */
+export function isLocked(older: number, limit: number): boolean {
+  return older >= limit;
+}
+
 export type Decision =
   | { ok: true }
   | { ok: false; reason: "limit_reached"; limit: number; used: number };

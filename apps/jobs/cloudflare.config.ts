@@ -56,6 +56,32 @@ export default defineConfig({
         // pnpm dev's app is always on :5173; deployed Workers get it with cf, like PAGES_URL.
         APP_URL:
           mode === "development" ? bindings.text("http://localhost:5173") : bindings.secret(),
+        // The billing check (Phase 6 slice 5): every 10 minutes a few subscriptions are read
+        // again from Dodo, through the same key, mode and products as the app Worker's
+        // (same values; all or none, billing config.ts: with none the check is off). Preview
+        // is always test mode.
+        DODO_PAYMENTS_API_KEY: bindings.secret(),
+        DODO_PAYMENTS_ENVIRONMENT:
+          mode === "preview" ? bindings.text("test_mode") : bindings.secret(),
+        DODO_PRODUCT_STARTER_MONTHLY: bindings.secret(),
+        DODO_PRODUCT_STARTER_YEARLY: bindings.secret(),
+        DODO_PRODUCT_PRO_MONTHLY: bindings.secret(),
+        DODO_PRODUCT_PRO_YEARLY: bindings.secret(),
+        // The extra custom domain add-ons (slice 6), as the app Worker's: without them the
+        // check would read a subscription's extra domains as none.
+        DODO_ADDON_DOMAIN_MONTHLY: bindings.secret(),
+        DODO_ADDON_DOMAIN_YEARLY: bindings.secret(),
+        // Where the check's alerts go: Papertwig's owner, not a customer. Blank locally:
+        // alerts are only logged.
+        ALERT_EMAIL: bindings.secret(),
+        // Custom domains (Phase 6 slice 6): the only Worker that talks to Cloudflare for SaaS.
+        // A token with "SSL and Certificates Write" on the zone this environment's custom
+        // hostnames live in (papertwig.link in production; preview has its own domain, so
+        // preview can never touch production's), and that zone's id (not secret, set the
+        // same way). Both or neither: blank, custom domains stay pending and removals wait
+        // for them (db custom-domain-check.ts).
+        CUSTOM_HOSTNAMES_TOKEN: bindings.secret(),
+        CUSTOM_HOSTNAMES_ZONE_ID: bindings.secret(),
       },
       triggers: [
         triggers.queue({

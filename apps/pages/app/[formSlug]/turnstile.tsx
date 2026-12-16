@@ -74,3 +74,52 @@ export function Turnstile({
 
   return <div ref={box} className="min-h-[65px]" />;
 }
+
+// Message types shared with the frame's page (lib/challenge.ts, which this client file
+// does not import: it is server code).
+const TOKEN_MESSAGE = "papertwig:turnstile";
+const RESET_MESSAGE = "papertwig:turnstile-reset";
+
+/**
+ * On a custom domain (Phase 6 slice 6): the widget runs in a frame on the project's pages
+ * host, which posts each token here. Only messages from that frame count.
+ */
+export function TurnstileFrame({
+  src,
+  onToken,
+  onReset,
+}: {
+  src: string;
+  onToken: (token: string | null) => void;
+  onReset: (reset: () => void) => void;
+}) {
+  const frame = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    const origin = new URL(src).origin;
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== origin || e.source !== frame.current?.contentWindow) return;
+      const data = e.data as { type?: unknown; token?: unknown } | null;
+      if (data?.type !== TOKEN_MESSAGE) return;
+      onToken(typeof data.token === "string" ? data.token : null);
+    };
+    window.addEventListener("message", onMessage);
+    onReset(() => {
+      onToken(null);
+      frame.current?.contentWindow?.postMessage({ type: RESET_MESSAGE }, origin);
+    });
+    return () => {
+      window.removeEventListener("message", onMessage);
+      onToken(null);
+    };
+  }, [src, onToken, onReset]);
+
+  return (
+    <iframe
+      ref={frame}
+      src={src}
+      title="Security check"
+      className="h-[65px] w-[300px] max-w-full border-0"
+    />
+  );
+}

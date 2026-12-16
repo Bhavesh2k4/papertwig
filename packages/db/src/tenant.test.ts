@@ -34,11 +34,14 @@ const GLOBAL_INDEXES = new Set([
   "waitlist_positions_due_idx", // the jobs Worker's minute task: changed waitlists, all workspaces
   "webhook_delivery_due_idx", // the jobs Worker's minute task: due webhook deliveries, all workspaces
   "webhook_delivery_created_idx", // the jobs Worker's daily cleanup of old deliveries, all workspaces
+  "custom_domain_status_checked_idx", // the jobs Worker's custom domain check, all workspaces
 ]);
 
 // Modules in packages/db/src that are not tenant repositories.
 const GLOBAL_MODULES = new Set([
   "billing.ts", // the signed-in person's own billing rows (user is global), found from the session
+  "custom-domain-check.ts", // jobs: domains due a check, all workspaces; each one's from its row
+  "custom-domain-rules.ts", // a workspace's domain slots, for tenant and job code alike
   "index.ts",
   "local.ts",
   "migrate.ts",

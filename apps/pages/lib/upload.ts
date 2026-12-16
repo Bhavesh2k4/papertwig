@@ -1,5 +1,5 @@
 import type { FormDefinition } from "@papertwig/core";
-import { type PagesSite, projectFromHost } from "@papertwig/core/pages-url";
+import { isLocked } from "@papertwig/core/entitlements";
 import { PLANS, type PlanKey } from "@papertwig/core/plans";
 import {
   answerUploadRule,
@@ -9,6 +9,7 @@ import {
   uploadReply,
 } from "@papertwig/core/upload";
 import type { InsertUploadResult, NewUpload } from "@papertwig/db/public-upload";
+import { type HostSite, projectOfHost } from "./host.ts";
 
 // A visitor's file for a live form (Phase 3 slice 6; ARCHITECTURE.md, Upload). Its own
 // file, with storage, database and rate limiter passed in, so it is tested without Workers.
@@ -18,10 +19,16 @@ import type { InsertUploadResult, NewUpload } from "@papertwig/db/public-upload"
 // bytes, stores it in R2 and records the row within the workspace's storage (removing the
 // file again if the row cannot be recorded).
 
-export type LiveTarget = { workspaceId: string; formId: string; definition: FormDefinition };
+export type LiveTarget = {
+  workspaceId: string;
+  formId: string;
+  definition: FormDefinition;
+  /** Projects of the workspace made before this form's (core isLocked). */
+  olderProjects: number;
+};
 
 export type UploadDeps = {
-  site: PagesSite;
+  site: HostSite;
   /** False when this visitor has uploaded too much in the last minute. */
   allow: (key: string) => Promise<boolean>;
   findLive: (projectSlug: string, formSlug: string) => Promise<LiveTarget | null>;
@@ -40,7 +47,7 @@ const refuse = (status: number, message: string) => uploadReply(status, { ok: fa
 
 export async function handleUpload(request: Request, deps: UploadDeps): Promise<Response> {
   const host = request.headers.get("host");
-  const projectSlug = host ? projectFromHost(deps.site, host) : null;
+  const projectSlug = host ? await projectOfHost(deps.site, host) : null;
   if (!host || !projectSlug) return refuse(404, UPLOAD_ERRORS.notTaking);
   // Only the form's own page may upload: another site cannot fill a workspace's storage
   // through a visitor's browser. (The x-file-name header also forces a CORS preflight,
@@ -61,6 +68,10 @@ export async function handleUpload(request: Request, deps: UploadDeps): Promise<
   const target = await deps.findLive(projectSlug, query.data.form);
   if (!target) return refuse(404, UPLOAD_ERRORS.notTaking);
   const plan = await deps.plan(target.workspaceId);
+  // A project beyond the plan after a downgrade takes no responses, so no files either.
+  if (isLocked(target.olderProjects, PLANS[plan].limits.projects)) {
+    return refuse(403, UPLOAD_ERRORS.notTaking);
+  }
   const rule = answerUploadRule(target.definition, query.data.question, plan);
   if (!rule) return refuse(400, UPLOAD_ERRORS.notTaking);
 

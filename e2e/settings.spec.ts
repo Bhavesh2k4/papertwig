@@ -240,7 +240,7 @@ test("the Plan page says what is set to happen to a subscription", async ({ page
 
   await set(
     `cancel_at_period_end = false, scheduled_plan_key = 'starter',
-     scheduled_interval = 'monthly', scheduled_at = '${RENEWS}'`,
+     scheduled_interval = 'monthly', scheduled_at = '${RENEWS}', scheduled_extra_domains = 0`,
   );
   await expect(main.getByRole("status")).toContainText(
     "Your plan moves to Starter, billed monthly on 16 January 2027. You keep Pro until then.",
@@ -252,7 +252,7 @@ test("the Plan page says what is set to happen to a subscription", async ({ page
   // failure is dated so the week's end is a known day.
   await set(
     `status = 'past_due', payment_failed_at = '2030-01-22T10:00:00Z', scheduled_plan_key = null,
-     scheduled_interval = null, scheduled_at = null`,
+     scheduled_interval = null, scheduled_at = null, scheduled_extra_domains = null`,
   );
   await expect(main.getByRole("alert")).toContainText(
     "Your payment didn’t go through. You keep Pro until 29 January 2030; update your card in Manage billing to carry on.",

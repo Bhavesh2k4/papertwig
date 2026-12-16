@@ -1,4 +1,3 @@
-import { formUrl, projectFromHost } from "@papertwig/core/pages-url";
 import { hashVerifyToken, VERIFY_TOKEN_PATTERN } from "@papertwig/core/waitlist";
 import {
   LINK_TOKEN_PARAM,
@@ -11,6 +10,7 @@ import { type EntryLink, findEntryLink } from "@papertwig/db/public-waitlist-sta
 import { Button, buttonVariants } from "@papertwig/ui/components/button";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { projectOfHost } from "@/lib/host.ts";
 import { pagesSite, withPagesDb } from "@/lib/server.ts";
 import { LEAVE_PARAM, VERIFY_STATUS, type VerifyStatus } from "@/lib/verify.ts";
 import { AutoConfirm } from "./auto-confirm";
@@ -68,7 +68,8 @@ export default async function VerifyPage({ searchParams }: Search) {
     return <Leave token={token} link={found.link} busy={status === "busy"} />;
   }
   if (found.link.state === "status") {
-    const address = formUrl(pagesSite(), found.project, found.link.formSlug);
+    // On the address the visitor came in on: a custom domain stays on it.
+    const address = `${found.origin}/${found.link.formSlug}`;
     return (
       <Status
         entry={found.link}
@@ -225,13 +226,14 @@ function statusOf(value: unknown): VerifyStatus | null {
   return VERIFY_STATUS.find((s) => s === value) ?? null;
 }
 
-/** What this host's link shows, and the host's project; null for anything else. */
-async function findLink(token: string): Promise<{ link: EntryLink; project: string } | null> {
+/** What this host's link shows, and the host's origin; null for anything else. */
+async function findLink(token: string): Promise<{ link: EntryLink; origin: string } | null> {
   if (!VERIFY_TOKEN_PATTERN.test(token)) return null;
   const host = (await headers()).get("host");
-  const project = host ? projectFromHost(pagesSite(), host) : null;
-  if (!project) return null;
+  const site = pagesSite();
+  const project = host ? await projectOfHost(site, host) : null;
+  if (!host || !project) return null;
   const tokenHash = await hashVerifyToken(token);
   const link = await withPagesDb((db) => findEntryLink(db, project, tokenHash, new Date()));
-  return link ? { link, project } : null;
+  return link ? { link, origin: `${site.protocol}//${host}` } : null;
 }

@@ -58,6 +58,7 @@ describe("linesOf", () => {
 
   it("reads Pro's limits from plans.ts", () => {
     const pro = Object.fromEntries(linesOf(PLANS.pro).map((l) => [l.label, l]));
+    expect(pro["Custom domains"]?.value).toBe("5, then $3 a month or $25 a year each");
     expect(pro.Projects?.value).toBe("20");
     expect(pro["Page and widget views a month"]?.value).toBe("2,000,000");
     expect(pro["Emails a month"]?.value).toBe("20,000");

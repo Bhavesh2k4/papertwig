@@ -155,7 +155,7 @@ with use, so it has its own allowance.
 | Emails per month | 100 (verification only) | 5,000 | 20,000 |
 | Extra emails | none | $5 per 5,000/mo | $5 per 5,000/mo |
 | Testimonials | 15 | 1,000 | 10,000 |
-| Custom domains | 0 | 1 | 5, then $2 each |
+| Custom domains | 0 | 1 | 5, then $3/mo or $25/yr each |
 | Webhooks | 0 | 1 | 5 |
 | File storage (uploads and signatures) | 1 GB | 10 GB | 100 GB |
 | Largest file | 10 MB | 25 MB | 25 MB |

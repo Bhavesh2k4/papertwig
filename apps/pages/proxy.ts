@@ -1,10 +1,11 @@
 import { log } from "@papertwig/platform/log";
 import { REQUEST_ID_HEADER, requestId } from "@papertwig/platform/request-id";
 import { type NextRequest, NextResponse } from "next/server";
+import { CHALLENGE_PATH, challengeParent } from "@/lib/challenge.ts";
 import { embedAncestors, embedSlug } from "@/lib/embed-policy.ts";
 import { loadPublishedForm } from "@/lib/published-form.ts";
 import { securityHeaders } from "@/lib/security-headers.ts";
-import { withPagesDb } from "@/lib/server.ts";
+import { pagesSite, withPagesDb } from "@/lib/server.ts";
 
 // Gives every request an ID (cf-ray on Cloudflare, else a UUID). It is passed on as a
 // request header, so server code and onRequestError can log it, and returned to the
@@ -18,20 +19,45 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const response = NextResponse.next({ request: { headers } });
   response.headers.set(REQUEST_ID_HEADER, id);
   const path = request.nextUrl.pathname;
+  const host = request.headers.get("host");
+  const onError = (err: unknown) =>
+    log.error("embed.policy", {
+      requestId: id,
+      error: err instanceof Error ? err.message : "unknown",
+    });
+  const formAncestors = (slug: string) =>
+    embedAncestors(() => withPagesDb((db) => loadPublishedForm(db, host, slug)), onError);
   const slug = embedSlug(path);
   const ancestors =
-    slug === null
-      ? undefined
-      : await embedAncestors(
-          () => withPagesDb((db) => loadPublishedForm(db, request.headers.get("host"), slug)),
-          (err) =>
-            log.error("embed.policy", {
-              requestId: id,
-              error: err instanceof Error ? err.message : "unknown",
-            }),
-        );
+    path === CHALLENGE_PATH
+      ? await challengeAncestors(request.nextUrl.searchParams, host, formAncestors, onError)
+      : slug === null
+        ? undefined
+        : await formAncestors(slug);
   for (const [name, value] of Object.entries(securityHeaders(path, ancestors))) {
     response.headers.set(name, value);
   }
   return response;
+}
+
+// Who may frame Turnstile's frame (lib/challenge.ts): the project's own listed custom domain,
+// and when the form is embedded there (`embed=<form>`), the sites its embed allows too,
+// since every frame above it must be allowed. Anything wrong: nobody.
+async function challengeAncestors(
+  params: URLSearchParams,
+  host: string | null,
+  formAncestors: (slug: string) => Promise<string>,
+  onError: (err: unknown) => void,
+): Promise<string> {
+  try {
+    const parent = await challengeParent(pagesSite(), host, params.get("parent"));
+    if (!parent) return "'none'";
+    const embed = params.get("embed");
+    const sites = embed ? await formAncestors(embed) : "'none'";
+    if (sites === "*") return "*";
+    return sites === "'none'" ? `https://${parent}` : `https://${parent} ${sites}`;
+  } catch (err) {
+    onError(err);
+    return "'none'";
+  }
 }

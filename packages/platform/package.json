@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./custom-hostnames": "./src/custom-hostnames.ts",
     "./db": "./src/db.ts",
     "./log": "./src/log.ts",
     "./request-error": "./src/request-error.ts",

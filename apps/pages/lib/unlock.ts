@@ -1,9 +1,9 @@
 import { cookieHeader, unlockCookie } from "@papertwig/core/form-access";
 import { PASSWORD_MAX, unlockToken, verifyPassword } from "@papertwig/core/form-password";
-import { type PagesSite, projectFromHost } from "@papertwig/core/pages-url";
 import { FORM_SLUG_MAX, SLUG_PATTERN } from "@papertwig/core/project-rules";
 import { readCapped } from "@papertwig/core/upload";
 import type { LiveForm } from "@papertwig/db/public-form";
+import { type HostSite, projectOfHost } from "./host.ts";
 
 // POST /unlock?form=<slug>: a visitor types a form's password (builder refresh, DECISIONS
 // 2026-12-12). A plain HTML form posts here, so it works before any script loads. A right
@@ -12,7 +12,7 @@ import type { LiveForm } from "@papertwig/db/public-form";
 // logged or echoed.
 
 export type UnlockDeps = {
-  site: PagesSite;
+  site: HostSite;
   /** False when this visitor has tried too many times in the last minute. */
   allow: (key: string) => Promise<boolean>;
   findLive: (projectSlug: string, formSlug: string) => Promise<LiveForm | null>;
@@ -28,7 +28,7 @@ const notFound = () =>
 
 export async function handleUnlock(request: Request, deps: UnlockDeps): Promise<Response> {
   const host = request.headers.get("host");
-  const projectSlug = host ? projectFromHost(deps.site, host) : null;
+  const projectSlug = host ? await projectOfHost(deps.site, host) : null;
   const formSlug = new URL(request.url).searchParams.get("form") ?? "";
   if (!host || !projectSlug || formSlug.length > FORM_SLUG_MAX || !SLUG_PATTERN.test(formSlug)) {
     return notFound();

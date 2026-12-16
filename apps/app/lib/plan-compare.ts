@@ -64,7 +64,13 @@ export function linesOf(plan: Plan): Line[] {
       included: true,
     },
     { label: "Testimonials", value: count(l.testimonials), included: true },
-    { label: "Custom domains", value: count(l.customDomains), included: l.customDomains > 0 },
+    {
+      label: "Custom domains",
+      value: plan.extraDomainPrice
+        ? `${count(l.customDomains)}, then ${dollars(plan.extraDomainPrice.monthly)} a month or ${dollars(plan.extraDomainPrice.yearly)} a year each`
+        : count(l.customDomains),
+      included: l.customDomains > 0,
+    },
     { label: "Webhooks", value: count(l.webhooks), included: l.webhooks > 0 },
     { label: "File storage", value: size(l.storageBytes), included: true },
     { label: "Largest file", value: size(l.fileBytes), included: true },

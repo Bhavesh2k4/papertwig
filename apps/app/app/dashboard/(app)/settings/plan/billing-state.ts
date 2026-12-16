@@ -1,6 +1,6 @@
 // What the Plan page's billing actions return. A "use server" file may export only async
 // functions, so the types and starting values live here. "go" carries the provider's
-// page (checked to be Dodo's in lib/billing/dodo.ts); the browser goes there.
+// page (checked to be Dodo's in billing dodo.ts); the browser goes there.
 export type BillingState =
   | { status: "idle" }
   | { status: "error"; message: string }
@@ -20,4 +20,10 @@ export const MANAGE_IDLE: ManageState = { status: "idle" };
 export type PreviewState =
   | { status: "now"; amount: string }
   | { status: "period_end"; at: string }
+  | { status: "error"; message: string };
+
+/** What one more extra custom domain costs (lib/billing/extra-domains.ts). Dates are long. */
+export type ExtrasPreviewState =
+  | { status: "free"; until: string; price: string }
+  | { status: "now"; amount: string; price: string }
   | { status: "error"; message: string };

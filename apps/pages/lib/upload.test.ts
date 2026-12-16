@@ -24,7 +24,7 @@ const definition: FormDefinition = {
     { id: "name", type: "short_text", label: "Name", required: false },
   ],
 };
-const target: LiveTarget = { workspaceId: "ws", formId: "f", definition };
+const target: LiveTarget = { workspaceId: "ws", formId: "f", definition, olderProjects: 0 };
 
 const PDF = new TextEncoder().encode("%PDF-1.7\nhello");
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
@@ -129,6 +129,13 @@ describe("handleUpload", () => {
       expect(d.allow).not.toHaveBeenCalled();
       expect(d.findLive).not.toHaveBeenCalled();
     }
+  });
+
+  it("refuses a file for a form whose project is beyond the plan, and stores nothing", async () => {
+    const d = deps({ findLive: vi.fn(async () => ({ ...target, olderProjects: 1 })) });
+    expect((await handleUpload(request(PDF), d)).status).toBe(403);
+    expect(d.put).not.toHaveBeenCalled();
+    expect(d.insert).not.toHaveBeenCalled();
   });
 
   it("refuses a bad query, a rate-limited visitor and a form that is not live", async () => {

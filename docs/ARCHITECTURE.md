@@ -99,7 +99,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | Table | Key columns and rules |
 |---|---|
 | `project` | workspace_id, name, slug (globally unique, used as subdomain, fixed once created), branding (added when pages use it) |
-| `custom_domain` | workspace_id, project_id, hostname (unique), status, provider_id |
+| `custom_domain` | workspace_id, project_id (unique: one per project; cascade), hostname (unique per workspace, and among rows past `pending`: the first to prove a name keeps it), token (the TXT ownership value), status (pending, connecting, active, paused), provider_id (Cloudflare's custom hostname id), detail (a short code from the last check), checked_at, connected_at |
 | `form` | workspace_id, project_id, kind (form, waitlist), name, slug, status (draft, published), draft_schema, draft_revision, published_version_id (one of its own versions), password_hash, qr_style (the Share tab's QR code design, jsonb, not versioned; null for the plain code) |
 | `form_version` | workspace_id, form_id, number (1, 2, 3 per form), schema; immutable (trigger) |
 | `submission` | primary key (workspace_id, created_at, id); form_id, version_id (the version the visitor answered), answers and hidden (jsonb), email (null until the waitlist), status (accepted, over_quota, spam), counted (added to the monthly usage; only spam may be false), alerted_at (taken by the owners' daily summary; set at insert for spam and over_quota) |
@@ -115,8 +115,8 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `webhook_endpoint` | workspace_id, url, secret (sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the endpoint id), active; no events column while there is one event |
 | `webhook_delivery` | workspace_id, endpoint_id (cascade), event, submission_id and submission_created_at (no foreign key: a deleted response leaves its log line), status (pending, delivered, failed, gone, skipped), attempts, next_attempt_at (set only while pending), last_status_code, last_error (a short code), delivered_at; unique (endpoint_id, submission_id, event); its id is the `webhook-id` header |
 | `outbox` | workspace_id, topic, payload, attempts, processed_at |
-| `billing_customer` | user_id (primary key; the account pays, not the workspace), provider, provider_customer_id (unique per provider); made just before the person's first checkout, so the portal can open |
-| `subscription` | user_id (primary key), provider, provider_customer_id, provider_subscription_id (unique per provider), plan_key (starter, pro), status (pending, active, past_due, on_hold, paused, cancelled, failed, expired), interval (monthly, yearly), current_period_end, cancel_at_period_end, scheduled_plan_key, scheduled_interval and scheduled_at (a switch waiting for the period's end: all three or none), status_since, payment_failed_at (first failure since last paid), pending_plan_key, pending_interval, pending_payment_id and pending_since (an upgrade waiting for its payment: all four or none), upgrade_failed_plan_key and upgrade_failed_at; a workspace's plan is decided by core `planOf` from these and the time now (see Billing) |
+| `billing_customer` | user_id (primary key; the account pays, not the workspace), provider, provider_customer_id (unique per provider), checked_at (the billing check's last look for its subscription); made just before the person's first checkout, so the portal can open |
+| `subscription` | user_id (primary key), provider, provider_customer_id, provider_subscription_id (unique per provider), plan_key (starter, pro), status (pending, active, past_due, on_hold, paused, cancelled, failed, expired), interval (monthly, yearly), current_period_end, cancel_at_period_end, scheduled_plan_key, scheduled_interval and scheduled_at (a switch waiting for the period's end: all three or none), status_since, payment_failed_at (first failure since last paid), pending_plan_key, pending_interval, pending_payment_id and pending_since (an upgrade waiting for its payment: all four or none), upgrade_failed_plan_key and upgrade_failed_at, checked_at (the billing check's last comparison with the provider), extra_domains (Pro's extra custom domains paid for, 0 to 1000) and scheduled_extra_domains (what a waiting change leaves; set exactly when scheduled_plan_key is); a workspace's plan is decided by core `planOf` from these and the time now (see Billing) |
 | `billing_event` | primary key (provider, event_id: the `webhook-id` of a delivery), type, created_at; one row per webhook event handled, no body (it names the customer) |
 | `usage_counter` | primary key (workspace_id, metric, period); metric responses, views or emails; period `YYYY-MM` (UTC) |
 | `stats_daily` | unique (workspace_id, resource_type, resource_id, day) |
@@ -367,7 +367,10 @@ browser downloads only the font the page's text uses. No theme keeps theme.css's
 
 **Billing.** `BillingProvider` (core `billing.ts`) offers createCustomer, createCheckout,
 createPortal, verifyWebhook, getSubscription, subscriptionOfPayment, previewChange,
-changePlan, cancelScheduledChange and resume; the Dodo adapter is `apps/app/lib/billing`.
+changePlan, cancelScheduledChange, resume, paymentOutcome, subscriptionsOf and
+webhookEndpoint; the Dodo adapter, webhook handling and the billing check are
+`packages/billing` (the app and jobs Workers both use it), the Plan page's flows
+`apps/app/lib/billing`.
 The account (person) pays, not the workspace (owner, 2026-12-16): `subscription` and
 `billing_customer` are keyed by user, a workspace's plan is its owner's, and plan limits
 cover all of a person's workspaces together (shared usage arrives with more workspaces).
@@ -427,11 +430,60 @@ product or customer that is not ours is recorded and dropped. An ended subscript
 replaces a different one that can still charge. Entitlements are read from our database,
 never live from Dodo.
 
+**Billing check** (Phase 6 slice 5): Dodo retries a failing webhook 8 times over about 38
+hours, then stops and tells nobody; a disabled endpoint goes quiet. So every 10 minutes the
+jobs Worker's minute task queues one `billing.check` message (its own run, so its Dodo
+requests don't share the minute task's budget), and the consumer (`packages/billing`
+`reconcile.ts`) reads up to 5 subscriptions again with the webhook's own lock-read-save:
+upgrades waiting for their payment first, then those checked longest ago, every one that
+can still charge and ended ones for a week. Up to 2 customers whose checkout began 15
+minutes to a week ago with no subscription saved are looked up too (a checkout whose
+webhook never came). Once an hour it checks our endpoint at Dodo: there, enabled, sending
+the events core `NEEDED_BILLING_EVENTS` names. A save that changed our row (db
+`saveSubscription` answers "unchanged" otherwise), an endpoint problem, or a run whose every
+read failed emails `ALERT_EMAIL` (`opsAlertEmail`), at most one of each kind a day
+(Resend's idempotency key). Ids only in the email and logs.
+
+**Custom domains** (Phase 6 slice 6; core `custom-domain.ts`, db `custom-domain.ts`; explained
+from the basics in `CUSTOM-DOMAINS.md`). A
+project on Starter (1) or Pro (5, then extras) can use one subdomain the customer owns,
+such as `forms.example.com`; apex domains are refused (Enterprise-only at Cloudflare). The
+customer adds two records: `TXT _papertwig.<host>` = `papertwig-verify=<token>` (proves the
+name is theirs; nothing is made at Cloudflare before it) and `CNAME <host>` →
+`customers.papertwig.link` (preview: `customers.papertwigstg.page`, its own zone, so preview
+never shares production's custom hostnames; app `CUSTOM_DOMAIN_TARGET`). Only the jobs Worker holds the Cloudflare token: adding, Check
+now (at most every 30 s) and Reconnect queue a `domain.check` outbox job; the regular check
+runs every 5 minutes for domains not live and daily for live ones, 8 at a time
+(db `custom-domain-check.ts`). The check reads the TXT through DNS over HTTPS, creates or
+re-validates the custom hostname (HTTP DV certificate, TLS 1.2+), and once Cloudflare says
+it is live writes `custom-host/<host>` → project slug to the SNAPSHOTS KV, which the pages
+Worker reads (60 s cache) to serve that project; `<project>.papertwig.link` keeps working.
+A domain past the plan's allowance, oldest kept, or on a locked project is paused: KV
+entry and Cloudflare hostname removed, row kept, Reconnect brings it back. Claims never
+proven expire after 3 days. Removal, and deleting a project or workspace, queue
+`domain.remove` for Cloudflare's side. Turnstile's widget only runs on `papertwig.link`, so
+on a custom domain the form frames `/api/challenge?parent=<host>` from the project's pages
+host and gets the token by `postMessage` (origin checked both ways); submit verifies the
+token's hostname against the pages host.
+
+**Extra custom domains** (owner, 2026-12-16): $3 a month or $25 a year each, a Dodo add-on
+on the same Pro subscription in its interval (`BillingProvider` setExtraDomains and
+previewExtraDomains). One more now: monthly free until the renewal (`do_not_bill`), yearly
+the prorated rest of the year, counted once paid. One fewer waits for the renewal. A
+switch between intervals carries the extras to the other add-on; a switch to Starter
+drops them. The count comes back on the subscription (webhook or sync) as
+`extra_domains`; the daily check pauses the newest domains past the new allowance.
+
 ## Environments
 
 Local (Docker Postgres), preview and production. Production: the app on `papertwig.com`
-(a custom domain in the app's config) and forms on `<project>.papertwig.link` (route
-`*.papertwig.link/*`; preview's `*--preview.papertwig.link/*` is more specific). Until
+(a custom domain in the app's config) and forms on `<project>.papertwig.link` and
+customers' own subdomains (route `*/*` on the `papertwig.link` zone, so Cloudflare for SaaS
+hostnames reach the pages Worker too; preview's `*--preview.papertwig.link/*` is more
+specific). Preview's customers' domains come through its own zone, `papertwigstg.page`,
+with its own `*/*` route. The local runtime turns routes into local ones and `*/*` matches
+localhost, skipping the static files, so the e2e build sets `PAPERTWIG_E2E_BUILD` and has
+no routes. Until
 launch (Phase 12) only the addresses in the app's `SIGNUP_EMAILS` secret may create a production
 account. Email comes from `hello@mail.papertwig.com` (Resend, EU region) on preview and
 production; `vite dev` keeps Resend's test sender. Preview and production are separate
@@ -482,7 +534,8 @@ pages. Rules and reasons: `DECISIONS.md` (slice 6).
 - Host-only, `HttpOnly`, `Secure` session cookies on the app domain.
 - App and pages forbid framing. Only `/embed/<form>` on pages allows it: the form's
   allowed sites, or any site when the owner lists none (`frame-ancestors`, set by the
-  pages proxy).
+  pages proxy). `/api/challenge` (Turnstile for a custom domain) may be framed only by the
+  project's own listed custom domain, plus the embed's sites when embedded.
 - Sanitise rendered markdown; no raw HTML. No SVG uploads.
 - Uploads: type checked on the bytes, size and storage limits, served only from the
   pages domain as attachments, never from the app domain.
@@ -520,8 +573,15 @@ bursts; archive old rows to R2. These are estimates: load test first.
 `DODO_PAYMENTS_ENVIRONMENT` (app, secret binding; `test_mode` or `live_mode`, fixed to
 `test_mode` on preview), `DODO_PRODUCT_STARTER_MONTHLY`, `DODO_PRODUCT_STARTER_YEARLY`,
 `DODO_PRODUCT_PRO_MONTHLY`, `DODO_PRODUCT_PRO_YEARLY` (app, not secret, set like
-`PAGES_URL`; all six or none), `DODO_PAYMENTS_WEBHOOK_KEY` (app, secret; apart from the
+`PAGES_URL`; all six or none), `DODO_ADDON_DOMAIN_MONTHLY` and `DODO_ADDON_DOMAIN_YEARLY`
+(app and jobs, not secret; Pro's extra custom domain add-ons, both or neither),
+`DODO_PAYMENTS_WEBHOOK_KEY` (app, secret; apart from the
 six, without it webhooks get 503; a deploy fails while any of them is unset),
+`CUSTOM_HOSTNAMES_TOKEN` (jobs, secret; Cloudflare for SaaS) and `CUSTOM_HOSTNAMES_ZONE_ID`
+(jobs, not secret; `papertwig.link` in production, `papertwigstg.page` on preview),
+`CUSTOM_DOMAIN_TARGET` (app, text in its config, not in `secrets/.env`; where customers'
+CNAMEs point), `PAPERTWIG_E2E_BUILD` (set only by the e2e build command; drops the pages
+routes),
 `IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY` (app and jobs, secret; seals and unseals
 webhook signing secrets), `OUTBOX_KEY`, `SIGNUP_EMAILS` (app,
 production only; blank locally), `PAGES_URL` (app and pages,

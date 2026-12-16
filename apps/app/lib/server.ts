@@ -1,4 +1,8 @@
 import { env, waitUntil } from "cloudflare:workers";
+import { type BillingConfig, parseBillingConfig } from "@papertwig/billing/config";
+import { createDodoProvider, dodoApi } from "@papertwig/billing/dodo";
+import type { WebhookDeps } from "@papertwig/billing/webhook";
+import { webhookStore } from "@papertwig/billing/webhook-store";
 import {
   importFileLinkKey,
   importSealKey,
@@ -20,10 +24,6 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { type Auth, createAuth } from "./auth.ts";
-import { parseBillingConfig } from "./billing/config.ts";
-import { createDodoProvider, dodoApi } from "./billing/dodo.ts";
-import type { WebhookDeps } from "./billing/webhook.ts";
-import { webhookStore } from "./billing/webhook-store.ts";
 
 // The app's only reader of Cloudflare bindings and secrets. Everything else asks here.
 
@@ -102,7 +102,7 @@ export async function selfVisitKey(): Promise<CryptoKey | null> {
  * The payment provider, or null while billing is off. Read on its own, not in secrets(), so
  * missing or wrong billing settings only turn billing off (logged), never the dashboard.
  */
-export function billing(): BillingProvider | null {
+function billingConfig(): BillingConfig | null {
   const result = parseBillingConfig({
     DODO_PAYMENTS_API_KEY: env.DODO_PAYMENTS_API_KEY,
     DODO_PAYMENTS_ENVIRONMENT: env.DODO_PAYMENTS_ENVIRONMENT,
@@ -110,10 +110,21 @@ export function billing(): BillingProvider | null {
     DODO_PRODUCT_STARTER_YEARLY: env.DODO_PRODUCT_STARTER_YEARLY,
     DODO_PRODUCT_PRO_MONTHLY: env.DODO_PRODUCT_PRO_MONTHLY,
     DODO_PRODUCT_PRO_YEARLY: env.DODO_PRODUCT_PRO_YEARLY,
+    DODO_ADDON_DOMAIN_MONTHLY: env.DODO_ADDON_DOMAIN_MONTHLY,
+    DODO_ADDON_DOMAIN_YEARLY: env.DODO_ADDON_DOMAIN_YEARLY,
   });
   if (result.status === "invalid") log.error("app.env", { error: result.error });
-  if (result.status !== "on") return null;
-  return createDodoProvider(result.config, dodoApi(result.config), billingWebhookKey());
+  return result.status === "on" ? result.config : null;
+}
+
+export function billing(): BillingProvider | null {
+  const config = billingConfig();
+  return config ? createDodoProvider(config, dodoApi(config), billingWebhookKey()) : null;
+}
+
+/** Extra custom domains are on sale: billing is on and both add-ons are set (slice 6). */
+export function sellsExtraDomains(): boolean {
+  return billingConfig()?.domainAddons != null;
 }
 
 /** Dodo's webhook signing secret, or null while unset (or wrong, which is logged). */
@@ -126,7 +137,7 @@ function billingWebhookKey(): string | null {
 }
 
 /**
- * What a billing webhook needs (lib/billing/webhook.ts). No provider without the webhook key
+ * What a billing webhook needs (billing webhook.ts). No provider without the webhook key
  * (answered 503). The database is opened only once a delivery has passed its signature check.
  */
 export function billingWebhookDeps(): WebhookDeps {
@@ -148,6 +159,11 @@ export function fileLinkKey(): Promise<CryptoKey> {
 /** Where the owner's picture-choice images are stored (R2, through the binding). */
 export function uploads(): FileStore {
   return env.UPLOADS;
+}
+
+/** Where customers point their custom domain's CNAME (this environment's zone; slice 6). */
+export function customDomainTarget(): string {
+  return env.CUSTOM_DOMAIN_TARGET;
 }
 
 /** The app's own origin, for checking that a request came from its pages. */

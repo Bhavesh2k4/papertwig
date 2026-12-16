@@ -1,6 +1,8 @@
-import { PLANS, pagesHost } from "@papertwig/core";
+import { isLocked, PLANS, pagesHost } from "@papertwig/core";
+import { listDomains } from "@papertwig/db/custom-domain";
 import { listForms } from "@papertwig/db/form";
 import { listProjects } from "@papertwig/db/project";
+import { Badge } from "@papertwig/ui/components/badge";
 import { ExternalLinkIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { pagesSite, withWorkspace } from "@/lib/server.ts";
@@ -24,15 +26,18 @@ const iconLink =
 // Projects: a card per project with a small preview of its address, then "New project"
 // while the plan has room, or a note at the limit with Upgrade (a placeholder until
 // billing). With no project yet, the page is the create form with a live preview.
+// Projects past the plan's limit (after a downgrade) are marked Locked: listProjects is
+// oldest first, so a project's index is its count of older projects (DECISIONS 2026-12-16).
 export default async function ProjectsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const { projects, forms, plan } = await withWorkspace(async ({ db, workspace }) => ({
+  const { projects, forms, domains, plan } = await withWorkspace(async ({ db, workspace }) => ({
     projects: await listProjects(workspace.id, db),
     forms: await listForms(workspace.id, db),
+    domains: await listDomains(workspace.id, db),
     plan: PLANS[workspace.plan],
   }));
   const limit = plan.limits.projects;
@@ -67,7 +72,9 @@ export default async function ProjectsPage({
     >
       <div className="@container grid gap-6">
         <ul aria-label="Projects" className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
-          {projects.map((p) => {
+          {projects.map((p, i) => {
+            const locked = isLocked(i, limit);
+            const domain = domains.find((d) => d.projectId === p.id && d.status === "active");
             const host = pagesHost(site, p.slug);
             const url = `${site.protocol}//${host}`;
             const n = count(p.id);
@@ -99,8 +106,12 @@ export default async function ProjectsPage({
                   }
                 />
                 <div className="flex items-center justify-between gap-2 pt-2 pr-0.5 pl-2">
-                  <p className="min-w-0 text-[0.8125rem] text-muted-foreground tabular-nums">
-                    {n === 1 ? "1 form" : `${n} forms`} · Created {created.format(p.createdAt)}
+                  <p className="flex min-w-0 items-center gap-2 text-[0.8125rem] text-muted-foreground tabular-nums">
+                    {locked ? <Badge variant="secondary">Locked</Badge> : null}
+                    <span className="truncate">
+                      {domain ? `${domain.hostname} · ` : null}
+                      {n === 1 ? "1 form" : `${n} forms`} · Created {created.format(p.createdAt)}
+                    </span>
                   </p>
                   <ProjectActions id={p.id} name={p.name} host={host} />
                 </div>

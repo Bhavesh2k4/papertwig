@@ -1,8 +1,10 @@
 import { can, type PlanKey } from "@papertwig/core";
 import { and, asc, count, eq, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
+import { queueDomainCleanup } from "./custom-domain.ts";
 import { lockForms, queueFormCleanup } from "./form.ts";
 import type { Db } from "./outbox.ts";
+import { customDomain } from "./schema/custom-domain.ts";
 import { form } from "./schema/form.ts";
 import { project, projectStar } from "./schema/project.ts";
 import type { WorkspaceId } from "./tenant.ts";
@@ -23,6 +25,8 @@ export type ChangeProjectResult = { ok: true } | { ok: false; error: "not_found"
 export type DeleteProjectResult =
   | { ok: true; jobIds: string[] }
   | { ok: false; error: "not_found" };
+
+export { olderProjects } from "./project-order.ts";
 
 const columns = {
   id: project.id,
@@ -170,6 +174,8 @@ export async function deleteProject(
     const forms = await lockForms(workspaceId, tx, eq(form.projectId, id));
     // A project of another workspace has no forms here, so no job is added for it.
     const jobIds = await queueFormCleanup(workspaceId, tx, key, forms);
+    const domains = await queueDomainCleanup(workspaceId, tx, key, eq(customDomain.projectId, id));
+    if (domains) jobIds.push(domains);
     const rows = await tx
       .delete(project)
       .where(and(eq(project.workspaceId, workspaceId), eq(project.id, id)))

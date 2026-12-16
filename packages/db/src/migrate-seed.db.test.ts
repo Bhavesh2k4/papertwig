@@ -60,6 +60,7 @@ describe("migrations and seed on local Postgres", () => {
       "account",
       "billing_customer",
       "billing_event",
+      "custom_domain",
       "form",
       "form_version",
       "invitation",

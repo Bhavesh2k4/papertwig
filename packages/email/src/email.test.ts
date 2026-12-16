@@ -6,6 +6,7 @@ import {
   magicLinkEmail,
   SUPPORT_EMAIL,
 } from "./magic-link.ts";
+import { opsAlertEmail } from "./ops-alert.ts";
 import { DIGEST_FORMS_MAX, oneLine, responseDigestEmail } from "./response-digest.ts";
 import { IDEMPOTENCY_KEY_USED, isPermanentStatus, sendEmail } from "./send.ts";
 
@@ -220,5 +221,17 @@ describe("oneLine", () => {
     expect(oneLine("a\nb\u0000c\u2028d", 10)).toBe("a b c d");
     expect(oneLine("😀😀😀", 2)).toBe("😀…");
     expect(oneLine("  spaced   out  ", 20)).toBe("spaced out");
+  });
+});
+
+describe("opsAlertEmail", () => {
+  it("tags the subject and escapes each line", () => {
+    const email = opsAlertEmail({
+      subject: "Billing check fixed 1 subscription",
+      lines: ["a <b>", "c"],
+    });
+    expect(email.subject).toBe("[Papertwig] Billing check fixed 1 subscription");
+    expect(email.text).toBe("a <b>\n\nc");
+    expect(email.html).toBe("<p>a &lt;b&gt;</p>\n<p>c</p>");
   });
 });

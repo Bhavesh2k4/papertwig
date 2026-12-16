@@ -226,22 +226,47 @@ describe("publishForm", () => {
 
 describe("public reads", () => {
   it("finds the live version by project and form slug, and only when published", async () => {
-    const f = await saved(wsA);
+    const ws = await workspace();
+    const f = await saved(ws);
     expect(await findLiveForm(db, f.project.slug, f.slug)).toBeNull();
-    const r = await publish(wsA, f.id, f.revision);
+    const r = await publish(ws, f.id, f.revision);
     const live = await findLiveForm(db, f.project.slug, f.slug);
     expect(live).toEqual({
-      workspaceId: wsA,
+      workspaceId: ws,
       formId: f.id,
       name: "Wait list",
       versionId: r.versionId,
       number: 1,
       passwordHash: null,
+      olderProjects: 0,
     });
     if (!live) throw new Error("not live");
     expect(await readLiveDefinition(db, live)).toEqual(one);
     expect(await findLiveForm(db, f.project.slug, "other")).toBeNull();
     expect(await findLiveForm(db, "no-such-project", f.slug)).toBeNull();
+  });
+
+  it("counts the workspace's older projects, for locking newer ones after a downgrade", async () => {
+    const ws = await workspace();
+    const forms = [await saved(ws), await saved(ws), await saved(ws)];
+    for (const f of forms) await publish(ws, f.id, f.revision);
+    // Another workspace's projects never count.
+    await saved(await workspace());
+    const older = async () =>
+      Promise.all(
+        forms.map(async (f) => (await findLiveForm(db, f.project.slug, f.slug))?.olderProjects),
+      );
+    expect(await older()).toEqual([0, 1, 2]);
+    // Deleting the oldest moves the others up: the next one unlocks at once.
+    const [first, ...rest] = forms;
+    if (!first) throw new Error("no form");
+    const deleted = await deleteProject(ws, db, key, first.project.id);
+    expect(deleted.ok).toBe(true);
+    expect(
+      await Promise.all(
+        rest.map(async (f) => (await findLiveForm(db, f.project.slug, f.slug))?.olderProjects),
+      ),
+    ).toEqual([0, 1]);
   });
 
   it("the live page keeps showing the published version while the draft changes", async () => {

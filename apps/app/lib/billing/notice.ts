@@ -7,6 +7,7 @@ import {
 import { PLANS } from "@papertwig/core/plans";
 import type { SubscriptionDetails } from "@papertwig/db/billing";
 import { choiceName } from "../plan-compare.ts";
+import { extraDomainCount, sameChoice } from "./manage.ts";
 
 // What the Plan page says is happening to a subscription (Phase 6 slice 4; owner,
 // 2026-12-16), most pressing first, one at a time. Plain text, so every case is tested here;
@@ -78,9 +79,22 @@ export function noticeOf(sub: SubscriptionDetails | null, now: Date): Notice | n
       keep: { kind: "plan", plan },
     };
   }
-  if (sub.scheduledChange) {
+  const waiting = sub.scheduledChange;
+  if (waiting && sameChoice(waiting, sub.current)) {
+    // Only fewer extra custom domains (slice 6): the plan stays.
     return {
-      text: `Your plan moves to ${choiceName(sub.scheduledChange)} on ${date(sub.scheduledChange.at)}. You keep ${plan} until then.`,
+      text: `You go from ${extraDomainCount(sub.extraDomains)} to ${extraDomainCount(waiting.extraDomains)} on ${date(waiting.at)}. All of them keep working until then.`,
+      urgent: false,
+      keep: { kind: "current", plan: extraDomainCount(sub.extraDomains) },
+    };
+  }
+  if (waiting) {
+    const extrasEnd =
+      sub.extraDomains > 0 && waiting.extraDomains === 0
+        ? ` Your ${extraDomainCount(sub.extraDomains)} end then too.`
+        : "";
+    return {
+      text: `Your plan moves to ${choiceName(waiting)} on ${date(waiting.at)}. You keep ${plan} until then.${extrasEnd}`,
       urgent: false,
       keep: { kind: "current", plan },
     };

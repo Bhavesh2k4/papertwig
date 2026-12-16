@@ -22,7 +22,7 @@ const base: FormDefinition = {
   questions: [{ id: "q1", type: "short_text", label: "Name", required: false }],
 };
 const now = new Date("2026-12-12T12:00:00Z");
-const open = { now, responses: 0, answeredBefore: false };
+const open = { now, responses: 0, answeredBefore: false, locked: false };
 
 describe("availability", () => {
   it("is open by default", () => {
@@ -38,6 +38,13 @@ describe("availability", () => {
     const capped = { ...base, settings: { maxResponses: 3 } };
     expect(availability(capped, { ...open, responses: 2 })).toBe("open");
     expect(availability(capped, { ...open, responses: 3 })).toBe("full");
+  });
+
+  it("is locked, before anything else, when its project is beyond the plan", () => {
+    expect(availability(base, { ...open, locked: true })).toBe("locked");
+    expect(availability({ ...base, settings: { closed: true } }, { ...open, locked: true })).toBe(
+      "locked",
+    );
   });
 
   it("refuses a second answer only when one response per person is on", () => {

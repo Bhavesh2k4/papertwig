@@ -64,8 +64,11 @@ export type Plan = {
   features: readonly PaidFeature[];
   /** Add-on sold in Phase 6: more emails per month. */
   emailPack: { emails: number; price: number } | null;
-  /** Add-on sold in Phase 6: price per custom domain above the included number. */
-  extraDomainPrice: number | null;
+  /**
+   * Add-on (Phase 6 slice 6, owner 2026-12-16): US cents per custom domain above the
+   * included number, per billing period of the plan it is added to.
+   */
+  extraDomainPrice: { monthly: number; yearly: number } | null;
   /** Add-on: US cents a month per invite above the included number (owner, 2026-12-16). */
   extraInvitePrice: number | null;
 };
@@ -145,7 +148,7 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
     badgeRemovable: true,
     features: PAID_FEATURES,
     emailPack: EMAIL_PACK,
-    extraDomainPrice: 200,
+    extraDomainPrice: { monthly: 300, yearly: 2_500 },
     extraInvitePrice: 1_000,
   },
 };

@@ -1,4 +1,5 @@
 import {
+  customDomainTarget,
   hyperdriveId,
   LOCAL_DATABASE_URL,
   outboxQueue,
@@ -61,7 +62,7 @@ export default defineConfig({
       // Worker's.
       SELF_VISIT_KEY: bindings.secret(),
       // Billing (Phase 6): the Dodo API key, its mode and the four products (plan and
-      // interval). All or none (lib/billing/config.ts): with none billing is off. Product ids
+      // interval). All or none (billing config.ts): with none billing is off. Product ids
       // are not secret; they are set like PAGES_URL because they differ per environment.
       // Preview is always test mode. A deploy fails while any declared secret is unset, so
       // every deployed app Worker has them (DECISIONS 2026-12-16).
@@ -72,6 +73,10 @@ export default defineConfig({
       DODO_PRODUCT_STARTER_YEARLY: bindings.secret(),
       DODO_PRODUCT_PRO_MONTHLY: bindings.secret(),
       DODO_PRODUCT_PRO_YEARLY: bindings.secret(),
+      // The extra custom domain add-ons on Pro (slice 6; `adn_...`), monthly and yearly. Both
+      // or neither: with neither, extra domains are not on sale.
+      DODO_ADDON_DOMAIN_MONTHLY: bindings.secret(),
+      DODO_ADDON_DOMAIN_YEARLY: bindings.secret(),
       // Signs Dodo's webhooks to us (slice 2; `whsec_...`, from the endpoint in Dodo's
       // dashboard). Apart from the six: without it checkout works and webhooks get 503.
       DODO_PAYMENTS_WEBHOOK_KEY: bindings.secret(),
@@ -81,6 +86,9 @@ export default defineConfig({
       // vinext prints every request error's message and stack unless this is set. Built
       // Workers keep it on so only logRequestError's redacted line reaches Workers Logs;
       // `vite dev` leaves it off to keep full stack traces locally.
+      // Where a customer's custom domain CNAME points (slice 6): customers.papertwig.link,
+      // or preview's own zone (platform resources.ts). Not secret.
+      CUSTOM_DOMAIN_TARGET: bindings.text(customDomainTarget(mode)),
       ...(mode === "development" ? {} : { VINEXT_QUIET: bindings.text("1") }),
     },
   })),

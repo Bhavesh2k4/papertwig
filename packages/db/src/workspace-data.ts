@@ -1,8 +1,10 @@
 import type { WorkspaceRecords } from "@papertwig/core";
 import { asc, eq } from "drizzle-orm";
+import { queueDomainCleanup } from "./custom-domain.ts";
 import { lockForms, queueFormCleanup } from "./form.ts";
 import type { Db } from "./outbox.ts";
 import { member, organization, user } from "./schema/auth.ts";
+import { customDomain } from "./schema/custom-domain.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { outbox } from "./schema/outbox.ts";
 import { project } from "./schema/project.ts";
@@ -128,6 +130,13 @@ export async function deleteWorkspace(
     await tx.delete(outbox).where(eq(outbox.workspaceId, workspaceId));
     const forms = await lockForms(workspaceId, tx, eq(form.workspaceId, workspaceId));
     const jobIds = await queueFormCleanup(workspaceId, tx, key, forms);
+    const domains = await queueDomainCleanup(
+      workspaceId,
+      tx,
+      key,
+      eq(customDomain.workspaceId, workspaceId),
+    );
+    if (domains) jobIds.push(domains);
     const rows = await tx
       .delete(organization)
       .where(eq(organization.id, workspaceId))

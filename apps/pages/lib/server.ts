@@ -3,13 +3,15 @@ import { importSealKey, type OutboxMessage } from "@papertwig/core";
 import { badgeHref, parseAppOrigin } from "@papertwig/core/badge";
 import { importFileLinkKey } from "@papertwig/core/file-link";
 import type { EventDataPoint } from "@papertwig/core/form-events";
-import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
+import { parsePagesUrl } from "@papertwig/core/pages-url";
 import { importSelfVisitKey } from "@papertwig/core/self-visit";
 import type { Db } from "@papertwig/db/outbox";
+import { readCustomHost } from "@papertwig/platform/custom-hostnames";
 import { withDb } from "@papertwig/platform/db";
 import type { FileStore } from "@papertwig/platform/files";
 import { log } from "@papertwig/platform/log";
 import type { SnapshotStore } from "@papertwig/platform/snapshots";
+import type { HostSite } from "./host.ts";
 
 // The pages Worker's only reader of Cloudflare bindings. Everything else asks here. It
 // holds no session and four secrets: FILE_LINK_KEY, which only checks the app's file
@@ -18,14 +20,17 @@ import type { SnapshotStore } from "@papertwig/platform/snapshots";
 // the app's "open the live page" links and the cookie that keeps the owner's own visits
 // out of analytics. The app's cookies never reach these hosts.
 
-/** Where published pages live: PAGES_URL. Throws (a 500, logged) when it is missing. */
-export function pagesSite(): PagesSite {
+/**
+ * Where published pages live: PAGES_URL, and the custom domains listed in KV (lib/host.ts).
+ * Throws (a 500, logged) when PAGES_URL is missing.
+ */
+export function pagesSite(): HostSite {
   const site = parsePagesUrl(env.PAGES_URL ?? "");
   if (!site) {
     log.error("pages.env", { error: "Missing or invalid environment variables: PAGES_URL" });
     throw new Error("PAGES_URL is missing or invalid");
   }
-  return site;
+  return { ...site, customHost: (hostname) => readCustomHost(env.SNAPSHOTS, hostname) };
 }
 
 /** The badge's link to the app (APP_URL). Throws (a 500, logged) when it is missing. */

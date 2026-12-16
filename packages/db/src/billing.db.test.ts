@@ -245,6 +245,8 @@ describe("subscription details", () => {
       scheduledPlanKey: "starter",
       scheduledInterval: "monthly",
       scheduledAt: at,
+      extraDomains: 3,
+      scheduledExtraDomains: 0,
     });
     expect(await getSubscriptionDetails(a.userId, db)).toEqual({
       providerSubscriptionId: "sub_details",
@@ -253,7 +255,8 @@ describe("subscription details", () => {
       current: { plan: "pro", interval: "yearly" },
       currentPeriodEnd: at,
       cancelAtPeriodEnd: true,
-      scheduledChange: { plan: "starter", interval: "monthly", at },
+      scheduledChange: { plan: "starter", interval: "monthly", at, extraDomains: 0 },
+      extraDomains: 3,
       entitlement: {
         planKey: "pro",
         status: "active",
@@ -295,6 +298,31 @@ describe("subscription details", () => {
       db.insert(subscription).values({
         ...row(a.userId),
         scheduledPlanKey: "free",
+        scheduledInterval: "monthly",
+        scheduledAt: new Date(),
+        scheduledExtraDomains: 0,
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("refuses negative extra domains, and waiting extras without a waiting switch", async () => {
+    const a = await person();
+    const row = {
+      userId: a.userId,
+      provider: "dodo",
+      providerCustomerId: `cus_${uuidv7()}`,
+      providerSubscriptionId: `sub_${uuidv7()}`,
+      planKey: "pro",
+      status: "active",
+    };
+    await expect(db.insert(subscription).values({ ...row, extraDomains: -1 })).rejects.toThrow();
+    await expect(
+      db.insert(subscription).values({ ...row, scheduledExtraDomains: 1 }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(subscription).values({
+        ...row,
+        scheduledPlanKey: "pro",
         scheduledInterval: "monthly",
         scheduledAt: new Date(),
       }),

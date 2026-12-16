@@ -38,14 +38,25 @@ function planFrom(row: EntitlementRow | undefined): PlanKey {
  * job's outbox row. Same answer as `findWorkspace(...).plan`.
  */
 export async function workspacePlan(db: Db | Tx, workspaceId: string): Promise<PlanKey> {
+  return (await workspaceBilling(db, workspaceId)).plan;
+}
+
+/**
+ * The plan and the extra custom domains its owner pays for (Phase 6 slice 6). Extras count
+ * only on a plan that sells them (core domainAllowance).
+ */
+export async function workspaceBilling(
+  db: Db | Tx,
+  workspaceId: string,
+): Promise<{ plan: PlanKey; extraDomains: number }> {
   const [row] = await db
-    .select(entitlementColumns)
+    .select({ ...entitlementColumns, extraDomains: subscription.extraDomains })
     .from(owner)
     .innerJoin(subscription, eq(subscription.userId, owner.userId))
     .where(and(eq(owner.organizationId, workspaceId), eq(owner.role, "owner")))
     .orderBy(asc(owner.createdAt), asc(owner.id))
     .limit(1);
-  return planFrom(row);
+  return { plan: planFrom(row), extraDomains: row?.extraDomains ?? 0 };
 }
 
 // The user's workspace. With one workspace per user (no invites yet) this is the one they

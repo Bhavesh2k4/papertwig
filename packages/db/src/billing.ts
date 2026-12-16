@@ -13,7 +13,7 @@ import {
   type SubscriptionPlan,
   type SubscriptionStatus,
 } from "@papertwig/core/billing";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import type { Db, Tx } from "./outbox.ts";
 import { billingCustomer, billingEvent, subscription } from "./schema/billing.ts";
 
@@ -116,6 +116,8 @@ export type SubscriptionDetails = {
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
   scheduledChange: ScheduledChange | null;
+  /** Extra custom domains paid for (Phase 6 slice 6). */
+  extraDomains: number;
   /** What decides the plan now (core planOf, activeUpgrade, graceEnd). */
   entitlement: Entitlement;
   /** The last upgrade whose payment failed. */
@@ -144,8 +146,14 @@ export async function getSubscriptionDetails(
     cancelAtPeriodEnd: row.cancelAtPeriodEnd,
     scheduledChange:
       scheduledPlan && scheduledInterval && row.scheduledAt
-        ? { plan: scheduledPlan, interval: scheduledInterval, at: row.scheduledAt }
+        ? {
+            plan: scheduledPlan,
+            interval: scheduledInterval,
+            at: row.scheduledAt,
+            extraDomains: row.scheduledExtraDomains ?? 0,
+          }
         : null,
+    extraDomains: row.extraDomains,
     entitlement,
     upgradeFailed:
       failedPlan && row.upgradeFailedAt ? { plan: failedPlan, at: row.upgradeFailedAt } : null,
@@ -207,6 +215,8 @@ export type SubscriptionState = {
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
   scheduledChange: ScheduledChange | null;
+  /** Extra custom domains paid for (Phase 6 slice 6). */
+  extraDomains: number;
 };
 
 /** What becomes of an upgrade waiting for its payment (core settleUpgrade). */
@@ -223,25 +233,22 @@ const FAILING: readonly SubscriptionStatus[] = ["past_due", "on_hold"];
  * past due or on hold, kept through a later end, cleared once active again). A different
  * subscription starts afresh. `upgrade` settles an upgrade waiting for its payment: "failed"
  * drops it and notes it for the Plan page.
+ *
+ * "unchanged" when the row already holds exactly this (nothing is written): the regular
+ * check (slice 5) counts anything else as an event that never arrived.
  */
 export async function saveSubscription(
   tx: Tx,
   userId: string,
   state: SubscriptionState,
   upgrade: UpgradeSettlement = "keep",
-): Promise<"saved" | "kept"> {
+): Promise<"saved" | "unchanged" | "kept"> {
   const [current] = await tx
-    .select({
-      id: subscription.providerSubscriptionId,
-      status: subscription.status,
-      statusSince: subscription.statusSince,
-      paymentFailedAt: subscription.paymentFailedAt,
-      pendingPlanKey: subscription.pendingPlanKey,
-    })
+    .select()
     .from(subscription)
     .where(eq(subscription.userId, userId))
     .for("update");
-  const same = current?.id === state.providerSubscriptionId;
+  const same = current?.providerSubscriptionId === state.providerSubscriptionId;
   if (current && !same) {
     const live = hasLiveSubscription(readSubscriptionStatus(current.status));
     if (live && !hasLiveSubscription(state.status)) {
@@ -259,6 +266,7 @@ export async function saveSubscription(
     scheduledPlanKey: scheduledChange?.plan ?? null,
     scheduledInterval: scheduledChange?.interval ?? null,
     scheduledAt: scheduledChange?.at ?? null,
+    scheduledExtraDomains: scheduledChange?.extraDomains ?? null,
     statusSince: same && current?.status === state.status ? current.statusSince : now,
     paymentFailedAt:
       state.status === "active" ? null : failing ? (failedBefore ?? now) : failedBefore,
@@ -276,6 +284,7 @@ export async function saveSubscription(
         ? {}
         : { upgradeFailedPlanKey: null, upgradeFailedAt: null }),
   };
+  if (current && same && sameValues(current, row)) return "unchanged";
   await tx
     .insert(subscription)
     .values({ userId, ...row })
@@ -284,6 +293,15 @@ export async function saveSubscription(
       set: { ...row, updatedAt: now },
     });
   return "saved";
+}
+
+/** Whether the row already holds every value about to be written. */
+function sameValues(current: Record<string, unknown>, next: Record<string, unknown>): boolean {
+  return Object.entries(next).every(([key, value]) => {
+    const was = current[key];
+    if (value instanceof Date && was instanceof Date) return value.getTime() === was.getTime();
+    return value === was;
+  });
 }
 
 /** The upgrade a person's subscription is waiting on, with that subscription's id. */
@@ -338,6 +356,108 @@ export async function markPendingUpgrade(
       and(
         eq(subscription.provider, provider),
         eq(subscription.providerSubscriptionId, providerSubscriptionId),
+      ),
+    );
+}
+
+// The regular check against the provider (Phase 6 slice 5): a few rows at a time, the ones
+// looked at longest ago first, each found again by the provider's id.
+
+const ENDED: readonly SubscriptionStatus[] = ["cancelled", "failed", "expired"];
+/** Ended subscriptions are still checked this long: a week's grace, refunds, a late event. */
+const ENDED_CHECK_MS = 7 * 24 * 3600_000;
+/** A checkout's own webhook gets this long before the check looks for it. */
+const CHECKOUT_GRACE_MS = 15 * 60_000;
+/** Customers without a subscription are looked for this long, then given up on. */
+const CHECKOUT_LOOK_MS = 7 * 24 * 3600_000;
+
+/**
+ * Subscriptions to compare with the provider, upgrades waiting for their payment first, then
+ * those checked longest ago: every one that can still charge, and ended ones for a week.
+ */
+export async function subscriptionsToCheck(
+  db: Db,
+  provider: string,
+  now: Date,
+  limit: number,
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: subscription.providerSubscriptionId })
+    .from(subscription)
+    .where(
+      and(
+        eq(subscription.provider, provider),
+        or(
+          notInArray(subscription.status, [...ENDED]),
+          gt(subscription.statusSince, new Date(now.getTime() - ENDED_CHECK_MS)),
+        ),
+      ),
+    )
+    .orderBy(
+      sql`${subscription.pendingSince} is null`,
+      sql`${subscription.checkedAt} asc nulls first`,
+      asc(subscription.providerSubscriptionId),
+    )
+    .limit(limit);
+  return rows.map((r) => r.id);
+}
+
+/**
+ * Customers made for a checkout in the last week (and over 15 minutes ago) with no
+ * subscription saved, checked longest ago first: a checkout whose webhook never came.
+ */
+export async function customersToCheck(
+  db: Db,
+  provider: string,
+  now: Date,
+  limit: number,
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: billingCustomer.providerCustomerId })
+    .from(billingCustomer)
+    .leftJoin(subscription, eq(subscription.userId, billingCustomer.userId))
+    .where(
+      and(
+        eq(billingCustomer.provider, provider),
+        isNull(subscription.userId),
+        gt(billingCustomer.createdAt, new Date(now.getTime() - CHECKOUT_LOOK_MS)),
+        lt(billingCustomer.createdAt, new Date(now.getTime() - CHECKOUT_GRACE_MS)),
+      ),
+    )
+    .orderBy(
+      sql`${billingCustomer.checkedAt} asc nulls first`,
+      asc(billingCustomer.providerCustomerId),
+    )
+    .limit(limit);
+  return rows.map((r) => r.id);
+}
+
+/** Notes when the check last looked at a subscription or a customer. */
+export async function markChecked(
+  db: Db,
+  provider: string,
+  target: { subscriptionId: string } | { customerId: string },
+  at: Date,
+): Promise<void> {
+  if ("subscriptionId" in target) {
+    await db
+      .update(subscription)
+      .set({ checkedAt: at })
+      .where(
+        and(
+          eq(subscription.provider, provider),
+          eq(subscription.providerSubscriptionId, target.subscriptionId),
+        ),
+      );
+    return;
+  }
+  await db
+    .update(billingCustomer)
+    .set({ checkedAt: at })
+    .where(
+      and(
+        eq(billingCustomer.provider, provider),
+        eq(billingCustomer.providerCustomerId, target.customerId),
       ),
     );
 }

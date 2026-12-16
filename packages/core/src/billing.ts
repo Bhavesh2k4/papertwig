@@ -260,7 +260,11 @@ export type BillingWebhook = {
 };
 
 /** A switch waiting for the end of the period paid for. */
-export type ScheduledChange = PlanChoice & { at: Date };
+/**
+ * A change waiting for the end of the period: a plan or interval, and the extra custom
+ * domains it will have (Phase 6 slice 6; the same plan with fewer extras is a change too).
+ */
+export type ScheduledChange = PlanChoice & { at: Date; extraDomains: number };
 
 /**
  * A subscription as the processor has it now. `planKey` (and `interval`) are null for a
@@ -277,7 +281,53 @@ export type ProviderSubscription = {
   /** Ends at `currentPeriodEnd` instead of renewing. */
   cancelAtPeriodEnd: boolean;
   scheduledChange: ScheduledChange | null;
+  /** Extra custom domains paid for (the add-on's quantity; Phase 6 slice 6). */
+  extraDomains: number;
 };
+
+/**
+ * Our webhook endpoint as the processor has it (Phase 6 slice 5). `eventTypes` null means
+ * every event is sent.
+ */
+export type WebhookEndpoint = { disabled: boolean; eventTypes: readonly string[] | null };
+
+/**
+ * The events the endpoint must send for plans to stay right (the webhook re-reads the
+ * subscription on each): every change of a subscription, how its payments end, refunds and
+ * disputes. Dodo's names (its WebhookEventType).
+ */
+export const NEEDED_BILLING_EVENTS = [
+  "subscription.active",
+  "subscription.renewed",
+  "subscription.on_hold",
+  "subscription.past_due",
+  "subscription.paused",
+  "subscription.unpaused",
+  "subscription.cancelled",
+  "subscription.failed",
+  "subscription.expired",
+  "subscription.plan_changed",
+  "subscription.updated",
+  "payment.succeeded",
+  "payment.failed",
+  "payment.cancelled",
+  "refund.succeeded",
+  "dispute.opened",
+  "dispute.lost",
+] as const;
+
+/** What is wrong with the endpoint, or null when it sends everything we need. */
+export function endpointProblem(
+  endpoint: WebhookEndpoint | null,
+): { kind: "missing" } | { kind: "disabled" } | { kind: "events"; missing: string[] } | null {
+  if (!endpoint) return { kind: "missing" };
+  if (endpoint.disabled) return { kind: "disabled" };
+  // Dodo sends every event when no filter is set.
+  if (!endpoint.eventTypes || endpoint.eventTypes.length === 0) return null;
+  const sent = new Set(endpoint.eventTypes);
+  const missing = NEEDED_BILLING_EVENTS.filter((type) => !sent.has(type));
+  return missing.length > 0 ? { kind: "events", missing } : null;
+}
 
 /** What switching now costs, in the currency's smallest unit, before tax is known. */
 export type ChangePreview = { ok: true; amount: number; currency: string } | ChangeFailure;
@@ -323,10 +373,33 @@ export interface BillingProvider {
   ): Promise<{ ok: true; paymentId: string | null } | ChangeFailure>;
   /** Drops a switch waiting for the end of the period. */
   cancelScheduledChange(subscriptionId: string): Promise<{ ok: true } | ChangeFailure>;
+  /**
+   * Sets the number of extra custom domains (Phase 6 slice 6): more now (monthly: free
+   * until the renewal; yearly: the prorated part charged now, given once paid), fewer at
+   * the end of the period. The plan and interval stay.
+   */
+  setExtraDomains(
+    subscriptionId: string,
+    extras: number,
+    when: "now" | "period_end",
+  ): Promise<{ ok: true; paymentId: string | null } | ChangeFailure>;
+  /** What adding extras now would charge (nothing on a monthly plan). */
+  previewExtraDomains(subscriptionId: string, extras: number): Promise<ChangePreview>;
   /** Undoes a cancel set for the end of the period: the plan renews again. */
   resume(subscriptionId: string): Promise<{ ok: true } | ChangeFailure>;
   /** Where a payment stands, to settle an upgrade waiting for it. */
   paymentOutcome(
     paymentId: string,
   ): Promise<{ ok: true; outcome: PaymentOutcome } | BillingFailure>;
+  /**
+   * A customer's subscriptions, newest first: the regular check (slice 5) finds a checkout
+   * whose webhook never came.
+   */
+  subscriptionsOf(
+    customerId: string,
+  ): Promise<{ ok: true; subscriptionIds: string[] } | BillingFailure>;
+  /** Our webhook endpoint at this URL, or null when the processor has none. */
+  webhookEndpoint(
+    url: string,
+  ): Promise<{ ok: true; endpoint: WebhookEndpoint | null } | BillingFailure>;
 }

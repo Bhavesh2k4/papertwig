@@ -2,6 +2,121 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: Preview gets its own custom hostnames zone, papertwigstg.page
+
+- Owner: preview must handle custom domains like production, to verify them there.
+  **What:** preview's customers' domains go through a separate zone, `papertwigstg.page`
+  (registered by the owner at name.com for a year, on Cloudflare in the same account), with
+  its own Cloudflare for SaaS setup, fallback origin, `customers.` CNAME target, `*/*` route
+  to the preview pages Worker, and a token limited to that zone. Preview forms stay on
+  `<project>--preview.papertwig.link`. **Why:** a zone has one `*/*` route and one custom
+  hostname list. Sharing `papertwig.link` would send preview's custom domains to the
+  production Worker (404) and let preview's token change production's hostnames; a route per
+  hostname works only when the customer's record is DNS only (Cloudflare's hostname
+  routing docs), so it would not test what production runs. A subdomain can't be its own
+  zone below Enterprise. **Also:** `*/*` in a local build sends every request, static files
+  included, to the Worker (the local runtime turns routes into local ones and `*/*`
+  matches localhost), so the e2e build drops the pages routes (`PAPERTWIG_E2E_BUILD`);
+  deploys keep them. **Change if:** the domain lapses (renew it, or move preview to another
+  zone by changing `customHostnamesZone`).
+
+## 2026-12-16: Extra custom domains, $3 a month or $25 a year (Phase 6 slice 6)
+
+- Owner: Pro includes 5 custom domains; more cost $3 a month or $25 a year each (the
+  first draft said $2, too little for Cloudflare for SaaS at $0.10 per hostname past 100,
+  support and the certificate checks). **What:** a Dodo add-on on the same Pro
+  subscription, one per interval, its quantity the number of extras; one bill, following
+  the plan's interval (no monthly extras on a yearly plan, or the reverse). One more now:
+  monthly free until the renewal (`do_not_bill`), yearly the prorated rest of the year,
+  counted only once paid (`prevent_change` on a failed payment). One fewer waits for the
+  renewal, so what was paid for keeps working. A switch between intervals moves the extras
+  to the other add-on; a switch to Starter drops them, and the notice says so. Past the
+  new allowance after a renewal, the newest domains pause (nothing deleted). **Why:** one
+  subscription means one renewal date and one place to cancel; Dodo add-ons exist for
+  this. Free extras until the renewal on monthly keeps the change simple for a $3 item;
+  a year's prorated amount is worth charging now. **Known gap, accepted (owner,
+  2026-12-16):** on monthly, adding one and removing it before the renewal is never
+  billed, and repeating that each month keeps an extra domain free. Yearly has no gap
+  (paid upfront). Nothing keeps a history of extras changes, so to spot it: in Dodo, a
+  Pro monthly customer whose renewals never include the add-on although they had extras
+  during the month; or this query a day or two before renewals, the same accounts
+  showing up month after month:
+  `select user_id, extra_domains, scheduled_extra_domains, current_period_end from
+  subscription where plan_key = 'pro' and interval = 'monthly' and
+  scheduled_extra_domains < extra_domains;`. The fix, for everyone at once, is to bill
+  monthly like yearly (`prorated_immediately` in `setExtraDomains`, the rest of the month
+  now). **Change if:** that pattern shows up, owners want extras on a
+  different interval from the plan, or Dodo bills add-on proration differently from what
+  the preview shows (to check on preview: not yet tried against Dodo).
+
+## 2026-12-16: Custom domains through Cloudflare for SaaS (Phase 6 slice 6)
+
+- Owner approved the plan. **What:** one subdomain per project (Starter 1, Pro 5), no apex
+  domains (Enterprise only at Cloudflare). The customer proves the name with our own TXT
+  record before anything is made at Cloudflare, then points a CNAME at
+  `customers.papertwig.link`. The first account to prove a name keeps it; unproven claims
+  expire after 3 days, so nobody can squat a name. Only the jobs Worker holds the
+  Cloudflare token; the app queues `domain.check` and `domain.remove` outbox jobs. The jobs
+  Worker checks domains not live every 5 minutes and live ones daily, and lists live hosts
+  in KV for the pages Worker, whose production route becomes `*/*` on the zone. Both
+  addresses keep working. A domain past the plan (oldest kept) or on a locked project is
+  paused, not deleted; Reconnect brings it back. **Why:** Cloudflare for SaaS gives free
+  certificates and needs no per-customer route; the TXT check stops one customer taking
+  another's hostname at Cloudflare; keeping the token in one Worker keeps it off the
+  request path. **Turnstile:** its widget runs only on hostnames listed for it, and the
+  list can't grow per customer, so on a custom domain the widget runs in a frame from the
+  project's `papertwig.link` host, which posts the token to the parent (origins checked
+  both ways). **Change if:** customers need apex domains, or Turnstile allows any hostname.
+
+## 2026-12-16: Projects past the plan's limit are locked (replaces "extra projects stay live")
+
+- Owner: after a downgrade nothing is deleted, but the newer projects stop working as forms.
+  **What:** the oldest projects up to the plan's limit (by creation time, then id) stay
+  live; each newer one is locked. Its forms' pages say "This form isn't taking responses
+  right now", the submit and upload routes refuse it (403, before Turnstile), and the
+  events route counts no views. The dashboard still shows, exports and deletes everything,
+  marks the project Locked, and says how to unlock it (upgrade, or delete an older
+  project). Waitlist confirm and leave links keep working, and webhooks already follow the
+  same oldest-first rule. Custom domains will too (slice 6). **How:** the lock is never
+  stored: `isLocked(olderProjects, limit)` in core, with the count of older projects read in
+  the same query as the public form, so upgrading or deleting unlocks at once.
+  **Why:** a downgrade that kept every project live would make the limit meaningless, and
+  deleting customer data on a plan change is not acceptable. Oldest first keeps the
+  projects people have had longest, and it needs no choice screen.
+  **Change if:** owners ask to choose which projects stay live.
+
+## 2026-12-16: Billing check (Phase 6 slice 5)
+
+- Owner approved the plan. **What:** every 10 minutes the jobs Worker reads a few
+  subscriptions again from Dodo and saves them with the webhook's own lock-read-save, looks
+  up customers whose checkout never produced a saved subscription, and once an hour checks
+  our webhook endpoint at Dodo. It emails the owner (`ALERT_EMAIL`) when it fixed a row,
+  found the endpoint missing, disabled or short of events, or could read nothing. **Why:**
+  Dodo retries a failing webhook for about 38 hours and then stops without telling anyone,
+  and its dashboard sends no email about failing endpoints; a plan that is wrong in our
+  database is either revenue lost or a plan given away. Fixing through the same
+  lock-read-save means the check can't make anything worse than a webhook could.
+- **Where it runs:** in the jobs Worker, not the app. The app Worker's entry is vinext's
+  fetch handler (no cron), and the Workers Free plan allows 5 cron triggers per account,
+  4 already used by the jobs Workers (preview and production). The Dodo adapter and
+  webhook code moved from `apps/app/lib/billing` to `packages/billing` so both Workers use
+  one copy; the jobs Worker gets the six `DODO_*` values (not the webhook key).
+- **As a queue message, not in the minute task:** the Free plan allows 50 outside requests
+  per run and the minute task's customer webhooks may take 36; a check run makes up to 15.
+- **How much:** 5 subscriptions (waiting upgrades first, then oldest checked) and 2
+  customers per run, 720 and 288 a day: every subscription is seen at least daily until
+  there are about 700. Ended ones are checked for a week (the grace week, refunds).
+- **Drift is any save that changed our row** (`saveSubscription` now answers "unchanged"
+  and writes nothing when the row already matches). A check can beat a webhook by seconds
+  and report a false one; the email says so. Change if: those false alerts become common
+  (then count drift only on rows unchanged by a webhook for an hour).
+- **Alerts:** one email of each kind a day at most (Resend idempotency key
+  `billing-alert:<kind>:<day>`); ids only, never names or emails. A run with some reads
+  failing only logs; one with every read failing alerts (Dodo down or the key refused).
+- The API key needs Webhooks: Read for the endpoint check (the test key had no such scope on
+  2026-12-16: 403, logged until the owner adds it). Change if: Dodo adds delivery logs to
+  its API; then failed deliveries can be alerted on directly.
+
 ## 2026-12-16: Plans while payments wait, and a week's grace (replaces "on hold is Free at once")
 
 - **Why:** payments by Indian card or UPI after checkout are taken under an RBI e-mandate:

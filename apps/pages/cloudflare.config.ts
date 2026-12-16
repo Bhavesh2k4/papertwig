@@ -1,4 +1,5 @@
 import {
+  customHostnamesZone,
   eventsRateLimitNamespace,
   formEventsDataset,
   hyperdriveId,
@@ -21,15 +22,27 @@ export default defineConfig({
     // Until custom domains (Phase 2 and 3), the workers.dev URL is how each environment is reached.
     workersDev: true,
     // Preview forms live on <project>--preview.papertwig.link (DECISIONS, slice 5), and
-    // production's on <project>.papertwig.link (Phase 4 slice 7). Cloudflare runs the most
-    // specific matching route, so preview hosts stay with the preview Worker. A local build
-    // (production mode) is never deployed, so its route list does nothing.
+    // production's on <project>.papertwig.link (Phase 4 slice 7) and on customers' own
+    // domains (Phase 6 slice 6): Cloudflare for SaaS sends those through the papertwig.link
+    // zone, where only `*/*` matches them (Cloudflare's "Workers as your fallback origin").
+    // Cloudflare runs the most specific matching route, so preview hosts stay with the
+    // preview Worker. Preview's customers' domains come through its own zone
+    // (platform resources.ts customHostnamesZone), with the same `*/*`.
+    // The local runtime also turns these routes into local ones, and `*/*` matches
+    // localhost: requests then skip the static files, and every page loses its scripts. So
+    // the e2e build (playwright.config.ts) sets PAPERTWIG_E2E_BUILD and gets no routes;
+    // deploys never set it.
     triggers:
-      mode === "preview"
-        ? [triggers.fetch({ pattern: "*--preview.papertwig.link/*", zone: "papertwig.link" })]
-        : mode === "production"
-          ? [triggers.fetch({ pattern: "*.papertwig.link/*", zone: "papertwig.link" })]
-          : [],
+      process.env.PAPERTWIG_E2E_BUILD === "1"
+        ? []
+        : mode === "preview"
+          ? [
+              triggers.fetch({ pattern: "*--preview.papertwig.link/*", zone: "papertwig.link" }),
+              triggers.fetch({ pattern: "*/*", zone: customHostnamesZone(mode) }),
+            ]
+          : mode === "production"
+            ? [triggers.fetch({ pattern: "*/*", zone: customHostnamesZone(mode) })]
+            : [],
     observability: { enabled: true },
     // Next to the database, like app and jobs: every form view asks Postgres which version
     // is live (DECISIONS.md, 2026-12-08, slice 5).

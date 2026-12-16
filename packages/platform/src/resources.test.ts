@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  customDomainTarget,
+  customHostnamesZone,
   eventsRateLimitNamespace,
   formEventsDataset,
   hyperdriveId,
@@ -83,5 +85,15 @@ describe("form analytics resources", () => {
     }
     expect(() => formEventsDataset("prod")).toThrow(/Unknown build mode/);
     expect(() => eventsRateLimitNamespace("prod")).toThrow(/Unknown build mode/);
+  });
+});
+
+describe("customHostnamesZone", () => {
+  it("gives preview its own zone, so it never shares production's custom hostnames", () => {
+    expect(customHostnamesZone("production")).toBe("papertwig.link");
+    expect(customHostnamesZone("preview")).toBe("papertwigstg.page");
+    expect(customDomainTarget("production")).toBe("customers.papertwig.link");
+    expect(customDomainTarget("preview")).toBe("customers.papertwigstg.page");
+    expect(() => customHostnamesZone("prod")).toThrow(/Unknown build mode/);
   });
 });

@@ -1,7 +1,7 @@
 import type { FormDefinition } from "@papertwig/core";
-import { type PagesSite, projectFromHost } from "@papertwig/core/pages-url";
 import { FORM_SLUG_MAX, SLUG_PATTERN } from "@papertwig/core/project-rules";
 import type { LiveForm } from "@papertwig/db/public-form";
+import { type HostSite, projectOfHost } from "./host.ts";
 
 // Finds the published form a request is for (Phase 3 slice 5). Its own file, with the
 // database and KV passed in, so it is tested without Workers.
@@ -25,16 +25,18 @@ export type Loaded = {
   versionId: string;
   /** Set when visitors must type a password first; checked on the server, never sent. */
   passwordHash: string | null;
+  /** Projects of the workspace made before this form's (core isLocked). */
+  olderProjects: number;
   source: "kv" | "db";
 };
 
 export async function loadLiveForm(
-  site: PagesSite,
+  site: HostSite,
   host: string | null,
   formSlug: string,
   deps: LoadDeps,
 ): Promise<Loaded | null> {
-  const projectSlug = host ? projectFromHost(site, host) : null;
+  const projectSlug = host ? await projectOfHost(site, host) : null;
   if (!projectSlug || !isFormSlug(formSlug)) return null;
   const live = await deps.findLive(projectSlug, formSlug);
   if (!live) return null;
@@ -52,6 +54,7 @@ export async function loadLiveForm(
     definition,
     versionId: live.versionId,
     passwordHash: live.passwordHash,
+    olderProjects: live.olderProjects,
     source,
   };
 }

@@ -1,3 +1,6 @@
+import { isLocked } from "@papertwig/core/entitlements";
+import { PLANS } from "@papertwig/core/plans";
+import { workspacePlan } from "@papertwig/db/workspace";
 import { handleEvents } from "@/lib/events.ts";
 import { loadPublishedForm } from "@/lib/published-form.ts";
 import { allowEvents, pagesSite, selfVisitKey, withPagesDb, writeEvents } from "@/lib/server.ts";
@@ -13,8 +16,14 @@ export function POST(request: Request): Promise<Response> {
     handleEvents(request, {
       site,
       allow: allowEvents,
-      // The same loader as the form's page: Postgres says which version is live.
-      findLive: (_project, form) => loadPublishedForm(db, host, form),
+      // The same loader as the form's page: Postgres says which version is live. A project
+      // locked after a downgrade counts nothing, as its page takes no responses.
+      findLive: async (_project, form) => {
+        const live = await loadPublishedForm(db, host, form);
+        if (!live) return null;
+        const plan = await workspacePlan(db, live.workspaceId);
+        return isLocked(live.olderProjects, PLANS[plan].limits.projects) ? null : live;
+      },
       key: selfVisitKey,
       write: writeEvents,
     }),

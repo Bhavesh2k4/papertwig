@@ -17,6 +17,9 @@ import type { BillingConfig } from "./config.ts";
 // for one plan, the customer portal, and webhooks (slice 2): verified on the raw body, then
 // the subscription read again from Dodo, so the order events arrive in never matters. Slice
 // 4: switching plan or interval, undoing a switch or a cancel set for the period's end.
+// Slice 6: extra custom domains, an add-on on the Pro subscription at its interval. Dodo
+// drops every add-on a plan change leaves out, so each change carries them (or, to
+// Starter, drops ours: extra domains are Pro's).
 
 /** The SDK calls we make, so tests can stand in for Dodo. */
 export type DodoApi = {
@@ -45,7 +48,12 @@ export type DodoApi = {
     status: string;
     next_billing_date: string;
     cancel_at_next_billing_date: boolean;
-    scheduled_change?: { product_id: string; effective_at: string } | null;
+    addons?: Addon[] | null;
+    scheduled_change?: {
+      product_id: string;
+      effective_at: string;
+      addons?: Addon[] | null;
+    } | null;
   }>;
   retrievePayment(
     paymentId: string,
@@ -63,12 +71,23 @@ export type DodoApi = {
     subscriptionId: string,
     params: { cancel_at_next_billing_date: boolean },
   ): Promise<unknown>;
+  /** One page of a customer's subscriptions; few people have more than one. */
+  listSubscriptions(customerId: string): Promise<{ subscription_id: string; created_at: string }[]>;
+  /** Every webhook endpoint of the business (a handful). */
+  listWebhooks(): Promise<
+    { url: string; disabled?: boolean | null; filter_types?: string[] | null }[]
+  >;
 };
+
+type Addon = { addon_id: string; quantity: number };
 
 export type ChangePlanParams = {
   product_id: string;
   quantity: number;
-  proration_billing_mode: "prorated_immediately";
+  addons: Addon[];
+  // Extra domains added on a monthly plan are free until the renewal (owner, 2026-12-16),
+  // and fewer extras at the period's end bill nothing now.
+  proration_billing_mode: "prorated_immediately" | "do_not_bill";
   effective_at: "immediately" | "next_billing_date";
   // A switch up now waits for its payment: a declined card leaves the plan as it was, and
   // we give the new plan meanwhile (core settleUpgrade). A switch down at the period's end
@@ -107,6 +126,13 @@ export function dodoApi(config: BillingConfig): DodoApi {
     cancelChangePlan: (subscriptionId) => client.subscriptions.cancelChangePlan(subscriptionId),
     updateSubscription: (subscriptionId, params) =>
       client.subscriptions.update(subscriptionId, params),
+    listSubscriptions: async (customerId) =>
+      (await client.subscriptions.list({ customer_id: customerId, page_size: 20 })).items,
+    listWebhooks: async () => {
+      const all = [];
+      for await (const endpoint of client.webhooks.list()) all.push(endpoint);
+      return all;
+    },
   };
 }
 
@@ -218,14 +244,61 @@ export function createDodoProvider(
     const parsed = value ? new Date(value) : null;
     return parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
   };
-  const changeParams = (target: PlanChoice, when: "now" | "period_end"): ChangePlanParams => ({
+  const domainAddonIds = new Set(Object.values(config.domainAddons ?? {}));
+  /** The extra domains among add-ons (either interval's). */
+  const extrasOf = (addons: Addon[] | null | undefined): number =>
+    (addons ?? [])
+      .filter((a) => domainAddonIds.has(a.addon_id))
+      .reduce((n, a) => n + a.quantity, 0);
+  /** The add-ons for `target`: any not ours as they are, and the extras at its interval. */
+  const addonsFor = (target: PlanChoice, extras: number, now: Addon[] | null | undefined) => {
+    const others = (now ?? []).filter((a) => !domainAddonIds.has(a.addon_id));
+    const addon = config.domainAddons?.[target.interval];
+    const keep = addon && target.plan === "pro" && extras > 0;
+    return keep ? [...others, { addon_id: addon, quantity: extras }] : others;
+  };
+  type DodoSubscription = Awaited<ReturnType<DodoApi["retrieveSubscription"]>>;
+  /** The extras a switch keeps: those of a waiting change to Pro, else today's. */
+  const extrasToCarry = (sub: DodoSubscription): number => {
+    const next = sub.scheduled_change;
+    const nextChoice = next ? choiceOfProduct(next.product_id) : null;
+    return nextChoice?.plan === "pro" ? extrasOf(next?.addons) : extrasOf(sub.addons);
+  };
+  const changeParams = (
+    target: PlanChoice,
+    when: "now" | "period_end",
+    sub: DodoSubscription,
+  ): ChangePlanParams => ({
     product_id: config.products[target.plan][target.interval],
     quantity: 1,
+    addons: addonsFor(target, extrasToCarry(sub), sub.addons),
     proration_billing_mode: "prorated_immediately",
     effective_at: when === "now" ? "immediately" : "next_billing_date",
     on_payment_failure: when === "now" ? "prevent_change" : "apply_change",
     cancel_scheduled_change_plan: true,
   });
+  /** The params that set the extras of a Pro subscription; null when it is not Pro. */
+  const extrasParams = (
+    sub: DodoSubscription,
+    extras: number,
+    when: "now" | "period_end",
+  ): ChangePlanParams | null => {
+    const current = choiceOfProduct(sub.product_id);
+    if (current?.plan !== "pro" || !config.domainAddons) return null;
+    return {
+      product_id: sub.product_id,
+      quantity: 1,
+      addons: addonsFor(current, extras, sub.addons),
+      // Yearly: the rest of the year's part now, given once paid. Monthly: free until the
+      // renewal. Fewer: nothing now, from the renewal.
+      proration_billing_mode:
+        when === "now" && current.interval === "yearly" ? "prorated_immediately" : "do_not_bill",
+      effective_at: when === "now" ? "immediately" : "next_billing_date",
+      on_payment_failure: when === "now" ? "prevent_change" : "apply_change",
+      // Fewer at the period's end replaces a waiting change of the extras.
+      cancel_scheduled_change_plan: when === "period_end",
+    };
+  };
 
   return {
     name: "dodo",
@@ -302,7 +375,11 @@ export function createDodoProvider(
             status,
             currentPeriodEnd: date(sub.next_billing_date),
             cancelAtPeriodEnd: sub.cancel_at_next_billing_date,
-            scheduledChange: nextChoice && nextAt ? { ...nextChoice, at: nextAt } : null,
+            scheduledChange:
+              nextChoice && nextAt
+                ? { ...nextChoice, at: nextAt, extraDomains: extrasOf(next?.addons) }
+                : null,
+            extraDomains: extrasOf(sub.addons),
           },
         };
       } catch (err) {
@@ -321,7 +398,11 @@ export function createDodoProvider(
 
     async previewChange(subscriptionId, target) {
       try {
-        const preview = await api.previewChangePlan(subscriptionId, changeParams(target, "now"));
+        const sub = await api.retrieveSubscription(subscriptionId);
+        const preview = await api.previewChangePlan(
+          subscriptionId,
+          changeParams(target, "now", sub),
+        );
         const { total_amount, currency } = preview.immediate_charge.summary;
         return { ok: true, amount: total_amount, currency };
       } catch (err) {
@@ -331,10 +412,36 @@ export function createDodoProvider(
 
     async changePlan(subscriptionId, target, when) {
       try {
-        const changed = await api.changePlan(subscriptionId, changeParams(target, when));
+        const sub = await api.retrieveSubscription(subscriptionId);
+        const changed = await api.changePlan(subscriptionId, changeParams(target, when, sub));
         return { ok: true, paymentId: changed.payment_id ?? null };
       } catch (err) {
         return changeFailed("change_plan", err);
+      }
+    },
+
+    async setExtraDomains(subscriptionId, extras, when) {
+      try {
+        const sub = await api.retrieveSubscription(subscriptionId);
+        const params = extrasParams(sub, extras, when);
+        if (!params) return failed("extra_domains", new Error("not_pro"));
+        const changed = await api.changePlan(subscriptionId, params);
+        return { ok: true, paymentId: changed.payment_id ?? null };
+      } catch (err) {
+        return changeFailed("extra_domains", err);
+      }
+    },
+
+    async previewExtraDomains(subscriptionId, extras) {
+      try {
+        const sub = await api.retrieveSubscription(subscriptionId);
+        const params = extrasParams(sub, extras, "now");
+        if (!params) return failed("preview_extra_domains", new Error("not_pro"));
+        const preview = await api.previewChangePlan(subscriptionId, params);
+        const { total_amount, currency } = preview.immediate_charge.summary;
+        return { ok: true, amount: total_amount, currency };
+      } catch (err) {
+        return changeFailed("preview_extra_domains", err);
       }
     },
 
@@ -362,6 +469,30 @@ export function createDodoProvider(
         return { ok: true, outcome: paymentOutcomeOf(payment.status) };
       } catch (err) {
         return failed("payment_outcome", err);
+      }
+    },
+
+    async subscriptionsOf(customerId) {
+      try {
+        const subs = await api.listSubscriptions(customerId);
+        const newest = [...subs].sort((a, b) => b.created_at.localeCompare(a.created_at));
+        return { ok: true, subscriptionIds: newest.map((s) => s.subscription_id) };
+      } catch (err) {
+        return failed("list_subscriptions", err);
+      }
+    },
+
+    async webhookEndpoint(url) {
+      try {
+        const found = (await api.listWebhooks()).find((w) => w.url === url);
+        return {
+          ok: true,
+          endpoint: found
+            ? { disabled: found.disabled === true, eventTypes: found.filter_types ?? null }
+            : null,
+        };
+      } catch (err) {
+        return failed("webhook_endpoint", err);
       }
     },
   };

@@ -3,7 +3,7 @@
 import type { FormDefinition } from "@papertwig/core";
 import { type FormProgress, FormRenderer, type Submit, type Upload } from "@papertwig/ui/form";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Turnstile } from "./turnstile";
+import { Turnstile, TurnstileFrame } from "./turnstile";
 
 const FAILED = "The file could not be saved. Please try again.";
 const NOT_SENT = "Your answers could not be sent. Check your connection and try again.";
@@ -69,6 +69,7 @@ export function PublicForm({
   shareUrl,
   badgeHref,
   turnstileSiteKey,
+  turnstileFrame,
 }: {
   formSlug: string;
   versionId: string;
@@ -81,6 +82,8 @@ export function PublicForm({
   /** The badge's tagged link to our landing page (Phase 5 slice 2). */
   badgeHref: string;
   turnstileSiteKey: string;
+  /** On a custom domain: the challenge frame on the project's pages host (lib/challenge.ts). */
+  turnstileFrame?: string;
 }) {
   // One key per fill of the form: a double click or a retry stores one response (slice 7).
   const [idempotencyKey] = useState(() => crypto.randomUUID());
@@ -155,7 +158,11 @@ export function PublicForm({
               <input ref={honeypot} name="website" type="text" tabIndex={-1} autoComplete="off" />
             </label>
           </div>
-          <Turnstile siteKey={turnstileSiteKey} onToken={onToken} onReset={onReset} />
+          {turnstileFrame ? (
+            <TurnstileFrame src={turnstileFrame} onToken={onToken} onReset={onReset} />
+          ) : (
+            <Turnstile siteKey={turnstileSiteKey} onToken={onToken} onReset={onReset} />
+          )}
         </>
       }
     />

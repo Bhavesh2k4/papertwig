@@ -26,7 +26,10 @@ export default defineConfig({
       timeout: 180_000,
     },
     {
-      command: "pnpm --filter @papertwig/pages build && pnpm --filter @papertwig/pages start",
+      // No routes in this build: `*/*` would send static files to the Worker locally
+      // (apps/pages/cloudflare.config.ts).
+      command:
+        "PAPERTWIG_E2E_BUILD=1 pnpm --filter @papertwig/pages build && pnpm --filter @papertwig/pages start",
       url: "http://localhost:4302",
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,
