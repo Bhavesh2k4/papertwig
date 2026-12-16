@@ -19,7 +19,8 @@
 7. **Form analytics.** Views, starts, completions, completion rate and drop-off per
    question: Analytics Engine events and daily rollups into `stats_daily`.
    - [x] No raw events in Postgres. Previews and the owner's own visits are not counted.
-8. **Templates.** Moved to Phase 7b with the rest of the UI pass (owner, 2026-12-16).
+8. **Templates.** Moved to Phase 7b with the rest of the UI pass (owner, 2026-12-16); now
+   Phase 10 (`10-templates.md`).
 
 ## Exit gate
 

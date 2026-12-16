@@ -1,16 +1,12 @@
-# Phase 7b: UI, templates and checks
+# Phase 9: UI, checks and docs
 
-**Goal:** finish the UI pass, add templates, and close every check left open by earlier
-phases.
+**Goal:** finish the UI pass across all three tools, close every check left open by earlier
+phases, and bring the docs up to date.
 
-**Starts after** Phase 7 (launch). The owner made this phase on 2026-12-16: the UI is not
-finished, but more changes may come, so the rest of the UI pass and the templates wait
-until here. Phase 5b closed with its open items moved here (DECISIONS 2026-12-16).
+**Starts after** Phase 8 (owner, 2026-12-16; this was Phase 7b, after launch, until the
+owner moved launch last). Templates, once part of this phase, are Phase 10.
 
-**Owner provides:** the UI items as they come up; waitlist site templates (Waitlister as
-the reference) and the list of form templates.
-
-How the app behaves today (screens, emails, timings): `docs/HOW-IT-WORKS.md`.
+**Owner provides:** the UI items as they come up.
 
 ## UI
 
@@ -23,13 +19,6 @@ How the app behaves today (screens, emails, timings): `docs/HOW-IT-WORKS.md`.
 - [ ] Pictures on any page of the form (owner, 2026-12-14).
 - [ ] Waitlist confirmation email in the same look as the sign-in email (owner, later).
 - [ ] Remove `PageHeader` (packages/ui) if still unused (only `/dev/ui` uses it now).
-
-## Templates
-
-- [ ] **Waitlist site templates** from the owner's references (above).
-- [ ] **Form templates** (was Phase 5 slice 8): a small gallery of ready-made forms in
-      the New form dialog, in the new styling. The dialog lost its templates in Phase 5b
-      (DECISIONS 2026-12-15, item 7); they come back here.
 
 ## Checks
 
@@ -79,12 +68,18 @@ written in PROGRESS. A failure becomes a fix in this phase.
 
 **Plans and limits** (needs billing from Phase 6)
 
-- [ ] Free, Starter and Pro each enforce their own limits (every workspace is on Starter
-      until billing, so e2e now checks Starter's).
+- [ ] Free, Starter and Pro each enforce their own limits, across all of an account's
+      workspaces (Phase 6b).
 - [ ] The logo in a QR PNG on a deployed pages host (paid workspaces only).
+
+## Docs
+
+- [ ] `docs/HOW-IT-WORKS.md` matches what the app does for all three tools.
+- [ ] The customer docs site (`docs.papertwig.com`) covers Feedback, Testimonials,
+      billing, workspaces and invites.
 
 ## Exit gate
 
 - [ ] The owner says the UI pass is done.
-- [ ] Both template galleries are live.
+- [ ] The docs above are current.
 - [ ] Every check above is done, or moved on with the owner's agreement.

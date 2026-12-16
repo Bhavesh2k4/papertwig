@@ -386,7 +386,7 @@ Entitlements are read from our database, never live from Dodo.
 Local (Docker Postgres), preview and production. Production: the app on `papertwig.com`
 (a custom domain in the app's config) and forms on `<project>.papertwig.link` (route
 `*.papertwig.link/*`; preview's `*--preview.papertwig.link/*` is more specific). Until
-Phase 7 only the addresses in the app's `SIGNUP_EMAILS` secret may create a production
+launch (Phase 12) only the addresses in the app's `SIGNUP_EMAILS` secret may create a production
 account. Email comes from `hello@mail.papertwig.com` (Resend, EU region) on preview and
 production; `vite dev` keeps Resend's test sender. Preview and production are separate
 Workers (`-preview` suffix, chosen by build mode in `cloudflare.config.ts`), separate Neon

@@ -1,7 +1,7 @@
 # How the app works
 
 What a person sees and gets when they use Papertwig today, so the owner can check it by
-hand (Phase 7b checks). It describes behaviour, not code. When behaviour changes, change
+hand (Phase 9 checks). It describes behaviour, not code. When behaviour changes, change
 this file in the same pull request. Written 2026-12-16, after PR #56.
 
 Hosts: the app (`papertwig.com/dashboard`, sign-in) and the pages host, where each project

@@ -6,7 +6,7 @@
 
 **Owner provides:** an approved processor account and live products. Live keys are
 entered by the owner only. A processor may ask for policy links or demo access
-before approving; if so, draft the Phase 7 legal pages earlier.
+before approving, so the legal pages are drafted in this phase (slice 3), not at launch.
 
 ## Slices
 
@@ -15,14 +15,18 @@ before approving; if so, draft the Phase 7 legal pages earlier.
    - [ ] Tests for new, renewal, upgrade, downgrade, past due, cancel, refund,
          dispute, replay and out-of-order delivery. Take event names from Dodo's
          current event catalog.
-3. **Enforcement.** Limits, upgrade prompts, badge removal, grace on failed payment.
+3. **Legal drafts** (owner, 2026-12-16), for the processor's approval: terms, privacy,
+   refunds, acceptable use and subprocessors, served on `papertwig.com`. Drafts only, marked
+   as drafts: the owner gets them reviewed before launch (Phase 12).
+   - [ ] Every page linked from the app's footer and from checkout's policy links.
+4. **Enforcement.** Limits, upgrade prompts, badge removal, grace on failed payment.
    Instant response emails for paid plans that switch them on, counted against the email
    allowance (PRODUCT.md "Emails"); every plan keeps the daily summary from Phase 3 slice 9
    (DECISIONS 2026-12-10).
    - [ ] Downgrade hides extras and deletes nothing.
-4. **Failure watch.** Alert when billing events fail or stop arriving; Dodo's
+5. **Failure watch.** Alert when billing events fail or stop arriving; Dodo's
    dashboard does not email you about failing webhooks. Reconciliation job.
-5. **Custom domains.** Cloudflare for SaaS: add, verify, status, remove.
+6. **Custom domains.** Cloudflare for SaaS: add, verify, status, remove.
    - [ ] A hostname cannot be claimed by a second workspace. Removed or unpaid
          domains are cleaned up.
 
@@ -32,3 +36,5 @@ before approving; if so, draft the Phase 7 legal pages earlier.
 - [ ] Switching provider needs only a new adapter and data migration plan.
 
 **Not now:** coupons, usage billing, a second processor adapter.
+
+**Next:** Phase 6b, workspaces and invites (`06b-workspaces-invites.md`).

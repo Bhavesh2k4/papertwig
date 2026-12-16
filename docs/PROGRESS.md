@@ -4,15 +4,16 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 06-billing-domains. Slice 1 (billing interface, Dodo checkout and portal)
 is built on branch `phase-6-slice-1` (renamed from `phase-5-close`, which holds the "Phase 5
-closes" commit), committed and in a pull request, not merged. Next: slice 2 (webhooks), then
-a plan for more workspaces and invites: enforce the workspace and invite limits, and count
-usage across all of an owner's workspaces (owner, 2026-12-16).
+closes" commit), committed and in pull request #61, not merged. Next: slice 2 (webhooks),
+then slice 3 (legal drafts for Dodo's approval) and the rest of Phase 6.
+**Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
+invites, 7 Acorn Feedback, 8 Dandelion Testimonials, 9 UI, checks and docs, 10 templates,
+11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
-addresses, contrast for every theme) are in Phase 7b's checks. Production still runs
+addresses, contrast for every theme) are in Phase 9's checks. Production still runs
 2026-12-13 (`94b42ed`): the next production deploy (owner) applies migrations 0015 to 0022,
 attaches `docs.papertwig.com` and puts every production account on Free (no live Dodo
-values there yet, so paid plans show as not on sale). UI, templates and open checks wait for
-Phase 7b, after launch.
+values there yet, so paid plans show as not on sale).
 
 ## Phase 6 slice 1: billing interface, Dodo checkout and portal, 2026-12-16
 

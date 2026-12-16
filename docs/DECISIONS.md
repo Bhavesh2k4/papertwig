@@ -2,6 +2,35 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: Phase order, launch last
+
+- **New order** (owner): 6 billing and domains, 6b workspaces and invites, 7 Acorn
+  Feedback, 8 Dandelion Testimonials, 9 UI, checks and docs, 10 templates, 11 pricing
+  check, 12 launch. All three tools launch together. Old numbers in earlier entries and
+  in PROGRESS history: old 7 (launch) is 12, old 7b is split into 9 (UI, checks, docs)
+  and 10 (templates), old 8 (Feedback) is 7, old 9 (Testimonials) is 8. Change if: the
+  owner wants to launch sooner with fewer tools.
+- **No paying-user gates before launch** (owner: "ignore that 20 user thing"). Feedback no
+  longer waits for 20 paying users or interviews with five; the "30% use two tools" gate is
+  gone because every tool ships at launch. The churn gate for new tools stays, after launch.
+- **Legal pages drafted in Phase 6** (owner), slice 3, because Dodo may ask for policy links
+  before approving the account; launch makes them final after the owner's review.
+- **Feedback and Testimonials scope** (owner), with Canny and Senja as product references
+  only. Feedback adds categories, sort and search, similar ideas while typing, merging
+  duplicates, one official reply per idea, ideas and votes added for customers, and an
+  email to voters when a linked changelog post ships. Testimonials adds tags, search and
+  filters, testimonials from form responses with consent, several walls and widgets with
+  chosen sets, a single-testimonial embed and review markup. Later the same day the owner
+  added comments on ideas and weekly email digests (off until switched on per board) to
+  Feedback, and social posts (X, Reddit, LinkedIn) to Testimonials: added by hand with a
+  link to the source and shown in the platform's style, never fetched or scraped. The card
+  uses a small platform icon, colours and layout but no copy of the platform's interface
+  (AGENTS.md forbids copying logos; licence and brand rules checked in Phase 8), and the
+  owner ticks that they have permission to show the post, recorded as consent. Still
+  out: private boards, AI, video hosting, importing from other platforms.
+- **Landing pages move to launch** (owner): `/feedback` and `/testimonials` are built with
+  the home, pricing, `/forms` and `/waitlist` pages in Phase 12.
+
 ## 2026-12-16: Fewer e2e runs, 2 workers
 
 - **Playwright runs 2 workers** (owner). With Playwright's default (half the cores, 4 here)
