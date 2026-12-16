@@ -229,6 +229,29 @@ describe("verifyWebhook", () => {
     });
   });
 
+  // Dodo sends payment_id: null on every subscription event but subscription.renewed.
+  it.each(["subscription.active", "subscription.updated", "subscription.cancelled"])(
+    "names the subscription of %s, whose payment_id is null",
+    (type) => {
+      const { raw, headers } = delivery({
+        type,
+        data: { subscription_id: "sub_9", payment_id: null },
+      });
+      expect(provider.verifyWebhook(raw, headers)?.subject).toEqual({
+        kind: "subscription",
+        id: "sub_9",
+      });
+    },
+  );
+
+  it("has no subject for a subscription event whose subscription_id is null", () => {
+    const { raw, headers } = delivery({
+      type: "subscription.updated",
+      data: { subscription_id: null },
+    });
+    expect(provider.verifyWebhook(raw, headers)?.subject).toBeNull();
+  });
+
   it.each(["refund.succeeded", "dispute.opened", "dispute.lost"])(
     "names the payment of %s",
     (type) => {

@@ -13,6 +13,13 @@ addresses, contrast for every theme) are in Phase 9's checks. Production still r
 attaches `docs.papertwig.com` and puts every production account on Free (no live Dodo
 values there yet, so paid plans show as not on sale).
 
+## Dodo webhooks: null ids, 2026-12-16
+
+- First real deliveries on preview: only `subscription.renewed` was accepted (saved as
+  Starter); `subscription.active`, `.updated` and `.cancelled` got 401. Dodo sends
+  `payment_id: null` on every subscription event but `renewed` (its docs), and the event
+  parser took a missing id but not null. Both ids now accept null; tests cover it. After the
+  fix deploys, Resend the refused events in Dodo; each reads the subscription again.
 ## Billing off in production deploys, 2026-12-16
 
 - `cf deploy` refuses a Worker while any secret its config declares is unset, so the app's
