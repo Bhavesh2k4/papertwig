@@ -43,9 +43,11 @@ before approving, so the legal pages are drafted in this phase (slice 3), not at
 5. **Failure watch.** Alert when billing events fail or stop arriving; Dodo's
    dashboard does not email you about failing webhooks. Reconciliation job.
 6. **Custom domains.** Cloudflare for SaaS: add, verify, status, remove.
-   - [ ] A hostname cannot be claimed by a second workspace. Removed or unpaid
+   - [x] A hostname cannot be claimed by a second workspace. Removed or unpaid
          domains are cleaned up. (Built with unit and database tests against fakes of
-         Cloudflare and DNS, 2026-12-16; ticked once a real subdomain connects on preview.)
+         Cloudflare and DNS, 2026-12-16. A real subdomain, `forms.bhavesh-budharaju.in`,
+         connected on preview 2026-12-17: Live, valid HTTPS, a form loaded and a response
+         arrived.)
    - [ ] Extra domains on Pro, $3 a month or $25 a year (owner, 2026-12-16). (Built with
          tests; ticked after adding and removing one in Dodo's test mode on preview.)
 

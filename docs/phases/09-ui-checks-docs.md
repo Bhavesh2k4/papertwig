@@ -19,6 +19,9 @@ owner moved launch last). Templates, once part of this phase, are Phase 10.
 - [ ] Pictures on any page of the form (owner, 2026-12-14).
 - [ ] Waitlist confirmation email in the same look as the sign-in email (owner, later).
 - [ ] Remove `PageHeader` (packages/ui) if still unused (only `/dev/ui` uses it now).
+- [ ] A project's bare address (`project.papertwig.link/` or its custom domain) shows the
+      generic "Papertwig pages" placeholder; it should show the project's own page (seen on
+      preview, 2026-12-17; may be settled by the waitlist-as-site item above).
 
 ## Checks
 
