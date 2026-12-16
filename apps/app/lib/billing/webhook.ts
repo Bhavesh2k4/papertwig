@@ -1,0 +1,149 @@
+import type {
+  BillingProvider,
+  PaidPlanKey,
+  ProviderSubscription,
+  SubscriptionStatus,
+} from "@papertwig/core/billing";
+import { readCapped } from "@papertwig/core/upload";
+import { log } from "@papertwig/platform/log";
+
+// Incoming billing webhooks (Phase 6 slice 2; ARCHITECTURE.md, Billing). Verified on the raw
+// body, then in one transaction: record the event's id (a retry or replay stops there), lock
+// its subscription, read the subscription again from the provider and save it. Reading it
+// again under the lock means the order events arrive in never matters (owner, 2026-12-16).
+// Any failure rolls the whole event back and answers 500, so the provider sends it again.
+
+/** Larger bodies are refused unread; Dodo's events are a few KB. */
+export const WEBHOOK_BODY_MAX = 64 * 1024;
+
+export type SavedState = {
+  providerCustomerId: string;
+  providerSubscriptionId: string;
+  planKey: PaidPlanKey;
+  status: SubscriptionStatus;
+  currentPeriodEnd: Date | null;
+};
+
+/** The database work of one event, inside its transaction. */
+export type WebhookStore = {
+  /** False when this event id was handled before. */
+  record(event: { eventId: string; type: string }): Promise<boolean>;
+  lock(providerSubscriptionId: string): Promise<void>;
+  userOf(providerCustomerId: string): Promise<string | null>;
+  save(userId: string, state: SavedState): Promise<"saved" | "kept">;
+};
+
+export type WebhookDeps = {
+  /** Null while billing or its webhook key is not set up: answered 503, sent again later. */
+  provider: BillingProvider | null;
+  transaction<T>(fn: (store: WebhookStore) => Promise<T>): Promise<T>;
+};
+
+export type WebhookOutcome =
+  | "saved"
+  | "kept"
+  | "duplicate"
+  | "ignored"
+  | "not_ours"
+  | "refused"
+  | "too_big"
+  | "off"
+  | "failed";
+
+const STATUS: Readonly<Record<WebhookOutcome, number>> = {
+  saved: 200,
+  kept: 200,
+  duplicate: 200,
+  ignored: 200,
+  not_ours: 200,
+  refused: 401,
+  too_big: 413,
+  off: 503,
+  failed: 500,
+};
+
+/** Thrown inside the transaction so the event's row goes too and the provider retries. */
+class Retry extends Error {}
+
+export async function handleBillingWebhook(deps: WebhookDeps, request: Request): Promise<Response> {
+  const outcome = await handle(deps, request);
+  return new Response(null, { status: STATUS[outcome] });
+}
+
+async function readBody(request: Request): Promise<string | "too_big" | null> {
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (declared > WEBHOOK_BODY_MAX) return "too_big";
+  const bytes = await readCapped(request.body, WEBHOOK_BODY_MAX);
+  if (bytes === "too_big") return bytes;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+async function handle(deps: WebhookDeps, request: Request): Promise<WebhookOutcome> {
+  const { provider } = deps;
+  if (!provider) return done("off");
+  const body = await readBody(request);
+  if (body === "too_big") return done("too_big");
+  const event = body === null ? null : provider.verifyWebhook(body, request.headers);
+  if (!event) return done("refused");
+  const meta = { eventId: event.id, type: event.type };
+  // Events that change no plan are answered and dropped: nothing to do twice.
+  if (!event.subject) return done("ignored", meta);
+
+  let subscriptionId = event.subject.id;
+  if (event.subject.kind === "payment") {
+    const found = await provider.subscriptionOfPayment(event.subject.id);
+    if (!found.ok) return done("failed", meta);
+    // A refund or dispute of a payment that was no subscription's: no plan to change.
+    if (!found.subscriptionId) return done("ignored", meta);
+    subscriptionId = found.subscriptionId;
+  }
+
+  try {
+    const outcome = await deps.transaction(async (store) => {
+      if (!(await store.record(meta))) return "duplicate" as const;
+      await store.lock(subscriptionId);
+      const current = await provider.getSubscription(subscriptionId);
+      if (!current.ok) throw new Retry();
+      return apply(store, current.subscription);
+    });
+    return done(outcome, meta);
+  } catch (err) {
+    if (!(err instanceof Retry)) {
+      log.error("billing.webhook", { ...meta, error: err instanceof Error ? err.name : "unknown" });
+    }
+    return done("failed", meta);
+  }
+}
+
+async function apply(
+  store: WebhookStore,
+  sub: ProviderSubscription,
+): Promise<"saved" | "kept" | "not_ours"> {
+  const { planKey } = sub;
+  // Another product on the same Dodo account, or a customer we did not make: not ours.
+  if (!planKey) return "not_ours";
+  const userId = await store.userOf(sub.customerId);
+  if (!userId) return "not_ours";
+  return store.save(userId, {
+    providerCustomerId: sub.customerId,
+    providerSubscriptionId: sub.subscriptionId,
+    planKey,
+    status: sub.status,
+    currentPeriodEnd: sub.currentPeriodEnd,
+  });
+}
+
+// Ids and types only: an event's body carries the customer's name and email.
+function done(
+  outcome: WebhookOutcome,
+  meta: { eventId?: string; type?: string } = {},
+): WebhookOutcome {
+  const level = outcome === "failed" ? "error" : outcome === "refused" ? "warn" : "info";
+  const notable = meta.type?.startsWith("refund.") || meta.type?.startsWith("dispute.");
+  log[notable && level === "info" ? "warn" : level]("billing.webhook", { ...meta, outcome });
+  return outcome;
+}

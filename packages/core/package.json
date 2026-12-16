@@ -50,6 +50,7 @@
     "./waitlist-referral": "./src/waitlist-referral.ts",
     "./waitlist-status": "./src/waitlist-status.ts",
     "./webhook": "./src/webhook.ts",
+    "./webhook-verify": "./src/webhook-verify.ts",
     "./webhook-rules": "./src/webhook-rules.ts"
   },
   "scripts": {

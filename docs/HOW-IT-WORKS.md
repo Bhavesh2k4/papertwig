@@ -171,8 +171,11 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
   it are greyed; plans above it have **Upgrade to …** (owner only), which opens Dodo's
   checkout (the person's Dodo customer is made first, once). No Upgrade on Pro. **Manage billing**
   (once the owner has a billing account) opens Dodo's customer portal. Coming back from
-  checkout says the plan changes once the payment is confirmed: that needs the billing
-  webhooks (Phase 6 slice 2), so in slice 1 the plan does not change yet. While billing is
+  checkout says the plan changes once the payment is confirmed: Dodo's webhook then sets
+  the plan, usually within seconds (reload the page to see it). Renewals, plan changes,
+  cancellations, refunds and disputes arrive the same way. A failed renewal that Dodo is
+  still retrying keeps the plan; once Dodo puts the subscription on hold, or it is cancelled
+  or expires, every workspace of the person is on Free. While billing is
   off (no Dodo settings), the page says paid plans aren't on sale and Upgrade is disabled.
   Every other Upgrade (sidebar, Projects, Webhooks) leads here.
 - **Account:** photo (from Google, or a drawn avatar), name, and the email you signed in

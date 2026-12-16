@@ -59,6 +59,7 @@ describe("migrations and seed on local Postgres", () => {
     expect(tables.map((t) => t.table_name)).toEqual([
       "account",
       "billing_customer",
+      "billing_event",
       "form",
       "form_version",
       "invitation",

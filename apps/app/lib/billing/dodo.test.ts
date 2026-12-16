@@ -1,3 +1,4 @@
+import { webhookHeaders } from "@papertwig/core/webhook";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BillingConfig } from "./config.ts";
 import { createDodoProvider, type DodoApi, isDodoUrl } from "./dodo.ts";
@@ -20,6 +21,14 @@ function fakeApi(overrides: Partial<DodoApi> = {}): DodoApi {
     createPortalSession: vi.fn(async () => ({
       link: "https://customer.dodopayments.com/portal/abc",
     })),
+    retrieveSubscription: vi.fn(async (id: string) => ({
+      subscription_id: id,
+      customer: { customer_id: "cus_1" },
+      product_id: "pdt_py",
+      status: "active",
+      next_billing_date: "2027-12-16T00:00:00Z",
+    })),
+    retrievePayment: vi.fn(async () => ({ subscription_id: "sub_1" })),
     ...overrides,
   };
 }
@@ -64,7 +73,7 @@ describe("isDodoUrl", () => {
 describe("createCustomer", () => {
   it("makes a customer tagged with the person", async () => {
     const api = fakeApi();
-    const result = await createDodoProvider(config, api).createCustomer({
+    const result = await createDodoProvider(config, api, null).createCustomer({
       userId: "user-1",
       email: "ada@example.test",
       name: "Ada",
@@ -79,7 +88,7 @@ describe("createCustomer", () => {
 
   it("names a customer without a name after their email", async () => {
     const api = fakeApi();
-    await createDodoProvider(config, api).createCustomer({
+    await createDodoProvider(config, api, null).createCustomer({
       userId: "user-1",
       email: "ada@example.test",
       name: "  ",
@@ -96,7 +105,7 @@ describe("createCheckout", () => {
     ["pro", "yearly", "pdt_py"],
   ] as const)("%s %s buys %s for the person's customer", async (plan, interval, product) => {
     const api = fakeApi();
-    const result = await createDodoProvider(config, api).createCheckout({
+    const result = await createDodoProvider(config, api, null).createCheckout({
       ...checkout,
       plan,
       interval,
@@ -119,7 +128,7 @@ describe("createCheckout", () => {
     async (url) => {
       vi.spyOn(console, "error").mockImplementation(() => {});
       const api = fakeApi({ createCheckoutSession: vi.fn(async () => ({ checkout_url: url })) });
-      const result = await createDodoProvider(config, api).createCheckout(checkout);
+      const result = await createDodoProvider(config, api, null).createCheckout(checkout);
       expect(result).toEqual({ ok: false, error: "unavailable" });
     },
   );
@@ -128,7 +137,7 @@ describe("createCheckout", () => {
 describe("createPortal", () => {
   it("opens the portal for the customer, coming back to the given page", async () => {
     const api = fakeApi();
-    const result = await createDodoProvider(config, api).createPortal({
+    const result = await createDodoProvider(config, api, null).createPortal({
       customerId: "cus_1",
       returnUrl: checkout.cancelUrl,
     });
@@ -143,7 +152,7 @@ describe("createPortal", () => {
     const api = fakeApi({
       createPortalSession: vi.fn(async () => ({ link: "https://evil.test" })),
     });
-    const result = await createDodoProvider(config, api).createPortal({
+    const result = await createDodoProvider(config, api, null).createPortal({
       customerId: "cus_1",
       returnUrl: checkout.cancelUrl,
     });
@@ -171,6 +180,7 @@ describe("when Dodo fails", () => {
           createCheckoutSession: reject,
           createPortalSession: reject,
         }),
+        null,
       );
       const result =
         op === "customer"
@@ -194,4 +204,119 @@ describe("when Dodo fails", () => {
       expect(line).not.toContain("ada@example.test");
     },
   );
+});
+
+const KEY = `whsec_${btoa("0123456789abcdef0123456789abcdef")}`;
+
+function delivery(body: unknown, id = "msg_1"): { raw: string; headers: Headers } {
+  const raw = JSON.stringify(body);
+  return { raw, headers: new Headers(webhookHeaders(KEY, id, new Date(), raw)) };
+}
+
+describe("verifyWebhook", () => {
+  const provider = createDodoProvider(config, fakeApi(), KEY);
+
+  it("names the subscription of a subscription event", () => {
+    const { raw, headers } = delivery({
+      type: "subscription.renewed",
+      timestamp: "2026-12-16T10:00:00Z",
+      data: { subscription_id: "sub_9", customer: { email: "ada@example.test" } },
+    });
+    expect(provider.verifyWebhook(raw, headers)).toEqual({
+      id: "msg_1",
+      type: "subscription.renewed",
+      subject: { kind: "subscription", id: "sub_9" },
+    });
+  });
+
+  it.each(["refund.succeeded", "dispute.opened", "dispute.lost"])(
+    "names the payment of %s",
+    (type) => {
+      const { raw, headers } = delivery({ type, data: { payment_id: "pay_3" } });
+      expect(provider.verifyWebhook(raw, headers)?.subject).toEqual({
+        kind: "payment",
+        id: "pay_3",
+      });
+    },
+  );
+
+  it.each(["payment.succeeded", "invoice.paid", "dunning.started", "license_key.created"])(
+    "has no subject for %s",
+    (type) => {
+      const { raw, headers } = delivery({ type, data: { payment_id: "pay_3" } });
+      expect(provider.verifyWebhook(raw, headers)?.subject).toBeNull();
+    },
+  );
+
+  it("refuses a bad signature, a body that is not an event, and everything without a key", () => {
+    const good = delivery({ type: "subscription.active", data: { subscription_id: "sub_1" } });
+    good.headers.set("webhook-signature", "v1,AAAA");
+    expect(provider.verifyWebhook(good.raw, good.headers)).toBeNull();
+    const notEvent = delivery({ hello: "world" });
+    expect(provider.verifyWebhook(notEvent.raw, notEvent.headers)).toBeNull();
+    const signed = delivery({ type: "subscription.active", data: { subscription_id: "sub_1" } });
+    expect(
+      createDodoProvider(config, fakeApi(), null).verifyWebhook(signed.raw, signed.headers),
+    ).toBeNull();
+  });
+});
+
+describe("getSubscription", () => {
+  it("maps Dodo's subscription onto ours, the product onto its plan", async () => {
+    const result = await createDodoProvider(config, fakeApi(), KEY).getSubscription("sub_1");
+    expect(result).toEqual({
+      ok: true,
+      subscription: {
+        subscriptionId: "sub_1",
+        customerId: "cus_1",
+        planKey: "pro",
+        status: "active",
+        currentPeriodEnd: new Date("2027-12-16T00:00:00Z"),
+      },
+    });
+  });
+
+  it("gives no plan for a product that is not one of ours", async () => {
+    const api = fakeApi({
+      retrieveSubscription: vi.fn(async () => ({
+        subscription_id: "sub_1",
+        customer: { customer_id: "cus_1" },
+        product_id: "pdt_other",
+        status: "active",
+        next_billing_date: "2027-12-16T00:00:00Z",
+      })),
+    });
+    const result = await createDodoProvider(config, api, KEY).getSubscription("sub_1");
+    expect(result.ok && result.subscription.planKey).toBeNull();
+  });
+
+  it("fails on a status we do not know, so the event is tried again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const api = fakeApi({
+      retrieveSubscription: vi.fn(async () => ({
+        subscription_id: "sub_1",
+        customer: { customer_id: "cus_1" },
+        product_id: "pdt_py",
+        status: "something_new",
+        next_billing_date: "2027-12-16T00:00:00Z",
+      })),
+    });
+    expect(await createDodoProvider(config, api, KEY).getSubscription("sub_1")).toEqual({
+      ok: false,
+      error: "unavailable",
+    });
+  });
+});
+
+describe("subscriptionOfPayment", () => {
+  it("gives the payment's subscription, or null for a one-off payment", async () => {
+    const one = createDodoProvider(config, fakeApi(), KEY);
+    expect(await one.subscriptionOfPayment("pay_1")).toEqual({ ok: true, subscriptionId: "sub_1" });
+    const none = createDodoProvider(
+      config,
+      fakeApi({ retrievePayment: vi.fn(async () => ({ subscription_id: null })) }),
+      KEY,
+    );
+    expect(await none.subscriptionOfPayment("pay_2")).toEqual({ ok: true, subscriptionId: null });
+  });
 });

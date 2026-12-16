@@ -25,6 +25,7 @@ const GLOBAL_TABLES = new Set([
   "outbox", // workspace_id is null for auth.* topics; system functions read by row id
   "billing_customer", // the account pays (owner, 2026-12-16): one row per person, by session
   "subscription", // the account's plan, read for each workspace it owns (workspace.ts)
+  "billing_event", // ids of the provider's webhook events handled; no person's data
 ]);
 
 // Non-unique indexes on tenant tables that are global lookups, not led by workspace_id.

@@ -9,6 +9,7 @@ import {
 } from "@papertwig/core";
 import type { BillingProvider } from "@papertwig/core/billing";
 import { importSelfVisitKey } from "@papertwig/core/self-visit";
+import { WEBHOOK_SECRET_PATTERN } from "@papertwig/core/webhook-verify";
 import { type Db, insertOutbox } from "@papertwig/db/outbox";
 import { ensureWorkspace, type Workspace } from "@papertwig/db/workspace";
 import { parseEnv } from "@papertwig/platform";
@@ -21,6 +22,8 @@ import { z } from "zod";
 import { type Auth, createAuth } from "./auth.ts";
 import { parseBillingConfig } from "./billing/config.ts";
 import { createDodoProvider, dodoApi } from "./billing/dodo.ts";
+import type { WebhookDeps } from "./billing/webhook.ts";
+import { webhookStore } from "./billing/webhook-store.ts";
 
 // The app's only reader of Cloudflare bindings and secrets. Everything else asks here.
 
@@ -110,7 +113,31 @@ export function billing(): BillingProvider | null {
   });
   if (result.status === "invalid") log.error("app.env", { error: result.error });
   if (result.status !== "on") return null;
-  return createDodoProvider(result.config, dodoApi(result.config));
+  return createDodoProvider(result.config, dodoApi(result.config), billingWebhookKey());
+}
+
+/** Dodo's webhook signing secret, or null while unset (or wrong, which is logged). */
+function billingWebhookKey(): string | null {
+  const key = env.DODO_PAYMENTS_WEBHOOK_KEY;
+  if (!key) return null;
+  if (WEBHOOK_SECRET_PATTERN.test(key)) return key;
+  log.error("app.env", { error: "DODO_PAYMENTS_WEBHOOK_KEY" });
+  return null;
+}
+
+/**
+ * What a billing webhook needs (lib/billing/webhook.ts). No provider without the webhook key
+ * (answered 503). The database is opened only once a delivery has passed its signature check.
+ */
+export function billingWebhookDeps(): WebhookDeps {
+  const provider = billingWebhookKey() ? billing() : null;
+  return {
+    provider,
+    transaction: (work) =>
+      withDb(env.HYPERDRIVE, waitUntil, (db) =>
+        db.transaction((tx) => work(webhookStore(tx, provider?.name ?? "dodo"))),
+      ),
+  };
 }
 
 /** Signs short-lived links to visitors' files (core file-link.ts). */

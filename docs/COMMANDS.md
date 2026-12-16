@@ -51,12 +51,16 @@ Local values (never reused anywhere else):
   unless you need a real inbox).
 - Billing (optional; leave all six blank and paid plans show as not on sale):
   `DODO_PAYMENTS_API_KEY` (a Dodo **test mode** key, `dodo_test_...`, made under Developer
-  › API Keys with Customers and Checkout Sessions set to Write), `DODO_PAYMENTS_ENVIRONMENT=test_mode`
+  › API Keys with Customers and Checkout Sessions set to Write, and Subscriptions and
+  Payments to Read for webhooks), `DODO_PAYMENTS_ENVIRONMENT=test_mode`
   and the four test products' ids (`pdt_...`): `DODO_PRODUCT_STARTER_MONTHLY`,
   `DODO_PRODUCT_STARTER_YEARLY`, `DODO_PRODUCT_PRO_MONTHLY`, `DODO_PRODUCT_PRO_YEARLY`
   (subscriptions in USD at the prices in `packages/core/src/plans.ts`). Some but not all
   set turns billing off and logs the missing names. A live key in test mode, or the
   reverse, is refused. With them set, `pnpm e2e` never opens a checkout.
+  `DODO_PAYMENTS_WEBHOOK_KEY` (the `whsec_...` signing secret of a Dodo webhook endpoint)
+  is apart from the six: without it `/api/billing/dodo` answers 503. Dodo cannot reach
+  this machine, so locally it is used only by tests; real webhooks are tried on preview.
 - The `PREVIEW_*` and `PRODUCTION_*` lines are the owner's copies of remote values.
   Nothing reads them; the deployed Workers get theirs with `cf`.
 
@@ -169,7 +173,9 @@ an unknown path there.
   all or none (none: paid plans not on sale): `DODO_PAYMENTS_API_KEY` and the four
   `DODO_PRODUCT_*` ids (test mode on preview, live on production; the owner enters live
   values), and in production `DODO_PAYMENTS_ENVIRONMENT=live_mode` (preview's config fixes
-  `test_mode`).
+  `test_mode`). `DODO_PAYMENTS_WEBHOOK_KEY`: the signing secret of that environment's
+  webhook endpoint in Dodo (Developer › Webhooks, URL `<app origin>/api/billing/dodo`,
+  events: subscription, refund and dispute).
   Pages Worker: `PAGES_URL`, `FILE_LINK_KEY`, `SELF_VISIT_KEY` and `OUTBOX_KEY` (same values
   as the app's),
   `APP_URL` (same value as the jobs Worker's; every form page fails without it),

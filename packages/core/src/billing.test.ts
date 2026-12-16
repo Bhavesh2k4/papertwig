@@ -54,15 +54,23 @@ describe("planOf", () => {
     expect(planOf({ planKey: "pro", status: "active" })).toBe("pro");
   });
 
-  it.each(SUBSCRIPTION_STATUSES.filter((s) => s !== "active"))("is Free when %s", (status) => {
-    expect(planOf({ planKey: "pro", status })).toBe("free");
+  it("keeps the plan while a failed renewal is retried (past due)", () => {
+    expect(planOf({ planKey: "pro", status: "past_due" })).toBe("pro");
   });
+
+  it.each(SUBSCRIPTION_STATUSES.filter((s) => s !== "active" && s !== "past_due"))(
+    "is Free when %s",
+    (status) => {
+      expect(planOf({ planKey: "pro", status })).toBe("free");
+    },
+  );
 });
 
 describe("hasLiveSubscription", () => {
   it.each([
     ["pending", true],
     ["active", true],
+    ["past_due", true],
     ["on_hold", true],
     ["paused", true],
     ["cancelled", false],
@@ -121,7 +129,7 @@ describe("checkoutRefusal", () => {
   });
 
   it("refuses a second checkout while a subscription can still charge", () => {
-    for (const status of ["pending", "on_hold", "paused"] as const) {
+    for (const status of ["pending", "past_due", "on_hold", "paused"] as const) {
       expect(checkoutRefusal({ ...ok, subscriptionStatus: status })).toBe("subscribed");
     }
     expect(

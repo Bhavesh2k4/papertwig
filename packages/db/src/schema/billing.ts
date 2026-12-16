@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, pgTable, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { check, pgTable, primaryKey, text, timestamp, unique } from "drizzle-orm/pg-core";
 import { user } from "./auth.ts";
 
 // Billing (Phase 6; ARCHITECTURE.md, Billing). The account pays, not the workspace (owner,
@@ -47,7 +47,21 @@ export const subscription = pgTable(
     check("subscription_plan_key", sql`${t.planKey} in ('starter', 'pro')`),
     check(
       "subscription_status",
-      sql`${t.status} in ('pending', 'active', 'on_hold', 'paused', 'cancelled', 'failed', 'expired')`,
+      sql`${t.status} in ('pending', 'active', 'on_hold', 'paused', 'cancelled', 'failed', 'expired', 'past_due')`,
     ),
   ],
+);
+
+// One row per webhook event handled (Phase 6 slice 2), keyed by the provider's delivery id
+// (`webhook-id`, the same on every retry), so an event changes a plan once. Only the id and
+// type: the body names the customer and their email, which we do not keep.
+export const billingEvent = pgTable(
+  "billing_event",
+  {
+    provider: text("provider").notNull(),
+    eventId: text("event_id").notNull(),
+    type: text("type").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.provider, t.eventId] })],
 );

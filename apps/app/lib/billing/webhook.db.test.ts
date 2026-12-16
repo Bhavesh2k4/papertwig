@@ -1,0 +1,320 @@
+import { webhookHeaders } from "@papertwig/core/webhook";
+import { schema } from "@papertwig/db";
+import { saveBillingCustomer } from "@papertwig/db/billing";
+import { createTestDatabase } from "@papertwig/db/test-database";
+import { ensureWorkspace, workspacePlan } from "@papertwig/db/workspace";
+import { eq } from "drizzle-orm";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import { uuidv7 } from "uuidv7";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BillingConfig } from "./config.ts";
+import { createDodoProvider, type DodoApi } from "./dodo.ts";
+import { handleBillingWebhook, type WebhookDeps } from "./webhook.ts";
+import { webhookStore } from "./webhook-store.ts";
+
+// Phase 6 slice 2: Dodo's webhooks through the real handler, the real signature check and
+// the real database; only Dodo's API is a stand-in, holding each subscription's current
+// state as Dodo would report it. Event names from Dodo's catalog (SDK 2.66.0).
+
+const KEY = `whsec_${btoa("0123456789abcdef0123456789abcdef")}`;
+const config: BillingConfig = {
+  apiKey: "dodo_test_key",
+  environment: "test_mode",
+  products: {
+    starter: { monthly: "pdt_sm", yearly: "pdt_sy" },
+    pro: { monthly: "pdt_pm", yearly: "pdt_py" },
+  },
+};
+
+type DodoSub = { customer: string; product: string; status: string; next: string };
+/** What Dodo says now, per subscription; and which subscription each payment was for. */
+const dodo = new Map<string, DodoSub>();
+const payments = new Map<string, string | null>();
+let reads = 0;
+
+const api: DodoApi = {
+  createCustomer: vi.fn(),
+  createCheckoutSession: vi.fn(),
+  createPortalSession: vi.fn(),
+  retrieveSubscription: async (id) => {
+    reads++;
+    const sub = dodo.get(id);
+    if (!sub) throw Object.assign(new Error("not found"), { status: 404 });
+    return {
+      subscription_id: id,
+      customer: { customer_id: sub.customer },
+      product_id: sub.product,
+      status: sub.status,
+      next_billing_date: sub.next,
+    };
+  },
+  retrievePayment: async (id) => ({ subscription_id: payments.get(id) ?? null }),
+};
+
+let pool: Pool;
+let db: NodePgDatabase;
+let drop: () => Promise<void>;
+let deps: WebhookDeps;
+
+beforeAll(async () => {
+  const t = await createTestDatabase();
+  drop = t.drop;
+  pool = new Pool({ connectionString: t.url, max: 6 });
+  db = drizzle(pool);
+  const provider = createDodoProvider(config, api, KEY);
+  deps = {
+    provider,
+    transaction: (work) => db.transaction((tx) => work(webhookStore(tx, "dodo"))),
+  };
+});
+
+afterAll(async () => {
+  await pool.end();
+  await drop();
+});
+
+beforeEach(() => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+/** A person with a workspace and a Dodo customer, as after their first checkout. */
+async function customer(): Promise<{ userId: string; ws: string; cus: string }> {
+  const userId = uuidv7();
+  await db
+    .insert(schema.user)
+    .values({ id: userId, name: "Test", email: `${userId}@example.test`, emailVerified: true });
+  const ws = (await ensureWorkspace(db, userId)).id;
+  const cus = `cus_${uuidv7()}`;
+  await saveBillingCustomer(userId, db, { provider: "dodo", providerCustomerId: cus });
+  return { userId, ws, cus };
+}
+
+function deliver(type: string, data: Record<string, unknown>, id = `msg_${uuidv7()}`) {
+  const body = JSON.stringify({ business_id: "bus_1", type, timestamp: new Date(), data });
+  const headers = new Headers(webhookHeaders(KEY, id, new Date(), body));
+  const request = new Request("https://papertwig.com/api/billing/dodo", {
+    method: "POST",
+    headers,
+    body,
+  });
+  return handleBillingWebhook(deps, request).then((r) => r.status);
+}
+
+const subEvent = (type: string, sub: string, id?: string) =>
+  deliver(type, { subscription_id: sub, customer: { email: "ada@example.test" } }, id);
+
+async function stored(userId: string) {
+  const [row] = await db
+    .select()
+    .from(schema.subscription)
+    .where(eq(schema.subscription.userId, userId));
+  return row;
+}
+
+describe("billing webhooks", () => {
+  it("new: an active subscription puts every workspace of the person on its plan", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, { customer: a.cus, product: "pdt_sy", status: "active", next: "2027-12-16" });
+    expect(await subEvent("subscription.active", sub)).toBe(200);
+    expect(await workspacePlan(db, a.ws)).toBe("starter");
+    const row = await stored(a.userId);
+    expect(row).toMatchObject({
+      providerSubscriptionId: sub,
+      planKey: "starter",
+      status: "active",
+    });
+    expect(row?.currentPeriodEnd).toEqual(new Date("2027-12-16"));
+  });
+
+  it("renewal moves the period end; the plan stays", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, { customer: a.cus, product: "pdt_pm", status: "active", next: "2027-01-16" });
+    await subEvent("subscription.active", sub);
+    dodo.set(sub, { customer: a.cus, product: "pdt_pm", status: "active", next: "2027-02-16" });
+    expect(await subEvent("subscription.renewed", sub)).toBe(200);
+    expect((await stored(a.userId))?.currentPeriodEnd).toEqual(new Date("2027-02-16"));
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+  });
+
+  it("upgrade and downgrade follow the product Dodo now has", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, { customer: a.cus, product: "pdt_sm", status: "active", next: "2027-01-16" });
+    await subEvent("subscription.active", sub);
+    dodo.set(sub, { customer: a.cus, product: "pdt_pm", status: "active", next: "2027-01-16" });
+    await subEvent("subscription.plan_changed", sub);
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+    dodo.set(sub, { customer: a.cus, product: "pdt_sy", status: "active", next: "2027-01-16" });
+    await subEvent("subscription.plan_changed", sub);
+    expect(await workspacePlan(db, a.ws)).toBe("starter");
+  });
+
+  it("past due keeps the plan while Dodo retries; on hold is Free", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, { customer: a.cus, product: "pdt_py", status: "past_due", next: "2027-01-16" });
+    await subEvent("subscription.past_due", sub);
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+    dodo.set(sub, { customer: a.cus, product: "pdt_py", status: "on_hold", next: "2027-01-16" });
+    await subEvent("subscription.on_hold", sub);
+    expect(await workspacePlan(db, a.ws)).toBe("free");
+  });
+
+  it("cancel and expiry put the person back on Free", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, { customer: a.cus, product: "pdt_pm", status: "active", next: "2027-01-16" });
+    await subEvent("subscription.active", sub);
+    dodo.set(sub, { customer: a.cus, product: "pdt_pm", status: "cancelled", next: "2027-01-16" });
+    await subEvent("subscription.cancelled", sub);
+    expect(await workspacePlan(db, a.ws)).toBe("free");
+    dodo.set(sub, { customer: a.cus, product: "pdt_pm", status: "expired", next: "2027-01-16" });
+    await subEvent("subscription.expired", sub);
+    expect((await stored(a.userId))?.status).toBe("expired");
+  });
+
+  it("refund: the subscription is read again through its payment and mirrors Dodo", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    const pay = `pay_${uuidv7()}`;
+    payments.set(pay, sub);
+    dodo.set(sub, { customer: a.cus, product: "pdt_sy", status: "active", next: "2027-12-16" });
+    await subEvent("subscription.active", sub);
+    dodo.set(sub, { customer: a.cus, product: "pdt_sy", status: "cancelled", next: "2027-12-16" });
+    expect(await deliver("refund.succeeded", { payment_id: pay, refund_id: "ref_1" })).toBe(200);
+    expect(await workspacePlan(db, a.ws)).toBe("free");
+  });
+
+  it("dispute: no downgrade of our own while Dodo keeps the subscription active", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    const pay = `pay_${uuidv7()}`;
+    payments.set(pay, sub);
+    dodo.set(sub, { customer: a.cus, product: "pdt_pm", status: "active", next: "2027-01-16" });
+    expect(await deliver("dispute.opened", { payment_id: pay, dispute_id: "dsp_1" })).toBe(200);
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+  });
+
+  it("replay: the same delivery again changes nothing and asks Dodo nothing", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, { customer: a.cus, product: "pdt_sm", status: "active", next: "2027-01-16" });
+    const id = `msg_${uuidv7()}`;
+    expect(await subEvent("subscription.active", sub, id)).toBe(200);
+    dodo.set(sub, { customer: a.cus, product: "pdt_pm", status: "active", next: "2027-01-16" });
+    const before = reads;
+    expect(await subEvent("subscription.active", sub, id)).toBe(200);
+    expect(reads).toBe(before);
+    expect(await workspacePlan(db, a.ws)).toBe("starter");
+  });
+
+  it("out of order: a late 'active' after the cancel leaves the cancel", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, { customer: a.cus, product: "pdt_pm", status: "cancelled", next: "2027-01-16" });
+    await subEvent("subscription.cancelled", sub);
+    // The activation, sent before the cancel, arrives last; Dodo now says cancelled.
+    await subEvent("subscription.active", sub);
+    expect((await stored(a.userId))?.status).toBe("cancelled");
+    expect(await workspacePlan(db, a.ws)).toBe("free");
+  });
+
+  it("the same delivery twice at once is applied once", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, { customer: a.cus, product: "pdt_sm", status: "active", next: "2027-01-16" });
+    const id = `msg_${uuidv7()}`;
+    const before = reads;
+    const statuses = await Promise.all([
+      subEvent("subscription.active", sub, id),
+      subEvent("subscription.active", sub, id),
+    ]);
+    expect(statuses).toEqual([200, 200]);
+    expect(reads - before).toBe(1);
+    const events = await db
+      .select()
+      .from(schema.billingEvent)
+      .where(eq(schema.billingEvent.eventId, id));
+    expect(events).toHaveLength(1);
+  });
+
+  it("many events at once for one subscription end on Dodo's latest state", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, { customer: a.cus, product: "pdt_py", status: "active", next: "2027-12-16" });
+    await subEvent("subscription.active", sub);
+    dodo.set(sub, { customer: a.cus, product: "pdt_py", status: "cancelled", next: "2027-12-16" });
+    await Promise.all(
+      ["subscription.updated", "subscription.renewed", "subscription.cancelled"].map((t) =>
+        subEvent(t, sub),
+      ),
+    );
+    expect((await stored(a.userId))?.status).toBe("cancelled");
+  });
+
+  it("a late event about an old subscription never replaces the person's new one", async () => {
+    const a = await customer();
+    const old = `sub_${uuidv7()}`;
+    const next = `sub_${uuidv7()}`;
+    dodo.set(old, { customer: a.cus, product: "pdt_sm", status: "cancelled", next: "2027-01-16" });
+    await subEvent("subscription.cancelled", old);
+    dodo.set(next, { customer: a.cus, product: "pdt_pm", status: "active", next: "2027-02-16" });
+    await subEvent("subscription.active", next);
+    dodo.set(old, { customer: a.cus, product: "pdt_sm", status: "expired", next: "2027-01-16" });
+    expect(await subEvent("subscription.expired", old)).toBe(200);
+    expect(await stored(a.userId)).toMatchObject({
+      providerSubscriptionId: next,
+      status: "active",
+    });
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+  });
+
+  it("person A's events never touch B, and a customer we did not make changes nothing", async () => {
+    const a = await customer();
+    const b = await customer();
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, { customer: a.cus, product: "pdt_pm", status: "active", next: "2027-01-16" });
+    await subEvent("subscription.active", sub);
+    expect(await workspacePlan(db, b.ws)).toBe("free");
+    expect(await stored(b.userId)).toBeUndefined();
+    const stranger = `sub_${uuidv7()}`;
+    dodo.set(stranger, {
+      customer: "cus_unknown",
+      product: "pdt_pm",
+      status: "active",
+      next: "2027-01-16",
+    });
+    expect(await subEvent("subscription.active", stranger)).toBe(200);
+    const rows = await db
+      .select()
+      .from(schema.subscription)
+      .where(eq(schema.subscription.providerSubscriptionId, stranger));
+    expect(rows).toHaveLength(0);
+  });
+
+  it("a subscription Dodo cannot find is a 500 and leaves no record, so it is retried", async () => {
+    const id = `msg_${uuidv7()}`;
+    expect(await subEvent("subscription.active", `sub_missing_${uuidv7()}`, id)).toBe(500);
+    const events = await db
+      .select()
+      .from(schema.billingEvent)
+      .where(eq(schema.billingEvent.eventId, id));
+    expect(events).toHaveLength(0);
+  });
+
+  it("an unsigned delivery is refused before the database", async () => {
+    const res = await handleBillingWebhook(
+      deps,
+      new Request("https://papertwig.com/api/billing/dodo", {
+        method: "POST",
+        body: JSON.stringify({ type: "subscription.active", data: { subscription_id: "sub_x" } }),
+      }),
+    );
+    expect(res.status).toBe(401);
+  });
+});

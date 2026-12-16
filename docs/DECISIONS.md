@@ -2,6 +2,27 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: Phase 6 slice 2 (billing webhooks)
+
+- **Read the subscription again for every event** (owner). Under an advisory lock per
+  subscription, in the event's transaction, so the order events arrive in never matters and
+  two events cannot write an older state last. Replaces ARCHITECTURE's "compare timestamps,
+  refetch when equal". Cost: one Dodo API call per event; if Dodo is down the event answers
+  500 and is retried. Change if: Dodo's API limits bite at our volume.
+- **Past due keeps the plan** (owner): Dodo is still retrying the renewal inside its grace
+  window. On hold, after it, is Free until slice 4 decides grace. Change if: slice 4.
+- **Refunds and disputes mirror Dodo** (owner): we read the subscription of the payment and
+  store whatever Dodo says; no downgrade of our own. Both are logged as warnings to notice.
+  Change if: disputes need an action from us.
+- **Starter to Pro for someone already subscribed** waits for slice 4 (owner; Dodo's change
+  plan API, prorated); until then the Plan page says moving between paid plans opens soon.
+- **The webhook key is apart from the six billing values**: without it checkout still works
+  and webhooks get 503, so Dodo retries until it is set. The signature check is our own call
+  to `standardwebhooks` (core `webhook-verify.ts`), not the SDK's `unwrap`, which skips the
+  check when no headers are passed.
+- **`billing_event` keeps no body**: only the delivery id, type and time; the body names
+  the customer and their email. Events that change no plan are not recorded.
+
 ## 2026-12-16: Phase order, launch last
 
 - **New order** (owner): 6 billing and domains, 6b workspaces and invites, 7 Acorn

@@ -116,8 +116,8 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `webhook_delivery` | workspace_id, endpoint_id (cascade), event, submission_id and submission_created_at (no foreign key: a deleted response leaves its log line), status (pending, delivered, failed, gone, skipped), attempts, next_attempt_at (set only while pending), last_status_code, last_error (a short code), delivered_at; unique (endpoint_id, submission_id, event); its id is the `webhook-id` header |
 | `outbox` | workspace_id, topic, payload, attempts, processed_at |
 | `billing_customer` | user_id (primary key; the account pays, not the workspace), provider, provider_customer_id (unique per provider); made just before the person's first checkout, so the portal can open |
-| `subscription` | user_id (primary key), provider, provider_customer_id, provider_subscription_id (unique per provider), plan_key (starter, pro), status (pending, active, on_hold, paused, cancelled, failed, expired), current_period_end; a workspace's plan is its owner's plan_key while active, otherwise Free |
-| `billing_event` | unique (provider, event_id) |
+| `subscription` | user_id (primary key), provider, provider_customer_id, provider_subscription_id (unique per provider), plan_key (starter, pro), status (pending, active, past_due, on_hold, paused, cancelled, failed, expired), current_period_end; a workspace's plan is its owner's plan_key while active or past due, otherwise Free |
+| `billing_event` | primary key (provider, event_id: the `webhook-id` of a delivery), type, created_at; one row per webhook event handled, no body (it names the customer) |
 | `usage_counter` | primary key (workspace_id, metric, period); metric responses, views or emails; period `YYYY-MM` (UTC) |
 | `stats_daily` | unique (workspace_id, resource_type, resource_id, day) |
 | `abuse_report` | target, reason, reporter, status |
@@ -366,7 +366,8 @@ open in a portal. Fonts are `@fontsource-variable` packages declared in `form-fo
 browser downloads only the font the page's text uses. No theme keeps theme.css's look.
 
 **Billing.** `BillingProvider` (core `billing.ts`) offers createCustomer, createCheckout,
-createPortal and, from slice 2, verifyWebhook; the Dodo adapter is `apps/app/lib/billing`.
+createPortal, verifyWebhook, getSubscription and subscriptionOfPayment; the Dodo adapter is
+`apps/app/lib/billing`.
 The account (person) pays, not the workspace (owner, 2026-12-16): `subscription` and
 `billing_customer` are keyed by user, a workspace's plan is its owner's, and plan limits
 cover all of a person's workspaces together (shared usage arrives with more workspaces).
@@ -374,12 +375,22 @@ The Plan page's form sends only a plan and an interval; the person, the workspac
 plan come from the session, the product id from the app's config. Only the workspace's
 owner buys from its Plan page. Checkout and portal links are followed only if they are
 https on `dodopayments.com`. A person with a subscription that can still charge gets no
-second checkout. Deleting a workspace leaves its owner's subscription. Dodo signs with Standard Webhooks headers. Verify the raw body;
-in one transaction store `webhook-id` and apply the change, so a failure is
-retried. Events can arrive out of order: compare timestamps, and refetch the
-subscription when they are equal (Dodo gives every event from one action the same
-timestamp). Key on the `webhook-id` header (`msg_...`), not Dodo's dashboard `evt_...` id.
-Entitlements are read from our database, never live from Dodo.
+second checkout. Deleting a workspace leaves its owner's subscription.
+
+**Billing webhooks** (Phase 6 slice 2): `POST /api/billing/dodo` on the app Worker, no
+session or origin check. Bodies over 64 KB are refused unread; the Standard Webhooks
+signature is checked on the raw body (core `webhook-verify.ts`, 5-minute window) before
+anything is parsed or the database opened. Subscription events name their subscription;
+refunds and disputes name a payment, whose subscription is looked up; every other event is
+answered 200 and dropped. Then one transaction: insert the `webhook-id` (`msg_...`, not
+Dodo's dashboard `evt_...` id) into `billing_event` (already there: 200, done), take an
+advisory lock on the subscription, read the subscription again from Dodo and save it for
+the person whose `billing_customer` it is. Reading it again under the lock, for every event,
+means the order events arrive in never matters (owner, 2026-12-16; this replaces comparing
+timestamps). A failure rolls the event back and answers 500, so Dodo sends it again. A
+product or customer that is not ours is recorded and dropped. An ended subscription never
+replaces a different one that can still charge. Entitlements are read from our database,
+never live from Dodo.
 
 ## Environments
 
@@ -474,7 +485,8 @@ bursts; archive old rows to R2. These are estimates: load test first.
 `DODO_PAYMENTS_ENVIRONMENT` (app, secret binding; `test_mode` or `live_mode`, fixed to
 `test_mode` on preview), `DODO_PRODUCT_STARTER_MONTHLY`, `DODO_PRODUCT_STARTER_YEARLY`,
 `DODO_PRODUCT_PRO_MONTHLY`, `DODO_PRODUCT_PRO_YEARLY` (app, not secret, set like
-`PAGES_URL`; all six or none), `DODO_PAYMENTS_WEBHOOK_KEY` (slice 2),
+`PAGES_URL`; all six or none), `DODO_PAYMENTS_WEBHOOK_KEY` (app, secret; apart from the
+six, without it webhooks get 503),
 `IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY` (app and jobs, secret; seals and unseals
 webhook signing secrets), `OUTBOX_KEY`, `SIGNUP_EMAILS` (app,
 production only; blank locally), `PAGES_URL` (app and pages,
