@@ -1,5 +1,5 @@
 import { expect, type Page, type Request, test } from "@playwright/test";
-import { openNewProject, projectAddress, projectName } from "./form-helpers";
+import { openNewProject, projectAddress, projectName, subscribe } from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
 // Phase 2 slices 2 and 3: workspace on first sign-in, project create, rename, delete, and
@@ -102,16 +102,13 @@ test("a new user gets a workspace and can create a project", async ({ page }) =>
   await expect(list(page)).toContainText("Launch page");
   await expect(list(page)).toContainText(`${slug}.localhost:4302`);
   await expect(firstProject(page)).toHaveCount(0);
-  await expect(page.getByText("1 of 3 projects on Starter")).toBeVisible();
+  await expect(page.getByText("1 of 1 project on Free")).toBeVisible();
 
   await page.reload();
   await expect(list(page)).toContainText(`${slug}.localhost:4302`);
 });
 
-test("bad, reserved and taken addresses show an error and keep what was typed", async ({
-  page,
-  browser,
-}) => {
+test("bad and reserved addresses show an error and keep what was typed", async ({ page }) => {
   await signIn(page);
   await page.goto(PROJECTS);
   const slugInput = projectAddress(page);
@@ -127,26 +124,15 @@ test("bad, reserved and taken addresses show an error and keep what was typed", 
     page.getByText("Use letters, numbers and single hyphens, not at the start or end."),
   ).toBeVisible();
 
-  // Another user owns the address.
-  const slug = newSlug();
-  const other = await browser.newContext();
-  const pageB = await other.newPage();
-  await signIn(pageB);
-  await pageB.goto(PROJECTS);
-  await made(pageB, "Theirs", slug);
-  await expect(rows(pageB)).toHaveCount(1);
-  await other.close();
-
-  await create(page, "Mine", slug);
-  await expect(page.getByText("That address is taken. Choose another.")).toBeVisible();
-  await expect(slugInput).toHaveValue(slug);
+  // A taken address (another workspace's) is covered by project.db.test.ts.
   await expect(firstProject(page)).toBeVisible();
 });
 
-// Every workspace is on Starter until billing (DECISIONS 2026-12-15); Free's limit is
-// covered by the db tests.
+// New workspaces are on Free (one project; covered by the db tests). This one is put on
+// Starter through SQL, as billing's webhook will.
 test("Starter: at the limit the page says so, and another create is refused", async ({ page }) => {
   await signIn(page);
+  await subscribe(page, "starter");
   await made(page, "First", newSlug());
   await made(page, "Second", newSlug());
   const third = newSlug();
@@ -157,13 +143,12 @@ test("Starter: at the limit the page says so, and another create is refused", as
   await expect(page.getByText("3 of 3 projects on Starter")).toBeVisible();
   await expect(page.getByText("Need another project?")).toBeVisible();
   await expect(page.getByText("Starter includes 3.", { exact: true })).toBeVisible();
-  // Upgrade is a placeholder until billing: it says paid plans are not open yet.
-  await page.getByRole("main").getByRole("button", { name: "Upgrade" }).click();
-  const soon = page.getByRole("dialog", { name: "Paid plans are coming soon" });
-  await expect(soon).toBeVisible();
-  await soon.getByRole("button", { name: "OK" }).click();
-  await expect(soon).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("button", { name: "New project" })).toHaveCount(0);
+  // Upgrade leads to the plans (Phase 6), where Starter is current and Pro is offered.
+  await expect(page.getByRole("main").getByRole("link", { name: "Upgrade" })).toHaveAttribute(
+    "href",
+    "/dashboard/settings/plan",
+  );
   // The sidebar's + (Projects?new=1) opens nothing at the limit.
   await page.goto(`${PROJECTS}?new=1`);
   await expect(rows(page)).toHaveCount(3);

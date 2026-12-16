@@ -17,7 +17,7 @@
 | ORM | Drizzle ORM with `pg` (node-postgres) | 0.45.4, 8.23.1 |
 | Validation | Zod | 4.6.7 |
 | Forms in React | react-hook-form | 7.92.0 |
-| Payments | `dodopayments` SDK behind our own interface; `standardwebhooks` | 2.63.1, 1.3.0 |
+| Payments | `dodopayments` SDK behind our own interface; `standardwebhooks` | 2.66.0, 1.3.0 |
 | Email | Resend + react-email | 6.41.0, 6.11.18 |
 | Tests | Vitest, Playwright | 5.1.2, 1.65.1 |
 | Lint and format | Biome | 2.6.9 |
@@ -92,7 +92,8 @@ Dependency direction: `apps -> packages`; `core` imports no other internal packa
 
 IDs are UUIDv7, generated in the app. All tables have `created_at`; mutable ones
 have `updated_at`. Every table below carries `workspace_id` except `billing_event`
-(resolved after verification) and `abuse_report` (filed by the public). Better Auth owns `user`, `session`, `account`, `verification`,
+(resolved after verification), `billing_customer` and `subscription` (a person's), and
+`abuse_report` (filed by the public). Better Auth owns `user`, `session`, `account`, `verification`,
 `organization` (our **workspace**), `member`, `invitation`.
 
 | Table | Key columns and rules |
@@ -114,7 +115,8 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `webhook_endpoint` | workspace_id, url, secret (sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the endpoint id), active; no events column while there is one event |
 | `webhook_delivery` | workspace_id, endpoint_id (cascade), event, submission_id and submission_created_at (no foreign key: a deleted response leaves its log line), status (pending, delivered, failed, gone, skipped), attempts, next_attempt_at (set only while pending), last_status_code, last_error (a short code), delivered_at; unique (endpoint_id, submission_id, event); its id is the `webhook-id` header |
 | `outbox` | workspace_id, topic, payload, attempts, processed_at |
-| `subscription` | workspace_id (unique), provider, provider ids, plan_key, status, current_period_end |
+| `billing_customer` | user_id (primary key; the account pays, not the workspace), provider, provider_customer_id (unique per provider); made just before the person's first checkout, so the portal can open |
+| `subscription` | user_id (primary key), provider, provider_customer_id, provider_subscription_id (unique per provider), plan_key (starter, pro), status (pending, active, on_hold, paused, cancelled, failed, expired), current_period_end; a workspace's plan is its owner's plan_key while active, otherwise Free |
 | `billing_event` | unique (provider, event_id) |
 | `usage_counter` | primary key (workspace_id, metric, period); metric responses, views or emails; period `YYYY-MM` (UTC) |
 | `stats_daily` | unique (workspace_id, resource_type, resource_id, day) |
@@ -363,8 +365,16 @@ builder's preview frame; select lists and the date picker take it from context, 
 open in a portal. Fonts are `@fontsource-variable` packages declared in `form-fonts.css`; a
 browser downloads only the font the page's text uses. No theme keeps theme.css's look.
 
-**Billing.** `BillingProvider` offers createCheckout, createPortal and
-verifyWebhook. Dodo signs with Standard Webhooks headers. Verify the raw body;
+**Billing.** `BillingProvider` (core `billing.ts`) offers createCustomer, createCheckout,
+createPortal and, from slice 2, verifyWebhook; the Dodo adapter is `apps/app/lib/billing`.
+The account (person) pays, not the workspace (owner, 2026-12-16): `subscription` and
+`billing_customer` are keyed by user, a workspace's plan is its owner's, and plan limits
+cover all of a person's workspaces together (shared usage arrives with more workspaces).
+The Plan page's form sends only a plan and an interval; the person, the workspace and its
+plan come from the session, the product id from the app's config. Only the workspace's
+owner buys from its Plan page. Checkout and portal links are followed only if they are
+https on `dodopayments.com`. A person with a subscription that can still charge gets no
+second checkout. Deleting a workspace leaves its owner's subscription. Dodo signs with Standard Webhooks headers. Verify the raw body;
 in one transaction store `webhook-id` and apply the change, so a failure is
 retried. Events can arrive out of order: compare timestamps, and refetch the
 subscription when they are equal (Dodo gives every event from one action the same
@@ -376,7 +386,7 @@ Entitlements are read from our database, never live from Dodo.
 Local (Docker Postgres), preview and production. Production: the app on `papertwig.com`
 (a custom domain in the app's config) and forms on `<project>.papertwig.link` (route
 `*.papertwig.link/*`; preview's `*--preview.papertwig.link/*` is more specific). Until
-Phase 7 only the addresses in the app's `SIGNUP_EMAILS` secret may create a production
+launch (Phase 12) only the addresses in the app's `SIGNUP_EMAILS` secret may create a production
 account. Email comes from `hello@mail.papertwig.com` (Resend, EU region) on preview and
 production; `vite dev` keeps Resend's test sender. Preview and production are separate
 Workers (`-preview` suffix, chosen by build mode in `cloudflare.config.ts`), separate Neon
@@ -460,7 +470,11 @@ bursts; archive old rows to R2. These are estimates: load test first.
 ## Environment variables
 
 `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
-`GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`,
+`GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `DODO_PAYMENTS_API_KEY` and
+`DODO_PAYMENTS_ENVIRONMENT` (app, secret binding; `test_mode` or `live_mode`, fixed to
+`test_mode` on preview), `DODO_PRODUCT_STARTER_MONTHLY`, `DODO_PRODUCT_STARTER_YEARLY`,
+`DODO_PRODUCT_PRO_MONTHLY`, `DODO_PRODUCT_PRO_YEARLY` (app, not secret, set like
+`PAGES_URL`; all six or none), `DODO_PAYMENTS_WEBHOOK_KEY` (slice 2),
 `IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY` (app and jobs, secret; seals and unseals
 webhook signing secrets), `OUTBOX_KEY`, `SIGNUP_EMAILS` (app,
 production only; blank locally), `PAGES_URL` (app and pages,

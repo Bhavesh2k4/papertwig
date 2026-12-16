@@ -7,6 +7,7 @@ import {
   parsePagesUrl,
   parseSignupEmails,
 } from "@papertwig/core";
+import type { BillingProvider } from "@papertwig/core/billing";
 import { importSelfVisitKey } from "@papertwig/core/self-visit";
 import { type Db, insertOutbox } from "@papertwig/db/outbox";
 import { ensureWorkspace, type Workspace } from "@papertwig/db/workspace";
@@ -18,6 +19,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { type Auth, createAuth } from "./auth.ts";
+import { parseBillingConfig } from "./billing/config.ts";
+import { createDodoProvider, dodoApi } from "./billing/dodo.ts";
 
 // The app's only reader of Cloudflare bindings and secrets. Everything else asks here.
 
@@ -90,6 +93,24 @@ export async function selfVisitKey(): Promise<CryptoKey | null> {
     log.error("app.env", { error: "Missing or invalid environment variables: SELF_VISIT_KEY" });
     return null;
   }
+}
+
+/**
+ * The payment provider, or null while billing is off. Read on its own, not in secrets(), so
+ * missing or wrong billing settings only turn billing off (logged), never the dashboard.
+ */
+export function billing(): BillingProvider | null {
+  const result = parseBillingConfig({
+    DODO_PAYMENTS_API_KEY: env.DODO_PAYMENTS_API_KEY,
+    DODO_PAYMENTS_ENVIRONMENT: env.DODO_PAYMENTS_ENVIRONMENT,
+    DODO_PRODUCT_STARTER_MONTHLY: env.DODO_PRODUCT_STARTER_MONTHLY,
+    DODO_PRODUCT_STARTER_YEARLY: env.DODO_PRODUCT_STARTER_YEARLY,
+    DODO_PRODUCT_PRO_MONTHLY: env.DODO_PRODUCT_PRO_MONTHLY,
+    DODO_PRODUCT_PRO_YEARLY: env.DODO_PRODUCT_PRO_YEARLY,
+  });
+  if (result.status === "invalid") log.error("app.env", { error: result.error });
+  if (result.status !== "on") return null;
+  return createDodoProvider(result.config, dodoApi(result.config));
 }
 
 /** Signs short-lived links to visitors' files (core file-link.ts). */

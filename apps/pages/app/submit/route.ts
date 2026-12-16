@@ -34,7 +34,7 @@ export function POST(request: Request): Promise<Response> {
       findTarget: (project, form, versionId) => findSubmitTarget(db, project, form, versionId),
       exists: (t, key) => submissionExists(db, t.workspaceId, t.formId, key),
       verify: (token, remoteIp, hostname) => verifyTurnstile({ secret, token, remoteIp, hostname }),
-      plan: workspacePlan,
+      plan: (workspaceId) => workspacePlan(db, workspaceId),
       store: (t, row) => storeSubmission(db, t.workspaceId, row),
       outboxKey,
       enqueue,

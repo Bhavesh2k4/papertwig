@@ -2,6 +2,106 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: Phase order, launch last
+
+- **New order** (owner): 6 billing and domains, 6b workspaces and invites, 7 Acorn
+  Feedback, 8 Dandelion Testimonials, 9 UI, checks and docs, 10 templates, 11 pricing
+  check, 12 launch. All three tools launch together. Old numbers in earlier entries and
+  in PROGRESS history: old 7 (launch) is 12, old 7b is split into 9 (UI, checks, docs)
+  and 10 (templates), old 8 (Feedback) is 7, old 9 (Testimonials) is 8. Change if: the
+  owner wants to launch sooner with fewer tools.
+- **No paying-user gates before launch** (owner: "ignore that 20 user thing"). Feedback no
+  longer waits for 20 paying users or interviews with five; the "30% use two tools" gate is
+  gone because every tool ships at launch. The churn gate for new tools stays, after launch.
+- **Legal pages drafted in Phase 6** (owner), slice 3, because Dodo may ask for policy links
+  before approving the account; launch makes them final after the owner's review.
+- **Feedback and Testimonials scope** (owner), with Canny and Senja as product references
+  only. Feedback adds categories, sort and search, similar ideas while typing, merging
+  duplicates, one official reply per idea, ideas and votes added for customers, and an
+  email to voters when a linked changelog post ships. Testimonials adds tags, search and
+  filters, testimonials from form responses with consent, several walls and widgets with
+  chosen sets, a single-testimonial embed and review markup. Later the same day the owner
+  added comments on ideas and weekly email digests (off until switched on per board) to
+  Feedback, and social posts (X, Reddit, LinkedIn) to Testimonials: added by hand with a
+  link to the source and shown in the platform's style, never fetched or scraped. The card
+  uses a small platform icon, colours and layout but no copy of the platform's interface
+  (AGENTS.md forbids copying logos; licence and brand rules checked in Phase 8), and the
+  owner ticks that they have permission to show the post, recorded as consent. Still
+  out: private boards, AI, video hosting, importing from other platforms.
+- **Landing pages move to launch** (owner): `/feedback` and `/testimonials` are built with
+  the home, pricing, `/forms` and `/waitlist` pages in Phase 12.
+
+## 2026-12-16: Fewer e2e runs, 2 workers
+
+- **Playwright runs 2 workers** (owner). With Playwright's default (half the cores, 4 here)
+  two full runs timed out at random under load (144/147, 138/147; load average up to 28 on
+  8 cores; every failing spec passed alone). With 2: 146/147 in 7.0 min against 8.7.
+  Change if: CI or a faster machine is steady with more.
+- **During a slice, `pnpm e2e:quick` plus the specs it touches** (owner). The full suite
+  (147 tests) runs once before a pull request and at each phase's exit gate; CI still runs
+  it on every pull request. Why: a full run per change cost 9 minutes and chasing timeouts.
+  Change if: a bug the full suite would have caught reaches a pull request.
+- **Pruned only duplicates** (owner approved removals): `form-submit.spec` lost its cap and
+  honeypot tests (form-responses.spec, submission.db.test.ts and response-digest.db.test.ts
+  cover both), `projects.spec` its taken-address step (project.db.test.ts), and the sign-in
+  and not-found size checks the sizes a smaller one in the same layout already covers
+  (147 to 141 tests). The rest are user flows or authorisation checks, so pruning saves
+  little; the time comes back from `pnpm e2e:quick` and 2 workers. Change if: a test turns
+  out to repeat a unit or database test.
+
+## 2026-12-16: Phase 6 slice 1 (billing interface, Dodo checkout and portal)
+
+- **The account pays, not the workspace** (owner). `subscription` and `billing_customer`
+  are keyed by user; a workspace's plan is its owner's subscription's while active,
+  otherwise Free (core `planOf`). Plan limits cover all of a person's workspaces together
+  (owner: "shared across account"). New limits in `plans.ts` and PRODUCT.md: workspaces
+  1/3/5 and invites 0/3/5 (people in total across the account's workspaces), extra invites
+  $10 each a month on Starter and Pro. More workspaces and invites are not built: every
+  account still has one workspace and no invites, so nothing enforces those numbers yet and
+  the Plan page does not show them. Shared usage across workspaces (usage counters are per
+  workspace today) arrives with that feature. PRODUCT.md's "Not in V1" still lists team
+  roles; invited people would need some role. This replaces REUSE.md's "we bill workspaces
+  rather than users". Change if: teams want to pay per workspace.
+- **Plan page** (owner): Free, Starter and Pro compared side by side like a pricing page; the
+  current plan marked, plans below it greyed, Upgrade on plans above it, none on Pro.
+  Monthly or Annual, Annual chosen first. Every number comes from `plans.ts`. Every other
+  Upgrade (sidebar, Projects, Webhooks) now leads there; the "Paid plans are coming soon"
+  dialog (2026-12-15) is gone. Only the workspace's owner buys from its Plan page, because
+  the workspace has the owner's plan.
+- **Everyone on Free** (owner): the 2026-12-15 rule "every workspace on Starter until
+  billing" ends. The `subscription` table came into slice 1 (owner chose this over keeping
+  Starter or rewriting the e2e tests for Free): with one plan for everyone the e2e tests of
+  paid features would have had to go. They now put the signed-in person on Starter through
+  SQL (`e2e/form-helpers.ts` `subscribe`), as the webhooks will. Reading the plan is now a
+  database read, so the pages and jobs Workers' plan lookups are async. Grace after a failed
+  payment (`on_hold`) gives Free until slice 3 decides. Change if: slice 3 adds grace. The
+  next production deploy puts every production workspace on Free; the owner decides before
+  deploying.
+- **Manage billing in slice 1** (owner, option A): the person's Dodo customer is made just
+  before their first checkout and kept in `billing_customer`, so the portal can open before
+  any webhook. Two checkouts at once may make two Dodo customers; the first saved is kept
+  and the other is never used. Dodo's customer and checkout carry `user_id` in metadata.
+- Deleting a workspace leaves its owner's subscription; the next workspace they get has the
+  same plan. (An earlier draft refused deleting a billed workspace; not needed now.)
+- `dodopayments` 2.66.0 (owner; the spike had 2.63.1), in `apps/app` only. The adapter
+  takes the SDK behind a three-call seam (`DodoApi`) so tests use a fake; 10 s timeout and
+  one retry, since a button waits on it.
+- Billing settings are all or none (`lib/billing/config.ts`): none turns billing off (the
+  Plan page says paid plans are not on sale, Upgrade disabled); some is logged by name and
+  also off; a `dodo_live_` key in test mode or a `dodo_test_` key in live mode is refused.
+  Preview's config fixes `test_mode`. Product ids are config, not secret, set like
+  `PAGES_URL` because the local build and production share a build mode.
+- No second checkout while the person's subscription can still charge (pending, active,
+  on_hold, paused): moving between paid plans is slice 2's (Dodo's change-plan, with the
+  upgrade and downgrade webhook tests). In slice 1 nobody can be in that state except
+  through SQL.
+- Links from Dodo are followed only if https on `dodopayments.com` or a subdomain (checkout
+  on `test.checkout.dodopayments.com`, portal on `test.customer.dodopayments.com` in test
+  mode). Failures are logged with the operation, HTTP status and error name only, never
+  Dodo's message, which can repeat the customer's email.
+- Change if: a second processor (a new adapter behind `BillingProvider`), or plan changes
+  move into Dodo's portal.
+
 ## 2026-12-16: Loader rollback tested on preview; Phase 5 closes
 
 - Test: the pages app built from `main` (db97959) with one temporary, uncommitted change

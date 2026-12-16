@@ -38,7 +38,7 @@ export const loadForm = cache(async (formSlug: string) => {
   return withPagesDb(async (db) => {
     const form = await loadPublishedForm(db, host, formSlug);
     if (!form) return null;
-    const definition = withPlan(form.definition, workspacePlan(form.workspaceId));
+    const definition = withPlan(form.definition, await workspacePlan(db, form.workspaceId));
     const cap = settingsOf(definition).maxResponses;
     const responses = cap ? await countResponses(db, form.workspaceId, form.formId) : 0;
     return { ...form, definition, responses };

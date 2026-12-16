@@ -25,7 +25,7 @@ export type UploadDeps = {
   /** False when this visitor has uploaded too much in the last minute. */
   allow: (key: string) => Promise<boolean>;
   findLive: (projectSlug: string, formSlug: string) => Promise<LiveTarget | null>;
-  plan: (workspaceId: string) => PlanKey;
+  plan: (workspaceId: string) => Promise<PlanKey>;
   newId: () => string;
   put: (target: LiveTarget, id: string, bytes: Uint8Array, contentType: string) => Promise<void>;
   remove: (target: LiveTarget, id: string) => Promise<void>;
@@ -60,7 +60,7 @@ export async function handleUpload(request: Request, deps: UploadDeps): Promise<
 
   const target = await deps.findLive(projectSlug, query.data.form);
   if (!target) return refuse(404, UPLOAD_ERRORS.notTaking);
-  const plan = deps.plan(target.workspaceId);
+  const plan = await deps.plan(target.workspaceId);
   const rule = answerUploadRule(target.definition, query.data.question, plan);
   if (!rule) return refuse(400, UPLOAD_ERRORS.notTaking);
 

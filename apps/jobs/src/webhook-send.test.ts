@@ -199,7 +199,7 @@ describe("sendDueWebhooks", () => {
       finish: async (d, outcome) => {
         finished.push([d.id, outcome]);
       },
-      planAllows: () => true,
+      planAllows: async () => true,
       fetch: fn,
       now: () => NOW,
       ...over,
@@ -243,7 +243,7 @@ describe("sendDueWebhooks", () => {
     const never = () => {
       throw new Error("no request expected");
     };
-    const plan = run([claimed(1)], async () => send, never, { planAllows: () => false });
+    const plan = run([claimed(1)], async () => send, never, { planAllows: async () => false });
     await sendDueWebhooks(plan.deps);
     expect(plan.finished).toEqual([["d1", { status: "skipped", statusCode: null, error: "plan" }]]);
 

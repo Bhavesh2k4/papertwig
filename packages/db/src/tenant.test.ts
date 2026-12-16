@@ -23,6 +23,8 @@ const GLOBAL_TABLES = new Set([
   "member", // how a user finds their workspace (workspace.ts)
   "invitation", // Better Auth's; unused until invites (organization_id, not workspace_id)
   "outbox", // workspace_id is null for auth.* topics; system functions read by row id
+  "billing_customer", // the account pays (owner, 2026-12-16): one row per person, by session
+  "subscription", // the account's plan, read for each workspace it owns (workspace.ts)
 ]);
 
 // Non-unique indexes on tenant tables that are global lookups, not led by workspace_id.
@@ -35,6 +37,7 @@ const GLOBAL_INDEXES = new Set([
 
 // Modules in packages/db/src that are not tenant repositories.
 const GLOBAL_MODULES = new Set([
+  "billing.ts", // the signed-in person's own billing rows (user is global), found from the session
   "index.ts",
   "local.ts",
   "migrate.ts",

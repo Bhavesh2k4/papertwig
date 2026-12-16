@@ -79,7 +79,7 @@ export type SubmitDeps = {
     remoteIp: string | null,
     host: string,
   ) => Promise<TurnstileResult>;
-  plan: (workspaceId: string) => PlanKey;
+  plan: (workspaceId: string) => Promise<PlanKey>;
   store: (target: SubmitTarget, row: NewSubmission) => Promise<StoreSubmissionResult>;
   /** Seals waitlist confirmation and webhook jobs (OUTBOX_KEY). */
   outboxKey: () => Promise<CryptoKey>;
@@ -150,7 +150,7 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
   const human = await deps.verify(input.data.turnstileToken, ip, host);
   if (!human.ok) return refuse(403, SUBMIT_ERRORS.human);
 
-  const limits = PLANS[deps.plan(target.workspaceId)].limits;
+  const limits = PLANS[await deps.plan(target.workspaceId)].limits;
   const spam = isHoneypotFilled(input.data.website);
   const answers = checked.data.answers;
   const origin = `${deps.site.protocol}//${host}`;

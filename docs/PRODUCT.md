@@ -18,8 +18,8 @@ word: "Dandelion Testimonials", never "Dandelion" alone.
 | Tool | Name | Like | Why this plant | Phases |
 |---|---|---|---|---|
 | Forms, including the waitlist template | **Pitcher Forms** | Youform | A pitcher plant catches what falls in | 3 to 4 |
-| Ideas board, roadmap and changelog tab | **Acorn Feedback** | Canny | Small ideas grow into oaks | 8 |
-| Testimonials | **Dandelion Testimonials** | Senja | Its seeds spread, like word of mouth | 9 |
+| Ideas board, roadmap and changelog tab | **Acorn Feedback** | Canny | Small ideas grow into oaks | 7 |
+| Testimonials | **Dandelion Testimonials** | Senja | Its seeds spread, like word of mouth | 8 |
 
 A waitlist is a template inside Pitcher Forms, not a separate tool. The changelog is a tab
 inside Acorn Feedback. The dashboard is just "the dashboard". Do not add more plant names.
@@ -38,9 +38,9 @@ Testimonials) and the top bar shows the plant name of the open tool. The tools l
 
 ## Release order
 
-1. Pitcher Forms, with the waitlist template (launch with this)
-2. Acorn Feedback: ideas, roadmap and changelog tab
-3. Dandelion Testimonials
+All three tools launch together (owner, 2026-12-16). Build order: Pitcher Forms with the
+waitlist template, billing, workspaces and invites, Acorn Feedback, Dandelion
+Testimonials, then UI and checks, templates and a pricing check; launch is last.
 
 ## 1. Pitcher Forms (with a waitlist template)
 
@@ -99,9 +99,17 @@ disposable email domains.
 - Embed: launcher button with unread dot, drawer with latest posts.
 - Visitors submit ideas into an **approval queue** and upvote approved ones.
 - One vote per verified voter per idea.
+- Categories; sort by top, new and trending; search; similar ideas shown while a new one is
+  typed.
+- The owner merges duplicates (votes kept, each voter once), posts one official reply per
+  idea, and adds ideas or votes for customers.
 - Statuses: open, planned, in progress, shipped, declined; roadmap view by status.
-- Webhook on new post, new idea and status change.
-- No open comments. No email digests in V1.
+- A changelog post links the ideas it shipped; their verified voters get one email (counts
+  against the email allowance).
+- Comments from verified people; the owner hides or deletes them.
+- Email digests, off until the owner switches them on per board: weekly, to verified
+  voters and commenters, counted against the email allowance, one-click unsubscribe.
+- Webhook on new post, new idea, new comment and status change.
 
 ## 3. Dandelion Testimonials
 
@@ -109,7 +117,14 @@ disposable email domains.
   up to 1 MB), optional YouTube or Loom link, explicit consent to publish.
 - Manual add and CSV import.
 - Approve or reject. Only approved items with consent are public.
-- Masonry wall and carousel, hosted and embedded.
+- Tags, search, and filters by rating and tag.
+- A Pitcher Forms response can become a testimonial, with the person's consent.
+- Masonry wall, carousel and a single-testimonial embed, hosted and embedded; several of
+  each, each showing a chosen set. Review markup on the hosted wall.
+- Posts from X, Reddit, LinkedIn and similar, added by hand with a link to the source,
+  shown in that platform's style (its icon, colours and layout, not a copy of its
+  interface). The owner confirms permission to show each post. Nothing is fetched from
+  the platform.
 - No video hosting. No scraping of other platforms.
 
 ## Everywhere
@@ -131,6 +146,9 @@ with use, so it has its own allowance.
 | | Free | Starter | Pro |
 |---|---|---|---|
 | Price | $0 | $9/mo or $84/yr | $19/mo or $180/yr |
+| Workspaces | 1 | 3 | 5 |
+| Invites (people, across all workspaces) | none | 3 | 5 |
+| Extra invites | none | $10 each/mo | $10 each/mo |
 | Projects | 1 | 3 | 20 |
 | Responses per month (waitlist signups included) | 1,000 | 10,000 | 100,000 |
 | Page and widget views per month | 50,000 | 250,000 | 2,000,000 |
@@ -143,6 +161,12 @@ with use, so it has its own allowance.
 | Largest file | 10 MB | 25 MB | 25 MB |
 | Files per submission, in total | 25 MB | 100 MB | 100 MB |
 | Badge | yes | removable | removable |
+
+**Who pays** (owner, 2026-12-16). The account (the person) pays, not the workspace. Their
+plan covers every workspace they own, and every limit in the table counts all of their
+workspaces together (one allowance of responses, emails, storage and so on, not one per
+workspace). Invites are people in total across those workspaces. More workspaces and invites
+are not built yet: until they are, every account has one workspace and no invites.
 
 **Emails.** Every plan gets a daily digest of new responses instead of an email per
 response; digests and sign-in links do not count against the allowance. Free's 100 are
@@ -165,7 +189,7 @@ customer's page offline without notice. No lifetime deal at launch.
 ## Not in V1
 
 Short links and bio pages, booking, legally binding e-signatures, newsletter,
-comments, team roles, public API, dark mode.
+comments outside Acorn Feedback, team roles, public API, dark mode.
 
 **Later, decided after launch** (owner, 2026-12-08): payments inside forms (first confirm
 a processor can pay out to our customers), video and audio questions (storage, streaming

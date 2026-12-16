@@ -106,20 +106,20 @@ export default {
       readLive: readSnapshotSource,
       files: env.UPLOADS,
       claimDigest: claimResponseDigest,
-      takeEmail: (tx, workspaceId) =>
+      takeEmail: async (tx, workspaceId) =>
         takeEmail(
           tx,
           workspaceId,
           currentPeriod(new Date()),
-          PLANS[workspacePlan(workspaceId)].limits.emails,
+          PLANS[await workspacePlan(tx, workspaceId)].limits.emails,
         ),
       recalculatePositions,
-      fanOutWebhooks: (tx, workspaceId, response) =>
+      fanOutWebhooks: async (tx, workspaceId, response) =>
         fanOutWebhooks(
           tx,
           workspaceId,
           response,
-          PLANS[workspacePlan(workspaceId)].limits.webhooks,
+          PLANS[await workspacePlan(tx, workspaceId)].limits.webhooks,
         ),
       appUrl: APP_URL,
     });
@@ -181,7 +181,8 @@ async function sendWebhooks(at: Date): Promise<void> {
       claim: () => claimDueDeliveries(db, WEBHOOK_BATCH, WEBHOOK_HOLD_MS),
       read: (d) => readDeliveryTarget(db, key, d),
       finish: (d, outcome) => finishDelivery(db, d, outcome),
-      planAllows: (workspaceId) => PLANS[workspacePlan(workspaceId)].limits.webhooks > 0,
+      planAllows: async (workspaceId) =>
+        PLANS[await workspacePlan(db, workspaceId)].limits.webhooks > 0,
       fetch: (input, init) => fetch(input, init),
       now: () => new Date(),
     });

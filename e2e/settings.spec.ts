@@ -1,5 +1,5 @@
 import { expect, type Page, type Request, test } from "@playwright/test";
-import { openNewProject, projectAddress, projectName } from "./form-helpers";
+import { openNewProject, projectAddress, projectName, query, subscribe } from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
 // Phase 2 slice 5: profile name (Account since Phase 5b item 5), workspace name, export (JSON), delete workspace,
@@ -109,7 +109,9 @@ test("profile and workspace names save, show in the sidebar and survive a reload
   await expect(account).toHaveAttribute("title", `Ada Lovelace (${email})`);
 });
 
-test("the tabs: Plan and usage shows the plan and what is used", async ({ page }) => {
+test("the tabs: Plan and usage shows the plan, what is used and the plans to compare", async ({
+  page,
+}) => {
   await signIn(page);
   await createProject(page, "Counted", newSlug());
   await page.goto(SETTINGS);
@@ -121,10 +123,66 @@ test("the tabs: Plan and usage shows the plan and what is used", async ({ page }
   await expect(page.getByText("Your current plan")).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "Projects" })).toBeVisible();
   const main = page.getByRole("main");
-  await expect(main.getByText("1 / 3", { exact: true })).toBeVisible();
+  // A new workspace is on Free (Phase 6).
+  await expect(main.getByText("1 / 1", { exact: true })).toBeVisible();
+  await expect(main.getByText("0 / 1,000", { exact: true })).toBeVisible();
+
+  // Free, Starter and Pro side by side, Annual chosen; Free is current, both others offered.
+  const card = (name: string) => main.getByRole("region", { name, exact: true });
+  await expect(card("Free").getByText("Current plan")).toBeVisible();
+  await expect(main.getByText("Current plan", { exact: true })).toHaveCount(1);
+  await expect(page.getByRole("radio", { name: "Annual" })).toBeChecked();
+  await expect(card("Starter")).toContainText("$84");
+  await expect(card("Starter")).toContainText("$7 a month, billed yearly");
+  await expect(card("Pro")).toContainText("$180");
+  await expect(card("Free").getByRole("button")).toHaveCount(0);
+  await expect(card("Starter").getByRole("button", { name: "Upgrade to Starter" })).toBeVisible();
+  await expect(card("Pro").getByRole("button", { name: "Upgrade to Pro" })).toBeVisible();
+  await expect(card("Free")).toContainText("Always shown");
+  await expect(card("Pro")).toContainText("Removable");
+  // No billing account before a first checkout, so no Manage billing.
+  await expect(main.getByRole("button", { name: "Manage billing" })).toHaveCount(0);
+
+  // Monthly by keyboard.
+  await page.getByRole("radio", { name: "Annual" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("radio", { name: "Monthly" })).toBeChecked();
+  await expect(card("Starter")).toContainText("$9");
+  await expect(card("Pro")).toContainText("$19");
+  await expect(card("Starter")).not.toContainText("billed yearly");
+
+  // On a phone the plans stack, with nothing wider than the screen.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(card("Pro").getByRole("button", { name: "Upgrade to Pro" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+});
+
+test("Plan and usage on Starter offers only Pro; on Pro nothing", async ({ page }) => {
+  await signIn(page);
+  const userId = await subscribe(page, "starter");
+  await page.goto(`${SETTINGS}/plan`);
+  const main = page.getByRole("main");
+  const card = (name: string) => main.getByRole("region", { name, exact: true });
+  await expect(card("Starter").getByText("Current plan")).toBeVisible();
+  await expect(main.getByRole("button", { name: /^Upgrade to/ })).toHaveCount(1);
+  await expect(card("Pro").getByRole("button", { name: "Upgrade to Pro" })).toBeVisible();
   await expect(main.getByText("0 / 10,000", { exact: true })).toBeVisible();
-  await main.getByRole("button", { name: "Upgrade" }).click();
-  await expect(page.getByRole("dialog", { name: "Paid plans are coming soon" })).toBeVisible();
+
+  await query("update subscription set plan_key = 'pro' where user_id = $1", [userId]);
+  await page.reload();
+  await expect(card("Pro").getByText("Current plan")).toBeVisible();
+  await expect(main.getByRole("button", { name: /^Upgrade/ })).toHaveCount(0);
+  // Nor in the sidebar.
+  await expect(page.getByRole("link", { name: "Upgrade" })).toHaveCount(0);
+});
+
+test("the sidebar's Upgrade leads to the plans", async ({ page }) => {
+  await signIn(page);
+  await page.goto(PROJECTS);
+  await page.getByRole("link", { name: "Upgrade" }).first().click();
+  await expect(page).toHaveURL(`${SETTINGS}/plan`);
 });
 
 test("export downloads this workspace's data as JSON, and only this workspace's", async ({
@@ -148,7 +206,7 @@ test("export downloads this workspace's data as JSON, and only this workspace's"
   expect(res.headers()["cache-control"]).toBe("no-store");
   expect(res.headers()["content-disposition"]).toMatch(/^attachment; filename="papertwig-/);
   const data = await res.json();
-  expect(data.workspace).toMatchObject({ name: "My workspace", plan: "starter" });
+  expect(data.workspace).toMatchObject({ name: "My workspace", plan: "free" });
   expect(data.members).toEqual([expect.objectContaining({ email, role: "owner" })]);
   expect(data.projects).toEqual([
     expect.objectContaining({ name: "Launch page", address: `${slug}.localhost:4302` }),

@@ -8,13 +8,15 @@ import {
   PHONE,
   publish,
   query,
+  subscribe,
   visit,
 } from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
-// Phase 5 slice 4: Settings › Webhooks. Every workspace is on Starter until billing (owner,
-// 2026-12-15), and Starter has one webhook. Endpoints with a delivery log are set up through
-// SQL; what Free sees (no webhooks) is covered by the unit tests of the plan checks.
+// Phase 5 slice 4: Settings › Webhooks. New workspaces are on Free (no webhooks), so each test
+// puts its workspace on Starter (one webhook) through SQL, as billing's webhook will. Endpoints
+// with a delivery log are set up through SQL; what Free sees is covered by the unit tests of
+// the plan checks.
 
 const SETTINGS = `${app}/dashboard/settings`;
 const WEBHOOKS = `${SETTINGS}/webhooks`;
@@ -29,6 +31,7 @@ async function signInNew(page: Page): Promise<string> {
   expect((await requestLink(page.request, email, ip)).status()).toBe(303);
   await page.goto(await magicLinkFor(email));
   await expect(page).toHaveURL(`${app}/dashboard/projects`);
+  await subscribe(page, "starter");
   return email;
 }
 

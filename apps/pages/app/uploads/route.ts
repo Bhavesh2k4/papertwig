@@ -25,7 +25,7 @@ export function POST(request: Request): Promise<Response> {
           readFromKv: (versionId) => readSnapshot(snapshots(), versionId),
           readFromDb: (live) => readLiveDefinition(db, live),
         }),
-      plan: workspacePlan,
+      plan: (workspaceId) => workspacePlan(db, workspaceId),
       newId: newUploadId,
       put: (t, id, bytes, type) =>
         putFile(uploads(), fileKey(t.workspaceId, t.formId, id), bytes, type),

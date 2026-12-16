@@ -21,6 +21,8 @@ type Row = { id: string; status: string; version_id: string; answers: Record<str
 // Slice 9: a response waits for the owners' daily summary (alerted_at null) unless it is
 // spam or hidden; submitting writes no outbox row (the summary's jobs come from the jobs
 // Worker's daily task). Each test signs in as a new user, so the workspace is its own.
+// Spam and responses past the monthly cap: form-responses.spec.ts end to end, and
+// submission.db.test.ts and response-digest.db.test.ts for what is stored and summarised.
 async function summaryStateOf(formId: string) {
   const waiting = await query(
     "select id from submission where form_id = $1 and alerted_at is null",
@@ -102,53 +104,4 @@ test("a visitor submits on a phone; a double click and a replay store one respon
     headers: { "content-type": "application/json", origin: "http://evil.localhost:4302" },
   });
   expect(foreign.status()).toBe(403);
-});
-
-test("past the monthly cap a response is kept and hidden; the visitor sees success", async ({
-  page,
-  context,
-}) => {
-  await signIn(page);
-  const { host, formUrl } = await newForm(page, "Feedback");
-  await addQuestion(page, "Short text", "Comment");
-  await publish(page);
-  const formId = formIdOf(formUrl);
-  // The Starter plan's 10,000 responses this month are used up.
-  await query(
-    `insert into usage_counter (workspace_id, metric, period, count)
-     select workspace_id, 'responses', to_char(now() at time zone 'utc', 'YYYY-MM'), 10000
-     from form where id = $1`,
-    [formId],
-  );
-
-  const visitor = await visit(context, `${host}/feedback`);
-  await visitor.getByLabel("Comment").fill("Great");
-  await humanChecked(visitor);
-  await visitor.getByRole("button", { name: "Submit" }).click();
-  await expect(visitor.getByRole("heading", { name: "Thank you" })).toBeVisible();
-  expect((await rowsOf(formId)).map((r) => r.status)).toEqual(["over_quota"]);
-  expect(await summaryStateOf(formId)).toEqual({ waiting: 0, jobs: 0 });
-});
-
-test("a filled honeypot is stored as spam and not counted", async ({ page, context }) => {
-  await signIn(page);
-  const { host, formUrl } = await newForm(page, "Contact");
-  await addQuestion(page, "Short text", "Message");
-  await publish(page);
-  const formId = formIdOf(formUrl);
-
-  const visitor = await visit(context, `${host}/contact`);
-  await visitor.getByLabel("Message").fill("Buy now");
-  // People never see this input; a bot filling every field does.
-  await visitor.locator("input[name=website]").fill("https://spam.example", { force: true });
-  await humanChecked(visitor);
-  await visitor.getByRole("button", { name: "Submit" }).click();
-  await expect(visitor.getByRole("heading", { name: "Thank you" })).toBeVisible();
-  expect((await rowsOf(formId)).map((r) => r.status)).toEqual(["spam"]);
-  const usage = await query(
-    "select count from usage_counter where metric = 'responses' and workspace_id = (select workspace_id from form where id = $1)",
-    [formId],
-  );
-  expect(usage).toEqual([]);
-  expect(await summaryStateOf(formId)).toEqual({ waiting: 0, jobs: 0 });
 });

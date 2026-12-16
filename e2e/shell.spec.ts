@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { Client } from "pg";
-import { openNewProject, projectAddress, projectName, signIn } from "./form-helpers";
+import { openNewProject, projectAddress, projectName, signIn, subscribe } from "./form-helpers";
 import { localEnv } from "./sign-in-helpers";
 
 // The app shell (Phase 1 slice 4; sidebar with projects, Phase 5b), on the production
@@ -45,10 +45,9 @@ test.describe("production build", () => {
     await expect(page).toHaveURL(`${prod}/`);
   });
 
-  // A laptop window (browser bars take ~110px of 900), a small laptop, a phone, a phone
-  // on its side, on both hosts.
+  // A small laptop (a 1440x900 window, ~789 tall inside, adds nothing over it), a phone,
+  // a phone on its side, on both hosts.
   for (const [width, height] of [
-    [1440, 789],
     [1280, 720],
     [390, 664],
     [844, 390],
@@ -166,6 +165,7 @@ test.describe("dashboard shell (signed in)", () => {
 
   test("old addresses open the same page of the last project used", async ({ page }) => {
     await signIn(page);
+    await subscribe(page, "starter"); // several projects; Starter's limits
     await newProject(page, "First");
     const second = await newProject(page, "Second");
     await open(page, "/dashboard");
@@ -191,6 +191,7 @@ test.describe("dashboard shell (signed in)", () => {
 
   test("a star keeps a project first, survives a reload and comes off again", async ({ page }) => {
     await signIn(page);
+    await subscribe(page, "starter"); // several projects; Starter's limits
     await newProject(page, "One");
     await newProject(page, "Two");
     await newProject(page, "Three");
@@ -227,7 +228,7 @@ test.describe("dashboard shell (signed in)", () => {
       "/dashboard/projects",
     );
     await menuButton.click();
-    await expect(page.getByRole("menu")).toContainText("Starter plan · just you");
+    await expect(page.getByRole("menu")).toContainText("Free plan · just you");
     await page.getByRole("menuitem", { name: "Invite people" }).click();
     await expect(page.getByRole("dialog", { name: "Invites are coming soon" })).toBeVisible();
     await page.getByRole("button", { name: "OK" }).click();
@@ -244,6 +245,7 @@ test.describe("dashboard shell (signed in)", () => {
 
   test("⌘K finds a project or a form by name and opens it", async ({ page }) => {
     await signIn(page);
+    await subscribe(page, "starter"); // several projects; Starter's limits
     const slug = await newProject(page, "Northwind");
     await newProject(page, "Orbit");
     await page.keyboard.press("ControlOrMeta+k");
@@ -268,6 +270,7 @@ test.describe("dashboard shell (signed in)", () => {
     page,
   }) => {
     await signIn(page);
+    await subscribe(page, "starter"); // several projects; Starter's limits
     const slug = await newProject(page, "Meter");
     const meter = page.getByRole("progressbar", { name: "Responses this month" });
     const fill = page.locator('[data-slot="progress-indicator"]');

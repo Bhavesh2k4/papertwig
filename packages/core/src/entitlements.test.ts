@@ -28,6 +28,8 @@ describe("plans", () => {
     const table = Object.fromEntries(plans.map((k) => [k, PLANS[k].limits]));
     expect(table).toEqual({
       free: {
+        workspaces: 1,
+        invites: 0,
         projects: 1,
         responses: 1_000,
         views: 50_000,
@@ -40,6 +42,8 @@ describe("plans", () => {
         submissionFileBytes: 25 * MB,
       },
       starter: {
+        workspaces: 3,
+        invites: 3,
         projects: 3,
         responses: 10_000,
         views: 250_000,
@@ -52,6 +56,8 @@ describe("plans", () => {
         submissionFileBytes: 100 * MB,
       },
       pro: {
+        workspaces: 5,
+        invites: 5,
         projects: 20,
         responses: 100_000,
         views: 2_000_000,

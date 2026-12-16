@@ -1,54 +1,35 @@
-"use client";
-
-import { Button } from "@papertwig/ui/components/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@papertwig/ui/components/dialog";
+import { buttonVariants } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
+import Link from "next/link";
 
-// A placeholder until billing (Phase 6): "Upgrade" says paid plans are not open yet,
-// rather than leading nowhere. Phase 6 points it at checkout. Owner, 2026-12-15.
+// "Upgrade" goes to Settings › Plan and usage, where the plans are compared and checkout
+// starts (Phase 6 slice 1). It replaces the "Paid plans are coming soon" placeholder of
+// 2026-12-15; while billing is off, that page says so.
 export function UpgradeButton({
   className,
   variant = "button",
+  onClick,
 }: {
   className?: string;
+  /** The sidebar closes itself on phones (only from client components). */
+  onClick?: () => void;
   /** "link": a green word in a line of text (the sidebar's usage meter). */
   variant?: "button" | "link";
 }) {
-  const trigger =
-    variant === "link" ? (
-      <button
-        type="button"
-        className={cn(
-          "rounded-sm font-semibold text-success underline-offset-2 outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring",
-          className,
-        )}
-      />
-    ) : (
-      <Button size="sm" className={className} />
-    );
   return (
-    <Dialog>
-      <DialogTrigger render={trigger}>Upgrade</DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Paid plans are coming soon</DialogTitle>
-          <DialogDescription>
-            Starter and Pro aren’t on sale yet. Until they are, nothing is charged.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose render={<Button />}>OK</DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Link
+      href="/dashboard/settings/plan"
+      onClick={onClick}
+      className={
+        variant === "link"
+          ? cn(
+              "rounded-sm font-semibold text-success underline-offset-2 outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring",
+              className,
+            )
+          : buttonVariants({ size: "sm", className })
+      }
+    >
+      Upgrade
+    </Link>
   );
 }

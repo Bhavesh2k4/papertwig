@@ -71,7 +71,7 @@ function deps(over: Partial<SubmitDeps> = {}) {
     findTarget: vi.fn(async (): Promise<SubmitTarget | null> => target),
     exists: vi.fn(async () => false),
     verify: vi.fn(async () => ({ ok: true }) as const),
-    plan: vi.fn(() => "free" as const),
+    plan: vi.fn(async () => "free" as const),
     store: vi.fn(
       async (): Promise<StoreSubmissionResult> => ({
         ok: true,
@@ -292,7 +292,7 @@ describe("handleSubmit and webhooks", () => {
 
   it("passes the key on a plan with webhooks and wakes the jobs Worker for the job", async () => {
     const d = deps({
-      plan: vi.fn(() => "starter" as const),
+      plan: vi.fn(async () => "starter" as const),
       store: vi.fn(
         async (): Promise<StoreSubmissionResult> => ({
           ok: true,

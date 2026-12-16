@@ -35,7 +35,7 @@ function deps(over: Partial<UploadDeps> = {}) {
     site,
     allow: vi.fn(async () => true),
     findLive: vi.fn(async (): Promise<LiveTarget | null> => target),
-    plan: vi.fn(() => "free" as const),
+    plan: vi.fn(async () => "free" as const),
     newId: () => "0193b0a0-0000-7000-8000-000000000001",
     put: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),

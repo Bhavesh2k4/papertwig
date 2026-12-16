@@ -255,10 +255,9 @@ test.describe("without JavaScript", () => {
 
 // The whole card fits the window: no scrolling either way, form and error states.
 for (const [width, height] of [
-  [1440, 900],
+  // 1440x900 and 390x844 add nothing: 1280x720 and 390x667 are smaller in the same layout.
   [1280, 720],
   [966, 644],
-  [390, 844],
   [390, 667],
 ] as const) {
   test(`${width}x${height}: sign-in fits without scrolling`, async ({ page }) => {

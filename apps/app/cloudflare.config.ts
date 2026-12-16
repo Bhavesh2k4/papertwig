@@ -60,6 +60,17 @@ export default defineConfig({
       // form analytics (Phase 5 slice 7; core self-visit.ts). Same value as the pages
       // Worker's.
       SELF_VISIT_KEY: bindings.secret(),
+      // Billing (Phase 6): the Dodo API key, its mode and the four products (plan and
+      // interval). All or none (lib/billing/config.ts): with none billing is off. Product ids
+      // are not secret; they are set like PAGES_URL because they differ per environment.
+      // Preview is always test mode.
+      DODO_PAYMENTS_API_KEY: bindings.secret(),
+      DODO_PAYMENTS_ENVIRONMENT:
+        mode === "preview" ? bindings.text("test_mode") : bindings.secret(),
+      DODO_PRODUCT_STARTER_MONTHLY: bindings.secret(),
+      DODO_PRODUCT_STARTER_YEARLY: bindings.secret(),
+      DODO_PRODUCT_PRO_MONTHLY: bindings.secret(),
+      DODO_PRODUCT_PRO_YEARLY: bindings.secret(),
       // Production only: the addresses that may create an account, comma-separated, until
       // terms and abuse handling (Phase 7). Preview and local builds leave it out: anyone.
       ...(mode === "production" ? { SIGNUP_EMAILS: bindings.secret() } : {}),
