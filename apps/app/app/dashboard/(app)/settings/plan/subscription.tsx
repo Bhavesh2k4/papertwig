@@ -46,7 +46,14 @@ function noticeText(notice: Notice): string {
  * Always rendered, so the message after Keep stays once the page refreshes without the
  * notice.
  */
-export function SubscriptionNotice({ notice }: { notice: Notice | null }) {
+export function SubscriptionNotice({
+  notice,
+  canKeep,
+}: {
+  notice: Notice | null;
+  /** Billing is on, so Keep can reach the provider. */
+  canKeep: boolean;
+}) {
   const [state, action, pending] = useActionState(keepAction, MANAGE_IDLE);
   if (state.status === "done") {
     return (
@@ -61,7 +68,7 @@ export function SubscriptionNotice({ notice }: { notice: Notice | null }) {
     <Alert role={urgent ? "alert" : "status"} variant={urgent ? "destructive" : "default"}>
       <AlertDescription className="grid gap-3">
         <p>{noticeText(notice)}</p>
-        {notice.kind === "ending" || notice.kind === "scheduled" ? (
+        {canKeep && (notice.kind === "ending" || notice.kind === "scheduled") ? (
           <form action={action} className="grid justify-items-start gap-1.5">
             <input
               type="hidden"

@@ -70,10 +70,11 @@ function billedLine(sub: SubscriptionDetails | null): string | null {
   return [billed, end].filter(Boolean).join(" · ") || null;
 }
 
-function subscribedOf(sub: SubscriptionDetails | null): Subscribed | null {
+function subscribedOf(sub: SubscriptionDetails | null, billingOn: boolean): Subscribed | null {
   if (!sub || !hasLiveSubscription(sub.status)) return null;
-  const locked =
-    sub.status === "past_due" || sub.status === "on_hold"
+  const locked = !billingOn
+    ? BILLING_ERRORS.off
+    : sub.status === "past_due" || sub.status === "on_hold"
       ? BILLING_ERRORS.paymentDue
       : sub.status !== "active"
         ? BILLING_ERRORS.notSubscribed
@@ -120,7 +121,7 @@ export default async function PlanPage({
           </AlertDescription>
         </Alert>
       ) : null}
-      {billingOn ? <SubscriptionNotice notice={noticeOf(sub)} /> : null}
+      <SubscriptionNotice notice={noticeOf(sub)} canKeep={billingOn} />
       <Group>
         <Row
           title={<span className="text-lg font-semibold leading-tight">{plan.name}</span>}
@@ -142,7 +143,11 @@ export default async function PlanPage({
         >
           Plans
         </h2>
-        <PlanPicker current={workspace.plan} billingOn={billingOn} subscribed={subscribedOf(sub)} />
+        <PlanPicker
+          current={workspace.plan}
+          billingOn={billingOn}
+          subscribed={subscribedOf(sub, billingOn)}
+        />
         <p className="px-0.5 text-[0.8125rem] text-muted-foreground">
           Payments are processed by Dodo Payments, our merchant of record. By upgrading or switching
           you agree to our{" "}

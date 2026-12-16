@@ -215,7 +215,8 @@ export function PlanPicker({
   /** Set when the owner has a live subscription: switching, not checkout. */
   subscribed: Subscribed | null;
 }) {
-  return subscribed && billingOn ? (
+  // A subscriber is never offered a second checkout, even while billing is off.
+  return subscribed ? (
     <SwitchPicker current={current} subscribed={subscribed} />
   ) : (
     <CheckoutPicker current={current} billingOn={billingOn} />

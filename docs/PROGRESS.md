@@ -32,6 +32,9 @@ preview and production with the next deploy.
   the one failure (shell's keyboard walk to Settings) passed alone (shell.spec 20/20). New
   e2e: the subscriber's switch dialog, and notices for ending, waiting switch, past due and
   on hold. Looked at 1440px and 390px.
+- CI's e2e env gets placeholder Dodo values (test mode), so billing is on there as on every
+  deployed Worker; no test calls Dodo. A subscriber sees their own state even with billing
+  off, with Switch disabled and no Keep, never a second checkout.
 - Not tested: real switches, Keep and price previews against Dodo (e2e stops before calling
   Dodo, whose ids it doesn't have). To try on preview in test mode: upgrade, downgrade,
   monthly to annual, cancel then Keep, a waiting switch then Keep.

@@ -151,6 +151,13 @@ jobs:
             echo "TURNSTILE_SITE_KEY=1x00000000000000000000AA"
             echo "TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA"
             echo "SIGNUP_EMAILS="
+            # Billing on, as on every deployed Worker; no test calls Dodo with these.
+            echo "DODO_PAYMENTS_API_KEY=ci-placeholder"
+            echo "DODO_PAYMENTS_ENVIRONMENT=test_mode"
+            echo "DODO_PRODUCT_STARTER_MONTHLY=pdt_ci_sm"
+            echo "DODO_PRODUCT_STARTER_YEARLY=pdt_ci_sy"
+            echo "DODO_PRODUCT_PRO_MONTHLY=pdt_ci_pm"
+            echo "DODO_PRODUCT_PRO_YEARLY=pdt_ci_py"
           } > secrets/.env
       - run: pnpm db:migrate
       - run: pnpm e2e --shard=${{ matrix.shard }}/3
