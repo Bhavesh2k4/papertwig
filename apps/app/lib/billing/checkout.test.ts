@@ -18,6 +18,10 @@ function provider(overrides: Partial<BillingProvider> = {}): BillingProvider {
     verifyWebhook: vi.fn(() => null),
     getSubscription: vi.fn(),
     subscriptionOfPayment: vi.fn(),
+    previewChange: vi.fn(),
+    changePlan: vi.fn(),
+    cancelScheduledChange: vi.fn(),
+    resume: vi.fn(),
     ...overrides,
   };
 }

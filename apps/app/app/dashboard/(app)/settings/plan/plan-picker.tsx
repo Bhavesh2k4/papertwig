@@ -1,22 +1,33 @@
 "use client";
 
-import type { BillingInterval } from "@papertwig/core/billing";
+import type { BillingInterval, PaidPlanKey } from "@papertwig/core/billing";
 import { PLANS, type PlanKey } from "@papertwig/core/plans";
 import { Badge } from "@papertwig/ui/components/badge";
 import { Button } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
-import { useActionState, useEffect, useState } from "react";
-import { PLAN_ORDER, priceOf } from "@/lib/plan-compare.ts";
+import { type ReactNode, useActionState, useEffect, useState } from "react";
+import { choiceName, PLAN_ORDER, priceOf } from "@/lib/plan-compare.ts";
 import { PlanLines } from "../../../../plan-lines";
 import { FormError } from "../../../form-error";
 import { startCheckoutAction } from "./actions";
 import { IDLE } from "./billing-state";
+import { SwitchDialog } from "./subscription";
 
-// Free, Starter and Pro side by side (stacked on phones), Annual chosen first. The current
-// plan is marked, plans below it are greyed, plans above it have Upgrade. One form: the
-// interval radios and the plan of the Upgrade button pressed are all that is sent.
+// Free, Starter and Pro side by side (stacked on phones). The current plan is marked.
+// Without a subscription: Annual chosen first, Upgrade on plans above the current one, plans
+// below greyed; one form sends the interval and the plan of the button pressed. With one
+// (slice 4): the subscription's interval chosen first, and Switch on every other paid plan
+// and interval, confirmed in a dialog; moving to Free is cancelling, in Manage billing.
 
 const RANK: Readonly<Record<PlanKey, number>> = { free: 0, starter: 1, pro: 2 };
+
+/** The owner's live subscription; `locked` says why it can't be switched now. */
+export type Subscribed = {
+  plan: PaidPlanKey;
+  /** Null for a subscription saved before slice 4; the switch reads it again. */
+  interval: BillingInterval | null;
+  locked: string | null;
+};
 
 function IntervalSwitch({
   value,
@@ -56,34 +67,27 @@ function PlanCard({
   planKey,
   current,
   interval,
-  billingOn,
-  busy,
-  opening,
-  onChoose,
+  muted,
+  children,
 }: {
   planKey: PlanKey;
   current: PlanKey;
   interval: BillingInterval;
-  billingOn: boolean;
-  /** A checkout is being opened (for any plan). */
-  busy: boolean;
-  /** It is this plan's. */
-  opening: boolean;
-  onChoose: () => void;
+  muted: boolean;
+  /** The card's button, if any. */
+  children?: ReactNode;
 }) {
   const plan = PLANS[planKey];
   const price = priceOf(plan, interval);
-  const isCurrent = planKey === current;
-  const below = RANK[planKey] < RANK[current];
   const headingId = `plan-${planKey}`;
   return (
     <section
       aria-labelledby={headingId}
       className={cn(
         "grid content-start gap-4 rounded-xl border p-4",
-        isCurrent
+        planKey === current
           ? "border-foreground bg-card"
-          : below
+          : muted
             ? "border-border bg-muted"
             : "border-border bg-card",
       )}
@@ -92,7 +96,7 @@ function PlanCard({
         <h3 id={headingId} className="text-base font-semibold">
           {plan.name}
         </h3>
-        {isCurrent ? <Badge variant="secondary">Current plan</Badge> : null}
+        {planKey === current ? <Badge variant="secondary">Current plan</Badge> : null}
       </div>
       <div>
         <p className="flex items-baseline gap-1.5">
@@ -101,23 +105,13 @@ function PlanCard({
         </p>
         <p className="min-h-5 text-[0.8125rem] text-muted-foreground">{price.note}</p>
       </div>
-      {RANK[planKey] > RANK[current] ? (
-        <Button
-          type="submit"
-          name="plan"
-          value={planKey}
-          disabled={!billingOn || busy}
-          onClick={onChoose}
-        >
-          {opening ? "Opening checkout…" : `Upgrade to ${plan.name}`}
-        </Button>
-      ) : null}
+      {children}
       <PlanLines plan={plan} />
     </section>
   );
 }
 
-export function PlanPicker({ current, billingOn }: { current: PlanKey; billingOn: boolean }) {
+function CheckoutPicker({ current, billingOn }: { current: PlanKey; billingOn: boolean }) {
   const [interval, setPeriod] = useState<BillingInterval>("yearly");
   const [chosen, setChosen] = useState<PlanKey | null>(null);
   const [state, action, pending] = useActionState(startCheckoutAction, IDLE);
@@ -144,13 +138,86 @@ export function PlanPicker({ current, billingOn }: { current: PlanKey; billingOn
             planKey={key}
             current={current}
             interval={interval}
-            billingOn={billingOn}
-            busy={going}
-            opening={going && chosen === key}
-            onChoose={() => setChosen(key)}
-          />
+            muted={RANK[key] < RANK[current]}
+          >
+            {RANK[key] > RANK[current] ? (
+              <Button
+                type="submit"
+                name="plan"
+                value={key}
+                disabled={!billingOn || going}
+                onClick={() => setChosen(key)}
+              >
+                {going && chosen === key ? "Opening checkout…" : `Upgrade to ${PLANS[key].name}`}
+              </Button>
+            ) : null}
+          </PlanCard>
         ))}
       </div>
     </form>
+  );
+}
+
+function SwitchPicker({ current, subscribed }: { current: PlanKey; subscribed: Subscribed }) {
+  const [interval, setPeriod] = useState<BillingInterval>(subscribed.interval ?? "yearly");
+  const currentName = subscribed.interval
+    ? choiceName({ plan: subscribed.plan, interval: subscribed.interval })
+    : PLANS[subscribed.plan].name;
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <IntervalSwitch value={interval} onChange={setPeriod} />
+        {subscribed.locked ? (
+          <p className="text-[0.8125rem] text-muted-foreground">{subscribed.locked}</p>
+        ) : null}
+      </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        {PLAN_ORDER.map((key) => (
+          <PlanCard
+            key={key}
+            planKey={key}
+            current={current}
+            interval={interval}
+            muted={key === "free"}
+          >
+            {key === "free" ? (
+              <p className="text-[0.8125rem] text-muted-foreground">
+                To move to Free, cancel in Manage billing. You keep your plan until the period ends.
+              </p>
+            ) : key === subscribed.plan && interval === subscribed.interval ? null : (
+              <SwitchDialog
+                label={
+                  key !== subscribed.plan
+                    ? `Switch to ${PLANS[key].name}`
+                    : interval === "yearly"
+                      ? "Switch to annual billing"
+                      : "Switch to monthly billing"
+                }
+                current={currentName}
+                target={{ plan: key, interval }}
+                disabled={subscribed.locked !== null}
+              />
+            )}
+          </PlanCard>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function PlanPicker({
+  current,
+  billingOn,
+  subscribed,
+}: {
+  current: PlanKey;
+  billingOn: boolean;
+  /** Set when the owner has a live subscription: switching, not checkout. */
+  subscribed: Subscribed | null;
+}) {
+  return subscribed && billingOn ? (
+    <SwitchPicker current={current} subscribed={subscribed} />
+  ) : (
+    <CheckoutPicker current={current} billingOn={billingOn} />
   );
 }

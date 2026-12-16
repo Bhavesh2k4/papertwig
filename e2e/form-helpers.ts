@@ -132,8 +132,8 @@ export async function query<T extends Record<string, unknown>>(
 }
 
 /**
- * Puts the signed-in person on a paid plan, as the payment provider's webhook will (Phase 6
- * slice 2); their workspace then has it. New accounts are on Free (DECISIONS 2026-12-16).
+ * Puts the signed-in person on a paid plan, billed monthly, as the payment provider's webhook
+ * will (Phase 6 slice 2); their workspace then has it. New accounts are on Free (DECISIONS 2026-12-16).
  * The person is found from the page's session cookie, so any spec's own sign-in works.
  * Returns their user id.
  */
@@ -145,8 +145,9 @@ export async function subscribe(page: Page, plan: "starter" | "pro" = "starter")
   if (!token) throw new Error("not signed in");
   const rows = await query<{ id: string }>(
     `insert into subscription (user_id, provider, provider_customer_id,
-       provider_subscription_id, plan_key, status)
-     select s.user_id, 'dodo', 'cus_e2e_' || s.user_id, 'sub_e2e_' || s.user_id, $2, 'active'
+       provider_subscription_id, plan_key, status, interval)
+     select s.user_id, 'dodo', 'cus_e2e_' || s.user_id, 'sub_e2e_' || s.user_id, $2, 'active',
+       'monthly'
      from session s where s.token = $1
      returning user_id as id`,
     [token, plan],

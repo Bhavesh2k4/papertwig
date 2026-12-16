@@ -3,7 +3,12 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getBillingCustomer, getSubscriptionPlan, saveBillingCustomer } from "./billing.ts";
+import {
+  getBillingCustomer,
+  getSubscriptionDetails,
+  getSubscriptionPlan,
+  saveBillingCustomer,
+} from "./billing.ts";
 import type { Db } from "./outbox.ts";
 import { member, organization, user } from "./schema/auth.ts";
 import { billingCustomer, subscription } from "./schema/billing.ts";
@@ -199,5 +204,79 @@ describe("subscription and plan", () => {
     const a = await person();
     await subscribe(a.userId, "starter", "active");
     await expect(subscribe(a.userId, "pro", "active")).rejects.toThrow();
+  });
+});
+
+describe("subscription details", () => {
+  it("none without a subscription; A cannot read B's", async () => {
+    const a = await person();
+    const b = await person();
+    await subscribe(b.userId, "pro", "active");
+    expect(await getSubscriptionDetails(a.userId, db)).toBeNull();
+    expect((await getSubscriptionDetails(b.userId, db))?.planKey).toBe("pro");
+  });
+
+  it("gives the plan, interval, cancel and waiting switch", async () => {
+    const a = await person();
+    const at = new Date("2027-12-16T00:00:00Z");
+    await db.insert(subscription).values({
+      userId: a.userId,
+      provider: "dodo",
+      providerCustomerId: `cus_${uuidv7()}`,
+      providerSubscriptionId: "sub_details",
+      planKey: "pro",
+      status: "active",
+      interval: "yearly",
+      currentPeriodEnd: at,
+      cancelAtPeriodEnd: true,
+      scheduledPlanKey: "starter",
+      scheduledInterval: "monthly",
+      scheduledAt: at,
+    });
+    expect(await getSubscriptionDetails(a.userId, db)).toEqual({
+      providerSubscriptionId: "sub_details",
+      status: "active",
+      planKey: "pro",
+      current: { plan: "pro", interval: "yearly" },
+      currentPeriodEnd: at,
+      cancelAtPeriodEnd: true,
+      scheduledChange: { plan: "starter", interval: "monthly", at },
+    });
+  });
+
+  it("has no current choice before the interval is known (saved before slice 4)", async () => {
+    const a = await person();
+    await subscribe(a.userId, "starter", "active");
+    expect(await getSubscriptionDetails(a.userId, db)).toMatchObject({
+      current: null,
+      cancelAtPeriodEnd: false,
+      scheduledChange: null,
+    });
+  });
+
+  it("refuses an unknown interval, and a waiting switch missing a part", async () => {
+    const row = (userId: string) => ({
+      userId,
+      provider: "dodo",
+      providerCustomerId: `cus_${uuidv7()}`,
+      providerSubscriptionId: `sub_${uuidv7()}`,
+      planKey: "pro",
+      status: "active",
+    });
+    const a = await person();
+    await expect(
+      db.insert(subscription).values({ ...row(a.userId), interval: "weekly" }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(subscription).values({ ...row(a.userId), scheduledPlanKey: "starter" }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(subscription).values({
+        ...row(a.userId),
+        scheduledPlanKey: "free",
+        scheduledInterval: "monthly",
+        scheduledAt: new Date(),
+      }),
+    ).rejects.toThrow();
   });
 });

@@ -2,6 +2,27 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: Phase 6 slice 4a (switching plans, keeping a plan)
+
+- **Slice 4 is split** (owner): 4a lets a subscriber switch plan or interval, undo a cancel or
+  a waiting switch, and see what is set to happen; 4b brings the badge toggle, instant
+  response emails, the views meter and notice, and a downgrade test.
+- **Switching up charges now, switching down waits** for the period's end, as Dodo's
+  proration works; monthly to yearly counts as up, yearly to monthly as down. A failed
+  payment leaves the plan as it was (`prevent_change`). Change if: customers ask to move
+  down at once with a credit.
+- **On hold is Free at once, deleting nothing** (owner): Dodo's past_due retries are the
+  grace. The page asks the owner to update their card in Manage billing. Change if: Dodo's
+  retry window turns out too short for real customers.
+- **Extra projects after a downgrade stay live** (owner); only adding more is blocked (4b
+  checks it). **The badge shows by default on paid plans** and the owner switches it off (4b).
+- **After a change the app reads the subscription again from Dodo** and saves it, under the
+  webhook's lock, instead of waiting for the webhook, so the page is right at once.
+- **Moving to Free is cancelling**, in Dodo's portal, keeping the plan to the period's end;
+  the Plan page has no Switch to Free.
+- Schema: `subscription` gains interval, cancel_at_period_end and the scheduled switch
+  (migration 0024; owner approved).
+
 ## 2026-12-16: Phase 6 slice 3 (policy drafts, pricing page)
 
 - **A public `/pricing` page and a plain home page now** (owner), not in Phase 12: Dodo

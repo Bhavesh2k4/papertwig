@@ -166,23 +166,106 @@ test("the tabs: Plan and usage shows the plan, what is used and the plans to com
   );
 });
 
-test("Plan and usage on Starter offers only Pro; on Pro nothing", async ({ page }) => {
+// Phase 6 slice 4: a subscriber switches in place of upgrading. The subscription is made
+// through SQL with an id Dodo doesn't know, so these stop before anything asks Dodo: the
+// dialog's date for a switch down comes from our own record. Real switches are tried on
+// preview in Dodo's test mode.
+const RENEWS = "2027-01-16T00:00:00Z";
+
+test("a subscriber switches plan or interval in place of upgrading", async ({ page }) => {
   await signIn(page);
   const userId = await subscribe(page, "starter");
+  await query("update subscription set current_period_end = $2 where user_id = $1", [
+    userId,
+    RENEWS,
+  ]);
   await page.goto(`${SETTINGS}/plan`);
   const main = page.getByRole("main");
   const card = (name: string) => main.getByRole("region", { name, exact: true });
+  await expect(
+    main.getByText("Your current plan · Billed monthly · renews 16 January 2027"),
+  ).toBeVisible();
   await expect(card("Starter").getByText("Current plan")).toBeVisible();
-  await expect(main.getByRole("button", { name: /^Upgrade to/ })).toHaveCount(1);
-  await expect(card("Pro").getByRole("button", { name: "Upgrade to Pro" })).toBeVisible();
   await expect(main.getByText("0 / 10,000", { exact: true })).toBeVisible();
+  // Their own interval is chosen first; nothing offers a second checkout.
+  await expect(page.getByRole("radio", { name: "Monthly" })).toBeChecked();
+  await expect(main.getByRole("button", { name: /^Upgrade/ })).toHaveCount(0);
+  await expect(card("Starter").getByRole("button")).toHaveCount(0);
+  await expect(card("Pro").getByRole("button", { name: "Switch to Pro" })).toBeEnabled();
+  await expect(card("Free")).toContainText("To move to Free, cancel in Manage billing");
+  await page.getByRole("radio", { name: "Annual" }).check({ force: true });
+  await expect(
+    card("Starter").getByRole("button", { name: "Switch to annual billing" }),
+  ).toBeEnabled();
 
-  await query("update subscription set plan_key = 'pro' where user_id = $1", [userId]);
+  await query("update subscription set plan_key = 'pro', interval = 'yearly' where user_id = $1", [
+    userId,
+  ]);
   await page.reload();
   await expect(card("Pro").getByText("Current plan")).toBeVisible();
-  await expect(main.getByRole("button", { name: /^Upgrade/ })).toHaveCount(0);
-  // Nor in the sidebar.
+  await expect(page.getByRole("radio", { name: "Annual" })).toBeChecked();
   await expect(page.getByRole("link", { name: "Upgrade" })).toHaveCount(0);
+  // A switch down waits for the period's end, and says so before anything changes.
+  await card("Starter").getByRole("button", { name: "Switch to Starter" }).click();
+  const dialog = page.getByRole("dialog", { name: "Switch to Starter, billed yearly?" });
+  await expect(dialog).toContainText(
+    "You keep Pro, billed yearly until 16 January 2027. Then your plan moves to Starter, billed yearly",
+  );
+  await expect(dialog).toContainText("Nothing is charged now.");
+  await expect(dialog.getByRole("button", { name: "Switch on 16 January 2027" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(card("Pro").getByText("Current plan")).toBeVisible();
+});
+
+test("the Plan page says what is set to happen to a subscription", async ({ page }) => {
+  await signIn(page);
+  const userId = await subscribe(page, "pro");
+  const set = (sql: string) =>
+    query(`update subscription set ${sql} where user_id = $1`, [userId]).then(() => page.reload());
+  await page.goto(`${SETTINGS}/plan`);
+  const main = page.getByRole("main");
+  const card = (name: string) => main.getByRole("region", { name, exact: true });
+
+  await set(`current_period_end = '${RENEWS}', cancel_at_period_end = true`);
+  await expect(main.getByRole("status")).toContainText(
+    "Your Pro plan ends on 16 January 2027. This workspace then moves to Free; nothing is deleted.",
+  );
+  await expect(main.getByRole("button", { name: "Keep Pro" })).toBeVisible();
+  await expect(main.getByText("Billed monthly · ends 16 January 2027")).toBeVisible();
+  await expect(
+    main.getByText("Your plan is set to end. Keep it first, then switch."),
+  ).toBeVisible();
+  await expect(card("Starter").getByRole("button", { name: "Switch to Starter" })).toBeDisabled();
+
+  await set(
+    `cancel_at_period_end = false, scheduled_plan_key = 'starter',
+     scheduled_interval = 'monthly', scheduled_at = '${RENEWS}'`,
+  );
+  await expect(main.getByRole("status")).toContainText(
+    "Your plan moves to Starter, billed monthly on 16 January 2027. You keep Pro until then.",
+  );
+  await expect(main.getByRole("button", { name: "Keep Pro" })).toBeVisible();
+  await expect(card("Starter").getByRole("button", { name: "Switch to Starter" })).toBeEnabled();
+
+  await set(
+    `status = 'past_due', scheduled_plan_key = null, scheduled_interval = null,
+     scheduled_at = null`,
+  );
+  await expect(main.getByRole("alert")).toContainText(
+    "Your last payment didn’t go through. Dodo Payments will try again; update your card in Manage billing to keep Pro.",
+  );
+  await expect(card("Pro").getByText("Current plan")).toBeVisible();
+  await expect(card("Starter").getByRole("button", { name: "Switch to Starter" })).toBeDisabled();
+
+  // On hold: Free at once, nothing deleted, no second checkout offered.
+  await set("status = 'on_hold'");
+  await expect(main.getByRole("alert")).toContainText(
+    "Your payment failed, so this workspace is on Free for now. Nothing is deleted.",
+  );
+  await expect(card("Free").getByText("Current plan")).toBeVisible();
+  await expect(main.getByRole("button", { name: /^Upgrade/ })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Keep Pro" })).toHaveCount(0);
 });
 
 test("the sidebar's Upgrade leads to the plans", async ({ page }) => {

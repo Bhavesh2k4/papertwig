@@ -34,7 +34,8 @@ export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
 // An active subscription gives its plan, and so does one past due: the processor is still
 // retrying a failed renewal inside its grace window (owner, 2026-12-16). On hold, after
-// that window, is Free until Phase 6 slice 4 decides grace.
+// that window, is Free at once, deleting nothing; the Plan page asks for a new card (owner,
+// Phase 6 slice 4: the processor's past-due window is the grace).
 const ENTITLED: readonly SubscriptionStatus[] = ["active", "past_due"];
 
 // Still able to charge: a second checkout would bill the customer twice.
@@ -45,6 +46,16 @@ export type SubscriptionPlan = { planKey: PaidPlanKey; status: SubscriptionStatu
 /** A stored status, or null if it is not one of ours. */
 export function readSubscriptionStatus(status: string): SubscriptionStatus | null {
   return SUBSCRIPTION_STATUSES.find((s) => s === status) ?? null;
+}
+
+/** A stored paid plan, or null if it is not one of ours. */
+export function readPaidPlan(value: string | null): PaidPlanKey | null {
+  return PAID_PLANS.find((p) => p === value) ?? null;
+}
+
+/** A stored billing interval, or null if it is not one of ours. */
+export function readInterval(value: string | null): BillingInterval | null {
+  return BILLING_INTERVALS.find((i) => i === value) ?? null;
 }
 
 /** A stored row's plan and status, or null if either is not one of ours (then: Free). */
@@ -66,12 +77,58 @@ export function hasLiveSubscription(status: SubscriptionStatus | null): boolean 
 
 const RANK: Readonly<Record<PlanKey, number>> = { free: 0, starter: 1, pro: 2 };
 
+export type PlanChoice = { plan: PaidPlanKey; interval: BillingInterval };
+
+/**
+ * When a subscriber's switch applies (Phase 6 slice 4). Up a plan, or from monthly to
+ * yearly on the same plan: now, charging the prorated difference. Down a plan, or yearly
+ * to monthly: at the end of the period paid for, so nothing paid for is lost. The plan
+ * decides before the interval: Starter yearly to Pro monthly is up.
+ */
+export function changeKind(current: PlanChoice, target: PlanChoice): "now" | "period_end" | "same" {
+  if (current.plan === target.plan && current.interval === target.interval) return "same";
+  if (current.plan !== target.plan) {
+    return RANK[target.plan] > RANK[current.plan] ? "now" : "period_end";
+  }
+  return target.interval === "yearly" ? "now" : "period_end";
+}
+
 /** Upgrade buttons are shown only for plans above the current one. */
 export function isUpgrade(current: PlanKey, target: PlanKey): boolean {
   return RANK[target] > RANK[current];
 }
 
 export type CheckoutRefusal = "not_allowed" | "not_upgrade" | "subscribed" | "off";
+
+export type SwitchRefusal =
+  | "not_allowed"
+  | "off"
+  | "notSubscribed"
+  | "paymentDue"
+  | "ending"
+  | "same";
+
+/** Why a subscriber may not switch plan or interval, or null. */
+export function switchRefusal(input: {
+  canManage: boolean;
+  billingOn: boolean;
+  subscription: {
+    status: SubscriptionStatus;
+    cancelAtPeriodEnd: boolean;
+    current: PlanChoice | null;
+  } | null;
+  target: PlanChoice;
+}): SwitchRefusal | null {
+  if (!input.canManage) return "not_allowed";
+  if (!input.billingOn) return "off";
+  const sub = input.subscription;
+  if (!sub?.current) return "notSubscribed";
+  if (sub.status === "past_due" || sub.status === "on_hold") return "paymentDue";
+  if (sub.status !== "active") return "notSubscribed";
+  if (sub.cancelAtPeriodEnd) return "ending";
+  if (changeKind(sub.current, input.target) === "same") return "same";
+  return null;
+}
 
 /**
  * Why a checkout may not start, or null. A person who already pays changes plan another
@@ -94,8 +151,13 @@ export function checkoutRefusal(input: {
 export const BILLING_ERRORS = {
   not_allowed: "Only the workspace owner can change the plan.",
   not_upgrade: "That plan isn’t an upgrade from your current one.",
-  subscribed:
-    "You already have a subscription. Moving between paid plans opens soon; nothing was charged.",
+  subscribed: "You already have a subscription: switch plans on this page. Nothing was charged.",
+  notSubscribed: "You don’t have a subscription to change. Nothing was charged.",
+  paymentDue: "Your last payment didn’t go through. Update your card in Manage billing first.",
+  ending: "Your plan is set to end. Keep it first, then switch.",
+  same: "That’s already your plan.",
+  notEnding: "Your plan isn’t set to end.",
+  noSwitch: "No change is waiting for the end of this period.",
   off: "Paid plans aren’t on sale yet. Nothing was charged.",
   unavailable: "Couldn’t reach the payment provider. Nothing was charged; please try again.",
   noCustomer: "You don’t have a billing account yet.",
@@ -115,14 +177,28 @@ export type BillingWebhook = {
   subject: { kind: "subscription" | "payment"; id: string } | null;
 };
 
-/** A subscription as the processor has it now. `planKey` is null for a product not ours. */
+/** A switch waiting for the end of the period paid for. */
+export type ScheduledChange = PlanChoice & { at: Date };
+
+/**
+ * A subscription as the processor has it now. `planKey` (and `interval`) are null for a
+ * product not ours; `scheduledChange` is null when none is waiting or it is to a product
+ * not ours.
+ */
 export type ProviderSubscription = {
   subscriptionId: string;
   customerId: string;
   planKey: PaidPlanKey | null;
+  interval: BillingInterval | null;
   status: SubscriptionStatus;
   currentPeriodEnd: Date | null;
+  /** Ends at `currentPeriodEnd` instead of renewing. */
+  cancelAtPeriodEnd: boolean;
+  scheduledChange: ScheduledChange | null;
 };
+
+/** What switching now costs, in the currency's smallest unit, before tax is known. */
+export type ChangePreview = { ok: true; amount: number; currency: string } | BillingFailure;
 
 export interface BillingProvider {
   /** Stored in our tables' `provider` column. */
@@ -151,4 +227,16 @@ export interface BillingProvider {
   subscriptionOfPayment(
     paymentId: string,
   ): Promise<{ ok: true; subscriptionId: string | null } | BillingFailure>;
+  /** What switching now would charge (Phase 6 slice 4). */
+  previewChange(subscriptionId: string, target: PlanChoice): Promise<ChangePreview>;
+  /** Switches now (charging the prorated difference) or at the end of the period. */
+  changePlan(
+    subscriptionId: string,
+    target: PlanChoice,
+    when: "now" | "period_end",
+  ): Promise<{ ok: true } | BillingFailure>;
+  /** Drops a switch waiting for the end of the period. */
+  cancelScheduledChange(subscriptionId: string): Promise<{ ok: true } | BillingFailure>;
+  /** Undoes a cancel set for the end of the period: the plan renews again. */
+  resume(subscriptionId: string): Promise<{ ok: true } | BillingFailure>;
 }
