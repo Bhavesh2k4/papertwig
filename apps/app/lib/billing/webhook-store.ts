@@ -1,5 +1,7 @@
 import {
   lockProviderSubscription,
+  markPendingUpgrade,
+  pendingUpgradeOf,
   recordBillingEvent,
   saveSubscription,
   userOfBillingCustomer,
@@ -13,6 +15,8 @@ export function webhookStore(tx: Tx, provider: string): WebhookStore {
     record: (event) => recordBillingEvent(tx, { provider, ...event }),
     lock: (id) => lockProviderSubscription(tx, provider, id),
     userOf: (id) => userOfBillingCustomer(tx, provider, id),
-    save: (userId, state) => saveSubscription(tx, userId, { provider, ...state }),
+    pendingUpgrade: (userId) => pendingUpgradeOf(tx, userId),
+    markPending: (id, pending) => markPendingUpgrade(tx, provider, id, pending),
+    save: (userId, state, upgrade) => saveSubscription(tx, userId, { provider, ...state }, upgrade),
   };
 }

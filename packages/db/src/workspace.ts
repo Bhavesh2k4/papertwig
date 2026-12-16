@@ -1,8 +1,9 @@
 import type { PlanKey } from "@papertwig/core";
-import { planOf, readSubscriptionPlan } from "@papertwig/core/billing";
+import { planOf } from "@papertwig/core/billing";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { uuidv7 } from "uuidv7";
+import { type EntitlementRow, entitlementColumns, entitlementOf } from "./billing.ts";
 import type { Db } from "./outbox.ts";
 import { member, organization } from "./schema/auth.ts";
 import { subscription } from "./schema/billing.ts";
@@ -22,14 +23,14 @@ export const DEFAULT_WORKSPACE_NAME = "My workspace";
 
 export type Workspace = { id: WorkspaceId; name: string; role: string; plan: PlanKey };
 
-// The account pays, not the workspace (owner, 2026-12-16): a workspace's plan is its
-// owner's subscription's while that is active, otherwise Free (core planOf). Rows come
-// from the payment provider's webhooks. `owner` is the workspace's owner membership.
+// The account pays, not the workspace (owner, 2026-12-16): a workspace's plan is its owner's,
+// decided by core planOf from their subscription row and the time now (a plan given while a
+// payment processes, a week's grace after one fails). Rows come from the payment provider's
+// webhooks. `owner` is the workspace's owner membership.
 const owner = alias(member, "owner");
 
-function planFrom(row: { planKey: string | null; status: string | null } | undefined): PlanKey {
-  if (!row?.planKey || !row.status) return "free";
-  return planOf(readSubscriptionPlan(row.planKey, row.status));
+function planFrom(row: EntitlementRow | undefined): PlanKey {
+  return planOf(row ? entitlementOf(row) : null, new Date());
 }
 
 /**
@@ -38,7 +39,7 @@ function planFrom(row: { planKey: string | null; status: string | null } | undef
  */
 export async function workspacePlan(db: Db | Tx, workspaceId: string): Promise<PlanKey> {
   const [row] = await db
-    .select({ planKey: subscription.planKey, status: subscription.status })
+    .select(entitlementColumns)
     .from(owner)
     .innerJoin(subscription, eq(subscription.userId, owner.userId))
     .where(and(eq(owner.organizationId, workspaceId), eq(owner.role, "owner")))
@@ -55,8 +56,7 @@ export async function findWorkspace(db: Db | Tx, userId: string): Promise<Worksp
       id: organization.id,
       name: organization.name,
       role: member.role,
-      planKey: subscription.planKey,
-      status: subscription.status,
+      ...entitlementColumns,
     })
     .from(member)
     .innerJoin(organization, eq(organization.id, member.organizationId))

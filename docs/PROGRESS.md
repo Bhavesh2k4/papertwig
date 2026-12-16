@@ -2,17 +2,38 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 06-billing-domains. Slices 1 to 3 merged (PRs #61, #62, #65; fixes #63,
-#64). Production runs `132da23` with billing on in live mode (only the owner can sign in).
-Slice 4a (switch plan or interval, keep a plan) is on branch `billing-on-in-production`, not
-pushed. Next: try 4a on preview in Dodo's test mode, then 4b (badge toggle, instant emails,
-views meter, downgrade test), 5 (failure watch), 6 (custom domains).
+**Current phase:** 06-billing-domains. Slices 1 to 4a merged (PRs #61, #62, #65, #66;
+fixes #63, #64). Plans while payments wait is on branch `plan-while-pending`, not pushed.
+Next: try both on preview in Dodo's test mode, then 4b (badge toggle, instant emails, views
+meter, downgrade test), 5 (failure watch), 6 (custom domains).
 **Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
 invites, 7 Acorn Feedback, 8 Dandelion Testimonials, 9 UI, checks and docs, 10 templates,
 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Plans while payments wait, 2026-12-16
+
+- Found on preview: the test key lacked `subscriptions:write` (fixed by the owner); then an
+  upgrade's ₹1,130.98 payment by Indian card stayed "processing". Dodo's India docs: charges
+  after checkout wait about 48 hours under the RBI e-mandate. The old behaviour kept Starter
+  for those two days and showed "Couldn't reach the payment provider" on Dodo's 409.
+- Built (owner's rules, DECISIONS 2026-12-16): upgrade's plan given while its payment
+  processes, back to the old plan and interval if it fails (notice); a first checkout's plan
+  for 3 days; 7 days' grace from the first failed payment, through Dodo's cancel, then Free,
+  nothing deleted; no grace for a chosen cancel; downgrades with `apply_change`; Dodo's 409 is
+  "waiting for its payment"; ₹25,000 Indian-card mandate at checkout. Migration 0025 (applied
+  locally). `payment.*` webhooks handled.
+- Evidence: check, typecheck, test (1632), test:db (349) and build pass. Full e2e 148/149:
+  the failure was shell's project star, which reloaded before the star's save finished (it
+  passed on main and then 3/3 on this branch); the test now waits for the save, and
+  shell.spec passes twice over (39/39). New e2e: waiting upgrade, failed upgrade, first
+  payment processing, a week's grace, after the week.
+- Not tested against Dodo: all of it. Owner, before trying on preview: make sure the Dodo
+  webhook endpoint sends `payment.succeeded`, `payment.failed` and `payment.cancelled`. Then
+  in test mode: an upgrade paid with Indian test card 4576 2389 1277 1450 (success, about two
+  days) and 4706 1312 1121 2123 (declined), checking the plan during and after.
 
 ## Phase 6 slice 4a: switching plans, keeping a plan, 2026-12-16
 

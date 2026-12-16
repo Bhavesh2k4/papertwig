@@ -44,6 +44,21 @@ export const subscription = pgTable(
     scheduledPlanKey: text("scheduled_plan_key"),
     scheduledInterval: text("scheduled_interval"),
     scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    // When the status last changed: a first checkout still processing ("pending") gives its
+    // plan for a few days from here (core planOf).
+    statusSince: timestamp("status_since", { withTimezone: true }).notNull().defaultNow(),
+    // The first failed payment since the plan was last paid for, null once paid again: the
+    // plan stays a week from here (core planOf).
+    paymentFailedAt: timestamp("payment_failed_at", { withTimezone: true }),
+    // An upgrade switched to now, waiting for its payment: all four, or none. The plan is
+    // given meanwhile and taken back if the payment fails (core settleUpgrade).
+    pendingPlanKey: text("pending_plan_key"),
+    pendingInterval: text("pending_interval"),
+    pendingPaymentId: text("pending_payment_id"),
+    pendingSince: timestamp("pending_since", { withTimezone: true }),
+    // The last upgrade whose payment failed, for the Plan page: both, or none.
+    upgradeFailedPlanKey: text("upgrade_failed_plan_key"),
+    upgradeFailedAt: timestamp("upgrade_failed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -57,6 +72,14 @@ export const subscription = pgTable(
     check(
       "subscription_scheduled",
       sql`(${t.scheduledPlanKey} is null and ${t.scheduledInterval} is null and ${t.scheduledAt} is null) or (${t.scheduledPlanKey} in ('starter', 'pro') and ${t.scheduledInterval} in ('monthly', 'yearly') and ${t.scheduledAt} is not null)`,
+    ),
+    check(
+      "subscription_pending",
+      sql`(${t.pendingPlanKey} is null and ${t.pendingInterval} is null and ${t.pendingPaymentId} is null and ${t.pendingSince} is null) or (${t.pendingPlanKey} in ('starter', 'pro') and ${t.pendingInterval} in ('monthly', 'yearly') and ${t.pendingPaymentId} is not null and ${t.pendingSince} is not null)`,
+    ),
+    check(
+      "subscription_upgrade_failed",
+      sql`(${t.upgradeFailedPlanKey} is null and ${t.upgradeFailedAt} is null) or (${t.upgradeFailedPlanKey} in ('starter', 'pro') and ${t.upgradeFailedAt} is not null)`,
     ),
     check(
       "subscription_status",

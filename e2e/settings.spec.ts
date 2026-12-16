@@ -248,24 +248,83 @@ test("the Plan page says what is set to happen to a subscription", async ({ page
   await expect(main.getByRole("button", { name: "Keep Pro" })).toBeVisible();
   await expect(card("Starter").getByRole("button", { name: "Switch to Starter" })).toBeEnabled();
 
+  // A failed payment: Pro for a week from the first failure (owner, 2026-12-16). The
+  // failure is dated so the week's end is a known day.
   await set(
-    `status = 'past_due', scheduled_plan_key = null, scheduled_interval = null,
-     scheduled_at = null`,
+    `status = 'past_due', payment_failed_at = '2030-01-22T10:00:00Z', scheduled_plan_key = null,
+     scheduled_interval = null, scheduled_at = null`,
   );
   await expect(main.getByRole("alert")).toContainText(
-    "Your last payment didn’t go through. Dodo Payments will try again; update your card in Manage billing to keep Pro.",
+    "Your payment didn’t go through. You keep Pro until 29 January 2030; update your card in Manage billing to carry on.",
   );
   await expect(card("Pro").getByText("Current plan")).toBeVisible();
   await expect(card("Starter").getByRole("button", { name: "Switch to Starter" })).toBeDisabled();
 
-  // On hold: Free at once, nothing deleted, no second checkout offered.
-  await set("status = 'on_hold'");
+  // After the week: Free, nothing deleted, no second checkout offered.
+  await set("status = 'on_hold', payment_failed_at = now() - interval '8 days'");
   await expect(main.getByRole("alert")).toContainText(
-    "Your payment failed, so this workspace is on Free for now. Nothing is deleted.",
+    "Your payment didn’t go through, so this workspace is on Free. Nothing is deleted.",
   );
   await expect(card("Free").getByText("Current plan")).toBeVisible();
   await expect(main.getByRole("button", { name: /^Upgrade/ })).toHaveCount(0);
   await expect(main.getByRole("button", { name: "Keep Pro" })).toHaveCount(0);
+});
+
+// Owner, 2026-12-16: a switch up gives the new plan while its payment processes (Indian cards
+// and UPI wait about two days at the bank), and the old plan back if the payment fails.
+test("an upgrade waiting for its payment, and one whose payment failed", async ({ page }) => {
+  await signIn(page);
+  const userId = await subscribe(page, "starter");
+  const set = (sql: string) =>
+    query(`update subscription set ${sql} where user_id = $1`, [userId]).then(() => page.reload());
+  await page.goto(`${SETTINGS}/plan`);
+  const main = page.getByRole("main");
+  const card = (name: string) => main.getByRole("region", { name, exact: true });
+
+  await set(
+    `pending_plan_key = 'pro', pending_interval = 'yearly', pending_payment_id = 'pay_e2e',
+     pending_since = now()`,
+  );
+  await expect(main.getByRole("status")).toContainText(
+    "Switching to Pro, billed yearly: your payment is processing. Indian cards and UPI can take up to 2 days. You have Pro meanwhile; if the payment doesn’t go through, you’ll be back on Starter, billed monthly.",
+  );
+  // Pro's limits at once, and no other switch until the payment settles.
+  await expect(card("Pro").getByText("Current plan")).toBeVisible();
+  await expect(main.getByText("0 / 100,000", { exact: true })).toBeVisible();
+  await expect(main.getByText(/Your last change is waiting for its payment/)).toBeVisible();
+  await page.getByRole("radio", { name: "Annual" }).check({ force: true });
+  await expect(
+    card("Starter").getByRole("button", { name: "Switch to annual billing" }),
+  ).toBeDisabled();
+
+  await set(
+    `pending_plan_key = null, pending_interval = null, pending_payment_id = null,
+     pending_since = null, upgrade_failed_plan_key = 'pro', upgrade_failed_at = now()`,
+  );
+  await expect(main.getByRole("alert")).toContainText(
+    "Your switch to Pro didn’t go through, so you’re still on Starter, billed monthly. Nothing was charged.",
+  );
+  await expect(card("Starter").getByText("Current plan")).toBeVisible();
+  await expect(main.getByText("0 / 10,000", { exact: true })).toBeVisible();
+  await expect(card("Pro").getByRole("button", { name: "Switch to Pro" })).toBeEnabled();
+});
+
+test("a first payment still processing gives its plan meanwhile", async ({ page }) => {
+  await signIn(page);
+  const userId = await subscribe(page, "pro");
+  await query(
+    "update subscription set status = 'pending', status_since = now() where user_id = $1",
+    [userId],
+  );
+  await page.goto(`${SETTINGS}/plan`);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("status")).toContainText(
+    "Your payment for Pro is processing. Indian cards and UPI can take up to 2 days. You have Pro meanwhile.",
+  );
+  await expect(
+    main.getByRole("region", { name: "Pro", exact: true }).getByText("Current plan"),
+  ).toBeVisible();
+  await expect(main.getByRole("button", { name: /^Upgrade/ })).toHaveCount(0);
 });
 
 test("the sidebar's Upgrade leads to the plans", async ({ page }) => {

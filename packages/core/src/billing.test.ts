@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeUpgrade,
   CheckoutChoice,
   changeKind,
   checkoutRefusal,
+  type Entitlement,
+  graceEnd,
   hasLiveSubscription,
   isUpgrade,
   planOf,
   readInterval,
   readPaidPlan,
   readSubscriptionPlan,
-  SUBSCRIPTION_STATUSES,
+  settleUpgrade,
   switchRefusal,
 } from "./billing.ts";
 
@@ -48,26 +51,120 @@ describe("CheckoutChoice", () => {
   });
 });
 
+const NOW = new Date("2027-01-20T12:00:00Z");
+const daysAgo = (days: number) => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000);
+
+/** An active Starter subscription, its status unchanged for a month. */
+function sub(over: Partial<Entitlement> = {}): Entitlement {
+  return {
+    planKey: "starter",
+    status: "active",
+    statusSince: daysAgo(30),
+    paymentFailedAt: null,
+    pendingUpgrade: null,
+    ...over,
+  };
+}
+
 describe("planOf", () => {
   it("is Free without a subscription", () => {
-    expect(planOf(null)).toBe("free");
+    expect(planOf(null, NOW)).toBe("free");
   });
 
   it("is the subscription's plan while active", () => {
-    expect(planOf({ planKey: "starter", status: "active" })).toBe("starter");
-    expect(planOf({ planKey: "pro", status: "active" })).toBe("pro");
+    expect(planOf(sub(), NOW)).toBe("starter");
+    expect(planOf(sub({ planKey: "pro" }), NOW)).toBe("pro");
   });
 
-  it("keeps the plan while a failed renewal is retried (past due)", () => {
-    expect(planOf({ planKey: "pro", status: "past_due" })).toBe("pro");
+  describe("an upgrade waiting for its payment", () => {
+    const toPro = { plan: "pro" as const, interval: "monthly" as const };
+
+    it("gives the new plan at once, for four days", () => {
+      expect(planOf(sub({ pendingUpgrade: { ...toPro, since: daysAgo(0) } }), NOW)).toBe("pro");
+      expect(planOf(sub({ pendingUpgrade: { ...toPro, since: daysAgo(3.9) } }), NOW)).toBe("pro");
+      expect(planOf(sub({ pendingUpgrade: { ...toPro, since: daysAgo(4) } }), NOW)).toBe("starter");
+    });
+
+    it("monthly to yearly on the same plan keeps the plan", () => {
+      const yearly = { plan: "starter" as const, interval: "yearly" as const, since: daysAgo(0) };
+      expect(planOf(sub({ pendingUpgrade: yearly }), NOW)).toBe("starter");
+    });
+
+    it("never lowers the plan, and gives nothing once the subscription is not active", () => {
+      const down = { plan: "starter" as const, interval: "monthly" as const, since: daysAgo(0) };
+      expect(planOf(sub({ planKey: "pro", pendingUpgrade: down }), NOW)).toBe("pro");
+      const pending = { ...toPro, since: daysAgo(0) };
+      expect(planOf(sub({ status: "cancelled", pendingUpgrade: pending }), NOW)).toBe("free");
+    });
   });
 
-  it.each(SUBSCRIPTION_STATUSES.filter((s) => s !== "active" && s !== "past_due"))(
-    "is Free when %s",
+  it("a first checkout still processing gives its plan for three days", () => {
+    expect(planOf(sub({ status: "pending", statusSince: daysAgo(0) }), NOW)).toBe("starter");
+    expect(planOf(sub({ status: "pending", statusSince: daysAgo(2.9) }), NOW)).toBe("starter");
+    expect(planOf(sub({ status: "pending", statusSince: daysAgo(3) }), NOW)).toBe("free");
+  });
+
+  it.each(["past_due", "on_hold", "cancelled", "expired", "failed", "paused"] as const)(
+    "after a failed payment, %s keeps the plan for seven days from the first failure",
     (status) => {
-      expect(planOf({ planKey: "pro", status })).toBe("free");
+      expect(planOf(sub({ status, paymentFailedAt: daysAgo(0) }), NOW)).toBe("starter");
+      expect(planOf(sub({ status, paymentFailedAt: daysAgo(6.9) }), NOW)).toBe("starter");
+      expect(planOf(sub({ status, paymentFailedAt: daysAgo(7) }), NOW)).toBe("free");
     },
   );
+
+  it.each(["cancelled", "expired", "failed", "paused", "on_hold", "past_due"] as const)(
+    "without a failed payment, %s is Free: a cancel the person chose gets no grace",
+    (status) => {
+      expect(planOf(sub({ status }), NOW)).toBe("free");
+    },
+  );
+});
+
+describe("activeUpgrade and graceEnd", () => {
+  it("an upgrade counts only while active and within four days", () => {
+    const up = { plan: "pro" as const, interval: "yearly" as const, since: daysAgo(1) };
+    expect(activeUpgrade(sub({ pendingUpgrade: up }), NOW)).toEqual(up);
+    expect(activeUpgrade(sub({ pendingUpgrade: { ...up, since: daysAgo(5) } }), NOW)).toBeNull();
+    expect(activeUpgrade(sub({ status: "past_due", pendingUpgrade: up }), NOW)).toBeNull();
+  });
+
+  it("the grace ends seven days after the first failed payment", () => {
+    expect(graceEnd(sub())).toBeNull();
+    expect(graceEnd(sub({ paymentFailedAt: new Date("2027-01-22T10:00:00Z") }))).toEqual(
+      new Date("2027-01-29T10:00:00Z"),
+    );
+  });
+});
+
+describe("settleUpgrade", () => {
+  const pending = { plan: "pro" as const, interval: "monthly" as const };
+  const starter = {
+    status: "active" as const,
+    planKey: "starter" as const,
+    interval: "monthly" as const,
+  };
+  const never = async (): Promise<"processing"> => {
+    throw new Error("payment read when it need not be");
+  };
+
+  it("done once the processor has the new plan: the plan stays", async () => {
+    const pro = { ...starter, planKey: "pro" as const };
+    expect(await settleUpgrade(pending, pro, never)).toBe("clear");
+  });
+
+  it("back to the old plan when the payment failed", async () => {
+    expect(await settleUpgrade(pending, starter, async () => "failed")).toBe("failed");
+  });
+
+  it("keeps waiting while the payment processes, or is paid but not yet applied", async () => {
+    expect(await settleUpgrade(pending, starter, async () => "processing")).toBe("keep");
+    expect(await settleUpgrade(pending, starter, async () => "succeeded")).toBe("keep");
+  });
+
+  it("drops the upgrade once the subscription is not active", async () => {
+    expect(await settleUpgrade(pending, { ...starter, status: "cancelled" }, never)).toBe("clear");
+  });
 });
 
 describe("hasLiveSubscription", () => {
@@ -196,9 +293,19 @@ describe("switchRefusal", () => {
       status: "active" as const,
       cancelAtPeriodEnd: false,
       current: { plan: "starter" as const, interval: "monthly" as const },
+      upgradeWaiting: false,
     },
     target: { plan: "pro" as const, interval: "monthly" as const },
   };
+
+  it("refuses while a payment is waiting: a first checkout or an upgrade", () => {
+    expect(
+      switchRefusal({ ...ok, subscription: { ...ok.subscription, upgradeWaiting: true } }),
+    ).toBe("waiting");
+    expect(switchRefusal({ ...ok, subscription: { ...ok.subscription, status: "pending" } })).toBe(
+      "waiting",
+    );
+  });
 
   it("lets the owner switch an active subscription", () => {
     expect(switchRefusal(ok)).toBeNull();
@@ -225,7 +332,7 @@ describe("switchRefusal", () => {
   });
 
   it("refuses an ended or paused subscription", () => {
-    for (const status of ["cancelled", "expired", "failed", "paused", "pending"] as const) {
+    for (const status of ["cancelled", "expired", "failed", "paused"] as const) {
       expect(switchRefusal({ ...ok, subscription: { ...ok.subscription, status } })).toBe(
         "notSubscribed",
       );

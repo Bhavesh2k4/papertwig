@@ -1,7 +1,9 @@
 import {
   type BillingInterval,
+  type Entitlement,
   hasLiveSubscription,
   type PaidPlanKey,
+  type PendingUpgrade,
   type PlanChoice,
   readInterval,
   readPaidPlan,
@@ -65,6 +67,44 @@ export async function getSubscriptionPlan(
   return row ? readSubscriptionPlan(row.planKey, row.status) : null;
 }
 
+/** The subscription columns a plan is decided from (core planOf), for joins. */
+export const entitlementColumns = {
+  planKey: subscription.planKey,
+  status: subscription.status,
+  statusSince: subscription.statusSince,
+  paymentFailedAt: subscription.paymentFailedAt,
+  pendingPlanKey: subscription.pendingPlanKey,
+  pendingInterval: subscription.pendingInterval,
+  pendingSince: subscription.pendingSince,
+};
+
+/** Those columns; all null from a left join without a subscription. */
+export type EntitlementRow = {
+  planKey: string | null;
+  status: string | null;
+  statusSince: Date | null;
+  paymentFailedAt: Date | null;
+  pendingPlanKey: string | null;
+  pendingInterval: string | null;
+  pendingSince: Date | null;
+};
+
+/** A row's entitlement, or null when there is none or it holds values not ours (Free). */
+export function entitlementOf(row: EntitlementRow): Entitlement | null {
+  if (!row.planKey || !row.status || !row.statusSince) return null;
+  const read = readSubscriptionPlan(row.planKey, row.status);
+  if (!read) return null;
+  const plan = readPaidPlan(row.pendingPlanKey);
+  const interval = readInterval(row.pendingInterval);
+  return {
+    ...read,
+    statusSince: row.statusSince,
+    paymentFailedAt: row.paymentFailedAt,
+    pendingUpgrade:
+      plan && interval && row.pendingSince ? { plan, interval, since: row.pendingSince } : null,
+  };
+}
+
 /** What the Plan page shows and a switch checks (Phase 6 slice 4). */
 export type SubscriptionDetails = {
   providerSubscriptionId: string;
@@ -76,6 +116,10 @@ export type SubscriptionDetails = {
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
   scheduledChange: ScheduledChange | null;
+  /** What decides the plan now (core planOf, activeUpgrade, graceEnd). */
+  entitlement: Entitlement;
+  /** The last upgrade whose payment failed. */
+  upgradeFailed: { plan: PaidPlanKey; at: Date } | null;
 };
 
 export async function getSubscriptionDetails(
@@ -85,8 +129,10 @@ export async function getSubscriptionDetails(
   const [row] = await db.select().from(subscription).where(eq(subscription.userId, userId));
   if (!row) return null;
   const read = readSubscriptionPlan(row.planKey, row.status);
-  if (!read) return null;
+  const entitlement = entitlementOf(row);
+  if (!read || !entitlement) return null;
   const interval = readInterval(row.interval);
+  const failedPlan = readPaidPlan(row.upgradeFailedPlanKey);
   const scheduledPlan = readPaidPlan(row.scheduledPlanKey);
   const scheduledInterval = readInterval(row.scheduledInterval);
   return {
@@ -100,6 +146,9 @@ export async function getSubscriptionDetails(
       scheduledPlan && scheduledInterval && row.scheduledAt
         ? { plan: scheduledPlan, interval: scheduledInterval, at: row.scheduledAt }
         : null,
+    entitlement,
+    upgradeFailed:
+      failedPlan && row.upgradeFailedAt ? { plan: failedPlan, at: row.upgradeFailedAt } : null,
   };
 }
 
@@ -160,40 +209,135 @@ export type SubscriptionState = {
   scheduledChange: ScheduledChange | null;
 };
 
+/** What becomes of an upgrade waiting for its payment (core settleUpgrade). */
+export type UpgradeSettlement = "keep" | "clear" | "failed";
+
+const FAILING: readonly SubscriptionStatus[] = ["past_due", "on_hold"];
+
 /**
  * Saves the provider's current state of a subscription as the person's. A subscription that
  * has ended never replaces a different one that can still charge: a late event about an old
  * subscription, after the person subscribed again, leaves the new one ("kept").
+ *
+ * Kept from the row: when the status last changed, and the first failed payment (set on
+ * past due or on hold, kept through a later end, cleared once active again). A different
+ * subscription starts afresh. `upgrade` settles an upgrade waiting for its payment: "failed"
+ * drops it and notes it for the Plan page.
  */
 export async function saveSubscription(
   tx: Tx,
   userId: string,
   state: SubscriptionState,
+  upgrade: UpgradeSettlement = "keep",
 ): Promise<"saved" | "kept"> {
   const [current] = await tx
-    .select({ id: subscription.providerSubscriptionId, status: subscription.status })
+    .select({
+      id: subscription.providerSubscriptionId,
+      status: subscription.status,
+      statusSince: subscription.statusSince,
+      paymentFailedAt: subscription.paymentFailedAt,
+      pendingPlanKey: subscription.pendingPlanKey,
+    })
     .from(subscription)
     .where(eq(subscription.userId, userId))
     .for("update");
-  if (current && current.id !== state.providerSubscriptionId) {
+  const same = current?.id === state.providerSubscriptionId;
+  if (current && !same) {
     const live = hasLiveSubscription(readSubscriptionStatus(current.status));
     if (live && !hasLiveSubscription(state.status)) {
       return "kept";
     }
   }
+  const now = new Date();
+  const failedBefore = same ? (current?.paymentFailedAt ?? null) : null;
+  const failing = FAILING.includes(state.status);
   const { scheduledChange, ...rest } = state;
+  const failedPlan =
+    same && upgrade === "failed" ? readPaidPlan(current?.pendingPlanKey ?? null) : null;
   const row = {
     ...rest,
     scheduledPlanKey: scheduledChange?.plan ?? null,
     scheduledInterval: scheduledChange?.interval ?? null,
     scheduledAt: scheduledChange?.at ?? null,
+    statusSince: same && current?.status === state.status ? current.statusSince : now,
+    paymentFailedAt:
+      state.status === "active" ? null : failing ? (failedBefore ?? now) : failedBefore,
+    ...(same && upgrade === "keep"
+      ? {}
+      : {
+          pendingPlanKey: null,
+          pendingInterval: null,
+          pendingPaymentId: null,
+          pendingSince: null,
+        }),
+    ...(failedPlan
+      ? { upgradeFailedPlanKey: failedPlan, upgradeFailedAt: now }
+      : same
+        ? {}
+        : { upgradeFailedPlanKey: null, upgradeFailedAt: null }),
   };
   await tx
     .insert(subscription)
     .values({ userId, ...row })
     .onConflictDoUpdate({
       target: subscription.userId,
-      set: { ...row, updatedAt: new Date() },
+      set: { ...row, updatedAt: now },
     });
   return "saved";
+}
+
+/** The upgrade a person's subscription is waiting on, with that subscription's id. */
+export async function pendingUpgradeOf(
+  tx: Tx,
+  userId: string,
+): Promise<(PendingUpgrade & { providerSubscriptionId: string }) | null> {
+  const [row] = await tx
+    .select({
+      providerSubscriptionId: subscription.providerSubscriptionId,
+      plan: subscription.pendingPlanKey,
+      interval: subscription.pendingInterval,
+      paymentId: subscription.pendingPaymentId,
+      since: subscription.pendingSince,
+    })
+    .from(subscription)
+    .where(eq(subscription.userId, userId));
+  const plan = readPaidPlan(row?.plan ?? null);
+  const interval = readInterval(row?.interval ?? null);
+  if (!row || !plan || !interval || !row.paymentId || !row.since) return null;
+  return {
+    providerSubscriptionId: row.providerSubscriptionId,
+    plan,
+    interval,
+    paymentId: row.paymentId,
+    since: row.since,
+  };
+}
+
+/**
+ * Records an upgrade switched to now that waits for its payment: the plan is given from
+ * here (core planOf) until it is settled. Replaces a failed upgrade's note. Found by the
+ * provider's subscription id, which the session's own subscription gave.
+ */
+export async function markPendingUpgrade(
+  tx: Tx,
+  provider: string,
+  providerSubscriptionId: string,
+  pending: PendingUpgrade,
+): Promise<void> {
+  await tx
+    .update(subscription)
+    .set({
+      pendingPlanKey: pending.plan,
+      pendingInterval: pending.interval,
+      pendingPaymentId: pending.paymentId,
+      pendingSince: pending.since,
+      upgradeFailedPlanKey: null,
+      upgradeFailedAt: null,
+    })
+    .where(
+      and(
+        eq(subscription.provider, provider),
+        eq(subscription.providerSubscriptionId, providerSubscriptionId),
+      ),
+    );
 }

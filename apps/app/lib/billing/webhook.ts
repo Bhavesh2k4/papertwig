@@ -1,10 +1,12 @@
-import type {
-  BillingInterval,
-  BillingProvider,
-  PaidPlanKey,
-  ProviderSubscription,
-  ScheduledChange,
-  SubscriptionStatus,
+import {
+  type BillingInterval,
+  type BillingProvider,
+  type PaidPlanKey,
+  type PendingUpgrade,
+  type ProviderSubscription,
+  type ScheduledChange,
+  type SubscriptionStatus,
+  settleUpgrade,
 } from "@papertwig/core/billing";
 import { readCapped } from "@papertwig/core/upload";
 import { log } from "@papertwig/platform/log";
@@ -35,7 +37,16 @@ export type WebhookStore = {
   record(event: { eventId: string; type: string }): Promise<boolean>;
   lock(providerSubscriptionId: string): Promise<void>;
   userOf(providerCustomerId: string): Promise<string | null>;
-  save(userId: string, state: SavedState): Promise<"saved" | "kept">;
+  /** The upgrade the person's subscription waits on, with that subscription's id. */
+  pendingUpgrade(
+    userId: string,
+  ): Promise<(PendingUpgrade & { providerSubscriptionId: string }) | null>;
+  markPending(providerSubscriptionId: string, pending: PendingUpgrade): Promise<void>;
+  save(
+    userId: string,
+    state: SavedState,
+    upgrade: "keep" | "clear" | "failed",
+  ): Promise<"saved" | "kept">;
 };
 
 export type WebhookDeps = {
@@ -113,7 +124,7 @@ async function handle(deps: WebhookDeps, request: Request): Promise<WebhookOutco
       await store.lock(subscriptionId);
       const current = await provider.getSubscription(subscriptionId);
       if (!current.ok) throw new Retry();
-      return apply(store, current.subscription);
+      return apply(store, provider, current.subscription);
     });
     return done(outcome, meta);
   } catch (err) {
@@ -124,8 +135,12 @@ async function handle(deps: WebhookDeps, request: Request): Promise<WebhookOutco
   }
 }
 
+/** Thrown when an upgrade's payment can't be read: the event is retried, the sync gives up. */
+class PaymentUnread extends Retry {}
+
 async function apply(
   store: WebhookStore,
+  provider: BillingProvider,
   sub: ProviderSubscription,
 ): Promise<"saved" | "kept" | "not_ours"> {
   const { planKey } = sub;
@@ -133,34 +148,59 @@ async function apply(
   if (!planKey) return "not_ours";
   const userId = await store.userOf(sub.customerId);
   if (!userId) return "not_ours";
-  return store.save(userId, {
-    providerCustomerId: sub.customerId,
-    providerSubscriptionId: sub.subscriptionId,
-    planKey,
-    interval: sub.interval,
-    status: sub.status,
-    currentPeriodEnd: sub.currentPeriodEnd,
-    cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
-    scheduledChange: sub.scheduledChange,
-  });
+  // An upgrade waiting for its payment: kept on the new plan once the provider has it, back
+  // to the old one if the payment failed (core settleUpgrade). Another subscription's
+  // upgrade is dropped by save.
+  const pending = await store.pendingUpgrade(userId);
+  const upgrade =
+    pending && pending.providerSubscriptionId === sub.subscriptionId
+      ? await settleUpgrade(pending, sub, async () => {
+          const read = await provider.paymentOutcome(pending.paymentId);
+          if (!read.ok) throw new PaymentUnread();
+          return read.outcome;
+        })
+      : "keep";
+  return store.save(
+    userId,
+    {
+      providerCustomerId: sub.customerId,
+      providerSubscriptionId: sub.subscriptionId,
+      planKey,
+      interval: sub.interval,
+      status: sub.status,
+      currentPeriodEnd: sub.currentPeriodEnd,
+      cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+      scheduledChange: sub.scheduledChange,
+    },
+    upgrade,
+  );
 }
 
 /**
  * Reads a subscription again and saves it, as an event would, after the Plan page changed it
  * (Phase 6 slice 4), so the page shows the change before the webhook arrives. Same lock as
- * the webhook's, so the two never save an older state last. False if the provider could not
- * be read; the webhook still brings the change.
+ * the webhook's, so the two never save an older state last. `pending` records an upgrade
+ * that waits for its payment first, so its plan is given even if the provider can't be read
+ * now; the webhook settles it later. False if the provider could not be read.
  */
 export async function syncSubscription(
   deps: { provider: BillingProvider; transaction: WebhookDeps["transaction"] },
   subscriptionId: string,
+  pending?: PendingUpgrade,
 ): Promise<boolean> {
   try {
     return await deps.transaction(async (store) => {
       await store.lock(subscriptionId);
+      if (pending) await store.markPending(subscriptionId, pending);
       const current = await deps.provider.getSubscription(subscriptionId);
       if (!current.ok) return false;
-      await apply(store, current.subscription);
+      try {
+        await apply(store, deps.provider, current.subscription);
+      } catch (err) {
+        // Keep the upgrade recorded; the payment's webhook settles it.
+        if (err instanceof PaymentUnread) return false;
+        throw err;
+      }
       return true;
     });
   } catch (err) {

@@ -14,6 +14,7 @@ import {
   DialogTrigger,
 } from "@papertwig/ui/components/dialog";
 import { useActionState, useEffect, useState } from "react";
+import type { Notice } from "@/lib/billing/notice.ts";
 import { choiceName } from "@/lib/plan-compare.ts";
 import { FormError } from "../../../form-error";
 import { keepAction, previewSwitchAction, switchPlanAction } from "./actions";
@@ -22,25 +23,6 @@ import { MANAGE_IDLE, type PreviewState } from "./billing-state";
 // A subscriber's side of the Plan page (Phase 6 slice 4): what is set to happen to their
 // subscription, with Keep where it can be undone, and the switch dialog that says what a
 // switch costs, or when it applies, before anything changes.
-
-export type Notice =
-  | { kind: "ending"; plan: string; at: string }
-  | { kind: "scheduled"; plan: string; next: string; at: string }
-  | { kind: "pastDue"; plan: string }
-  | { kind: "onHold"; plan: string };
-
-function noticeText(notice: Notice): string {
-  switch (notice.kind) {
-    case "ending":
-      return `Your ${notice.plan} plan ends on ${notice.at}. This workspace then moves to Free; nothing is deleted.`;
-    case "scheduled":
-      return `Your plan moves to ${notice.next} on ${notice.at}. You keep ${notice.plan} until then.`;
-    case "pastDue":
-      return `Your last payment didn’t go through. Dodo Payments will try again; update your card in Manage billing to keep ${notice.plan}.`;
-    case "onHold":
-      return `Your payment failed, so this workspace is on Free for now. Nothing is deleted. Update your card in Manage billing to get ${notice.plan} back.`;
-  }
-}
 
 /**
  * Always rendered, so the message after Keep stays once the page refreshes without the
@@ -63,20 +45,16 @@ export function SubscriptionNotice({
     );
   }
   if (!notice) return null;
-  const urgent = notice.kind === "pastDue" || notice.kind === "onHold";
+  const { urgent, keep } = notice;
   return (
     <Alert role={urgent ? "alert" : "status"} variant={urgent ? "destructive" : "default"}>
       <AlertDescription className="grid gap-3">
-        <p>{noticeText(notice)}</p>
-        {canKeep && (notice.kind === "ending" || notice.kind === "scheduled") ? (
+        <p>{notice.text}</p>
+        {canKeep && keep ? (
           <form action={action} className="grid justify-items-start gap-1.5">
-            <input
-              type="hidden"
-              name="keep"
-              value={notice.kind === "ending" ? "plan" : "current"}
-            />
+            <input type="hidden" name="keep" value={keep.kind} />
             <Button type="submit" size="sm" variant="outline" disabled={pending}>
-              {pending ? "Saving…" : `Keep ${notice.plan}`}
+              {pending ? "Saving…" : `Keep ${keep.plan}`}
             </Button>
             <FormError message={state.status === "error" ? state.message : undefined} />
           </form>
