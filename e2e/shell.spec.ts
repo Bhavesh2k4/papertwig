@@ -45,10 +45,9 @@ test.describe("production build", () => {
     await expect(page).toHaveURL(`${prod}/`);
   });
 
-  // A laptop window (browser bars take ~110px of 900), a small laptop, a phone, a phone
-  // on its side, on both hosts.
+  // A small laptop (a 1440x900 window, ~789 tall inside, adds nothing over it), a phone,
+  // a phone on its side, on both hosts.
   for (const [width, height] of [
-    [1440, 789],
     [1280, 720],
     [390, 664],
     [844, 390],

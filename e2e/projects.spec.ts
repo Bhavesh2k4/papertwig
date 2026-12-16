@@ -108,10 +108,7 @@ test("a new user gets a workspace and can create a project", async ({ page }) =>
   await expect(list(page)).toContainText(`${slug}.localhost:4302`);
 });
 
-test("bad, reserved and taken addresses show an error and keep what was typed", async ({
-  page,
-  browser,
-}) => {
+test("bad and reserved addresses show an error and keep what was typed", async ({ page }) => {
   await signIn(page);
   await page.goto(PROJECTS);
   const slugInput = projectAddress(page);
@@ -127,19 +124,7 @@ test("bad, reserved and taken addresses show an error and keep what was typed", 
     page.getByText("Use letters, numbers and single hyphens, not at the start or end."),
   ).toBeVisible();
 
-  // Another user owns the address.
-  const slug = newSlug();
-  const other = await browser.newContext();
-  const pageB = await other.newPage();
-  await signIn(pageB);
-  await pageB.goto(PROJECTS);
-  await made(pageB, "Theirs", slug);
-  await expect(rows(pageB)).toHaveCount(1);
-  await other.close();
-
-  await create(page, "Mine", slug);
-  await expect(page.getByText("That address is taken. Choose another.")).toBeVisible();
-  await expect(slugInput).toHaveValue(slug);
+  // A taken address (another workspace's) is covered by project.db.test.ts.
   await expect(firstProject(page)).toBeVisible();
 });
 

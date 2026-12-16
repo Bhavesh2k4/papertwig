@@ -2,11 +2,11 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 06-billing-domains. Slice 1 (billing interface, Dodo checkout and
-portal) is built on branch `phase-6-slice-1` (renamed from `phase-5-close`, which holds the
-"Phase 5 closes" commit; not committed or pushed yet). Next: slice 2 (webhooks), then a plan
-for more workspaces and invites: enforce the workspace and invite limits, and count usage
-across all of an owner's workspaces (owner, 2026-12-16).
+**Current phase:** 06-billing-domains. Slice 1 (billing interface, Dodo checkout and portal)
+is built on branch `phase-6-slice-1` (renamed from `phase-5-close`, which holds the "Phase 5
+closes" commit), committed and in a pull request, not merged. Next: slice 2 (webhooks), then
+a plan for more workspaces and invites: enforce the workspace and invite limits, and count
+usage across all of an owner's workspaces (owner, 2026-12-16).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 7b's checks. Production still runs
 2026-12-13 (`94b42ed`): the next production deploy (owner) applies migrations 0015 to 0022,
@@ -39,8 +39,10 @@ Phase 7b, after launch.
   workers two runs timed out under load (144/147, 138/147; different tests each time, no
   server errors, load average up to 28 on 8 cores; every failing spec passed alone). With
   `--workers=2`: 146/147 in 7.0 min; the failure (the New waitlist dialog not opening on
-  Enter) passed alone 3/3. The owner's plan query takes under 1 ms on indexes. New or
-  changed e2e: the plan comparison (Annual first, keyboard to Monthly, 390 px without
+  Enter) passed alone 3/3. The owner's plan query takes under 1 ms on indexes. After that,
+  Playwright runs 2 workers, `pnpm e2e:quick` exists and 6 duplicate tests were removed
+  (DECISIONS 2026-12-16): full `pnpm e2e` 142/142 (141 tests and sign-in setup) in 7.1 min.
+  New or changed e2e: the plan comparison (Annual first, keyboard to Monthly, 390 px without
   sideways scroll), Starter offers only Pro, Pro offers nothing, sidebar Upgrade; specs of
   paid features subscribe their user through SQL.
 - Real Dodo test mode, local dev server (owner's test key and products), run again after the

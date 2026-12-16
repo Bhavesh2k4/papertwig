@@ -12,8 +12,13 @@ Newest first. Format: date, decision, why, what would make us change it.
   (147 tests) runs once before a pull request and at each phase's exit gate; CI still runs
   it on every pull request. Why: a full run per change cost 9 minutes and chasing timeouts.
   Change if: a bug the full suite would have caught reaches a pull request.
-- **Pruning the suite is its own task** (owner): checks that need no browser move to unit
-  tests, e2e keeps real user flows. Each removal needs the owner's approval first.
+- **Pruned only duplicates** (owner approved removals): `form-submit.spec` lost its cap and
+  honeypot tests (form-responses.spec, submission.db.test.ts and response-digest.db.test.ts
+  cover both), `projects.spec` its taken-address step (project.db.test.ts), and the sign-in
+  and not-found size checks the sizes a smaller one in the same layout already covers
+  (147 to 141 tests). The rest are user flows or authorisation checks, so pruning saves
+  little; the time comes back from `pnpm e2e:quick` and 2 workers. Change if: a test turns
+  out to repeat a unit or database test.
 
 ## 2026-12-16: Phase 6 slice 1 (billing interface, Dodo checkout and portal)
 
