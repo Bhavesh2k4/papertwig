@@ -28,6 +28,7 @@ export type DodoApi = {
     return_url: string;
     cancel_url: string;
     metadata: Record<string, string>;
+    require_terms_acceptance: boolean;
   }): Promise<{ checkout_url?: string | null }>;
   createPortalSession(
     customerId: string,
@@ -167,6 +168,10 @@ export function createDodoProvider(
           return_url: returnUrl,
           cancel_url: cancelUrl,
           metadata: { user_id: userId, plan, interval },
+          // A required tick box linking to the Terms, Refund and Privacy pages set on the
+          // Dodo brand (Phase 6 slice 3); Dodo keeps the acceptance on the payment. Dodo
+          // refuses the session if the brand has no policy links, so set them first.
+          require_terms_acceptance: true,
         });
         return link("checkout", session.checkout_url);
       } catch (err) {

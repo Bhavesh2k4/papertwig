@@ -142,6 +142,13 @@ test("the tabs: Plan and usage shows the plan, what is used and the plans to com
   await expect(card("Pro")).toContainText("Removable");
   // No billing account before a first checkout, so no Manage billing.
   await expect(main.getByRole("button", { name: "Manage billing" })).toHaveCount(0);
+  // Who takes the money, and the policies an upgrade agrees to (Phase 6 slice 3).
+  await expect(main).toContainText("Dodo Payments, our merchant of record");
+  await expect(main.getByRole("link", { name: "terms" })).toHaveAttribute("href", "/terms");
+  await expect(main.getByRole("link", { name: "refund policy" })).toHaveAttribute(
+    "href",
+    "/refunds",
+  );
 
   // Monthly by keyboard.
   await page.getByRole("radio", { name: "Annual" }).focus();

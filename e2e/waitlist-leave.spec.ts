@@ -18,8 +18,8 @@ import {
 import { app, sealedLinkFor, uniqueEmail } from "./sign-in-helpers";
 
 // Phase 4 slice 7: a form can link to its owner's privacy notice, Papertwig has its own
-// short notice, and a waitlist member can leave from their emailed link (confirmed or
-// not), after a second press. Their response and entry go.
+// policy (since Phase 6 slice 3), and a waitlist member can leave from their emailed link
+// (confirmed or not), after a second press. Their response and entry go.
 
 const NOTICE = "https://papertwig.com/privacy";
 
@@ -30,10 +30,10 @@ async function noSidewaysScroll(page: Page) {
   expect(overflow).toBe(false);
 }
 
-test("our privacy notice is public", async ({ page }) => {
+test("our privacy policy is public", async ({ page }) => {
   await page.goto(`${app}/privacy`);
-  await expect(page.getByRole("heading", { level: 1, name: "Privacy notice" })).toBeVisible();
-  await expect(page).toHaveTitle("Privacy notice · Papertwig");
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
+  await expect(page).toHaveTitle("Privacy policy · Papertwig");
   await expect(page.getByRole("link", { name: "privacy@papertwig.com" })).toHaveAttribute(
     "href",
     "mailto:privacy@papertwig.com",

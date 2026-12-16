@@ -1,8 +1,9 @@
 import { Logo } from "@papertwig/ui/marks";
 import Link from "next/link";
+import { PolicyLinks } from "../site-footer";
 
 // Layout of the signed-out pages (owner's sign-in design, Phase 5b): the wordmark top
-// left, one card in the middle on a faint dot grid. The whole page fits the window without
+// left, one card in the middle on a faint dot grid, the policy links at the foot. The whole page fits the window without
 // scrolling: on short windows (globals.css, `short:` and `tiny:`) the gaps tighten.
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
@@ -20,9 +21,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <Logo size={28} />
         </Link>
       </header>
-      <main className="relative flex flex-1 items-center justify-center px-4 pt-2 pb-14 short:pb-6 sm:px-6">
+      <main className="relative flex flex-1 items-center justify-center px-4 pt-2 pb-8 short:pb-4 sm:px-6">
         {children}
       </main>
+      <PolicyLinks className="relative flex justify-center px-4 pb-6 text-xs text-muted-foreground short:pb-3" />
     </div>
   );
 }

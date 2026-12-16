@@ -37,6 +37,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { PolicyLinks } from "../site-footer";
 import { starProjectAction } from "./(app)/projects/actions";
 import { COMING_SOON, type ComingSoon, ComingSoonDialog } from "./coming-soon";
 import {
@@ -525,6 +526,7 @@ export function AppSidebar({ data }: { data: ShellData }) {
             </button>
           </form>
         </div>
+        <PolicyLinks className="px-2 pt-2 text-[0.6875rem] text-subtle-foreground" />
       </SidebarFooter>
     </Sidebar>
   );

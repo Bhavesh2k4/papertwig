@@ -120,6 +120,7 @@ describe("createCheckout", () => {
       return_url: checkout.returnUrl,
       cancel_url: checkout.cancelUrl,
       metadata: { user_id: "user-1", plan, interval },
+      require_terms_acceptance: true,
     });
   });
 

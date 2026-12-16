@@ -5,12 +5,12 @@ import { PLANS, type PlanKey } from "@papertwig/core/plans";
 import { Badge } from "@papertwig/ui/components/badge";
 import { Button } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
-import { Check, Minus } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
+import { PLAN_ORDER, priceOf } from "@/lib/plan-compare.ts";
+import { PlanLines } from "../../../../plan-lines";
 import { FormError } from "../../../form-error";
 import { startCheckoutAction } from "./actions";
 import { IDLE } from "./billing-state";
-import { linesOf, PLAN_ORDER, priceOf } from "./compare";
 
 // Free, Starter and Pro side by side (stacked on phones), Annual chosen first. The current
 // plan is marked, plans below it are greyed, plans above it have Upgrade. One form: the
@@ -112,28 +112,7 @@ function PlanCard({
           {opening ? "Opening checkout…" : `Upgrade to ${plan.name}`}
         </Button>
       ) : null}
-      <dl className="grid gap-2 text-[0.8125rem]">
-        {linesOf(plan).map((line) => (
-          <div key={line.label} className="flex items-start justify-between gap-3">
-            <dt className="flex items-start gap-1.5">
-              {line.included ? (
-                <Check aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-              ) : (
-                <Minus aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-              )}
-              {line.label}
-            </dt>
-            <dd
-              className={cn(
-                "text-right tabular-nums",
-                line.included ? "font-medium" : "text-muted-foreground",
-              )}
-            >
-              {line.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <PlanLines plan={plan} />
     </section>
   );
 }

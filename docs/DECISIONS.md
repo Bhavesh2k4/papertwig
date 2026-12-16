@@ -2,6 +2,29 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-16: Phase 6 slice 3 (policy drafts, pricing page)
+
+- **A public `/pricing` page and a plain home page now** (owner), not in Phase 12: Dodo
+  Payments reviews the live site for prices with billing periods, the four policies, a
+  contact address and a product description that matches its form. Phase 12 still designs
+  the real home and pricing pages.
+- **Pages show "Last updated", not a DRAFT banner** (owner): a banner could hold Dodo's
+  review. That they are drafts is recorded here and in PROGRESS; the adviser's review stays
+  in Phase 12.
+- **Refunds** (owner): a full refund within 7 days of the first payment for a plan, or of a
+  yearly renewal; monthly renewals and unused time aren't refunded. Cancel any time and keep
+  the plan to the end of the paid period: "Allow Immediate Cancellation" is off in Dodo's live
+  mode (owner); test mode keeps it on for trying things on preview. Dodo issues refunds as
+  merchant of record.
+- **Seller:** an independent developer in India (owner), Indian law. A legal name and city go
+  in `SELLER` (`(site)/legal.tsx`) when the owner gives them. Accounts are for people 18 and
+  over (owner).
+- **Checkout asks for the terms** (`require_terms_acceptance`): Dodo keeps the acceptance on
+  the payment, which helps against chargebacks. Dodo refuses such a session while the brand
+  has no policy links, so the owner sets them before this deploys.
+- Written in our own words; no other site's policy text is copied (AGENTS.md). Basecamp's
+  open policies are CC BY 4.0, which is not on our licence list. Not legal advice.
+
 ## 2026-12-16: Production deploys with billing off until live Dodo values
 
 - `cf deploy` fails while any declared secret is unset; there is no optional secret. The
