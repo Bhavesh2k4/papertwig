@@ -2,17 +2,13 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 05-distribution, started 2026-12-13 by the owner while the Phase 4 exit
-gate's last item runs (five real people joining and referring; abuse test below, PR #40).
-**Current work:** Phase 5b is closed (owner, 2026-12-16: the UI is not finished, but the
-rest waits for Phase 7b, `docs/phases/07b-ui-templates-checks.md`, after launch). Its
-items 1 to 7 are merged (PRs #52, #53, #55, #56). The CI speed-up (end-to-end tests on
-three runners, docs-only changes skip them) is merged too (PR #57). `docs/HOW-IT-WORKS.md`
-describes what the app does today, for the Phase 7b checks.
-**Next:** Phase 5's exit gate. Docs: the site `docs.papertwig.com` (`apps/docs`,
-Starlight) is on branch `phase-5-exit-gate` (section below); it ticks once preview serves it.
-Then the loader rollback test on preview (needs the owner's `cf` login), then Phase 6
-(billing and custom domains). Templates (was slice 8) moved to Phase 7b.
+**Current phase:** 05-distribution is closed (2026-12-16): its exit gate passed (loader
+rollback tested on preview; the docs site `apps/docs`, PR #59, on preview). Its two unticked slice checks (webhook
+redirects to private addresses, contrast for every theme) are in Phase 7b's checks.
+**Next:** Phase 6 (billing and custom domains), which needs the owner's approved processor
+account (Dodo) and live products. Production still runs 2026-12-13 (`94b42ed`): the next
+production deploy (owner) applies migrations 0015 to 0021 and attaches `docs.papertwig.com`.
+UI, templates and open checks wait for Phase 7b, after launch.
 **Phase 5:** Slice 7 (form analytics) is done: PRs #49, #50 and #51 merged
 (`32eac32`), deployed to preview and checked there (below). Slice 8 (templates) moved
 to Phase 7b (owner, 2026-12-16). Production was not deployed for slice 7; its next
@@ -38,6 +34,13 @@ owner's check of a real summary on preview.
 owner names them; added 2026-12-14: pictures on any page of the form; slice 6 took the
 logo), then Phase 5 slice 8 (templates) and the Phase 5 exit gate, then Phase 6 (billing
 and custom domains).
+
+## Phase 5 exit gate: loader rollback, 2026-12-16
+
+- Preview pages Worker: a marked loader (local build of db97959, never committed) deployed,
+  then rolled back to `0c80fd4e`. Fresh browsers switched within 8 s; a browser with the
+  stub cached switched after its 5 minutes; the customer test page worked throughout
+  (DECISIONS 2026-12-16). Preview is back on the `main` version.
 
 ## Phase 5 exit gate: customer docs, 2026-12-16
 
