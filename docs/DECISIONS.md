@@ -34,7 +34,18 @@ Newest first. Format: date, decision, why, what would make us change it.
   new allowance after a renewal, the newest domains pause (nothing deleted). **Why:** one
   subscription means one renewal date and one place to cancel; Dodo add-ons exist for
   this. Free extras until the renewal on monthly keeps the change simple for a $3 item;
-  a year's prorated amount is worth charging now. **Change if:** owners want extras on a
+  a year's prorated amount is worth charging now. **Known gap, accepted (owner,
+  2026-12-16):** on monthly, adding one and removing it before the renewal is never
+  billed, and repeating that each month keeps an extra domain free. Yearly has no gap
+  (paid upfront). Nothing keeps a history of extras changes, so to spot it: in Dodo, a
+  Pro monthly customer whose renewals never include the add-on although they had extras
+  during the month; or this query a day or two before renewals, the same accounts
+  showing up month after month:
+  `select user_id, extra_domains, scheduled_extra_domains, current_period_end from
+  subscription where plan_key = 'pro' and interval = 'monthly' and
+  scheduled_extra_domains < extra_domains;`. The fix, for everyone at once, is to bill
+  monthly like yearly (`prorated_immediately` in `setExtraDomains`, the rest of the month
+  now). **Change if:** that pattern shows up, owners want extras on a
   different interval from the plan, or Dodo bills add-on proration differently from what
   the preview shows (to check on preview: not yet tried against Dodo).
 
