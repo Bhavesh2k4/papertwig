@@ -116,7 +116,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `webhook_delivery` | workspace_id, endpoint_id (cascade), event, submission_id and submission_created_at (no foreign key: a deleted response leaves its log line), status (pending, delivered, failed, gone, skipped), attempts, next_attempt_at (set only while pending), last_status_code, last_error (a short code), delivered_at; unique (endpoint_id, submission_id, event); its id is the `webhook-id` header |
 | `outbox` | workspace_id, topic, payload, attempts, processed_at |
 | `billing_customer` | user_id (primary key; the account pays, not the workspace), provider, provider_customer_id (unique per provider); made just before the person's first checkout, so the portal can open |
-| `subscription` | user_id (primary key), provider, provider_customer_id, provider_subscription_id (unique per provider), plan_key (starter, pro), status (pending, active, past_due, on_hold, paused, cancelled, failed, expired), current_period_end; a workspace's plan is its owner's plan_key while active or past due, otherwise Free |
+| `subscription` | user_id (primary key), provider, provider_customer_id, provider_subscription_id (unique per provider), plan_key (starter, pro), status (pending, active, past_due, on_hold, paused, cancelled, failed, expired), interval (monthly, yearly), current_period_end, cancel_at_period_end, scheduled_plan_key, scheduled_interval and scheduled_at (a switch waiting for the period's end: all three or none); a workspace's plan is its owner's plan_key while active or past due, otherwise Free |
 | `billing_event` | primary key (provider, event_id: the `webhook-id` of a delivery), type, created_at; one row per webhook event handled, no body (it names the customer) |
 | `usage_counter` | primary key (workspace_id, metric, period); metric responses, views or emails; period `YYYY-MM` (UTC) |
 | `stats_daily` | unique (workspace_id, resource_type, resource_id, day) |
@@ -366,8 +366,8 @@ open in a portal. Fonts are `@fontsource-variable` packages declared in `form-fo
 browser downloads only the font the page's text uses. No theme keeps theme.css's look.
 
 **Billing.** `BillingProvider` (core `billing.ts`) offers createCustomer, createCheckout,
-createPortal, verifyWebhook, getSubscription and subscriptionOfPayment; the Dodo adapter is
-`apps/app/lib/billing`.
+createPortal, verifyWebhook, getSubscription, subscriptionOfPayment, previewChange,
+changePlan, cancelScheduledChange and resume; the Dodo adapter is `apps/app/lib/billing`.
 The account (person) pays, not the workspace (owner, 2026-12-16): `subscription` and
 `billing_customer` are keyed by user, a workspace's plan is its owner's, and plan limits
 cover all of a person's workspaces together (shared usage arrives with more workspaces).
@@ -378,6 +378,19 @@ https on `dodopayments.com`. A person with a subscription that can still charge 
 second checkout. Deleting a workspace leaves its owner's subscription. Checkout sessions set
 `require_terms_acceptance`: Dodo shows a required tick box linking the policy URLs set on the
 Dodo brand, and refuses the session if the brand has none.
+
+**Switching** (Phase 6 slice 4): a subscriber switches plan or interval on the Plan page, not
+through a second checkout (`lib/billing/manage.ts`; rules in core `changeKind` and
+`switchRefusal`). Up a plan, or monthly to yearly on the same plan, applies now: Dodo charges
+the prorated difference (`prorated_immediately`) and refuses the change if the payment fails
+(`prevent_change`). Down a plan, or yearly to monthly, waits for the period's end
+(`next_billing_date`); the plan decides before the interval. The dialog shows Dodo's price
+preview, or the date, before anything changes. A switch is refused while a payment is due,
+on hold, or the plan is set to end. Keep undoes a cancel set for the period's end (`resume`)
+or drops a waiting switch (`cancelScheduledChange`). After each change the subscription is
+read again from Dodo and saved under the webhook's lock (`syncSubscription`), so the page
+shows it at once; the webhook that follows changes nothing new. On hold is Free at once and
+deletes nothing: Dodo's past_due retries are the grace.
 
 **Public pages and policies** (Phase 6 slice 3): the app's `(site)` route group serves `/`,
 `/pricing`, `/terms`, `/privacy`, `/refunds`, `/acceptable-use` and `/subprocessors` on
@@ -497,8 +510,7 @@ bursts; archive old rows to R2. These are estimates: load test first.
 `test_mode` on preview), `DODO_PRODUCT_STARTER_MONTHLY`, `DODO_PRODUCT_STARTER_YEARLY`,
 `DODO_PRODUCT_PRO_MONTHLY`, `DODO_PRODUCT_PRO_YEARLY` (app, not secret, set like
 `PAGES_URL`; all six or none), `DODO_PAYMENTS_WEBHOOK_KEY` (app, secret; apart from the
-six, without it webhooks get 503; a deploy needs every one declared unless the deploy workflow's
-`PAPERTWIG_BILLING=off` leaves them out of the config, as for production until live mode),
+six, without it webhooks get 503; a deploy fails while any of them is unset),
 `IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY` (app and jobs, secret; seals and unseals
 webhook signing secrets), `OUTBOX_KEY`, `SIGNUP_EMAILS` (app,
 production only; blank locally), `PAGES_URL` (app and pages,

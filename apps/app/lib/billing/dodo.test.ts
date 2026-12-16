@@ -27,8 +27,15 @@ function fakeApi(overrides: Partial<DodoApi> = {}): DodoApi {
       product_id: "pdt_py",
       status: "active",
       next_billing_date: "2027-12-16T00:00:00Z",
+      cancel_at_next_billing_date: false,
     })),
     retrievePayment: vi.fn(async () => ({ subscription_id: "sub_1" })),
+    changePlan: vi.fn(async () => ({})),
+    previewChangePlan: vi.fn(async () => ({
+      immediate_charge: { summary: { total_amount: 1234, currency: "USD" } },
+    })),
+    cancelChangePlan: vi.fn(async () => undefined),
+    updateSubscription: vi.fn(async () => ({})),
     ...overrides,
   };
 }
@@ -294,8 +301,11 @@ describe("getSubscription", () => {
         subscriptionId: "sub_1",
         customerId: "cus_1",
         planKey: "pro",
+        interval: "yearly",
         status: "active",
         currentPeriodEnd: new Date("2027-12-16T00:00:00Z"),
+        cancelAtPeriodEnd: false,
+        scheduledChange: null,
       },
     });
   });
@@ -308,6 +318,7 @@ describe("getSubscription", () => {
         product_id: "pdt_other",
         status: "active",
         next_billing_date: "2027-12-16T00:00:00Z",
+        cancel_at_next_billing_date: false,
       })),
     });
     const result = await createDodoProvider(config, api, KEY).getSubscription("sub_1");
@@ -323,6 +334,7 @@ describe("getSubscription", () => {
         product_id: "pdt_py",
         status: "something_new",
         next_billing_date: "2027-12-16T00:00:00Z",
+        cancel_at_next_billing_date: false,
       })),
     });
     expect(await createDodoProvider(config, api, KEY).getSubscription("sub_1")).toEqual({
@@ -342,5 +354,122 @@ describe("subscriptionOfPayment", () => {
       KEY,
     );
     expect(await none.subscriptionOfPayment("pay_2")).toEqual({ ok: true, subscriptionId: null });
+  });
+});
+
+describe("a cancel or a switch set for the period's end", () => {
+  const sub = {
+    subscription_id: "sub_1",
+    customer: { customer_id: "cus_1" },
+    product_id: "pdt_py",
+    status: "active",
+    next_billing_date: "2027-12-16T00:00:00Z",
+    cancel_at_next_billing_date: true,
+    scheduled_change: { product_id: "pdt_sy", effective_at: "2027-12-16T00:00:00Z" },
+  };
+
+  it("maps both onto the subscription", async () => {
+    const api = fakeApi({ retrieveSubscription: vi.fn(async () => sub) });
+    const result = await createDodoProvider(config, api, KEY).getSubscription("sub_1");
+    expect(result.ok && result.subscription).toMatchObject({
+      cancelAtPeriodEnd: true,
+      scheduledChange: {
+        plan: "starter",
+        interval: "yearly",
+        at: new Date("2027-12-16T00:00:00Z"),
+      },
+    });
+  });
+
+  it("ignores a switch to a product that is not ours, or without a date", async () => {
+    for (const scheduled_change of [
+      { product_id: "pdt_other", effective_at: "2027-12-16T00:00:00Z" },
+      { product_id: "pdt_sy", effective_at: "not a date" },
+      null,
+    ]) {
+      const api = fakeApi({
+        retrieveSubscription: vi.fn(async () => ({ ...sub, scheduled_change })),
+      });
+      const result = await createDodoProvider(config, api, KEY).getSubscription("sub_1");
+      expect(result.ok && result.subscription.scheduledChange).toBeNull();
+    }
+  });
+});
+
+describe("changing plan", () => {
+  const base = {
+    quantity: 1,
+    proration_billing_mode: "prorated_immediately",
+    on_payment_failure: "prevent_change",
+    cancel_scheduled_change_plan: true,
+  };
+
+  it("switches now, charging the prorated difference, or at the period's end", async () => {
+    const api = fakeApi();
+    const provider = createDodoProvider(config, api, KEY);
+    expect(await provider.changePlan("sub_1", { plan: "pro", interval: "yearly" }, "now")).toEqual({
+      ok: true,
+    });
+    expect(
+      await provider.changePlan("sub_1", { plan: "starter", interval: "monthly" }, "period_end"),
+    ).toEqual({ ok: true });
+    expect(api.changePlan).toHaveBeenNthCalledWith(1, "sub_1", {
+      ...base,
+      product_id: "pdt_py",
+      effective_at: "immediately",
+    });
+    expect(api.changePlan).toHaveBeenNthCalledWith(2, "sub_1", {
+      ...base,
+      product_id: "pdt_sm",
+      effective_at: "next_billing_date",
+    });
+  });
+
+  it("prices a switch with the same terms as making it", async () => {
+    const api = fakeApi();
+    const result = await createDodoProvider(config, api, KEY).previewChange("sub_1", {
+      plan: "pro",
+      interval: "monthly",
+    });
+    expect(result).toEqual({ ok: true, amount: 1234, currency: "USD" });
+    expect(api.previewChangePlan).toHaveBeenCalledWith("sub_1", {
+      ...base,
+      product_id: "pdt_pm",
+      effective_at: "immediately",
+    });
+  });
+
+  it("drops a waiting switch, and undoes a cancel", async () => {
+    const api = fakeApi();
+    const provider = createDodoProvider(config, api, KEY);
+    expect(await provider.cancelScheduledChange("sub_1")).toEqual({ ok: true });
+    expect(await provider.resume("sub_1")).toEqual({ ok: true });
+    expect(api.cancelChangePlan).toHaveBeenCalledWith("sub_1");
+    expect(api.updateSubscription).toHaveBeenCalledWith("sub_1", {
+      cancel_at_next_billing_date: false,
+    });
+  });
+
+  it("gives a typed failure for each when Dodo refuses", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const reject = vi.fn(async () => {
+      throw new Error("refused");
+    });
+    const provider = createDodoProvider(
+      config,
+      fakeApi({
+        changePlan: reject,
+        previewChangePlan: reject,
+        cancelChangePlan: reject,
+        updateSubscription: reject,
+      }),
+      KEY,
+    );
+    const target = { plan: "pro", interval: "monthly" } as const;
+    const failure = { ok: false, error: "unavailable" };
+    expect(await provider.changePlan("sub_1", target, "now")).toEqual(failure);
+    expect(await provider.previewChange("sub_1", target)).toEqual(failure);
+    expect(await provider.cancelScheduledChange("sub_1")).toEqual(failure);
+    expect(await provider.resume("sub_1")).toEqual(failure);
   });
 });

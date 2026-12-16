@@ -1,5 +1,5 @@
 // What the Plan page's billing actions return. A "use server" file may export only async
-// functions, so the type and the starting value live here. "go" carries the provider's
+// functions, so the types and starting values live here. "go" carries the provider's
 // page (checked to be Dodo's in lib/billing/dodo.ts); the browser goes there.
 export type BillingState =
   | { status: "idle" }
@@ -7,3 +7,17 @@ export type BillingState =
   | { status: "go"; url: string };
 
 export const IDLE: BillingState = { status: "idle" };
+
+/** A subscriber's switch, or keeping a plan (lib/billing/manage.ts). */
+export type ManageState =
+  | { status: "idle" }
+  | { status: "done"; message: string }
+  | { status: "error"; message: string };
+
+export const MANAGE_IDLE: ManageState = { status: "idle" };
+
+/** What a switch would do, shown before it is confirmed. `at` is already a long date. */
+export type PreviewState =
+  | { status: "now"; amount: string }
+  | { status: "period_end"; at: string }
+  | { status: "error"; message: string };

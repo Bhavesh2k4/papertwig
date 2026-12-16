@@ -10,8 +10,11 @@ const SUB: ProviderSubscription = {
   subscriptionId: "sub_1",
   customerId: "cus_1",
   planKey: "pro",
+  interval: "monthly",
   status: "active",
   currentPeriodEnd: new Date("2027-01-16T00:00:00Z"),
+  cancelAtPeriodEnd: false,
+  scheduledChange: null,
 };
 
 const EVENT: BillingWebhook = {
@@ -29,6 +32,10 @@ function fakeProvider(overrides: Partial<BillingProvider> = {}): BillingProvider
     verifyWebhook: vi.fn(() => EVENT),
     getSubscription: vi.fn(async () => ({ ok: true as const, subscription: SUB })),
     subscriptionOfPayment: vi.fn(async () => ({ ok: true as const, subscriptionId: "sub_1" })),
+    previewChange: vi.fn(),
+    changePlan: vi.fn(),
+    cancelScheduledChange: vi.fn(),
+    resume: vi.fn(),
     ...overrides,
   };
 }
@@ -72,9 +79,35 @@ describe("handleBillingWebhook", () => {
       providerCustomerId: "cus_1",
       providerSubscriptionId: "sub_1",
       planKey: "pro",
+      interval: "monthly",
       status: "active",
       currentPeriodEnd: SUB.currentPeriodEnd,
+      cancelAtPeriodEnd: false,
+      scheduledChange: null,
     });
+  });
+
+  it("saves a cancel and a switch set for the period's end (Phase 6 slice 4)", async () => {
+    const store = fakeStore();
+    const at = new Date("2027-01-16T00:00:00Z");
+    const provider = fakeProvider({
+      getSubscription: vi.fn(async () => ({
+        ok: true as const,
+        subscription: {
+          ...SUB,
+          cancelAtPeriodEnd: true,
+          scheduledChange: { plan: "starter" as const, interval: "monthly" as const, at },
+        },
+      })),
+    });
+    await handleBillingWebhook(deps(provider, store), post());
+    expect(store.save).toHaveBeenCalledWith(
+      "user-1",
+      expect.objectContaining({
+        cancelAtPeriodEnd: true,
+        scheduledChange: { plan: "starter", interval: "monthly", at },
+      }),
+    );
   });
 
   it("locks the subscription before reading it from the provider", async () => {

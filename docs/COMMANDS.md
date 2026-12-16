@@ -171,10 +171,8 @@ an unknown path there.
   `FILE_LINK_KEY`, `SELF_VISIT_KEY`, and in production `SIGNUP_EMAILS` (comma-separated addresses that may create an
   account; blank in `secrets/.env`, where the local build asks for the name). Billing:
   `cf deploy` fails while any declared secret is unset, so a deployed app Worker needs every
-  `DODO_*` value below (seven; six on preview, whose mode is fixed), unless `deploy.yml` sets `PAPERTWIG_BILLING=off` for that
-  environment (a build switch, not a secret), which leaves them out of the config and turns
-  billing off there. Production is off until it has the live values; then make it `on` in
-  `deploy.yml`. `DODO_PAYMENTS_API_KEY` and the four
+  `DODO_*` value below (seven; six on preview, whose mode is fixed). Both have them; billing
+  is on wherever they are set. `DODO_PAYMENTS_API_KEY` and the four
   `DODO_PRODUCT_*` ids (test mode on preview, live on production; the owner enters live
   values), and in production `DODO_PAYMENTS_ENVIRONMENT=live_mode` (preview's config fixes
   `test_mode`). `DODO_PAYMENTS_WEBHOOK_KEY`: the signing secret of that environment's

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, pgTable, primaryKey, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { boolean, check, pgTable, primaryKey, text, timestamp, unique } from "drizzle-orm/pg-core";
 import { user } from "./auth.ts";
 
 // Billing (Phase 6; ARCHITECTURE.md, Billing). The account pays, not the workspace (owner,
@@ -36,6 +36,14 @@ export const subscription = pgTable(
     planKey: text("plan_key").notNull(),
     status: text("status").notNull(),
     currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+    // Phase 6 slice 4, for the Plan page. Null for rows saved before it, until the next event.
+    interval: text("interval"),
+    // Ends at current_period_end instead of renewing; Keep undoes it.
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    // A switch down waiting for the end of the period: all three, or none.
+    scheduledPlanKey: text("scheduled_plan_key"),
+    scheduledInterval: text("scheduled_interval"),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -45,6 +53,11 @@ export const subscription = pgTable(
   (t) => [
     unique("subscription_provider_subscription_unique").on(t.provider, t.providerSubscriptionId),
     check("subscription_plan_key", sql`${t.planKey} in ('starter', 'pro')`),
+    check("subscription_interval", sql`${t.interval} in ('monthly', 'yearly')`),
+    check(
+      "subscription_scheduled",
+      sql`(${t.scheduledPlanKey} is null and ${t.scheduledInterval} is null and ${t.scheduledAt} is null) or (${t.scheduledPlanKey} in ('starter', 'pro') and ${t.scheduledInterval} in ('monthly', 'yearly') and ${t.scheduledAt} is not null)`,
+    ),
     check(
       "subscription_status",
       sql`${t.status} in ('pending', 'active', 'on_hold', 'paused', 'cancelled', 'failed', 'expired', 'past_due')`,

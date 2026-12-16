@@ -35,9 +35,6 @@ jobs:
       MODE: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'preview' }}
       SUFFIX: ${{ github.event_name == 'workflow_dispatch' && '' || '-preview' }}
       WORKERS_DEV: bhavesh-oct2k4.workers.dev
-      # Billing off leaves the Dodo secrets out of the app's config (cloudflare.config.ts).
-      # Production stays off until its Worker has the live Dodo values; then make it on.
-      PAPERTWIG_BILLING: ${{ github.event_name == 'workflow_dispatch' && 'off' || 'on' }}
       CF_SEND_TELEMETRY: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

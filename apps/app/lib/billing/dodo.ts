@@ -2,7 +2,7 @@ import {
   type BillingLink,
   type BillingProvider,
   type BillingWebhook,
-  type PaidPlanKey,
+  type PlanChoice,
   readSubscriptionStatus,
 } from "@papertwig/core/billing";
 import { verifyStandardWebhook } from "@papertwig/core/webhook-verify";
@@ -13,7 +13,8 @@ import type { BillingConfig } from "./config.ts";
 
 // The Dodo Payments adapter (ARCHITECTURE.md, Billing): a customer per person, a checkout
 // for one plan, the customer portal, and webhooks (slice 2): verified on the raw body, then
-// the subscription read again from Dodo, so the order events arrive in never matters.
+// the subscription read again from Dodo, so the order events arrive in never matters. Slice
+// 4: switching plan or interval, undoing a switch or a cancel set for the period's end.
 
 /** The SDK calls we make, so tests can stand in for Dodo. */
 export type DodoApi = {
@@ -40,8 +41,31 @@ export type DodoApi = {
     product_id: string;
     status: string;
     next_billing_date: string;
+    cancel_at_next_billing_date: boolean;
+    scheduled_change?: { product_id: string; effective_at: string } | null;
   }>;
   retrievePayment(paymentId: string): Promise<{ subscription_id?: string | null }>;
+  changePlan(subscriptionId: string, params: ChangePlanParams): Promise<unknown>;
+  previewChangePlan(
+    subscriptionId: string,
+    params: ChangePlanParams,
+  ): Promise<{ immediate_charge: { summary: { total_amount: number; currency: string } } }>;
+  cancelChangePlan(subscriptionId: string): Promise<unknown>;
+  updateSubscription(
+    subscriptionId: string,
+    params: { cancel_at_next_billing_date: boolean },
+  ): Promise<unknown>;
+};
+
+export type ChangePlanParams = {
+  product_id: string;
+  quantity: number;
+  proration_billing_mode: "prorated_immediately";
+  effective_at: "immediately" | "next_billing_date";
+  // A switch now waits for its payment: a declined card leaves the plan as it was.
+  on_payment_failure: "prevent_change";
+  // A new switch replaces one waiting for the period's end.
+  cancel_scheduled_change_plan: boolean;
 };
 
 // A button waits on these, so give up sooner than the SDK's minute, and retry once.
@@ -61,6 +85,12 @@ export function dodoApi(config: BillingConfig): DodoApi {
       client.customers.customerPortal.create(customerId, params),
     retrieveSubscription: (subscriptionId) => client.subscriptions.retrieve(subscriptionId),
     retrievePayment: (paymentId) => client.payments.retrieve(paymentId),
+    changePlan: (subscriptionId, params) => client.subscriptions.changePlan(subscriptionId, params),
+    previewChangePlan: (subscriptionId, params) =>
+      client.subscriptions.previewChangePlan(subscriptionId, params),
+    cancelChangePlan: (subscriptionId) => client.subscriptions.cancelChangePlan(subscriptionId),
+    updateSubscription: (subscriptionId, params) =>
+      client.subscriptions.update(subscriptionId, params),
   };
 }
 
@@ -136,12 +166,26 @@ export function createDodoProvider(
   api: DodoApi,
   webhookKey: string | null,
 ): BillingProvider {
-  const planOfProduct = (productId: string): PaidPlanKey | null => {
+  const choiceOfProduct = (productId: string): PlanChoice | null => {
     for (const plan of ["starter", "pro"] as const) {
-      if (Object.values(config.products[plan]).includes(productId)) return plan;
+      for (const interval of ["monthly", "yearly"] as const) {
+        if (config.products[plan][interval] === productId) return { plan, interval };
+      }
     }
     return null;
   };
+  const date = (value: string | null | undefined): Date | null => {
+    const parsed = value ? new Date(value) : null;
+    return parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
+  };
+  const changeParams = (target: PlanChoice, when: "now" | "period_end"): ChangePlanParams => ({
+    product_id: config.products[target.plan][target.interval],
+    quantity: 1,
+    proration_billing_mode: "prorated_immediately",
+    effective_at: when === "now" ? "immediately" : "next_billing_date",
+    on_payment_failure: "prevent_change",
+    cancel_scheduled_change_plan: true,
+  });
 
   return {
     name: "dodo",
@@ -203,15 +247,21 @@ export function createDodoProvider(
         const status = readSubscriptionStatus(sub.status);
         // A status Dodo adds later: fail, so the event is retried and the failure seen.
         if (!status) return failed("subscription", new Error("unknown_status"));
-        const end = new Date(sub.next_billing_date);
+        const choice = choiceOfProduct(sub.product_id);
+        const next = sub.scheduled_change;
+        const nextChoice = next ? choiceOfProduct(next.product_id) : null;
+        const nextAt = date(next?.effective_at);
         return {
           ok: true,
           subscription: {
             subscriptionId: sub.subscription_id,
             customerId: sub.customer.customer_id,
-            planKey: planOfProduct(sub.product_id),
+            planKey: choice?.plan ?? null,
+            interval: choice?.interval ?? null,
             status,
-            currentPeriodEnd: Number.isNaN(end.getTime()) ? null : end,
+            currentPeriodEnd: date(sub.next_billing_date),
+            cancelAtPeriodEnd: sub.cancel_at_next_billing_date,
+            scheduledChange: nextChoice && nextAt ? { ...nextChoice, at: nextAt } : null,
           },
         };
       } catch (err) {
@@ -225,6 +275,43 @@ export function createDodoProvider(
         return { ok: true, subscriptionId: payment.subscription_id ?? null };
       } catch (err) {
         return failed("payment", err);
+      }
+    },
+
+    async previewChange(subscriptionId, target) {
+      try {
+        const preview = await api.previewChangePlan(subscriptionId, changeParams(target, "now"));
+        const { total_amount, currency } = preview.immediate_charge.summary;
+        return { ok: true, amount: total_amount, currency };
+      } catch (err) {
+        return failed("preview_change", err);
+      }
+    },
+
+    async changePlan(subscriptionId, target, when) {
+      try {
+        await api.changePlan(subscriptionId, changeParams(target, when));
+        return { ok: true };
+      } catch (err) {
+        return failed("change_plan", err);
+      }
+    },
+
+    async cancelScheduledChange(subscriptionId) {
+      try {
+        await api.cancelChangePlan(subscriptionId);
+        return { ok: true };
+      } catch (err) {
+        return failed("cancel_change", err);
+      }
+    },
+
+    async resume(subscriptionId) {
+      try {
+        await api.updateSubscription(subscriptionId, { cancel_at_next_billing_date: false });
+        return { ok: true };
+      } catch (err) {
+        return failed("resume", err);
       }
     },
   };

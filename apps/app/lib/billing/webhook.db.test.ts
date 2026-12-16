@@ -1,6 +1,6 @@
 import { webhookHeaders } from "@papertwig/core/webhook";
 import { schema } from "@papertwig/db";
-import { saveBillingCustomer } from "@papertwig/db/billing";
+import { getSubscriptionDetails, saveBillingCustomer } from "@papertwig/db/billing";
 import { createTestDatabase } from "@papertwig/db/test-database";
 import { ensureWorkspace, workspacePlan } from "@papertwig/db/workspace";
 import { eq } from "drizzle-orm";
@@ -10,7 +10,7 @@ import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BillingConfig } from "./config.ts";
 import { createDodoProvider, type DodoApi } from "./dodo.ts";
-import { handleBillingWebhook, type WebhookDeps } from "./webhook.ts";
+import { handleBillingWebhook, syncSubscription, type WebhookDeps } from "./webhook.ts";
 import { webhookStore } from "./webhook-store.ts";
 
 // Phase 6 slice 2: Dodo's webhooks through the real handler, the real signature check and
@@ -27,7 +27,14 @@ const config: BillingConfig = {
   },
 };
 
-type DodoSub = { customer: string; product: string; status: string; next: string };
+type DodoSub = {
+  customer: string;
+  product: string;
+  status: string;
+  next: string;
+  cancelAtEnd?: boolean;
+  scheduled?: { product: string; at: string } | null;
+};
 /** What Dodo says now, per subscription; and which subscription each payment was for. */
 const dodo = new Map<string, DodoSub>();
 const payments = new Map<string, string | null>();
@@ -47,9 +54,17 @@ const api: DodoApi = {
       product_id: sub.product,
       status: sub.status,
       next_billing_date: sub.next,
+      cancel_at_next_billing_date: sub.cancelAtEnd ?? false,
+      scheduled_change: sub.scheduled
+        ? { product_id: sub.scheduled.product, effective_at: sub.scheduled.at }
+        : null,
     };
   },
   retrievePayment: async (id) => ({ subscription_id: payments.get(id) ?? null }),
+  changePlan: vi.fn(),
+  previewChangePlan: vi.fn(),
+  cancelChangePlan: vi.fn(),
+  updateSubscription: vi.fn(),
 };
 
 let pool: Pool;
@@ -102,6 +117,12 @@ function deliver(type: string, data: Record<string, unknown>, id = `msg_${uuidv7
   });
   return handleBillingWebhook(deps, request).then((r) => r.status);
 }
+
+/** What the Plan page's actions sync with: the same provider and transaction. */
+const syncDeps = () => ({
+  provider: createDodoProvider(config, api, KEY),
+  transaction: deps.transaction,
+});
 
 const subEvent = (type: string, sub: string, id?: string) =>
   deliver(type, { subscription_id: sub, customer: { email: "ada@example.test" } }, id);
@@ -305,6 +326,63 @@ describe("billing webhooks", () => {
       .from(schema.billingEvent)
       .where(eq(schema.billingEvent.eventId, id));
     expect(events).toHaveLength(0);
+  });
+
+  it("a cancel and a switch set for the period's end are saved, then cleared", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    const base = { customer: a.cus, product: "pdt_py", status: "active", next: "2027-12-16" };
+    dodo.set(sub, { ...base, cancelAtEnd: true });
+    await subEvent("subscription.updated", sub);
+    expect(await getSubscriptionDetails(a.userId, db)).toMatchObject({
+      current: { plan: "pro", interval: "yearly" },
+      cancelAtPeriodEnd: true,
+      scheduledChange: null,
+    });
+    // The plan stays until the period's end.
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+
+    dodo.set(sub, { ...base, scheduled: { product: "pdt_sm", at: "2027-12-16" } });
+    await subEvent("subscription.updated", sub);
+    expect(await getSubscriptionDetails(a.userId, db)).toMatchObject({
+      cancelAtPeriodEnd: false,
+      scheduledChange: { plan: "starter", interval: "monthly", at: new Date("2027-12-16") },
+    });
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+
+    dodo.set(sub, base);
+    await subEvent("subscription.updated", sub);
+    expect(await getSubscriptionDetails(a.userId, db)).toMatchObject({
+      cancelAtPeriodEnd: false,
+      scheduledChange: null,
+    });
+    const row = await stored(a.userId);
+    expect([row?.scheduledPlanKey, row?.scheduledInterval, row?.scheduledAt]).toEqual([
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it("sync: a switch made on the Plan page is saved without waiting for the webhook", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, { customer: a.cus, product: "pdt_sm", status: "active", next: "2027-01-16" });
+    await subEvent("subscription.active", sub);
+    dodo.set(sub, { customer: a.cus, product: "pdt_pm", status: "active", next: "2027-01-16" });
+    expect(await syncSubscription(syncDeps(), sub)).toBe(true);
+    expect(await workspacePlan(db, a.ws)).toBe("pro");
+    expect((await getSubscriptionDetails(a.userId, db))?.current).toEqual({
+      plan: "pro",
+      interval: "monthly",
+    });
+  });
+
+  it("sync: a subscription Dodo cannot find is false and changes nothing", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    expect(await syncSubscription(syncDeps(), sub)).toBe(false);
+    expect(await stored(a.userId)).toBeUndefined();
   });
 
   it("an unsigned delivery is refused before the database", async () => {

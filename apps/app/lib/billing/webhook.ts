@@ -1,7 +1,9 @@
 import type {
+  BillingInterval,
   BillingProvider,
   PaidPlanKey,
   ProviderSubscription,
+  ScheduledChange,
   SubscriptionStatus,
 } from "@papertwig/core/billing";
 import { readCapped } from "@papertwig/core/upload";
@@ -20,8 +22,11 @@ export type SavedState = {
   providerCustomerId: string;
   providerSubscriptionId: string;
   planKey: PaidPlanKey;
+  interval: BillingInterval | null;
   status: SubscriptionStatus;
   currentPeriodEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
+  scheduledChange: ScheduledChange | null;
 };
 
 /** The database work of one event, inside its transaction. */
@@ -132,9 +137,36 @@ async function apply(
     providerCustomerId: sub.customerId,
     providerSubscriptionId: sub.subscriptionId,
     planKey,
+    interval: sub.interval,
     status: sub.status,
     currentPeriodEnd: sub.currentPeriodEnd,
+    cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+    scheduledChange: sub.scheduledChange,
   });
+}
+
+/**
+ * Reads a subscription again and saves it, as an event would, after the Plan page changed it
+ * (Phase 6 slice 4), so the page shows the change before the webhook arrives. Same lock as
+ * the webhook's, so the two never save an older state last. False if the provider could not
+ * be read; the webhook still brings the change.
+ */
+export async function syncSubscription(
+  deps: { provider: BillingProvider; transaction: WebhookDeps["transaction"] },
+  subscriptionId: string,
+): Promise<boolean> {
+  try {
+    return await deps.transaction(async (store) => {
+      await store.lock(subscriptionId);
+      const current = await deps.provider.getSubscription(subscriptionId);
+      if (!current.ok) return false;
+      await apply(store, current.subscription);
+      return true;
+    });
+  } catch (err) {
+    log.error("billing.sync", { error: err instanceof Error ? err.name : "unknown" });
+    return false;
+  }
 }
 
 // Ids and types only: an event's body carries the customer's name and email.

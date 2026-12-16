@@ -1,8 +1,13 @@
 import {
+  type BillingInterval,
   hasLiveSubscription,
   type PaidPlanKey,
+  type PlanChoice,
+  readInterval,
+  readPaidPlan,
   readSubscriptionPlan,
   readSubscriptionStatus,
+  type ScheduledChange,
   type SubscriptionPlan,
   type SubscriptionStatus,
 } from "@papertwig/core/billing";
@@ -60,6 +65,44 @@ export async function getSubscriptionPlan(
   return row ? readSubscriptionPlan(row.planKey, row.status) : null;
 }
 
+/** What the Plan page shows and a switch checks (Phase 6 slice 4). */
+export type SubscriptionDetails = {
+  providerSubscriptionId: string;
+  status: SubscriptionStatus;
+  /** Null for a plan or interval not ours, or a row saved before slice 4. */
+  current: PlanChoice | null;
+  /** The plan, even when the interval is not known yet. */
+  planKey: PaidPlanKey;
+  currentPeriodEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
+  scheduledChange: ScheduledChange | null;
+};
+
+export async function getSubscriptionDetails(
+  userId: string,
+  db: Db | Tx,
+): Promise<SubscriptionDetails | null> {
+  const [row] = await db.select().from(subscription).where(eq(subscription.userId, userId));
+  if (!row) return null;
+  const read = readSubscriptionPlan(row.planKey, row.status);
+  if (!read) return null;
+  const interval = readInterval(row.interval);
+  const scheduledPlan = readPaidPlan(row.scheduledPlanKey);
+  const scheduledInterval = readInterval(row.scheduledInterval);
+  return {
+    providerSubscriptionId: row.providerSubscriptionId,
+    status: read.status,
+    planKey: read.planKey,
+    current: interval ? { plan: read.planKey, interval } : null,
+    currentPeriodEnd: row.currentPeriodEnd,
+    cancelAtPeriodEnd: row.cancelAtPeriodEnd,
+    scheduledChange:
+      scheduledPlan && scheduledInterval && row.scheduledAt
+        ? { plan: scheduledPlan, interval: scheduledInterval, at: row.scheduledAt }
+        : null,
+  };
+}
+
 // Webhooks (Phase 6 slice 2). One transaction per event: record it, lock its subscription,
 // read the subscription again from the provider and save it (apps/app/lib/billing/webhook.ts).
 
@@ -110,8 +153,11 @@ export type SubscriptionState = {
   providerCustomerId: string;
   providerSubscriptionId: string;
   planKey: PaidPlanKey;
+  interval: BillingInterval | null;
   status: SubscriptionStatus;
   currentPeriodEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
+  scheduledChange: ScheduledChange | null;
 };
 
 /**
@@ -135,12 +181,19 @@ export async function saveSubscription(
       return "kept";
     }
   }
+  const { scheduledChange, ...rest } = state;
+  const row = {
+    ...rest,
+    scheduledPlanKey: scheduledChange?.plan ?? null,
+    scheduledInterval: scheduledChange?.interval ?? null,
+    scheduledAt: scheduledChange?.at ?? null,
+  };
   await tx
     .insert(subscription)
-    .values({ userId, ...state })
+    .values({ userId, ...row })
     .onConflictDoUpdate({
       target: subscription.userId,
-      set: { ...state, updatedAt: new Date() },
+      set: { ...row, updatedAt: new Date() },
     });
   return "saved";
 }

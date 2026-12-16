@@ -2,18 +2,42 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 06-billing-domains. Slices 1 and 2 merged (PRs #61 and #62, `223ccc4`;
-fixes #63, #64). Slice 3 (policy drafts and pricing page) is on branch `phase-6-slice-3`, in
-a pull request, not merged. Next: slice 4 (enforcement, keep the plan to the period's end,
-change plan and interval).
+**Current phase:** 06-billing-domains. Slices 1 to 3 merged (PRs #61, #62, #65; fixes #63,
+#64). Production runs `132da23` with billing on in live mode (only the owner can sign in).
+Slice 4a (switch plan or interval, keep a plan) is on branch `billing-on-in-production`, not
+pushed. Next: try 4a on preview in Dodo's test mode, then 4b (badge toggle, instant emails,
+views meter, downgrade test), 5 (failure watch), 6 (custom domains).
 **Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
 invites, 7 Acorn Feedback, 8 Dandelion Testimonials, 9 UI, checks and docs, 10 templates,
 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
-addresses, contrast for every theme) are in Phase 9's checks. Production still runs
-2026-12-13 (`94b42ed`): the next production deploy (owner) applies migrations 0015 to 0023,
-attaches `docs.papertwig.com` and puts every production account on Free (no live Dodo
-values there yet, so paid plans show as not on sale).
+addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
+preview and production with the next deploy.
+
+## Phase 6 slice 4a: switching plans, keeping a plan, 2026-12-16
+
+- Owner's answers (DECISIONS 2026-12-16): slice 4 split into 4a and 4b; on hold is Free at
+  once, deleting nothing; extra projects after a downgrade stay live; the badge shows by
+  default on paid plans.
+- Plan page for a subscriber: "Billed monthly · renews <date>"; Switch to another plan or
+  interval in a dialog showing Dodo's prorated price (up, now) or the date (down, at the
+  period's end) first; notices for a plan set to end and a waiting switch, each with Keep,
+  and for past due and on hold, pointing to Manage billing. Switching is refused while a
+  payment is due or the plan is ending. Moving to Free is cancelling in the portal.
+- `BillingProvider` gains previewChange, changePlan, cancelScheduledChange and resume; the
+  subscription row gains interval, cancel_at_period_end and the scheduled switch (migration
+  0024, applied locally). After a change the subscription is read again from Dodo and saved
+  under the webhook's lock (`syncSubscription`).
+- Evidence: check, typecheck, test (1584), test:db (336) and build pass. Full e2e 146/147:
+  the one failure (shell's keyboard walk to Settings) passed alone (shell.spec 20/20). New
+  e2e: the subscriber's switch dialog, and notices for ending, waiting switch, past due and
+  on hold. Looked at 1440px and 390px.
+- CI's e2e env gets placeholder Dodo values (test mode), so billing is on there as on every
+  deployed Worker; no test calls Dodo. A subscriber sees their own state even with billing
+  off, with Switch disabled and no Keep, never a second checkout.
+- Not tested: real switches, Keep and price previews against Dodo (e2e stops before calling
+  Dodo, whose ids it doesn't have). To try on preview in test mode: upgrade, downgrade,
+  monthly to annual, cancel then Keep, a waiting switch then Keep.
 
 ## Phase 6 slice 3: policy drafts and pricing page, 2026-12-16
 
@@ -53,6 +77,17 @@ values there yet, so paid plans show as not on sale).
   `payment_id: null` on every subscription event but `renewed` (its docs), and the event
   parser took a missing id but not null. Both ids now accept null; tests cover it. After the
   fix deploys, Resend the refused events in Dodo; each reads the subscription again.
+## Billing on in production, 2026-12-16
+
+- Production deployed `132da23` (slice 3): `/`, `/pricing` and the five policy pages answer
+  200 on papertwig.com. The seven live Dodo values are on `papertwig-app` (set 2026-12-16,
+  checked after the deploy; the live key lists subscriptions); an unsigned webhook POST gets
+  401, so production billing is on. The `PAPERTWIG_BILLING` switch never turned billing off
+  where the secrets were set, so it was removed (DECISIONS 2026-12-16).
+- Dodo verification waits until just before launch (owner): live checkout fails until then,
+  and only the owner can sign in to production. Testing stays on preview. So the Phase 6 exit
+  gate's real purchase and refund move to Phase 12's launch gate.
+
 ## Billing off in production deploys, 2026-12-16
 
 - `cf deploy` refuses a Worker while any secret its config declares is unset, so the app's

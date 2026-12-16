@@ -23,6 +23,12 @@ before approving, so the legal pages are drafted in this phase (slice 3), not at
          sign-in, sidebar and Plan page done, 2026-12-16; checkout's links wait for the owner
          to set them on the Dodo brand.)
 4. **Enforcement.** Limits, upgrade prompts, badge removal, grace on failed payment.
+   Split (owner, 2026-12-16): **4a** a subscriber switches plan or interval (up now,
+   prorated; down at the period's end), keeps a plan set to end or drops a waiting switch,
+   and sees what is set to happen; on hold is Free at once. **4b** the badge toggle, instant
+   response emails, the views meter and notice, the downgrade test.
+   - [ ] 4a: switch, keep, notices. (Built with unit, database and e2e tests, 2026-12-16;
+         ticked once real switches work in Dodo's test mode on preview.)
    Instant response emails for paid plans that switch them on, counted against the email
    allowance (PRODUCT.md "Emails"); every plan keeps the daily summary from Phase 3 slice 9
    (DECISIONS 2026-12-10).
@@ -35,7 +41,8 @@ before approving, so the legal pages are drafted in this phase (slice 3), not at
 
 ## Exit gate
 
-- [ ] Full test-mode run, then one real purchase and refund by the owner.
+- [ ] Full test-mode run. (The owner's real purchase and refund need Dodo's approval, which
+      waits until just before launch: Phase 12's launch gate; owner, 2026-12-16.)
 - [ ] Switching provider needs only a new adapter and data migration plan.
 
 **Not now:** coupons, usage billing, a second processor adapter.

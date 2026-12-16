@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   CheckoutChoice,
+  changeKind,
   checkoutRefusal,
   hasLiveSubscription,
   isUpgrade,
   planOf,
+  readInterval,
+  readPaidPlan,
   readSubscriptionPlan,
   SUBSCRIPTION_STATUSES,
+  switchRefusal,
 } from "./billing.ts";
 
 describe("CheckoutChoice", () => {
@@ -156,5 +160,96 @@ describe("readSubscriptionPlan", () => {
     ["", ""],
   ])("reads %j with %j as no subscription", (plan, status) => {
     expect(readSubscriptionPlan(plan, status)).toBeNull();
+  });
+});
+
+describe("changeKind", () => {
+  const at = (plan: "starter" | "pro", interval: "monthly" | "yearly") => ({ plan, interval });
+
+  it("is the same for the same plan and interval", () => {
+    expect(changeKind(at("starter", "monthly"), at("starter", "monthly"))).toBe("same");
+  });
+
+  it("switches now up a plan, whatever the interval", () => {
+    expect(changeKind(at("starter", "monthly"), at("pro", "monthly"))).toBe("now");
+    expect(changeKind(at("starter", "yearly"), at("pro", "monthly"))).toBe("now");
+    expect(changeKind(at("starter", "monthly"), at("pro", "yearly"))).toBe("now");
+  });
+
+  it("switches now from monthly to yearly on the same plan", () => {
+    expect(changeKind(at("starter", "monthly"), at("starter", "yearly"))).toBe("now");
+    expect(changeKind(at("pro", "monthly"), at("pro", "yearly"))).toBe("now");
+  });
+
+  it("waits for the period's end down a plan or from yearly to monthly", () => {
+    expect(changeKind(at("pro", "monthly"), at("starter", "monthly"))).toBe("period_end");
+    expect(changeKind(at("pro", "monthly"), at("starter", "yearly"))).toBe("period_end");
+    expect(changeKind(at("starter", "yearly"), at("starter", "monthly"))).toBe("period_end");
+  });
+});
+
+describe("switchRefusal", () => {
+  const ok = {
+    canManage: true,
+    billingOn: true,
+    subscription: {
+      status: "active" as const,
+      cancelAtPeriodEnd: false,
+      current: { plan: "starter" as const, interval: "monthly" as const },
+    },
+    target: { plan: "pro" as const, interval: "monthly" as const },
+  };
+
+  it("lets the owner switch an active subscription", () => {
+    expect(switchRefusal(ok)).toBeNull();
+  });
+
+  it("refuses anyone but the owner, and while billing is off", () => {
+    expect(switchRefusal({ ...ok, canManage: false })).toBe("not_allowed");
+    expect(switchRefusal({ ...ok, billingOn: false })).toBe("off");
+  });
+
+  it("refuses without a subscription, or one of a product not ours", () => {
+    expect(switchRefusal({ ...ok, subscription: null })).toBe("notSubscribed");
+    expect(switchRefusal({ ...ok, subscription: { ...ok.subscription, current: null } })).toBe(
+      "notSubscribed",
+    );
+  });
+
+  it("asks for a new card first when a payment failed", () => {
+    for (const status of ["past_due", "on_hold"] as const) {
+      expect(switchRefusal({ ...ok, subscription: { ...ok.subscription, status } })).toBe(
+        "paymentDue",
+      );
+    }
+  });
+
+  it("refuses an ended or paused subscription", () => {
+    for (const status of ["cancelled", "expired", "failed", "paused", "pending"] as const) {
+      expect(switchRefusal({ ...ok, subscription: { ...ok.subscription, status } })).toBe(
+        "notSubscribed",
+      );
+    }
+  });
+
+  it("asks to keep a plan set to end before switching it", () => {
+    expect(
+      switchRefusal({ ...ok, subscription: { ...ok.subscription, cancelAtPeriodEnd: true } }),
+    ).toBe("ending");
+  });
+
+  it("refuses the plan and interval already held", () => {
+    expect(switchRefusal({ ...ok, target: { plan: "starter", interval: "monthly" } })).toBe("same");
+  });
+});
+
+describe("readPaidPlan and readInterval", () => {
+  it("read our own values and nothing else", () => {
+    expect(readPaidPlan("pro")).toBe("pro");
+    expect(readPaidPlan("free")).toBeNull();
+    expect(readPaidPlan(null)).toBeNull();
+    expect(readInterval("yearly")).toBe("yearly");
+    expect(readInterval("weekly")).toBeNull();
+    expect(readInterval(null)).toBeNull();
   });
 });
