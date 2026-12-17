@@ -102,6 +102,11 @@ const Settings = z.strictObject({
       faviconId: z.uuid().optional(),
     })
     .optional(),
+  /**
+   * "Made with papertwig" switched off (Phase 6 slice 4b). Only plans whose badge is
+   * removable hide it; on others the page shows it anyway (form-access.ts withPlan).
+   */
+  badge: z.literal(false).optional(),
   /** Colours, font and logo (Phase 5 slice 6, form-theme.ts); free on every plan. */
   theme: z
     .strictObject({

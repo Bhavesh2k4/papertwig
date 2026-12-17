@@ -4,9 +4,11 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 06-billing-domains. Slices 1 to 4a and plans while payments wait merged
 (PRs #61 to #67), slices 5 and 6 in PR #68 (merged and deployed to preview 2026-12-16).
-A real custom domain works on preview (2026-12-17). Next on preview: extra domains in Dodo
-test mode, then the earlier slices' test-mode checks; then 4b (badge toggle, instant
-emails, views meter). Phase 8b (MCP server) planned (PR #69, merged).
+A real custom domain works on preview (2026-12-17), and extra domains in Dodo test mode
+(PRs #71, #72). Now 4b, in three PRs (phase file; DECISIONS 2026-12-17): 4b-1 the badge
+switch (built), 4b-2 the views meter and notices, 4b-3 response and thank-you emails.
+Still on preview: a switch down at the renewal, plans while payments wait (Indian cards).
+Phase 8b (MCP server) planned (PR #69, merged).
 **Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
 invites, 7 Acorn Feedback, 8 Dandelion Testimonials, 8b MCP server (Starter and Pro), 9 UI,
 checks and docs, 10 templates, 11 pricing check, 12 launch (last).
@@ -51,9 +53,26 @@ preview and production with the next deploy.
   subscription is active (it stayed while `?checkout=done` was in the address). CI's e2e
   now has placeholder add-on ids so the counter is tested there (monthly "more" and any
   "fewer" never ask Dodo).
-- Not tested yet: an extra domain removed in Dodo test mode after the fix, the counter's
-  changes against Dodo, added and removed on yearly, a downgrade to Starter pausing
-  domains past the limit.
+- Checked on preview by the owner (2026-12-17, Pro monthly, after #71 and #72): the
+  counter's more (free until the renewal, one ₹0 entry in Dodo), fewer at the renewal, and
+  keeping them all. The switch down to Starter waits: that account's upgrade payment (an
+  Indian test card) is still processing, so Dodo refuses changes until it settles.
+- Not tested yet: a switch down at the renewal in Dodo test mode (a fresh account with the
+  US card can do it now), extras on yearly, a downgrade to Starter pausing domains past
+  the limit.
+
+## Slice 4b-1, the badge switch, 2026-12-17
+
+- Settings › Display's "Made with papertwig" switch works on Starter and Pro: off stores
+  `settings.badge: false`, live from the next publish, and hides it on the form, its ending
+  and its closed or password states. On Free the switch stays on and disabled. After a
+  downgrade the page shows the badge again (core `withPlan`, on the plan's
+  `badgeRemovable`); publishing isn't refused for it, since it's cosmetic. The builder's
+  previews go through `withPlan` too, so they match the live page. The per-ending "Hide"
+  placeholder is gone: one switch per form (owner).
+- Tests: core (default, schema, each plan, publish allowed), e2e (Free disabled, Starter
+  hides it on the form and ending, back on Free it shows). `pnpm check`, `pnpm typecheck`,
+  `pnpm test` (1,740), `pnpm e2e:quick` for badge and form-builder specs pass.
 
 ## Plans while payments wait, 2026-12-16
 

@@ -5,10 +5,12 @@ import {
   formIdOf,
   humanChecked,
   newForm,
+  openTab,
   PHONE,
   publish,
   query,
   signIn,
+  subscribe,
   visit,
 } from "./form-helpers";
 import { app, magicLinkFor, uniqueEmail, uniqueIp } from "./sign-in-helpers";
@@ -80,6 +82,46 @@ test("a published form shows the badge in every state, and it leads to sign-in",
   await expectBadge(visitor);
   await visitor.setViewportSize(PHONE);
   await visitor.screenshot({ path: "test-results/badge-password-390.png", fullPage: true });
+});
+
+// Phase 6 slice 4b: Starter and Pro may hide the badge, per form, from the next publish; on
+// Free the switch stays on, and a form that hid it shows it again after a downgrade.
+test("paid plans hide the badge per form; after a downgrade it shows again", async ({
+  page,
+  context,
+}) => {
+  test.slow();
+  await signIn(page);
+  const { host } = await newForm(page, "Contact");
+  await addQuestion(page, "Short text", "Your name");
+  await openTab(page, "Settings");
+  const toggle = page.getByRole("switch", { name: /Made with papertwig/ });
+  await expect(toggle).toBeChecked();
+  await expect(toggle).toBeDisabled();
+  await expect(page.getByText("Always shown on Free. Upgrade to hide it.")).toBeAttached();
+
+  const userId = await subscribe(page, "starter");
+  await page.reload();
+  await openTab(page, "Settings");
+  await expect(toggle).toBeEnabled();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await publish(page);
+
+  const visitor = await visit(context, `${host}/contact`, PHONE);
+  await expect(visitor.getByLabel("Your name")).toBeVisible();
+  await expect(visitor.getByText("Made with papertwig")).toHaveCount(0);
+  await visitor.getByLabel("Your name").fill("Ada");
+  await humanChecked(visitor);
+  await visitor.getByRole("button", { name: "Submit" }).click();
+  await expect(visitor.getByRole("heading", { name: "Thank you" })).toBeVisible();
+  await expect(visitor.getByText("Made with papertwig")).toHaveCount(0);
+
+  // Back on Free: the same published form shows it again; nothing was republished.
+  await query("delete from subscription where user_id = $1", [userId]);
+  await visitor.goto(`${host}/contact`);
+  await expect(visitor.getByLabel("Your name")).toBeVisible();
+  await expectBadge(visitor);
 });
 
 /** Asks for a sign-in link through the sign-in page, as a person would. */

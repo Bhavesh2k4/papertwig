@@ -309,7 +309,9 @@ hour, reads yesterday and today through the `analyticsSql` binding and replaces 
 days' rows in `stats_daily`. The builder's preview sends nothing, and a browser holding
 the pages host's `pt_self` cookie (set from the dashboard's "Open the form" link, signed
 with `SELF_VISIT_KEY`) is not counted. Form › Analytics shows 7, 30 or 90 days. Counts are
-approximate; view caps (later, in `usage_counter`) are soft limits.
+approximate. Monthly views for the plan's allowance are the sum of the month's rows (no
+second count in `usage_counter`; DECISIONS 2026-12-17), and never block a page: past 80%
+and 100% the dashboard shows a banner and the owners get one email each month.
 
 **Outgoing webhooks** (Phase 5 slice 4). Sign with the Standard Webhooks scheme
 (`standardwebhooks`; secrets `whsec_` and 32 random bytes). HTTPS only, no redirects,

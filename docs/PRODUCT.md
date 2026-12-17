@@ -172,7 +172,8 @@ are not built yet: until they are, every account has one workspace and no invite
 **Emails.** Every plan gets a daily digest of new responses instead of an email per
 response; digests and sign-in links do not count against the allowance. Free's 100 are
 for waitlist and voter verification only. Paid plans can also switch on instant
-response emails, which count. Acorn Feedback does not send a voter a second verification if
+response emails, which count, and a thank-you email to the person who responded (forms
+with an Email question, not waitlists), which counts too. Acorn Feedback does not send a voter a second verification if
 they are already verified on the same project's waitlist. Over the allowance, new
 signups are saved but stay unverified until the next month, an upgrade or an email pack;
 nothing is refused and there is no surprise bill (owner confirmed). Email packs and extra domains are

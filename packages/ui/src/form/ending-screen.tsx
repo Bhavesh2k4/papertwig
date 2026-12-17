@@ -28,6 +28,7 @@ export function EndingScreen({
   imageUrl,
   shareUrl,
   badgeHref,
+  badge = true,
   onEdit,
   style,
   logo,
@@ -41,6 +42,8 @@ export function EndingScreen({
   shareUrl?: string;
   /** The badge's link on a public form; unset, it is plain text. */
   badgeHref?: string;
+  /** False when the form hides the badge (a paid plan's setting). */
+  badge?: boolean;
   /** Set in the builder's preview: edits the ending's title and text in place. */
   onEdit?: (patch: { title?: string; body?: string }) => void;
   /** The form's theme (theme-style.ts) and logo address. */
@@ -154,9 +157,11 @@ export function EndingScreen({
           </nav>
         ) : null}
       </section>
-      <div className="shrink-0 px-4 pb-4 @xl:px-6 @xl:pb-5">
-        <MadeWith href={badgeHref} />
-      </div>
+      {badge ? (
+        <div className="shrink-0 px-4 pb-4 @xl:px-6 @xl:pb-5">
+          <MadeWith href={badgeHref} />
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -35,8 +35,8 @@ import { PublicForm } from "./public-form";
 // features, a password keeps the questions on the server until this browser unlocks the
 // form, and a closed, full or already answered form says so instead of showing questions.
 // The submit route checks all of it again. Every state shows the badge in its corner, as the
-// renderer does (Phase 5 slice 2): on every plan until Phase 6 lets paid plans hide it
-// (DECISIONS 2026-12-13).
+// renderer does (Phase 5 slice 2), unless the form hides it on a plan that may (slice 4b;
+// withPlan shows it again after a downgrade).
 export const loadForm = cache(async (formSlug: string) => {
   const host = (await headers()).get("host");
   return withPagesDb(async (db) => {
@@ -102,9 +102,11 @@ export async function FormView({
           {body}
         </div>
       </div>
-      <div className="px-4 pb-4 sm:px-6 sm:pb-5">
-        <MadeWith href={badgeHref} />
-      </div>
+      {settingsOf(form.definition).badge ? (
+        <div className="px-4 pb-4 sm:px-6 sm:pb-5">
+          <MadeWith href={badgeHref} />
+        </div>
+      ) : null}
     </main>
   );
 

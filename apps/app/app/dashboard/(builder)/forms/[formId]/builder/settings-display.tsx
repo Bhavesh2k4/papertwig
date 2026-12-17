@@ -3,13 +3,27 @@
 import type { FormDefinition } from "@papertwig/core";
 import { settingsOf } from "@papertwig/core/form-access";
 import { setSettings } from "@papertwig/core/form-edit";
+import { PLANS, type PlanKey } from "@papertwig/core/plans";
 import type { Edit } from "./builder";
 import { PlanTag, SettingsCard, SwitchField } from "./controls";
 
-// Settings › General › Display: how a paged form moves, plus what arrives later (loading
-// screen, hiding the badge) shown switched off. Takes effect when the form is published.
-export function DisplaySettings({ draft, edit }: { draft: FormDefinition; edit: Edit }) {
+/** The cheapest plan that may hide the badge, for its tag. */
+const BADGE_PLAN = (["free", "starter", "pro"] as const).find((k) => PLANS[k].badgeRemovable);
+
+// Settings › General › Display: how a paged form moves, whether the badge shows (paid plans
+// may hide it), plus what arrives later (loading screen) shown switched off. Takes effect
+// when the form is published.
+export function DisplaySettings({
+  draft,
+  edit,
+  plan,
+}: {
+  draft: FormDefinition;
+  edit: Edit;
+  plan: PlanKey;
+}) {
   const s = settingsOf(draft);
+  const canHide = PLANS[plan].badgeRemovable;
   const paged = draft.layout !== "single";
   // Defaults are stored as nothing: progress bar and arrows on, auto-advance off.
   const set = (patch: Parameters<typeof setSettings>[1]) => edit((d) => setSettings(d, patch));
@@ -60,11 +74,15 @@ export function DisplaySettings({ draft, edit }: { draft: FormDefinition; edit: 
       />
       <SwitchField
         label="“Made with papertwig”"
-        tag={<PlanTag />}
-        checked
-        disabled
-        onChange={() => {}}
-        hint="Paid plans can hide it once billing arrives."
+        tag={canHide || !BADGE_PLAN ? undefined : <PlanTag name={PLANS[BADGE_PLAN].name} />}
+        checked={canHide ? s.badge : true}
+        disabled={!canHide}
+        onChange={(on) => set({ badge: on ? undefined : false })}
+        hint={
+          canHide
+            ? "A small link in the corner of the form. Switch it off to hide it."
+            : "Always shown on Free. Upgrade to hide it."
+        }
       />
     </SettingsCard>
   );

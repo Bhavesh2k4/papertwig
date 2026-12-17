@@ -60,7 +60,10 @@ type Props = {
   initial?: Record<string, unknown>;
   /** The form's public address, for an ending's share buttons. */
   shareUrl?: string;
-  /** The badge's link on a public form (Phase 5 slice 2); unset, it is plain text. */
+  /**
+   * The badge's link on a public form (Phase 5 slice 2); unset, it is plain text. The form's
+   * own settings say whether it shows (pass the definition through withPlan first).
+   */
   badgeHref?: string;
   /** The builder's preview. Answers typed here go to onSubmit, which never stores them. */
   editing?: Editing;
@@ -296,6 +299,7 @@ export function FormRenderer({
           imageUrl={imageUrl}
           shareUrl={shareUrl}
           badgeHref={badgeHref}
+          badge={settings.badge}
           onEdit={editing && ending ? (patch) => editing.onEnding(ending.id, patch) : undefined}
         />
       </ThemeProvider>
@@ -414,7 +418,7 @@ export function FormRenderer({
           </div>
         </div>
         <div className="flex shrink-0 items-end justify-between gap-3 px-4 pb-4 @xl:px-6 @xl:pb-5">
-          <MadeWith href={badgeHref} />
+          {settings.badge ? <MadeWith href={badgeHref} /> : <span />}
           {arrows ? (
             <CornerArrows
               atStart={index === 0}
