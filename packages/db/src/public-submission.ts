@@ -137,6 +137,12 @@ export type NewSubmission = {
    * webhook.fanout job, sealed with `key`, if the workspace has an endpoint turned on.
    */
   webhooks?: { key: CryptoKey };
+  /**
+   * The emails an accepted response sends (Phase 6 slice 4b), as the published form and
+   * the plan have them: the owners' instant email and the thank-you email. Their jobs are
+   * sealed with `key`.
+   */
+  emails?: { notify: boolean; thankYou: boolean; key: CryptoKey };
   now: Date;
 };
 
@@ -145,7 +151,8 @@ export type SubmissionStatus = "accepted" | "over_quota" | "spam";
 export type StoreSubmissionResult =
   /**
    * `jobId`: a waitlist.verify_email job to enqueue, or null. `webhookJobId`: a
-   * webhook.fanout job to enqueue, or null. `again`: the email was already on the
+   * webhook.fanout job to enqueue, or null. `emailJobIds`: response.notify and
+   * response.thank_you jobs to enqueue. `again`: the email was already on the
    * waitlist, so `id` is the response that put it there and nothing new was stored.
    */
   | {
@@ -155,6 +162,7 @@ export type StoreSubmissionResult =
       status: SubmissionStatus;
       jobId: string | null;
       webhookJobId: string | null;
+      emailJobIds: string[];
       again?: true;
     }
   | { ok: true; duplicate: true }
@@ -210,6 +218,7 @@ export async function storeSubmission(
           status: "accepted",
           jobId: again.jobId,
           webhookJobId: null,
+          emailJobIds: [],
           again: true,
         };
       }
@@ -301,7 +310,18 @@ export async function storeSubmission(
               })
             ).id
           : null;
-      return { ok: true, duplicate: false, id, status, jobId, webhookJobId };
+      const emailJobIds: string[] = [];
+      if (input.emails && status === "accepted") {
+        const { key, notify, thankYou } = input.emails;
+        const data = { submissionId: id, createdAt: createdAt.toISOString() };
+        for (const topic of [
+          ...(notify ? (["response.notify"] as const) : []),
+          ...(thankYou ? (["response.thank_you"] as const) : []),
+        ]) {
+          emailJobIds.push((await insertResolvedOutbox(workspaceId, tx, key, topic, data)).id);
+        }
+      }
+      return { ok: true, duplicate: false, id, status, jobId, webhookJobId, emailJobIds };
     });
   } catch (err) {
     if (err instanceof Rollback) return err.result;

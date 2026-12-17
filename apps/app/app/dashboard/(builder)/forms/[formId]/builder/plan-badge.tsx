@@ -5,8 +5,3 @@ import { Badge } from "@papertwig/ui/components/badge";
 export function PlanBadge({ feature }: { feature: PaidFeature }) {
   return <Badge variant="highlight">{lowestPlanWith(feature).name}</Badge>;
 }
-
-/** Marks a setting that arrives in a later phase. */
-export function SoonBadge() {
-  return <Badge variant="secondary">Coming soon</Badge>;
-}

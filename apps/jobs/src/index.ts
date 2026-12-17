@@ -29,6 +29,11 @@ import {
   queueResponseDigests,
   workspaceOwners,
 } from "@papertwig/db/response-digest";
+import {
+  acceptedBetween,
+  addressAnsweredBetween,
+  readResponseForEmail,
+} from "@papertwig/db/response-email";
 import { saveDailyStats } from "@papertwig/db/stats-rollup";
 import { queueViewsNotices } from "@papertwig/db/views-notice";
 import { queueDuePositions, recalculatePositions } from "@papertwig/db/waitlist-position";
@@ -150,6 +155,9 @@ export default {
       claimDigest: claimResponseDigest,
       owners: workspaceOwners,
       plan: workspacePlan,
+      readResponse: readResponseForEmail,
+      acceptedBetween,
+      addressAnsweredBetween,
       takeEmail: async (tx, workspaceId) =>
         takeEmail(
           tx,

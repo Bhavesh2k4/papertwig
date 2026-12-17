@@ -6,7 +6,8 @@ Keep this short. Replace old detail with the current state.
 (PRs #61 to #67), slices 5 and 6 in PR #68 (merged and deployed to preview 2026-12-16).
 A real custom domain works on preview (2026-12-17), and extra domains in Dodo test mode
 (PRs #71, #72). Now 4b, in three PRs (phase file; DECISIONS 2026-12-17): 4b-1 the badge
-switch and 4b-2 the views meter and notices (built), 4b-3 response and thank-you emails.
+switch, 4b-2 the views meter and notices, 4b-3 response and thank-you emails (all built,
+not yet pushed).
 Still on preview: a switch down at the renewal, plans while payments wait (Indian cards).
 Phase 8b (MCP server) planned (PR #69, merged).
 **Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
@@ -60,6 +61,32 @@ preview and production with the next deploy.
 - Not tested yet: a switch down at the renewal in Dodo test mode (a fresh account with the
   US card can do it now), extras on yearly, a downgrade to Starter pausing domains past
   the limit.
+
+## Slice 4b-3, response and thank-you emails, 2026-12-17
+
+- Settings › Emails: "Email me on every response" (to the workspace's owners: the form's
+  name and a link to its responses, never the answers) and "Thank-you email to the
+  responder" (to the answer of an Email question: the only one, or the one picked under
+  Send to; a fixed heading, the owner's message of up to 500 characters with no web
+  addresses, and a footer). Starter and Pro; on Free both are locked. Waitlists have no
+  thank-you (they send their confirmation). Settings live in the definition, so no
+  migration; after a downgrade the jobs skip them and the settings stay.
+- The submit route asks for the jobs when the published form and plan have them; the
+  response's transaction writes `response.notify` and `response.thank_you` outbox rows,
+  only for accepted responses (not spam, over the quota or a waitlist rejoin). The jobs
+  Worker checks the plan and settings again, skips past 100 accepted responses to the form
+  in the hour before, skips a thank-you to an address that answered the form in the 24
+  hours before, and takes one email of the month per email sent (none left: skipped, not
+  sent later). The Plan page has an "Emails this month" meter. No new variables.
+- Tests: core (defaults, schema, which Email question, Free drops them, message rules),
+  email templates, jobs (each owner keyed, Free, switched off, spam, hourly cap, allowance,
+  repeat address, bad address, waitlist, failures), db (the store queues them and not for
+  spam, over the quota or unasked; reads, the hour's count and repeats per workspace
+  only), pages (what the route asks for), e2e (Free locked; Starter turns both on, the
+  message rule, a response queues both; 390px and 1440px screenshots). `pnpm check`,
+  `pnpm typecheck`, `pnpm test` (1,769), `pnpm test:db` (381) and `pnpm e2e:quick` with
+  the response-emails, form-builder and usage specs pass.
+- Not tested: a real send through Resend on preview (the e2e build has no jobs Worker).
 
 ## Slice 4b-2, the views meter and notices, 2026-12-17
 

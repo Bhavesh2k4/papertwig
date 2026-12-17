@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isBusinessEmail } from "./email-domains.ts";
-import { type FormDefinition, FormDraft } from "./form.ts";
+import { type FormDefinition, FormDraft, ThankYouMessage } from "./form.ts";
 import {
   availability,
   formPictures,
@@ -8,6 +8,7 @@ import {
   prefillFromLink,
   settingsOf,
   shareLinks,
+  thankYouQuestion,
   withPlan,
 } from "./form-access.ts";
 import { buildAnswerValidator } from "./form-answers.ts";
@@ -182,6 +183,55 @@ describe("the badge (slice 4b)", () => {
     expect(settingsOf(withPlan(hidden, "free")).badge).toBe(true);
     // Cosmetic: a downgraded form still publishes; its page just shows the badge.
     expect(publishProblems(hidden, "form", "free")).toEqual([]);
+  });
+});
+
+describe("response emails (slice 4b)", () => {
+  const mail = (id: string) => ({ id, type: "email" as const, label: "Email", required: false });
+  const withMail = (ids: string[], thankYou: object): FormDefinition => ({
+    layout: "single",
+    questions: [...base.questions, ...ids.map(mail)],
+    settings: { notify: true, thankYou },
+  });
+
+  it("are off by default; only switching them on is saved", () => {
+    expect(settingsOf(base)).toMatchObject({ notify: false, thankYou: {} });
+    expect(FormDraft.safeParse(withMail(["m1"], { on: true, message: "Hi" })).success).toBe(true);
+    expect(FormDraft.safeParse({ ...base, settings: { notify: false } }).success).toBe(false);
+    expect(FormDraft.safeParse({ ...base, settings: { thankYou: { on: false } } }).success).toBe(
+      false,
+    );
+  });
+
+  it("send the thank-you to the only Email question, or the chosen one while it is still there", () => {
+    expect(thankYouQuestion(withMail(["m1"], { on: true }))).toBe("m1");
+    expect(thankYouQuestion(withMail(["m1"], {}))).toBeNull();
+    expect(thankYouQuestion(withMail([], { on: true }))).toBeNull();
+    expect(thankYouQuestion(withMail(["m1", "m2"], { on: true }))).toBeNull();
+    expect(thankYouQuestion(withMail(["m1", "m2"], { on: true, questionId: "m2" }))).toBe("m2");
+    expect(thankYouQuestion(withMail(["m1"], { on: true, questionId: "gone" }))).toBeNull();
+    // Not an Email question: no address to send to.
+    expect(thankYouQuestion(withMail(["m1"], { on: true, questionId: "q1" }))).toBeNull();
+  });
+
+  it("stop on Free and come back on a paid plan, without refusing publish", () => {
+    const def = withMail(["m1"], { on: true, message: "Thanks!" });
+    expect(withPlan(def, "starter")).toBe(def);
+    const free = withPlan(def, "free");
+    expect(settingsOf(free)).toMatchObject({ notify: false, thankYou: {} });
+    expect(thankYouQuestion(free)).toBeNull();
+    expect(publishProblems(def, "form", "free")).toEqual([]);
+  });
+
+  it("keep the message plain: 500 characters, no web addresses", () => {
+    expect(ThankYouMessage.safeParse("  Thanks!\nWe read every one.  ").data).toBe(
+      "Thanks!\nWe read every one.",
+    );
+    expect(ThankYouMessage.safeParse("x".repeat(500)).success).toBe(true);
+    expect(ThankYouMessage.safeParse("x".repeat(501)).success).toBe(false);
+    for (const bad of ["see https://x.test", "www.example.com", "ftp://host", "a\u0007b"]) {
+      expect(ThankYouMessage.safeParse(bad).success, bad).toBe(false);
+    }
   });
 });
 

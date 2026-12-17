@@ -51,6 +51,8 @@ export const FORM_LIMITS = {
   matrixColumns: 7,
   labelChars: 300,
   helpChars: 1_000,
+  /** The owner's words in the thank-you email (slice 4b). */
+  thankYouChars: 500,
   optionChars: 200,
   shortAnswerChars: 500,
   longAnswerChars: 10_000,

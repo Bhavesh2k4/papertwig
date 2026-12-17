@@ -21,6 +21,7 @@
     "./public-waitlist": "./src/public-waitlist.ts",
     "./public-waitlist-status": "./src/public-waitlist-status.ts",
     "./response-digest": "./src/response-digest.ts",
+    "./response-email": "./src/response-email.ts",
     "./response-export": "./src/response-export.ts",
     "./signup-source": "./src/signup-source.ts",
     "./stats-rollup": "./src/stats-rollup.ts",

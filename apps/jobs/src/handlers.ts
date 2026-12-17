@@ -28,6 +28,8 @@ import {
 import { deleteFilesUnder, type FileStore, formFilesPrefix } from "@papertwig/platform/files";
 import { log } from "@papertwig/platform/log";
 import { deleteSnapshots, type SnapshotStore, writeSnapshot } from "@papertwig/platform/snapshots";
+import { type ResponseEmailDeps, responseEmailHandlers } from "./response-emails.ts";
+import { logSendFailure } from "./send-failure.ts";
 
 type Send = (
   message: { from: string; to: string } & EmailContent,
@@ -83,8 +85,12 @@ export function createHandlers(deps: {
   removeDomains: RemoveDomains;
   /** The app's origin, for the links to the responses. */
   appUrl: string;
+  readResponse: ResponseEmailDeps["readResponse"];
+  acceptedBetween: ResponseEmailDeps["acceptedBetween"];
+  addressAnsweredBetween: ResponseEmailDeps["addressAnsweredBetween"];
 }): OutboxHandlers {
   return {
+    ...responseEmailHandlers(deps),
     // Copies whatever version is live now, so a late, repeated or out-of-order job still
     // writes the right thing. The form stays locked until the outbox transaction commits,
     // after the write (see readSnapshotSource).
@@ -252,14 +258,4 @@ export function createHandlers(deps: {
       throw new Error("email send failed");
     },
   };
-}
-
-// Code and status only: never the address, the link or the content.
-function logSendFailure(jobId: string, result: Extract<SendResult, { ok: false }>): void {
-  log.warn("email.failed", {
-    jobId,
-    code: result.code,
-    status: result.status ?? undefined,
-    permanent: result.permanent,
-  });
 }

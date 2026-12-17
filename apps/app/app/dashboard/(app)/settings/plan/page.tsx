@@ -103,7 +103,7 @@ export default async function PlanPage({
   const params = await searchParams;
   const billingOn = billing() !== null;
   const now = new Date();
-  const { workspace, projects, responses, views, hasCustomer, sub } = await withWorkspace(
+  const { workspace, projects, responses, views, emails, hasCustomer, sub } = await withWorkspace(
     async ({ db, workspace, user }) => {
       // Billing is the signed-in person's, and only the owner's billing sets this
       // workspace's plan.
@@ -113,6 +113,7 @@ export default async function PlanPage({
         projects: (await listProjects(workspace.id, db)).length,
         responses: await getUsage(workspace.id, db, "responses", currentPeriod(new Date())),
         views: await monthViews(workspace.id, db, currentPeriod(new Date())),
+        emails: await getUsage(workspace.id, db, "emails", currentPeriod(new Date())),
         hasCustomer: owner && (await getBillingCustomer(user.id, db)) !== null,
         sub: owner ? await getSubscriptionDetails(user.id, db) : null,
       };
@@ -152,6 +153,12 @@ export default async function PlanPage({
           description="Forms and pages, updated hourly. Past the limit they keep working."
         >
           <Meter label="Page views this month" used={views} limit={plan.limits.views} />
+        </Row>
+        <Row
+          title="Emails this month"
+          description="Waitlist confirmations, response emails and thank-yous. Past the limit they are not sent."
+        >
+          <Meter label="Emails this month" used={emails} limit={plan.limits.emails} />
         </Row>
         {extras ? (
           <Row title="Extra custom domains" description={extras.description}>

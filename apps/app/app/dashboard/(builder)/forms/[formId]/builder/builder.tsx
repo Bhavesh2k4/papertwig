@@ -172,6 +172,7 @@ export function Builder({
               draft={doc.draft}
               edit={edit}
               plan={plan}
+              kind={kind}
               hasPassword={hasPassword}
               url={url}
               webhooks={webhooks}
