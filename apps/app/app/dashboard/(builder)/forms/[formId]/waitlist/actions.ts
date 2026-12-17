@@ -1,5 +1,6 @@
 "use server";
 
+import { canManageWorkspace, WORKSPACE_ERRORS } from "@papertwig/core";
 import { REMOVE_ERRORS, RemoveEntryInput, WaitlistQuery } from "@papertwig/core/waitlist-owner";
 import { removeWaitlistEntry } from "@papertwig/db/waitlist-owner";
 import { log } from "@papertwig/platform/log";
@@ -31,9 +32,13 @@ export async function removeEntryAction(
   const { formId, entryId } = parsed.data;
   const { after } = WaitlistQuery.parse({ after: value(formData, "after") });
 
-  const removed = await withWorkspace(({ db, workspace }) =>
-    removeWaitlistEntry(workspace.id, db, formId, entryId),
+  const removed = await withWorkspace(
+    async ({ db, workspace }): Promise<boolean | "not_allowed"> =>
+      canManageWorkspace(workspace.role)
+        ? removeWaitlistEntry(workspace.id, db, formId, entryId)
+        : "not_allowed",
   );
+  if (removed === "not_allowed") return { status: "error", message: WORKSPACE_ERRORS.notAllowed };
   if (!removed) return { status: "error", message: REMOVE_ERRORS.notFound };
   log.info("waitlist.entry_removed", { formId });
 

@@ -1,4 +1,4 @@
-import { formUrl, pagesHost } from "@papertwig/core";
+import { canManageWorkspace, formUrl, pagesHost } from "@papertwig/core";
 import { timeAgo } from "@papertwig/core/dashboard";
 import { formResponseStats } from "@papertwig/db/activity";
 import { listForms } from "@papertwig/db/form";
@@ -51,11 +51,15 @@ export default async function FormsPage({
   const params = await searchParams;
   const filter: Filter = FILTERS.find((f) => f.key === params.status)?.key ?? "all";
   const q = one(params.q).trim().slice(0, 100);
-  const { forms, project, stats } = await withProject(slug, async ({ db, workspace, project }) => ({
-    forms: (await listForms(workspace.id, db)).filter((f) => f.projectId === project.id),
-    project,
-    stats: await formResponseStats(workspace.id, db),
-  }));
+  const { forms, project, stats, owner } = await withProject(
+    slug,
+    async ({ db, workspace, project }) => ({
+      owner: canManageWorkspace(workspace.role),
+      forms: (await listForms(workspace.id, db)).filter((f) => f.projectId === project.id),
+      project,
+      stats: await formResponseStats(workspace.id, db),
+    }),
+  );
   const base = projectHref(project.slug, "/forms");
   const site = pagesSite();
   const now = new Date();
@@ -253,7 +257,7 @@ export default async function FormsPage({
                             )}
                           </TableCell>
                           <TableCell className="whitespace-normal px-[18px] py-3.5 max-md:row-span-2 max-md:p-0">
-                            <FormRowActions id={f.id} name={f.name} url={url} />
+                            <FormRowActions id={f.id} name={f.name} url={url} canDelete={owner} />
                           </TableCell>
                         </TableRow>
                       );

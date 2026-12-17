@@ -3,7 +3,8 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 06b-workspaces-invites (plan in the phase file; DECISIONS 2026-12-17).
-Slice 1, usage per account, merged (PR #78); slice 2, more workspaces, built. Phase 6's code is done (PRs #61 to #77); still open
+Slices 1 and 2 merged (PRs #78, #79); slice 3a, the member role and People, built;
+3b (invites) next. Phase 6's code is done (PRs #61 to #77); still open
 there, owner checks on preview: a switch down at the renewal, plans while Indian-card
 payments wait, checkout's policy links; its full test-mode run waits for Phase 12.
 Phase 8b (MCP server) planned (PR #69, merged).
@@ -58,6 +59,21 @@ preview and production with the next deploy.
 - Not tested yet: a switch down at the renewal in Dodo test mode (a fresh account with the
   US card can do it now), extras on yearly, a downgrade to Starter pausing domains past
   the limit.
+
+## Phase 6b slice 3a, the member role and People, 2026-12-17
+
+- Members make and edit projects and forms, publish and read responses (and move them to
+  Spam and back). Owner only, checked on the server: billing and the plan, exports,
+  deleting (workspace, projects, forms, responses, waitlist entries), renaming the
+  workspace, removing people, custom domains, webhooks. Screens hide those for members:
+  no Plan or Webhooks tab (the pages send a member to General), no Upgrade link ("Ask the
+  workspace owner to upgrade." where a button was), no Invite or Plan in the menu.
+- Settings › People: everyone in the workspace; the owner removes a member, a member
+  leaves (landing in their next workspace). The menu says "Starter plan · 3 people".
+- Guard: `owner-only.test.ts` names every action and route; owner-only ones must call
+  `canManageWorkspace` (it failed when one check was removed). db `members.db.test.ts`
+  (list, count, remove, leave, stars dropped, A cannot touch B), `e2e/members.spec.ts`.
+- Not changed: a few builder hints still read "Upgrade to …" for members (text only, no link).
 
 ## Phase 6b slice 2, more workspaces, 2026-12-17
 

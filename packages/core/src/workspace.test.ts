@@ -8,6 +8,7 @@ import {
   isProfileImage,
   newAccountName,
   PROFILE_IMAGE_MAX,
+  peopleLabel,
   RenameWorkspaceInput,
   UpdateProfileInput,
   type WorkspaceRecords,
@@ -171,5 +172,12 @@ describe("workspaceLimitMessage", () => {
       "Your plan allows 1 workspace and you own 1. Delete one, or change your plan, to make another.",
     );
     expect(workspaceLimitMessage(3, 5)).toContain("allows 3 workspaces and you own 5.");
+  });
+});
+
+describe("peopleLabel", () => {
+  it("says just you, or how many", () => {
+    expect(peopleLabel(1)).toBe("just you");
+    expect(peopleLabel(2)).toBe("2 people");
   });
 });

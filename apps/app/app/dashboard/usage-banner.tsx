@@ -10,10 +10,13 @@ export function UsageBanner({
   level,
   used,
   limit,
+  owner,
 }: {
   level: NoticeLevel;
   used: number;
   limit: number;
+  /** Only the owner reaches the plans (Phase 6b slice 3a). */
+  owner: boolean;
 }) {
   const counts = `${number.format(used)} of ${number.format(limit)}`;
   return (
@@ -26,12 +29,14 @@ export function UsageBanner({
           ? `You’re past this month’s page views (${counts}). Your pages keep working; nothing is blocked.`
           : `You’ve used ${Math.floor((used / limit) * 100)}% of this month’s page views (${counts}). Pages keep working past the limit.`}
       </p>
-      <Link
-        href="/dashboard/settings/plan"
-        className="rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        See plans
-      </Link>
+      {owner ? (
+        <Link
+          href="/dashboard/settings/plan"
+          className="rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          See plans
+        </Link>
+      ) : null}
     </div>
   );
 }

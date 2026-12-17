@@ -4,19 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const TABS = [
-  { href: "/dashboard/settings", label: "General" },
-  { href: "/dashboard/settings/plan", label: "Plan and usage" },
-  { href: "/dashboard/settings/webhooks", label: "Webhooks" },
+  { href: "/dashboard/settings", label: "General", owner: false },
+  { href: "/dashboard/settings/people", label: "People", owner: false },
+  { href: "/dashboard/settings/plan", label: "Plan and usage", owner: true },
+  { href: "/dashboard/settings/webhooks", label: "Webhooks", owner: true },
 ];
 
 // Settings' sections as underlined tabs. Each is its own page, so they are links, and the
 // open one is marked aria-current.
-export function SettingsTabs() {
+export function SettingsTabs({ owner }: { owner: boolean }) {
   const path = usePathname().replace(/\/+$/, "");
   return (
     <nav aria-label="Settings sections" className="min-w-0 overflow-x-auto">
       <ul className="flex gap-6 border-b border-border">
-        {TABS.map((tab) => {
+        {TABS.filter((tab) => owner || !tab.owner).map((tab) => {
           const on = path === tab.href;
           return (
             <li key={tab.href} className="shrink-0">

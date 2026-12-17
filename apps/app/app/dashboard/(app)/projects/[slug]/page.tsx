@@ -1,4 +1,4 @@
-import { isLocked, PLANS, pagesHost } from "@papertwig/core";
+import { canManageWorkspace, isLocked, PLANS, pagesHost } from "@papertwig/core";
 import { parseHomeRange, rangeStart, timeAgo } from "@papertwig/core/dashboard";
 import { countResponsesSince, formResponseStats, latestResponses } from "@papertwig/db/activity";
 import { listForms } from "@papertwig/db/form";
@@ -51,6 +51,7 @@ export default async function ProjectOverview({
       project,
       limit,
       planName: PLANS[workspace.plan].name,
+      owner: canManageWorkspace(workspace.role),
       locked: isLocked(older, limit),
       forms: forms.filter((f) => f.projectId === project.id),
       stats,
@@ -117,7 +118,7 @@ export default async function ProjectOverview({
               {data.limit === 1 ? "project" : "projects"}, so its forms don’t take responses.
               Everything here stays; upgrade, or delete an older project, to unlock it.
             </span>
-            <UpgradeButton />
+            <UpgradeButton owner={data.owner} />
           </AlertDescription>
         </Alert>
       ) : null}

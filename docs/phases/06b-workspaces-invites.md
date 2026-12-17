@@ -46,8 +46,12 @@ Every limit counts all of the owner's workspaces together.
 3. **Invites.** Invite by email, accept, list members, remove a member, leave. Decide the
    roles first: PRODUCT.md "Not in V1" lists team roles, so an invited person needs the
    smallest role that works.
+   Split in two (owner, 2026-12-17): **3a** the member role and Settings › People
+   (remove, leave); **3b** invites (email link with a hashed token, resend, cancel; at
+   most 20 invite emails per account a day, a resend at most hourly).
    - [ ] An invite link works once, expires, and cannot join another workspace.
-   - [ ] A member never reaches billing, export or delete.
+   - [x] A member never reaches billing, export or delete. (3a, 2026-12-17:
+         `apps/app/app/dashboard/owner-only.test.ts`, `e2e/members.spec.ts`.)
 4. **Extra invites.** The $10 a month add-on through the `BillingProvider` interface.
    - [ ] Removing the add-on keeps the people and refuses new invites past the limit.
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { canManageWorkspace, WORKSPACE_ERRORS } from "@papertwig/core";
 import { parseHostname } from "@papertwig/core/custom-domain";
 import {
   addDomain,
@@ -15,7 +16,8 @@ import type { FormState } from "../../form-state.ts";
 
 // A project's custom domain (Phase 6 slice 6). Each action authorises itself through the
 // session's workspace (withWorkspace); a project of another workspace is "not found". The
-// checks run in the jobs Worker: these only write rows and queue jobs.
+// checks run in the jobs Worker: these only write rows and queue jobs. Owner only (core
+// canManageWorkspace).
 
 const ProjectId = z.uuid();
 
@@ -44,6 +46,9 @@ export async function addDomainAction(_prev: FormState, formData: FormData): Pro
   const host = parseHostname(typed);
   if (!host.ok) return { status: "error", fields: { name: host.error }, values };
   return withWorkspace(async ({ db, workspace }) => {
+    if (!canManageWorkspace(workspace.role)) {
+      return { status: "error", message: WORKSPACE_ERRORS.notAllowed, values };
+    }
     const result = await addDomain(workspace.id, db, await outboxKey(), {
       projectId: project.data,
       hostname: host.hostname,
@@ -59,6 +64,9 @@ export async function removeDomainAction(_prev: FormState, formData: FormData): 
   const project = ProjectId.safeParse(field(formData, "projectId"));
   if (!project.success) return { status: "error", message: MESSAGES.not_found };
   return withWorkspace(async ({ db, workspace }) => {
+    if (!canManageWorkspace(workspace.role)) {
+      return { status: "error", message: WORKSPACE_ERRORS.notAllowed };
+    }
     const result = await removeDomain(workspace.id, db, await outboxKey(), project.data);
     if (!result.ok) return { status: "error", message: MESSAGES.not_found };
     for (const id of result.jobIds) await enqueue(id);
@@ -71,6 +79,9 @@ export async function checkDomainAction(_prev: FormState, formData: FormData): P
   const project = ProjectId.safeParse(field(formData, "projectId"));
   if (!project.success) return { status: "error", message: MESSAGES.not_found };
   return withWorkspace(async ({ db, workspace }) => {
+    if (!canManageWorkspace(workspace.role)) {
+      return { status: "error", message: WORKSPACE_ERRORS.notAllowed };
+    }
     const result = await requestDomainCheck(
       workspace.id,
       db,
@@ -97,6 +108,9 @@ export async function reconnectDomainAction(
   const project = ProjectId.safeParse(field(formData, "projectId"));
   if (!project.success) return { status: "error", message: MESSAGES.not_found };
   return withWorkspace(async ({ db, workspace }) => {
+    if (!canManageWorkspace(workspace.role)) {
+      return { status: "error", message: WORKSPACE_ERRORS.notAllowed };
+    }
     const result = await reconnectDomain(workspace.id, db, await outboxKey(), project.data);
     if (!result.ok) return { status: "error", message: MESSAGES[result.error] };
     await enqueue(result.jobId);

@@ -103,8 +103,9 @@ function DeleteForm({ id, name, setOpen }: Props & { setOpen: (open: boolean) =>
   );
 }
 
-// The ⋯ menu of one project card: rename and delete, each in its dialog.
-export function ProjectActions(props: Props) {
+// The ⋯ menu of one project card: rename and delete, each in its dialog. Delete is the
+// owner's (`canDelete`); the action checks again.
+export function ProjectActions({ canDelete, ...props }: Props & { canDelete: boolean }) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   return (
@@ -119,10 +120,14 @@ export function ProjectActions(props: Props) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-40">
           <DropdownMenuItem onClick={() => setRenameOpen(true)}>Rename</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
-            Delete project…
-          </DropdownMenuItem>
+          {canDelete ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
+                Delete project…
+              </DropdownMenuItem>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
       <Dialog open={renameOpen} onOpenChange={setRenameOpen}>

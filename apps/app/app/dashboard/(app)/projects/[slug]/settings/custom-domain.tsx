@@ -80,7 +80,7 @@ export function CustomDomainGroup({
                 Add a domain
               </Link>
             ) : (
-              <UpgradeButton />
+              <UpgradeButton owner />
             )}
           </Row>
         ) : (

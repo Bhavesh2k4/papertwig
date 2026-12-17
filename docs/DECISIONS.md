@@ -2,6 +2,19 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-17: Phase 6b slice 3, members and invites in two PRs
+
+- Owner (as proposed): 3a the member role and Settings › People, 3b invites. Invite links
+  carry a random token and `invitation` stores only its hash (a new `token_hash` column in
+  3b). At most 20 invite emails per account a day and a resend at most once an hour, since
+  invites email any address. Renaming the workspace is the owner's. A member doesn't see
+  the Plan tab or Upgrade links.
+- Moving responses to Spam and back stays open to members: it is reading and sorting,
+  not deleting.
+- Why: the security part lands first, reviewable on its own; a leaked database row cannot
+  join a workspace; invites cannot be used to spam.
+- Change if: members need their own roles beyond owner and member.
+
 ## 2026-12-17: Phase 6b slice 2, which workspace is open
 
 - The open workspace is per login, kept in Better Auth's `session.active_organization_id`
