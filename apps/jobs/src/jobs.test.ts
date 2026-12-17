@@ -661,3 +661,42 @@ describe("usage.views_notice handler (slice 4b)", () => {
     );
   });
 });
+
+describe("workspace.invite handler", () => {
+  const invite = {
+    email: "sam@example.test",
+    url: "https://app.example/invite/t0k3n",
+    workspaceName: "Acme",
+    inviterName: "Priya",
+  };
+  const inviteJob = (data: unknown, workspaceId: string | null = "ws-1"): OutboxJob => ({
+    ...job(data),
+    topic: "workspace.invite",
+    workspaceId,
+  });
+
+  it("sends the invite once per job, without taking the month's emails", async () => {
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: true }));
+    const takeEmail = vi.fn(async () => true);
+    const handlers = createHandlers({ ...deps, send, takeEmail, from: "P <f@example.test>" });
+    await handlers["workspace.invite"](inviteJob(invite), tx);
+    const [message, key] = send.mock.calls[0] as unknown as [Record<string, string>, string];
+    expect(message.to).toBe(invite.email);
+    expect(message.subject).toBe("Priya invited you to Acme on Papertwig");
+    expect(message.text).toContain(invite.url);
+    expect(key).toBe("invite/0190a000-0000-7000-8000-000000000001");
+    expect(takeEmail).not.toHaveBeenCalled();
+  });
+
+  it("refuses a malformed payload or a row without a workspace", async () => {
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: true }));
+    const handlers = createHandlers({ ...deps, send, from: "P <f@example.test>" });
+    await expect(
+      handlers["workspace.invite"](inviteJob({ email: "x" }), tx),
+    ).rejects.toBeInstanceOf(PermanentError);
+    await expect(handlers["workspace.invite"](inviteJob(invite, null), tx)).rejects.toBeInstanceOf(
+      PermanentError,
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+});

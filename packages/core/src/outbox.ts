@@ -19,6 +19,7 @@ export const OutboxTopic = z.enum([
   "usage.views_notice",
   "response.notify",
   "response.thank_you",
+  "workspace.invite",
 ]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 

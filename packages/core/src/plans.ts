@@ -6,7 +6,7 @@ export type PlanKey = "free" | "starter" | "pro";
 
 // The account pays, not the workspace (owner, 2026-12-16): these limits cover all of a
 // person's workspaces together. Workspaces and invites are counted per account too:
-// workspaces the person owns (Phase 6b slice 2), and invites once they are built.
+// workspaces the person owns (Phase 6b slice 2), and people in them or invited (slice 3b).
 export type Limits = {
   /** Workspaces the account may own. */
   workspaces: number;

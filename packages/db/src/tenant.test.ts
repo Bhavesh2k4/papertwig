@@ -21,7 +21,7 @@ const GLOBAL_TABLES = new Set([
   "rate_limit",
   "organization", // the workspace itself
   "member", // how a user finds their workspace (workspace.ts)
-  "invitation", // Better Auth's; unused until invites (organization_id, not workspace_id)
+  "invitation", // Better Auth's, used for invites (organization_id, not workspace_id; invite.ts)
   "outbox", // workspace_id is null for auth.* topics; system functions read by row id
   "billing_customer", // the account pays (owner, 2026-12-16): one row per person, by session
   "subscription", // the account's plan, read for each workspace it owns (workspace.ts)
@@ -45,6 +45,7 @@ const GLOBAL_MODULES = new Set([
   "custom-domain-check.ts", // jobs: domains due a check, all workspaces; each one's from its row
   "custom-domain-rules.ts", // a workspace's domain slots, for tenant and job code alike
   "index.ts",
+  "invite-accept.ts", // the invite link: the workspace comes from the token's invitation row
   "local.ts",
   "migrate.ts",
   "outbox.ts", // system functions; insertOutbox still takes WorkspaceId | null first

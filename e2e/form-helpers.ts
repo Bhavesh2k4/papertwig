@@ -157,6 +157,19 @@ export async function subscribe(page: Page, plan: "starter" | "pro" = "starter")
   return row.id;
 }
 
+/** The signed-in user's id, from the page's session cookie. */
+export async function userIdOf(page: Page): Promise<string> {
+  const cookie = (await page.context().cookies()).find(
+    (c) => c.name === "__Secure-better-auth.session_token",
+  );
+  const token = decodeURIComponent(cookie?.value ?? "").split(".")[0];
+  const [row] = await query<{ id: string }>("select user_id as id from session where token = $1", [
+    token,
+  ]);
+  if (!row) throw new Error("not signed in");
+  return row.id;
+}
+
 export const PHONE = { width: 390, height: 844 };
 
 /** The form's id from its builder URL. */

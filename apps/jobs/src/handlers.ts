@@ -12,6 +12,7 @@ import {
   WaitlistVerifyPayload,
   WebhookFanoutPayload,
 } from "@papertwig/core";
+import { InvitePayload } from "@papertwig/core/invite";
 import { PLANS, type PlanKey } from "@papertwig/core/plans";
 import { ViewsNoticePayload } from "@papertwig/core/usage-notice";
 import type { OutboxHandlers, Tx } from "@papertwig/db/outbox";
@@ -19,6 +20,7 @@ import type { ResponseDigest } from "@papertwig/db/response-digest";
 import {
   type EmailContent,
   IDEMPOTENCY_KEY_USED,
+  inviteEmail,
   magicLinkEmail,
   responseDigestEmail,
   type SendResult,
@@ -239,6 +241,21 @@ export function createHandlers(deps: {
       if (!parsed.success) throw new PermanentError("invalid_payload");
       if (!(await deps.removeDomains(parsed.data.domains))) throw new Error("domains off");
       log.info("domain.remove", { jobId: job.id, domains: parsed.data.domains.length });
+    },
+    // An invite to a workspace (Phase 6b slice 3b). Not counted against the month's emails:
+    // invites have their own daily cap, taken when the owner sent them.
+    "workspace.invite": async (job) => {
+      const parsed = InvitePayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      const { email, url, workspaceName, inviterName } = parsed.data;
+      const result = await deps.send(
+        { from: deps.from, to: email, ...inviteEmail({ url, workspaceName, inviterName }) },
+        `invite/${job.id}`,
+      );
+      if (result.ok || result.code === IDEMPOTENCY_KEY_USED) return;
+      logSendFailure(job.id, result);
+      if (result.permanent) throw new PermanentError(result.code);
+      throw new Error("email send failed");
     },
     "auth.magic_link": async (job) => {
       const parsed = MagicLinkPayload.safeParse(job.data);

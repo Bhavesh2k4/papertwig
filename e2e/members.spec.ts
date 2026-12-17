@@ -1,5 +1,13 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { openNewProject, PHONE, projectAddress, projectName, query, signIn } from "./form-helpers";
+import {
+  openNewProject,
+  PHONE,
+  projectAddress,
+  projectName,
+  query,
+  signIn,
+  userIdOf,
+} from "./form-helpers";
 import { app } from "./sign-in-helpers";
 
 // Phase 6b slice 3a: the member role and Settings › People. Invites arrive in slice 3b, so
@@ -8,18 +16,6 @@ import { app } from "./sign-in-helpers";
 // these check what a member sees, the export routes, removing and leaving.
 
 const menuButton = (page: Page) => page.getByTestId("sidebar-workspace");
-
-async function userIdOf(page: Page): Promise<string> {
-  const cookie = (await page.context().cookies()).find(
-    (c) => c.name === "__Secure-better-auth.session_token",
-  );
-  const token = decodeURIComponent(cookie?.value ?? "").split(".")[0];
-  const [row] = await query<{ id: string }>("select user_id as id from session where token = $1", [
-    token,
-  ]);
-  if (!row) throw new Error("not signed in");
-  return row.id;
-}
 
 // Priya's workspace with a project, and Sam in it as a member with it open.
 async function team(page: Page, browser: Browser) {

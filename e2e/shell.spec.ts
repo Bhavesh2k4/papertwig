@@ -229,9 +229,7 @@ test.describe("dashboard shell (signed in)", () => {
     await expect(rows).toHaveText([/Three$/, /Two$/, /One$/]);
   });
 
-  test("the workspace menu: settings links, invites coming, Free's one workspace", async ({
-    page,
-  }) => {
+  test("the workspace menu: settings links, invites, Free's one workspace", async ({ page }) => {
     await signIn(page);
     const menuButton = page.getByTestId("sidebar-workspace");
     await expect(menuButton).toContainText("My workspace");
@@ -245,8 +243,9 @@ test.describe("dashboard shell (signed in)", () => {
     await menuButton.click();
     await expect(page.getByRole("menu")).toContainText("Free plan · just you");
     await page.getByRole("menuitem", { name: "Invite people" }).click();
-    await expect(page.getByRole("dialog", { name: "Invites are coming soon" })).toBeVisible();
-    await page.getByRole("button", { name: "OK" }).click();
+    await expect(page).toHaveURL(`${prod}/dashboard/settings/people`);
+    // Free has no seats (Phase 6b slice 3b; invites.spec.ts).
+    await expect(page.getByText("Inviting people needs Starter or Pro.")).toBeVisible();
     await menuButton.click();
     await page.getByRole("menuitem", { name: "New workspace" }).click();
     // Free allows one workspace (Phase 6b slice 2; more in workspaces.spec.ts).

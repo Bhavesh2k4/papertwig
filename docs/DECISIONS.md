@@ -2,6 +2,19 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-17: Phase 6b slice 3b, how an invite is accepted
+
+- The invite page never takes an address from the visitor: its sign-in button emails a
+  magic link to the invited address, which returns to the page; Join checks the signed-in
+  address against the invite. Someone signed in as another address is told so and offered
+  Log out, which comes back to the invite.
+- Invite tokens reuse the waitlist's token helpers (32 random bytes, SHA-256 stored).
+- A resend makes a new token and starts the 7 days again. An expired invite can be resent
+  if a seat is free.
+- Joining adds no workspace of the person's own; one is made if they later leave.
+- Why: one rule for who may join (the address the owner typed), and no new auth code.
+- Change if: invites by shareable link (no address), or roles beyond owner and member.
+
 ## 2026-12-17: Phase 6b slice 3, members and invites in two PRs
 
 - Owner (as proposed): 3a the member role and Settings › People, 3b invites. Invite links

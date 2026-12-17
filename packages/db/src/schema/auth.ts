@@ -125,6 +125,11 @@ export const invitation = pgTable(
     inviterId: text("inviter_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    // Ours (Phase 6b slice 3b): the SHA-256 of the link's token, never the token, and when
+    // the last email went (a resend waits an hour). Null only on rows Better Auth's plugin
+    // would write, which we don't use.
+    tokenHash: text("token_hash").unique(),
+    sentAt: timestamp("sent_at", tz),
   },
   (table) => [
     index("invitation_organizationId_idx").on(table.organizationId),

@@ -34,6 +34,8 @@
     "./views-notice": "./src/views-notice.ts",
     "./waitlist-owner": "./src/waitlist-owner.ts",
     "./waitlist-position": "./src/waitlist-position.ts",
+    "./invite": "./src/invite.ts",
+    "./invite-accept": "./src/invite-accept.ts",
     "./members": "./src/members.ts",
     "./workspace": "./src/workspace.ts",
     "./workspace-data": "./src/workspace-data.ts",

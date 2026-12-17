@@ -239,6 +239,19 @@ export async function getSession() {
   return withAuth((auth) => auth.api.getSession({ headers: h }));
 }
 
+export type SessionData = NonNullable<Awaited<ReturnType<Auth["api"]["getSession"]>>>;
+
+// For pages and routes with no workspace yet (the invite link, Phase 6b slice 3b): the
+// database, Better Auth, and the signed-in user or null. Never creates a workspace.
+export async function withSessionDb<T>(
+  fn: (ctx: { db: Db; auth: Auth; baseURL: string; session: SessionData | null }) => Promise<T>,
+): Promise<T> {
+  const h = await headers();
+  return withAuthDb(async (auth, baseURL, db) =>
+    fn({ db, auth, baseURL, session: await auth.api.getSession({ headers: h }) }),
+  );
+}
+
 export type SessionUser = { id: string; name: string; email: string; image: string | null };
 
 export type WorkspaceContext = {

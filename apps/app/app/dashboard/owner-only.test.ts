@@ -13,7 +13,12 @@ const APP = join(import.meta.dirname, "..");
 const OWNER_ONLY: Record<string, string[]> = {
   "dashboard/(app)/settings/actions.ts": ["renameWorkspaceAction", "deleteWorkspaceAction"],
   "dashboard/(app)/settings/export/route.ts": ["GET"],
-  "dashboard/(app)/settings/people/actions.ts": ["removePersonAction"],
+  "dashboard/(app)/settings/people/actions.ts": [
+    "removePersonAction",
+    "inviteAction",
+    "resendInviteAction",
+    "cancelInviteAction",
+  ],
   "dashboard/(app)/settings/webhooks/actions.ts": [
     "createWebhookAction",
     "rotateWebhookAction",
@@ -72,10 +77,15 @@ const OPEN: Record<string, string[]> = {
   "api/forms/[formId]/images/route.ts": ["POST"],
 };
 
-/** No session at all: the provider's signed webhook, and the health check. */
+/**
+ * No workspace from the session: the provider's signed webhook, the health check, and the
+ * invite link, where the token finds the workspace and only the invited address may join.
+ */
 const PUBLIC: Record<string, string[]> = {
   "api/billing/dodo/route.ts": ["POST"],
   "api/health/route.ts": ["GET"],
+  "invite/[token]/actions.ts": ["acceptInviteAction"],
+  "invite/[token]/sign-in/route.ts": ["POST"],
 };
 
 function files(dir: string): string[] {
@@ -89,7 +99,7 @@ function files(dir: string): string[] {
 // Exported functions of "use server" files and route handlers, by file.
 function handlers(): Record<string, string[]> {
   const found: Record<string, string[]> = {};
-  for (const path of [...files(join(APP, "dashboard")), ...files(join(APP, "api"))]) {
+  for (const path of ["dashboard", "api", "invite"].flatMap((d) => files(join(APP, d)))) {
     const text = readFileSync(path, "utf8");
     const isAction = text.startsWith('"use server"');
     const isRoute = path.endsWith("route.ts");
