@@ -3,9 +3,10 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 06-billing-domains. Slices 1 to 4a and plans while payments wait merged
-(PRs #61 to #67). Slices 5 (billing check) and 6 (custom domains, extra domains) are on
-branch `billing-watch-domains`, not pushed. Next: try all of it on preview (Dodo test mode,
-Cloudflare for SaaS), then 4b (badge toggle, instant emails, views meter).
+(PRs #61 to #67), slices 5 and 6 in PR #68 (merged and deployed to preview 2026-12-16).
+A real custom domain works on preview (2026-12-17). Next on preview: extra domains in Dodo
+test mode, then the earlier slices' test-mode checks; then 4b (badge toggle, instant
+emails, views meter). Phase 8b (MCP server) planned (PR #69, merged).
 **Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
 invites, 7 Acorn Feedback, 8 Dandelion Testimonials, 8b MCP server (Starter and Pro), 9 UI,
 checks and docs, 10 templates, 11 pricing check, 12 launch (last).
@@ -13,7 +14,7 @@ Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
 
-## Phase 6 slices 5 and 6, 2026-12-16 (branch `billing-watch-domains`)
+## Phase 6 slices 5 and 6, 2026-12-16 (PR #68, merged)
 
 - Slice 5: the jobs Worker re-reads subscriptions from Dodo every 10 minutes, finds lost
   checkouts, checks our webhook endpoint hourly, and emails `ALERT_EMAIL` (DECISIONS).
@@ -26,9 +27,21 @@ preview and production with the next deploy.
 - Preview has its own custom hostnames zone, `papertwigstg.page` (owner bought it,
   2026-12-16; DECISIONS), with production's setup, so custom domains can be tried there.
   The e2e build drops the pages routes: `*/*` made the local runtime skip static files.
-- Not tested against Cloudflare, DNS or Dodo (fakes only): domains, add-on charges and the
-  frame in a real browser on a custom domain. Owner on preview: connect a subdomain, add and
-  remove an extra on Pro monthly and yearly, downgrade to Starter.
+- Preview deploy (2026-12-16): the first run failed adding the `papertwigstg.page` route
+  (the deploy token had no access to the new zone); the owner added the zone to the token
+  and the rerun passed. Every preview Worker's declared secrets are set.
+- Checked on preview (2026-12-17): `forms.bhavesh-budharaju.in` (owner's subdomain,
+  records at Hostinger) went Live; its CNAME resolves on Google and Quad9 DNS; HTTPS
+  certificate valid; the form loads and a submission arrived (Turnstile through the frame).
+  Resolvers that had looked the name up before the records existed answered "no such name"
+  for up to 10 minutes (the zone's negative caching).
+- Extras capped at 15 on Pro (one domain per project; owner, 2026-12-17).
+- The owner's preview account is blocked: a Starter to Pro test payment from 2026-12-16
+  11:17 UTC (before PR #67's waiting upgrades reached preview) still shows "processing" in
+  Dodo, and Dodo refuses every change (409) until it settles, so the Plan page says the last
+  change is waiting. Extras are to be tried on a second preview account meanwhile.
+- Not tested yet: an extra domain added and removed in Dodo test mode (monthly and yearly),
+  a downgrade to Starter pausing domains past the limit.
 
 ## Plans while payments wait, 2026-12-16
 

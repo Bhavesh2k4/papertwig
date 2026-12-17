@@ -71,6 +71,15 @@ export function domainAllowance(included: number, extras: number, sellsExtras: b
 }
 
 /**
+ * The most extra domains worth buying: one domain per project, so past the plan's projects
+ * minus its included domains an extra could never be used (owner, 2026-12-17). Caps both
+ * paying for unusable domains and the monthly add-and-remove gap (DECISIONS).
+ */
+export function maxExtraDomains(limits: { projects: number; customDomains: number }): number {
+  return Math.max(0, limits.projects - limits.customDomains);
+}
+
+/**
  * Whether a domain may stay connected, the same rule as projects (entitlements.ts
  * isLocked): not when its project is locked, nor past the allowance counting only the
  * older domains that are not paused, so the oldest stay and nothing is deleted.

@@ -70,7 +70,10 @@ Newest first. Format: date, decision, why, what would make us change it.
   subscription where plan_key = 'pro' and interval = 'monthly' and
   scheduled_extra_domains < extra_domains;`. The fix, for everyone at once, is to bill
   monthly like yearly (`prorated_immediately` in `setExtraDomains`, the rest of the month
-  now). **Change if:** that pattern shows up, owners want extras on a
+  now). Capped (owner, 2026-12-17): at most 15 extras on Pro, its 20 projects minus the 5
+  included (core `maxExtraDomains`), since each domain needs a project; this also stops
+  anyone paying for extras no project can use, and limits the gap to 15 domains, at most
+  $1.50 a month at Cloudflare past our first 100 hostnames. **Change if:** that pattern shows up, owners want extras on a
   different interval from the plan, or Dodo bills add-on proration differently from what
   the preview shows (to check on preview: not yet tried against Dodo).
 
