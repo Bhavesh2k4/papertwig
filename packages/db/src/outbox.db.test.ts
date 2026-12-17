@@ -55,6 +55,7 @@ function recording(fn?: (job: OutboxJob) => Promise<void>) {
     "webhook.fanout": record,
     "domain.check": record,
     "domain.remove": record,
+    "usage.views_notice": record,
   };
   return { jobs, handlers };
 }

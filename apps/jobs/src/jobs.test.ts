@@ -34,6 +34,8 @@ const deps = {
   readLive: async () => null,
   files: noFiles,
   claimDigest: async () => null,
+  owners: async () => [],
+  plan: async () => "starter" as const,
   takeEmail: async () => true,
   recalculatePositions: async () => 0,
   fanOutWebhooks: async () => 0,
@@ -360,6 +362,8 @@ describe("snapshot handlers", () => {
       },
       files: noFiles,
       claimDigest: deps.claimDigest,
+      owners: deps.owners,
+      plan: deps.plan,
       takeEmail: deps.takeEmail,
       recalculatePositions: deps.recalculatePositions,
       fanOutWebhooks: deps.fanOutWebhooks,
@@ -568,5 +572,86 @@ describe("custom domain handlers", () => {
     await expect(
       handlers["domain.remove"](domainJob("domain.remove", { domains: [] }), tx),
     ).rejects.toBeInstanceOf(PermanentError);
+  });
+});
+
+describe("usage.views_notice handler (slice 4b)", () => {
+  const notice = (data: unknown, workspaceId: string | null = "ws_1"): OutboxJob => ({
+    ...job(data),
+    topic: "usage.views_notice",
+    workspaceId,
+  });
+  const owners = async () => [
+    { userId: "u1", email: "owner@example.test" },
+    { userId: "u2", email: "other@example.test" },
+  ];
+
+  it("emails each owner once, keyed by job and owner, and takes no email of the month", async () => {
+    const send = vi.fn(
+      async (_m: { to: string }, _k: string): Promise<SendResult> => ({
+        ok: true,
+      }),
+    );
+    const takeEmail = vi.fn(async () => true);
+    const handlers = createHandlers({ ...deps, send, from: "P <f@x.test>", owners, takeEmail });
+    await handlers["usage.views_notice"](
+      notice({ period: "2026-12", level: 80, used: 205_000, limit: 250_000 }),
+      tx,
+    );
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        to: "owner@example.test",
+        subject: "You’ve used 80% of this month’s page views",
+        text: expect.stringContaining(
+          "about 205,000 of the 250,000 views Starter includes this month",
+        ),
+      }),
+      `views-notice/${job({}).id}/u1`,
+    );
+    expect(send.mock.calls[0]?.[0]).toMatchObject({
+      text: expect.stringContaining("https://app.example/dashboard/settings/plan"),
+    });
+    expect(takeEmail).not.toHaveBeenCalled();
+  });
+
+  it("at 100% says pages keep working", async () => {
+    const send = vi.fn(
+      async (_m: { to: string }, _k: string): Promise<SendResult> => ({
+        ok: true,
+      }),
+    );
+    const handlers = createHandlers({ ...deps, send, from: "P <f@x.test>", owners });
+    await handlers["usage.views_notice"](
+      notice({ period: "2026-12", level: 100, used: 251_000, limit: 250_000 }),
+      tx,
+    );
+    expect(send.mock.calls[0]?.[0]).toMatchObject({
+      subject: "You’ve reached this month’s page views",
+      text: expect.stringContaining("Nothing is blocked: your forms and pages keep working."),
+    });
+  });
+
+  it("refuses a bad payload or a row without a workspace; retries a temporary failure", async () => {
+    const send = vi.fn(
+      async (): Promise<SendResult> => ({
+        ok: false,
+        code: "rate_limited",
+        status: 429,
+        permanent: false,
+      }),
+    );
+    const handlers = createHandlers({ ...deps, send, from: "P <f@x.test>", owners });
+    const good = { period: "2026-12", level: 80, used: 1, limit: 2 };
+    await expect(
+      handlers["usage.views_notice"](notice({ ...good, level: 50 }), tx),
+    ).rejects.toBeInstanceOf(PermanentError);
+    await expect(handlers["usage.views_notice"](notice(good, null), tx)).rejects.toBeInstanceOf(
+      PermanentError,
+    );
+    await expect(handlers["usage.views_notice"](notice(good), tx)).rejects.toThrow(
+      "email send failed",
+    );
   });
 });

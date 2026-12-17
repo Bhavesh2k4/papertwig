@@ -58,6 +58,7 @@ const GLOBAL_MODULES = new Set([
   "stats-rollup.ts", // jobs: the hourly analytics rollup, all workspaces; each row's form checked
   "tenant.ts",
   "test-database.ts",
+  "views-notice.ts", // jobs: workspaces near their views, all workspaces; each from its rows
   "waitlist-position.ts", // jobs: changed waitlists, all workspaces; each job's from its outbox row
   "webhook-delivery.ts", // jobs: the workspace of the outbox row or of the delivery row
   "workspace.ts", // finds the workspace by user; the only maker of a WorkspaceId

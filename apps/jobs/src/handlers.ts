@@ -12,6 +12,8 @@ import {
   WaitlistVerifyPayload,
   WebhookFanoutPayload,
 } from "@papertwig/core";
+import { PLANS, type PlanKey } from "@papertwig/core/plans";
+import { ViewsNoticePayload } from "@papertwig/core/usage-notice";
 import type { OutboxHandlers, Tx } from "@papertwig/db/outbox";
 import type { ResponseDigest } from "@papertwig/db/response-digest";
 import {
@@ -20,6 +22,7 @@ import {
   magicLinkEmail,
   responseDigestEmail,
   type SendResult,
+  viewsNoticeEmail,
   waitlistVerifyEmail,
 } from "@papertwig/email";
 import { deleteFilesUnder, type FileStore, formFilesPrefix } from "@papertwig/platform/files";
@@ -40,6 +43,9 @@ type ReadLive = (
 
 /** Takes the workspace's responses not yet in a summary, in `tx` (db response-digest.ts). */
 type ClaimDigest = (tx: Tx, workspaceId: string) => Promise<ResponseDigest | null>;
+
+/** The workspace's owners with a verified address (db response-digest.ts). */
+type Owners = (tx: Tx, workspaceId: string) => Promise<{ userId: string; email: string }[]>;
 
 /** Takes one email from the workspace's monthly allowance in `tx`; false when none is left. */
 type TakeEmail = (tx: Tx, workspaceId: string) => Promise<boolean>;
@@ -68,6 +74,8 @@ export function createHandlers(deps: {
   readLive: ReadLive;
   files: FileStore;
   claimDigest: ClaimDigest;
+  owners: Owners;
+  plan: (tx: Tx, workspaceId: string) => Promise<PlanKey>;
   takeEmail: TakeEmail;
   recalculatePositions: Recalculate;
   fanOutWebhooks: FanOut;
@@ -138,6 +146,35 @@ export function createHandlers(deps: {
         }
         if (sent === 0 && refused) throw new PermanentError(refused);
       });
+    },
+    // Views past 80% or 100% of the month's (Phase 6 slice 4b), to the row's workspace's
+    // owners, once each (key: job and owner). Like the summary, it costs no email of the
+    // month. The plan's name is today's; the numbers are those it was queued with.
+    "usage.views_notice": async (job, tx) => {
+      const parsed = ViewsNoticePayload.safeParse(job.data);
+      const workspaceId = job.workspaceId;
+      if (!parsed.success || !workspaceId) throw new PermanentError("invalid_payload");
+      const content = viewsNoticeEmail({
+        ...parsed.data,
+        planName: PLANS[await deps.plan(tx, workspaceId)].name,
+        planUrl: new URL("/dashboard/settings/plan", deps.appUrl).href,
+      });
+      let refused: string | null = null;
+      let sent = 0;
+      for (const to of await deps.owners(tx, workspaceId)) {
+        const result = await deps.send(
+          { from: deps.from, to: to.email, ...content },
+          `views-notice/${job.id}/${to.userId}`,
+        );
+        if (result.ok || result.code === IDEMPOTENCY_KEY_USED) {
+          sent += 1;
+          continue;
+        }
+        logSendFailure(job.id, result);
+        if (!result.permanent) throw new Error("email send failed");
+        refused = result.code;
+      }
+      if (sent === 0 && refused) throw new PermanentError(refused);
     },
     // A waitlist signup's confirmation link (Phase 4 slice 2). It costs one email of the
     // workspace's month (the row's workspace, never the payload's); with none left it is
