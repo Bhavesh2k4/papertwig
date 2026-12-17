@@ -2,6 +2,7 @@ import { currentPeriod } from "@papertwig/core/plans";
 import type { AnswerUploads } from "@papertwig/core/submit";
 import { and, count, eq, exists, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
+import { addAccountUsage } from "./account.ts";
 import { type Db, insertResolvedOutbox } from "./outbox.ts";
 import { olderProjects } from "./project.ts";
 import { addEntry, isEntryTaken, lockEntry, rejoin, type WaitlistJoin } from "./public-waitlist.ts";
@@ -233,7 +234,11 @@ export async function storeSubmission(
             set: { count: sql`${usageCounter.count} + 1`, updatedAt: input.now },
           })
           .returning({ count: usageCounter.count });
-        status = (counted?.count ?? 0) > input.responsesLimit ? "over_quota" : "accepted";
+        // The limit is the account's: all of the owner's workspaces this month.
+        const period = currentPeriod(input.now);
+        const month =
+          (await addAccountUsage(tx, workspaceId, "responses", period, 1)) ?? counted?.count ?? 0;
+        status = month > input.responsesLimit ? "over_quota" : "accepted";
       }
 
       const id = uuidv7();

@@ -27,8 +27,8 @@ export default async function ProjectSettings({ params }: { params: Promise<{ sl
     }),
   );
   const domain = domains.find((d) => d.projectId === project.id) ?? null;
-  // Oldest first, so the index is the count of older projects (core isLocked).
-  const older = projects.findIndex((p) => p.id === project.id);
+  // The account's older projects (core isLocked).
+  const older = projects.find((p) => p.id === project.id)?.older ?? 0;
   const site = pagesSite();
   const host = pagesHost(site, project.slug);
   return (
@@ -52,7 +52,7 @@ export default async function ProjectSettings({ params }: { params: Promise<{ sl
         domain={domain}
         slots={{
           allowance: limits.allowance,
-          connected: domains.filter((d) => d.status !== "paused").length,
+          connected: limits.connected,
           planName,
           projectLocked: isLocked(older, limits.projects),
           sellsExtras: extraDomainPrice !== null && sellsExtraDomains(),

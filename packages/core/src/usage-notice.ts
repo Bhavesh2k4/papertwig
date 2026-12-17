@@ -33,11 +33,11 @@ export function periodDays(period: string): { from: string; until: string } {
  * from SHA-256).
  */
 export async function noticeJobId(
-  workspaceId: string,
+  accountWorkspaceId: string,
   period: string,
   level: NoticeLevel,
 ): Promise<string> {
-  const text = `usage.views_notice/${workspaceId}/${period}/${level}`;
+  const text = `usage.views_notice/${accountWorkspaceId}/${period}/${level}`;
   const hash = new Uint8Array(
     await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
   );

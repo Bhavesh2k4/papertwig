@@ -28,6 +28,7 @@
     "./submission": "./src/submission.ts",
     "./test-database": "./src/test-database.ts",
     "./upload": "./src/upload.ts",
+    "./account": "./src/account.ts",
     "./usage": "./src/usage.ts",
     "./usage-views": "./src/usage-views.ts",
     "./views-notice": "./src/views-notice.ts",

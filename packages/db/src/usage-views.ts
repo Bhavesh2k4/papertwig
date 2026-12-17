@@ -1,15 +1,17 @@
 import { periodDays } from "@papertwig/core/usage-notice";
-import { and, eq, gte, lt, sql } from "drizzle-orm";
+import { and, gte, lt, sql } from "drizzle-orm";
+import { inAccountOf } from "./account.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { statsDaily } from "./schema/stats.ts";
 import type { WorkspaceId } from "./tenant.ts";
 
 // A month's page and widget views (Phase 6 slice 4b; DECISIONS 2026-12-17): the sum of the
-// workspace's stats_daily rows in that month, rebuilt hourly by the rollup. No second count
-// is kept, so the Plan page and Form › Analytics agree. A deleted form's rows go with it,
-// so its views leave the month's total too. The 80% and 100% notices: views-notice.ts.
+// account's stats_daily rows in that month (all of the owner's workspaces; Phase 6b slice
+// 1), rebuilt hourly by the rollup. No second count is kept, so the Plan page and Form ›
+// Analytics agree. A deleted form's rows go with it, so its views leave the month's total
+// too. The 80% and 100% notices: views-notice.ts.
 
-/** The workspace's views in a period ("2026-12"). */
+/** The views of the workspace's account in a period ("2026-12"). */
 export async function monthViews(
   workspaceId: WorkspaceId,
   db: Db | Tx,
@@ -21,7 +23,7 @@ export async function monthViews(
     .from(statsDaily)
     .where(
       and(
-        eq(statsDaily.workspaceId, workspaceId),
+        inAccountOf(statsDaily.workspaceId, workspaceId),
         gte(statsDaily.day, from),
         lt(statsDaily.day, until),
       ),

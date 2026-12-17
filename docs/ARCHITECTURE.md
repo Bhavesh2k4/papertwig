@@ -119,6 +119,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `subscription` | user_id (primary key), provider, provider_customer_id, provider_subscription_id (unique per provider), plan_key (starter, pro), status (pending, active, past_due, on_hold, paused, cancelled, failed, expired), interval (monthly, yearly), current_period_end, cancel_at_period_end, scheduled_plan_key, scheduled_interval and scheduled_at (a switch waiting for the period's end: all three or none), status_since, payment_failed_at (first failure since last paid), pending_plan_key, pending_interval, pending_payment_id and pending_since (an upgrade waiting for its payment: all four or none), upgrade_failed_plan_key and upgrade_failed_at, checked_at (the billing check's last comparison with the provider), extra_domains (Pro's extra custom domains paid for, 0 to 1000) and scheduled_extra_domains (what a waiting change leaves; set exactly when scheduled_plan_key is); a workspace's plan is decided by core `planOf` from these and the time now (see Billing) |
 | `billing_event` | primary key (provider, event_id: the `webhook-id` of a delivery), type, created_at; one row per webhook event handled, no body (it names the customer) |
 | `usage_counter` | primary key (workspace_id, metric, period); metric responses, views or emails; period `YYYY-MM` (UTC) |
+| `account_usage` | primary key (user_id, metric, period); the owner's months across all their workspaces (Phase 6b): metric responses or emails, added beside `usage_counter`; plan limits compare with it; kept when a workspace is deleted |
 | `stats_daily` | unique (workspace_id, resource_type, resource_id, day) |
 | `abuse_report` | target, reason, reporter, status |
 
@@ -211,8 +212,8 @@ first submission, and queues a new link only when the entry is unconfirmed and t
 was sent 10 minutes ago or more. Both answer 201 alike, so the reply never says whether
 an email was listed. Two joins at once with one email: the unique index refuses the
 second, which reruns as a repeat. `over_quota` and spam responses get no entry. The jobs
-Worker takes one email from the workspace's monthly allowance (`usage_counter`, metric
-`emails`, never past the plan's limit) in the job's transaction and sends with the job ID
+Worker takes one email from the account's monthly allowance (`account_usage`, metric
+`emails`, never past the plan's limit; `usage_counter` counts the workspace's too) in the job's transaction and sends with the job ID
 as idempotency key; over the allowance nothing is sent and the entry stays unconfirmed.
 The link goes to `/verify?token=<token>` on the project's own pages host (the name
 `token`, so Cloudflare's invocation logs blank it) and confirms for 7 days. Opening it in
@@ -375,7 +376,13 @@ webhookEndpoint; the Dodo adapter, webhook handling and the billing check are
 `apps/app/lib/billing`.
 The account (person) pays, not the workspace (owner, 2026-12-16): `subscription` and
 `billing_customer` are keyed by user, a workspace's plan is its owner's, and plan limits
-cover all of a person's workspaces together (shared usage arrives with more workspaces).
+cover all of a person's workspaces together (Phase 6b slice 1; db `account.ts`): a
+workspace's account is its owner and every workspace they own. Responses and emails are
+added to `account_usage` as well as the workspace's `usage_counter`, and the limit is the
+account's; projects, webhooks, custom domains and stored bytes are counted across the
+account under a per-account advisory lock; views are summed across it. Locked projects and
+sending webhooks rank across the account (oldest first). A member's work counts against
+the owner of the workspace it is in.
 The Plan page's form sends only a plan and an interval; the person, the workspace and its
 plan come from the session, the product id from the app's config. Only the workspace's
 owner buys from its Plan page. Checkout and portal links are followed only if they are

@@ -6,8 +6,8 @@ import {
   getSubscriptionDetails,
   type SubscriptionDetails,
 } from "@papertwig/db/billing";
-import { listProjects } from "@papertwig/db/project";
-import { getUsage } from "@papertwig/db/usage";
+import { accountProjectCount } from "@papertwig/db/project";
+import { accountMonth } from "@papertwig/db/usage";
 import { monthViews } from "@papertwig/db/usage-views";
 import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Progress } from "@papertwig/ui/components/progress";
@@ -111,10 +111,10 @@ export default async function PlanPage({
       const owner = workspace.role === "owner";
       return {
         workspace,
-        projects: (await listProjects(workspace.id, db)).length,
-        responses: await getUsage(workspace.id, db, "responses", currentPeriod(new Date())),
+        projects: await accountProjectCount(workspace.id, db),
+        responses: await accountMonth(workspace.id, db, "responses", currentPeriod(new Date())),
         views: await monthViews(workspace.id, db, currentPeriod(new Date())),
-        emails: await getUsage(workspace.id, db, "emails", currentPeriod(new Date())),
+        emails: await accountMonth(workspace.id, db, "emails", currentPeriod(new Date())),
         hasCustomer: owner && (await getBillingCustomer(user.id, db)) !== null,
         sub: owner ? await getSubscriptionDetails(user.id, db) : null,
       };
@@ -139,7 +139,7 @@ export default async function PlanPage({
       <Group>
         <Row
           title={<span className="text-lg font-semibold leading-tight">{plan.name}</span>}
-          description={billed ? `Your current plan · ${billed}` : "Your current plan"}
+          description={`${billed ? `Your current plan · ${billed}` : "Your current plan"}. Its limits cover all the workspaces you own.`}
         >
           {billingOn && hasCustomer ? <ManageBilling /> : null}
         </Row>

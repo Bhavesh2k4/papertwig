@@ -75,7 +75,10 @@ describe("project repository", () => {
     const ws = await workspace();
     const one = await make(ws, "One");
     const two = await make(ws, "Two");
-    expect(await listProjects(ws, db)).toEqual([one, two]);
+    expect(await listProjects(ws, db)).toEqual([
+      { ...one, older: 0 },
+      { ...two, older: 1 },
+    ]);
     expect(await getProject(ws, db, one.id)).toEqual(one);
   });
 

@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addAccountUsage } from "./account.ts";
 import { createForm, deleteForm, publishForm, saveDraft } from "./form.ts";
 import { setFormPassword } from "./form-password.ts";
 import type { Db } from "./outbox.ts";
@@ -252,6 +253,7 @@ describe("storeSubmission", () => {
     await db
       .insert(usageCounter)
       .values({ workspaceId: ws, metric: "responses", period: PERIOD, count: 2 });
+    await addAccountUsage(db, ws, "responses", PERIOD, 2); // the plan's limit is the account's
     expect(await storeSubmission(db, ws, response(f, { responsesLimit: 3 }))).toMatchObject({
       status: "accepted",
     });

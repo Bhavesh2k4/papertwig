@@ -2,6 +2,7 @@ import { currentPeriod, type FormDefinition } from "@papertwig/core";
 import type { FormKind } from "@papertwig/core/form-templates";
 import type { InboxView } from "@papertwig/core/inbox";
 import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { addAccountUsage } from "./account.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { submission } from "./schema/submission.ts";
@@ -324,7 +325,18 @@ export async function restoreSubmissions(
           set: { count: sql`${usageCounter.count} + ${fresh.length}`, updatedAt: rules.now },
         })
         .returning({ count: usageCounter.count });
-      const before = (row?.count ?? fresh.length) - fresh.length;
+      // The limit is the account's: all of the owner's workspaces this month.
+      const month =
+        (await addAccountUsage(
+          tx,
+          workspaceId,
+          "responses",
+          currentPeriod(rules.now),
+          fresh.length,
+        )) ??
+        row?.count ??
+        fresh.length;
+      const before = month - fresh.length;
       // The k-th newly counted response is number before + k this month.
       overQuota = fresh.filter((_, k) => before + k + 1 > rules.responsesLimit);
     }

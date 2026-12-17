@@ -128,12 +128,9 @@ export default async function WebhooksPage() {
   const manage = canManageWorkspace(workspace.role);
   const plan = PLANS[workspace.plan];
   const limit = plan.limits.webhooks;
-  // The oldest active endpoints within the plan send; others wait (a downgrade).
+  // The account's oldest active endpoints within the plan send; others wait (a downgrade).
   const sending = new Set(
-    endpoints
-      .filter((e) => e.active)
-      .slice(0, limit)
-      .map((e) => e.id),
+    endpoints.filter((e) => e.active && e.olderActive < limit).map((e) => e.id),
   );
 
   return (

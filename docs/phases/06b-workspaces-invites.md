@@ -10,12 +10,31 @@ pays, not the workspace. Workspaces: Free 1, Starter 3, Pro 5. Invites, people i
 across the account's workspaces: Free none, Starter 3, Pro 5; more at $10 each a month.
 Every limit counts all of the owner's workspaces together.
 
+**Plan** (owner, 2026-12-17; DECISIONS). Four PRs, one per slice:
+- Members: create and edit projects and forms, publish, read responses. Never billing or
+  the plan, export, deleting anything (workspace, projects, forms, responses), inviting or
+  removing people, custom domains or webhooks.
+- Invites: by email link, 7 days, once, only for the invited address; resend, cancel,
+  remove, leave. A person in two of the owner's workspaces counts once; a pending invite
+  takes a seat. Invite emails don't use the month's emails.
+- After a downgrade: workspaces and people stay; no new ones past the limit; projects past
+  it lock as today.
+- Extra invites: $10 a month or $100 a year each.
+- Slice 1: a new `account_usage` table (per owner and month: responses, emails) beside
+  `usage_counter`, so deleting a workspace doesn't give the month back; projects, webhooks,
+  custom domains and storage counted across the owner's workspaces under a per-account
+  lock; views summed across them, with one notice per account; locked projects and
+  sending webhooks ranked across the account.
+
 ## Slices
 
 1. **Usage per account.** Projects, responses, views, emails, storage, testimonials,
    domains and webhooks count across all workspaces the owner owns. A member's work counts
    against the owner's allowance.
-   - [ ] Two workspaces of one owner share one allowance; another owner's do not.
+   - [x] Two workspaces of one owner share one allowance; another owner's do not.
+         (`packages/db/src/account.db.test.ts`, 2026-12-17: projects, responses, emails,
+         storage, webhooks, custom domains, views and the notice. Testimonials arrive in
+         Phase 8 and count the same way.)
 2. **More workspaces.** Create, switch and delete; the workspace limit checked on the
    server.
    - [ ] A create past the limit is refused, also when two arrive together.

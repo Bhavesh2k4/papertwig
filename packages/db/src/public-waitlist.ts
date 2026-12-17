@@ -3,6 +3,7 @@ import { VERIFY_LINK_TTL_MS, VERIFY_RESEND_AFTER_MS } from "@papertwig/core/wait
 import { canonicalEmail, newRefCode, referralOutcome } from "@papertwig/core/waitlist-referral";
 import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
+import { takeAccountUsage } from "./account.ts";
 import { type Db, insertResolvedOutbox, type Tx } from "./outbox.ts";
 import { form } from "./schema/form.ts";
 import { project } from "./schema/project.ts";
@@ -311,9 +312,10 @@ async function countReferral(
 }
 
 /**
- * Takes one email from the workspace's monthly allowance, in the job's transaction, if
- * there is one left: true when taken. One statement, so two jobs at once cannot both take
- * the last one. The workspace is the outbox row's. A rolled-back send gives it back.
+ * Takes one email from the monthly allowance of the workspace's account, in the job's
+ * transaction, if there is one left: true when taken. One statement, so two jobs at once
+ * cannot both take the last one. The workspace is the outbox row's. A rolled-back send
+ * gives it back.
  */
 export async function takeEmail(
   tx: Tx,
@@ -322,13 +324,17 @@ export async function takeEmail(
   limit: number,
 ): Promise<boolean> {
   if (limit < 1) return false;
+  // The allowance is the account's (all of the owner's workspaces); the workspace's own
+  // count goes up beside it. Without an owner row the workspace counts alone.
+  const account = await takeAccountUsage(tx, workspaceId, "emails", period, limit);
+  if (account === "full") return false;
   const rows = await tx
     .insert(usageCounter)
     .values({ workspaceId, metric: "emails", period, count: 1 })
     .onConflictDoUpdate({
       target: [usageCounter.workspaceId, usageCounter.metric, usageCounter.period],
       set: { count: sql`${usageCounter.count} + 1`, updatedAt: new Date() },
-      setWhere: lt(usageCounter.count, limit),
+      setWhere: account === "alone" ? lt(usageCounter.count, limit) : undefined,
     })
     .returning({ count: usageCounter.count });
   return rows.length > 0;

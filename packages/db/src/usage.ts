@@ -1,5 +1,6 @@
 import type { UsageMetric } from "@papertwig/core";
 import { and, eq, sql } from "drizzle-orm";
+import { accountUsed } from "./account.ts";
 import type { Db } from "./outbox.ts";
 import { usageCounter } from "./schema/usage.ts";
 import type { WorkspaceId } from "./tenant.ts";
@@ -9,6 +10,19 @@ import type { WorkspaceId } from "./tenant.ts";
 // as the thing it counts, so a retry cannot count twice.
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/**
+ * The month's responses or emails of the workspace's whole account (all of the owner's
+ * workspaces; Phase 6b slice 1): what the plan's limit is compared with.
+ */
+export async function accountMonth(
+  workspaceId: WorkspaceId,
+  db: Db | Tx,
+  metric: "responses" | "emails",
+  period: string,
+): Promise<number> {
+  return accountUsed(db, workspaceId, metric, period);
+}
 
 // A month with no row has used nothing.
 export async function getUsage(

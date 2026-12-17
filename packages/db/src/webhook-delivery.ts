@@ -8,6 +8,7 @@ import { form, formVersion } from "./schema/form.ts";
 import { submission } from "./schema/submission.ts";
 import { upload } from "./schema/upload.ts";
 import { webhookDelivery, webhookEndpoint, webhookEndpointForm } from "./schema/webhook.ts";
+import { olderActiveEndpoints } from "./webhook.ts";
 
 // Sending outgoing webhooks (Phase 5 slice 4), for the jobs Worker. Not a tenant
 // repository: the workspace comes from the outbox row or the delivery row, never from
@@ -15,8 +16,9 @@ import { webhookDelivery, webhookEndpoint, webhookEndpointForm } from "./schema/
 
 /**
  * One pending delivery of the response per active endpoint that receives its form, among
- * the oldest `limit` active ones (the plan's webhooks, whatever forms they receive).
- * Running it twice adds nothing. Returns how many were added.
+ * the oldest `limit` active ones of the account (the plan's webhooks across all of the
+ * owner's workspaces, whatever forms they receive). Running it twice adds nothing. Returns
+ * how many were added.
  */
 export async function fanOutWebhooks(
   tx: Tx,
@@ -28,9 +30,14 @@ export async function fanOutWebhooks(
   const sending = await tx
     .select({ id: webhookEndpoint.id, allForms: webhookEndpoint.allForms })
     .from(webhookEndpoint)
-    .where(and(eq(webhookEndpoint.workspaceId, workspaceId), eq(webhookEndpoint.active, true)))
-    .orderBy(asc(webhookEndpoint.createdAt), asc(webhookEndpoint.id))
-    .limit(limit);
+    .where(
+      and(
+        eq(webhookEndpoint.workspaceId, workspaceId),
+        eq(webhookEndpoint.active, true),
+        lt(olderActiveEndpoints, limit),
+      ),
+    )
+    .orderBy(asc(webhookEndpoint.createdAt), asc(webhookEndpoint.id));
   const chosen = sending.filter((e) => !e.allForms).map((e) => e.id);
   const receiving =
     chosen.length === 0

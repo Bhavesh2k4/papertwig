@@ -2,7 +2,7 @@ import { currentPeriod, PLANS } from "@papertwig/core";
 import { noticeLevel } from "@papertwig/core/usage-notice";
 import { listForms } from "@papertwig/db/form";
 import { listProjects, listStarredProjectIds } from "@papertwig/db/project";
-import { getUsage } from "@papertwig/db/usage";
+import { accountMonth } from "@papertwig/db/usage";
 import { monthViews } from "@papertwig/db/usage-views";
 import { SidebarInset, SidebarProvider } from "@papertwig/ui/components/sidebar";
 import { SIDEBAR_COOKIE, sidebarOpenFromCookie } from "@papertwig/ui/lib/sidebar-state";
@@ -38,7 +38,7 @@ export default async function DashboardLayout({
       const [forms, projects, used, starred, viewed] = await Promise.all([
         listForms(workspace.id, db),
         listProjects(workspace.id, db),
-        getUsage(workspace.id, db, "responses", period),
+        accountMonth(workspace.id, db, "responses", period),
         listStarredProjectIds(workspace.id, db, user.id),
         monthViews(workspace.id, db, period),
       ]);
