@@ -2,6 +2,24 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-17: Phase 6b slice 4, extra seats
+
+- Owner (as proposed): extra seats are $10 a month or $100 a year each, a Dodo add-on on
+  the same subscription in the plan's interval, sold on Starter and Pro, at most 20. More
+  are charged for the rest of the period now on monthly as on yearly, and count once paid:
+  unlike extra domains ($3, free until the renewal), adding and removing a $10 seat before
+  each renewal would otherwise never be billed. Fewer apply at the renewal and remove
+  nobody: past the seats, no new invites, and invites still waiting can't be accepted
+  until there's room. Called "seats" on screen, matching "3 of 3 seats used"; the
+  variables are `DODO_ADDON_SEAT_*` and the column `extra_seats` (the plan said "invite";
+  renamed before anything existed, to match the screen).
+- One PR: the add-on code now handles both extras by kind (`setExtras`, `previewExtras`),
+  rather than a copy for seats. Every change to the subscription carries both kinds.
+- Why: one subscription, one renewal date; the gap accepted for domains is not worth
+  accepting at $10.
+- Change if: people want seats on a different interval from the plan, or Dodo bills add-on
+  proration differently from its preview (to check on preview).
+
 ## 2026-12-17: Phase 6b slice 3b, how an invite is accepted
 
 - The invite page never takes an address from the visitor: its sign-in button emails a

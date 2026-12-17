@@ -3,8 +3,8 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 06b-workspaces-invites (plan in the phase file; DECISIONS 2026-12-17).
-Slices 1, 2 and 3a merged (PRs #78 to #80); slice 3b, invites, built; slice 4 (extra
-invites) next. Phase 6's code is done (PRs #61 to #77); still open
+Slices 1 to 3b merged (PRs #78 to #81); slice 4, extra seats, built; the exit gate
+(tenant tests for members) next. Phase 6's code is done (PRs #61 to #77); still open
 there, owner checks on preview: a switch down at the renewal, plans while Indian-card
 payments wait, checkout's policy links; its full test-mode run waits for Phase 12.
 Phase 8b (MCP server) planned (PR #69, merged).
@@ -59,6 +59,25 @@ preview and production with the next deploy.
 - Not tested yet: a switch down at the renewal in Dodo test mode (a fresh account with the
   US card can do it now), extras on yearly, a downgrade to Starter pausing domains past
   the limit.
+
+## Phase 6b slice 4, extra seats, 2026-12-17
+
+- Plan and usage has an "Extra seats" counter on Starter and Pro ($10 a month or $100 a
+  year each, at most 20), like extra domains: more are charged for the rest of the period
+  now and count once paid; fewer apply at the renewal and remove nobody. People says
+  "3 of 4 seats used" and, when full, links "Add a seat".
+- The billing code handles both extras by kind (`setExtras`, `previewExtras`); each Dodo
+  change carries both. Migration 0031 (`subscription.extra_seats`,
+  `scheduled_extra_seats`), applied locally. Seats = the plan's invites + extra seats
+  (core `seatAllowance`), checked on invite, resend and join.
+- New variables: `DODO_ADDON_SEAT_MONTHLY` and `DODO_ADDON_SEAT_YEARLY` (app and jobs
+  Workers). `cf deploy` fails while they're unset, so preview needs them before this
+  deploys; the owner makes the two add-ons in Dodo (test mode for local and preview).
+- Tests: core (allowance), billing config, Dodo adapter (seats apart from domains, charged
+  now on monthly, kept on a switch to Starter, fewer keeps the other kind's drop), webhook
+  saving, db (extra seats add room, removed keeps everyone and refuses more, a waiting
+  invite joins once there's room), app logic and notice, `e2e/invites.spec.ts`.
+- Not tested: any of it against Dodo (adding a seat charges; preview first).
 
 ## Phase 6b slice 3b, invites, 2026-12-17
 

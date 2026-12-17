@@ -99,8 +99,27 @@ describe("createInvite", () => {
     const { inviter, ws } = await owner("starter");
     for (let i = 0; i < 3; i++) expect((await invite(ws, inviter, address())).ok).toBe(true);
     expect(await invite(ws, inviter, address())).toMatchObject({ ok: false, limit: 3, used: 3 });
-    expect(await inviteSeats(ws, db, NOW)).toEqual({ used: 3, plan: "starter" });
+    expect(await inviteSeats(ws, db, NOW)).toEqual({ used: 3, limit: 3, plan: "starter" });
     expect(await listInvites(ws, db)).toHaveLength(3);
+  });
+
+  it("extra seats add room; fewer keep everyone but refuse new invites (Phase 6b slice 4)", async () => {
+    const { inviter, ws } = await owner("starter");
+    const extraSeats = (n: number) =>
+      db.update(subscription).set({ extraSeats: n }).where(eq(subscription.userId, inviter.id));
+    await extraSeats(2);
+    for (let i = 0; i < 5; i++) expect((await invite(ws, inviter, address())).ok).toBe(true);
+    expect(await invite(ws, inviter, address())).toMatchObject({ ok: false, limit: 5, used: 5 });
+
+    // The add-on removed at the renewal: the five stay, and nobody new fits.
+    await extraSeats(0);
+    expect(await listInvites(ws, db)).toHaveLength(5);
+    expect(await inviteSeats(ws, db, NOW)).toEqual({ used: 5, limit: 3, plan: "starter" });
+    expect(await invite(ws, inviter, address())).toMatchObject({ ok: false, limit: 3, used: 5 });
+
+    // Extra seats count only on a plan that sells them.
+    await db.delete(subscription).where(eq(subscription.userId, inviter.id));
+    expect((await inviteSeats(ws, db, NOW)).limit).toBe(0);
   });
 
   it("writes a sealed workspace.invite email for the row's workspace", async () => {
@@ -265,6 +284,30 @@ describe("acceptInvite", () => {
     const late = new Date(NOW.getTime() + 7 * 24 * HOUR + 1);
     expect(await acceptInvite(db, tokenHash, sam, late)).toEqual({ ok: false, error: "gone" });
     expect(await acceptInvite(db, "no-such-hash", sam, NOW)).toEqual({ ok: false, error: "gone" });
+  });
+
+  it("with the extra seat removed, a waiting invite past the seats can't join until it's back", async () => {
+    const { inviter, ws } = await owner("starter");
+    const extraSeats = (n: number) =>
+      db.update(subscription).set({ extraSeats: n }).where(eq(subscription.userId, inviter.id));
+    await extraSeats(1);
+    const people = [];
+    for (let i = 0; i < 4; i++) {
+      const person = await newUser();
+      const s = send(inviter);
+      const made = await createInvite(ws, db, key, person.email, s);
+      if (!made.ok) throw new Error(made.error);
+      people.push({ person, tokenHash: s.tokenHash });
+    }
+    const [last] = people.slice(-1);
+    if (!last) throw new Error("no invites");
+    await extraSeats(0);
+    expect(await acceptInvite(db, last.tokenHash, last.person, NOW)).toEqual({
+      ok: false,
+      error: "no_room",
+    });
+    await extraSeats(1);
+    expect((await acceptInvite(db, last.tokenHash, last.person, NOW)).ok).toBe(true);
   });
 
   it("after a downgrade past the seats, joining waits for room", async () => {

@@ -12,6 +12,7 @@ import {
   parseSignupEmails,
 } from "@papertwig/core";
 import type { BillingProvider } from "@papertwig/core/billing";
+import type { ExtraKind } from "@papertwig/core/plans";
 import { importSelfVisitKey } from "@papertwig/core/self-visit";
 import { WEBHOOK_SECRET_PATTERN } from "@papertwig/core/webhook-verify";
 import { type Db, insertOutbox } from "@papertwig/db/outbox";
@@ -112,6 +113,8 @@ function billingConfig(): BillingConfig | null {
     DODO_PRODUCT_PRO_YEARLY: env.DODO_PRODUCT_PRO_YEARLY,
     DODO_ADDON_DOMAIN_MONTHLY: env.DODO_ADDON_DOMAIN_MONTHLY,
     DODO_ADDON_DOMAIN_YEARLY: env.DODO_ADDON_DOMAIN_YEARLY,
+    DODO_ADDON_SEAT_MONTHLY: env.DODO_ADDON_SEAT_MONTHLY,
+    DODO_ADDON_SEAT_YEARLY: env.DODO_ADDON_SEAT_YEARLY,
   });
   if (result.status === "invalid") log.error("app.env", { error: result.error });
   return result.status === "on" ? result.config : null;
@@ -122,9 +125,12 @@ export function billing(): BillingProvider | null {
   return config ? createDodoProvider(config, dodoApi(config), billingWebhookKey()) : null;
 }
 
-/** Extra custom domains are on sale: billing is on and both add-ons are set (slice 6). */
-export function sellsExtraDomains(): boolean {
-  return billingConfig()?.domainAddons != null;
+/**
+ * An extra is on sale: billing is on and both its add-ons are set (custom domains, Phase 6
+ * slice 6; seats, Phase 6b slice 4).
+ */
+export function sellsExtras(kind: ExtraKind): boolean {
+  return billingConfig()?.addons[kind] != null;
 }
 
 /** Dodo's webhook signing secret, or null while unset (or wrong, which is logged). */

@@ -77,6 +77,10 @@ export default defineConfig({
       // or neither: with neither, extra domains are not on sale.
       DODO_ADDON_DOMAIN_MONTHLY: bindings.secret(),
       DODO_ADDON_DOMAIN_YEARLY: bindings.secret(),
+      // The extra seat add-ons on Starter and Pro (Phase 6b slice 4; `adn_...`), monthly and
+      // yearly. Both or neither: with neither, extra seats are not on sale.
+      DODO_ADDON_SEAT_MONTHLY: bindings.secret(),
+      DODO_ADDON_SEAT_YEARLY: bindings.secret(),
       // Signs Dodo's webhooks to us (slice 2; `whsec_...`, from the endpoint in Dodo's
       // dashboard). Apart from the six: without it checkout works and webhooks get 503.
       DODO_PAYMENTS_WEBHOOK_KEY: bindings.secret(),

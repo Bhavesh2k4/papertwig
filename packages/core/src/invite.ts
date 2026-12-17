@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PLANS, type PlanKey } from "./plans.ts";
 import { NAME_MAX } from "./project-rules.ts";
 import { SignInInput } from "./sign-in.ts";
 
@@ -23,10 +24,19 @@ export const INVITE_ERRORS = {
   notFound: "That invite no longer exists. Reload the page.",
 } as const;
 
+/**
+ * People an account may have across its workspaces: the plan's invites plus the extra
+ * seats it pays for (Phase 6b slice 4), counted only on a plan that sells them.
+ */
+export function seatAllowance(plan: PlanKey, extraSeats: number): number {
+  const extras = PLANS[plan].extraSeatPrice ? Math.max(0, extraSeats) : 0;
+  return PLANS[plan].limits.invites + extras;
+}
+
 export function seatsMessage(limit: number, used: number): string {
   if (limit === 0) return "Inviting people needs Starter or Pro.";
-  const plural = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
-  return `Your plan includes ${plural(limit)} across your workspaces, and ${used} ${used === 1 ? "seat is" : "seats are"} taken. Remove someone or cancel an invite, or change your plan.`;
+  const plural = (n: number) => `${n} ${n === 1 ? "seat" : "seats"}`;
+  return `You have ${plural(limit)} across your workspaces, and ${used} ${used === 1 ? "is" : "are"} taken. Remove someone or cancel an invite, or add a seat on the Plan page.`;
 }
 
 /** When a new or resent invite stops working. */

@@ -328,6 +328,8 @@ function billingProvider(): BillingProvider | null {
     DODO_PRODUCT_PRO_YEARLY: env.DODO_PRODUCT_PRO_YEARLY,
     DODO_ADDON_DOMAIN_MONTHLY: env.DODO_ADDON_DOMAIN_MONTHLY,
     DODO_ADDON_DOMAIN_YEARLY: env.DODO_ADDON_DOMAIN_YEARLY,
+    DODO_ADDON_SEAT_MONTHLY: env.DODO_ADDON_SEAT_MONTHLY,
+    DODO_ADDON_SEAT_YEARLY: env.DODO_ADDON_SEAT_YEARLY,
   });
   if (result.status === "invalid") log.error("jobs.env", { error: result.error });
   if (result.status !== "on") return null;

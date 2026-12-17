@@ -51,8 +51,8 @@ const BILLING: Record<string, string[]> = {
     "previewSwitchAction",
     "switchPlanAction",
     "keepAction",
-    "previewExtraDomainsAction",
-    "setExtraDomainsAction",
+    "previewExtrasAction",
+    "setExtrasAction",
   ],
 };
 

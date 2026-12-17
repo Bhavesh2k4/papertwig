@@ -1,12 +1,13 @@
 import type { BillingInterval, PaidPlanKey } from "@papertwig/core/billing";
+import type { ExtraKind } from "@papertwig/core/plans";
 import { parseEnv } from "@papertwig/platform";
 import { z } from "zod";
 
 // The app Worker's billing settings (cloudflare.config.ts). All or none: with none, billing
 // is off and the Plan page says paid plans are not on sale yet; with some, it is off too
 // and the missing names are logged. Product ids differ between test and live mode. Apart
-// from those six, the extra custom domain add-ons (Phase 6 slice 6): both or neither;
-// with neither, extra domains are not on sale.
+// from those six, two pairs of add-ons, each both or neither (with neither, that extra is
+// not on sale): extra custom domains (Phase 6 slice 6) and extra seats (Phase 6b slice 4).
 
 export type DodoEnvironment = "test_mode" | "live_mode";
 
@@ -14,8 +15,8 @@ export type BillingConfig = {
   apiKey: string;
   environment: DodoEnvironment;
   products: Readonly<Record<PaidPlanKey, Readonly<Record<BillingInterval, string>>>>;
-  /** The extra custom domain add-on for each interval; null while not on sale. */
-  domainAddons: Readonly<Record<BillingInterval, string>> | null;
+  /** Each extra's add-on for each interval; null while that extra is not on sale. */
+  addons: Readonly<Record<ExtraKind, Readonly<Record<BillingInterval, string>> | null>>;
 };
 
 export const BILLING_VARS = [
@@ -27,14 +28,34 @@ export const BILLING_VARS = [
   "DODO_PRODUCT_PRO_YEARLY",
 ] as const;
 
-export const ADDON_VARS = ["DODO_ADDON_DOMAIN_MONTHLY", "DODO_ADDON_DOMAIN_YEARLY"] as const;
+/** Each extra's pair of add-on variables, monthly then yearly. */
+const ADDON_PAIRS = {
+  domains: ["DODO_ADDON_DOMAIN_MONTHLY", "DODO_ADDON_DOMAIN_YEARLY"],
+  seats: ["DODO_ADDON_SEAT_MONTHLY", "DODO_ADDON_SEAT_YEARLY"],
+} as const;
+
+export const ADDON_VARS = [...ADDON_PAIRS.domains, ...ADDON_PAIRS.seats] as const;
 
 const ProductId = z.string().regex(/^pdt_[A-Za-z0-9_-]{1,100}$/);
 const AddonId = z.string().regex(/^adn_[A-Za-z0-9_-]{1,100}$/);
-const AddonEnv = z.object({
-  DODO_ADDON_DOMAIN_MONTHLY: AddonId,
-  DODO_ADDON_DOMAIN_YEARLY: AddonId,
-});
+
+type AddonResult =
+  | { ok: true; ids: Readonly<Record<BillingInterval, string>> | null }
+  | { ok: false; error: string };
+
+/** One extra's add-ons: both, or neither (not on sale). */
+function addonPair(
+  source: Partial<Record<string, string>>,
+  [monthly, yearly]: readonly [string, string],
+): AddonResult {
+  if (!source[monthly] && !source[yearly]) return { ok: true, ids: null };
+  const parsed = parseEnv(z.object({ [monthly]: AddonId, [yearly]: AddonId }), source);
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+  const ids = { monthly: parsed.env[monthly], yearly: parsed.env[yearly] };
+  return ids.monthly && ids.yearly
+    ? { ok: true, ids: { monthly: ids.monthly, yearly: ids.yearly } }
+    : { ok: false, error: `Missing or invalid environment variables: ${monthly}, ${yearly}` };
+}
 
 const BillingEnv = z
   .object({
@@ -68,15 +89,10 @@ export function parseBillingConfig(
   const parsed = parseEnv(BillingEnv, source);
   if (!parsed.ok) return { status: "invalid", error: parsed.error };
   const env = parsed.env;
-  let domainAddons: BillingConfig["domainAddons"] = null;
-  if (ADDON_VARS.some((name) => source[name])) {
-    const addons = parseEnv(AddonEnv, source);
-    if (!addons.ok) return { status: "invalid", error: addons.error };
-    domainAddons = {
-      monthly: addons.env.DODO_ADDON_DOMAIN_MONTHLY,
-      yearly: addons.env.DODO_ADDON_DOMAIN_YEARLY,
-    };
-  }
+  const domains = addonPair(source, ADDON_PAIRS.domains);
+  if (!domains.ok) return { status: "invalid", error: domains.error };
+  const seats = addonPair(source, ADDON_PAIRS.seats);
+  if (!seats.ok) return { status: "invalid", error: seats.error };
   return {
     status: "on",
     config: {
@@ -89,7 +105,7 @@ export function parseBillingConfig(
         },
         pro: { monthly: env.DODO_PRODUCT_PRO_MONTHLY, yearly: env.DODO_PRODUCT_PRO_YEARLY },
       },
-      domainAddons,
+      addons: { domains: domains.ids, seats: seats.ids },
     },
   };
 }

@@ -1,5 +1,7 @@
 import {
   activeUpgrade,
+  EXTRA_FIELD,
+  EXTRA_KINDS,
   graceEnd,
   PAYMENT_GRACE_DAYS,
   PENDING_CHECKOUT_DAYS,
@@ -7,7 +9,7 @@ import {
 import { PLANS } from "@papertwig/core/plans";
 import type { SubscriptionDetails } from "@papertwig/db/billing";
 import { choiceName } from "../plan-compare.ts";
-import { extraDomainCount, sameChoice } from "./manage.ts";
+import { droppedExtras, extraCount, sameChoice } from "./manage.ts";
 
 // What the Plan page says is happening to a subscription (Phase 6 slice 4; owner,
 // 2026-12-16), most pressing first, one at a time. Plain text, so every case is tested here;
@@ -81,18 +83,24 @@ export function noticeOf(sub: SubscriptionDetails | null, now: Date): Notice | n
   }
   const waiting = sub.scheduledChange;
   if (waiting && sameChoice(waiting, sub.current)) {
-    // Only fewer extra custom domains (slice 6): the plan stays.
+    // Only fewer extras (custom domains, slice 6; seats, Phase 6b slice 4): the plan stays.
+    const changes = EXTRA_KINDS.filter(
+      (kind) => waiting[EXTRA_FIELD[kind]] !== sub[EXTRA_FIELD[kind]],
+    ).map(
+      (kind) =>
+        `from ${extraCount(kind, sub[EXTRA_FIELD[kind]])} to ${extraCount(kind, waiting[EXTRA_FIELD[kind]])}`,
+    );
     return {
-      text: `You go from ${extraDomainCount(sub.extraDomains)} to ${extraDomainCount(waiting.extraDomains)} on ${date(waiting.at)}. All of them keep working until then.`,
+      text: `You go ${changes.join(", and ")} on ${date(waiting.at)}. All of them keep working until then.`,
       urgent: false,
-      keep: { kind: "current", plan: extraDomainCount(sub.extraDomains) },
+      keep: { kind: "current", plan: droppedExtras(sub, waiting) },
     };
   }
   if (waiting) {
-    const extrasEnd =
-      sub.extraDomains > 0 && waiting.extraDomains === 0
-        ? ` Your ${extraDomainCount(sub.extraDomains)} end then too.`
-        : "";
+    const ending = EXTRA_KINDS.filter(
+      (kind) => sub[EXTRA_FIELD[kind]] > 0 && waiting[EXTRA_FIELD[kind]] === 0,
+    ).map((kind) => extraCount(kind, sub[EXTRA_FIELD[kind]]));
+    const extrasEnd = ending.length > 0 ? ` Your ${ending.join(" and ")} end then too.` : "";
     return {
       text: `Your plan moves to ${choiceName(waiting)} on ${date(waiting.at)}. You keep ${plan} until then.${extrasEnd}`,
       urgent: false,

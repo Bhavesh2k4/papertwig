@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PlanKey } from "./plans.ts";
+import type { ExtraKind, PlanKey } from "./plans.ts";
 
 // Billing goes through BillingProvider so the processor can change (ARCHITECTURE.md,
 // "Billing"). The account pays, not the workspace (owner, 2026-12-16): a person's plan
@@ -259,12 +259,20 @@ export type BillingWebhook = {
   subject: { kind: "subscription" | "payment"; id: string } | null;
 };
 
-/** A switch waiting for the end of the period paid for. */
 /**
- * A change waiting for the end of the period: a plan or interval, and the extra custom
- * domains it will have (Phase 6 slice 6; the same plan with fewer extras is a change too).
+ * A change waiting for the end of the period: a plan or interval, and the extras it will
+ * have (custom domains, Phase 6 slice 6; seats, Phase 6b slice 4). The same plan with fewer
+ * extras is a change too.
  */
-export type ScheduledChange = PlanChoice & { at: Date; extraDomains: number };
+export type ScheduledChange = PlanChoice & { at: Date; extraDomains: number; extraSeats: number };
+
+export const EXTRA_KINDS = ["domains", "seats"] as const satisfies readonly ExtraKind[];
+
+/** How many of each extra. */
+export type Extras = Record<ExtraKind, number>;
+
+/** The field holding each kind of extra on a subscription and on a scheduled change. */
+export const EXTRA_FIELD = { domains: "extraDomains", seats: "extraSeats" } as const;
 
 /**
  * A subscription as the processor has it now. `planKey` (and `interval`) are null for a
@@ -283,6 +291,8 @@ export type ProviderSubscription = {
   scheduledChange: ScheduledChange | null;
   /** Extra custom domains paid for (the add-on's quantity; Phase 6 slice 6). */
   extraDomains: number;
+  /** Extra seats paid for (the add-on's quantity; Phase 6b slice 4). */
+  extraSeats: number;
 };
 
 /**
@@ -340,17 +350,19 @@ export interface BillingProvider {
   /** Drops a switch waiting for the end of the period. */
   cancelScheduledChange(subscriptionId: string): Promise<{ ok: true } | ChangeFailure>;
   /**
-   * Sets the number of extra custom domains (Phase 6 slice 6): more now (monthly: free
-   * until the renewal; yearly: the prorated part charged now, given once paid), fewer at
-   * the end of the period. The plan and interval stay.
+   * Sets the number of extras of one kind (custom domains, Phase 6 slice 6; seats, Phase
+   * 6b slice 4): more now (the prorated part charged now and given once paid; extra
+   * domains on monthly are free until the renewal), fewer at the end of the period. The
+   * plan, the interval and the other kind's extras stay.
    */
-  setExtraDomains(
+  setExtras(
     subscriptionId: string,
+    kind: ExtraKind,
     extras: number,
     when: "now" | "period_end",
   ): Promise<{ ok: true; paymentId: string | null } | ChangeFailure>;
-  /** What adding extras now would charge (nothing on a monthly plan). */
-  previewExtraDomains(subscriptionId: string, extras: number): Promise<ChangePreview>;
+  /** What adding extras of `kind` now would charge. */
+  previewExtras(subscriptionId: string, kind: ExtraKind, extras: number): Promise<ChangePreview>;
   /** Undoes a cancel set for the end of the period: the plan renews again. */
   resume(subscriptionId: string): Promise<{ ok: true } | ChangeFailure>;
   /** Where a payment stands, to settle an upgrade waiting for it. */

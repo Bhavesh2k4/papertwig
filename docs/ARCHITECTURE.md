@@ -502,8 +502,8 @@ host and gets the token by `postMessage` (origin checked both ways); submit veri
 token's hostname against the pages host.
 
 **Extra custom domains** (owner, 2026-12-16): $3 a month or $25 a year each, a Dodo add-on
-on the same Pro subscription in its interval (`BillingProvider` setExtraDomains and
-previewExtraDomains). At most 15 (core `maxExtraDomains`: Pro's projects minus its included
+on the same Pro subscription in its interval (`BillingProvider` setExtras and
+previewExtras, kind `domains`). At most 15 (core `maxExtraDomains`: Pro's projects minus its included
 domains, since a domain needs a project). The Plan page has a counter: the person picks how
 many they want, and Save shows what that does before one change sets it (owner,
 2026-12-17). More now: monthly free until the renewal (`do_not_bill`), yearly the prorated
@@ -512,6 +512,15 @@ a switch down), replacing fewer already waiting; today's number again keeps them
 switch between intervals carries the extras to the other add-on; a switch to Starter
 drops them. The count comes back on the subscription (webhook or sync) as
 `extra_domains`; the daily check pauses the newest domains past the new allowance.
+
+**Extra seats** (Phase 6b slice 4; owner, 2026-12-17): $10 a month or $100 a year each, a
+second pair of Dodo add-ons, sold on Starter and Pro, at most 20 (`MAX_EXTRA_SEATS`). The
+same counter, rules and code as extra domains (kind `seats`), except that more seats are
+charged for the rest of the period now on monthly too (`prorated_immediately`), counted
+once paid. A switch between Starter and Pro keeps them; each change carries both kinds, so
+fewer of one at the renewal keeps fewer of the other already set. Stored as
+`subscription.extra_seats` (migration 0031); seats are the plan's invites plus these (core
+`seatAllowance`), checked when inviting, resending and joining. Fewer seats remove nobody.
 
 **Changing the payment provider** (Phase 6 exit gate, 2026-12-17). Not planned: Dodo stays.
 This is how it would go, so a change is a new adapter and a move of customers, not a rewrite.
@@ -651,6 +660,8 @@ bursts; archive old rows to R2. These are estimates: load test first.
 `DODO_PRODUCT_PRO_MONTHLY`, `DODO_PRODUCT_PRO_YEARLY` (app, not secret, set like
 `PAGES_URL`; all six or none), `DODO_ADDON_DOMAIN_MONTHLY` and `DODO_ADDON_DOMAIN_YEARLY`
 (app and jobs, not secret; Pro's extra custom domain add-ons, both or neither),
+`DODO_ADDON_SEAT_MONTHLY` and `DODO_ADDON_SEAT_YEARLY` (app and jobs, not secret; the
+extra seat add-ons on Starter and Pro, both or neither),
 `DODO_PAYMENTS_WEBHOOK_KEY` (app, secret; apart from the
 six, without it webhooks get 503; a deploy fails while any of them is unset),
 `CUSTOM_HOSTNAMES_TOKEN` (jobs, secret; Cloudflare for SaaS) and `CUSTOM_HOSTNAMES_ZONE_ID`

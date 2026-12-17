@@ -32,7 +32,10 @@ const config: BillingConfig = {
     starter: { monthly: "pdt_sm", yearly: "pdt_sy" },
     pro: { monthly: "pdt_pm", yearly: "pdt_py" },
   },
-  domainAddons: { monthly: "adn_m", yearly: "adn_y" },
+  addons: {
+    domains: { monthly: "adn_m", yearly: "adn_y" },
+    seats: { monthly: "adn_sm", yearly: "adn_sy" },
+  },
 };
 
 type DodoSub = {
@@ -43,13 +46,20 @@ type DodoSub = {
   status: string;
   next: string;
   cancelAtEnd?: boolean;
-  scheduled?: { product: string; at: string; extras?: number } | null;
+  scheduled?: { product: string; at: string; extras?: number; seats?: number } | null;
   /** Extra custom domains on the yearly or monthly add-on, as its product. */
   extras?: number;
+  /** Extra seats, the same way (Phase 6b slice 4). */
+  seats?: number;
 };
 
-const addonsOf = (product: string, extras = 0) =>
-  extras > 0 ? [{ addon_id: product.endsWith("y") ? "adn_y" : "adn_m", quantity: extras }] : [];
+const addonsOf = (product: string, extras = 0, seats = 0) => {
+  const y = product.endsWith("y");
+  return [
+    ...(extras > 0 ? [{ addon_id: y ? "adn_y" : "adn_m", quantity: extras }] : []),
+    ...(seats > 0 ? [{ addon_id: y ? "adn_sy" : "adn_sm", quantity: seats }] : []),
+  ];
+};
 /** What Dodo says now, per subscription; and which subscription each payment was for. */
 const dodo = new Map<string, DodoSub>();
 const payments = new Map<string, string | null>();
@@ -72,12 +82,12 @@ const api: DodoApi = {
       status: sub.status,
       next_billing_date: sub.next,
       cancel_at_next_billing_date: sub.cancelAtEnd ?? false,
-      addons: addonsOf(sub.product, sub.extras),
+      addons: addonsOf(sub.product, sub.extras, sub.seats),
       scheduled_change: sub.scheduled
         ? {
             product_id: sub.scheduled.product,
             effective_at: sub.scheduled.at,
-            addons: addonsOf(sub.scheduled.product, sub.scheduled.extras),
+            addons: addonsOf(sub.scheduled.product, sub.scheduled.extras, sub.scheduled.seats),
           }
         : null,
     };
@@ -420,6 +430,25 @@ describe("billing webhooks", () => {
     await subEvent("subscription.renewed", sub);
     const row = await stored(a.userId);
     expect([row?.extraDomains, row?.scheduledExtraDomains]).toEqual([1, null]);
+  });
+
+  it("extra seats, apart from domains, and fewer set for the renewal, are saved", async () => {
+    const a = await customer();
+    const sub = `sub_${uuidv7()}`;
+    const base = { customer: a.cus, product: "pdt_sm", status: "active", next: "2027-01-16" };
+    dodo.set(sub, {
+      ...base,
+      seats: 3,
+      scheduled: { product: "pdt_sm", at: "2027-01-16", seats: 1 },
+    });
+    await subEvent("subscription.active", sub);
+    expect(await getSubscriptionDetails(a.userId, db)).toMatchObject({
+      extraDomains: 0,
+      extraSeats: 3,
+      scheduledChange: { plan: "starter", extraDomains: 0, extraSeats: 1 },
+    });
+    const row = await stored(a.userId);
+    expect([row?.extraSeats, row?.scheduledExtraSeats]).toEqual([3, 1]);
   });
 
   it("sync: a switch made on the Plan page is saved without waiting for the webhook", async () => {

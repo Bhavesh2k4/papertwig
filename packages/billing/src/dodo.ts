@@ -3,10 +3,13 @@ import {
   type BillingProvider,
   type BillingWebhook,
   type ChangeFailure,
+  EXTRA_KINDS,
+  type Extras,
   type PaymentOutcome,
   type PlanChoice,
   readSubscriptionStatus,
 } from "@papertwig/core/billing";
+import { type ExtraKind, extraPriceOf } from "@papertwig/core/plans";
 import { verifyStandardWebhook } from "@papertwig/core/webhook-verify";
 import { log } from "@papertwig/platform/log";
 import DodoPayments from "dodopayments";
@@ -18,9 +21,10 @@ import { endpointProblem } from "./dodo-events.ts";
 // for one plan, the customer portal, and webhooks (slice 2): verified on the raw body, then
 // the subscription read again from Dodo, so the order events arrive in never matters. Slice
 // 4: switching plan or interval, undoing a switch or a cancel set for the period's end.
-// Slice 6: extra custom domains, an add-on on the Pro subscription at its interval. Dodo
-// drops every add-on a plan change leaves out, so each change carries them (or, to
-// Starter, drops ours: extra domains are Pro's).
+// Slice 6: extra custom domains, an add-on on the Pro subscription at its interval; Phase
+// 6b slice 4: extra seats, the same on Starter and Pro. Dodo drops every add-on a plan
+// change leaves out, so each change carries them (or, to Starter, drops extra domains,
+// which are Pro's).
 
 /** The SDK calls we make, so tests can stand in for Dodo. */
 export type DodoApi = {
@@ -86,7 +90,8 @@ export type ChangePlanParams = {
   product_id: string;
   quantity: number;
   addons: Addon[];
-  // Extra domains added on a monthly plan are free until the renewal (owner, 2026-12-16).
+  // Extra domains added on a monthly plan are free until the renewal (owner, 2026-12-16);
+  // extra seats are charged for the rest of the period now (owner, 2026-12-17).
   // A change at the renewal must be full_immediately (Dodo answers 422 to any other): its
   // payment replaces the renewal's, at the new price, and nothing is charged before.
   proration_billing_mode: "prorated_immediately" | "do_not_bill" | "full_immediately";
@@ -246,25 +251,43 @@ export function createDodoProvider(
     const parsed = value ? new Date(value) : null;
     return parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
   };
-  const domainAddonIds = new Set(Object.values(config.domainAddons ?? {}));
-  /** The extra domains among add-ons (either interval's). */
-  const extrasOf = (addons: Addon[] | null | undefined): number =>
-    (addons ?? [])
-      .filter((a) => domainAddonIds.has(a.addon_id))
-      .reduce((n, a) => n + a.quantity, 0);
-  /** The add-ons for `target`: any not ours as they are, and the extras at its interval. */
-  const addonsFor = (target: PlanChoice, extras: number, now: Addon[] | null | undefined) => {
-    const others = (now ?? []).filter((a) => !domainAddonIds.has(a.addon_id));
-    const addon = config.domainAddons?.[target.interval];
-    const keep = addon && target.plan === "pro" && extras > 0;
-    return keep ? [...others, { addon_id: addon, quantity: extras }] : others;
+  const addonIds = (kind: ExtraKind) => new Set(Object.values(config.addons[kind] ?? {}));
+  const ours = new Set(EXTRA_KINDS.flatMap((kind) => [...addonIds(kind)]));
+  /** The extras of `kind` among add-ons (either interval's). */
+  const countOf = (kind: ExtraKind, addons: Addon[] | null | undefined): number => {
+    const ids = addonIds(kind);
+    return (addons ?? []).filter((a) => ids.has(a.addon_id)).reduce((n, a) => n + a.quantity, 0);
+  };
+  const countsOf = (addons: Addon[] | null | undefined): Extras => ({
+    domains: countOf("domains", addons),
+    seats: countOf("seats", addons),
+  });
+  /**
+   * The add-ons for `target`: any not ours as they are, and each extra at its interval, on
+   * a plan that sells it (a switch to Starter drops extra domains, which are Pro's).
+   */
+  const addonsFor = (target: PlanChoice, counts: Extras, now: Addon[] | null | undefined) => {
+    const others = (now ?? []).filter((a) => !ours.has(a.addon_id));
+    const extras = EXTRA_KINDS.flatMap((kind) => {
+      const addon = config.addons[kind]?.[target.interval];
+      const sold = addon && extraPriceOf(target.plan, kind) !== null && counts[kind] > 0;
+      return sold ? [{ addon_id: addon, quantity: counts[kind] }] : [];
+    });
+    return [...others, ...extras];
   };
   type DodoSubscription = Awaited<ReturnType<DodoApi["retrieveSubscription"]>>;
-  /** The extras a switch keeps: those of a waiting change to Pro, else today's. */
-  const extrasToCarry = (sub: DodoSubscription): number => {
+  /**
+   * The extras a change keeps: each kind's from a change waiting for the period's end, when
+   * that change's plan sells it (it holds fewer set for the renewal), else today's.
+   */
+  const extrasToCarry = (sub: DodoSubscription): Extras => {
     const next = sub.scheduled_change;
     const nextChoice = next ? choiceOfProduct(next.product_id) : null;
-    return nextChoice?.plan === "pro" ? extrasOf(next?.addons) : extrasOf(sub.addons);
+    const today = countsOf(sub.addons);
+    const waiting = countsOf(next?.addons);
+    const pick = (kind: ExtraKind) =>
+      nextChoice && extraPriceOf(nextChoice.plan, kind) !== null ? waiting[kind] : today[kind];
+    return { domains: pick("domains"), seats: pick("seats") };
   };
   const changeParams = (
     target: PlanChoice,
@@ -279,26 +302,37 @@ export function createDodoProvider(
     on_payment_failure: when === "now" ? "prevent_change" : "apply_change",
     cancel_scheduled_change_plan: true,
   });
-  /** The params that set the extras of a Pro subscription; null when it is not Pro. */
+  /**
+   * The params that set one extra of a subscription whose plan sells it; null otherwise.
+   * More now keeps today's other extras (the app refuses more while a change waits); fewer
+   * at the period's end keeps the other's count set for the renewal, if any.
+   */
   const extrasParams = (
     sub: DodoSubscription,
+    kind: ExtraKind,
     extras: number,
     when: "now" | "period_end",
   ): ChangePlanParams | null => {
     const current = choiceOfProduct(sub.product_id);
-    if (current?.plan !== "pro" || !config.domainAddons) return null;
+    if (!current || extraPriceOf(current.plan, kind) === null || !config.addons[kind]) {
+      return null;
+    }
+    const counts = { ...(when === "now" ? countsOf(sub.addons) : extrasToCarry(sub)) };
+    counts[kind] = extras;
+    // More now: the rest of the period's part, given once paid. Extra domains on monthly
+    // are free until the renewal (owner, 2026-12-16). Fewer: nothing now; the renewal
+    // charges the new price.
+    const freeUntilRenewal = kind === "domains" && current.interval === "monthly";
     return {
       product_id: sub.product_id,
       quantity: 1,
-      addons: addonsFor(current, extras, sub.addons),
-      // Yearly: the rest of the year's part now, given once paid. Monthly: free until the
-      // renewal. Fewer: nothing now; the renewal charges the new price.
+      addons: addonsFor(current, counts, sub.addons),
       proration_billing_mode:
         when === "period_end"
           ? "full_immediately"
-          : current.interval === "yearly"
-            ? "prorated_immediately"
-            : "do_not_bill",
+          : freeUntilRenewal
+            ? "do_not_bill"
+            : "prorated_immediately",
       effective_at: when === "now" ? "immediately" : "next_billing_date",
       on_payment_failure: when === "now" ? "prevent_change" : "apply_change",
       // Fewer at the period's end replaces a waiting change of the extras.
@@ -383,9 +417,15 @@ export function createDodoProvider(
             cancelAtPeriodEnd: sub.cancel_at_next_billing_date,
             scheduledChange:
               nextChoice && nextAt
-                ? { ...nextChoice, at: nextAt, extraDomains: extrasOf(next?.addons) }
+                ? {
+                    ...nextChoice,
+                    at: nextAt,
+                    extraDomains: countOf("domains", next?.addons),
+                    extraSeats: countOf("seats", next?.addons),
+                  }
                 : null,
-            extraDomains: extrasOf(sub.addons),
+            extraDomains: countOf("domains", sub.addons),
+            extraSeats: countOf("seats", sub.addons),
           },
         };
       } catch (err) {
@@ -426,28 +466,28 @@ export function createDodoProvider(
       }
     },
 
-    async setExtraDomains(subscriptionId, extras, when) {
+    async setExtras(subscriptionId, kind, extras, when) {
       try {
         const sub = await api.retrieveSubscription(subscriptionId);
-        const params = extrasParams(sub, extras, when);
-        if (!params) return failed("extra_domains", new Error("not_pro"));
+        const params = extrasParams(sub, kind, extras, when);
+        if (!params) return failed(`extra_${kind}`, new Error("not_sold"));
         const changed = await api.changePlan(subscriptionId, params);
         return { ok: true, paymentId: changed.payment_id ?? null };
       } catch (err) {
-        return changeFailed("extra_domains", err);
+        return changeFailed(`extra_${kind}`, err);
       }
     },
 
-    async previewExtraDomains(subscriptionId, extras) {
+    async previewExtras(subscriptionId, kind, extras) {
       try {
         const sub = await api.retrieveSubscription(subscriptionId);
-        const params = extrasParams(sub, extras, "now");
-        if (!params) return failed("preview_extra_domains", new Error("not_pro"));
+        const params = extrasParams(sub, kind, extras, "now");
+        if (!params) return failed(`preview_extra_${kind}`, new Error("not_sold"));
         const preview = await api.previewChangePlan(subscriptionId, params);
         const { total_amount, currency } = preview.immediate_charge.summary;
         return { ok: true, amount: total_amount, currency };
       } catch (err) {
-        return changeFailed("preview_extra_domains", err);
+        return changeFailed(`preview_extra_${kind}`, err);
       }
     },
 

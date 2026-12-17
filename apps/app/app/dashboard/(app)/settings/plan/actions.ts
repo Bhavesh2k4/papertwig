@@ -2,6 +2,8 @@
 
 import { syncSubscription } from "@papertwig/billing/webhook";
 import { webhookStore } from "@papertwig/billing/webhook-store";
+import { BILLING_ERRORS } from "@papertwig/core/billing";
+import type { ExtraKind } from "@papertwig/core/plans";
 import {
   getBillingCustomer,
   getSubscriptionDetails,
@@ -9,12 +11,9 @@ import {
   saveBillingCustomer,
 } from "@papertwig/db/billing";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { type BillingDeps, openPortal, startCheckout } from "@/lib/billing/checkout.ts";
-import {
-  type ExtrasDeps,
-  previewExtraDomains,
-  setExtraDomainCount,
-} from "@/lib/billing/extra-domains.ts";
+import { type ExtrasDeps, previewExtras, setExtraCount } from "@/lib/billing/extras.ts";
 import {
   keepCurrentPlan,
   keepPlan,
@@ -27,7 +26,7 @@ import {
 import {
   appOrigin,
   billing,
-  sellsExtraDomains,
+  sellsExtras,
   type WorkspaceContext,
   withWorkspace,
 } from "@/lib/server.ts";
@@ -134,18 +133,25 @@ export async function keepAction(_prev: ManageState, formData: FormData): Promis
   return withWorkspace(async (ctx) => manageState(await keep(manageDeps(ctx))));
 }
 
-// Extra custom domains on Pro (slice 6): the number wanted, more now or fewer from the
-// renewal. The form sends only that number, checked in lib/billing/extra-domains.ts; the
-// rest comes from the stored subscription.
+// Extras (custom domains on Pro, slice 6; seats on Starter and Pro, Phase 6b slice 4): the
+// number wanted, more now or fewer from the renewal. The form sends only the kind and that
+// number, checked in lib/billing/extras.ts; the rest comes from the stored subscription.
 
-function extrasDeps(ctx: WorkspaceContext): ExtrasDeps {
-  return { ...manageDeps(ctx), sellsExtras: sellsExtraDomains() };
+const Kind = z.enum(["domains", "seats"]);
+
+function extrasDeps(ctx: WorkspaceContext, kind: ExtraKind): ExtrasDeps {
+  return { ...manageDeps(ctx), sellsExtras: sellsExtras(kind) };
 }
 
-/** What changing to this many extra domains costs, or when it applies. Changes nothing. */
-export async function previewExtraDomainsAction(target: number): Promise<ExtrasPreviewState> {
+/** What changing to this many extras costs, or when it applies. Changes nothing. */
+export async function previewExtrasAction(
+  kind: unknown,
+  target: number,
+): Promise<ExtrasPreviewState> {
+  const parsed = Kind.safeParse(kind);
+  if (!parsed.success) return { status: "error", message: BILLING_ERRORS.unavailable };
   return withWorkspace(async (ctx) => {
-    const preview = await previewExtraDomains(extrasDeps(ctx), target);
+    const preview = await previewExtras(extrasDeps(ctx, parsed.data), parsed.data, target);
     if (!preview.ok) return { status: "error", message: preview.message };
     switch (preview.kind) {
       case "free":
@@ -156,7 +162,13 @@ export async function previewExtraDomainsAction(target: number): Promise<ExtrasP
           price: preview.price,
         };
       case "now":
-        return { status: "now", more: preview.more, amount: preview.amount, price: preview.price };
+        return {
+          status: "now",
+          more: preview.more,
+          amount: preview.amount,
+          price: preview.price,
+          period: preview.period,
+        };
       case "fewer":
         return {
           status: "fewer",
@@ -169,12 +181,14 @@ export async function previewExtraDomainsAction(target: number): Promise<ExtrasP
   });
 }
 
-export async function setExtraDomainsAction(
+export async function setExtrasAction(
   _prev: ManageState,
   formData: FormData,
 ): Promise<ManageState> {
+  const kind = Kind.safeParse(field(formData, "kind"));
+  if (!kind.success) return { status: "error", message: BILLING_ERRORS.unavailable };
   const target = field(formData, "extras");
   return withWorkspace(async (ctx) =>
-    manageState(await setExtraDomainCount(extrasDeps(ctx), target)),
+    manageState(await setExtraCount(extrasDeps(ctx, kind.data), kind.data, target)),
   );
 }

@@ -22,6 +22,7 @@ const SUB: SubscriptionDetails = {
   cancelAtPeriodEnd: false,
   scheduledChange: null,
   extraDomains: 0,
+  extraSeats: 0,
   entitlement: {
     planKey: "starter",
     status: "active",
@@ -52,8 +53,8 @@ function provider(overrides: Partial<BillingProvider> = {}): BillingProvider {
     subscriptionOfPayment: vi.fn(),
     previewChange: vi.fn(async () => ({ ok: true as const, amount: 1000, currency: "USD" })),
     changePlan: vi.fn(async () => ({ ok: true as const, paymentId: null })),
-    setExtraDomains: vi.fn(async () => ({ ok: true as const, paymentId: null })),
-    previewExtraDomains: vi.fn(async () => ({ ok: true as const, amount: 0, currency: "USD" })),
+    setExtras: vi.fn(async () => ({ ok: true as const, paymentId: null })),
+    previewExtras: vi.fn(async () => ({ ok: true as const, amount: 0, currency: "USD" })),
     cancelScheduledChange: vi.fn(async () => ({ ok: true as const })),
     resume: vi.fn(async () => ({ ok: true as const })),
     paymentOutcome: vi.fn(async () => ({ ok: true as const, outcome: "processing" as const })),
@@ -156,6 +157,7 @@ describe("switchPlan", () => {
         interval: "yearly" as const,
         at: END,
         extraDomains: 0,
+        extraSeats: 0,
       },
     };
     const d = deps(pro, after);
@@ -328,7 +330,13 @@ describe("keepCurrentPlan", () => {
   it("drops a switch waiting for the period's end", async () => {
     const d = deps({
       ...SUB,
-      scheduledChange: { plan: "starter", interval: "yearly", at: END, extraDomains: 0 },
+      scheduledChange: {
+        plan: "starter",
+        interval: "yearly",
+        at: END,
+        extraDomains: 0,
+        extraSeats: 0,
+      },
     });
     expect(await keepCurrentPlan(d)).toEqual({ ok: true, message: "You’re staying on Starter." });
     expect((d.provider as BillingProvider).cancelScheduledChange).toHaveBeenCalledWith("sub_1");
@@ -340,7 +348,14 @@ describe("keepCurrentPlan", () => {
       planKey: "pro",
       current: { plan: "pro", interval: "monthly" },
       extraDomains: 2,
-      scheduledChange: { plan: "pro", interval: "monthly", at: END, extraDomains: 1 },
+      extraSeats: 0,
+      scheduledChange: {
+        plan: "pro",
+        interval: "monthly",
+        at: END,
+        extraDomains: 1,
+        extraSeats: 0,
+      },
     };
     expect(await keepCurrentPlan(deps(pro))).toEqual({
       ok: true,
