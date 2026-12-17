@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leaveWorkspace, removeMember } from "./members.ts";
 import type { Db } from "./outbox.ts";
 import { createProject, listProjects } from "./project.ts";
 import { member, organization, session, user } from "./schema/auth.ts";
@@ -223,5 +224,74 @@ describe("the open workspace", () => {
     await setOpenWorkspace(db, userId, login, second);
     await db.delete(organization).where(eq(organization.id, second));
     expect((await ensureWorkspace(db, userId, login)).id).toBe(first.id);
+  });
+});
+
+// Phase 6b exit gate: tenant queries take the workspace the login has open, so for a member
+// the one thing that differs from an owner is which workspace that is. These check it is
+// only ever one they belong to, as a member, on the owner's plan, and never the old one
+// once they are removed or leave.
+describe("a member's workspace", () => {
+  async function join(workspaceId: string, userId: string): Promise<string> {
+    const id = uuidv7();
+    await db
+      .insert(member)
+      .values({ id, organizationId: workspaceId, userId, role: "member", createdAt: new Date() });
+    return id;
+  }
+
+  it("is the owner's, as a member, on the owner's plan, with the owner's projects", async () => {
+    const priya = await newUser();
+    await subscribe(priya, "starter");
+    const team = await ensureWorkspace(db, priya);
+    const slug = `team-${priya.slice(-8)}`;
+    await createProject(team.id, db, team.plan, { name: "Acme site", slug });
+    const sam = await newUser();
+    await join(team.id, sam);
+    const login = await newSession(sam);
+    expect(await setOpenWorkspace(db, sam, login, team.id)).toBe(true);
+
+    const open = await ensureWorkspace(db, sam, login);
+    expect(open).toMatchObject({ id: team.id, role: "member", plan: "starter" });
+    expect((await listProjects(open.id, db)).map((p) => p.slug)).toEqual([slug]);
+    // Joining made no workspace of his own.
+    expect(await listWorkspaces(db, sam)).toHaveLength(1);
+  });
+
+  it("can't be another owner's workspace he doesn't belong to", async () => {
+    const team = await ensureWorkspace(db, await newUser());
+    const other = await ensureWorkspace(db, await newUser());
+    const sam = await newUser();
+    await join(team.id, sam);
+    const login = await newSession(sam);
+    expect(await setOpenWorkspace(db, sam, login, other.id)).toBe(false);
+    expect((await ensureWorkspace(db, sam, login)).id).toBe(team.id);
+  });
+
+  it("once removed, is never the old one: his own, made fresh if he has none", async () => {
+    const priya = await newUser();
+    const team = await ensureWorkspace(db, priya);
+    await createProject(team.id, db, team.plan, { name: "Kept", slug: `kept-${priya.slice(-8)}` });
+    const sam = await newUser();
+    const membership = await join(team.id, sam);
+    const login = await newSession(sam);
+    await setOpenWorkspace(db, sam, login, team.id);
+
+    expect(await removeMember(team.id, db, membership)).toBe(true);
+    const after = await ensureWorkspace(db, sam, login);
+    expect(after.id).not.toBe(team.id);
+    expect(after).toMatchObject({ role: "owner", plan: "free" });
+    expect(await listProjects(after.id, db)).toEqual([]);
+  });
+
+  it("after leaving, is the next one he belongs to", async () => {
+    const sam = await newUser();
+    const own = await ensureWorkspace(db, sam);
+    const team = await ensureWorkspace(db, await newUser());
+    await join(team.id, sam);
+    const login = await newSession(sam);
+    await setOpenWorkspace(db, sam, login, team.id);
+    expect(await leaveWorkspace(team.id, db, sam)).toBe(true);
+    expect((await ensureWorkspace(db, sam, login)).id).toBe(own.id);
   });
 });

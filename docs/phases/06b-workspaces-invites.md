@@ -62,4 +62,7 @@ Every limit counts all of the owner's workspaces together.
 
 ## Exit gate
 
-- [ ] Tenant tests cover members as well as owners for every tenant table.
+- [x] Tenant tests cover members as well as owners for every tenant table.
+      (2026-12-18: `packages/db/src/workspace.db.test.ts` "a member's workspace",
+      `e2e/members.spec.ts` "a member's links reach only his own workspace"; with the
+      existing per-table workspace A/B tests and `owner-only.test.ts`. DECISIONS 2026-12-18.)

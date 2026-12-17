@@ -1,5 +1,9 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import {
+  FORMS,
+  formIdOf,
+  newForm,
+  openNewForm,
   openNewProject,
   PHONE,
   projectAddress,
@@ -122,4 +126,62 @@ test("390px: a member leaves", async ({ page, browser }) => {
 
   await page.goto(`${app}/dashboard/settings/people`);
   await expect(page.getByRole("heading", { name: "1 person" })).toBeVisible();
+});
+
+// Phase 6b exit gate: a member reaches only the workspace he belongs to. Links to another
+// owner's project and form, and to Priya's once he is removed, are "not found" (the
+// workspace comes from his login, never from the link), and show none of their content.
+test("a member's links reach only his own workspace, and nothing once removed", async ({
+  page,
+  browser,
+}) => {
+  test.slow(); // three people, two projects and twelve page loads
+  const { sam, slug } = await team(page, browser);
+  await page.goto(FORMS);
+  await (await openNewForm(page)).getByLabel("Name", { exact: true }).fill("Priya signup");
+  await page.getByRole("button", { name: "Create form" }).click();
+  await expect(page).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));
+  const priyaForm = page.url();
+
+  const ola = await (await browser.newContext()).newPage();
+  await signIn(ola);
+  const { formUrl: olaForm } = await newForm(ola, "Ola waitlist");
+  const [olaProject] = await query<{ slug: string }>(
+    "select p.slug from form f join project p on p.id = f.project_id where f.id = $1",
+    [formIdOf(olaForm)],
+  );
+  if (!olaProject) throw new Error("no project");
+
+  const unreachable = async (urls: string[], hidden: string) => {
+    for (const url of urls) {
+      const status = (await sam.goto(url))?.status();
+      // Analytics is a soft 404: its loading boundary has started streaming (waitlist-owner.spec).
+      expect(status, url).toBe(url.endsWith("/analytics") ? 200 : 404);
+      await expect(sam.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
+      await expect(sam.getByText(hidden)).toHaveCount(0);
+    }
+    const open = await sam.request.get(`${urls[2]}/open`, { maxRedirects: 0 });
+    expect(open.status()).toBe(404);
+  };
+  const pages = (project: string, form: string) => [
+    `${app}/dashboard/projects/${project}`,
+    `${app}/dashboard/projects/${project}/settings`,
+    form,
+    `${form}/responses`,
+    `${form}/analytics`,
+  ];
+
+  // Sam, in Priya Co, reaches her form but not Ola's.
+  expect((await sam.goto(priyaForm))?.status()).toBe(200);
+  await expect(sam.getByText("Priya signup").first()).toBeVisible();
+  await unreachable(pages(olaProject.slug, olaForm), "Ola waitlist");
+
+  // Removed: Priya's links are closed to him at once.
+  await query(
+    "delete from member where organization_id in (select organization_id from member where user_id = $1 and role = 'owner') and role = 'member'",
+    [await userIdOf(page)],
+  );
+  await unreachable(pages(slug, priyaForm), "Priya signup");
+  await sam.goto(`${app}/dashboard/projects`);
+  await expect(menuButton(sam)).toContainText("My workspace");
 });
