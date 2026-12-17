@@ -68,7 +68,8 @@ export async function renameWorkspaceAction(
 }
 
 // Deletes the caller's own workspace once they have typed its current name. The account
-// stays; the next dashboard visit makes a new, empty workspace (owner, slice 5).
+// stays; the next dashboard visit opens their next workspace, or makes a new, empty one if
+// there is none (owner, slice 5; Phase 6b slice 2).
 export async function deleteWorkspaceAction(
   _prev: FormState,
   formData: FormData,
@@ -88,6 +89,6 @@ export async function deleteWorkspaceAction(
   });
   if (refused) return refused;
   refresh();
-  // The new workspace has no project yet, so straight to Projects.
+  // The next workspace is another one's, or new and empty: straight to Projects.
   redirect(PROJECTS_HREF);
 }

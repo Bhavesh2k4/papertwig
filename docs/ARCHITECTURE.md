@@ -382,7 +382,11 @@ added to `account_usage` as well as the workspace's `usage_counter`, and the lim
 account's; projects, webhooks, custom domains and stored bytes are counted across the
 account under a per-account advisory lock; views are summed across it. Locked projects and
 sending webhooks rank across the account (oldest first). A member's work counts against
-the owner of the workspace it is in.
+the owner of the workspace it is in. The workspace limit counts the workspaces a person
+owns, against their own plan, under a per-user advisory lock (Phase 6b slice 2; db
+`workspace.ts` `createWorkspace`). The open workspace is per login:
+`session.active_organization_id`, set only to a workspace the person belongs to and read
+by `withWorkspace`; a deleted or left one falls back to their oldest membership.
 The Plan page's form sends only a plan and an interval; the person, the workspace and its
 plan come from the session, the product id from the app's config. Only the workspace's
 owner buys from its Plan page. Checkout and portal links are followed only if they are

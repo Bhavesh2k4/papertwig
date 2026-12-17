@@ -1,9 +1,10 @@
-import { currentPeriod, PLANS } from "@papertwig/core";
+import { can, currentPeriod, PLANS, workspaceLimitMessage } from "@papertwig/core";
 import { noticeLevel } from "@papertwig/core/usage-notice";
 import { listForms } from "@papertwig/db/form";
 import { listProjects, listStarredProjectIds } from "@papertwig/db/project";
 import { accountMonth } from "@papertwig/db/usage";
 import { monthViews } from "@papertwig/db/usage-views";
+import { listWorkspaces, ownedWorkspaceCount, userPlan } from "@papertwig/db/workspace";
 import { SidebarInset, SidebarProvider } from "@papertwig/ui/components/sidebar";
 import { SIDEBAR_COOKIE, sidebarOpenFromCookie } from "@papertwig/ui/lib/sidebar-state";
 import { cookies } from "next/headers";
@@ -35,13 +36,19 @@ export default async function DashboardLayout({
       views: { used: number; limit: number };
     }> => {
       const period = currentPeriod(new Date());
-      const [forms, projects, used, starred, viewed] = await Promise.all([
-        listForms(workspace.id, db),
-        listProjects(workspace.id, db),
-        accountMonth(workspace.id, db, "responses", period),
-        listStarredProjectIds(workspace.id, db, user.id),
-        monthViews(workspace.id, db, period),
-      ]);
+      const [forms, projects, used, starred, viewed, memberships, owned, ownPlan] =
+        await Promise.all([
+          listForms(workspace.id, db),
+          listProjects(workspace.id, db),
+          accountMonth(workspace.id, db, "responses", period),
+          listStarredProjectIds(workspace.id, db, user.id),
+          monthViews(workspace.id, db, period),
+          listWorkspaces(db, user.id),
+          ownedWorkspaceCount(db, user.id),
+          userPlan(db, user.id),
+        ]);
+      // A new workspace is the user's own, so their own plan decides, not the open one's.
+      const room = can(ownPlan, "workspace.create", owned);
       const plan = PLANS[workspace.plan];
       const formCount = new Map<string, number>();
       for (const f of forms) formCount.set(f.projectId, (formCount.get(f.projectId) ?? 0) + 1);
@@ -50,11 +57,20 @@ export default async function DashboardLayout({
           // Magic-link accounts start without a name.
           user: { name: user.name || user.email, email: user.email, avatar: avatarSrc(user) },
           workspace: {
+            id: workspace.id,
             name: workspace.name,
             plan: workspace.plan,
             planName: plan.name,
             avatar: workspaceAvatarSrc(workspace.id),
           },
+          workspaces: memberships.map((w) => ({
+            id: w.id,
+            name: w.name,
+            avatar: workspaceAvatarSrc(w.id),
+            owner: w.role === "owner",
+            open: w.id === workspace.id,
+          })),
+          newWorkspaceBlocked: room.ok ? null : workspaceLimitMessage(room.limit, room.used),
           responses: { used, limit: plan.limits.responses },
           projects: projects.map((p) => ({
             id: p.id,

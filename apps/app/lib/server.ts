@@ -245,24 +245,28 @@ export type WorkspaceContext = {
   db: Db;
   userId: string;
   user: SessionUser;
+  /** The workspace this login has open (Phase 6b slice 2). */
   workspace: Workspace;
+  /** This login's session row, to open another workspace in it. */
+  sessionId: string;
   /** Better Auth for this request, with the request's headers, for its own user API. */
   auth: Auth;
   headers: Headers;
 };
 
 // For dashboard pages and Server Actions: reads the session from this request's cookies,
-// sends a signed-out visitor to /sign-in, and finds (or on first use creates) the user's
-// workspace. Call it inside each action, never with values from an enclosing component.
+// sends a signed-out visitor to /sign-in, and finds (or on first use creates) the workspace
+// this login has open. Call it inside each action, never with values from an enclosing component.
 // Tenant queries take `workspace.id` from here, never from request input.
 export async function withWorkspace<T>(fn: (ctx: WorkspaceContext) => Promise<T>): Promise<T> {
   const h = await headers();
   return withAuthDb(async (auth, _baseURL, db) => {
     const session = await auth.api.getSession({ headers: h });
     if (!session) redirect("/sign-in");
-    const workspace = await ensureWorkspace(db, session.user.id);
+    const sessionId = session.session.id;
+    const workspace = await ensureWorkspace(db, session.user.id, sessionId);
     const { id, name, email, image } = session.user;
     const user = { id, name, email, image: image ?? null };
-    return fn({ db, userId: id, user, workspace, auth, headers: h });
+    return fn({ db, userId: id, user, workspace, sessionId, auth, headers: h });
   });
 }

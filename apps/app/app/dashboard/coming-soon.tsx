@@ -20,10 +20,6 @@ export const COMING_SOON = {
     title: "Invites are coming soon",
     description: "Soon you can invite people to work in this workspace with you.",
   },
-  workspace: {
-    title: "More workspaces are coming soon",
-    description: "Soon you can make more workspaces, for example one per client.",
-  },
 } satisfies Record<string, ComingSoon>;
 
 /** Opened by its owner (a menu item cannot hold a dialog that outlives the menu). */

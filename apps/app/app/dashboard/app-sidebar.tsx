@@ -1,15 +1,6 @@
 "use client";
 
 import type { PlanKey } from "@papertwig/core";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@papertwig/ui/components/dropdown-menu";
 import { Progress } from "@papertwig/ui/components/progress";
 import {
   Sidebar,
@@ -23,23 +14,17 @@ import { cn } from "@papertwig/ui/lib/utils";
 import { LogoMark } from "@papertwig/ui/marks";
 import {
   ArrowRightIcon,
-  CheckIcon,
-  ChevronDownIcon,
   ChevronRightIcon,
-  GaugeIcon,
   LogOutIcon,
   PlusIcon,
   SearchIcon,
-  SettingsIcon,
   StarIcon,
-  UserPlusIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { PolicyLinks } from "../site-footer";
 import { starProjectAction } from "./(app)/projects/actions";
-import { COMING_SOON, type ComingSoon, ComingSoonDialog } from "./coming-soon";
 import {
   ACCOUNT_HREF,
   arrangeProjects,
@@ -52,12 +37,13 @@ import {
   projectRoute,
   RECENT_COOKIE,
   recentCookie,
-  SETTINGS_HREF,
 } from "./nav";
 import { ProjectTile } from "./project-tile";
 import { useSearch } from "./search-palette";
+import { rowHover } from "./sidebar-styles";
 import { UpgradeButton } from "./upgrade-button";
 import { UserAvatar } from "./user-avatar";
+import { WorkspaceMenu } from "./workspace-menu";
 
 export type ShellProject = {
   id: string;
@@ -70,7 +56,11 @@ export type ShellProject = {
 export type ShellData = {
   user: { name: string; email: string; avatar: string };
   /** `avatar`: a DiceBear Sprouts data URI from lib/avatar.ts. */
-  workspace: { name: string; plan: PlanKey; planName: string; avatar: string };
+  workspace: { id: string; name: string; plan: PlanKey; planName: string; avatar: string };
+  /** Every workspace this person belongs to, for the switcher; not `owner` shows "Member". */
+  workspaces: { id: string; name: string; avatar: string; owner: boolean; open: boolean }[];
+  /** Why "New workspace" cannot make one (the plan's limit), or null while it can. */
+  newWorkspaceBlocked: string | null;
   /** Inbox responses this calendar month against the plan's limit. */
   responses: { used: number; limit: number };
   projects: ShellProject[];
@@ -87,96 +77,8 @@ function readRecent(): string[] {
   return parseRecent(pair?.slice(RECENT_COOKIE.length + 1));
 }
 
-// Rows: an 8px-radius fill on hover; the current page is a white chip with an edge.
-const rowHover =
-  "outline-hidden transition-colors duration-150 hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring";
-
 export function focusFirst(selector: string) {
   document.querySelector<HTMLElement>(selector)?.focus();
-}
-
-// The workspace's Sprouts picture. Decorative: its name is always written next to it.
-function WorkspaceAvatar({ src, className }: { src: string; className: string }) {
-  return <img src={src} alt="" className={cn("shrink-0 bg-muted", className)} />;
-}
-
-function WorkspaceMenu({ data }: { data: ShellData }) {
-  const [soon, setSoon] = useState<ComingSoon | null>(null);
-  const { closeOverlays } = useSidebar();
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          data-testid="sidebar-workspace"
-          title={data.workspace.name}
-          className={cn(
-            "group/ws flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-1 text-left data-popup-open:bg-foreground/5 pointer-coarse:h-11",
-            rowHover,
-          )}
-        >
-          {/* 24px with the mark's corner radius (14 of 64), so the two read as a pair. */}
-          <WorkspaceAvatar src={data.workspace.avatar} className="size-6 rounded-[5px]" />
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-            {data.workspace.name}
-          </span>
-          <span className="sr-only">, workspace menu</span>
-          <ChevronDownIcon
-            aria-hidden
-            className="size-3.5 shrink-0 text-subtle-foreground transition-transform group-data-popup-open/ws:rotate-180"
-          />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-62 p-1.5">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel className="px-2 pt-1.5 pb-2 font-normal text-subtle-foreground">
-              {data.workspace.planName} plan · just you
-            </DropdownMenuLabel>
-            <DropdownMenuItem
-              className="h-9 gap-2.5 px-2 text-[0.8125rem] font-semibold text-success"
-              onClick={() => setSoon(COMING_SOON.invite)}
-            >
-              <UserPlusIcon aria-hidden className="text-success" />
-              Invite people
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="h-9 gap-2.5 px-2 text-[0.8125rem] font-medium"
-              render={<Link href={SETTINGS_HREF} onClick={closeOverlays} />}
-            >
-              <SettingsIcon aria-hidden />
-              Workspace settings
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="h-9 gap-2.5 px-2 text-[0.8125rem] font-medium"
-              render={<Link href={`${SETTINGS_HREF}/plan`} onClick={closeOverlays} />}
-            >
-              <GaugeIcon aria-hidden />
-              Plan and usage
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator className="my-1.5" />
-          <DropdownMenuGroup>
-            <DropdownMenuLabel className="flex items-baseline justify-between px-2 pt-0.5 pb-1">
-              Switch workspace
-              <span className="text-[0.6875rem] font-normal text-subtle-foreground">1</span>
-            </DropdownMenuLabel>
-            {/* The one workspace there is; choosing it just closes the menu. */}
-            <DropdownMenuItem className="h-9 gap-2.5 px-2 text-[0.8125rem] font-medium">
-              <WorkspaceAvatar src={data.workspace.avatar} className="size-5 rounded-[5px]" />
-              <span className="min-w-0 flex-1 truncate">{data.workspace.name}</span>
-              <CheckIcon aria-label="Current" role="img" className="text-success" />
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="h-9 gap-2.5 px-2 text-[0.8125rem] font-medium text-muted-foreground"
-              onClick={() => setSoon(COMING_SOON.workspace)}
-            >
-              <PlusIcon aria-hidden />
-              New workspace
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <ComingSoonDialog value={soon} onClose={() => setSoon(null)} />
-    </>
-  );
 }
 
 function ProjectRow({
@@ -436,6 +338,14 @@ export function AppSidebar({ data }: { data: ShellData }) {
   const { closeOverlays, isMobile } = useSidebar();
   const pathname = usePathname();
   const accountActive = isActive(ACCOUNT_HREF, pathname);
+  // Opening or making a workspace lands on Projects by a redirect, not a link the sheet
+  // closes for, so the phone's sheet closes when the open workspace changes.
+  const openWorkspace = useRef(data.workspace.id);
+  useEffect(() => {
+    if (openWorkspace.current === data.workspace.id) return;
+    openWorkspace.current = data.workspace.id;
+    closeOverlays();
+  }, [data.workspace.id, closeOverlays]);
   return (
     <Sidebar>
       <SidebarHeader className="gap-0 p-3 pb-0">
@@ -456,7 +366,9 @@ export function AppSidebar({ data }: { data: ShellData }) {
           >
             /
           </span>
-          <WorkspaceMenu data={data} />
+          {/* Keyed by the open workspace: making or opening one starts the menu afresh, so
+              the New workspace dialog does not stay open over the workspace it made. */}
+          <WorkspaceMenu key={data.workspace.id} data={data} />
           <SidebarTrigger
             data-sidebar-hide=""
             className="size-8 shrink-0 pointer-coarse:size-11"
