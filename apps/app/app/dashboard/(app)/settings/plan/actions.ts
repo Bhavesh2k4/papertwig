@@ -11,10 +11,9 @@ import {
 import { revalidatePath } from "next/cache";
 import { type BillingDeps, openPortal, startCheckout } from "@/lib/billing/checkout.ts";
 import {
-  addExtraDomain,
   type ExtrasDeps,
-  previewExtraDomain,
-  removeExtraDomain,
+  previewExtraDomains,
+  setExtraDomainCount,
 } from "@/lib/billing/extra-domains.ts";
 import {
   keepCurrentPlan,
@@ -135,34 +134,47 @@ export async function keepAction(_prev: ManageState, formData: FormData): Promis
   return withWorkspace(async (ctx) => manageState(await keep(manageDeps(ctx))));
 }
 
-// Extra custom domains on Pro (slice 6): one more now, or one fewer from the renewal. The
-// form sends nothing; the count comes from the stored subscription.
+// Extra custom domains on Pro (slice 6): the number wanted, more now or fewer from the
+// renewal. The form sends only that number, checked in lib/billing/extra-domains.ts; the
+// rest comes from the stored subscription.
 
 function extrasDeps(ctx: WorkspaceContext): ExtrasDeps {
   return { ...manageDeps(ctx), sellsExtras: sellsExtraDomains() };
 }
 
-/** What one more extra domain costs now. Changes nothing. */
-export async function previewExtraDomainAction(): Promise<ExtrasPreviewState> {
+/** What changing to this many extra domains costs, or when it applies. Changes nothing. */
+export async function previewExtraDomainsAction(target: number): Promise<ExtrasPreviewState> {
   return withWorkspace(async (ctx) => {
-    const preview = await previewExtraDomain(extrasDeps(ctx));
+    const preview = await previewExtraDomains(extrasDeps(ctx), target);
     if (!preview.ok) return { status: "error", message: preview.message };
-    return preview.kind === "free"
-      ? { status: "free", until: longDate(preview.until), price: preview.price }
-      : { status: "now", amount: preview.amount, price: preview.price };
+    switch (preview.kind) {
+      case "free":
+        return {
+          status: "free",
+          more: preview.more,
+          until: longDate(preview.until),
+          price: preview.price,
+        };
+      case "now":
+        return { status: "now", more: preview.more, amount: preview.amount, price: preview.price };
+      case "fewer":
+        return {
+          status: "fewer",
+          fewer: preview.fewer,
+          at: preview.at ? longDate(preview.at) : null,
+        };
+      case "keep":
+        return { status: "keep", count: preview.count };
+    }
   });
 }
 
-export async function addExtraDomainAction(
+export async function setExtraDomainsAction(
   _prev: ManageState,
-  _formData: FormData,
+  formData: FormData,
 ): Promise<ManageState> {
-  return withWorkspace(async (ctx) => manageState(await addExtraDomain(extrasDeps(ctx))));
-}
-
-export async function removeExtraDomainAction(
-  _prev: ManageState,
-  _formData: FormData,
-): Promise<ManageState> {
-  return withWorkspace(async (ctx) => manageState(await removeExtraDomain(extrasDeps(ctx))));
+  const target = field(formData, "extras");
+  return withWorkspace(async (ctx) =>
+    manageState(await setExtraDomainCount(extrasDeps(ctx), target)),
+  );
 }

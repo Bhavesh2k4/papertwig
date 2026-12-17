@@ -46,8 +46,14 @@ preview and production with the next deploy.
   the switch down sent `prorated_immediately` (same 422, untested until now). Both now send
   `full_immediately`: Dodo's docs say nothing is charged now and the change's payment
   replaces the renewal's. Dodo's preview of both (no charge made) accepted the new terms.
-- Not tested yet: an extra domain removed in Dodo test mode after the fix, added and
-  removed on yearly, a downgrade to Starter pausing domains past the limit.
+- Owner, 2026-12-17: extras are a counter (pick 7, later 5) instead of Add one / Remove
+  one, one Dodo change per save. The thanks after checkout shows only until the
+  subscription is active (it stayed while `?checkout=done` was in the address). CI's e2e
+  now has placeholder add-on ids so the counter is tested there (monthly "more" and any
+  "fewer" never ask Dodo).
+- Not tested yet: an extra domain removed in Dodo test mode after the fix, the counter's
+  changes against Dodo, added and removed on yearly, a downgrade to Starter pausing
+  domains past the limit.
 
 ## Plans while payments wait, 2026-12-16
 

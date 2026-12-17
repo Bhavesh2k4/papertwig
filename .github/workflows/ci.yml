@@ -158,6 +158,8 @@ jobs:
             echo "DODO_PRODUCT_STARTER_YEARLY=pdt_ci_sy"
             echo "DODO_PRODUCT_PRO_MONTHLY=pdt_ci_pm"
             echo "DODO_PRODUCT_PRO_YEARLY=pdt_ci_py"
+            echo "DODO_ADDON_DOMAIN_MONTHLY=adn_ci_m"
+            echo "DODO_ADDON_DOMAIN_YEARLY=adn_ci_y"
           } > secrets/.env
       - run: pnpm db:migrate
       - run: pnpm e2e --shard=${{ matrix.shard }}/3

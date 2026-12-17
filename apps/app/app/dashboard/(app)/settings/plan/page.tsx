@@ -1,5 +1,6 @@
 import { currentPeriod, PLANS } from "@papertwig/core";
 import { activeUpgrade, BILLING_ERRORS, hasLiveSubscription } from "@papertwig/core/billing";
+import { maxExtraDomains } from "@papertwig/core/custom-domain";
 import {
   getBillingCustomer,
   getSubscriptionDetails,
@@ -54,7 +55,6 @@ function billedLine(sub: SubscriptionDetails | null): string | null {
 function extrasOf(sub: SubscriptionDetails | null, sells: boolean) {
   const prices = PLANS.pro.extraDomainPrice;
   if (!sells || !prices || sub?.status !== "active" || sub.current?.plan !== "pro") return null;
-  if (!sub.currentPeriodEnd) return null;
   const { interval } = sub.current;
   const price = `${money(prices[interval], "USD")} a ${interval === "yearly" ? "year" : "month"}`;
   const waiting = sub.scheduledChange;
@@ -66,8 +66,7 @@ function extrasOf(sub: SubscriptionDetails | null, sells: boolean) {
       sub.extraDomains > 0
         ? `Pro includes ${included}. You have ${sub.extraDomains} more, at ${price} each.`
         : `Pro includes ${included}. Add more at ${price} each.`,
-    canRemove: left > 0,
-    renewal: longDate(sub.currentPeriodEnd),
+    start: left,
   };
 }
 
@@ -93,7 +92,8 @@ function subscribedOf(
 
 // Settings › Plan and usage: the plan, what is used, and the three plans to compare, with
 // Upgrade on those above the current one (Phase 6 slice 1). Coming back from checkout says
-// the plan changes once the payment is confirmed; nothing here takes the return as proof.
+// the plan changes once the payment is confirmed, until it has; nothing here takes the
+// return as proof.
 export default async function PlanPage({
   searchParams,
 }: {
@@ -122,7 +122,8 @@ export default async function PlanPage({
 
   return (
     <div className="grid gap-6">
-      {params.checkout === "done" ? (
+      {/* Only until the plan has changed: the address keeps ?checkout=done after that. */}
+      {params.checkout === "done" && sub?.status !== "active" ? (
         <Alert role="status">
           <AlertDescription>
             Thanks. Your plan changes here as soon as the payment is confirmed, usually within a
@@ -146,7 +147,11 @@ export default async function PlanPage({
         </Row>
         {extras ? (
           <Row title="Extra custom domains" description={extras.description}>
-            <ExtraDomains canRemove={extras.canRemove} renewal={extras.renewal} />
+            <ExtraDomains
+              key={extras.start}
+              start={extras.start}
+              max={maxExtraDomains(PLANS.pro.limits)}
+            />
           </Row>
         ) : null}
       </Group>
