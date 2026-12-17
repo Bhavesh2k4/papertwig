@@ -2,12 +2,13 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { currentPeriod, type FormDefinition, importSealKey } from "@papertwig/core";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ownerOf } from "./account.ts";
 import { createForm, publishForm, saveDraft } from "./form.ts";
 import type { Db } from "./outbox.ts";
 import { createProject } from "./project.ts";
@@ -160,6 +161,11 @@ async function setUsage(ws: WorkspaceId, count: number) {
       target: [usageCounter.workspaceId, usageCounter.metric, usageCounter.period],
       set: { count },
     });
+  // The plan's limit is the account's month (Phase 6b slice 1).
+  await db.execute(sql`
+    insert into account_usage (user_id, metric, period, count)
+    select ${ownerOf(ws)}, 'responses', ${PERIOD}, ${count}
+    on conflict (user_id, metric, period) do update set count = excluded.count`);
 }
 
 beforeAll(async () => {

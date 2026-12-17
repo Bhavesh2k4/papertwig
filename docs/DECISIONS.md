@@ -2,6 +2,25 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-17: Phase 6b plan (workspaces and invites)
+
+- Owner (all as proposed):
+  - **Members** create and edit projects and forms, publish and read responses. They never
+    reach billing or the plan, export, deleting anything, invites, custom domains or
+    webhooks (webhooks send data out, like export; domains touch DNS and paid extras).
+  - **Invites** by email link: 7 days, once, only for the invited address; the owner can
+    resend, cancel and remove; a member can leave. A person in two of the owner's
+    workspaces counts once; a pending invite takes a seat; invite emails don't use the
+    month's emails.
+  - **After a downgrade** workspaces and people stay; nothing new past the limit.
+  - **Extra invites** $10 a month or $100 a year each.
+  - **Monthly usage per account:** a new `account_usage` table keyed by the owner, beside
+    the workspace's own counters. Deleting a workspace doesn't give its month back, so a
+    limit can't be reset by deleting and making a workspace. Things that exist (projects,
+    webhooks, domains, files) are counted live, so deleting one frees its place.
+- Why: the account pays, so its limits must not multiply with its workspaces.
+- Change if: workspaces need their own budgets inside an account.
+
 ## 2026-12-17: Phase 6 exit gate, a provider change stays contained
 
 - No change of provider is planned: Dodo stays. The exit gate asks that one would need

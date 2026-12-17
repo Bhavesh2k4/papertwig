@@ -2,12 +2,10 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 06-billing-domains. Slices 1 to 4a and plans while payments wait merged
-(PRs #61 to #67), slices 5 and 6 in PR #68 (merged and deployed to preview 2026-12-16).
-A real custom domain works on preview (2026-12-17), and extra domains in Dodo test mode
-(PRs #71, #72). 4b merged (PRs #73 to #75: badge switch, views meter and notices,
-response and thank-you emails). Exit gate: a provider change stays contained (below).
-Still on preview: a switch down at the renewal, plans while payments wait (Indian cards).
+**Current phase:** 06b-workspaces-invites (plan in the phase file; DECISIONS 2026-12-17).
+Slice 1, usage per account, built. Phase 6's code is done (PRs #61 to #77); still open
+there, owner checks on preview: a switch down at the renewal, plans while Indian-card
+payments wait, checkout's policy links; its full test-mode run waits for Phase 12.
 Phase 8b (MCP server) planned (PR #69, merged).
 **Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
 invites, 7 Acorn Feedback, 8 Dandelion Testimonials, 8b MCP server (Starter and Pro), 9 UI,
@@ -60,6 +58,21 @@ preview and production with the next deploy.
 - Not tested yet: a switch down at the renewal in Dodo test mode (a fresh account with the
   US card can do it now), extras on yearly, a downgrade to Starter pausing domains past
   the limit.
+
+## Phase 6b slice 1, usage per account, 2026-12-17
+
+- The plan's limits count all of an owner's workspaces together (db `account.ts`: a
+  workspace's owner and the workspaces they own). Migration 0029: `account_usage` (owner,
+  metric, month) for responses and emails, filled from this month's counters; the limit is
+  compared with it, and the workspace's own counter still goes up. Projects, webhooks,
+  custom domains and stored files count across the account under a per-account lock;
+  views add up across it, with one notice per account. Locked projects and sending
+  webhooks rank across the account. The Plan page says its limits cover all your
+  workspaces. Nothing changes for one-workspace accounts (everyone today).
+- Tests: db `account.db.test.ts` (two workspaces of one owner share projects, responses,
+  emails, storage, webhooks, domains and views; another owner's don't; two creates at once
+  in two workspaces take one place; deleting a workspace keeps the month's responses).
+  `pnpm check`, `pnpm typecheck`, `pnpm test` (1,769) and `pnpm test:db` (391) pass.
 
 ## Phase 6 exit gate, provider change contained, 2026-12-17
 

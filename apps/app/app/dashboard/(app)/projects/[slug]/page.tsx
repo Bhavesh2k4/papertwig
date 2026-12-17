@@ -44,9 +44,9 @@ export default async function ProjectOverview({
       latestResponses(workspace.id, db, 6, project.id),
       countResponsesSince(workspace.id, db, rangeStart(range, now), project.id),
     ]);
-    // Oldest first, so the index is the count of older projects (the pages Worker's rule).
+    // The account's older projects (the pages Worker's rule).
     const limit = PLANS[workspace.plan].limits.projects;
-    const older = projects.findIndex((p) => p.id === project.id);
+    const older = projects.find((p) => p.id === project.id)?.older ?? 0;
     return {
       project,
       limit,

@@ -1,8 +1,9 @@
 import type { DomainRemovePayload } from "@papertwig/core";
 import { isLocked } from "@papertwig/core";
 import type { DomainStatus } from "@papertwig/core/custom-domain";
-import { and, asc, eq, inArray, isNull, lt, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, ne, or, type SQL } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
+import { lockAccount } from "./account.ts";
 import { connectedCount, domainLimits, isViolation } from "./custom-domain-rules.ts";
 import { type Db, insertOutbox, type Tx } from "./outbox.ts";
 import { olderProjects } from "./project-order.ts";
@@ -73,11 +74,8 @@ export type AddDomainResult =
   | { ok: true; domain: Domain; jobId: string }
   | { ok: false; error: DomainError; allowance?: number };
 
-// One add or Reconnect at a time per workspace, so two cannot both take the last slot.
-const lockWorkspace = (tx: Tx, workspaceId: string) =>
-  tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`domain.add:${workspaceId}`}, 0))`,
-  );
+// One add or Reconnect at a time per account, so two cannot both take the last slot.
+const lockWorkspace = (tx: Tx, workspaceId: string) => lockAccount(tx, workspaceId, "domain.add");
 
 /** The project's count of older projects, or null when it is not in this workspace. */
 async function projectAge(tx: Tx, workspaceId: string, projectId: string) {

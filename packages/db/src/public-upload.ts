@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
+import { inAccountOf, lockAccount } from "./account.ts";
 import type { Db } from "./outbox.ts";
 import { form } from "./schema/form.ts";
 import { project } from "./schema/project.ts";
@@ -30,9 +31,9 @@ export type InsertUploadResult =
   | { ok: false; error: "over_storage" | "form_not_found" };
 
 /**
- * Records an upload if the workspace's stored files plus this one stay within
- * `storageBytes`. A per-workspace advisory lock makes uploads arriving together take turns,
- * so two of them cannot both fit in the last free space. A form deleted meanwhile is
+ * Records an upload if the account's stored files (all of the owner's workspaces; Phase 6b
+ * slice 1) plus this one stay within `storageBytes`. A per-account advisory lock makes
+ * uploads arriving together take turns, so two of them cannot both fit in the last space. A form deleted meanwhile is
  * `form_not_found` (its foreign key). Exported for upload.ts; callers pass the workspace
  * from the resolved form or from the session.
  */
@@ -44,13 +45,11 @@ export async function insertUpload(
 ): Promise<InsertUploadResult> {
   try {
     return await db.transaction(async (tx): Promise<InsertUploadResult> => {
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`upload-storage:${workspaceId}`}, 0))`,
-      );
+      await lockAccount(tx, workspaceId, "upload-storage");
       const [used] = await tx
         .select({ bytes: sql<string>`coalesce(sum(${upload.size}), 0)` })
         .from(upload)
-        .where(eq(upload.workspaceId, workspaceId));
+        .where(inAccountOf(upload.workspaceId, workspaceId));
       if (Number(used?.bytes ?? 0) + row.size > storageBytes) {
         return { ok: false, error: "over_storage" };
       }

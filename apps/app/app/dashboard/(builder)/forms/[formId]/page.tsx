@@ -42,12 +42,9 @@ export default async function FormBuilderPage({
     const endpoints = await listWebhookEndpoints(workspace.id, db);
     const choices = await listWebhookForms(workspace.id, db);
     const limit = PLANS[workspace.plan].limits.webhooks;
-    // As on the Webhooks page: the oldest active endpoints within the plan send.
+    // As on the Webhooks page: the account's oldest active endpoints within the plan send.
     const sending = new Set(
-      endpoints
-        .filter((e) => e.active)
-        .slice(0, limit)
-        .map((e) => e.id),
+      endpoints.filter((e) => e.active && e.olderActive < limit).map((e) => e.id),
     );
     const webhooks: FormWebhooks = {
       endpoints: endpoints.map((e) => {

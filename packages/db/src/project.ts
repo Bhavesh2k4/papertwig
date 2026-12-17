@@ -1,6 +1,7 @@
 import { can, type PlanKey } from "@papertwig/core";
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
+import { inAccountOf, lockAccount } from "./account.ts";
 import { queueDomainCleanup } from "./custom-domain.ts";
 import { lockForms, queueFormCleanup } from "./form.ts";
 import type { Db } from "./outbox.ts";
@@ -28,6 +29,8 @@ export type DeleteProjectResult =
 
 export { olderProjects } from "./project-order.ts";
 
+import { olderProjects } from "./project-order.ts";
+
 const columns = {
   id: project.id,
   name: project.name,
@@ -35,12 +38,29 @@ const columns = {
   createdAt: project.createdAt,
 };
 
-export async function listProjects(workspaceId: WorkspaceId, db: Db): Promise<Project[]> {
+/**
+ * The workspace's projects, oldest first, each with how many of its account's projects are
+ * older (core isLocked: past the plan's limit the newest are locked, across all of the
+ * owner's workspaces; Phase 6b slice 1).
+ */
+export async function listProjects(
+  workspaceId: WorkspaceId,
+  db: Db,
+): Promise<(Project & { older: number })[]> {
   return db
-    .select(columns)
+    .select({ ...columns, older: olderProjects })
     .from(project)
     .where(eq(project.workspaceId, workspaceId))
     .orderBy(asc(project.createdAt), asc(project.id));
+}
+
+/** Projects in all of the account's workspaces, for the plan's limit. */
+export async function accountProjectCount(workspaceId: WorkspaceId, db: Db): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(project)
+    .where(inAccountOf(project.workspaceId, workspaceId));
+  return row?.n ?? 0;
 }
 
 export async function getProject(
@@ -114,8 +134,9 @@ export async function setProjectStar(
   return { ok: true };
 }
 
-// The plan's project limit is checked here, not only in the UI. A per-workspace lock
-// makes count-then-insert safe: two creates at once at the limit make one project.
+// The plan's project limit is checked here, not only in the UI, across all of the
+// account's workspaces. A per-account lock makes count-then-insert safe: two creates at
+// once at the limit, in one workspace or two, make one project.
 export async function createProject(
   workspaceId: WorkspaceId,
   db: Db,
@@ -124,13 +145,11 @@ export async function createProject(
 ): Promise<CreateProjectResult> {
   try {
     return await db.transaction(async (tx): Promise<CreateProjectResult> => {
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`project.create:${workspaceId}`}, 0))`,
-      );
+      await lockAccount(tx, workspaceId, "project.create");
       const [{ used } = { used: 0 }] = await tx
         .select({ used: count() })
         .from(project)
-        .where(eq(project.workspaceId, workspaceId));
+        .where(inAccountOf(project.workspaceId, workspaceId));
       const decision = can(plan, "project.create", used);
       if (!decision.ok) return { ok: false, error: "limit_reached", limit: decision.limit };
       const [row] = await tx

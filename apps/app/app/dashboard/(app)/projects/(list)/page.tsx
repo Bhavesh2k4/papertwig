@@ -1,7 +1,7 @@
 import { isLocked, PLANS, pagesHost } from "@papertwig/core";
 import { listDomains } from "@papertwig/db/custom-domain";
 import { listForms } from "@papertwig/db/form";
-import { listProjects } from "@papertwig/db/project";
+import { accountProjectCount, listProjects } from "@papertwig/db/project";
 import { Badge } from "@papertwig/ui/components/badge";
 import { ExternalLinkIcon } from "lucide-react";
 import type { Metadata } from "next";
@@ -26,20 +26,24 @@ const iconLink =
 // Projects: a card per project with a small preview of its address, then "New project"
 // while the plan has room, or a note at the limit with Upgrade (a placeholder until
 // billing). With no project yet, the page is the create form with a live preview.
-// Projects past the plan's limit (after a downgrade) are marked Locked: listProjects is
-// oldest first, so a project's index is its count of older projects (DECISIONS 2026-12-16).
+// Projects past the plan's limit (after a downgrade) are marked Locked: the plan's projects
+// are the account's, so each counts the older ones in all of the owner's workspaces
+// (DECISIONS 2026-12-16, Phase 6b slice 1).
 export default async function ProjectsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const { projects, forms, domains, plan } = await withWorkspace(async ({ db, workspace }) => ({
-    projects: await listProjects(workspace.id, db),
-    forms: await listForms(workspace.id, db),
-    domains: await listDomains(workspace.id, db),
-    plan: PLANS[workspace.plan],
-  }));
+  const { projects, used, forms, domains, plan } = await withWorkspace(
+    async ({ db, workspace }) => ({
+      projects: await listProjects(workspace.id, db),
+      used: await accountProjectCount(workspace.id, db),
+      forms: await listForms(workspace.id, db),
+      domains: await listDomains(workspace.id, db),
+      plan: PLANS[workspace.plan],
+    }),
+  );
   const limit = plan.limits.projects;
   const site = pagesSite();
 
@@ -66,14 +70,14 @@ export default async function ProjectsPage({
     <PageFrame
       actions={
         <span className="text-[0.8125rem] text-muted-foreground tabular-nums">
-          {projects.length} of {limit} {noun(limit)} on {plan.name}
+          {used} of {limit} {noun(limit)} on {plan.name}
         </span>
       }
     >
       <div className="@container grid gap-6">
         <ul aria-label="Projects" className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
-          {projects.map((p, i) => {
-            const locked = isLocked(i, limit);
+          {projects.map((p) => {
+            const locked = isLocked(p.older, limit);
             const domain = domains.find((d) => d.projectId === p.id && d.status === "active");
             const host = pagesHost(site, p.slug);
             const url = `${site.protocol}//${host}`;
@@ -119,7 +123,7 @@ export default async function ProjectsPage({
             );
           })}
           <li>
-            {projects.length < limit ? (
+            {used < limit ? (
               <NewProject suffix={site.hostSuffix} startOpen={params.new === "1"} />
             ) : (
               <div className="flex h-full min-h-28 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-sidebar p-6 text-center @xl:min-h-52">

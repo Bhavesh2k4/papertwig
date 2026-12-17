@@ -3,6 +3,7 @@ import { newWebhookSecret, webhookSecretAad } from "@papertwig/core/webhook";
 import { WEBHOOK_LOG_SIZE } from "@papertwig/core/webhook-rules";
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
+import { inAccountOf, lockAccount } from "./account.ts";
 import type { Db } from "./outbox.ts";
 import { webhookDelivery, webhookEndpoint } from "./schema/webhook.ts";
 import type { WorkspaceId } from "./tenant.ts";
@@ -32,13 +33,26 @@ const endpointColumns = {
   createdAt: webhookEndpoint.createdAt,
 };
 
-/** The workspace's endpoints, oldest first (the plan's limit keeps the oldest sending). */
+/**
+ * How many active endpoints of the same account (all of the owner's workspaces; Phase 6b
+ * slice 1) were added before this one: within the plan's limit the oldest active ones send.
+ * Use it only where `webhook_endpoint` is not aliased.
+ */
+export const olderActiveEndpoints =
+  sql<number>`(select count(*) from webhook_endpoint as earlier where ${inAccountOf(sql`earlier.workspace_id`, sql`webhook_endpoint.workspace_id`)} and earlier.active and (earlier.created_at, earlier.id) < (webhook_endpoint.created_at, webhook_endpoint.id))`.mapWith(
+    Number,
+  );
+
+/**
+ * The workspace's endpoints, oldest first, each with its count of older active endpoints in
+ * the account: an active one sends while that is under the plan's limit.
+ */
 export async function listWebhookEndpoints(
   workspaceId: WorkspaceId,
   db: Db,
-): Promise<WebhookEndpoint[]> {
+): Promise<(WebhookEndpoint & { olderActive: number })[]> {
   return db
-    .select(endpointColumns)
+    .select({ ...endpointColumns, olderActive: olderActiveEndpoints })
     .from(webhookEndpoint)
     .where(eq(webhookEndpoint.workspaceId, workspaceId))
     .orderBy(asc(webhookEndpoint.createdAt), asc(webhookEndpoint.id));
@@ -50,8 +64,8 @@ export type CreateWebhookResult =
 
 /**
  * Adds an endpoint for `url` (already checked with core webhookUrl) within the plan's
- * limit, counted under a lock so two at once cannot both take the last place. Returns its
- * new secret, the only time it is shown.
+ * limit, counted across the account under its lock so two at once cannot both take the last
+ * place. Returns its new secret, the only time it is shown.
  */
 export async function createWebhookEndpoint(
   workspaceId: WorkspaceId,
@@ -61,13 +75,11 @@ export async function createWebhookEndpoint(
   url: string,
 ): Promise<CreateWebhookResult> {
   return db.transaction(async (tx): Promise<CreateWebhookResult> => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`webhook.create:${workspaceId}`}, 0))`,
-    );
+    await lockAccount(tx, workspaceId, "webhook.create");
     const [{ used } = { used: 0 }] = await tx
       .select({ used: count() })
       .from(webhookEndpoint)
-      .where(eq(webhookEndpoint.workspaceId, workspaceId));
+      .where(inAccountOf(webhookEndpoint.workspaceId, workspaceId));
     const decision = can(plan, "webhook.create", used);
     if (!decision.ok) return { ok: false, error: "limit_reached", limit: decision.limit };
     const id = uuidv7();

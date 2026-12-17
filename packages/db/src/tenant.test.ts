@@ -26,6 +26,7 @@ const GLOBAL_TABLES = new Set([
   "billing_customer", // the account pays (owner, 2026-12-16): one row per person, by session
   "subscription", // the account's plan, read for each workspace it owns (workspace.ts)
   "billing_event", // ids of the provider's webhook events handled; no person's data
+  "account_usage", // the account's monthly counts (Phase 6b), by owner, beside usage_counter
 ]);
 
 // Non-unique indexes on tenant tables that are global lookups, not led by workspace_id.
@@ -39,6 +40,7 @@ const GLOBAL_INDEXES = new Set([
 
 // Modules in packages/db/src that are not tenant repositories.
 const GLOBAL_MODULES = new Set([
+  "account.ts", // a resolved workspace's owner and the workspaces they own, to count limits
   "billing.ts", // the signed-in person's own billing rows (user is global), found from the session
   "custom-domain-check.ts", // jobs: domains due a check, all workspaces; each one's from its row
   "custom-domain-rules.ts", // a workspace's domain slots, for tenant and job code alike
