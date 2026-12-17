@@ -129,6 +129,14 @@ test("past the monthly cap, responses are counted but not shown", async ({ page,
      from form where id = $1`,
     [formId],
   );
+  // The plan's limit is the account's month (Phase 6b slice 1).
+  await query(
+    `insert into account_usage (user_id, metric, period, count)
+     select m.user_id, 'responses', to_char(now() at time zone 'utc', 'YYYY-MM'), 10000
+     from form f join member m on m.organization_id = f.workspace_id and m.role = 'owner'
+     where f.id = $1`,
+    [formId],
+  );
   await answer(context, `${host}/survey`, "Comment", "Secret over the cap");
 
   await page.goto(`${formUrl}/responses`);

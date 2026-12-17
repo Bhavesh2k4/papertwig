@@ -9,7 +9,8 @@ import { localEnv } from "./sign-in-helpers";
 const prod = "http://localhost:4301";
 const dev = "http://localhost:5173";
 
-// Sets this month's response count of the workspace that owns `slug` (local database).
+// Sets this month's response count of the workspace that owns `slug` and of its account,
+// which the plan's limit counts (Phase 6b slice 1; local database).
 async function setResponses(slug: string, count: number): Promise<void> {
   const db = new Client({ connectionString: localEnv().DATABASE_URL });
   await db.connect();
@@ -20,6 +21,14 @@ async function setResponses(slug: string, count: number): Promise<void> {
       `insert into usage_counter (workspace_id, metric, period, count)
        select workspace_id, 'responses', $2, $3 from project where slug = $1
        on conflict (workspace_id, metric, period) do update set count = excluded.count`,
+      [slug, period, count],
+    );
+    await db.query(
+      `insert into account_usage (user_id, metric, period, count)
+       select m.user_id, 'responses', $2, $3 from project p
+       join member m on m.organization_id = p.workspace_id and m.role = 'owner'
+       where p.slug = $1
+       on conflict (user_id, metric, period) do update set count = excluded.count`,
       [slug, period, count],
     );
   } finally {
