@@ -481,3 +481,51 @@ for (const width of [390, 1440]) {
     await page.screenshot({ path: `test-results/settings-${width}.png`, fullPage: true });
   });
 }
+
+// Coming back from checkout thanks the person only until the plan has changed; Pro's extra
+// custom domains are a counter whose Save says what happens before anything changes (owner,
+// 2026-12-17). Both stop before Dodo: monthly "more" and any "fewer" are priced from our
+// own record, and nothing here is confirmed.
+test("checkout's thanks goes once subscribed; extra domains are picked with a counter", async ({
+  page,
+}) => {
+  await signIn(page);
+  const thanks = page.getByText("Thanks. Your plan changes here as soon as the payment is");
+  await page.goto(`${SETTINGS}/plan?checkout=done`);
+  await expect(thanks).toBeVisible();
+  const userId = await subscribe(page, "pro");
+  await query(
+    "update subscription set current_period_end = $2, extra_domains = 1 where user_id = $1",
+    [userId, RENEWS],
+  );
+  await page.reload();
+  await expect(
+    page.getByText("Pro includes 5. You have 1 more, at $3.00 a month each."),
+  ).toBeVisible();
+  await expect(thanks).toHaveCount(0);
+
+  const main = page.getByRole("main");
+  const extras = main.getByRole("group", { name: "Extra custom domains" });
+  const save = main.getByRole("button", { name: "Save", exact: true });
+  await expect(extras.getByText("1", { exact: true })).toBeVisible();
+  await expect(save).toBeDisabled();
+  for (let i = 0; i < 6; i++) await extras.getByRole("button", { name: "One more" }).click();
+  await expect(extras.getByText("7", { exact: true })).toBeVisible();
+  await save.click();
+  const more = page.getByRole("dialog", { name: "Change to 7 extra domains?" });
+  await expect(more).toContainText(
+    "6 more, free until your renewal on 16 January 2027, then $3.00 a month each with your plan. Nothing is charged now.",
+  );
+  await expect(more.getByRole("button", { name: "Add domains" })).toBeVisible();
+  await more.getByRole("button", { name: "Cancel" }).click();
+  await expect(more).toHaveCount(0);
+
+  for (let i = 0; i < 7; i++) await extras.getByRole("button", { name: "One fewer" }).click();
+  await expect(extras.getByRole("button", { name: "One fewer" })).toBeDisabled();
+  await save.click();
+  const fewer = page.getByRole("dialog", { name: "Change to 0 extra domains?" });
+  await expect(fewer).toContainText(
+    "1 fewer from your renewal on 16 January 2027; until then every one keeps working.",
+  );
+  await expect(fewer.getByRole("button", { name: "Remove at renewal" })).toBeVisible();
+});
