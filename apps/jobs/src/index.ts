@@ -24,8 +24,13 @@ import { findStaleOutbox, processOutboxMessage } from "@papertwig/db/outbox";
 import { readSnapshotSource } from "@papertwig/db/public-form";
 import { sweepUnattachedUploads } from "@papertwig/db/public-upload";
 import { takeEmail } from "@papertwig/db/public-waitlist";
-import { claimResponseDigest, queueResponseDigests } from "@papertwig/db/response-digest";
+import {
+  claimResponseDigest,
+  queueResponseDigests,
+  workspaceOwners,
+} from "@papertwig/db/response-digest";
 import { saveDailyStats } from "@papertwig/db/stats-rollup";
+import { queueViewsNotices } from "@papertwig/db/views-notice";
 import { queueDuePositions, recalculatePositions } from "@papertwig/db/waitlist-position";
 import {
   claimDueDeliveries,
@@ -143,6 +148,8 @@ export default {
       readLive: readSnapshotSource,
       files: env.UPLOADS,
       claimDigest: claimResponseDigest,
+      owners: workspaceOwners,
+      plan: workspacePlan,
       takeEmail: async (tx, workspaceId) =>
         takeEmail(
           tx,
@@ -390,7 +397,7 @@ async function sendWebhooks(at: Date): Promise<void> {
 // failure is logged and never stops the webhook sends after it.
 async function rollUpStats(): Promise<void> {
   try {
-    await withDb(env.HYPERDRIVE, waitUntil, (db) =>
+    const rolled = await withDb(env.HYPERDRIVE, waitUntil, (db) =>
       rollUpFormStats({
         dataset: env.FORM_EVENTS_DATASET,
         query: (request) => env.FORM_EVENTS_SQL.query(request),
@@ -398,9 +405,22 @@ async function rollUpStats(): Promise<void> {
         now: () => new Date(),
       }),
     );
+    if (rolled.ok) await queueNotices(new Date());
   } catch (err) {
     log.error("stats.rollup", { error: err instanceof Error ? err.name : "unknown" });
   }
+}
+
+// Views past 80% or 100% (slice 4b), once the views they count are saved: new notices to
+// the queue. Ids that fail to send stay unprocessed, and the sweeper sends them later.
+async function queueNotices(at: Date): Promise<void> {
+  const key = await importSealKey(secrets().OUTBOX_KEY);
+  const period = currentPeriod(at);
+  const ids = await withDb(env.HYPERDRIVE, waitUntil, (db) => queueViewsNotices(db, key, period));
+  if (ids.length > 0) {
+    await env.QUEUE.sendBatch(ids.map((id) => ({ body: { id } satisfies OutboxMessage })));
+  }
+  log.info("views.notices", { period, queued: ids.length });
 }
 
 // Waitlist positions (Phase 4 slice 4): one outbox row per changed waitlist, at most one a

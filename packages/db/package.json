@@ -28,6 +28,8 @@
     "./test-database": "./src/test-database.ts",
     "./upload": "./src/upload.ts",
     "./usage": "./src/usage.ts",
+    "./usage-views": "./src/usage-views.ts",
+    "./views-notice": "./src/views-notice.ts",
     "./waitlist-owner": "./src/waitlist-owner.ts",
     "./waitlist-position": "./src/waitlist-position.ts",
     "./workspace": "./src/workspace.ts",

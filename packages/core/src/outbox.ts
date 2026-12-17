@@ -16,6 +16,7 @@ export const OutboxTopic = z.enum([
   "webhook.fanout",
   "domain.check",
   "domain.remove",
+  "usage.views_notice",
 ]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 

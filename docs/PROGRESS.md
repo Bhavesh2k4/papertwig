@@ -6,7 +6,7 @@ Keep this short. Replace old detail with the current state.
 (PRs #61 to #67), slices 5 and 6 in PR #68 (merged and deployed to preview 2026-12-16).
 A real custom domain works on preview (2026-12-17), and extra domains in Dodo test mode
 (PRs #71, #72). Now 4b, in three PRs (phase file; DECISIONS 2026-12-17): 4b-1 the badge
-switch (built), 4b-2 the views meter and notices, 4b-3 response and thank-you emails.
+switch and 4b-2 the views meter and notices (built), 4b-3 response and thank-you emails.
 Still on preview: a switch down at the renewal, plans while payments wait (Indian cards).
 Phase 8b (MCP server) planned (PR #69, merged).
 **Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
@@ -60,6 +60,26 @@ preview and production with the next deploy.
 - Not tested yet: a switch down at the renewal in Dodo test mode (a fresh account with the
   US card can do it now), extras on yearly, a downgrade to Starter pausing domains past
   the limit.
+
+## Slice 4b-2, the views meter and notices, 2026-12-17
+
+- The month's views are the sum of the workspace's `stats_daily` rows (db `monthViews`):
+  a "Page views this month" meter on the Plan page, and from 80% a banner across every
+  dashboard page but the builder ("Pages keep working past the limit"; at 100% "nothing is
+  blocked"), linking to the Plan page. Nothing is ever blocked.
+- After each hourly rollup that saved, the jobs Worker queues `usage.views_notice` for
+  workspaces at 80% or 100% (db `views-notice.ts`, a jobs module like the digest's). The
+  row's id is made from the workspace, month and level (core `noticeJobId`, a UUID v8), so
+  each is sent once a month. The email goes to the workspace's owners, costs no email of
+  the month, and says pages keep working. No migration: the topic column is text.
+- Tests: core (levels, periods, fixed ids), db (month sum per workspace; 80% then 100%
+  once each, by the workspace's own plan; a new month starts again), jobs (each owner
+  once, keyed; 100% wording; bad payload; retry), e2e (meter, banner at 82% and 100%, its
+  link, 390px and 1440px screenshots, no sideways scroll). `pnpm check`, `pnpm typecheck`,
+  `pnpm test` (1,748), `pnpm test:db` (376) and `pnpm e2e:quick` with the usage and
+  settings specs pass.
+- Not tested: a real notice email from the hourly rollup on preview (needs a workspace
+  past 80% of its views; Free's 40,000 is the easiest to reach).
 
 ## Slice 4b-1, the badge switch, 2026-12-17
 

@@ -69,6 +69,27 @@ export async function insertResolvedOutbox(
   return { id };
 }
 
+/**
+ * insertResolvedOutbox with a fixed id: a row with that id already there (the same notice
+ * queued before) means nothing is inserted and null comes back.
+ */
+export async function insertOutboxOnce(
+  workspaceId: string,
+  db: Db | Tx,
+  key: CryptoKey,
+  topic: OutboxTopic,
+  data: unknown,
+  id: string,
+): Promise<string | null> {
+  const payload = await seal(key, id, data);
+  const rows = await db
+    .insert(outbox)
+    .values({ id, workspaceId, topic, payload })
+    .onConflictDoNothing({ target: outbox.id })
+    .returning({ id: outbox.id });
+  return rows[0]?.id ?? null;
+}
+
 // Returns a result for messages to acknowledge; throws for messages to retry.
 export async function processOutboxMessage(
   db: Db,

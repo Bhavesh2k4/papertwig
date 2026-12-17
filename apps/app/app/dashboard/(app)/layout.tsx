@@ -1,7 +1,9 @@
 import { currentPeriod, PLANS } from "@papertwig/core";
+import { noticeLevel } from "@papertwig/core/usage-notice";
 import { listForms } from "@papertwig/db/form";
 import { listProjects, listStarredProjectIds } from "@papertwig/db/project";
 import { getUsage } from "@papertwig/db/usage";
+import { monthViews } from "@papertwig/db/usage-views";
 import { SidebarInset, SidebarProvider } from "@papertwig/ui/components/sidebar";
 import { SIDEBAR_COOKIE, sidebarOpenFromCookie } from "@papertwig/ui/lib/sidebar-state";
 import { cookies } from "next/headers";
@@ -11,6 +13,7 @@ import { AppSidebar, type ShellData } from "../app-sidebar";
 import { parseRecent, RECENT_COOKIE } from "../nav";
 import { type SearchItems, SearchProvider } from "../search-palette";
 import { TopBarProvider } from "../top-bar";
+import { UsageBanner } from "../usage-banner";
 
 // App shell, for every dashboard page but the form builder. Signed-out visitors go to
 // /sign-in; a first visit creates the user's workspace. A layout may not re-render on
@@ -21,13 +24,23 @@ export default async function DashboardLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const store = await cookies();
   const recent = parseRecent(store.get(RECENT_COOKIE)?.value);
-  const { shell, search } = await withWorkspace(
-    async ({ db, user, workspace }): Promise<{ shell: ShellData; search: SearchItems }> => {
-      const [forms, projects, used, starred] = await Promise.all([
+  const { shell, search, views } = await withWorkspace(
+    async ({
+      db,
+      user,
+      workspace,
+    }): Promise<{
+      shell: ShellData;
+      search: SearchItems;
+      views: { used: number; limit: number };
+    }> => {
+      const period = currentPeriod(new Date());
+      const [forms, projects, used, starred, viewed] = await Promise.all([
         listForms(workspace.id, db),
         listProjects(workspace.id, db),
-        getUsage(workspace.id, db, "responses", currentPeriod(new Date())),
+        getUsage(workspace.id, db, "responses", period),
         listStarredProjectIds(workspace.id, db, user.id),
+        monthViews(workspace.id, db, period),
       ]);
       const plan = PLANS[workspace.plan];
       const formCount = new Map<string, number>();
@@ -57,9 +70,11 @@ export default async function DashboardLayout({
           forms: forms.map((f) => ({ id: f.id, name: f.name, projectName: f.projectName })),
           recent,
         },
+        views: { used: viewed, limit: plan.limits.views },
       };
     },
   );
+  const viewsLevel = noticeLevel(views.used, views.limit);
 
   const defaultOpen = sidebarOpenFromCookie(store.get(SIDEBAR_COOKIE)?.value);
 
@@ -68,6 +83,7 @@ export default async function DashboardLayout({
       <SidebarProvider defaultOpen={defaultOpen}>
         <AppSidebar data={shell} />
         <SidebarInset>
+          {viewsLevel ? <UsageBanner level={viewsLevel} {...views} /> : null}
           {/* Each page draws its own top bar and column (PageFrame), to hold its actions. */}
           <TopBarProvider projects={search.projects}>{children}</TopBarProvider>
         </SidebarInset>

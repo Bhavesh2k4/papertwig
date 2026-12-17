@@ -42,11 +42,11 @@ before approving, so the legal pages are drafted in this phase (slice 3), not at
          Pro (`settings.badge: false`, on the plan's `badgeRemovable`), live on publish; on
          Free, or after a downgrade, the badge shows again (`withPlan`). (Core and e2e
          tests, 2026-12-17.)
-   - [ ] 4b-2 Views: the month's views (sum of `stats_daily`) as a meter on the Plan page
+   - [x] 4b-2 Views: the month's views (sum of `stats_daily`) as a meter on the Plan page
          beside responses, and a dashboard banner from 80% (100% says so). After each
          hourly rollup the jobs Worker queues one `usage.views_notice` email per workspace
-         and level a month (fixed outbox id); pages are never blocked. Tests: the sum, the
-         levels, once a month, the banner, e2e.
+         and level a month (fixed outbox id); pages are never blocked. (Core, db, jobs and
+         e2e tests, 2026-12-17; a real notice on preview still to see.)
    - [ ] 4b-3 Emails: Settings › Emails' two switches. "Email me on every response"
          (`response.notify`, to the workspace's owners: form name and a link) and the
          thank-you email (`response.thank_you`: Email question, message, the caps). Queued

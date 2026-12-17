@@ -8,6 +8,7 @@ import {
 } from "@papertwig/db/billing";
 import { listProjects } from "@papertwig/db/project";
 import { getUsage } from "@papertwig/db/usage";
+import { monthViews } from "@papertwig/db/usage-views";
 import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Progress } from "@papertwig/ui/components/progress";
 import type { Metadata } from "next";
@@ -102,7 +103,7 @@ export default async function PlanPage({
   const params = await searchParams;
   const billingOn = billing() !== null;
   const now = new Date();
-  const { workspace, projects, responses, hasCustomer, sub } = await withWorkspace(
+  const { workspace, projects, responses, views, hasCustomer, sub } = await withWorkspace(
     async ({ db, workspace, user }) => {
       // Billing is the signed-in person's, and only the owner's billing sets this
       // workspace's plan.
@@ -111,6 +112,7 @@ export default async function PlanPage({
         workspace,
         projects: (await listProjects(workspace.id, db)).length,
         responses: await getUsage(workspace.id, db, "responses", currentPeriod(new Date())),
+        views: await monthViews(workspace.id, db, currentPeriod(new Date())),
         hasCustomer: owner && (await getBillingCustomer(user.id, db)) !== null,
         sub: owner ? await getSubscriptionDetails(user.id, db) : null,
       };
@@ -144,6 +146,12 @@ export default async function PlanPage({
         </Row>
         <Row title="Responses this month">
           <Meter label="Responses this month" used={responses} limit={plan.limits.responses} />
+        </Row>
+        <Row
+          title="Page views this month"
+          description="Forms and pages, updated hourly. Past the limit they keep working."
+        >
+          <Meter label="Page views this month" used={views} limit={plan.limits.views} />
         </Row>
         {extras ? (
           <Row title="Extra custom domains" description={extras.description}>

@@ -81,7 +81,15 @@ export async function claimResponseDigest(
     .map((f) => ({ formId: f.id, name: f.name, count: counts.get(f.id) ?? 0 }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
-  const recipients = await tx
+  return { total: taken.length, forms, recipients: await workspaceOwners(tx, workspaceId) };
+}
+
+/** The workspace's owners with a verified address: who gets its summaries and notices. */
+export async function workspaceOwners(
+  tx: Db | Tx,
+  workspaceId: string,
+): Promise<{ userId: string; email: string }[]> {
+  return tx
     .select({ userId: user.id, email: user.email })
     .from(member)
     .innerJoin(user, eq(user.id, member.userId))
@@ -93,5 +101,4 @@ export async function claimResponseDigest(
       ),
     )
     .orderBy(asc(user.id));
-  return { total: taken.length, forms, recipients };
 }
