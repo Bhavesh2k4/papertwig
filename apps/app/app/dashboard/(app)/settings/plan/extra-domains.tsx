@@ -12,6 +12,7 @@ import {
 } from "@papertwig/ui/components/dialog";
 import { MinusIcon, PlusIcon } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
+import { PROCESSOR_NOTE } from "@/lib/billing/processor.ts";
 import { FormError } from "../../../form-error";
 import { previewExtraDomainsAction, setExtraDomainsAction } from "./actions";
 import { type ExtrasPreviewState, MANAGE_IDLE, type ManageState } from "./billing-state";
@@ -172,9 +173,7 @@ export function ExtraDomains({ start, max }: { start: number; max: number }) {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Change to {count(target)}?</DialogTitle>
-            <DialogDescription>
-              Payments are processed by Dodo Payments, our merchant of record.
-            </DialogDescription>
+            <DialogDescription>{PROCESSOR_NOTE}</DialogDescription>
           </DialogHeader>
           {open ? <ChangeForm target={target} /> : null}
         </DialogContent>

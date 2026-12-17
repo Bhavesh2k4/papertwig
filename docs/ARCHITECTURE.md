@@ -442,7 +442,7 @@ upgrades waiting for their payment first, then those checked longest ago, every 
 can still charge and ended ones for a week. Up to 2 customers whose checkout began 15
 minutes to a week ago with no subscription saved are looked up too (a checkout whose
 webhook never came). Once an hour it checks our endpoint at Dodo: there, enabled, sending
-the events core `NEEDED_BILLING_EVENTS` names. A save that changed our row (db
+the events the adapter needs (`packages/billing` `dodo-events.ts`). A save that changed our row (db
 `saveSubscription` answers "unchanged" otherwise), an endpoint problem, or a run whose every
 read failed emails `ALERT_EMAIL` (`opsAlertEmail`), at most one of each kind a day
 (Resend's idempotency key). Ids only in the email and logs.
@@ -480,6 +480,43 @@ a switch down), replacing fewer already waiting; today's number again keeps them
 switch between intervals carries the extras to the other add-on; a switch to Starter
 drops them. The count comes back on the subscription (webhook or sync) as
 `extra_domains`; the daily check pauses the newest domains past the new allowance.
+
+**Changing the payment provider** (Phase 6 exit gate, 2026-12-17). Not planned: Dodo stays.
+This is how it would go, so a change is a new adapter and a move of customers, not a rewrite.
+
+- What is Dodo's, all to replace: `packages/billing` `dodo.ts` (the adapter: API calls, the
+  checkout and portal link check on `dodopayments.com`, how changes are charged),
+  `dodo-events.ts` (the webhook events plans need), the `dodopayments` package, the `DODO_*`
+  variables (app and jobs Workers), the two lines that make the adapter (app
+  `lib/server.ts` `billing()`, jobs `index.ts`), the route `/api/billing/dodo` and the
+  check's endpoint URL, the alert wording in `reconcile.ts`, the processor's name (app
+  `lib/billing/processor.ts`), the policy links set on Dodo's brand, and the legal pages
+  (merchant of record, refunds, subprocessors).
+- What stays: core `billing.ts` (plans from our own rows, grace, waiting upgrades, the
+  `BillingProvider` interface), the webhook's verify, once-per-event and re-read flow
+  (`packages/billing` `webhook.ts`; core `webhook-verify.ts` is the Standard Webhooks scheme,
+  which other providers may not use), the billing check, the Plan page, and the tables.
+- A new adapter implements every `BillingProvider` method and maps the provider's states
+  to ours: subscription statuses to core's list (for example Stripe's `canceled` to
+  `cancelled`, `incomplete` to `pending`), its "change now, pay the difference" and "change
+  at renewal" to `changePlan`, and extras to quantities or add-ons. Interval switches,
+  proration and Indian-card mandates differ most between providers: test them first.
+- The tables hold no Dodo names: `billing_customer` and `subscription` keep `provider`
+  (the adapter's `name`) beside the provider's ids, and `billing_event` is keyed by
+  provider and event id. A person has one customer row and one subscription row, so a
+  person is with one provider at a time.
+- Moving customers, one at a time, no migration of card details (we never hold them):
+  1. The new adapter ships beside Dodo's, with its own webhook route and variables. The app
+     picks the adapter by each row's `provider` for existing subscribers, and the new one
+     for new checkouts (the one code change then: `billing()` takes a provider name).
+  2. New checkouts go to the new provider. Existing Dodo subscriptions run on, renew,
+     switch and cancel at Dodo, with Dodo's webhook and check still running.
+  3. To move someone: they cancel at Dodo for the period's end and check out at the new
+     provider, or are offered that at their renewal. Their rows are replaced on the new
+     checkout's webhook; the plan never drops, since both end and start come from our rows.
+  4. Once no row says `dodo` and a last renewal cycle has passed (a refund or dispute can
+     still arrive), remove the Dodo adapter, route and variables.
+  Rollback: send new checkouts back to Dodo; the moved customers stay where they are.
 
 ## Environments
 

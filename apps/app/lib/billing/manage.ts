@@ -13,6 +13,7 @@ import {
 import { PLANS } from "@papertwig/core/plans";
 import type { SubscriptionDetails } from "@papertwig/db/billing";
 import { choiceName } from "../plan-compare.ts";
+import { PROCESSOR_NAME } from "./processor.ts";
 
 // What the Plan page does for someone who already pays (Phase 6 slice 4): switch plan or
 // interval, undo a switch waiting for the period's end, and keep a plan set to end. Apart
@@ -164,7 +165,7 @@ function afterUpgrade(
   if (after?.upgradeFailed?.plan === target.plan) {
     return `Your payment didn’t go through, so you’re still on ${choiceName(before)}. Nothing was charged.`;
   }
-  return `Your plan changes to ${choiceName(target)} as soon as Dodo Payments confirms the payment.`;
+  return `Your plan changes to ${choiceName(target)} as soon as ${PROCESSOR_NAME} confirms the payment.`;
 }
 
 export async function owned(

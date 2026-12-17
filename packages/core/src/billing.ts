@@ -3,7 +3,7 @@ import type { PlanKey } from "./plans.ts";
 
 // Billing goes through BillingProvider so the processor can change (ARCHITECTURE.md,
 // "Billing"). The account pays, not the workspace (owner, 2026-12-16): a person's plan
-// covers every workspace they own. The adapter (Dodo today) lives in the app; what a
+// covers every workspace they own. The adapter (Dodo today) lives in packages/billing; what a
 // workspace may do is decided here, from our own database, never live from the processor.
 
 export const PAID_PLANS = ["starter", "pro"] as const;
@@ -286,48 +286,14 @@ export type ProviderSubscription = {
 };
 
 /**
- * Our webhook endpoint as the processor has it (Phase 6 slice 5). `eventTypes` null means
- * every event is sent.
+ * What is wrong with our webhook endpoint at the processor (Phase 6 slice 5), for the
+ * billing check's alert: none, turned off, or not sending events plans need (`missing`, out
+ * of `needed`, in the processor's own names). Each adapter knows its events.
  */
-export type WebhookEndpoint = { disabled: boolean; eventTypes: readonly string[] | null };
-
-/**
- * The events the endpoint must send for plans to stay right (the webhook re-reads the
- * subscription on each): every change of a subscription, how its payments end, refunds and
- * disputes. Dodo's names (its WebhookEventType).
- */
-export const NEEDED_BILLING_EVENTS = [
-  "subscription.active",
-  "subscription.renewed",
-  "subscription.on_hold",
-  "subscription.past_due",
-  "subscription.paused",
-  "subscription.unpaused",
-  "subscription.cancelled",
-  "subscription.failed",
-  "subscription.expired",
-  "subscription.plan_changed",
-  "subscription.updated",
-  "payment.succeeded",
-  "payment.failed",
-  "payment.cancelled",
-  "refund.succeeded",
-  "dispute.opened",
-  "dispute.lost",
-] as const;
-
-/** What is wrong with the endpoint, or null when it sends everything we need. */
-export function endpointProblem(
-  endpoint: WebhookEndpoint | null,
-): { kind: "missing" } | { kind: "disabled" } | { kind: "events"; missing: string[] } | null {
-  if (!endpoint) return { kind: "missing" };
-  if (endpoint.disabled) return { kind: "disabled" };
-  // Dodo sends every event when no filter is set.
-  if (!endpoint.eventTypes || endpoint.eventTypes.length === 0) return null;
-  const sent = new Set(endpoint.eventTypes);
-  const missing = NEEDED_BILLING_EVENTS.filter((type) => !sent.has(type));
-  return missing.length > 0 ? { kind: "events", missing } : null;
-}
+export type EndpointProblem =
+  | { kind: "missing" }
+  | { kind: "disabled" }
+  | { kind: "events"; missing: string[]; needed: readonly string[] };
 
 /** What switching now costs, in the currency's smallest unit, before tax is known. */
 export type ChangePreview = { ok: true; amount: number; currency: string } | ChangeFailure;
@@ -398,8 +364,8 @@ export interface BillingProvider {
   subscriptionsOf(
     customerId: string,
   ): Promise<{ ok: true; subscriptionIds: string[] } | BillingFailure>;
-  /** Our webhook endpoint at this URL, or null when the processor has none. */
+  /** What is wrong with our webhook endpoint at this URL, or null when it sends all we need. */
   webhookEndpoint(
     url: string,
-  ): Promise<{ ok: true; endpoint: WebhookEndpoint | null } | BillingFailure>;
+  ): Promise<{ ok: true; problem: EndpointProblem | null } | BillingFailure>;
 }

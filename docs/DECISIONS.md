@@ -2,6 +2,20 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-17: Phase 6 exit gate, a provider change stays contained
+
+- No change of provider is planned: Dodo stays. The exit gate asks that one would need
+  only a new adapter and a plan for moving customers. Checked: everything Dodo's is in
+  `packages/billing`, the variables and the route, except Dodo's webhook event names in
+  core, now `packages/billing` `dodo-events.ts` (the interface's `webhookEndpoint` answers
+  a neutral problem), and a `"dodo"` fallback in the app's webhook, removed. The
+  processor's name on the Plan page is one constant. The plan is ARCHITECTURE.md
+  "Changing the payment provider": both adapters side by side, people moved one at a
+  time at renewal.
+- Why: a provider can change its fees, its countries or its terms; the cost of moving
+  should be known before it is needed.
+- Change if: a provider change is planned. Then build the adapter choice per row first.
+
 ## 2026-12-17: Slice 4b (badge, response emails, views meter)
 
 - Owner (all as proposed):

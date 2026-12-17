@@ -15,6 +15,7 @@ import {
 } from "@papertwig/ui/components/dialog";
 import { useActionState, useEffect, useState } from "react";
 import type { Notice } from "@/lib/billing/notice.ts";
+import { PROCESSOR_NOTE } from "@/lib/billing/processor.ts";
 import { choiceName } from "@/lib/plan-compare.ts";
 import { FormError } from "../../../form-error";
 import { keepAction, previewSwitchAction, switchPlanAction } from "./actions";
@@ -155,9 +156,7 @@ export function SwitchDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Switch to {choiceName(target)}?</DialogTitle>
-          <DialogDescription>
-            Payments are processed by Dodo Payments, our merchant of record.
-          </DialogDescription>
+          <DialogDescription>{PROCESSOR_NOTE}</DialogDescription>
         </DialogHeader>
         {open ? <SwitchForm current={current} target={target} /> : null}
       </DialogContent>

@@ -12,6 +12,7 @@ import { log } from "@papertwig/platform/log";
 import DodoPayments from "dodopayments";
 import { z } from "zod";
 import type { BillingConfig } from "./config.ts";
+import { endpointProblem } from "./dodo-events.ts";
 
 // The Dodo Payments adapter (ARCHITECTURE.md, Billing): a customer per person, a checkout
 // for one plan, the customer portal, and webhooks (slice 2): verified on the raw body, then
@@ -492,9 +493,11 @@ export function createDodoProvider(
         const found = (await api.listWebhooks()).find((w) => w.url === url);
         return {
           ok: true,
-          endpoint: found
-            ? { disabled: found.disabled === true, eventTypes: found.filter_types ?? null }
-            : null,
+          problem: endpointProblem(
+            found
+              ? { disabled: found.disabled === true, eventTypes: found.filter_types ?? null }
+              : null,
+          ),
         };
       } catch (err) {
         return failed("webhook_endpoint", err);

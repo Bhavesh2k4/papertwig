@@ -5,11 +5,9 @@ import {
   changeKind,
   checkoutRefusal,
   type Entitlement,
-  endpointProblem,
   graceEnd,
   hasLiveSubscription,
   isUpgrade,
-  NEEDED_BILLING_EVENTS,
   planOf,
   readInterval,
   readPaidPlan,
@@ -360,31 +358,5 @@ describe("readPaidPlan and readInterval", () => {
     expect(readInterval("yearly")).toBe("yearly");
     expect(readInterval("weekly")).toBeNull();
     expect(readInterval(null)).toBeNull();
-  });
-});
-
-describe("endpointProblem", () => {
-  it("is missing without an endpoint", () => {
-    expect(endpointProblem(null)).toEqual({ kind: "missing" });
-  });
-
-  it("is disabled when the processor stopped sending", () => {
-    expect(endpointProblem({ disabled: true, eventTypes: null })).toEqual({ kind: "disabled" });
-  });
-
-  it("is fine with no filter (every event) or every needed event", () => {
-    expect(endpointProblem({ disabled: false, eventTypes: null })).toBeNull();
-    expect(endpointProblem({ disabled: false, eventTypes: [] })).toBeNull();
-    expect(
-      endpointProblem({ disabled: false, eventTypes: [...NEEDED_BILLING_EVENTS, "invoice.paid"] }),
-    ).toBeNull();
-  });
-
-  it("names the needed events a filter leaves out", () => {
-    const sent = NEEDED_BILLING_EVENTS.filter((t) => !t.startsWith("payment."));
-    expect(endpointProblem({ disabled: false, eventTypes: sent })).toEqual({
-      kind: "events",
-      missing: ["payment.succeeded", "payment.failed", "payment.cancelled"],
-    });
   });
 });

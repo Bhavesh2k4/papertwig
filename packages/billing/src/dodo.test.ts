@@ -566,11 +566,11 @@ describe("the regular check's reads (slice 5)", () => {
     const provider = createDodoProvider(config, api, null);
     expect(await provider.webhookEndpoint(url)).toEqual({
       ok: true,
-      endpoint: { disabled: true, eventTypes: ["subscription.active"] },
+      problem: { kind: "disabled" },
     });
     expect(await provider.webhookEndpoint("https://papertwig.com/other")).toEqual({
       ok: true,
-      endpoint: null,
+      problem: { kind: "missing" },
     });
   });
 
@@ -582,10 +582,7 @@ describe("the regular check's reads (slice 5)", () => {
       fakeApi({ listWebhooks: vi.fn(async () => [{ url, filter_types: null }]) }),
       null,
     );
-    expect(await open.webhookEndpoint(url)).toEqual({
-      ok: true,
-      endpoint: { disabled: false, eventTypes: null },
-    });
+    expect(await open.webhookEndpoint(url)).toEqual({ ok: true, problem: null });
     const reject = vi.fn(async () => {
       throw Object.assign(new Error("forbidden"), { status: 403 });
     });

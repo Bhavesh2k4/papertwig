@@ -142,11 +142,20 @@ function billingWebhookKey(): string | null {
  */
 export function billingWebhookDeps(): WebhookDeps {
   const provider = billingWebhookKey() ? billing() : null;
+  if (!provider) {
+    // The webhook answers 503 without opening the database.
+    return {
+      provider: null,
+      transaction: async () => {
+        throw new Error("billing is off");
+      },
+    };
+  }
   return {
     provider,
     transaction: (work) =>
       withDb(env.HYPERDRIVE, waitUntil, (db) =>
-        db.transaction((tx) => work(webhookStore(tx, provider?.name ?? "dodo"))),
+        db.transaction((tx) => work(webhookStore(tx, provider.name))),
       ),
   };
 }
