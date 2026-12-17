@@ -34,7 +34,6 @@ import {
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 import type { ShellData } from "./app-sidebar";
-import { COMING_SOON, type ComingSoon, ComingSoonDialog } from "./coming-soon";
 import { Field } from "./field";
 import { FormError } from "./form-error";
 import { initialState } from "./form-state";
@@ -129,7 +128,6 @@ function NewWorkspaceDialog({
 }
 
 export function WorkspaceMenu({ data }: { data: ShellData }) {
-  const [soon, setSoon] = useState<ComingSoon | null>(null);
   const [making, setMaking] = useState(false);
   const [switching, startSwitch] = useTransition();
   const { closeOverlays } = useSidebar();
@@ -165,7 +163,7 @@ export function WorkspaceMenu({ data }: { data: ShellData }) {
             {data.workspace.owner ? (
               <DropdownMenuItem
                 className={cn(item, "font-semibold text-success")}
-                onClick={() => setSoon(COMING_SOON.invite)}
+                render={<Link href={`${SETTINGS_HREF}/people`} onClick={closeOverlays} />}
               >
                 <UserPlusIcon aria-hidden className="text-success" />
                 Invite people
@@ -228,7 +226,6 @@ export function WorkspaceMenu({ data }: { data: ShellData }) {
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      <ComingSoonDialog value={soon} onClose={() => setSoon(null)} />
       <NewWorkspaceDialog
         open={making}
         blocked={data.newWorkspaceBlocked}

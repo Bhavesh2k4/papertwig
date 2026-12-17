@@ -49,7 +49,8 @@ Every limit counts all of the owner's workspaces together.
    Split in two (owner, 2026-12-17): **3a** the member role and Settings › People
    (remove, leave); **3b** invites (email link with a hashed token, resend, cancel; at
    most 20 invite emails per account a day, a resend at most hourly).
-   - [ ] An invite link works once, expires, and cannot join another workspace.
+   - [x] An invite link works once, expires, and cannot join another workspace.
+         (3b, 2026-12-17: `packages/db/src/invite.db.test.ts`, `e2e/invites.spec.ts`.)
    - [x] A member never reaches billing, export or delete. (3a, 2026-12-17:
          `apps/app/app/dashboard/owner-only.test.ts`, `e2e/members.spec.ts`.)
 4. **Extra invites.** The $10 a month add-on through the `BillingProvider` interface.

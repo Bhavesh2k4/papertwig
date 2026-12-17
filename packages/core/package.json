@@ -36,6 +36,7 @@
     "./form-templates": "./src/form-templates.ts",
     "./form-theme": "./src/form-theme.ts",
     "./inbox": "./src/inbox.ts",
+    "./invite": "./src/invite.ts",
     "./pages-url": "./src/pages-url.ts",
     "./plans": "./src/plans.ts",
     "./usage-notice": "./src/usage-notice.ts",

@@ -151,6 +151,19 @@ owner-only, billing (checked in `lib/billing`), open to members, or public; a ne
 until it is named, and an owner-only one fails unless its own body calls
 `canManageWorkspace`. Screens hide what a member cannot use as well.
 
+Invites (Phase 6b slice 3b) use Better Auth's `invitation` table plus our `token_hash`
+(SHA-256 of the emailed token, unique) and `sent_at` (migration 0030). The owner invites
+from Settings › People under the account lock: a pending invite takes a seat, and seats
+count distinct addresses across the owner's workspaces (members plus live invites, db
+`seatsTaken`). The link `/invite/<token>` travels sealed in a `workspace.invite` outbox
+row; the jobs Worker sends it without touching the month's emails. Caps: 20 invite emails
+per account a day (Better Auth's `rate_limit` table) and a resend at most hourly; a resend
+makes a new token, so the old link stops working. The invite page finds the workspace from
+the token (db `invite-accept.ts`, a global module): signed out, it emails a sign-in link to
+the invited address only (never one from the form); signed in as that address, Join marks
+the invite accepted, adds a `member` and opens the workspace; anyone else is told so. Until
+launch, a new person must also be on `SIGNUP_EMAILS` in production.
+
 ## Key flows
 
 **Publish.** Dashboard writes an immutable `form_version` (a trigger refuses updates)

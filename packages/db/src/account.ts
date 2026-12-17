@@ -111,3 +111,29 @@ export async function accountUsed(
     );
   return row?.count ?? 0;
 }
+
+/**
+ * Seats the account uses (Phase 6b slice 3b): every address that is a member of one of the
+ * owner's workspaces or holds a live invite to one, each counted once. `email` (lower-cased)
+ * asks instead whether that address already holds a seat. Hold lockAccount(…, "invite").
+ */
+export async function seatsTaken(
+  tx: Tx,
+  workspaceId: string,
+  now: Date,
+  email?: string,
+): Promise<number> {
+  const seats = sql`(
+    select lower(u.email) as email from member as m join "user" as u on u.id = m.user_id
+    where m.role = 'member' and ${inAccountOf(sql`m.organization_id`, workspaceId)}
+    union
+    select i.email from invitation as i
+    where i.status = 'pending' and i.expires_at > ${now}
+      and ${inAccountOf(sql`i.organization_id`, workspaceId)}
+  )`;
+  const where = email === undefined ? sql`` : sql`where seats.email = ${email}`;
+  const result = await tx.execute<{ n: number }>(
+    sql`select count(*)::int as n from ${seats} as seats ${where}`,
+  );
+  return result.rows[0]?.n ?? 0;
+}

@@ -13,7 +13,8 @@ export type Action =
   | "testimonial.create"
   | "domain.add"
   | "webhook.create"
-  | "workspace.create";
+  | "workspace.create"
+  | "invite.create";
 
 const LIMIT_OF: Readonly<Record<Action, keyof Limits>> = {
   "project.create": "projects",
@@ -24,6 +25,7 @@ const LIMIT_OF: Readonly<Record<Action, keyof Limits>> = {
   "domain.add": "customDomains",
   "webhook.create": "webhooks",
   "workspace.create": "workspaces",
+  "invite.create": "invites",
 };
 
 /**

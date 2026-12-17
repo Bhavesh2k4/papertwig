@@ -3,8 +3,8 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 06b-workspaces-invites (plan in the phase file; DECISIONS 2026-12-17).
-Slices 1 and 2 merged (PRs #78, #79); slice 3a, the member role and People, built;
-3b (invites) next. Phase 6's code is done (PRs #61 to #77); still open
+Slices 1, 2 and 3a merged (PRs #78 to #80); slice 3b, invites, built; slice 4 (extra
+invites) next. Phase 6's code is done (PRs #61 to #77); still open
 there, owner checks on preview: a switch down at the renewal, plans while Indian-card
 payments wait, checkout's policy links; its full test-mode run waits for Phase 12.
 Phase 8b (MCP server) planned (PR #69, merged).
@@ -59,6 +59,26 @@ preview and production with the next deploy.
 - Not tested yet: a switch down at the renewal in Dodo test mode (a fresh account with the
   US card can do it now), extras on yearly, a downgrade to Starter pausing domains past
   the limit.
+
+## Phase 6b slice 3b, invites, 2026-12-17
+
+- The owner invites by email on Settings › People (Starter 3, Pro 5 people across their
+  workspaces; Free shows "Inviting people needs Starter or Pro."), sees pending invites
+  with their end date, resends (hourly at most, a new link) and cancels. At most 20 invite
+  emails per account a day; they don't use the month's emails. The menu's "Invite people"
+  opens People.
+- The link `/invite/<token>`: signed out, "Email me a sign-in link" (to the invited
+  address only); signed in as that address, "Join"; as anyone else, "This invite is for
+  someone else" and Log out, which returns to the invite. Used, cancelled, replaced or
+  expired links say "This invite has ended". Joining opens the workspace.
+- Migration 0030 (`invitation.token_hash`, `sent_at`), applied locally. No new variables.
+  In production, a new person must be on `SIGNUP_EMAILS` until launch.
+- Tests: db `invite.db.test.ts` (13: seats per plan, one seat for a person in two
+  workspaces, self, member and pending refused, two invites for the last seat, daily cap,
+  hourly resend, cancel and expiry, A cannot touch B, joining once, only the invited
+  address until it expires, no room after a downgrade), core and email tests, jobs handler tests, `owner-only.test.ts`
+  (the three invite actions owner-only), `e2e/invites.spec.ts` (join at 1440px, resend and
+  cancel at 390px). Checked at 390px and 1440px.
 
 ## Phase 6b slice 3a, the member role and People, 2026-12-17
 
