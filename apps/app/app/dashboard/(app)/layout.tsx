@@ -1,6 +1,13 @@
-import { can, currentPeriod, PLANS, workspaceLimitMessage } from "@papertwig/core";
+import {
+  can,
+  canManageWorkspace,
+  currentPeriod,
+  PLANS,
+  workspaceLimitMessage,
+} from "@papertwig/core";
 import { noticeLevel } from "@papertwig/core/usage-notice";
 import { listForms } from "@papertwig/db/form";
+import { peopleCount } from "@papertwig/db/members";
 import { listProjects, listStarredProjectIds } from "@papertwig/db/project";
 import { accountMonth } from "@papertwig/db/usage";
 import { monthViews } from "@papertwig/db/usage-views";
@@ -36,7 +43,7 @@ export default async function DashboardLayout({
       views: { used: number; limit: number };
     }> => {
       const period = currentPeriod(new Date());
-      const [forms, projects, used, starred, viewed, memberships, owned, ownPlan] =
+      const [forms, projects, used, starred, viewed, memberships, owned, ownPlan, people] =
         await Promise.all([
           listForms(workspace.id, db),
           listProjects(workspace.id, db),
@@ -46,6 +53,7 @@ export default async function DashboardLayout({
           listWorkspaces(db, user.id),
           ownedWorkspaceCount(db, user.id),
           userPlan(db, user.id),
+          peopleCount(workspace.id, db),
         ]);
       // A new workspace is the user's own, so their own plan decides, not the open one's.
       const room = can(ownPlan, "workspace.create", owned);
@@ -62,6 +70,8 @@ export default async function DashboardLayout({
             plan: workspace.plan,
             planName: plan.name,
             avatar: workspaceAvatarSrc(workspace.id),
+            owner: canManageWorkspace(workspace.role),
+            people,
           },
           workspaces: memberships.map((w) => ({
             id: w.id,
@@ -99,7 +109,9 @@ export default async function DashboardLayout({
       <SidebarProvider defaultOpen={defaultOpen}>
         <AppSidebar data={shell} />
         <SidebarInset>
-          {viewsLevel ? <UsageBanner level={viewsLevel} {...views} /> : null}
+          {viewsLevel ? (
+            <UsageBanner level={viewsLevel} {...views} owner={shell.workspace.owner} />
+          ) : null}
           {/* Each page draws its own top bar and column (PageFrame), to hold its actions. */}
           <TopBarProvider projects={search.projects}>{children}</TopBarProvider>
         </SidebarInset>

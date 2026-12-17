@@ -1,0 +1,148 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// The member role's guard (Phase 6b slice 3a; core canManageWorkspace). Every Server Action
+// and route handler under the app is named below as the owner's or as open to members, so a
+// new one fails here until someone decides. An owner-only one must call canManageWorkspace
+// itself: hiding a button is not security (AGENTS.md).
+
+const APP = join(import.meta.dirname, "..");
+
+/** Each must call canManageWorkspace( in its own body. */
+const OWNER_ONLY: Record<string, string[]> = {
+  "dashboard/(app)/settings/actions.ts": ["renameWorkspaceAction", "deleteWorkspaceAction"],
+  "dashboard/(app)/settings/export/route.ts": ["GET"],
+  "dashboard/(app)/settings/people/actions.ts": ["removePersonAction"],
+  "dashboard/(app)/settings/webhooks/actions.ts": [
+    "createWebhookAction",
+    "rotateWebhookAction",
+    "setWebhookActiveAction",
+    "deleteWebhookAction",
+    "replayDeliveryAction",
+    "setWebhookFormsAction",
+  ],
+  "dashboard/(app)/forms/actions.ts": ["deleteFormAction"],
+  "dashboard/(app)/projects/actions.ts": ["deleteProjectAction"],
+  "dashboard/(app)/projects/domain-actions.ts": [
+    "addDomainAction",
+    "removeDomainAction",
+    "checkDomainAction",
+    "reconnectDomainAction",
+  ],
+  "dashboard/(builder)/forms/[formId]/actions.ts": ["setWebhookFormAction"],
+  "dashboard/(builder)/forms/[formId]/waitlist/actions.ts": ["removeEntryAction"],
+  "dashboard/(builder)/forms/[formId]/waitlist/export/route.ts": ["GET"],
+  // Delete only; moving to Spam and back is open to members.
+  "dashboard/(builder)/forms/[formId]/responses/actions.ts": ["responsesAction"],
+  "dashboard/(builder)/forms/[formId]/responses/export/route.ts": ["GET"],
+};
+
+/** Checked in lib/billing (owned, check, startCheckout, openPortal), whose tests cover a member. */
+const BILLING: Record<string, string[]> = {
+  "dashboard/(app)/settings/plan/actions.ts": [
+    "startCheckoutAction",
+    "openPortalAction",
+    "previewSwitchAction",
+    "switchPlanAction",
+    "keepAction",
+    "previewExtraDomainsAction",
+    "setExtraDomainsAction",
+  ],
+};
+
+/** Members may: make and edit projects and forms, publish, read responses, their own things. */
+const OPEN: Record<string, string[]> = {
+  "dashboard/workspace-actions.ts": ["createWorkspaceAction", "openWorkspaceAction"],
+  "dashboard/(app)/settings/actions.ts": ["updateProfileAction"],
+  "dashboard/(app)/settings/people/actions.ts": ["leaveWorkspaceAction"],
+  "dashboard/(app)/forms/actions.ts": ["createFormAction", "saveDraftAction", "publishFormAction"],
+  "dashboard/(app)/projects/actions.ts": [
+    "createProjectAction",
+    "renameProjectAction",
+    "starProjectAction",
+  ],
+  "dashboard/(builder)/forms/[formId]/actions.ts": ["setPasswordAction", "saveQrStyleAction"],
+  "dashboard/(app)/route.ts": ["GET"],
+  "dashboard/(app)/forms/route.ts": ["GET"],
+  "dashboard/(app)/testimonials/route.ts": ["GET"],
+  "dashboard/(app)/feedback/route.ts": ["GET"],
+  "dashboard/files/[uploadId]/route.ts": ["GET"],
+  "dashboard/(builder)/forms/[formId]/open/route.ts": ["GET"],
+  "api/forms/[formId]/images/route.ts": ["POST"],
+};
+
+/** No session at all: the provider's signed webhook, and the health check. */
+const PUBLIC: Record<string, string[]> = {
+  "api/billing/dodo/route.ts": ["POST"],
+  "api/health/route.ts": ["GET"],
+};
+
+function files(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const path = join(dir, e.name);
+    if (e.isDirectory()) return files(path);
+    return /\.tsx?$/.test(e.name) && !e.name.includes(".test.") ? [path] : [];
+  });
+}
+
+// Exported functions of "use server" files and route handlers, by file.
+function handlers(): Record<string, string[]> {
+  const found: Record<string, string[]> = {};
+  for (const path of [...files(join(APP, "dashboard")), ...files(join(APP, "api"))]) {
+    const text = readFileSync(path, "utf8");
+    const isAction = text.startsWith('"use server"');
+    const isRoute = path.endsWith("route.ts");
+    if (!isAction && !isRoute) continue;
+    const names = [...text.matchAll(/^export (?:async )?function ([A-Za-z]+)/gm)].flatMap((m) =>
+      m[1] ? [m[1]] : [],
+    );
+    if (names.length > 0) found[relative(APP, path)] = names;
+  }
+  return found;
+}
+
+// The text of one exported function: from its line to the next top-level export.
+function body(file: string, name: string): string {
+  const text = readFileSync(join(APP, file), "utf8");
+  const start = text.search(new RegExp(`^export (?:async )?function ${name}\\b`, "m"));
+  if (start < 0) return "";
+  const rest = text.slice(start + 1);
+  const end = rest.search(/^export /m);
+  return end < 0 ? rest : rest.slice(0, end);
+}
+
+const named = (lists: Record<string, string[]>[], file: string) =>
+  lists.flatMap((l) => l[file] ?? []);
+
+describe("who may call each action and route", () => {
+  it("every one is named as the owner's or as open to members", () => {
+    const missing: string[] = [];
+    for (const [file, names] of Object.entries(handlers())) {
+      const known = named([OWNER_ONLY, BILLING, OPEN, PUBLIC], file);
+      for (const n of names) if (!known.includes(n)) missing.push(`${file} ${n}`);
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("an owner-only one checks the role itself", () => {
+    const unchecked: string[] = [];
+    for (const [file, names] of Object.entries(OWNER_ONLY)) {
+      for (const n of names) {
+        if (!body(file, n).includes("canManageWorkspace(")) unchecked.push(`${file} ${n}`);
+      }
+    }
+    expect(unchecked).toEqual([]);
+  });
+
+  it("names only ones that exist", () => {
+    const all = handlers();
+    const stale: string[] = [];
+    for (const list of [OWNER_ONLY, BILLING, OPEN, PUBLIC]) {
+      for (const [file, names] of Object.entries(list)) {
+        for (const n of names) if (!all[file]?.includes(n)) stale.push(`${file} ${n}`);
+      }
+    }
+    expect(stale).toEqual([]);
+  });
+});

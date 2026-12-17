@@ -1,4 +1,4 @@
-import { FormId } from "@papertwig/core";
+import { canManageWorkspace, FormId } from "@papertwig/core";
 import {
   LEADERBOARD_SIZE,
   WAITLIST_PAGE_SIZE,
@@ -52,14 +52,16 @@ export default async function WaitlistPage({
   if (!parsed.success) notFound();
   const search = await searchParams;
   const { after } = WaitlistQuery.parse(search);
-  const page = await withWorkspace(({ db, workspace }) =>
-    readWaitlistPage(workspace.id, db, {
+  const { page, owner } = await withWorkspace(async ({ db, workspace }) => ({
+    page: await readWaitlistPage(workspace.id, db, {
       formId: parsed.data,
       after,
       limit: WAITLIST_PAGE_SIZE,
       leaders: LEADERBOARD_SIZE,
     }),
-  );
+    // Export and Remove are the owner's (core canManageWorkspace); the routes check again.
+    owner: canManageWorkspace(workspace.role),
+  }));
   if (!page) notFound();
 
   const base = `/dashboard/forms/${page.form.id}/waitlist`;
@@ -78,7 +80,7 @@ export default async function WaitlistPage({
       <div className="mx-auto grid w-full max-w-6xl content-start gap-6 px-4 pt-6 pb-16 md:px-6 md:pt-8 xl:px-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-title font-extrabold">Waitlist</h2>
-          {page.joined > 0 ? (
+          {page.joined > 0 && owner ? (
             <a href={`${base}/export`} download className={buttonVariants({ variant: "outline" })}>
               Export CSV
             </a>
@@ -198,12 +200,14 @@ export default async function WaitlistPage({
                             ) : null}
                           </TableCell>
                           <TableCell className="text-right">
-                            <RemoveEntry
-                              formId={page.form.id}
-                              entryId={r.id}
-                              email={r.email}
-                              after={after}
-                            />
+                            {owner ? (
+                              <RemoveEntry
+                                formId={page.form.id}
+                                entryId={r.id}
+                                email={r.email}
+                                after={after}
+                              />
+                            ) : null}
                           </TableCell>
                         </TableRow>
                       ))}

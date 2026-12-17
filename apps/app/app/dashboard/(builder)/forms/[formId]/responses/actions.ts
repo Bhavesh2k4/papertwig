@@ -1,5 +1,6 @@
 "use server";
 
+import { canManageWorkspace, WORKSPACE_ERRORS } from "@papertwig/core";
 import { actionMessage, RESPONSE_ERRORS, ResponsesInput } from "@papertwig/core/inbox";
 import { PLANS } from "@papertwig/core/plans";
 import {
@@ -40,6 +41,10 @@ export async function responsesAction(
   let gone = action === "delete";
   const state = await withWorkspace(async ({ db, workspace }): Promise<ResponsesState> => {
     if (action === "delete") {
+      // Deleting is the owner's; a member may move to Spam and back (core canManageWorkspace).
+      if (!canManageWorkspace(workspace.role)) {
+        return { status: "error", message: WORKSPACE_ERRORS.notAllowed };
+      }
       const n = await deleteSubmissions(workspace.id, db, formId, ids);
       if (n === 0) return { status: "error", message: RESPONSE_ERRORS.notFound };
       log.info("responses.deleted", { formId, count: n });

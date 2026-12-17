@@ -143,6 +143,14 @@ rule unnoticed:
 
 Each tenant table still needs its own A-cannot-reach-B database test.
 
+Roles inside a workspace (Phase 6b slice 3a): `owner` and `member`. Core
+`canManageWorkspace` is the one rule for what only the owner may do: billing and the plan,
+exports, deleting anything, renaming the workspace, people, custom domains and webhooks.
+`apps/app/app/dashboard/owner-only.test.ts` names every Server Action and route handler as
+owner-only, billing (checked in `lib/billing`), open to members, or public; a new one fails
+until it is named, and an owner-only one fails unless its own body calls
+`canManageWorkspace`. Screens hide what a member cannot use as well.
+
 ## Key flows
 
 **Publish.** Dashboard writes an immutable `form_version` (a trigger refuses updates)

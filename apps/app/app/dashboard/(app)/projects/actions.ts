@@ -2,12 +2,14 @@
 
 import {
   CreateProjectInput,
+  canManageWorkspace,
   DeleteProjectInput,
   PLANS,
   PROJECT_ERRORS,
   projectLimitMessage,
   RenameProjectInput,
   StarProjectInput,
+  WORKSPACE_ERRORS,
 } from "@papertwig/core";
 import { createProject, deleteProject, renameProject, setProjectStar } from "@papertwig/db/project";
 import { revalidatePath } from "next/cache";
@@ -84,6 +86,9 @@ export async function deleteProjectAction(
   formData: FormData,
 ): Promise<FormState> {
   return withWorkspace(async ({ db, workspace }) => {
+    if (!canManageWorkspace(workspace.role)) {
+      return { status: "error", message: WORKSPACE_ERRORS.notAllowed };
+    }
     const parsed = DeleteProjectInput.safeParse({ id: field(formData, "id") });
     if (!parsed.success) return { status: "error", message: PROJECT_ERRORS.notFound };
     const result = await deleteProject(workspace.id, db, await outboxKey(), parsed.data.id);

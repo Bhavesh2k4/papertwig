@@ -1,4 +1,4 @@
-import { isLocked, PLANS, pagesHost } from "@papertwig/core";
+import { canManageWorkspace, isLocked, PLANS, pagesHost } from "@papertwig/core";
 import { listDomains } from "@papertwig/db/custom-domain";
 import { listForms } from "@papertwig/db/form";
 import { accountProjectCount, listProjects } from "@papertwig/db/project";
@@ -35,13 +35,14 @@ export default async function ProjectsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const { projects, used, forms, domains, plan } = await withWorkspace(
+  const { projects, used, forms, domains, plan, owner } = await withWorkspace(
     async ({ db, workspace }) => ({
       projects: await listProjects(workspace.id, db),
       used: await accountProjectCount(workspace.id, db),
       forms: await listForms(workspace.id, db),
       domains: await listDomains(workspace.id, db),
       plan: PLANS[workspace.plan],
+      owner: canManageWorkspace(workspace.role),
     }),
   );
   const limit = plan.limits.projects;
@@ -117,7 +118,7 @@ export default async function ProjectsPage({
                       {n === 1 ? "1 form" : `${n} forms`} · Created {created.format(p.createdAt)}
                     </span>
                   </p>
-                  <ProjectActions id={p.id} name={p.name} host={host} />
+                  <ProjectActions id={p.id} name={p.name} host={host} canDelete={owner} />
                 </div>
               </li>
             );
@@ -131,7 +132,7 @@ export default async function ProjectsPage({
                 <p className="text-[0.8125rem] text-muted-foreground">
                   {plan.name} includes {limit}.
                 </p>
-                <UpgradeButton className="mt-2" />
+                <UpgradeButton owner={owner} className="mt-2" />
               </div>
             )}
           </li>

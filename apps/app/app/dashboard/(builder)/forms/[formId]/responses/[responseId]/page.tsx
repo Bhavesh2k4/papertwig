@@ -1,4 +1,4 @@
-import { FormId } from "@papertwig/core";
+import { canManageWorkspace, FormId } from "@papertwig/core";
 import { type AnswerView, answerView } from "@papertwig/core/inbox";
 import { getSubmission, type ResponseFile } from "@papertwig/db/submission";
 import { Badge } from "@papertwig/ui/components/badge";
@@ -77,9 +77,10 @@ export default async function ResponsePage({
   const formId = FormId.safeParse(raw.formId);
   const id = ResponseId.safeParse(raw.responseId);
   if (!formId.success || !id.success) notFound();
-  const r = await withWorkspace(({ db, workspace }) =>
-    getSubmission(workspace.id, db, formId.data, id.data),
-  );
+  const { r, owner } = await withWorkspace(async ({ db, workspace }) => ({
+    r: await getSubmission(workspace.id, db, formId.data, id.data),
+    owner: canManageWorkspace(workspace.role),
+  }));
   if (!r) notFound();
 
   const view = r.status === "spam" ? "spam" : "inbox";
@@ -112,6 +113,7 @@ export default async function ResponsePage({
           view={view}
           ids={[r.id]}
           back={view}
+          canDelete={owner}
         />
       </header>
 

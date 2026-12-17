@@ -1,4 +1,4 @@
-import { FormId } from "@papertwig/core";
+import { canManageWorkspace, FormId } from "@papertwig/core";
 import {
   answerSummary,
   INBOX_PAGE_SIZE,
@@ -50,9 +50,15 @@ export default async function ResponsesPage({
   const parsed = FormId.safeParse((await params).formId);
   if (!parsed.success) notFound();
   const query = InboxQuery.parse(await searchParams);
-  const page = await withWorkspace(({ db, workspace }) =>
-    listSubmissions(workspace.id, db, { formId: parsed.data, ...query, limit: INBOX_PAGE_SIZE }),
-  );
+  const { page, owner } = await withWorkspace(async ({ db, workspace }) => ({
+    page: await listSubmissions(workspace.id, db, {
+      formId: parsed.data,
+      ...query,
+      limit: INBOX_PAGE_SIZE,
+    }),
+    // Export and Delete are the owner's (core canManageWorkspace); both check again.
+    owner: canManageWorkspace(workspace.role),
+  }));
   if (!page) notFound();
 
   const base = `/dashboard/forms/${page.form.id}/responses`;
@@ -82,7 +88,7 @@ export default async function ResponsesPage({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-title font-extrabold">Responses</h2>
           {/* The whole Inbox (Phase 5 slice 3), so only offered on it, unsearched. */}
-          {query.view === "inbox" && !searching && page.rows.length > 0 ? (
+          {query.view === "inbox" && !searching && page.rows.length > 0 && owner ? (
             <a href={`${base}/export`} download className={buttonVariants({ variant: "outline" })}>
               Export CSV
             </a>
@@ -173,7 +179,12 @@ export default async function ResponsesPage({
         ) : (
           <Card variant="flat">
             <CardContent className="grid gap-4">
-              <ResponseActions formName={BULK} formId={page.form.id} view={query.view} />
+              <ResponseActions
+                formName={BULK}
+                formId={page.form.id}
+                view={query.view}
+                canDelete={owner}
+              />
               <Table aria-label={query.view === "spam" ? "Spam" : "Responses"}>
                 <TableHeader>
                   <TableRow>

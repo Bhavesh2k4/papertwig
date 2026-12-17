@@ -1,5 +1,6 @@
 "use client";
 
+import { peopleLabel } from "@papertwig/core";
 import { NAME_MAX } from "@papertwig/core/project-rules";
 import { Button } from "@papertwig/ui/components/button";
 import {
@@ -79,10 +80,13 @@ function NewWorkspaceForm() {
 function NewWorkspaceDialog({
   open,
   blocked,
+  owner,
   onClose,
 }: {
   open: boolean;
   blocked: string | null;
+  /** The open workspace is the person's own, so its Plan page shows their plan. */
+  owner: boolean;
   onClose: () => void;
 }) {
   const { closeOverlays } = useSidebar();
@@ -96,7 +100,11 @@ function NewWorkspaceDialog({
               "A workspace keeps its own projects, for example one per client. Your plan's limits cover all the workspaces you own."}
           </DialogDescription>
         </DialogHeader>
-        {blocked ? (
+        {blocked && !owner ? (
+          <p className="text-sm text-muted-foreground">
+            Your plan is on the Plan page of a workspace you own.
+          </p>
+        ) : blocked ? (
           <DialogFooter>
             <Button
               render={
@@ -151,15 +159,18 @@ export function WorkspaceMenu({ data }: { data: ShellData }) {
         <DropdownMenuContent className="w-62 p-1.5">
           <DropdownMenuGroup>
             <DropdownMenuLabel className="px-2 pt-1.5 pb-2 font-normal text-subtle-foreground">
-              {data.workspace.planName} plan · just you
+              {data.workspace.planName} plan · {peopleLabel(data.workspace.people)}
             </DropdownMenuLabel>
-            <DropdownMenuItem
-              className={cn(item, "font-semibold text-success")}
-              onClick={() => setSoon(COMING_SOON.invite)}
-            >
-              <UserPlusIcon aria-hidden className="text-success" />
-              Invite people
-            </DropdownMenuItem>
+            {/* Invites, the plan and people's removal are the owner's (Phase 6b slice 3a). */}
+            {data.workspace.owner ? (
+              <DropdownMenuItem
+                className={cn(item, "font-semibold text-success")}
+                onClick={() => setSoon(COMING_SOON.invite)}
+              >
+                <UserPlusIcon aria-hidden className="text-success" />
+                Invite people
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem
               className={item}
               render={<Link href={SETTINGS_HREF} onClick={closeOverlays} />}
@@ -167,13 +178,15 @@ export function WorkspaceMenu({ data }: { data: ShellData }) {
               <SettingsIcon aria-hidden />
               Workspace settings
             </DropdownMenuItem>
-            <DropdownMenuItem
-              className={item}
-              render={<Link href={`${SETTINGS_HREF}/plan`} onClick={closeOverlays} />}
-            >
-              <GaugeIcon aria-hidden />
-              Plan and usage
-            </DropdownMenuItem>
+            {data.workspace.owner ? (
+              <DropdownMenuItem
+                className={item}
+                render={<Link href={`${SETTINGS_HREF}/plan`} onClick={closeOverlays} />}
+              >
+                <GaugeIcon aria-hidden />
+                Plan and usage
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuGroup>
           <DropdownMenuSeparator className="my-1.5" />
           <DropdownMenuGroup>
@@ -219,6 +232,7 @@ export function WorkspaceMenu({ data }: { data: ShellData }) {
       <NewWorkspaceDialog
         open={making}
         blocked={data.newWorkspaceBlocked}
+        owner={data.workspace.owner}
         onClose={() => setMaking(false)}
       />
     </>

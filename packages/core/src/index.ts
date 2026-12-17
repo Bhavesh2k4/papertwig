@@ -154,6 +154,7 @@ export {
   isProfileImage,
   newAccountName,
   PROFILE_IMAGE_MAX,
+  peopleLabel,
   RenameWorkspaceInput,
   UpdateProfileInput,
   WORKSPACE_ERRORS,

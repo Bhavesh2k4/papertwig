@@ -27,12 +27,15 @@ export function ResponseActions({
   view,
   ids,
   back,
+  canDelete,
 }: {
   formName: string;
   formId: string;
   view: InboxView;
   ids?: string[];
   back?: InboxView;
+  /** Deleting is the owner's (core canManageWorkspace); the action checks again. */
+  canDelete: boolean;
 }) {
   const [state, action, pending] = useActionState(responsesAction, initialResponsesState);
   const [open, setOpen] = useState(false);
@@ -72,38 +75,40 @@ export function ResponseActions({
             {one ? "Not spam" : "Selected are not spam"}
           </Button>
         )}
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger
-            render={<Button type="button" variant="destructive" size="sm" disabled={pending} />}
-          >
-            {one ? "Delete" : "Delete selected"}
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>
-                {one ? "Delete this response?" : "Delete the selected responses?"}
-              </DialogTitle>
-              <DialogDescription>
-                Their answers and files are deleted. It cannot be undone. This month's response
-                count stays as it is.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-              <Button
-                type="submit"
-                form={formName}
-                name="action"
-                value="delete"
-                variant="destructive"
-                disabled={pending}
-                aria-busy={pending}
-              >
-                {pending ? "Deleting…" : "Delete"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        {canDelete ? (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger
+              render={<Button type="button" variant="destructive" size="sm" disabled={pending} />}
+            >
+              {one ? "Delete" : "Delete selected"}
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>
+                  {one ? "Delete this response?" : "Delete the selected responses?"}
+                </DialogTitle>
+                <DialogDescription>
+                  Their answers and files are deleted. It cannot be undone. This month's response
+                  count stays as it is.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+                <Button
+                  type="submit"
+                  form={formName}
+                  name="action"
+                  value="delete"
+                  variant="destructive"
+                  disabled={pending}
+                  aria-busy={pending}
+                >
+                  {pending ? "Deleting…" : "Delete"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        ) : null}
         {pending ? (
           <span className="text-sm text-muted-foreground" role="status">
             Working…

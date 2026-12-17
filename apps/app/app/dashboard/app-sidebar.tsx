@@ -56,7 +56,17 @@ export type ShellProject = {
 export type ShellData = {
   user: { name: string; email: string; avatar: string };
   /** `avatar`: a DiceBear Sprouts data URI from lib/avatar.ts. */
-  workspace: { id: string; name: string; plan: PlanKey; planName: string; avatar: string };
+  workspace: {
+    id: string;
+    name: string;
+    plan: PlanKey;
+    planName: string;
+    avatar: string;
+    /** core canManageWorkspace: plan links and Invite show only for the owner. */
+    owner: boolean;
+    /** How many people are in it, owner included. */
+    people: number;
+  };
   /** Every workspace this person belongs to, for the switcher; not `owner` shows "Member". */
   workspaces: { id: string; name: string; avatar: string; owner: boolean; open: boolean }[];
   /** Why "New workspace" cannot make one (the plan's limit), or null while it can. */
@@ -305,10 +315,10 @@ function Usage({ data }: { data: ShellData }) {
           )}
         >
           {number.format(used)} / {number.format(limit)}
-          {data.workspace.plan === "pro" ? null : (
+          {data.workspace.plan === "pro" || !data.workspace.owner ? null : (
             <>
               {" · "}
-              <UpgradeButton variant="link" onClick={closeOverlays} />
+              <UpgradeButton owner variant="link" onClick={closeOverlays} />
             </>
           )}
         </span>

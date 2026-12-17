@@ -2,12 +2,14 @@
 
 import {
   CreateFormInput,
+  canManageWorkspace,
   DeleteFormInput,
   FORM_ERRORS,
   type FormProblem,
   formProblems,
   PublishFormInput,
   SaveDraftInput,
+  WORKSPACE_ERRORS,
 } from "@papertwig/core";
 import { templateForm } from "@papertwig/core/form-templates";
 import { createForm, deleteForm, publishForm, saveDraft } from "@papertwig/db/form";
@@ -71,6 +73,9 @@ export async function createFormAction(_prev: FormState, formData: FormData): Pr
 
 export async function deleteFormAction(_prev: FormState, formData: FormData): Promise<FormState> {
   return withWorkspace(async ({ db, workspace }) => {
+    if (!canManageWorkspace(workspace.role)) {
+      return { status: "error", message: WORKSPACE_ERRORS.notAllowed };
+    }
     const parsed = DeleteFormInput.safeParse({ id: field(formData, "id") });
     if (!parsed.success) return { status: "error", message: FORM_ERRORS.notFound };
     const result = await deleteForm(workspace.id, db, await outboxKey(), parsed.data.id);

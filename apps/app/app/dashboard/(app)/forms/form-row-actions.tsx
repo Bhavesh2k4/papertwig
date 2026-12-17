@@ -45,14 +45,17 @@ function DeleteForm({ id, setOpen }: { id: string; setOpen: (open: boolean) => v
 }
 
 // The ⋯ menu of one form row. Copy link is here on phones, where the Link column hides.
+// Delete is the owner's (`canDelete`); the action checks again.
 export function FormRowActions({
   id,
   name,
   url,
+  canDelete,
 }: {
   id: string;
   name: string;
   url: string | null;
+  canDelete: boolean;
 }) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
@@ -76,10 +79,14 @@ export function FormRowActions({
               Copy link
             </DropdownMenuItem>
           ) : null}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>
-            Delete
-          </DropdownMenuItem>
+          {canDelete ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>
+                Delete
+              </DropdownMenuItem>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
       <Dialog open={deleting} onOpenChange={setDeleting}>

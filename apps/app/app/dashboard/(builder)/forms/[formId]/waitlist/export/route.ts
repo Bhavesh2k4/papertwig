@@ -1,4 +1,4 @@
-import { FormId } from "@papertwig/core";
+import { canManageWorkspace, FormId } from "@papertwig/core";
 import { EXPORT_BATCH_SIZE, exportFileName } from "@papertwig/core/csv";
 import { waitlistTable } from "@papertwig/core/waitlist-owner";
 import { findWaitlistExport, readWaitlistExportBatch } from "@papertwig/db/waitlist-owner";
@@ -16,6 +16,8 @@ export async function GET(
   const parsed = FormId.safeParse((await params).formId);
   if (!parsed.success) return new Response("Not found", { status: 404 });
   return withWorkspace(async ({ db, workspace }) => {
+    // Exports are the owner's (core canManageWorkspace).
+    if (!canManageWorkspace(workspace.role)) return new Response("Forbidden", { status: 403 });
     const found = await findWaitlistExport(workspace.id, db, parsed.data);
     if (!found) return new Response("Not found", { status: 404 });
     const table = waitlistTable(found.definition);

@@ -1,4 +1,4 @@
-import { currentPeriod, PLANS } from "@papertwig/core";
+import { canManageWorkspace, currentPeriod, PLANS } from "@papertwig/core";
 import { activeUpgrade, BILLING_ERRORS, hasLiveSubscription } from "@papertwig/core/billing";
 import { maxExtraDomains } from "@papertwig/core/custom-domain";
 import {
@@ -13,6 +13,7 @@ import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Progress } from "@papertwig/ui/components/progress";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { longDate, money, sameChoice } from "@/lib/billing/manage.ts";
 import { noticeOf } from "@/lib/billing/notice.ts";
 import { PROCESSOR_NOTE } from "@/lib/billing/processor.ts";
@@ -120,6 +121,8 @@ export default async function PlanPage({
       };
     },
   );
+  // The plan is the owner's to see and change (Phase 6b slice 3a); a member goes to General.
+  if (!canManageWorkspace(workspace.role)) redirect("/dashboard/settings");
   const plan = PLANS[workspace.plan];
   const billed = billedLine(sub);
   const extras = extrasOf(sub, sellsExtraDomains());

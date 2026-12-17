@@ -8,6 +8,7 @@ import { NAME_MAX } from "./project-rules.ts";
 
 export const WORKSPACE_ERRORS = {
   notAllowed: "Only the workspace owner can do this.",
+  memberGone: "That person is no longer in this workspace. Reload the page.",
   confirmMismatch: "Type the workspace name exactly as shown to confirm.",
 } as const;
 
@@ -50,10 +51,19 @@ export function newAccountName(value: unknown): string {
     .replace(/[\uD800-\uDBFF]$/, "");
 }
 
-// Renaming, exporting and deleting a workspace. Only owners exist until invites, but the
-// rule is written now so a later "member" role cannot delete a workspace by default.
+// What only the workspace's owner may do (owner, 2026-12-17; Phase 6b slice 3a): billing
+// and the plan, exports (the workspace's, a form's responses, a waitlist), deleting
+// anything (the workspace, projects, forms, responses, waitlist entries), renaming the
+// workspace, people (invites, removing), custom domains and webhooks. A member creates and
+// edits projects and forms, publishes, and reads responses. Every action and route on the
+// list checks this on the server; screens also hide what a member cannot use.
 export function canManageWorkspace(role: string): boolean {
   return role === "owner";
+}
+
+/** "just you", "2 people": beside the plan in the workspace menu. */
+export function peopleLabel(count: number): string {
+  return count <= 1 ? "just you" : `${count} people`;
 }
 
 // Deleting asks the person to type the workspace's name, checked again on the server.

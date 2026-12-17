@@ -15,6 +15,7 @@ import { listWebhookForms, type WebhookForms } from "@papertwig/db/webhook-forms
 import { Badge } from "@papertwig/ui/components/badge";
 import { ChevronDownIcon, ExternalLinkIcon } from "lucide-react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { withWorkspace } from "@/lib/server.ts";
 import { UpgradeButton } from "../../../upgrade-button";
 import { Group, Row } from "../rows";
@@ -125,7 +126,8 @@ export default async function WebhooksPage() {
       return { workspace, endpoints, logs, choices, forms };
     },
   );
-  const manage = canManageWorkspace(workspace.role);
+  // Webhooks send data out, so they are the owner's (Phase 6b slice 3a): a member goes to General.
+  if (!canManageWorkspace(workspace.role)) redirect("/dashboard/settings");
   const plan = PLANS[workspace.plan];
   const limit = plan.limits.webhooks;
   // The account's oldest active endpoints within the plan send; others wait (a downgrade).
@@ -143,7 +145,7 @@ export default async function WebhooksPage() {
           {limit === 0 ? (
             <span className="flex items-center gap-3 text-sm text-muted-foreground">
               Starter and Pro only
-              <UpgradeButton />
+              <UpgradeButton owner />
             </span>
           ) : (
             <span className="text-sm text-muted-foreground tabular-nums">
@@ -151,11 +153,7 @@ export default async function WebhooksPage() {
             </span>
           )}
         </Row>
-        {!manage ? (
-          <Row title="Only the workspace owner can change webhooks." />
-        ) : limit > 0 ? (
-          <AddWebhookForm full={endpoints.length >= limit} />
-        ) : null}
+        {limit > 0 ? <AddWebhookForm full={endpoints.length >= limit} /> : null}
       </Group>
 
       {endpoints.map((e) => {
@@ -184,19 +182,17 @@ export default async function WebhooksPage() {
                   </span>
                 </span>
               </div>
-              {manage ? (
-                <div className="flex flex-wrap items-start gap-2">
-                  <FormsPicker
-                    id={e.id}
-                    forms={forms}
-                    allForms={choice?.allForms ?? true}
-                    formIds={choice?.formIds ?? []}
-                  />
-                  <EndpointActions id={e.id} active={e.active} />
-                </div>
-              ) : null}
+              <div className="flex flex-wrap items-start gap-2">
+                <FormsPicker
+                  id={e.id}
+                  forms={forms}
+                  allForms={choice?.allForms ?? true}
+                  formIds={choice?.formIds ?? []}
+                />
+                <EndpointActions id={e.id} active={e.active} />
+              </div>
             </div>
-            <DeliveryLog lines={logs.get(e.id) ?? []} canReplay={manage && limit > 0} />
+            <DeliveryLog lines={logs.get(e.id) ?? []} canReplay={limit > 0} />
           </section>
         );
       })}
