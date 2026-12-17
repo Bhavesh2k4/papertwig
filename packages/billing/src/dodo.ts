@@ -85,9 +85,10 @@ export type ChangePlanParams = {
   product_id: string;
   quantity: number;
   addons: Addon[];
-  // Extra domains added on a monthly plan are free until the renewal (owner, 2026-12-16),
-  // and fewer extras at the period's end bill nothing now.
-  proration_billing_mode: "prorated_immediately" | "do_not_bill";
+  // Extra domains added on a monthly plan are free until the renewal (owner, 2026-12-16).
+  // A change at the renewal must be full_immediately (Dodo answers 422 to any other): its
+  // payment replaces the renewal's, at the new price, and nothing is charged before.
+  proration_billing_mode: "prorated_immediately" | "do_not_bill" | "full_immediately";
   effective_at: "immediately" | "next_billing_date";
   // A switch up now waits for its payment: a declined card leaves the plan as it was, and
   // we give the new plan meanwhile (core settleUpgrade). A switch down at the period's end
@@ -272,7 +273,7 @@ export function createDodoProvider(
     product_id: config.products[target.plan][target.interval],
     quantity: 1,
     addons: addonsFor(target, extrasToCarry(sub), sub.addons),
-    proration_billing_mode: "prorated_immediately",
+    proration_billing_mode: when === "now" ? "prorated_immediately" : "full_immediately",
     effective_at: when === "now" ? "immediately" : "next_billing_date",
     on_payment_failure: when === "now" ? "prevent_change" : "apply_change",
     cancel_scheduled_change_plan: true,
@@ -290,9 +291,13 @@ export function createDodoProvider(
       quantity: 1,
       addons: addonsFor(current, extras, sub.addons),
       // Yearly: the rest of the year's part now, given once paid. Monthly: free until the
-      // renewal. Fewer: nothing now, from the renewal.
+      // renewal. Fewer: nothing now; the renewal charges the new price.
       proration_billing_mode:
-        when === "now" && current.interval === "yearly" ? "prorated_immediately" : "do_not_bill",
+        when === "period_end"
+          ? "full_immediately"
+          : current.interval === "yearly"
+            ? "prorated_immediately"
+            : "do_not_bill",
       effective_at: when === "now" ? "immediately" : "next_billing_date",
       on_payment_failure: when === "now" ? "prevent_change" : "apply_change",
       // Fewer at the period's end replaces a waiting change of the extras.
