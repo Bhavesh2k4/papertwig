@@ -387,7 +387,8 @@ through a second checkout (`lib/billing/manage.ts`; rules in core `changeKind` a
 `switchRefusal`). Up a plan, or monthly to yearly on the same plan, applies now: Dodo charges
 the prorated difference (`prorated_immediately`) and refuses the change if the payment fails
 (`prevent_change`). Down a plan, or yearly to monthly, waits for the period's end
-(`next_billing_date`); the plan decides before the interval. The dialog shows Dodo's price
+(`next_billing_date` with `full_immediately`, the only mode Dodo accepts there: nothing is
+charged now and the change's payment replaces the renewal's); the plan decides before the interval. The dialog shows Dodo's price
 preview, or the date, before anything changes. A switch is refused while a payment is due,
 on hold, or the plan is set to end. Keep undoes a cancel set for the period's end (`resume`)
 or drops a waiting switch (`cancelScheduledChange`). After each change the subscription is
@@ -470,7 +471,8 @@ token's hostname against the pages host.
 on the same Pro subscription in its interval (`BillingProvider` setExtraDomains and
 previewExtraDomains). At most 15 (core `maxExtraDomains`: Pro's projects minus its included
 domains, since a domain needs a project). One more now: monthly free until the renewal (`do_not_bill`), yearly
-the prorated rest of the year, counted once paid. One fewer waits for the renewal. A
+the prorated rest of the year, counted once paid. One fewer waits for the renewal
+(`full_immediately`, as for a switch down). A
 switch between intervals carries the extras to the other add-on; a switch to Starter
 drops them. The count comes back on the subscription (webhook or sync) as
 `extra_domains`; the daily check pauses the newest domains past the new allowance.

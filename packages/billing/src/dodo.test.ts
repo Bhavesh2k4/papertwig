@@ -411,7 +411,6 @@ describe("changing plan", () => {
   const base = {
     quantity: 1,
     addons: [],
-    proration_billing_mode: "prorated_immediately",
     cancel_scheduled_change_plan: true,
   };
 
@@ -426,6 +425,7 @@ describe("changing plan", () => {
     expect(api.changePlan).toHaveBeenNthCalledWith(1, "sub_1", {
       ...base,
       product_id: "pdt_py",
+      proration_billing_mode: "prorated_immediately",
       effective_at: "immediately",
       on_payment_failure: "prevent_change",
     });
@@ -433,6 +433,8 @@ describe("changing plan", () => {
     expect(api.changePlan).toHaveBeenNthCalledWith(2, "sub_1", {
       ...base,
       product_id: "pdt_sm",
+      // Dodo refuses any other mode at the renewal; its payment replaces the renewal's.
+      proration_billing_mode: "full_immediately",
       effective_at: "next_billing_date",
       on_payment_failure: "apply_change",
     });
@@ -499,6 +501,7 @@ describe("changing plan", () => {
     expect(api.previewChangePlan).toHaveBeenCalledWith("sub_1", {
       ...base,
       product_id: "pdt_pm",
+      proration_billing_mode: "prorated_immediately",
       effective_at: "immediately",
       on_payment_failure: "prevent_change",
     });
@@ -711,7 +714,7 @@ describe("extra custom domains (Phase 6 slice 6)", () => {
           { addon_id: "adn_other", quantity: 1 },
           { addon_id: "adn_m", quantity: 1 },
         ],
-        proration_billing_mode: "do_not_bill",
+        proration_billing_mode: "full_immediately",
         effective_at: "next_billing_date",
         on_payment_failure: "apply_change",
         cancel_scheduled_change_plan: true,
@@ -735,7 +738,7 @@ describe("extra custom domains (Phase 6 slice 6)", () => {
     await y.setExtraDomains("sub_1", 0, "period_end");
     expect(yearly.changePlan).toHaveBeenLastCalledWith(
       "sub_1",
-      expect.objectContaining({ addons: [] }),
+      expect.objectContaining({ addons: [], proration_billing_mode: "full_immediately" }),
     );
   });
 

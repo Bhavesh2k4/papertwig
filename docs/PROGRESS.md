@@ -40,8 +40,14 @@ preview and production with the next deploy.
   11:17 UTC (before PR #67's waiting upgrades reached preview) still shows "processing" in
   Dodo, and Dodo refuses every change (409) until it settles, so the Plan page says the last
   change is waiting. Extras are to be tried on a second preview account meanwhile.
-- Not tested yet: an extra domain added and removed in Dodo test mode (monthly and yearly),
-  a downgrade to Starter pausing domains past the limit.
+- Found on preview (2026-12-17, second account, Pro monthly): removing an extra domain
+  failed with "Couldn't reach the payment provider". Dodo answers 422 to any change at the
+  renewal (`next_billing_date`) unless it is `full_immediately`; we sent `do_not_bill`, and
+  the switch down sent `prorated_immediately` (same 422, untested until now). Both now send
+  `full_immediately`: Dodo's docs say nothing is charged now and the change's payment
+  replaces the renewal's. Dodo's preview of both (no charge made) accepted the new terms.
+- Not tested yet: an extra domain removed in Dodo test mode after the fix, added and
+  removed on yearly, a downgrade to Starter pausing domains past the limit.
 
 ## Plans while payments wait, 2026-12-16
 
