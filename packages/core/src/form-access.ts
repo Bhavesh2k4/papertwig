@@ -25,7 +25,21 @@ export function settingsOf(def: FormDefinition) {
     preview: s.preview ?? {},
     theme: s.theme ?? {},
     badge: s.badge ?? true,
+    notify: s.notify ?? false,
+    thankYou: s.thankYou ?? {},
   };
+}
+
+/**
+ * The Email question the thank-you email goes to (slice 4b), or null: switched off, a
+ * chosen question since deleted, or no choice with other than exactly one Email question.
+ */
+export function thankYouQuestion(def: FormDefinition): string | null {
+  const t = def.settings?.thankYou;
+  if (!t?.on) return null;
+  const emails = def.questions.filter((q) => q.type === "email");
+  if (t.questionId) return emails.some((q) => q.id === t.questionId) ? t.questionId : null;
+  return emails.length === 1 ? (emails[0]?.id ?? null) : null;
 }
 
 export type Availability = "open" | "locked" | "closed" | "full" | "answered";
@@ -113,13 +127,18 @@ export function withPlan(def: FormDefinition, plan: PlanKey): FormDefinition {
   const image = hasFeature(plan, "previewImage");
   const favicon = hasFeature(plan, "favicon");
   const badge = PLANS[plan].badgeRemovable;
-  if (redirect && image && favicon && badge) return def;
+  const notify = hasFeature(plan, "instantEmails");
+  const thankYou = hasFeature(plan, "thankYouEmail");
+  if (redirect && image && favicon && badge && notify && thankYou) return def;
   const endings = def.endings?.map(({ redirect: r, ...e }) =>
     redirect && r ? { ...e, redirect: r } : e,
   );
   const settings = def.settings && {
     ...def.settings,
     badge: badge ? def.settings.badge : undefined,
+    // Emails stop on a plan without them; what was set is kept for an upgrade.
+    notify: notify ? def.settings.notify : undefined,
+    thankYou: thankYou ? def.settings.thankYou : undefined,
     preview: def.settings.preview && {
       ...def.settings.preview,
       imageId: image ? def.settings.preview.imageId : undefined,

@@ -53,6 +53,7 @@ const GLOBAL_MODULES = new Set([
   "public-waitlist-status.ts", // public pages: the entry the token finds on the host's project
   "remote.ts",
   "response-digest.ts", // jobs: workspaces from waiting responses; each job's from its outbox row
+  "response-email.ts", // jobs: the response of the outbox row, in that row's workspace
   "seed.ts",
   "signup-source.ts", // the signed-in user's own row (user is global), found from the session
   "stats-rollup.ts", // jobs: the hourly analytics rollup, all workspaces; each row's form checked

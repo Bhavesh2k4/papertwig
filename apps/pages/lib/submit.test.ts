@@ -5,7 +5,11 @@ import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
 import { PLANS } from "@papertwig/core/plans";
 import { SUBMIT_BODY_BYTES, SUBMIT_ERRORS } from "@papertwig/core/submit";
 import { hashVerifyToken } from "@papertwig/core/waitlist";
-import type { StoreSubmissionResult, SubmitTarget } from "@papertwig/db/public-submission";
+import type {
+  NewSubmission,
+  StoreSubmissionResult,
+  SubmitTarget,
+} from "@papertwig/db/public-submission";
 import type { WaitlistJoin } from "@papertwig/db/public-waitlist";
 import { describe, expect, it, vi } from "vitest";
 import { handleSubmit, type SubmitDeps } from "./submit.ts";
@@ -81,6 +85,7 @@ function deps(over: Partial<SubmitDeps> = {}) {
         status: "accepted",
         jobId: null,
         webhookJobId: null,
+        emailJobIds: [],
       }),
     ),
     outboxKey: vi.fn(() => importSealKey(btoa("k".repeat(32)))),
@@ -345,6 +350,7 @@ describe("handleSubmit and webhooks", () => {
           status: "accepted",
           jobId: null,
           webhookJobId: "hook-job",
+          emailJobIds: [],
         }),
       ),
     });
@@ -352,6 +358,94 @@ describe("handleSubmit and webhooks", () => {
     expect(res.status).toBe(201);
     expect(storeArg(d).webhooks?.key).toBeInstanceOf(CryptoKey);
     expect(d.enqueue).toHaveBeenCalledWith("hook-job");
+  });
+});
+
+describe("handleSubmit's response emails (slice 4b)", () => {
+  const form = (settings: FormDefinition["settings"], kind: "form" | "waitlist" = "form") => ({
+    ...target,
+    kind,
+    schema: FormDefinition.parse({
+      layout: "steps",
+      questions: [
+        { id: "mail", type: "email", label: "Email", required: false },
+        { id: "name", type: "short_text", label: "Name", required: false },
+      ],
+      settings,
+    }),
+  });
+  const answered = (answers: Record<string, unknown>) => ({
+    versionId: VERSION,
+    idempotencyKey: KEY,
+    answers,
+    turnstileToken: "token",
+  });
+  const emailsOf = (d: { store: unknown }) =>
+    ((d.store as ReturnType<typeof vi.fn>).mock.calls[0]?.[1] as NewSubmission | undefined)?.emails;
+  const run = async (
+    t: SubmitTarget,
+    answers: Record<string, unknown>,
+    plan: "free" | "starter" = "starter",
+    over: Partial<SubmitDeps> = {},
+    body: Record<string, unknown> = {},
+  ) => {
+    const d = deps({
+      findTarget: vi.fn(async () => t),
+      plan: vi.fn(async () => plan),
+      ...over,
+    });
+    const res = await handleSubmit(request({ ...answered(answers), ...body }), d);
+    return { d, res, emails: emailsOf(d) };
+  };
+  const both = { notify: true as const, thankYou: { on: true as const } };
+
+  it("asks for the owners' email and a thank-you to the form's only Email question", async () => {
+    const { emails } = await run(form(both), { mail: "ada@example.com" });
+    expect(emails).toMatchObject({ notify: true, thankYou: true });
+    expect(emails?.key).toBeInstanceOf(CryptoKey);
+  });
+
+  it("asks for no thank-you without that answer, and nothing when both are off", async () => {
+    expect((await run(form(both), { name: "Ada" })).emails).toMatchObject({
+      notify: true,
+      thankYou: false,
+    });
+    expect((await run(form({}), { mail: "ada@example.com" })).emails).toBeUndefined();
+  });
+
+  it("asks for nothing on Free (withPlan drops them) or for spam", async () => {
+    expect((await run(form(both), { mail: "ada@example.com" }, "free")).emails).toBeUndefined();
+    const spam = await run(
+      form(both),
+      { mail: "ada@example.com" },
+      "starter",
+      {},
+      { website: "x" },
+    );
+    expect(spam.emails).toBeUndefined();
+  });
+
+  it("never thanks on a waitlist, which sends its own confirmation", async () => {
+    const { emails } = await run(form(both, "waitlist"), { mail: "ada@example.com" });
+    expect(emails).toMatchObject({ notify: true, thankYou: false });
+  });
+
+  it("wakes the jobs Worker for each email job, not for a repeat", async () => {
+    const store = vi.fn(
+      async (): Promise<StoreSubmissionResult> => ({
+        ok: true,
+        duplicate: false,
+        id: "s",
+        status: "accepted",
+        jobId: null,
+        webhookJobId: null,
+        emailJobIds: ["notify-job", "thanks-job"],
+      }),
+    );
+    const { d, res } = await run(form(both), { mail: "ada@example.com" }, "starter", { store });
+    expect(res.status).toBe(201);
+    expect(d.enqueue).toHaveBeenCalledWith("notify-job");
+    expect(d.enqueue).toHaveBeenCalledWith("thanks-job");
   });
 });
 
@@ -466,6 +560,7 @@ describe("handleSubmit on a waitlist", () => {
         status: "accepted",
         jobId: "job",
         webhookJobId: null,
+        emailJobIds: [],
         ...over,
       }),
     );

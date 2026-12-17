@@ -42,6 +42,8 @@ export const PAID_FEATURES = [
   "previewImage",
   "favicon",
   "qrStyle",
+  "instantEmails",
+  "thankYouEmail",
 ] as const;
 export type PaidFeature = (typeof PAID_FEATURES)[number];
 
@@ -51,6 +53,8 @@ export const FEATURE_NAMES: Readonly<Record<PaidFeature, string>> = {
   previewImage: "Share image",
   favicon: "Favicon",
   qrStyle: "QR code design",
+  instantEmails: "Email on every response",
+  thankYouEmail: "Thank-you email to responders",
 };
 
 export type Plan = {

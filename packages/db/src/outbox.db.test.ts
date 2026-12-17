@@ -56,6 +56,8 @@ function recording(fn?: (job: OutboxJob) => Promise<void>) {
     "domain.check": record,
     "domain.remove": record,
     "usage.views_notice": record,
+    "response.notify": record,
+    "response.thank_you": record,
   };
   return { jobs, handlers };
 }

@@ -34,6 +34,21 @@ export const PrivacyAddress = WebAddress.refine(
 );
 
 /**
+ * The owner's words in the thank-you email (Phase 6 slice 4b; DECISIONS 2026-12-17): plain
+ * text without web addresses, since it goes to an address any visitor can type in. Some
+ * mail apps still link a bare name such as example.com; the caps on sending limit that.
+ */
+export const ThankYouMessage = z
+  .string()
+  .trim()
+  .max(L.thankYouChars, `Use ${L.thankYouChars} characters or fewer.`)
+  .refine((s) => !hasControl(s, true), "Remove control characters.")
+  .refine(
+    (s) => !/:\/\/|\bwww\./i.test(s),
+    "Leave out web addresses: this email carries no links.",
+  );
+
+/**
  * A closing screen. A jump picks one; otherwise the first one shows. After it: a button to
  * a link, or a redirect (paid plans, plans.ts), not both.
  */
@@ -107,6 +122,20 @@ const Settings = z.strictObject({
    * removable hide it; on others the page shows it anyway (form-access.ts withPlan).
    */
   badge: z.literal(false).optional(),
+  /** "Email me on every response" (slice 4b), a paid feature (plans.ts). */
+  notify: z.literal(true).optional(),
+  /**
+   * The thank-you email to the person who answered (slice 4b), a paid feature. `questionId`
+   * picks the Email question it goes to; unset, the form's only one (form-access.ts).
+   * Switching it off keeps the question and message.
+   */
+  thankYou: z
+    .strictObject({
+      on: z.literal(true).optional(),
+      questionId: FormItemId.optional(),
+      message: ThankYouMessage.optional(),
+    })
+    .optional(),
   /** Colours, font and logo (Phase 5 slice 6, form-theme.ts); free on every plan. */
   theme: z
     .strictObject({

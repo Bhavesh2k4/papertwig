@@ -17,6 +17,8 @@ export const OutboxTopic = z.enum([
   "domain.check",
   "domain.remove",
   "usage.views_notice",
+  "response.notify",
+  "response.thank_you",
 ]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 
@@ -100,6 +102,23 @@ export const WebhookFanoutPayload = z.object({
   createdAt: z.iso.datetime(),
 });
 export type WebhookFanoutPayload = z.infer<typeof WebhookFanoutPayload>;
+
+// Payload of `response.notify` and `response.thank_you` (Phase 6 slice 4b): emails about
+// one accepted response, written in its transaction when the published form has them on
+// and the plan has them. The job reads the response, its version and the plan again.
+export const ResponseEmailPayload = z.object({
+  submissionId: z.uuid(),
+  createdAt: z.iso.datetime(),
+});
+export type ResponseEmailPayload = z.infer<typeof ResponseEmailPayload>;
+
+/**
+ * Instant and thank-you emails stop for a form that had this many accepted responses in the
+ * hour before (owner, 2026-12-17); the daily summary still counts them.
+ */
+export const RESPONSE_EMAILS_PER_HOUR = 100;
+/** One thank-you email per address per form in this long. */
+export const THANK_YOU_EVERY_MS = 24 * 60 * 60 * 1000;
 
 // Payload of `domain.check` (Phase 6 slice 6): look at one custom domain now, for the
 // dashboard's Check now and Reconnect; the jobs Worker also checks every few minutes. Only

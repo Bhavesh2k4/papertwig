@@ -7,7 +7,9 @@ import {
   cookieHeader,
   readCookie,
   settingsOf,
+  thankYouQuestion,
   unlockCookie,
+  withPlan,
 } from "@papertwig/core/form-access";
 import { checkUnlock } from "@papertwig/core/form-password";
 import { pagesHost } from "@papertwig/core/pages-url";
@@ -142,7 +144,8 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
 
   const settings = settingsOf(definition);
   const now = deps.now();
-  const limits = PLANS[await deps.plan(target.workspaceId)].limits;
+  const plan = await deps.plan(target.workspaceId);
+  const limits = PLANS[plan].limits;
   const open = availability(definition, {
     now,
     responses: 0, // the cap is checked in the store's transaction
@@ -175,11 +178,13 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
       : await waitlistJoin(target, definition, answers, origin, input.data.ref, deps),
     // Only plans with webhooks pay for the store's endpoint check (Phase 5 slice 4).
     webhooks: limits.webhooks > 0 ? { key: await deps.outboxKey() } : undefined,
+    emails: spam ? undefined : await responseEmails(target, definition, plan, answers, deps),
     now,
   });
   if (stored.ok) {
     if (!stored.duplicate && stored.jobId) await deps.enqueue(stored.jobId);
     if (!stored.duplicate && stored.webhookJobId) await deps.enqueue(stored.webhookJobId);
+    if (!stored.duplicate) for (const id of stored.emailJobIds) await deps.enqueue(id);
     if (!stored.duplicate && !spam) await deps.completed(target, request);
     const reply = submitReply(stored.duplicate ? 200 : 201, { ok: true });
     if (settings.onePerPerson) {
@@ -192,6 +197,28 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
   if (stored.error === "files") return refuse(409, SUBMIT_ERRORS.files);
   if (stored.error === "files_too_big") return refuse(413, SUBMIT_ERRORS.tooBig);
   return refuse(404, SUBMIT_ERRORS.notTaking);
+}
+
+/**
+ * The emails this response asks for (Phase 6 slice 4b), as the published form has them on
+ * this plan (withPlan drops what the plan lacks): the owners' instant email, and a thank-you
+ * when it has its Email question answered (never on a waitlist, which sends its own
+ * confirmation). The job checks the caps and the month's emails.
+ */
+async function responseEmails(
+  target: SubmitTarget,
+  definition: FormDefinition,
+  plan: PlanKey,
+  answers: Record<string, unknown>,
+  deps: Pick<SubmitDeps, "outboxKey">,
+): Promise<NewSubmission["emails"]> {
+  const live = withPlan(definition, plan);
+  const notify = settingsOf(live).notify;
+  const question = target.kind === "waitlist" ? null : thankYouQuestion(live);
+  const answer = question ? answers[question] : undefined;
+  const thankYou = typeof answer === "string" && answer.trim() !== "";
+  if (!notify && !thankYou) return undefined;
+  return { notify, thankYou, key: await deps.outboxKey() };
 }
 
 /**

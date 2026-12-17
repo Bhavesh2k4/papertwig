@@ -42,6 +42,9 @@ const deps = {
   checkDomain: async () => null,
   removeDomains: async () => true,
   appUrl: "https://app.example",
+  readResponse: async () => null,
+  acceptedBetween: async () => 0,
+  addressAnsweredBetween: async () => false,
 };
 
 const link = { email: "person@example.test", url: "https://app.example/verify?token=t0k3n" };
@@ -370,6 +373,9 @@ describe("snapshot handlers", () => {
       checkDomain: deps.checkDomain,
       removeDomains: deps.removeDomains,
       appUrl: deps.appUrl,
+      readResponse: deps.readResponse,
+      acceptedBetween: deps.acceptedBetween,
+      addressAnsweredBetween: deps.addressAnsweredBetween,
     });
     const at = (topic: OutboxJob["topic"], payload: unknown, workspaceId: string | null = ws) =>
       handlers[topic]({ ...job(payload), topic, workspaceId }, tx);

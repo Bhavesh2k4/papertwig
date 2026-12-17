@@ -173,6 +173,7 @@ describe("joining", () => {
       status: "accepted",
       jobId: null,
       webhookJobId: null,
+      emailJobIds: [],
       again: true,
     });
     expect(await responses(f.id)).toHaveLength(1);

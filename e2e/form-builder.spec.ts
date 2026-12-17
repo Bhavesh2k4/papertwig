@@ -381,7 +381,8 @@ test("endings: add one, edit it in place, make it the default; settings and shar
   await expect(page.getByText("Upgrade to add a password.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add password" })).toHaveCount(0);
   await nav.getByRole("button", { name: "Emails" }).click();
-  await expect(page.getByText("Coming soon")).toBeVisible();
+  // Response emails need Starter (Phase 6 slice 4b).
+  await expect(page.getByRole("switch", { name: "Email me on every response" })).toBeDisabled();
 
   await openTab(page, "Share");
   await expect(page.getByText("The link works once you publish.")).toBeVisible();

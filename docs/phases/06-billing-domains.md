@@ -47,7 +47,7 @@ before approving, so the legal pages are drafted in this phase (slice 3), not at
          hourly rollup the jobs Worker queues one `usage.views_notice` email per workspace
          and level a month (fixed outbox id); pages are never blocked. (Core, db, jobs and
          e2e tests, 2026-12-17; a real notice on preview still to see.)
-   - [ ] 4b-3 Emails: Settings › Emails' two switches. "Email me on every response"
+   - [x] 4b-3 Emails: Settings › Emails' two switches. "Email me on every response"
          (`response.notify`, to the workspace's owners: form name and a link) and the
          thank-you email (`response.thank_you`: Email question, message, the caps). Queued
          in the response's transaction when the published form has them and the plan has

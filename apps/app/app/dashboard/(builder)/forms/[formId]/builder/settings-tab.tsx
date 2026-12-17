@@ -1,14 +1,14 @@
 "use client";
 
 import type { FormDefinition } from "@papertwig/core";
+import type { FormKind } from "@papertwig/core/form-templates";
 import type { PlanKey } from "@papertwig/core/plans";
 import { cn } from "@papertwig/ui/lib/utils";
 import { useState } from "react";
 import type { Edit } from "./builder";
-import { PlanTag, SettingsCard, SwitchField } from "./controls";
-import { SoonBadge } from "./plan-badge";
 import { AccessSettings } from "./settings-access";
 import { DisplaySettings } from "./settings-display";
+import { EmailSettings } from "./settings-emails";
 import { FieldSettings } from "./settings-fields";
 import { GeneralSettings } from "./settings-general";
 import { PreviewSettings } from "./settings-preview";
@@ -33,6 +33,7 @@ export function SettingsTab(props: {
   draft: FormDefinition;
   edit: Edit;
   plan: PlanKey;
+  kind: FormKind;
   hasPassword: boolean;
   /** The form's public address. */
   url: string;
@@ -78,23 +79,7 @@ export function SettingsTab(props: {
               <DisplaySettings draft={draft} edit={edit} plan={props.plan} />
             </>
           ) : section === "emails" ? (
-            <SettingsCard title="Emails" action={<SoonBadge />}>
-              <SwitchField
-                label="Email me on every response"
-                checked={false}
-                disabled
-                onChange={() => {}}
-                hint="Arrives with email sending."
-              />
-              <SwitchField
-                label="Thank-you email to the responder"
-                tag={<PlanTag />}
-                checked={false}
-                disabled
-                onChange={() => {}}
-                hint="Arrives with email sending."
-              />
-            </SettingsCard>
+            <EmailSettings draft={draft} edit={edit} plan={props.plan} kind={props.kind} />
           ) : section === "access" ? (
             <AccessSettings
               formId={props.formId}
@@ -116,17 +101,15 @@ export function SettingsTab(props: {
               url={props.url}
             />
           )}
-          {section === "emails" ? null : (
-            <p className="-mt-3 text-xs text-subtle-foreground">
-              {section === "access"
-                ? "Response settings take effect when you publish; the password applies at once."
-                : section === "webhooks"
-                  ? "Changes apply at once, to new responses."
-                  : section === "general"
-                    ? "Layout and display take effect when you publish."
-                    : "These take effect when you publish."}
-            </p>
-          )}
+          <p className="-mt-3 text-xs text-subtle-foreground">
+            {section === "access"
+              ? "Response settings take effect when you publish; the password applies at once."
+              : section === "webhooks"
+                ? "Changes apply at once, to new responses."
+                : section === "general"
+                  ? "Layout and display take effect when you publish."
+                  : "These take effect when you publish."}
+          </p>
         </section>
       </div>
     </div>
