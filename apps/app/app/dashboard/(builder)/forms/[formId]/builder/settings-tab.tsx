@@ -75,7 +75,7 @@ export function SettingsTab(props: {
                 draft={draft}
                 edit={edit}
               />
-              <DisplaySettings draft={draft} edit={edit} />
+              <DisplaySettings draft={draft} edit={edit} plan={props.plan} />
             </>
           ) : section === "emails" ? (
             <SettingsCard title="Emails" action={<SoonBadge />}>

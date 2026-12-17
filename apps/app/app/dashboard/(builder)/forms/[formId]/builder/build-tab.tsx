@@ -1,6 +1,7 @@
 "use client";
 
 import type { FormDefinition, FormProblem } from "@papertwig/core";
+import { withPlan } from "@papertwig/core/form-access";
 import type { PlanKey } from "@papertwig/core/plans";
 import { useSyncExternalStore } from "react";
 import type { Edit, Selection } from "./builder";
@@ -68,7 +69,9 @@ export function BuildTab(props: Props) {
   );
   const preview = (
     <Preview
-      draft={draft}
+      // As the live page shows it on this plan (a feature it lost after a downgrade, a
+      // badge it may not hide), while edits still go to the draft.
+      draft={withPlan(draft, props.plan)}
       edit={edit}
       selected={selected}
       onSelect={onSelect}

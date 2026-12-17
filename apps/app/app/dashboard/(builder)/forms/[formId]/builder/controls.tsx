@@ -40,10 +40,10 @@ export function HelpTip({ label, children }: { label: string; children: React.Re
 }
 
 /** The black tag on a setting a paid plan unlocks: the lowest plan with it, or "Pro". */
-export function PlanTag({ feature }: { feature?: PaidFeature }) {
+export function PlanTag({ feature, name }: { feature?: PaidFeature; name?: string }) {
   return (
     <span className="inline-flex h-[17px] shrink-0 items-center rounded-[5px] bg-foreground px-1.5 text-[10px] font-bold tracking-[0.04em] text-card uppercase">
-      {feature ? lowestPlanWith(feature).name : "Pro"}
+      {name ?? (feature ? lowestPlanWith(feature).name : "Pro")}
     </span>
   );
 }

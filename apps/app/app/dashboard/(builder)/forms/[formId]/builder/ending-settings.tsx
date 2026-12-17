@@ -143,14 +143,6 @@ export function EndingSettings({
         onChange={(c) => update({ share: c || undefined })}
         hint="Lets people share your form on X, LinkedIn and Facebook."
       />
-      <SwitchField
-        label="Hide “Made with papertwig”"
-        tag={<PlanTag />}
-        checked={false}
-        disabled
-        onChange={() => {}}
-        hint="Paid plans can hide it once billing arrives."
-      />
     </Group>
   );
   const cover = (

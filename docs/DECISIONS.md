@@ -2,6 +2,41 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-17: Slice 4b (badge, response emails, views meter)
+
+- Owner (all as proposed):
+  - **The badge switch is per form**, the one already in Settings › Display, shown by
+    default.
+  - **Instant response emails** ("Email me on every response", per form) are at most 100
+    per form per hour; past that the daily summary covers them. Like the summary, they
+    name the form and link to the response, never the answers.
+  - **Views are never blocked**: pages keep working past the plan's views, and the owner is
+    warned by a dashboard banner and one email at 80% and at 100% each month.
+  - **Monthly views are summed from `stats_daily`** (the hourly rollup behind Form ›
+    Analytics), not counted again in `usage_counter`, so the meter and Analytics agree.
+    ARCHITECTURE's "view caps (later, in `usage_counter`)" is changed to match.
+- **A thank-you email to the person who responded** (owner, added to 4b), on Starter and
+  Pro, off by default, in Settings › Emails:
+  - It goes to the answer of one Email question (chosen automatically when the form has
+    one, picked when it has more; none without one).
+  - Waitlists don't get it: they already send a confirmation.
+  - Fixed heading "Thanks for your response to <form>", the owner's optional message
+    (plain text, 500 characters, no web addresses) and a footer saying why it came.
+  - No copy of the answers: someone may type a stranger's address.
+  - One per address per form per day. It shares the 100 per form per hour and counts
+    against the month's emails; over the allowance it is skipped, not sent later.
+  - Replies are not taken in V1 (no-reply sender), keeping the owner's address private.
+- **No migration**: the three settings live in the form's definition with the others, so
+  they go live when the form is published, and a downgrade to Free stops them without
+  losing them (core `withPlan`). The 80% and 100% emails are sent once a month by giving
+  their outbox row an id made from the workspace, month and level.
+- **Why:** blocking a customer's live page during a traffic spike would hurt them most at
+  the worst time; one count of views avoids two numbers that disagree; the thank-you email
+  goes to an address any visitor types, so it carries nothing private, no links of the
+  owner's and strict caps. **Change if:** customers ask to reply to thank-you emails (then
+  a reply-to of the owner's choosing), to get answers in the instant email, or abuse of the
+  views allowance needs a hard stop.
+
 ## 2026-12-16: An MCP server in V1, after Phase 8, on Starter and Pro
 
 - Owner: customers bring their own AI (Claude, ChatGPT, Cursor); we run none. **What:**

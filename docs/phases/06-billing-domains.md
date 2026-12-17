@@ -37,6 +37,25 @@ before approving, so the legal pages are drafted in this phase (slice 3), not at
    Instant response emails for paid plans that switch them on, counted against the email
    allowance (PRODUCT.md "Emails"); every plan keeps the daily summary from Phase 3 slice 9
    (DECISIONS 2026-12-10).
+   **4b plan** (owner, 2026-12-17; DECISIONS). Three PRs, no migration:
+   - [x] 4b-1 Badge: Settings › Display's "Made with papertwig" switch works on Starter and
+         Pro (`settings.badge: false`, on the plan's `badgeRemovable`), live on publish; on
+         Free, or after a downgrade, the badge shows again (`withPlan`). (Core and e2e
+         tests, 2026-12-17.)
+   - [ ] 4b-2 Views: the month's views (sum of `stats_daily`) as a meter on the Plan page
+         beside responses, and a dashboard banner from 80% (100% says so). After each
+         hourly rollup the jobs Worker queues one `usage.views_notice` email per workspace
+         and level a month (fixed outbox id); pages are never blocked. Tests: the sum, the
+         levels, once a month, the banner, e2e.
+   - [ ] 4b-3 Emails: Settings › Emails' two switches. "Email me on every response"
+         (`response.notify`, to the workspace's owners: form name and a link) and the
+         thank-you email (`response.thank_you`: Email question, message, the caps). Queued
+         in the response's transaction when the published form has them and the plan has
+         the feature; the job checks again, takes one email from the month per email sent,
+         and skips past 100 per form per hour or a second to the same address that day.
+         An emails meter on the Plan page. Tests: core settings and message rules, the
+         store queues them (and not for spam, over-cap or Free), the handlers' caps and
+         allowance, workspace isolation, e2e of the builder rows.
    - [x] Downgrade hides extras and deletes nothing. (Owner, 2026-12-16: newer projects past
          the limit are locked, newer custom domains past it paused, nothing deleted.
          Database tests for both, and for webhooks' oldest-first rule.)

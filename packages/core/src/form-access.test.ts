@@ -166,6 +166,25 @@ describe("paid features", () => {
   });
 });
 
+describe("the badge (slice 4b)", () => {
+  const hidden: FormDefinition = { ...base, settings: { badge: false } };
+
+  it("shows unless switched off; only switching it off is saved", () => {
+    expect(settingsOf(base).badge).toBe(true);
+    expect(settingsOf(hidden).badge).toBe(false);
+    expect(FormDraft.safeParse(hidden).success).toBe(true);
+    expect(FormDraft.safeParse({ ...base, settings: { badge: true } }).success).toBe(false);
+  });
+
+  it("stays hidden on Starter and Pro, and shows again on Free without refusing publish", () => {
+    expect(withPlan(hidden, "starter")).toBe(hidden);
+    expect(settingsOf(withPlan(hidden, "pro")).badge).toBe(false);
+    expect(settingsOf(withPlan(hidden, "free")).badge).toBe(true);
+    // Cosmetic: a downgraded form still publishes; its page just shows the badge.
+    expect(publishProblems(hidden, "form", "free")).toEqual([]);
+  });
+});
+
 describe("formPictures", () => {
   it("lists option pictures, ending covers, the share image and the favicon", () => {
     const def: FormDefinition = {

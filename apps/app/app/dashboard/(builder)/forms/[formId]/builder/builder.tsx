@@ -7,7 +7,7 @@
 // FormDraft and returns the problems that would stop a publish.
 
 import type { FormDefinition, FormProblem } from "@papertwig/core";
-import { settingsOf } from "@papertwig/core/form-access";
+import { settingsOf, withPlan } from "@papertwig/core/form-access";
 import type { FormKind } from "@papertwig/core/form-templates";
 import type { PlanKey } from "@papertwig/core/plans";
 import type { QrStyle } from "@papertwig/core/qr-rules";
@@ -128,7 +128,7 @@ export function Builder({
           onTab={setTab}
         >
           <SaveIndicator status={status} compact />
-          <PreviewDialog draft={doc.draft} name={doc.name} url={url} />
+          <PreviewDialog draft={withPlan(doc.draft, plan)} name={doc.name} url={url} />
           <PublishButton
             id={id}
             ready={status.state === "saved" && shown.length === 0}

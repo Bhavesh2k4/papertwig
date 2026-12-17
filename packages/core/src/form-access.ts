@@ -5,7 +5,7 @@
 
 import type { FormDefinition } from "./form.ts";
 import { compactPhone, FORM_LIMITS, PREFILL_TYPES, type PrefillType } from "./form-rules.ts";
-import { hasFeature, type PlanKey } from "./plans.ts";
+import { hasFeature, PLANS, type PlanKey } from "./plans.ts";
 
 export type FormSettings = NonNullable<FormDefinition["settings"]>;
 
@@ -24,6 +24,7 @@ export function settingsOf(def: FormDefinition) {
     embedSites: s.embedSites ?? [],
     preview: s.preview ?? {},
     theme: s.theme ?? {},
+    badge: s.badge ?? true,
   };
 }
 
@@ -104,18 +105,21 @@ export function prefillFromLink(
 
 /**
  * The definition as this plan may show it: a paid feature the workspace no longer has
- * (a downgrade after publishing) is dropped, never shown for free.
+ * (a downgrade after publishing) is dropped, never shown for free. A hidden badge shows
+ * again on a plan whose badge is not removable.
  */
 export function withPlan(def: FormDefinition, plan: PlanKey): FormDefinition {
   const redirect = hasFeature(plan, "redirect");
   const image = hasFeature(plan, "previewImage");
   const favicon = hasFeature(plan, "favicon");
-  if (redirect && image && favicon) return def;
+  const badge = PLANS[plan].badgeRemovable;
+  if (redirect && image && favicon && badge) return def;
   const endings = def.endings?.map(({ redirect: r, ...e }) =>
     redirect && r ? { ...e, redirect: r } : e,
   );
   const settings = def.settings && {
     ...def.settings,
+    badge: badge ? def.settings.badge : undefined,
     preview: def.settings.preview && {
       ...def.settings.preview,
       imageId: image ? def.settings.preview.imageId : undefined,
