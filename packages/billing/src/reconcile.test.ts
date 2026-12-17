@@ -1,7 +1,7 @@
-import {
-  type BillingProvider,
-  NEEDED_BILLING_EVENTS,
-  type ProviderSubscription,
+import type {
+  BillingProvider,
+  EndpointProblem,
+  ProviderSubscription,
 } from "@papertwig/core/billing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Alert, type CheckDeps, checkBilling } from "./reconcile.ts";
@@ -42,10 +42,7 @@ function provider(overrides: Partial<BillingProvider> = {}): BillingProvider {
     resume: vi.fn(),
     paymentOutcome: vi.fn(),
     subscriptionsOf: vi.fn(async () => ({ ok: true as const, subscriptionIds: [] })),
-    webhookEndpoint: vi.fn(async () => ({
-      ok: true as const,
-      endpoint: { disabled: false, eventTypes: null },
-    })),
+    webhookEndpoint: vi.fn(async () => ({ ok: true as const, problem: null })),
     ...overrides,
   };
 }
@@ -195,29 +192,24 @@ describe("checkBilling", () => {
   });
 
   it.each([
-    { endpoint: null, subject: "Billing webhook endpoint is missing" },
+    { problem: { kind: "missing" }, subject: "Billing webhook endpoint is missing" },
+    { problem: { kind: "disabled" }, subject: "Billing webhook endpoint is disabled" },
     {
-      endpoint: { disabled: true, eventTypes: null },
-      subject: "Billing webhook endpoint is disabled",
-    },
-    {
-      endpoint: { disabled: false, eventTypes: ["subscription.active"] },
+      problem: { kind: "events", missing: ["payment.failed"], needed: ["payment.failed"] },
       subject: "Billing webhook endpoint is missing events",
     },
-  ])("emails when the endpoint is wrong: $subject", async ({ endpoint, subject }) => {
-    const p = provider({ webhookEndpoint: vi.fn(async () => ({ ok: true as const, endpoint })) });
-    const { d, alerts } = deps({ provider: p, checkEndpoint: true });
-    await checkBilling(d);
-    expect(alerts).toEqual([expect.objectContaining({ kind: "endpoint", subject })]);
-  });
+  ] satisfies { problem: EndpointProblem; subject: string }[])(
+    "emails when the endpoint is wrong: $subject",
+    async ({ problem, subject }) => {
+      const p = provider({ webhookEndpoint: vi.fn(async () => ({ ok: true as const, problem })) });
+      const { d, alerts } = deps({ provider: p, checkEndpoint: true });
+      await checkBilling(d);
+      expect(alerts).toEqual([expect.objectContaining({ kind: "endpoint", subject })]);
+    },
+  );
 
   it("is quiet about an endpoint sending every needed event", async () => {
-    const p = provider({
-      webhookEndpoint: vi.fn(async () => ({
-        ok: true as const,
-        endpoint: { disabled: false, eventTypes: [...NEEDED_BILLING_EVENTS] },
-      })),
-    });
+    const p = provider();
     const { d, alerts } = deps({ provider: p, checkEndpoint: true });
     await checkBilling(d);
     expect(alerts).toEqual([]);

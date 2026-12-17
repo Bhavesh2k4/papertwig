@@ -67,14 +67,16 @@ before approving, so the legal pages are drafted in this phase (slice 3), not at
          Cloudflare and DNS, 2026-12-16. A real subdomain, `forms.bhavesh-budharaju.in`,
          connected on preview 2026-12-17: Live, valid HTTPS, a form loaded and a response
          arrived.)
-   - [ ] Extra domains on Pro, $3 a month or $25 a year (owner, 2026-12-16). (Built with
-         tests; ticked after adding and removing one in Dodo's test mode on preview.)
+   - [x] Extra domains on Pro, $3 a month or $25 a year (owner, 2026-12-16). (Built with
+         tests; more, fewer and keep worked in Dodo's test mode on preview, 2026-12-17.)
 
 ## Exit gate
 
 - [ ] Full test-mode run. (The owner's real purchase and refund need Dodo's approval, which
       waits until just before launch: Phase 12's launch gate; owner, 2026-12-16.)
-- [ ] Switching provider needs only a new adapter and data migration plan.
+- [x] Switching provider needs only a new adapter and data migration plan. (2026-12-17:
+      Dodo's webhook event names moved out of core; plan in ARCHITECTURE.md "Changing the
+      payment provider". No change is planned.)
 
 **Not now:** coupons, usage billing, a second processor adapter.
 

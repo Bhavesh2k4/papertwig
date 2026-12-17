@@ -1,4 +1,4 @@
-import { endpointProblem, NEEDED_BILLING_EVENTS } from "@papertwig/core/billing";
+import type { EndpointProblem } from "@papertwig/core/billing";
 import { log } from "@papertwig/platform/log";
 import { resync, type SyncDeps } from "./webhook.ts";
 
@@ -76,10 +76,7 @@ export async function checkBilling(deps: CheckDeps): Promise<CheckReport> {
     reads++;
     const read = await deps.provider.webhookEndpoint(deps.webhookUrl);
     if (!read.ok) report.unread++;
-    else {
-      const problem = endpointProblem(read.endpoint);
-      if (problem) await send(deps, report, endpointAlert(problem, deps.webhookUrl));
-    }
+    else if (read.problem) await send(deps, report, endpointAlert(read.problem, deps.webhookUrl));
   }
 
   if (report.fixed.length > 0 || report.found.length > 0) {
@@ -128,10 +125,7 @@ function missedAlert(report: CheckReport): Alert {
   };
 }
 
-function endpointAlert(
-  problem: NonNullable<ReturnType<typeof endpointProblem>>,
-  url: string,
-): Alert {
+function endpointAlert(problem: EndpointProblem, url: string): Alert {
   const where = `In ${DASHBOARD}:`;
   switch (problem.kind) {
     case "missing":
@@ -158,7 +152,7 @@ function endpointAlert(
         subject: "Billing webhook endpoint is missing events",
         lines: [
           `The endpoint for ${url} doesn't send: ${problem.missing.join(", ")}.`,
-          `${where} tick them, or send every event. Needed: ${NEEDED_BILLING_EVENTS.join(", ")}.`,
+          `${where} tick them, or send every event. Needed: ${problem.needed.join(", ")}.`,
         ],
       };
   }

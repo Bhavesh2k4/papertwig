@@ -5,9 +5,8 @@ Keep this short. Replace old detail with the current state.
 **Current phase:** 06-billing-domains. Slices 1 to 4a and plans while payments wait merged
 (PRs #61 to #67), slices 5 and 6 in PR #68 (merged and deployed to preview 2026-12-16).
 A real custom domain works on preview (2026-12-17), and extra domains in Dodo test mode
-(PRs #71, #72). Now 4b, in three PRs (phase file; DECISIONS 2026-12-17): 4b-1 the badge
-switch, 4b-2 the views meter and notices, 4b-3 response and thank-you emails (all built,
-not yet pushed).
+(PRs #71, #72). 4b merged (PRs #73 to #75: badge switch, views meter and notices,
+response and thank-you emails). Exit gate: a provider change stays contained (below).
 Still on preview: a switch down at the renewal, plans while payments wait (Indian cards).
 Phase 8b (MCP server) planned (PR #69, merged).
 **Phase order** (owner, 2026-12-16; DECISIONS): 6 billing and domains, 6b workspaces and
@@ -61,6 +60,19 @@ preview and production with the next deploy.
 - Not tested yet: a switch down at the renewal in Dodo test mode (a fresh account with the
   US card can do it now), extras on yearly, a downgrade to Starter pausing domains past
   the limit.
+
+## Phase 6 exit gate, provider change contained, 2026-12-17
+
+- Checked every Dodo mention outside `packages/billing`. Two leaks fixed: Dodo's webhook
+  event names lived in core (now `packages/billing` `dodo-events.ts`; `webhookEndpoint`
+  answers a neutral `EndpointProblem`), and the app's webhook fell back to the name
+  `"dodo"`. The processor's name on the Plan page is one constant (app
+  `lib/billing/processor.ts`). The rest that names Dodo is the adapter's wiring
+  (variables, route, two lines that make it) or legal copy. Plan: ARCHITECTURE.md
+  "Changing the payment provider". No change of provider is planned.
+- Extra domains ticked (more, fewer and keep worked on preview).
+- Still open in Phase 6, owner checks on preview: switch down at renewal, plans while
+  Indian-card payments wait, checkout's policy links; the full test-mode run (Phase 12).
 
 ## Slice 4b-3, response and thank-you emails, 2026-12-17
 

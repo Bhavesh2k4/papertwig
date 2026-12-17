@@ -15,6 +15,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { longDate, money, sameChoice } from "@/lib/billing/manage.ts";
 import { noticeOf } from "@/lib/billing/notice.ts";
+import { PROCESSOR_NOTE } from "@/lib/billing/processor.ts";
 import { billing, sellsExtraDomains, withWorkspace } from "@/lib/server.ts";
 import { Group, Row } from "../rows";
 import { ExtraDomains } from "./extra-domains";
@@ -183,8 +184,7 @@ export default async function PlanPage({
           subscribed={subscribedOf(sub, billingOn, now)}
         />
         <p className="px-0.5 text-[0.8125rem] text-muted-foreground">
-          Payments are processed by Dodo Payments, our merchant of record. By upgrading or switching
-          you agree to our{" "}
+          {PROCESSOR_NOTE} By upgrading or switching you agree to our{" "}
           <Link href="/terms" className="text-tool-ink underline underline-offset-4">
             terms
           </Link>{" "}
