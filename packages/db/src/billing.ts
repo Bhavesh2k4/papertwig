@@ -118,6 +118,8 @@ export type SubscriptionDetails = {
   scheduledChange: ScheduledChange | null;
   /** Extra custom domains paid for (Phase 6 slice 6). */
   extraDomains: number;
+  /** Extra seats paid for (Phase 6b slice 4). */
+  extraSeats: number;
   /** What decides the plan now (core planOf, activeUpgrade, graceEnd). */
   entitlement: Entitlement;
   /** The last upgrade whose payment failed. */
@@ -151,9 +153,11 @@ export async function getSubscriptionDetails(
             interval: scheduledInterval,
             at: row.scheduledAt,
             extraDomains: row.scheduledExtraDomains ?? 0,
+            extraSeats: row.scheduledExtraSeats ?? 0,
           }
         : null,
     extraDomains: row.extraDomains,
+    extraSeats: row.extraSeats,
     entitlement,
     upgradeFailed:
       failedPlan && row.upgradeFailedAt ? { plan: failedPlan, at: row.upgradeFailedAt } : null,
@@ -217,6 +221,8 @@ export type SubscriptionState = {
   scheduledChange: ScheduledChange | null;
   /** Extra custom domains paid for (Phase 6 slice 6). */
   extraDomains: number;
+  /** Extra seats paid for (Phase 6b slice 4). */
+  extraSeats: number;
 };
 
 /** What becomes of an upgrade waiting for its payment (core settleUpgrade). */
@@ -267,6 +273,7 @@ export async function saveSubscription(
     scheduledInterval: scheduledChange?.interval ?? null,
     scheduledAt: scheduledChange?.at ?? null,
     scheduledExtraDomains: scheduledChange?.extraDomains ?? null,
+    scheduledExtraSeats: scheduledChange?.extraSeats ?? null,
     statusSince: same && current?.status === state.status ? current.statusSince : now,
     paymentFailedAt:
       state.status === "active" ? null : failing ? (failedBefore ?? now) : failedBefore,

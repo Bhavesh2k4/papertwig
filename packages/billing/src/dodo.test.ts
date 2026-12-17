@@ -10,7 +10,10 @@ const config: BillingConfig = {
     starter: { monthly: "pdt_sm", yearly: "pdt_sy" },
     pro: { monthly: "pdt_pm", yearly: "pdt_py" },
   },
-  domainAddons: { monthly: "adn_m", yearly: "adn_y" },
+  addons: {
+    domains: { monthly: "adn_m", yearly: "adn_y" },
+    seats: { monthly: "adn_sm", yearly: "adn_sy" },
+  },
 };
 
 function fakeApi(overrides: Partial<DodoApi> = {}): DodoApi {
@@ -317,6 +320,7 @@ describe("getSubscription", () => {
         cancelAtPeriodEnd: false,
         scheduledChange: null,
         extraDomains: 0,
+        extraSeats: 0,
       },
     });
   });
@@ -630,6 +634,7 @@ describe("extra custom domains (Phase 6 slice 6)", () => {
       interval: "monthly",
       at: new Date("2027-01-16T00:00:00Z"),
       extraDomains: 1,
+      extraSeats: 0,
     });
   });
 
@@ -690,7 +695,10 @@ describe("extra custom domains (Phase 6 slice 6)", () => {
   it("adds monthly extras free until the renewal, yearly ones charged now, fewer at the renewal", async () => {
     const monthly = fakeApi({ retrieveSubscription: sub() });
     const p = createDodoProvider(config, monthly, KEY);
-    expect(await p.setExtraDomains("sub_1", 3, "now")).toEqual({ ok: true, paymentId: "pay_up" });
+    expect(await p.setExtras("sub_1", "domains", 3, "now")).toEqual({
+      ok: true,
+      paymentId: "pay_up",
+    });
     expect(monthly.changePlan).toHaveBeenLastCalledWith("sub_1", {
       product_id: "pdt_pm",
       quantity: 1,
@@ -703,7 +711,7 @@ describe("extra custom domains (Phase 6 slice 6)", () => {
       on_payment_failure: "prevent_change",
       cancel_scheduled_change_plan: false,
     });
-    await p.setExtraDomains("sub_1", 1, "period_end");
+    await p.setExtras("sub_1", "domains", 1, "period_end");
     expect(monthly.changePlan).toHaveBeenLastCalledWith(
       "sub_1",
       expect.objectContaining({
@@ -719,12 +727,12 @@ describe("extra custom domains (Phase 6 slice 6)", () => {
     );
     const yearly = fakeApi({ retrieveSubscription: sub({ product_id: "pdt_py", addons: [] }) });
     const y = createDodoProvider(config, yearly, KEY);
-    expect(await y.previewExtraDomains("sub_1", 1)).toEqual({
+    expect(await y.previewExtras("sub_1", "domains", 1)).toEqual({
       ok: true,
       amount: 1234,
       currency: "USD",
     });
-    await y.setExtraDomains("sub_1", 1, "now");
+    await y.setExtras("sub_1", "domains", 1, "now");
     expect(yearly.changePlan).toHaveBeenLastCalledWith(
       "sub_1",
       expect.objectContaining({
@@ -732,7 +740,7 @@ describe("extra custom domains (Phase 6 slice 6)", () => {
         proration_billing_mode: "prorated_immediately",
       }),
     );
-    await y.setExtraDomains("sub_1", 0, "period_end");
+    await y.setExtras("sub_1", "domains", 0, "period_end");
     expect(yearly.changePlan).toHaveBeenLastCalledWith(
       "sub_1",
       expect.objectContaining({ addons: [], proration_billing_mode: "full_immediately" }),
@@ -743,15 +751,135 @@ describe("extra custom domains (Phase 6 slice 6)", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const starter = fakeApi({ retrieveSubscription: sub({ product_id: "pdt_sm" }) });
     expect(
-      await createDodoProvider(config, starter, KEY).setExtraDomains("sub_1", 1, "now"),
+      await createDodoProvider(config, starter, KEY).setExtras("sub_1", "domains", 1, "now"),
     ).toEqual({
       ok: false,
       error: "unavailable",
     });
     expect(starter.changePlan).not.toHaveBeenCalled();
     const off = fakeApi({ retrieveSubscription: sub() });
-    const noSale = createDodoProvider({ ...config, domainAddons: null }, off, KEY);
-    expect((await noSale.setExtraDomains("sub_1", 1, "now")).ok).toBe(false);
-    expect((await noSale.previewExtraDomains("sub_1", 1)).ok).toBe(false);
+    const noSale = createDodoProvider(
+      { ...config, addons: { ...config.addons, domains: null } },
+      off,
+      KEY,
+    );
+    expect((await noSale.setExtras("sub_1", "domains", 1, "now")).ok).toBe(false);
+    expect((await noSale.previewExtras("sub_1", "domains", 1)).ok).toBe(false);
+  });
+});
+
+describe("extra seats (Phase 6b slice 4)", () => {
+  const sub = (over: Record<string, unknown> = {}) =>
+    vi.fn(async (id: string) => ({
+      subscription_id: id,
+      customer: { customer_id: "cus_1" },
+      product_id: "pdt_pm",
+      status: "active",
+      next_billing_date: "2027-01-16T00:00:00Z",
+      cancel_at_next_billing_date: false,
+      addons: [
+        { addon_id: "adn_m", quantity: 2 },
+        { addon_id: "adn_sm", quantity: 3 },
+        { addon_id: "adn_other", quantity: 1 },
+      ],
+      ...over,
+    }));
+
+  it("reads seats apart from domains", async () => {
+    const api = fakeApi({ retrieveSubscription: sub() });
+    const result = await createDodoProvider(config, api, KEY).getSubscription("sub_1");
+    expect(result.ok && result.subscription).toMatchObject({ extraDomains: 2, extraSeats: 3 });
+  });
+
+  it("charges the rest of the month now for more seats, keeping the domains", async () => {
+    const api = fakeApi({ retrieveSubscription: sub() });
+    const p = createDodoProvider(config, api, KEY);
+    expect(await p.previewExtras("sub_1", "seats", 4)).toEqual({
+      ok: true,
+      amount: 1234,
+      currency: "USD",
+    });
+    await p.setExtras("sub_1", "seats", 4, "now");
+    expect(api.changePlan).toHaveBeenLastCalledWith("sub_1", {
+      product_id: "pdt_pm",
+      quantity: 1,
+      addons: [
+        { addon_id: "adn_other", quantity: 1 },
+        { addon_id: "adn_m", quantity: 2 },
+        { addon_id: "adn_sm", quantity: 4 },
+      ],
+      proration_billing_mode: "prorated_immediately",
+      effective_at: "immediately",
+      on_payment_failure: "prevent_change",
+      cancel_scheduled_change_plan: false,
+    });
+  });
+
+  it("sells seats on Starter, and a switch to Starter keeps them but drops the domains", async () => {
+    const starter = fakeApi({
+      retrieveSubscription: sub({ product_id: "pdt_sy", addons: [] }),
+    });
+    await createDodoProvider(config, starter, KEY).setExtras("sub_1", "seats", 1, "now");
+    expect(starter.changePlan).toHaveBeenLastCalledWith(
+      "sub_1",
+      expect.objectContaining({ addons: [{ addon_id: "adn_sy", quantity: 1 }] }),
+    );
+    const pro = fakeApi({ retrieveSubscription: sub() });
+    await createDodoProvider(config, pro, KEY).changePlan(
+      "sub_1",
+      { plan: "starter", interval: "yearly" },
+      "period_end",
+    );
+    expect(pro.changePlan).toHaveBeenLastCalledWith(
+      "sub_1",
+      expect.objectContaining({
+        product_id: "pdt_sy",
+        addons: [
+          { addon_id: "adn_other", quantity: 1 },
+          { addon_id: "adn_sy", quantity: 3 },
+        ],
+      }),
+    );
+  });
+
+  it("fewer seats at the renewal keep fewer domains already set for it", async () => {
+    const api = fakeApi({
+      retrieveSubscription: sub({
+        scheduled_change: {
+          product_id: "pdt_pm",
+          effective_at: "2027-01-16T00:00:00Z",
+          addons: [
+            { addon_id: "adn_m", quantity: 1 },
+            { addon_id: "adn_sm", quantity: 3 },
+            { addon_id: "adn_other", quantity: 1 },
+          ],
+        },
+      }),
+    });
+    await createDodoProvider(config, api, KEY).setExtras("sub_1", "seats", 1, "period_end");
+    expect(api.changePlan).toHaveBeenLastCalledWith(
+      "sub_1",
+      expect.objectContaining({
+        addons: [
+          { addon_id: "adn_other", quantity: 1 },
+          { addon_id: "adn_m", quantity: 1 },
+          { addon_id: "adn_sm", quantity: 1 },
+        ],
+        effective_at: "next_billing_date",
+        cancel_scheduled_change_plan: true,
+      }),
+    );
+  });
+
+  it("refuses seats while they are not on sale", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const api = fakeApi({ retrieveSubscription: sub() });
+    const off = createDodoProvider(
+      { ...config, addons: { ...config.addons, seats: null } },
+      api,
+      KEY,
+    );
+    expect((await off.setExtras("sub_1", "seats", 4, "now")).ok).toBe(false);
+    expect(api.changePlan).not.toHaveBeenCalled();
   });
 });

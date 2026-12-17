@@ -6,11 +6,14 @@ import {
   type ChangeFailure,
   CheckoutChoice,
   changeKind,
+  EXTRA_FIELD,
+  EXTRA_KINDS,
   type PendingUpgrade,
   type PlanChoice,
+  type ScheduledChange,
   switchRefusal,
 } from "@papertwig/core/billing";
-import { PLANS } from "@papertwig/core/plans";
+import { type ExtraKind, PLANS } from "@papertwig/core/plans";
 import type { SubscriptionDetails } from "@papertwig/db/billing";
 import { choiceName } from "../plan-compare.ts";
 import { PROCESSOR_NAME } from "./processor.ts";
@@ -64,15 +67,29 @@ export function money(amount: number, currency: string): string {
   }
 }
 
-/** The same plan and interval: a change waiting only to drop extra domains (slice 6). */
+/** The same plan and interval: a change waiting only to drop extras (slice 6). */
 export function sameChoice(a: PlanChoice | null, b: PlanChoice | null): boolean {
   return a !== null && b !== null && a.plan === b.plan && a.interval === b.interval;
 }
 
-/** "1 extra domain", "3 extra domains", "no extra domains". */
-export function extraDomainCount(n: number): string {
-  if (n === 0) return "no extra domains";
-  return `${n} extra ${n === 1 ? "domain" : "domains"}`;
+/** "1 extra domain", "3 extra seats", "no extra domains". */
+export function extraCount(kind: ExtraKind, n: number): string {
+  const noun = kind === "domains" ? "domain" : "seat";
+  if (n === 0) return `no extra ${noun}s`;
+  return `${n} extra ${noun}${n === 1 ? "" : "s"}`;
+}
+
+/**
+ * The extras a change waiting for the renewal drops, as "3 extra domains and 2 extra
+ * seats" (today's numbers); empty when it drops none.
+ */
+export function droppedExtras(
+  sub: Pick<SubscriptionDetails, "extraDomains" | "extraSeats">,
+  waiting: ScheduledChange,
+): string {
+  return EXTRA_KINDS.filter((kind) => waiting[EXTRA_FIELD[kind]] < sub[EXTRA_FIELD[kind]])
+    .map((kind) => extraCount(kind, sub[EXTRA_FIELD[kind]]))
+    .join(" and ");
 }
 
 type Checked = {
@@ -199,12 +216,12 @@ export async function keepCurrentPlan(deps: ManageDeps): Promise<ManageResult> {
   const found = await owned(deps);
   if (!found.ok) return found;
   if (!found.sub.scheduledChange) return fail(BILLING_ERRORS.noSwitch);
-  const { scheduledChange, current, extraDomains } = found.sub;
+  const { scheduledChange, current } = found.sub;
   const cancelled = await found.provider.cancelScheduledChange(found.sub.providerSubscriptionId);
   if (!cancelled.ok) return refused(cancelled);
   await deps.sync(found.provider, found.sub.providerSubscriptionId);
   if (sameChoice(scheduledChange, current)) {
-    return { ok: true, message: `You keep your ${extraDomainCount(extraDomains)}.` };
+    return { ok: true, message: `You keep your ${droppedExtras(found.sub, scheduledChange)}.` };
   }
   return { ok: true, message: `You’re staying on ${PLANS[found.sub.planKey].name}.` };
 }

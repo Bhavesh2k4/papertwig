@@ -1,11 +1,11 @@
-import { PLANS } from "@papertwig/core/plans";
+import { seatAllowance } from "@papertwig/core/invite";
 import { and, eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { uuidv7 } from "uuidv7";
 import { lockAccount, seatsTaken } from "./account.ts";
 import type { Db } from "./outbox.ts";
 import { invitation, member, organization, user } from "./schema/auth.ts";
-import { workspacePlan } from "./workspace.ts";
+import { workspaceBilling } from "./workspace.ts";
 
 // Opening and accepting an invite link (Phase 6b slice 3b). There is no workspace in the
 // session yet: the workspace comes from the invitation row the token's hash finds. The
@@ -83,7 +83,8 @@ export async function acceptInvite(
     if (row?.status !== "pending" || row.expiresAt <= now) return { ok: false, error: "gone" };
     if (row.email !== person.email.toLowerCase()) return { ok: false, error: "wrong_email" };
     // This invite is counted already; past the limit only after a downgrade.
-    const limit = PLANS[await workspacePlan(tx, found.workspaceId)].limits.invites;
+    const billing = await workspaceBilling(tx, found.workspaceId);
+    const limit = seatAllowance(billing.plan, billing.extraSeats);
     if ((await seatsTaken(tx, found.workspaceId, now)) > limit) {
       return { ok: false, error: "no_room" };
     }

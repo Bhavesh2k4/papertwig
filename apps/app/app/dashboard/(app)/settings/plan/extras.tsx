@@ -1,5 +1,6 @@
 "use client";
 
+import type { ExtraKind } from "@papertwig/core/plans";
 import { Button } from "@papertwig/ui/components/button";
 import {
   Dialog,
@@ -14,13 +15,23 @@ import { MinusIcon, PlusIcon } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { PROCESSOR_NOTE } from "@/lib/billing/processor.ts";
 import { FormError } from "../../../form-error";
-import { previewExtraDomainsAction, setExtraDomainsAction } from "./actions";
+import { previewExtrasAction, setExtrasAction } from "./actions";
 import { type ExtrasPreviewState, MANAGE_IDLE, type ManageState } from "./billing-state";
 
-// Extra custom domains on Pro (Phase 6 slice 6): pick how many, then Save shows what the
-// change costs, or when it applies, before anything changes (owner, 2026-12-17).
+// Extras: custom domains on Pro (Phase 6 slice 6) and seats on Starter and Pro (Phase 6b
+// slice 4). Pick how many, then Save shows what the change costs, or when it applies,
+// before anything changes (owner, 2026-12-17).
 
-const count = (n: number) => `${n} extra ${n === 1 ? "domain" : "domains"}`;
+const NOUN: Record<ExtraKind, string> = { domains: "domain", seats: "seat" };
+const count = (kind: ExtraKind, n: number) => `${n} extra ${NOUN[kind]}${n === 1 ? "" : "s"}`;
+
+/** What happens past the new number at the renewal: domains pause, people stay. */
+const AFTER_FEWER: Record<ExtraKind, string> = {
+  domains:
+    "If you then have more custom domains than your plan allows, the newest are paused. Nothing is deleted, and you can reconnect them later.",
+  seats:
+    "Everyone already in your workspaces stays. Past your seats, you can’t invite anyone new, and waiting invites can’t be accepted until there’s room.",
+};
 
 function Done({ state }: { state: ManageState }) {
   return (
@@ -35,7 +46,7 @@ function Done({ state }: { state: ManageState }) {
   );
 }
 
-function Explained({ preview }: { preview: ExtrasPreviewState | null }) {
+function Explained({ kind, preview }: { kind: ExtraKind; preview: ExtrasPreviewState | null }) {
   if (preview === null) return <p className="text-muted-foreground">Checking the price…</p>;
   switch (preview.status) {
     case "free":
@@ -49,8 +60,8 @@ function Explained({ preview }: { preview: ExtrasPreviewState | null }) {
       return (
         <p>
           You pay <strong className="tabular-nums">{preview.amount}</strong> now for the rest of
-          this year, then {preview.price} each with your plan. They count once the payment goes
-          through.
+          this {preview.period}, then {preview.price} each with your plan. They count once the
+          payment goes through.
         </p>
       );
     case "fewer":
@@ -58,24 +69,29 @@ function Explained({ preview }: { preview: ExtrasPreviewState | null }) {
         <p>
           {preview.fewer} fewer from your renewal
           {preview.at ? ` on ${preview.at}` : ""}; until then every one keeps working. Nothing is
-          charged. If you then have more custom domains than your plan allows, the newest are
-          paused. Nothing is deleted, and you can reconnect them later.
+          charged. {AFTER_FEWER[kind]}
         </p>
       );
     case "keep":
       return (
-        <p>You keep all {count(preview.count)}, and the drop set for your renewal is cancelled.</p>
+        <p>
+          You keep all {count(kind, preview.count)}, and the drop set for your renewal is cancelled.
+        </p>
       );
     case "error":
       return null;
   }
 }
 
-function confirmLabel(preview: ExtrasPreviewState | null, pending: boolean): string | null {
+function confirmLabel(
+  kind: ExtraKind,
+  preview: ExtrasPreviewState | null,
+  pending: boolean,
+): string | null {
   if (pending) return "Saving…";
   switch (preview?.status) {
     case "free":
-      return "Add domains";
+      return `Add ${NOUN[kind]}s`;
     case "now":
       return `Pay ${preview.amount} and add`;
     case "fewer":
@@ -87,12 +103,12 @@ function confirmLabel(preview: ExtrasPreviewState | null, pending: boolean): str
   }
 }
 
-function ChangeForm({ target }: { target: number }) {
+function ChangeForm({ kind, target }: { kind: ExtraKind; target: number }) {
   const [preview, setPreview] = useState<ExtrasPreviewState | null>(null);
-  const [state, action, pending] = useActionState(setExtraDomainsAction, MANAGE_IDLE);
+  const [state, action, pending] = useActionState(setExtrasAction, MANAGE_IDLE);
   useEffect(() => {
     let live = true;
-    previewExtraDomainsAction(target)
+    previewExtrasAction(kind, target)
       .then((result) => {
         if (live) setPreview(result);
       })
@@ -102,7 +118,7 @@ function ChangeForm({ target }: { target: number }) {
     return () => {
       live = false;
     };
-  }, [target]);
+  }, [kind, target]);
 
   if (state.status === "done") return <Done state={state} />;
   const error =
@@ -111,12 +127,13 @@ function ChangeForm({ target }: { target: number }) {
       : preview?.status === "error"
         ? preview.message
         : undefined;
-  const label = confirmLabel(preview, pending);
+  const label = confirmLabel(kind, preview, pending);
   return (
     <form action={action} className="grid gap-4">
+      <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="extras" value={target} />
       <div aria-live="polite" className="text-sm">
-        <Explained preview={preview} />
+        <Explained kind={kind} preview={preview} />
       </div>
       <FormError message={error} />
       <DialogFooter>
@@ -135,13 +152,24 @@ function ChangeForm({ target }: { target: number }) {
  * A counter from `start` (the number at the renewal) between 0 and `max`; Save opens the
  * dialog for the change. The page remounts it after a change (its key is the new start).
  */
-export function ExtraDomains({ start, max }: { start: number; max: number }) {
+export function Extras({
+  kind,
+  label,
+  start,
+  max,
+}: {
+  kind: ExtraKind;
+  /** The counter's name, as its row's title. */
+  label: string;
+  start: number;
+  max: number;
+}) {
   const [target, setTarget] = useState(start);
   const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-2">
       <fieldset className="flex items-center gap-1">
-        <legend className="sr-only">Extra custom domains</legend>
+        <legend className="sr-only">{label}</legend>
         <Button
           type="button"
           size="icon-sm"
@@ -168,14 +196,14 @@ export function ExtraDomains({ start, max }: { start: number; max: number }) {
       </fieldset>
       <Dialog open={open} onOpenChange={setOpen}>
         <Button size="sm" disabled={target === start} onClick={() => setOpen(true)}>
-          Save
+          Save<span className="sr-only"> {label.toLowerCase()}</span>
         </Button>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Change to {count(target)}?</DialogTitle>
+            <DialogTitle>Change to {count(kind, target)}?</DialogTitle>
             <DialogDescription>{PROCESSOR_NOTE}</DialogDescription>
           </DialogHeader>
-          {open ? <ChangeForm target={target} /> : null}
+          {open ? <ChangeForm kind={kind} target={target} /> : null}
         </DialogContent>
       </Dialog>
     </div>

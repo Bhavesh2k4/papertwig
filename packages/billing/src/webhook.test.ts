@@ -16,6 +16,7 @@ const SUB: ProviderSubscription = {
   cancelAtPeriodEnd: false,
   scheduledChange: null,
   extraDomains: 0,
+  extraSeats: 0,
 };
 
 const EVENT: BillingWebhook = {
@@ -35,8 +36,8 @@ function fakeProvider(overrides: Partial<BillingProvider> = {}): BillingProvider
     subscriptionOfPayment: vi.fn(async () => ({ ok: true as const, subscriptionId: "sub_1" })),
     previewChange: vi.fn(),
     changePlan: vi.fn(),
-    setExtraDomains: vi.fn(),
-    previewExtraDomains: vi.fn(),
+    setExtras: vi.fn(),
+    previewExtras: vi.fn(),
     cancelScheduledChange: vi.fn(),
     resume: vi.fn(),
     paymentOutcome: vi.fn(async () => ({ ok: true as const, outcome: "processing" as const })),
@@ -95,6 +96,7 @@ describe("handleBillingWebhook", () => {
         cancelAtPeriodEnd: false,
         scheduledChange: null,
         extraDomains: 0,
+        extraSeats: 0,
       },
       "keep",
     );
@@ -114,6 +116,7 @@ describe("handleBillingWebhook", () => {
             interval: "monthly" as const,
             at,
             extraDomains: 0,
+            extraSeats: 0,
           },
         },
       })),
@@ -123,8 +126,15 @@ describe("handleBillingWebhook", () => {
       "user-1",
       expect.objectContaining({
         cancelAtPeriodEnd: true,
-        scheduledChange: { plan: "starter", interval: "monthly", at, extraDomains: 0 },
+        scheduledChange: {
+          plan: "starter",
+          interval: "monthly",
+          at,
+          extraDomains: 0,
+          extraSeats: 0,
+        },
         extraDomains: 0,
+        extraSeats: 0,
       }),
       "keep",
     );

@@ -17,6 +17,7 @@ const SUB: ProviderSubscription = {
   cancelAtPeriodEnd: false,
   scheduledChange: null,
   extraDomains: 0,
+  extraSeats: 0,
 };
 
 const URL = "https://papertwig.com/api/billing/dodo";
@@ -36,8 +37,8 @@ function provider(overrides: Partial<BillingProvider> = {}): BillingProvider {
     subscriptionOfPayment: vi.fn(),
     previewChange: vi.fn(),
     changePlan: vi.fn(),
-    setExtraDomains: vi.fn(),
-    previewExtraDomains: vi.fn(),
+    setExtras: vi.fn(),
+    previewExtras: vi.fn(),
     cancelScheduledChange: vi.fn(),
     resume: vi.fn(),
     paymentOutcome: vi.fn(),

@@ -53,13 +53,16 @@ export const subscription = pgTable(
     // Ends at current_period_end instead of renewing; Keep undoes it.
     cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
     // A switch down waiting for the end of the period: all three, or none. With them, the
-    // extra custom domains it will have (Phase 6 slice 6).
+    // extra custom domains (Phase 6 slice 6) and seats (Phase 6b slice 4) it will have.
     scheduledPlanKey: text("scheduled_plan_key"),
     scheduledInterval: text("scheduled_interval"),
     scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
     scheduledExtraDomains: integer("scheduled_extra_domains"),
+    scheduledExtraSeats: integer("scheduled_extra_seats"),
     // Extra custom domains paid for: the add-on's quantity (Phase 6 slice 6).
     extraDomains: integer("extra_domains").notNull().default(0),
+    // Extra seats paid for: the add-on's quantity (Phase 6b slice 4).
+    extraSeats: integer("extra_seats").notNull().default(0),
     // When the status last changed: a first checkout still processing ("pending") gives its
     // plan for a few days from here (core planOf).
     statusSince: timestamp("status_since", { withTimezone: true }).notNull().defaultNow(),
@@ -95,6 +98,11 @@ export const subscription = pgTable(
     check(
       "subscription_scheduled_extra_domains",
       sql`(${t.scheduledPlanKey} is null) = (${t.scheduledExtraDomains} is null) and coalesce(${t.scheduledExtraDomains}, 0) between 0 and 1000`,
+    ),
+    check("subscription_extra_seats", sql`${t.extraSeats} between 0 and 1000`),
+    check(
+      "subscription_scheduled_extra_seats",
+      sql`(${t.scheduledPlanKey} is null) = (${t.scheduledExtraSeats} is null) and coalesce(${t.scheduledExtraSeats}, 0) between 0 and 1000`,
     ),
     check(
       "subscription_pending",

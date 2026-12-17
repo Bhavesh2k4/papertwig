@@ -72,9 +72,31 @@ export type Plan = {
    * included number, per billing period of the plan it is added to.
    */
   extraDomainPrice: { monthly: number; yearly: number } | null;
-  /** Add-on: US cents a month per invite above the included number (owner, 2026-12-16). */
-  extraInvitePrice: number | null;
+  /**
+   * Add-on (Phase 6b slice 4; owner, 2026-12-17): US cents per seat above the included
+   * invites, per billing period of the plan it is added to.
+   */
+  extraSeatPrice: { monthly: number; yearly: number } | null;
 };
+
+/** What is sold per unit on top of a plan: custom domains (Pro) and seats (Starter, Pro). */
+export type ExtraKind = "domains" | "seats";
+
+/** The price of one extra of `kind` on `plan`, or null when the plan doesn't sell it. */
+export function extraPriceOf(
+  plan: PlanKey,
+  kind: ExtraKind,
+): { monthly: number; yearly: number } | null {
+  return kind === "domains" ? PLANS[plan].extraDomainPrice : PLANS[plan].extraSeatPrice;
+}
+
+/**
+ * The most extra seats an account may buy (owner, 2026-12-17): enough for a small team,
+ * and a bound on a mistake or abuse.
+ */
+export const MAX_EXTRA_SEATS = 20;
+
+const EXTRA_SEAT_PRICE = { monthly: 1_000, yearly: 10_000 };
 
 const EMAIL_PACK = { emails: 5_000, price: 500 };
 
@@ -104,7 +126,7 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
     features: [],
     emailPack: null,
     extraDomainPrice: null,
-    extraInvitePrice: null,
+    extraSeatPrice: null,
   },
   starter: {
     key: "starter",
@@ -128,7 +150,7 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
     features: PAID_FEATURES,
     emailPack: EMAIL_PACK,
     extraDomainPrice: null,
-    extraInvitePrice: 1_000,
+    extraSeatPrice: EXTRA_SEAT_PRICE,
   },
   pro: {
     key: "pro",
@@ -152,7 +174,7 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
     features: PAID_FEATURES,
     emailPack: EMAIL_PACK,
     extraDomainPrice: { monthly: 300, yearly: 2_500 },
-    extraInvitePrice: 1_000,
+    extraSeatPrice: EXTRA_SEAT_PRICE,
   },
 };
 

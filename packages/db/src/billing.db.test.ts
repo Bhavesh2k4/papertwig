@@ -247,6 +247,8 @@ describe("subscription details", () => {
       scheduledAt: at,
       extraDomains: 3,
       scheduledExtraDomains: 0,
+      extraSeats: 2,
+      scheduledExtraSeats: 2,
     });
     expect(await getSubscriptionDetails(a.userId, db)).toEqual({
       providerSubscriptionId: "sub_details",
@@ -255,8 +257,9 @@ describe("subscription details", () => {
       current: { plan: "pro", interval: "yearly" },
       currentPeriodEnd: at,
       cancelAtPeriodEnd: true,
-      scheduledChange: { plan: "starter", interval: "monthly", at, extraDomains: 0 },
+      scheduledChange: { plan: "starter", interval: "monthly", at, extraDomains: 0, extraSeats: 2 },
       extraDomains: 3,
+      extraSeats: 2,
       entitlement: {
         planKey: "pro",
         status: "active",
@@ -301,11 +304,12 @@ describe("subscription details", () => {
         scheduledInterval: "monthly",
         scheduledAt: new Date(),
         scheduledExtraDomains: 0,
+        scheduledExtraSeats: 0,
       }),
     ).rejects.toThrow();
   });
 
-  it("refuses negative extra domains, and waiting extras without a waiting switch", async () => {
+  it("refuses negative extras, and waiting extras without a waiting switch", async () => {
     const a = await person();
     const row = {
       userId: a.userId,
@@ -316,8 +320,12 @@ describe("subscription details", () => {
       status: "active",
     };
     await expect(db.insert(subscription).values({ ...row, extraDomains: -1 })).rejects.toThrow();
+    await expect(db.insert(subscription).values({ ...row, extraSeats: -1 })).rejects.toThrow();
     await expect(
       db.insert(subscription).values({ ...row, scheduledExtraDomains: 1 }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(subscription).values({ ...row, scheduledExtraSeats: 1 }),
     ).rejects.toThrow();
     await expect(
       db.insert(subscription).values({

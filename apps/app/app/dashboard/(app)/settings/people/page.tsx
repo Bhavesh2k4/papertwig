@@ -3,6 +3,7 @@ import { seatsMessage } from "@papertwig/core/invite";
 import { inviteSeats, listInvites } from "@papertwig/db/invite";
 import { listPeople } from "@papertwig/db/members";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { withWorkspace } from "@/lib/server.ts";
 import { UpgradeButton } from "../../../upgrade-button";
 import { Group, Row } from "../rows";
@@ -38,7 +39,10 @@ export default async function PeoplePage() {
     },
   );
   const owner = canManageWorkspace(workspace.role);
-  const limit = seats ? PLANS[seats.plan].limits.invites : 0;
+  const limit = seats?.limit ?? 0;
+  // Full, on a plan that sells extra seats: a way to add one (Phase 6b slice 4).
+  const addSeat =
+    seats !== null && seats.used >= limit && PLANS[seats.plan].extraSeatPrice !== null;
 
   return (
     <div className="grid gap-6">
@@ -51,7 +55,22 @@ export default async function PeoplePage() {
           ) : (
             <Row
               title="Invite by email"
-              description={`${seats.used} of ${limit} ${limit === 1 ? "seat" : "seats"} used across your workspaces. Members make and edit projects and forms, publish, and read responses.`}
+              description={
+                <>
+                  {`${seats.used} of ${limit} ${limit === 1 ? "seat" : "seats"} used across your workspaces. Members make and edit projects and forms, publish, and read responses.`}
+                  {addSeat ? (
+                    <>
+                      {" "}
+                      <Link
+                        href="/dashboard/settings/plan"
+                        className="text-tool-ink underline underline-offset-4"
+                      >
+                        Add a seat
+                      </Link>
+                    </>
+                  ) : null}
+                </>
+              }
             >
               <InviteForm />
             </Row>

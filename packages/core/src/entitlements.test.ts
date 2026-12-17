@@ -21,7 +21,6 @@ const actions: [Action, keyof Limits][] = [
   ["domain.add", "customDomains"],
   ["webhook.create", "webhooks"],
   ["workspace.create", "workspaces"],
-  ["invite.create", "invites"],
 ];
 
 describe("plans", () => {

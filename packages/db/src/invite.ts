@@ -1,9 +1,10 @@
-import { can, type PlanKey } from "@papertwig/core";
+import type { PlanKey } from "@papertwig/core";
 import {
   INVITE_DAILY_EMAILS,
   type InvitePayload,
   inviteExpiry,
   mayResend,
+  seatAllowance,
 } from "@papertwig/core/invite";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
@@ -11,7 +12,7 @@ import { lockAccount, seatsTaken } from "./account.ts";
 import { type Db, insertOutbox, type Tx } from "./outbox.ts";
 import { invitation, member, rateLimit, user } from "./schema/auth.ts";
 import type { WorkspaceId } from "./tenant.ts";
-import { workspacePlan } from "./workspace.ts";
+import { workspaceBilling } from "./workspace.ts";
 
 // Invites to a workspace (Phase 6b slice 3b), by its owner; the app checks the role. Each
 // send writes a new token's hash and a sealed `workspace.invite` outbox row with the link,
@@ -43,16 +44,20 @@ export async function listInvites(workspaceId: WorkspaceId, db: Db): Promise<Inv
     .reverse();
 }
 
-/** The account's seats in use and its plan's, for the People page. */
+/** The account's seats: in use, and how many it has (the plan's plus extra seats). */
 export async function inviteSeats(
   workspaceId: WorkspaceId,
   db: Db,
   now: Date,
-): Promise<{ used: number; plan: PlanKey }> {
-  return db.transaction(async (tx) => ({
-    used: await seatsTaken(tx, workspaceId, now),
-    plan: await workspacePlan(tx, workspaceId),
-  }));
+): Promise<{ used: number; limit: number; plan: PlanKey }> {
+  return db.transaction(async (tx) => {
+    const billing = await workspaceBilling(tx, workspaceId);
+    return {
+      used: await seatsTaken(tx, workspaceId, now),
+      limit: seatAllowance(billing.plan, billing.extraSeats),
+      plan: billing.plan,
+    };
+  });
 }
 
 export type SendInput = {
@@ -98,14 +103,10 @@ async function seatFor(
   now: Date,
 ): Promise<InviteFailure | null> {
   if ((await seatsTaken(tx, workspaceId, now, email)) > 0) return null;
-  const decision = can(
-    await workspacePlan(tx, workspaceId),
-    "invite.create",
-    await seatsTaken(tx, workspaceId, now),
-  );
-  return decision.ok
-    ? null
-    : { ok: false, error: "seats", limit: decision.limit, used: decision.used };
+  const billing = await workspaceBilling(tx, workspaceId);
+  const limit = seatAllowance(billing.plan, billing.extraSeats);
+  const used = await seatsTaken(tx, workspaceId, now);
+  return used < limit ? null : { ok: false, error: "seats", limit, used };
 }
 
 async function queueEmail(

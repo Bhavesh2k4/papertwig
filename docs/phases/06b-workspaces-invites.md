@@ -54,7 +54,11 @@ Every limit counts all of the owner's workspaces together.
    - [x] A member never reaches billing, export or delete. (3a, 2026-12-17:
          `apps/app/app/dashboard/owner-only.test.ts`, `e2e/members.spec.ts`.)
 4. **Extra invites.** The $10 a month add-on through the `BillingProvider` interface.
-   - [ ] Removing the add-on keeps the people and refuses new invites past the limit.
+   Called extra seats on screen ($10 a month or $100 a year, Starter and Pro, at most 20;
+   owner, 2026-12-17).
+   - [x] Removing the add-on keeps the people and refuses new invites past the limit.
+         (2026-12-17: `packages/db/src/invite.db.test.ts`, `e2e/invites.spec.ts`. Not yet
+         tried against Dodo.)
 
 ## Exit gate
 

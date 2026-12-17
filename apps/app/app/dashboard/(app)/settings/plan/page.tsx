@@ -1,6 +1,11 @@
 import { canManageWorkspace, currentPeriod, PLANS } from "@papertwig/core";
-import { activeUpgrade, BILLING_ERRORS, hasLiveSubscription } from "@papertwig/core/billing";
-import { maxExtraDomains } from "@papertwig/core/custom-domain";
+import {
+  activeUpgrade,
+  BILLING_ERRORS,
+  EXTRA_FIELD,
+  hasLiveSubscription,
+} from "@papertwig/core/billing";
+import { type ExtraKind, extraPriceOf } from "@papertwig/core/plans";
 import {
   getBillingCustomer,
   getSubscriptionDetails,
@@ -14,12 +19,13 @@ import { Progress } from "@papertwig/ui/components/progress";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { MAX_EXTRAS } from "@/lib/billing/extras.ts";
 import { longDate, money, sameChoice } from "@/lib/billing/manage.ts";
 import { noticeOf } from "@/lib/billing/notice.ts";
 import { PROCESSOR_NOTE } from "@/lib/billing/processor.ts";
-import { billing, sellsExtraDomains, withWorkspace } from "@/lib/server.ts";
+import { billing, sellsExtras, withWorkspace } from "@/lib/server.ts";
 import { Group, Row } from "../rows";
-import { ExtraDomains } from "./extra-domains";
+import { Extras } from "./extras";
 import { ManageBilling } from "./manage-billing";
 import { PlanPicker, type Subscribed } from "./plan-picker";
 import { SubscriptionNotice } from "./subscription";
@@ -54,21 +60,33 @@ function billedLine(sub: SubscriptionDetails | null): string | null {
   return [billed, end].filter(Boolean).join(" · ") || null;
 }
 
-/** Pro's extra custom domains row (slice 6), for a Pro subscriber while they're on sale. */
-function extrasOf(sub: SubscriptionDetails | null, sells: boolean) {
-  const prices = PLANS.pro.extraDomainPrice;
-  if (!sells || !prices || sub?.status !== "active" || sub.current?.plan !== "pro") return null;
-  const { interval } = sub.current;
+/**
+ * An extras row, for a subscriber whose plan sells that extra while it's on sale: custom
+ * domains on Pro (slice 6), seats on Starter and Pro (Phase 6b slice 4).
+ */
+function extrasOf(sub: SubscriptionDetails | null, kind: ExtraKind) {
+  if (!sellsExtras(kind) || sub?.status !== "active" || !sub.current) return null;
+  const { plan, interval } = sub.current;
+  const prices = extraPriceOf(plan, kind);
+  if (!prices) return null;
   const price = `${money(prices[interval], "USD")} a ${interval === "yearly" ? "year" : "month"}`;
+  const field = EXTRA_FIELD[kind];
   const waiting = sub.scheduledChange;
-  const left =
-    waiting && sameChoice(waiting, sub.current) ? waiting.extraDomains : sub.extraDomains;
-  const included = PLANS.pro.limits.customDomains;
+  const left = waiting && sameChoice(waiting, sub.current) ? waiting[field] : sub[field];
+  const included =
+    kind === "domains" ? PLANS[plan].limits.customDomains : PLANS[plan].limits.invites;
+  const name = PLANS[plan].name;
   return {
+    kind,
+    title: kind === "domains" ? "Extra custom domains" : "Extra seats",
     description:
-      sub.extraDomains > 0
-        ? `Pro includes ${included}. You have ${sub.extraDomains} more, at ${price} each.`
-        : `Pro includes ${included}. Add more at ${price} each.`,
+      kind === "domains"
+        ? sub[field] > 0
+          ? `${name} includes ${included}. You have ${sub[field]} more, at ${price} each.`
+          : `${name} includes ${included}. Add more at ${price} each.`
+        : sub[field] > 0
+          ? `${name} includes ${included} seats for people you invite. You have ${sub[field]} more, at ${price} each.`
+          : `${name} includes ${included} seats for people you invite. Add more at ${price} each.`,
     start: left,
   };
 }
@@ -125,7 +143,7 @@ export default async function PlanPage({
   if (!canManageWorkspace(workspace.role)) redirect("/dashboard/settings");
   const plan = PLANS[workspace.plan];
   const billed = billedLine(sub);
-  const extras = extrasOf(sub, sellsExtraDomains());
+  const extras = [extrasOf(sub, "seats"), extrasOf(sub, "domains")].flatMap((e) => (e ? [e] : []));
 
   return (
     <div className="grid gap-6">
@@ -164,15 +182,17 @@ export default async function PlanPage({
         >
           <Meter label="Emails this month" used={emails} limit={plan.limits.emails} />
         </Row>
-        {extras ? (
-          <Row title="Extra custom domains" description={extras.description}>
-            <ExtraDomains
-              key={extras.start}
-              start={extras.start}
-              max={maxExtraDomains(PLANS.pro.limits)}
+        {extras.map((e) => (
+          <Row key={e.kind} title={e.title} description={e.description}>
+            <Extras
+              key={e.start}
+              kind={e.kind}
+              label={e.title}
+              start={e.start}
+              max={MAX_EXTRAS[e.kind]}
             />
           </Row>
-        ) : null}
+        ))}
       </Group>
       <section aria-labelledby="plans-heading" className="grid gap-3">
         <h2

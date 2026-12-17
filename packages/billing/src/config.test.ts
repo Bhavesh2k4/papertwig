@@ -30,7 +30,7 @@ describe("parseBillingConfig", () => {
           starter: { monthly: "pdt_sm", yearly: "pdt_sy" },
           pro: { monthly: "pdt_pm", yearly: "pdt_py" },
         },
-        domainAddons: null,
+        addons: { domains: null, seats: null },
       },
     });
   });
@@ -41,9 +41,9 @@ describe("parseBillingConfig", () => {
       DODO_ADDON_DOMAIN_MONTHLY: "adn_m",
       DODO_ADDON_DOMAIN_YEARLY: "adn_y",
     });
-    expect(both.status === "on" && both.config.domainAddons).toEqual({
-      monthly: "adn_m",
-      yearly: "adn_y",
+    expect(both.status === "on" && both.config.addons).toEqual({
+      domains: { monthly: "adn_m", yearly: "adn_y" },
+      seats: null,
     });
     const one = parseBillingConfig({ ...full, DODO_ADDON_DOMAIN_MONTHLY: "adn_m" });
     expect(one.status).toBe("invalid");
@@ -54,6 +54,20 @@ describe("parseBillingConfig", () => {
       DODO_ADDON_DOMAIN_YEARLY: "adn_y",
     });
     expect(wrong.status).toBe("invalid");
+  });
+
+  it("sells extra seats with both of theirs, apart from domains", () => {
+    const seats = parseBillingConfig({
+      ...full,
+      DODO_ADDON_SEAT_MONTHLY: "adn_sm",
+      DODO_ADDON_SEAT_YEARLY: "adn_sy",
+    });
+    expect(seats.status === "on" && seats.config.addons).toEqual({
+      domains: null,
+      seats: { monthly: "adn_sm", yearly: "adn_sy" },
+    });
+    const one = parseBillingConfig({ ...full, DODO_ADDON_SEAT_YEARLY: "adn_sy" });
+    expect(one.status === "invalid" && one.error).toContain("DODO_ADDON_SEAT_MONTHLY");
   });
 
   it.each(BILLING_VARS)("is invalid without %s, naming it and no value", (name) => {
