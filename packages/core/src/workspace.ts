@@ -18,6 +18,14 @@ const Name = z
   .max(NAME_MAX, `Use ${NAME_MAX} characters or fewer.`);
 
 export const RenameWorkspaceInput = z.object({ name: Name });
+export const CreateWorkspaceInput = z.object({ name: Name });
+
+// Shown when the account owns as many workspaces as its plan allows, or more after a
+// downgrade (Phase 6b slice 2).
+export function workspaceLimitMessage(limit: number, owned: number): string {
+  const plural = (n: number) => `${n} workspace${n === 1 ? "" : "s"}`;
+  return `Your plan allows ${plural(limit)} and you own ${owned}. Delete one, or change your plan, to make another.`;
+}
 export const UpdateProfileInput = z.object({ name: Name });
 
 // A user's name and image can also arrive through Better Auth's own routes (its

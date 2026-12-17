@@ -25,6 +25,10 @@ Every limit counts all of the owner's workspaces together.
   custom domains and storage counted across the owner's workspaces under a per-account
   lock; views summed across them, with one notice per account; locked projects and
   sending webhooks ranked across the account.
+- Slice 2: Free 1, Starter 3, Pro 5 workspaces owned, checked on the server under a lock.
+  A switcher at the top of the sidebar lists owned and joined workspaces (joined tagged
+  "Member") and "New workspace". The open workspace is remembered in the login session
+  (`session.active_organization_id`). Deleting works as today.
 
 ## Slices
 
@@ -37,7 +41,8 @@ Every limit counts all of the owner's workspaces together.
          Phase 8 and count the same way.)
 2. **More workspaces.** Create, switch and delete; the workspace limit checked on the
    server.
-   - [ ] A create past the limit is refused, also when two arrive together.
+   - [x] A create past the limit is refused, also when two arrive together.
+         (`packages/db/src/workspace.db.test.ts` and `e2e/workspaces.spec.ts`, 2026-12-17.)
 3. **Invites.** Invite by email, accept, list members, remove a member, leave. Decide the
    roles first: PRODUCT.md "Not in V1" lists team roles, so an invited person needs the
    smallest role that works.

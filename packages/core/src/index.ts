@@ -147,6 +147,7 @@ export {
 } from "./sign-in.ts";
 export {
   buildExport,
+  CreateWorkspaceInput,
   canManageWorkspace,
   deleteConfirmed,
   exportFileName,
@@ -158,4 +159,5 @@ export {
   WORKSPACE_ERRORS,
   type WorkspaceExport,
   type WorkspaceRecords,
+  workspaceLimitMessage,
 } from "./workspace.ts";

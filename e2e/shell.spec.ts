@@ -229,7 +229,7 @@ test.describe("dashboard shell (signed in)", () => {
     await expect(rows).toHaveText([/Three$/, /Two$/, /One$/]);
   });
 
-  test("the workspace menu: settings links, and placeholders that say they are coming", async ({
+  test("the workspace menu: settings links, invites coming, Free's one workspace", async ({
     page,
   }) => {
     await signIn(page);
@@ -249,10 +249,10 @@ test.describe("dashboard shell (signed in)", () => {
     await page.getByRole("button", { name: "OK" }).click();
     await menuButton.click();
     await page.getByRole("menuitem", { name: "New workspace" }).click();
-    await expect(
-      page.getByRole("dialog", { name: "More workspaces are coming soon" }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "OK" }).click();
+    // Free allows one workspace (Phase 6b slice 2; more in workspaces.spec.ts).
+    const blocked = page.getByRole("dialog", { name: "New workspace" });
+    await expect(blocked).toContainText("Your plan allows 1 workspace and you own 1.");
+    await blocked.getByRole("button", { name: "Close" }).click();
     await menuButton.click();
     await page.getByRole("menuitem", { name: "Plan and usage" }).click();
     await expect(page).toHaveURL(`${prod}/dashboard/settings/plan`);

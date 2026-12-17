@@ -174,7 +174,8 @@ export function DeleteWorkspace({ name }: { name: string }) {
           <DialogTitle>Delete {name}?</DialogTitle>
           <DialogDescription>
             This deletes every project in it and cannot be undone. Project addresses become free for
-            anyone to take. Your account stays, with a new empty workspace.
+            anyone to take. Your account stays: you move to another of your workspaces, or a new
+            empty one if this was the only one.
           </DialogDescription>
         </DialogHeader>
         {open ? <DeleteForm name={name} /> : null}

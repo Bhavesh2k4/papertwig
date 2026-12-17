@@ -2,6 +2,17 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-17: Phase 6b slice 2, which workspace is open
+
+- The open workspace is per login, kept in Better Auth's `session.active_organization_id`
+  (the organization plugin's own column), not a cookie: it can only name a workspace the
+  person belongs to, and nothing new is stored in the browser. Two devices can have
+  different workspaces open.
+- A new workspace counts against the maker's own plan, not the open workspace's: it is
+  theirs, so a member of someone's Pro workspace on Free can still make only one.
+- Why: smallest change that keeps the workspace id from the server, never from a request.
+- Change if: links need to name a workspace (then a workspace part in the URL).
+
 ## 2026-12-17: Phase 6b plan (workspaces and invites)
 
 - Owner (all as proposed):

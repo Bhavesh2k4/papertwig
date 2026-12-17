@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildExport,
+  CreateWorkspaceInput,
   canManageWorkspace,
   deleteConfirmed,
   exportFileName,
@@ -10,6 +11,7 @@ import {
   RenameWorkspaceInput,
   UpdateProfileInput,
   type WorkspaceRecords,
+  workspaceLimitMessage,
 } from "./workspace.ts";
 
 describe("isProfileImage", () => {
@@ -82,7 +84,7 @@ const records: WorkspaceRecords = {
 };
 
 describe("names", () => {
-  for (const schema of [RenameWorkspaceInput, UpdateProfileInput]) {
+  for (const schema of [RenameWorkspaceInput, CreateWorkspaceInput, UpdateProfileInput]) {
     it("trims, and refuses empty, whitespace only and over 60 characters", () => {
       expect(schema.parse({ name: "  Acme  " })).toEqual({ name: "Acme" });
       expect(schema.safeParse({ name: "" }).success).toBe(false);
@@ -160,5 +162,14 @@ describe("buildExport", () => {
 describe("exportFileName", () => {
   it("names the file by day", () => {
     expect(exportFileName(at)).toBe("papertwig-export-2026-12-07.json");
+  });
+});
+
+describe("workspaceLimitMessage", () => {
+  it("names the limit and how many are owned", () => {
+    expect(workspaceLimitMessage(1, 1)).toBe(
+      "Your plan allows 1 workspace and you own 1. Delete one, or change your plan, to make another.",
+    );
+    expect(workspaceLimitMessage(3, 5)).toContain("allows 3 workspaces and you own 5.");
   });
 });
