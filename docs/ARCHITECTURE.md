@@ -111,7 +111,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `idea_category` | workspace_id, board_id (cascade), name (unique per board, whatever the case), position; at most 20 a board |
 | `voter` | workspace_id, project_id (cascade), email_normalised, email_canonical (unique per project: one voter per inbox), name (optional, shown publicly; the last one given), confirmed_at; from slice 1b: token_hash and sent_at (the emailed link, as the waitlist's), added_by_owner (no email until confirmed), unsubscribed_at |
 | `idea` | workspace_id, board_id (cascade), category_id (set null, that column only), author_voter_id (set null, that column only), title, details, status (pending, open, planned, in_progress, shipped, declined); from slice 3: merged_into_id (an idea of the same board; its link redirects there), official_reply and replied_at; no vote counter (counts come from `vote`) |
-| `vote` | workspace_id, idea_id and voter_id (both cascade); unique (idea_id, voter_id); counted only while the voter is confirmed |
+| `vote` | workspace_id, idea_id and voter_id (both cascade); primary key (idea_id, voter_id); confirmed_at (counted once set: at once from a remembered browser, else when that request's emailed link is opened), created_at |
 | `changelog_post` | workspace_id, project_id, slug, title, body_md, status, published_at |
 | `testimonial` | workspace_id, project_id, author fields, rating, text, status, consent_at |
 | `wall` | workspace_id, project_id, slug, layout, filters |
@@ -567,7 +567,7 @@ This is how it would go, so a change is a new adapter and a move of customers, n
      still arrive), remove the Dodo adapter, route and variables.
   Rollback: send new checkouts back to Dodo; the moved customers stay where they are.
 
-**Feedback board** (Phase 7; slice 1a built). Built to keep Neon's compute hours low:
+**Feedback board** (Phase 7; slices 1a and 1b built). Built to keep Neon's compute hours low:
 reading the board, an idea, the roadmap, the changelog or its feed reads the project's
 snapshot in KV, not Postgres (unlike a form view, which asks Postgres for the live
 version). Only when there is no snapshot (never built, or KV not caught up) does the pages
@@ -578,21 +578,33 @@ outbox row if none is waiting (one waiting longer than 10 minutes counts as lost
 jobs Worker clears the mark, then rebuilds the snapshot (`board/<project slug>` in the
 SNAPSHOTS KV, since the host gives the slug without a query: state open, off or locked,
 the project's name, the badge, categories, and up to 2,000 newest approved ideas with the
-author's name or none, never an email; later slices add counts, statuses, replies,
-comments and posts) and writes it before its transaction commits (`packages/db/src/public-board.ts`).
-The owner's and members' changes are enqueued at once; votes (slice 1b) will be rebuilt at
-most every 5 minutes on Cloudflare's free KV (1,000 writes a day), every minute on Workers
-Paid. A new idea waits as `pending` and changes nothing public, so it queues nothing.
+author's name or none, never an email, and their confirmed vote counts; later slices add
+statuses, replies, comments and posts) and writes it before its transaction commits (`packages/db/src/public-board.ts`).
+The owner's and members' changes add a job even while one waits and are enqueued at once;
+a vote's job is sent with a delay of `VOTE_REBUILD_SECONDS` (pages Worker setting, 300:
+Cloudflare's free KV takes 1,000 writes a day; set it to 60 on Workers Paid; at most 480,
+below the 10-minute lost mark), so a burst of votes is one rebuild. A new idea waits as `pending` and changes nothing public, so it queues nothing.
 Deleting a project or workspace queues `board.delete` for its snapshots. What locks a
 project or changes the badge rebuilds every board of the account: a project or workspace
 deleted, and a plan saved by a billing webhook or the regular check (those jobs wait for
 the outbox sweep, so up to a check run). A plan that changes only with time (a grace week
 ending with no event) shows on the board at its next rebuild; the submit route checks the
 lock in Postgres every time. Writes go to Postgres from the
-pages Worker: one insert per vote (`on conflict do nothing` on `(idea_id, voter_id)`, so a
-double click or a race keeps one), no shared counter. A voter confirms once by an emailed
-link (the waitlist's token helpers and confirm page); the confirmed browser keeps a signed
-cookie for that host only, naming the voter. Search and similar ideas run in the
+pages Worker (`packages/db/src/public-vote.ts`): one row per vote, keyed on
+`(idea_id, voter_id)` so a double click or a race keeps one, no shared counter. The page
+sends the state wanted (vote or not), never a toggle. A browser this host remembers (the
+`pt_voter` cookie: the voter's id signed with `VOTER_KEY`, host-only, HttpOnly, a year;
+the route still checks the voter is confirmed and of this project) votes and takes back in
+one click. Any other browser gives an email (Turnstile, honeypot): the vote waits, and a
+link (the waitlist's token helpers; at most one every 10 minutes, live 7 days, works once)
+is emailed through the outbox (`board.verify_email`, from the allowance). Opening it posts
+from the page (`/feedback/verify`, as the waitlist's), confirms the voter and all their
+waiting votes, sets the cookie and returns to the board. Each request from a browser not
+remembered waits for a new link, even for an address confirmed before (anyone could type
+it). Which ideas this browser voted for is kept in its localStorage, so the page makes no
+query. The jobs Worker's hourly check run deletes votes still waiting after 30 days, and
+voters never confirmed in that time with no idea and no vote left. Rotating `VOTER_KEY`
+only forgets browsers: votes are rows, not derived from it. Search and similar ideas run in the
 visitor's browser over the snapshot (MiniSearch), never a query per key press.
 
 **Jobs schedule** (DECISIONS 2026-12-18). Neon's free plan counts every hour the database
@@ -724,7 +736,9 @@ webhook signing secrets), `OUTBOX_KEY`, `SIGNUP_EMAILS` (app,
 production only; blank locally), `PAGES_URL` (app and pages,
 not secret), `APP_URL` (jobs and pages, not secret; the app's origin for email links and
 the form badge's link), `FILE_LINK_KEY` (app and pages, secret), `SELF_VISIT_KEY` (app and
-pages, secret; the owner's "open the live page" links and own-visit cookie), `TURNSTILE_SITE_KEY` (pages, not
+pages, secret; the owner's "open the live page" links and own-visit cookie), `VOTER_KEY`
+(pages, secret; the feedback board's voter cookie), `VOTE_REBUILD_SECONDS` (pages, not
+secret; in its config), `TURNSTILE_SITE_KEY` (pages, not
 secret) and `TURNSTILE_SECRET_KEY` (pages, secret), `CLOUDFLARE_ACCOUNT_ID`,
 `CLOUDFLARE_API_TOKEN`. Local values live in one git-ignored file, `secrets/.env`,
 read by every app's Vite `envDir` and the database scripts; `secrets/.env.example` is

@@ -83,6 +83,7 @@ describe("migrations and seed on local Postgres", () => {
       "usage_counter",
       "user",
       "verification",
+      "vote",
       "voter",
       "waitlist",
       "waitlist_entry",

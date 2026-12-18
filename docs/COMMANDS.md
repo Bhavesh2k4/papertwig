@@ -16,7 +16,7 @@ All local values live in one git-ignored file, `secrets/.env`. `secrets/.env.exa
 (committed, names only, a test enforces it) is the only other file in `secrets/`. Every
 app's Vite `envDir` and the database scripts read it. A Worker gets only the secrets its
 `cloudflare.config.ts` declares, so the pages Worker sees only `PAGES_URL`, `APP_URL`,
-`FILE_LINK_KEY`, `SELF_VISIT_KEY`, `OUTBOX_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, and the jobs Worker only
+`FILE_LINK_KEY`, `SELF_VISIT_KEY`, `OUTBOX_KEY`, `VOTER_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, and the jobs Worker only
 `OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `RESEND_API_KEY`, `APP_URL` (`pnpm dev` sets `APP_URL` itself), the six `DODO_*`
 billing values and the four `DODO_ADDON_*` ids (not the webhook key), `ALERT_EMAIL`,
 `CUSTOM_HOSTNAMES_TOKEN` and `CUSTOM_HOSTNAMES_ZONE_ID`. The app Worker gets every `DODO_*` value. Deployed Workers never read it.
@@ -40,7 +40,9 @@ Local values (never reused anywhere else):
   them); `WEBHOOK_ENCRYPTION_KEY=` from `openssl rand -base64 32` (the app seals webhook
   signing secrets with it, the jobs Worker unseals them); `SELF_VISIT_KEY=` from
   `openssl rand -base64 32` (the app signs its "open the live page" links with it, the
-  pages Worker checks them and the cookie that keeps the owner's visits out of analytics).
+  pages Worker checks them and the cookie that keeps the owner's visits out of analytics);
+  `VOTER_KEY=` from `openssl rand -base64 32` (pages Worker only: signs the cookie that
+  remembers a feedback board's confirmed voter).
 - `TURNSTILE_SITE_KEY=1x00000000000000000000AA` and
   `TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`: Cloudflare's public
   always-pass test keys, for the local build and e2e (the widget then loads from
@@ -195,7 +197,7 @@ an unknown path there.
   check emails `ALERT_EMAIL` if one is missing). The key needs Webhooks: Read for that
   check.
   Pages Worker: `PAGES_URL`, `FILE_LINK_KEY`, `SELF_VISIT_KEY` and `OUTBOX_KEY` (same values
-  as the app's),
+  as the app's), `VOTER_KEY` (its own, `openssl rand -base64 32`, one per environment),
   `APP_URL` (same value as the jobs Worker's; every form page fails without it),
   `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (from that environment's Turnstile
   widget, hostname `papertwig.link`, which covers its subdomains). Jobs Worker:

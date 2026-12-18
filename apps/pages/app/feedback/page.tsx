@@ -20,15 +20,18 @@ import {
   turnstileSiteKey,
   withPagesDb,
 } from "@/lib/server.ts";
+import { VOTED_PARAM } from "@/lib/voter-confirm.ts";
 import { IdeaForm } from "./idea-form";
+import { PromoteWaiting, VoteButton } from "./vote-button";
 
 export const dynamic = "force-dynamic";
 
 type Search = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 // A project's feedback board at `<project>.<pages domain>/feedback` (Phase 7 slice 1a): its
-// approved ideas, newest first, by category, and a form to suggest one. Read from the KV
-// copy (lib/board.ts); a closed board is not found, a locked project's says it is not open.
+// approved ideas, newest first, by category, with their votes (slice 1b), and a form to
+// suggest one. Read from the KV copy (lib/board.ts); a closed board is not found, a locked
+// project's says it is not open. `?voted=1` follows an emailed vote link (lib/voter-confirm.ts).
 
 const load = cache(async () => {
   const host = (await headers()).get("host");
@@ -59,8 +62,9 @@ export default async function FeedbackPage({ searchParams }: Search) {
   const board = await load();
   if (!board) notFound();
   const { snapshot } = board;
-  const category = (await searchParams).category;
-  const chosen = typeof category === "string" ? category : undefined;
+  const query = await searchParams;
+  const chosen = typeof query.category === "string" ? query.category : undefined;
+  const justVoted = query[VOTED_PARAM] === "1" && snapshot.state === "open";
   const site = pagesSite();
   // On a custom domain Turnstile runs in a frame from the project's pages host.
   const turnstileFrame = isCustomHost(site, board.host)
@@ -78,6 +82,13 @@ export default async function FeedbackPage({ searchParams }: Search) {
           <p className="text-sm font-medium text-muted-foreground">{snapshot.projectName}</p>
           <h1 className="text-[1.75rem] leading-tight font-medium tracking-[-0.015em]">Feedback</h1>
         </header>
+        {justVoted ? (
+          <p role="status" className="rounded-xl border border-border bg-card p-4">
+            Thanks, your vote is confirmed. Votes from this browser now count in one click. The
+            counts here update within a few minutes.
+            <PromoteWaiting />
+          </p>
+        ) : null}
         {snapshot.state === "locked" ? (
           <p role="status" className="text-lg text-muted-foreground">
             This board isn't open right now.
@@ -91,7 +102,12 @@ export default async function FeedbackPage({ searchParams }: Search) {
                 turnstileFrame={turnstileFrame}
               />
             ) : null}
-            <Ideas snapshot={snapshot} chosen={chosen} />
+            <Ideas
+              snapshot={snapshot}
+              chosen={chosen}
+              turnstileSiteKey={turnstileSiteKey()}
+              turnstileFrame={turnstileFrame}
+            />
           </>
         )}
       </div>
@@ -104,7 +120,17 @@ export default async function FeedbackPage({ searchParams }: Search) {
   );
 }
 
-function Ideas({ snapshot, chosen }: { snapshot: BoardSnapshot; chosen: string | undefined }) {
+function Ideas({
+  snapshot,
+  chosen,
+  turnstileSiteKey,
+  turnstileFrame,
+}: {
+  snapshot: BoardSnapshot;
+  chosen: string | undefined;
+  turnstileSiteKey: string;
+  turnstileFrame: string | undefined;
+}) {
   const ideas = ideasIn(snapshot, chosen);
   const current = snapshot.categories.some((c) => c.id === chosen) ? chosen : undefined;
   const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
@@ -155,6 +181,13 @@ function Ideas({ snapshot, chosen }: { snapshot: BoardSnapshot; chosen: string |
                   <span>{names.get(i.categoryId)}</span>
                 ) : null}
               </p>
+              <VoteButton
+                ideaId={i.id}
+                title={i.title}
+                votes={i.votes}
+                turnstileSiteKey={turnstileSiteKey}
+                turnstileFrame={turnstileFrame}
+              />
             </li>
           ))}
         </ul>

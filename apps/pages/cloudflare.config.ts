@@ -101,6 +101,13 @@ export default defineConfig({
       // as the app's and jobs': secrets/.env locally, cf for deployed Workers.
       QUEUE: bindings.queue({ name: outboxQueue(mode).name }),
       OUTBOX_KEY: bindings.secret(),
+      // Feedback votes (Phase 7 slice 1b). VOTER_KEY signs the cookie that remembers a
+      // voter who opened their emailed link (core vote.ts); the pages Worker's own, so
+      // changing it only forgets those browsers: secrets/.env locally, cf for deployed
+      // Workers. VOTE_REBUILD_SECONDS is how long a vote's board rebuild waits, so a burst
+      // of votes is one KV write (0 to 480); not secret.
+      VOTER_KEY: bindings.secret(),
+      VOTE_REBUILD_SECONDS: bindings.text("300"),
       // Checks the app's short-lived links to visitors' files (core file-link.ts). Same
       // value as the app's: secrets/.env locally, cf for deployed Workers.
       FILE_LINK_KEY: bindings.secret(),

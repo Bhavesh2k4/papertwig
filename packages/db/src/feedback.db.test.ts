@@ -114,13 +114,13 @@ describe("opening a board and its settings", () => {
       BoardSnapshotPayload.parse(await unseal(key, job?.id ?? "", job?.payload ?? "")),
     ).toEqual({ boardId: b?.id });
 
-    // A job waits already: the next change adds none (that job reads the board when it runs).
+    // An owner's change shows at once: it adds a job even while one waits (such as a vote's,
+    // which is delayed). Visitors' rebuilds wait for it instead (public-vote.db.test.ts).
     const closed = await saveBoardSettings(ws, db, key, p.id, {
       enabled: false,
       allowNewIdeas: false,
     });
-    expect(closed).toEqual({ ok: true, jobIds: [] });
-    // Once that job has started, a change queues another.
+    expect(closed.ok && closed.jobIds.length).toBe(1);
     await built(b?.id ?? "");
     const again = await openBoard(ws, db, key, p.id);
     expect(again.ok && again.jobIds.length).toBe(1);
@@ -255,7 +255,7 @@ describe("approving and the board's copy", () => {
     const built = await db.transaction((tx) => takeBoardForSnapshot(tx, b?.id ?? ""));
     expect(built?.projectSlug).toBe(p.slug);
     expect(built?.snapshot).toMatchObject({
-      v: 1,
+      v: 2,
       state: "open",
       projectName: "Acme",
       allowNewIdeas: true,
@@ -269,6 +269,7 @@ describe("approving and the board's copy", () => {
           categoryId: cat?.id,
           author: "Ana",
           status: "open",
+          votes: 0,
         },
       ],
     });

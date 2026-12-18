@@ -3,7 +3,8 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 07-acorn-feedback (plan approved 2026-12-18, in the phase file;
-DECISIONS); slice 1a built on `phase7-1a-board` (not pushed), slice 1b next. Phase 6b is done (PRs #78 to #83); still open there, the owner
+DECISIONS); slice 1a merged (PR #85); slice 1b built on `phase7-1b-votes` (not pushed),
+slice 2 next. Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
 merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77); still open
 there, owner checks on preview: a switch down at the renewal, plans while Indian-card
@@ -15,6 +16,36 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 7 slice 1b: confirmed voting, 2026-12-18
+
+- Each approved idea on the board has a Vote button with its count. A browser the host
+  remembers votes and takes back in one click; any other gives an email (Turnstile,
+  honeypot) and the vote waits for the emailed link (`/feedback/verify`, posted by the
+  page like the waitlist's). Opening it counts the voter's waiting votes, remembers the
+  browser (`pt_voter` cookie) and returns to the board with a thank-you. The dashboard's
+  Ideas show each idea's votes.
+- Counts come from `vote` rows when the snapshot is built (`v: 2`); a vote's rebuild is
+  sent after `VOTE_REBUILD_SECONDS`, owner changes at once. The hourly check run deletes
+  votes and voters left unconfirmed for 30 days. New email `board.verify_email`.
+- Migration 0033: `vote`; `voter.token_hash` and `voter.sent_at`; `idea` gets a
+  (workspace_id, id) key for the vote's foreign key (moved above it by hand). Not on
+  preview or production yet (next deploy, with 0032).
+- New variables: `VOTER_KEY`, secret, pages Worker only: 32 random bytes, base64
+  (`openssl rand -base64 32`), one value per environment. Added to the local
+  `secrets/.env` (generated), `.env.example` (`VOTER_KEY`, `PREVIEW_VOTER_KEY`,
+  `PRODUCTION_VOTER_KEY`, names only) and CI's generated file; the owner sets preview and
+  production with cf before the next deploy (cf deploy fails without it).
+  `VOTE_REBUILD_SECONDS`, not secret, pages Worker only, in its config ("300").
+- Tested: unit 1,870 (core vote cookie and body, pages vote and confirm routes, board v2,
+  jobs `board.verify_email`, email template), db 450 (votes by email and from a
+  remembered browser, links once and for 7 days, per-vote confirmation, six concurrent
+  votes, one rebuild per burst, cleanup, A/B isolation and cascades for `vote`), e2e
+  `feedback.spec.ts` (vote by email on a phone, open the link, take back and vote again
+  in one click, the owner's count), full e2e 165, build, screenshots at 390 and 1440px.
+  Not tested: a real delayed queue message and KV write (no jobs Worker in e2e), a real email, a custom
+  domain's board.
+- Not in 1b: the waitlist-browser skip (PRODUCT, later), sort and search (slice 2).
 
 ## Phase 7 slice 1a: board, ideas, approval queue, 2026-12-18
 

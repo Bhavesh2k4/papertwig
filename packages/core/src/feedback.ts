@@ -93,7 +93,8 @@ export const CategoryId = z.uuid("That category was not found.");
  * project is past the plan's limit; neither shows any idea.
  */
 export const BoardSnapshot = z.object({
-  v: z.literal(1),
+  /** 2 from slice 1b (votes); a copy of another version reads as missing and is rebuilt. */
+  v: z.literal(2),
   state: z.enum(["open", "off", "locked"]),
   projectName: z.string(),
   allowNewIdeas: z.boolean(),
@@ -109,6 +110,8 @@ export const BoardSnapshot = z.object({
       /** The name the author gave, or null ("Someone"). Never an email. */
       author: z.string().nullable(),
       status: IdeaStatus,
+      /** Confirmed votes when the copy was built. */
+      votes: z.number().int().nonnegative(),
       createdAt: z.string(),
     }),
   ),

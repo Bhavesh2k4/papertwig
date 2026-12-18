@@ -323,6 +323,7 @@ describe("changes and the debounced job", () => {
       "workspace.invite": none,
       "board.snapshot": none,
       "board.delete": none,
+      "board.verify_email": none,
       "waitlist.positions": async (job, tx) => {
         const { formId } = job.data as { formId: string };
         seen.push(`${job.workspaceId}/${formId}`);

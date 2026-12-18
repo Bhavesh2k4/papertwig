@@ -82,6 +82,7 @@ export {
 export {
   BoardDeletePayload,
   BoardSnapshotPayload,
+  BoardVerifyPayload,
   DOMAIN_FOLLOW_DELAY_S,
   DOMAIN_FOLLOW_ROUNDS,
   DomainCheckPayload,

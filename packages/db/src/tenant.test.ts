@@ -36,6 +36,8 @@ const GLOBAL_INDEXES = new Set([
   "webhook_delivery_due_idx", // the jobs Worker's minute task: due webhook deliveries, all workspaces
   "webhook_delivery_created_idx", // the jobs Worker's daily cleanup of old deliveries, all workspaces
   "custom_domain_status_checked_idx", // the jobs Worker's custom domain check, all workspaces
+  "vote_pending_idx", // the jobs Worker's hourly cleanup of votes never confirmed, all workspaces
+  "voter_unconfirmed_idx", // the jobs Worker's hourly cleanup of voters never confirmed, all workspaces
 ]);
 
 // Modules in packages/db/src that are not tenant repositories.
@@ -53,6 +55,7 @@ const GLOBAL_MODULES = new Set([
   "public-form.ts", // public pages and jobs: the workspace comes from the host's project
   "public-submission.ts", // public pages: the workspace comes from the host's project
   "public-upload.ts", // public pages and jobs: the workspace comes from the host's project
+  "public-vote.ts", // pages and jobs: the host's project, or all workspaces for the cleanup
   "public-waitlist.ts", // public pages and jobs: the host's project, or the outbox row
   "public-waitlist-status.ts", // public pages: the entry the token finds on the host's project
   "remote.ts",

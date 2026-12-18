@@ -178,9 +178,10 @@ for the rest of the period now, fewer apply at the renewal, and nobody is remove
 response; digests and sign-in links do not count against the allowance. Free's 100 are
 for waitlist and voter verification only. Paid plans can also switch on instant
 response emails, which count, and a thank-you email to the person who responded (forms
-with an Email question, not waitlists), which counts too. Acorn Feedback does not send a voter a second verification if
-the same browser already confirmed that email on the same project's waitlist (the email
-alone is not proof: anyone could type it). Over the allowance, new
+with an Email question, not waitlists), which counts too. Later (not in Phase 7 slice 1b, owner
+2026-12-18): Acorn Feedback does not send a voter a second verification if the same browser
+already confirmed that email on the same project's waitlist (the email alone is not proof:
+anyone could type it). Over the allowance, new
 signups are saved but stay unverified until the next month, an upgrade or an email pack;
 nothing is refused and there is no surprise bill (owner confirmed). Email packs and extra domains are
 billing add-ons (Phase 6); until then paid workspaces stop at their allowance.

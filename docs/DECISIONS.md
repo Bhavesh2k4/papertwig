@@ -2,6 +2,45 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-18: Phase 7 slice 1b (confirmed voting)
+
+- Owner (as proposed, 2026-12-18):
+  - **A browser is remembered by a signed cookie** (`pt_voter`: the voter's id and an
+    HMAC with a new secret, `VOTER_KEY`, pages Worker only; host-only, HttpOnly, a year).
+    Rotating the key only forgets browsers; the votes are rows.
+  - **Each vote is confirmed on its own** (`vote.confirmed_at`): a vote from a browser
+    not remembered waits for a new emailed link, even when that address was confirmed
+    before, since anyone could type it. ARCHITECTURE's "counted while the voter is
+    confirmed" is replaced.
+  - **No skip for a browser confirmed on the project's waitlist** for now (PRODUCT keeps
+    it as later).
+  - **Vote rebuilds wait `VOTE_REBUILD_SECONDS`** (pages config, 300, not secret): the job
+    is sent with that delay, so a burst of votes is one KV write. 60 once on Workers Paid.
+  - **Writing an idea does not vote for it.**
+- Also decided while building, for the owner to check:
+  - `VOTE_REBUILD_SECONDS` stops at 480: past the 10 minutes after which a waiting
+    rebuild counts as lost, every vote would add another job.
+  - The owner's and members' changes now always add a rebuild job, even while a vote's
+    delayed one waits, so they still show at once (`queueBoardSnapshots(..., { force })`).
+  - The page sends the state wanted (`vote: true | false`), never a toggle, so a retry or
+    double click ends the same. Taking a vote back needs a remembered browser; without one
+    the page says the browser no longer remembers the email.
+  - Which ideas this browser voted for lives in its localStorage (no query per view);
+    waiting votes turn into votes when the link is opened in the same browser. The
+    counts on the board lag by up to `VOTE_REBUILD_SECONDS`, and the page says so after
+    confirming.
+  - The confirm page reads no database: a dead link is found when it posts.
+  - A new link at most every 10 minutes per voter (the waitlist's wait); the link is
+    live 7 days and works once. Over the email allowance nothing is sent and the votes
+    wait, as waitlist signups do.
+  - The hourly check run deletes votes waiting more than 30 days, and voters never
+    confirmed in that time with no idea and no vote left (their ideas keep them).
+  - Votes share the submit rate limit (10 a minute per address), keyed apart (`vote:`,
+    `voter:`); a voter can need a pause after ten quick votes.
+  - The dashboard shows each idea's confirmed votes; never who voted.
+- Change if: KV writes or Neon hours run short (raise the delay), voters complain about
+  confirming again in a new browser, or the rate limit gets in honest voters' way.
+
 ## 2026-12-18: Phase 7 slice 1a (board, ideas, approval queue)
 
 - Owner (as proposed, 2026-12-18):
