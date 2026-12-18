@@ -4,12 +4,13 @@ import {
   type BoardSnapshot,
   boardState,
   PUBLIC_IDEA_STATUSES,
+  RECENT_DAYS,
   type SubmitIdeaBody,
 } from "@papertwig/core/feedback";
 import { PLANS } from "@papertwig/core/plans";
 import { normaliseEmail } from "@papertwig/core/waitlist";
 import { canonicalEmail } from "@papertwig/core/waitlist-referral";
-import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, type SQL, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { inAccountOf } from "./account.ts";
 import { type Db, insertResolvedOutbox, type Tx } from "./outbox.ts";
@@ -208,22 +209,65 @@ async function buildBoard(
         .orderBy(desc(idea.createdAt), desc(idea.id))
         .limit(BOARD_SNAPSHOT_IDEAS)
     : [];
+  const builtAt = new Date();
+  const recent = open ? await recentVoteDays(db, ws, row.boardId, builtAt) : new Map();
   return {
     boardId: row.boardId,
     workspaceId: ws,
     projectSlug: row.projectSlug,
     snapshot: {
-      v: 2,
+      v: 3,
       state,
       projectName: row.projectName,
       allowNewIdeas: row.allowNewIdeas,
       badge: !plan.badgeRemovable,
       categories,
-      ideas: ideas.map((i) => ({ ...i, createdAt: i.createdAt.toISOString() })),
-      builtAt: new Date().toISOString(),
+      ideas: ideas.map((i) => {
+        const days = recent.get(i.id);
+        return { ...i, createdAt: i.createdAt.toISOString(), ...(days ? { recent: days } : {}) };
+      }),
+      builtAt: builtAt.toISOString(),
     },
   };
 }
+
+/**
+ * Votes confirmed on each of the last RECENT_DAYS days (UTC) per idea of the board, the
+ * build's day first, for Trending (core recentVotes). Ideas with none are left out.
+ */
+async function recentVoteDays(
+  db: Db | Tx,
+  ws: string,
+  boardId: string,
+  builtAt: Date,
+): Promise<Map<string, number[]>> {
+  const today = Math.floor(builtAt.getTime() / DAY_MS);
+  const since = new Date((today - (RECENT_DAYS - 1)) * DAY_MS);
+  const rows = await db
+    .select({
+      ideaId: vote.ideaId,
+      day: sql<number>`floor(extract(epoch from ${vote.confirmedAt}) / 86400)`.mapWith(Number),
+      n: count(),
+    })
+    .from(vote)
+    .innerJoin(
+      idea,
+      and(eq(idea.workspaceId, ws), eq(idea.id, vote.ideaId), eq(idea.boardId, boardId)),
+    )
+    .where(and(eq(vote.workspaceId, ws), gte(vote.confirmedAt, since)))
+    .groupBy(vote.ideaId, sql`2`);
+  const days = new Map<string, number[]>();
+  for (const r of rows) {
+    const age = today - r.day;
+    if (age < 0 || age >= RECENT_DAYS) continue;
+    const counts = days.get(r.ideaId) ?? Array<number>(RECENT_DAYS).fill(0);
+    counts[age] = (counts[age] ?? 0) + r.n;
+    days.set(r.ideaId, counts);
+  }
+  return days;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A confirmed vote count per idea, for a select on `idea`. */
 function confirmedVotes(ws: string) {

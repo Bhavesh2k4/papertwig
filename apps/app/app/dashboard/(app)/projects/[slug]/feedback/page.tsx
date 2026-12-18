@@ -1,4 +1,5 @@
 import { pagesHost } from "@papertwig/core";
+import { ideaIndex, similarIdeas } from "@papertwig/core/idea-search";
 import { getBoard, ideaCounts, listIdeas, type OwnerIdea } from "@papertwig/db/feedback";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
@@ -48,7 +49,7 @@ export default async function FeedbackPage({
   const params = await searchParams;
   const tab = params.tab === "settings" ? "settings" : "ideas";
   const group: Group = GROUPS.find((g) => g.key === params.show)?.key ?? "pending";
-  const { project, board, ideas, counts } = await withProject(
+  const { project, board, ideas, counts, onBoard } = await withProject(
     slug,
     async ({ db, workspace, project }) => {
       const board = await getBoard(workspace.id, db, project.id);
@@ -58,6 +59,11 @@ export default async function FeedbackPage({
         board,
         ideas: show ? await listIdeas(workspace.id, db, project.id, group) : [],
         counts: show ? await ideaCounts(workspace.id, db, project.id) : null,
+        // The approval queue shows likely duplicates among the ideas already on the board.
+        onBoard:
+          show && group === "pending"
+            ? await listIdeas(workspace.id, db, project.id, "public")
+            : [],
       };
     },
   );
@@ -155,7 +161,12 @@ export default async function FeedbackPage({
                 </Link>
               ))}
             </nav>
-            <IdeaList projectId={project.id} ideas={ideas} group={group} />
+            <IdeaList
+              projectId={project.id}
+              ideas={ideas}
+              group={group}
+              duplicates={likelyDuplicates(ideas, onBoard)}
+            />
           </section>
         )}
       </div>
@@ -169,14 +180,32 @@ const EMPTY: Record<Group, string> = {
   declined: "No declined ideas.",
 };
 
+/**
+ * For each waiting idea, up to three ideas on the board with a similar title (core
+ * similarIdeas, as the public form uses), so a duplicate can be declined.
+ */
+function likelyDuplicates(waiting: OwnerIdea[], onBoard: OwnerIdea[]): Map<string, OwnerIdea[]> {
+  const found = new Map<string, OwnerIdea[]>();
+  if (waiting.length === 0 || onBoard.length === 0) return found;
+  const index = ideaIndex(onBoard);
+  const byId = new Map(onBoard.map((i) => [i.id, i]));
+  for (const idea of waiting) {
+    const same = similarIdeas(index, idea.title).flatMap((id) => byId.get(id) ?? []);
+    if (same.length > 0) found.set(idea.id, same);
+  }
+  return found;
+}
+
 function IdeaList({
   projectId,
   ideas,
   group,
+  duplicates,
 }: {
   projectId: string;
   ideas: OwnerIdea[];
   group: Group;
+  duplicates: Map<string, OwnerIdea[]>;
 }) {
   if (ideas.length === 0) {
     return (
@@ -212,6 +241,7 @@ function IdeaList({
                 </span>
               ) : null}
             </p>
+            <Duplicates ideas={duplicates.get(i.id) ?? []} />
           </div>
           <IdeaDecision
             projectId={projectId}
@@ -272,6 +302,22 @@ function Settings({
         ) : null}
         <AddCategoryForm projectId={projectId} />
       </section>
+    </div>
+  );
+}
+
+function Duplicates({ ideas }: { ideas: OwnerIdea[] }) {
+  if (ideas.length === 0) return null;
+  return (
+    <div className="mt-1 grid gap-1 text-[0.8125rem]" data-testid="likely-duplicates">
+      <p className="font-semibold">Possibly already on the board:</p>
+      <ul className="grid gap-0.5 text-muted-foreground">
+        {ideas.map((d) => (
+          <li key={d.id} className="break-words">
+            {d.title} · {d.votes} {d.votes === 1 ? "vote" : "votes"}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

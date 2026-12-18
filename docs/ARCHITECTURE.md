@@ -567,7 +567,7 @@ This is how it would go, so a change is a new adapter and a move of customers, n
      still arrive), remove the Dodo adapter, route and variables.
   Rollback: send new checkouts back to Dodo; the moved customers stay where they are.
 
-**Feedback board** (Phase 7; slices 1a and 1b built). Built to keep Neon's compute hours low:
+**Feedback board** (Phase 7; slices 1a, 1b and 2 built). Built to keep Neon's compute hours low:
 reading the board, an idea, the roadmap, the changelog or its feed reads the project's
 snapshot in KV, not Postgres (unlike a form view, which asks Postgres for the live
 version). Only when there is no snapshot (never built, or KV not caught up) does the pages
@@ -578,8 +578,9 @@ outbox row if none is waiting (one waiting longer than 10 minutes counts as lost
 jobs Worker clears the mark, then rebuilds the snapshot (`board/<project slug>` in the
 SNAPSHOTS KV, since the host gives the slug without a query: state open, off or locked,
 the project's name, the badge, categories, and up to 2,000 newest approved ideas with the
-author's name or none, never an email, and their confirmed vote counts; later slices add
-statuses, replies, comments and posts) and writes it before its transaction commits (`packages/db/src/public-board.ts`).
+author's name or none, never an email, their confirmed vote counts and, for Trending, each
+idea's votes per day for the last 7 days (UTC); later slices add statuses, replies,
+comments and posts) and writes it before its transaction commits (`packages/db/src/public-board.ts`).
 The owner's and members' changes add a job even while one waits and are enqueued at once;
 a vote's job is sent with a delay of `VOTE_REBUILD_SECONDS` (pages Worker setting, 300:
 Cloudflare's free KV takes 1,000 writes a day; set it to 60 on Workers Paid; at most 480,
@@ -604,8 +605,12 @@ remembered waits for a new link, even for an address confirmed before (anyone co
 it). Which ideas this browser voted for is kept in its localStorage, so the page makes no
 query. The jobs Worker's hourly check run deletes votes still waiting after 30 days, and
 voters never confirmed in that time with no idea and no vote left. Rotating `VOTER_KEY`
-only forgets browsers: votes are rows, not derived from it. Search and similar ideas run in the
-visitor's browser over the snapshot (MiniSearch), never a query per key press.
+only forgets browsers: votes are rows, not derived from it. Sorting (top, new, trending) is done by the
+page from the snapshot: Trending drops the days that have passed since it was built, which
+is exact because any vote rebuilds it, so no daily job runs. Search and similar ideas run
+in the visitor's browser over the ideas on the page (MiniSearch, core `idea-search.ts`),
+never a query per key press; the dashboard's approval queue uses the same code for likely
+duplicates.
 
 **Jobs schedule** (DECISIONS 2026-12-18). Neon's free plan counts every hour the database
 is awake (100 a month a project), and it sleeps after 5 minutes without a query. So the

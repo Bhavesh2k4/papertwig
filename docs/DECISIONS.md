@@ -2,6 +2,29 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-18: Phase 7 slice 2 (finding ideas)
+
+- Owner (as proposed, 2026-12-18):
+  - **The board opens sorted by Top** (most votes; ties to the newer idea). New and
+    Trending are links (`?sort=new`, `?sort=trending`), kept with the category.
+  - **Fifty ideas at a time**, with "Show more"; the search covers all of them.
+  - **Similar ideas match titles only**, while a title is typed and in the approval queue.
+  - **The approval queue compares a waiting idea with the ideas on the board only.**
+  - **MiniSearch** (MIT, 7.2.0, about 5.6 kB gzipped, no dependencies) in `packages/core`.
+- Also decided while building, for the owner to check:
+  - **Trending without a daily job:** the snapshot (now `v: 3`) keeps each idea's votes per
+    day for the last 7 days (UTC); the page drops the days passed since it was built. Any
+    vote rebuilds the snapshot, so those days had none and the count is exact.
+  - Search needs every word typed (a word's start or a small typo counts) and keeps the
+    chosen order. Similar ideas need at least half of the title's meaningful words (common
+    words like "add", "the", "please" are ignored) and show at most three, each with its
+    Vote button, so a visitor can vote instead of posting a duplicate.
+  - The vote's email box is no longer a `<form>` (a fieldset with its own button and
+    Enter), so it can sit inside "Suggest an idea".
+  - The search box keeps words typed before the page's script ran (a slow phone).
+- Change if: boards outgrow 2,000 ideas on the page, or similar ideas miss or over-match
+  in real use (tune the stop words or the half-the-words rule).
+
 ## 2026-12-18: Phase 7 slice 1b (confirmed voting)
 
 - Owner (as proposed, 2026-12-18):

@@ -44,5 +44,5 @@ export async function loadBoard(
 function isBoard(value: unknown): value is BoardSnapshot {
   if (typeof value !== "object" || value === null) return false;
   const v = value as { v?: unknown; ideas?: unknown; categories?: unknown };
-  return v.v === 2 && Array.isArray(v.ideas) && Array.isArray(v.categories);
+  return v.v === 3 && Array.isArray(v.ideas) && Array.isArray(v.categories);
 }

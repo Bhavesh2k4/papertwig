@@ -44,6 +44,7 @@ Run each command from the app that needs it and follow its current docs.
 | CSV | `papaparse` plus our formula escaping (installed in `packages/core` 2026-12-13; `csv.ts` since Phase 5 slice 3) | MIT |
 | QR codes | `qrcode` (1.5.4 installed in `packages/core` 2026-12-14, encoder only; `@types/qrcode` dev); `jsqr` (Apache-2.0, 1.4.0, root dev, decodes in e2e) | MIT |
 | RSS | `feed` | MIT |
+| Searching ideas in the browser | `minisearch` (7.2.0 installed in `packages/core` 2026-12-18; core `idea-search.ts`: search box, similar ideas, the approval queue's duplicates) | MIT |
 | IDs | `uuidv7`, `nanoid` | Apache-2.0, MIT |
 | Default avatars | `@dicebear/core` (lite) and `@dicebear/styles` (Thumbs), drawn on the server | MIT, artwork CC0-1.0 |
 | Disposable email list | `mailchecker` (its `blacklist()`; installed 2026-12-12) | MIT |

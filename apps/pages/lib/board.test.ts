@@ -8,7 +8,7 @@ if (!parsed) throw new Error("bad setting");
 const site: PagesSite = parsed;
 
 const snapshot: BoardSnapshot = {
-  v: 2,
+  v: 3,
   state: "open",
   projectName: "Acme",
   allowNewIdeas: true,
@@ -40,7 +40,7 @@ describe("loadBoard", () => {
   });
 
   it("without a copy (or an old format), reads the database once and queues a rebuild", async () => {
-    for (const kv of [null, { v: 0, ideas: [] }, { ...snapshot, v: 1 }]) {
+    for (const kv of [null, { v: 0, ideas: [] }, { ...snapshot, v: 2 }]) {
       const d = deps(kv, { boardId: "b", snapshot });
       expect(await loadBoard(site, "acme.papertwig.link", d)).toMatchObject({ source: "db" });
       expect(d.readFromDb).toHaveBeenCalledTimes(1);

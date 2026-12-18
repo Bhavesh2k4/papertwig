@@ -93,8 +93,11 @@ export const CategoryId = z.uuid("That category was not found.");
  * project is past the plan's limit; neither shows any idea.
  */
 export const BoardSnapshot = z.object({
-  /** 2 from slice 1b (votes); a copy of another version reads as missing and is rebuilt. */
-  v: z.literal(2),
+  /**
+   * 3 from slice 2 (recent votes); 2 added votes. A copy of another version reads as
+   * missing and is rebuilt.
+   */
+  v: z.literal(3),
   state: z.enum(["open", "off", "locked"]),
   projectName: z.string(),
   allowNewIdeas: z.boolean(),
@@ -112,6 +115,11 @@ export const BoardSnapshot = z.object({
       status: IdeaStatus,
       /** Confirmed votes when the copy was built. */
       votes: z.number().int().nonnegative(),
+      /**
+       * Votes confirmed on each of the last RECENT_DAYS days (UTC), the day the copy was
+       * built first; left out when there were none. See recentVotes.
+       */
+      recent: z.array(z.number().int().nonnegative()).length(7).optional(),
       createdAt: z.string(),
     }),
   ),
@@ -137,6 +145,52 @@ export function ideasIn(
 ): BoardSnapshot["ideas"] {
   if (!categoryId || !snapshot.categories.some((c) => c.id === categoryId)) return snapshot.ideas;
   return snapshot.ideas.filter((i) => i.categoryId === categoryId);
+}
+
+/** The board's orders (slice 2): most votes, newest, most votes in the last week. */
+export const IDEA_SORTS = ["top", "new", "trending"] as const;
+export type IdeaSort = (typeof IDEA_SORTS)[number];
+export const DEFAULT_IDEA_SORT: IdeaSort = "top";
+
+/** Trending counts votes from this many days (UTC), today included. */
+export const RECENT_DAYS = 7;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const utcDay = (iso: string | Date) => Math.floor(new Date(iso).getTime() / DAY_MS);
+
+/**
+ * An idea's votes in the RECENT_DAYS days up to `now`, from its copy's daily counts. Exact
+ * without rebuilding the copy each day: any vote rebuilds it, so the days since it was
+ * built had none, and the counts that fall out of the window are simply dropped.
+ */
+export function recentVotes(
+  idea: Pick<BoardSnapshot["ideas"][number], "recent">,
+  builtAt: string,
+  now: Date,
+): number {
+  if (!idea.recent) return 0;
+  const age = Math.max(0, utcDay(now) - utcDay(builtAt));
+  return idea.recent.reduce((sum, n, i) => (i + age < RECENT_DAYS ? sum + n : sum), 0);
+}
+
+/** The sort a board's address asks for (`?sort=`), else the default. */
+export function ideaSort(value: unknown): IdeaSort {
+  return IDEA_SORTS.find((s) => s === value) ?? DEFAULT_IDEA_SORT;
+}
+
+/** Ideas in a board's order; ties go to the newer idea. Does not change `ideas`. */
+export function sortIdeas<
+  T extends Pick<BoardSnapshot["ideas"][number], "votes" | "recent" | "createdAt" | "id">,
+>(ideas: readonly T[], sort: IdeaSort, builtAt: string, now: Date): T[] {
+  const newer = (a: T, b: T) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
+  const recent = new Map(ideas.map((i) => [i.id, recentVotes(i, builtAt, now)]));
+  const order: Record<IdeaSort, (a: T, b: T) => number> = {
+    new: newer,
+    top: (a, b) => b.votes - a.votes || newer(a, b),
+    trending: (a, b) =>
+      (recent.get(b.id) ?? 0) - (recent.get(a.id) ?? 0) || b.votes - a.votes || newer(a, b),
+  };
+  return [...ideas].sort(order[sort]);
 }
 
 /** Problems with a sent idea, by field, for the form to show. */

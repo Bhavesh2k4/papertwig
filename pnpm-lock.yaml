@@ -531,6 +531,9 @@ importers:
       mailchecker:
         specifier: 6.0.21
         version: 6.0.21
+      minisearch:
+        specifier: 7.2.0
+        version: 7.2.0
       papaparse:
         specifier: 5.7.1
         version: 5.7.1
@@ -4532,6 +4535,9 @@ packages:
         optional: true
       uglify-js:
         optional: true
+
+  minisearch@7.2.0:
+    resolution: {integrity: sha512-dqT2XBYUOZOiC5t2HRnwADjhNS2cecp9u+TJRiJ1Qp/f5qjkeT5APcGPjHw+bz89Ms8Jp+cG4AlE+QZ/QnDglg==}
 
   mri@1.2.0:
     resolution: {integrity: sha512-tzzskb3bG8LvYGFF/mDTpq3jpI6Q9wc3LEmBaghu+DdCssd1FakN7Bc0hVNmEyGq1bq3RgfkCb3cmQLpNPOroA==}
@@ -9540,6 +9546,8 @@ snapshots:
       postcss: 8.5.34
       sharp: 0.35.6(@types/node@26.6.11)
       svgo: 4.1.0
+
+  minisearch@7.2.0: {}
 
   mri@1.2.0: {}
 

@@ -48,6 +48,8 @@ No new frequent cron touches the database.
    ideas run in the visitor's browser over the ideas already on the page (MiniSearch:
    word, prefix and typo matching), never as a database query per key press. The
    approval queue shows likely duplicates beside each waiting idea, from the same code.
+   Built 2026-12-18 (DECISIONS): Top by default, 50 at a time, titles only for similar
+   ideas; Trending from the snapshot's daily counts, no daily job.
 3. **Owner tools.** Merge duplicates (votes kept, each voter counted once; comments move;
    the merged idea's link goes to the one it joined; no unmerge, and the button says so);
    one official reply per idea (not a comment thread); add an idea or a vote for a
