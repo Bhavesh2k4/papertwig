@@ -8,6 +8,8 @@ import {
   importSealKey,
   type OutboxMessage,
   type PagesSite,
+  POSITIONS_NUDGE,
+  POSITIONS_NUDGE_DELAY_S,
   parsePagesUrl,
   parseSignupEmails,
 } from "@papertwig/core";
@@ -188,8 +190,8 @@ export function appOrigin(): string {
 
 /**
  * Hands an outbox row to the queue. If the send fails, the row stays and the jobs
- * Worker's sweeper enqueues it within about three minutes, so a failure here is logged
- * and not shown to the person.
+ * Worker's next check run enqueues it (within the hour), so a failure here is logged and
+ * not shown to the person.
  */
 export async function enqueue(jobId: string | null): Promise<void> {
   if (!jobId) return;
@@ -197,6 +199,18 @@ export async function enqueue(jobId: string | null): Promise<void> {
     await env.QUEUE.send({ id: jobId } satisfies OutboxMessage);
   } catch (err) {
     log.warn("outbox.enqueue", { jobId, error: err instanceof Error ? err.name : "unknown" });
+  }
+}
+
+/**
+ * Tells the jobs Worker, a minute from now, that a waitlist's positions changed (an entry
+ * removed). Its next check run finds the change anyway, so a failure is logged.
+ */
+export async function nudgePositions(): Promise<void> {
+  try {
+    await env.QUEUE.send(POSITIONS_NUDGE, { delaySeconds: POSITIONS_NUDGE_DELAY_S });
+  } catch (err) {
+    log.warn("positions.nudge", { error: err instanceof Error ? err.name : "unknown" });
   }
 }
 

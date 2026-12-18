@@ -21,8 +21,8 @@ import { submission } from "./submission.ts";
 // out; `referral_boost` the places a counted referral is worth (core waitlist-position.ts).
 // Positions are recalculated by a job, at most once a minute: anything that can move them
 // adds one to `positions_version` (a confirm, here; deleting a confirmed entry, by the
-// trigger in migration 0013), and the jobs Worker's minute task queues a job when it is
-// ahead of `positions_queued_version` and the last was queued a minute ago or more. Version
+// trigger in migration 0013), and the jobs Worker (nudged, or at a check run) queues a job
+// when it is ahead of `positions_queued_version` and the last was queued a minute ago or more. Version
 // numbers, not times: a change that commits just after a job was queued is never missed.
 export const waitlist = pgTable(
   "waitlist",
@@ -49,7 +49,7 @@ export const waitlist = pgTable(
       foreignColumns: [form.workspaceId, form.id],
     }).onDelete("cascade"),
     unique("waitlist_workspace_form_unique").on(t.workspaceId, t.formId),
-    // The jobs Worker's minute task looks for changed waitlists across all workspaces.
+    // The jobs Worker looks for changed waitlists across all workspaces.
     index("waitlist_positions_due_idx")
       .on(t.formId)
       .where(sql`${t.positionsVersion} <> ${t.positionsQueuedVersion}`),

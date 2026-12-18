@@ -9,6 +9,9 @@ import {
   importSealKey,
   type OutboxMessage,
   PLANS,
+  POSITIONS_NUDGE,
+  POSITIONS_NUDGE_DELAY_S,
+  PositionsNudge,
   RESPONSE_DIGEST_CRON,
 } from "@papertwig/core";
 import type { BillingProvider } from "@papertwig/core/billing";
@@ -20,7 +23,7 @@ import {
   domainsToCheck,
 } from "@papertwig/db/custom-domain-check";
 import type { Db } from "@papertwig/db/outbox";
-import { findStaleOutbox, processOutboxMessage } from "@papertwig/db/outbox";
+import { findStaleOutbox, insertResolvedOutbox, processOutboxMessage } from "@papertwig/db/outbox";
 import { readSnapshotSource } from "@papertwig/db/public-form";
 import { sweepUnattachedUploads } from "@papertwig/db/public-upload";
 import { takeEmail } from "@papertwig/db/public-waitlist";
@@ -58,9 +61,15 @@ import { deleteFiles, fileKey } from "@papertwig/platform/files";
 import { log } from "@papertwig/platform/log";
 import { z } from "zod";
 import { consume } from "./consume.ts";
-import { createHandlers } from "./handlers.ts";
+import { createHandlers, type Later, WEBHOOKS_SEND } from "./handlers.ts";
+import { isCheckRun, isHourlyRun, parseCheckEvery, wakeDelays } from "./schedule.ts";
 import { rollUpFormStats } from "./stats-rollup.ts";
 import { sendDueWebhooks } from "./webhook-send.ts";
+
+// The regular checks (schedule.ts) run every CHECK_EVERY_MINUTES, an hour unless set
+// lower: the outbox sweep, the upload sweep, the billing and domain checks, and webhook
+// deliveries and waitlist positions that a lost queue message left waiting. Between them
+// the minute task doesn't touch the database, so Neon can sleep (DECISIONS 2026-12-18).
 
 // Unprocessed rows older than this were probably never enqueued (the app's queue send
 // failed after the row was written). Duplicate messages are harmless.
@@ -68,39 +77,43 @@ const STALE_AFTER_MS = 2 * 60_000;
 const SWEEP_LIMIT = 50;
 
 // Visitors' files never attached to a response are deleted after a day (ARCHITECTURE.md,
-// Upload). Every ten minutes, a batch at a time.
+// Upload), a batch at a time.
 const UNATTACHED_AFTER_MS = 24 * 3600_000;
 const UPLOAD_SWEEP_LIMIT = 200;
-const UPLOAD_SWEEP_EVERY_MINUTES = 10;
 
-// The billing check (Phase 6 slice 5): every 10 minutes, at minute 3, 13, 23 and so on;
-// the webhook endpoint too at minute 3. It runs as a queue message, not in this minute
-// task, so its requests to Dodo don't share this run's budget (Workers Free: 50 a run;
-// customer webhooks take up to 36). A lost message is made up for 10 minutes later.
-const BILLING_CHECK_EVERY_MINUTES = 10;
-const BILLING_CHECK_MINUTE = 3;
+// The billing check (Phase 6 slice 5), in each check run; the webhook endpoint too, once an
+// hour. It runs as a queue message, not in this minute task, so its requests to Dodo don't
+// share this run's budget (Workers Free: 50 a run; customer webhooks take up to 36). A lost
+// message is made up for at the next check run.
 const BillingCheckTask = z.object({ task: z.literal("billing.check"), endpoint: z.boolean() });
 
-// Custom domains not live yet are checked every 5 minutes, live ones once a day (Phase 6
-// slice 6), a batch at a time: each check makes up to four outside requests (32 of the Free
-// plan's 50 per invocation; KV calls count apart). A queue message too, at minute 1, 6, 11
-// and so on.
-const DOMAIN_CHECK_EVERY_MINUTES = 5;
-const DOMAIN_CHECK_MINUTE = 1;
+// Custom domains (Phase 6 slice 6): in each check run, those not live yet and live ones not
+// looked at for a day, a batch at a time: each check makes up to four outside requests (32
+// of the Free plan's 50 per invocation; KV calls count apart). A queue message too. A new
+// domain is also followed every 5 minutes for its first hour (handlers.ts).
 const DOMAIN_CHECK_BATCH = 8;
 const DomainCheckTask = z.object({ task: z.literal("domains.check") });
-const Task = z.discriminatedUnion("task", [BillingCheckTask, DomainCheckTask]);
+// Webhook deliveries waiting (Phase 5 slice 4): sent after a response's fan-out, at each
+// retry's time, and in each check run.
+const WebhooksSendTask = z.object({ task: z.literal("webhooks.send") });
+const Task = z.discriminatedUnion("task", [
+  BillingCheckTask,
+  DomainCheckTask,
+  WebhooksSendTask,
+  PositionsNudge,
+]);
 
 // A queue takes at most 100 messages in one sendBatch.
 const QUEUE_BATCH = 100;
 
-// Waitlists whose positions changed, queued per minute; the rest wait for the next minute.
+// Waitlists whose positions changed, queued per nudge; the rest wait for the next one.
 const POSITIONS_LIMIT = 50;
 
-// Webhook deliveries sent per minute (Phase 5 slice 4). Each uses up to three requests
-// (two DNS lookups and the send); the Workers Free plan allows 50 per run. Claimed ones
-// are held for two minutes, longer than a run takes. Finished ones go after 30 days.
-const WEBHOOK_BATCH = 12;
+// Webhook deliveries sent per run (Phase 5 slice 4). Each uses up to three requests
+// (two DNS lookups and the send); the Workers Free plan allows 50 per invocation, which a
+// queue batch shares, so a run takes 8 and a full one starts another. Claimed ones are
+// held for two minutes, longer than a run takes. Finished ones go after 30 days.
+const WEBHOOK_BATCH = 8;
 const WEBHOOK_HOLD_MS = 2 * 60_000;
 const WEBHOOK_KEEP_MS = 30 * 24 * 3600_000;
 const WEBHOOK_PRUNE_LIMIT = 1000;
@@ -146,6 +159,7 @@ export default {
   async queue(batch: MessageBatch<unknown>): Promise<void> {
     const { OUTBOX_KEY, RESEND_API_KEY, APP_URL } = secrets();
     const key = await importSealKey(OUTBOX_KEY);
+    const pending = laterMessages();
     const handlers = createHandlers({
       from: env.EMAIL_FROM,
       send: (message, idempotencyKey) => sendEmail(RESEND_API_KEY, message, idempotencyKey),
@@ -170,6 +184,8 @@ export default {
         const services = domainServices();
         return services ? checkDomain(tx, services, domainId, workspaceId) : null;
       },
+      followDomain: async (tx, workspaceId, payload) =>
+        (await insertResolvedOutbox(workspaceId, tx, key, "domain.check", payload)).id,
       removeDomains: async (domains) => {
         const services = domainServices();
         if (!services) return false;
@@ -186,24 +202,38 @@ export default {
           response,
           PLANS[await workspacePlan(tx, workspaceId)].limits.webhooks,
         ),
+      later: pending.add,
       appUrl: APP_URL,
     });
+    // Webhook sends and positions run once per batch, however many of their messages it has.
+    const ran = new Set<string>();
     await withDb(env.HYPERDRIVE, waitUntil, (db) =>
       consume(batch.messages, async (body) => {
         const task = Task.safeParse(body);
         if (!task.success) return processOutboxMessage(db, key, body, handlers);
-        if (task.data.task === "billing.check") await runBillingCheck(db, task.data.endpoint);
-        else await runDomainCheck(db);
+        const name = task.data.task;
+        if (name === "billing.check") await runBillingCheck(db, task.data.endpoint);
+        else if (name === "domains.check") await runDomainCheck(db);
+        else if (!ran.has(name)) {
+          ran.add(name);
+          if (name === "webhooks.send") await sendWebhooks(db, pending.add, false);
+          else await queuePositions(db, key, pending.add);
+        }
         return "done";
       }),
     );
+    await pending.send();
   },
 
   async scheduled(controller: ScheduledController): Promise<void> {
+    const at = new Date(controller.scheduledTime);
     if (controller.cron === RESPONSE_DIGEST_CRON) {
-      await queueDigests(new Date(controller.scheduledTime));
+      await queueDigests(at);
       return;
     }
+    if (at.getUTCMinutes() === ROLLUP_MINUTE) await rollUpStats();
+    if (!isCheckRun(at, checkEvery())) return;
+
     const ids = await withDb(env.HYPERDRIVE, waitUntil, (db) =>
       findStaleOutbox(db, STALE_AFTER_MS, SWEEP_LIMIT),
     );
@@ -211,30 +241,30 @@ export default {
       await env.QUEUE.sendBatch(ids.map((id) => ({ body: { id } satisfies OutboxMessage })));
     }
     log.info("outbox.sweep", { requeued: ids.length });
-    await queuePositions();
 
-    if (new Date(controller.scheduledTime).getUTCMinutes() % UPLOAD_SWEEP_EVERY_MINUTES === 0) {
-      const swept = await withDb(env.HYPERDRIVE, waitUntil, (db) =>
-        sweepUnattachedUploads(db, UNATTACHED_AFTER_MS, UPLOAD_SWEEP_LIMIT, (rows) =>
-          deleteFiles(
-            env.UPLOADS,
-            rows.map((r) => fileKey(r.workspaceId, r.formId, r.id)),
-          ),
+    const pending = laterMessages();
+    const key = await importSealKey(secrets().OUTBOX_KEY);
+    await withDb(env.HYPERDRIVE, waitUntil, (db) => queuePositions(db, key, pending.add));
+    const swept = await withDb(env.HYPERDRIVE, waitUntil, (db) =>
+      sweepUnattachedUploads(db, UNATTACHED_AFTER_MS, UPLOAD_SWEEP_LIMIT, (rows) =>
+        deleteFiles(
+          env.UPLOADS,
+          rows.map((r) => fileKey(r.workspaceId, r.formId, r.id)),
         ),
-      );
-      log.info("uploads.sweep", { deleted: swept.length });
-    }
-    if (new Date(controller.scheduledTime).getUTCMinutes() === ROLLUP_MINUTE) await rollUpStats();
-    await queueBillingCheck(new Date(controller.scheduledTime));
-    await queueDomainCheck(new Date(controller.scheduledTime));
+      ),
+    );
+    log.info("uploads.sweep", { deleted: swept.length });
+    await queueTask({ task: "billing.check", endpoint: isHourlyRun(at) });
+    await queueTask({ task: "domains.check" });
     // Last, so a webhook failure (such as a missing key) never holds up the tasks above.
-    await sendWebhooks(new Date(controller.scheduledTime));
+    await withDb(env.HYPERDRIVE, waitUntil, (db) => sendWebhooks(db, pending.add, isHourlyRun(at)));
+    await pending.send();
   },
 } satisfies ExportedHandler<Env>;
 
 // The daily summary (Phase 3 slice 9): one outbox row per workspace with waiting
 // responses, then their ids to the queue. Ids that fail to send stay unprocessed, and the
-// sweeper above sends them within about three minutes.
+// sweeper above sends them at the next check run.
 async function queueDigests(at: Date): Promise<void> {
   const key = await importSealKey(secrets().OUTBOX_KEY);
   const day = at.toISOString().slice(0, 10);
@@ -246,29 +276,51 @@ async function queueDigests(at: Date): Promise<void> {
   log.info("digest.queue", { day, workspaces: ids.length });
 }
 
-// The billing check's turn: a queue message (see BILLING_CHECK_EVERY_MINUTES). A failed send
-// is logged; the next turn makes up for it.
-async function queueBillingCheck(at: Date): Promise<void> {
-  const minute = at.getUTCMinutes();
-  if (minute % BILLING_CHECK_EVERY_MINUTES !== BILLING_CHECK_MINUTE) return;
+// The billing or domain check's turn: a queue message. A failed send is logged; the next
+// check run makes up for it.
+async function queueTask(
+  task: z.infer<typeof BillingCheckTask> | z.infer<typeof DomainCheckTask>,
+): Promise<void> {
   try {
-    await env.QUEUE.send({
-      task: "billing.check",
-      endpoint: minute === BILLING_CHECK_MINUTE,
-    } satisfies z.infer<typeof BillingCheckTask>);
+    await env.QUEUE.send(task);
   } catch (err) {
-    log.error("billing.check", { error: err instanceof Error ? err.name : "unknown" });
+    log.error(task.task, { error: err instanceof Error ? err.name : "unknown" });
   }
 }
 
-// The custom domain check's turn, like the billing check's.
-async function queueDomainCheck(at: Date): Promise<void> {
-  if (at.getUTCMinutes() % DOMAIN_CHECK_EVERY_MINUTES !== DOMAIN_CHECK_MINUTE) return;
-  try {
-    await env.QUEUE.send({ task: "domains.check" } satisfies z.infer<typeof DomainCheckTask>);
-  } catch (err) {
-    log.error("domains.check", { error: err instanceof Error ? err.name : "unknown" });
-  }
+/** CHECK_EVERY_MINUTES (schedule.ts); an hour, logged, when it is set to something else. */
+function checkEvery(): number {
+  const every = parseCheckEvery(env.CHECK_EVERY_MINUTES);
+  if (every !== null) return every;
+  log.error("jobs.env", {
+    error: "CHECK_EVERY_MINUTES must be a whole number of minutes dividing an hour",
+  });
+  return 60;
+}
+
+/**
+ * Queue messages kept until the work that made them is committed, then sent together
+ * (equal ones once). A failed send is logged: outbox rows are found by the next sweep,
+ * and tasks by the next check run.
+ */
+function laterMessages(): { add: Later; send: () => Promise<void> } {
+  const byKey = new Map<string, MessageSendRequest>();
+  return {
+    add: (body, delaySeconds) => {
+      byKey.set(`${JSON.stringify(body)}@${delaySeconds}`, { body, delaySeconds });
+    },
+    send: async () => {
+      const all = [...byKey.values()];
+      byKey.clear();
+      for (let i = 0; i < all.length; i += QUEUE_BATCH) {
+        try {
+          await env.QUEUE.sendBatch(all.slice(i, i + QUEUE_BATCH));
+        } catch (err) {
+          log.error("queue.later", { error: err instanceof Error ? err.name : "unknown" });
+        }
+      }
+    },
+  };
 }
 
 /** Cloudflare, DNS and the host list for custom domains; null while they are off here. */
@@ -380,26 +432,27 @@ async function runBillingCheck(db: Db, endpoint: boolean): Promise<void> {
   }
 }
 
-// Due webhook deliveries (Phase 5 slice 4), and once an hour the old ones' cleanup.
-async function sendWebhooks(at: Date): Promise<void> {
+// Due webhook deliveries (Phase 5 slice 4), and with `prune` the old ones' cleanup. A wake-up
+// is queued for each failed delivery's retry, and another run at once after a full one.
+async function sendWebhooks(db: Db, later: Later, prune: boolean): Promise<void> {
   const key = await webhookKey();
-  await withDb(env.HYPERDRIVE, waitUntil, async (db) => {
-    const claimed = await sendDueWebhooks({
-      claim: () => claimDueDeliveries(db, WEBHOOK_BATCH, WEBHOOK_HOLD_MS),
-      read: (d) => readDeliveryTarget(db, key, d),
-      finish: (d, outcome) => finishDelivery(db, d, outcome),
-      planAllows: async (workspaceId) =>
-        PLANS[await workspacePlan(db, workspaceId)].limits.webhooks > 0,
-      fetch: (input, init) => fetch(input, init),
-      now: () => new Date(),
-    });
-    if (claimed > 0) log.info("webhook.sweep", { claimed });
-    if (at.getUTCMinutes() === 30) {
-      log.info("webhook.prune", {
-        deleted: await pruneDeliveries(db, WEBHOOK_KEEP_MS, WEBHOOK_PRUNE_LIMIT),
-      });
-    }
+  const sent = await sendDueWebhooks({
+    claim: () => claimDueDeliveries(db, WEBHOOK_BATCH, WEBHOOK_HOLD_MS),
+    read: (d) => readDeliveryTarget(db, key, d),
+    finish: (d, outcome) => finishDelivery(db, d, outcome),
+    planAllows: async (workspaceId) =>
+      PLANS[await workspacePlan(db, workspaceId)].limits.webhooks > 0,
+    fetch: (input, init) => fetch(input, init),
+    now: () => new Date(),
   });
+  for (const delay of wakeDelays(sent.retryAt, new Date())) later(WEBHOOKS_SEND, delay);
+  if (sent.claimed === WEBHOOK_BATCH) later(WEBHOOKS_SEND, 0);
+  if (sent.claimed > 0) log.info("webhook.sweep", { claimed: sent.claimed });
+  if (prune) {
+    log.info("webhook.prune", {
+      deleted: await pruneDeliveries(db, WEBHOOK_KEEP_MS, WEBHOOK_PRUNE_LIMIT),
+    });
+  }
 }
 
 // Form analytics (Phase 5 slice 7): once an hour, Analytics Engine to stats_daily. Inside
@@ -434,15 +487,12 @@ async function queueNotices(at: Date): Promise<void> {
 }
 
 // Waitlist positions (Phase 4 slice 4): one outbox row per changed waitlist, at most one a
-// minute each (db waitlist-position.ts), then their ids to the queue. Ids that fail to
-// send stay unprocessed, and the sweeper sends them within about three minutes.
-async function queuePositions(): Promise<void> {
-  const key = await importSealKey(secrets().OUTBOX_KEY);
-  const ids = await withDb(env.HYPERDRIVE, waitUntil, (db) =>
-    queueDuePositions(db, key, POSITIONS_LIMIT),
-  );
-  if (ids.length > 0) {
-    await env.QUEUE.sendBatch(ids.map((id) => ({ body: { id } satisfies OutboxMessage })));
-  }
-  log.info("positions.queue", { waitlists: ids.length });
+// minute each (db waitlist-position.ts), sent with the batch. A nudge (a confirm or a
+// removal, a minute later) or a check run starts it; while a change still waits for its
+// minute, another nudge follows a minute later.
+async function queuePositions(db: Db, key: CryptoKey, later: Later): Promise<void> {
+  const { ids, waiting } = await queueDuePositions(db, key, POSITIONS_LIMIT);
+  for (const id of ids) later({ id }, 0);
+  if (waiting) later(POSITIONS_NUDGE, POSITIONS_NUDGE_DELAY_S);
+  log.info("positions.queue", { waitlists: ids.length, waiting });
 }

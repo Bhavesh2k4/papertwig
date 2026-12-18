@@ -6,7 +6,7 @@ import { removeWaitlistEntry } from "@papertwig/db/waitlist-owner";
 import { log } from "@papertwig/platform/log";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { withWorkspace } from "@/lib/server.ts";
+import { nudgePositions, withWorkspace } from "@/lib/server.ts";
 import type { RemoveEntryState } from "./state.ts";
 
 // Remove one person from a waitlist (Phase 4 slice 6): deletes the response they joined
@@ -41,6 +41,7 @@ export async function removeEntryAction(
   if (removed === "not_allowed") return { status: "error", message: WORKSPACE_ERRORS.notAllowed };
   if (!removed) return { status: "error", message: REMOVE_ERRORS.notFound };
   log.info("waitlist.entry_removed", { formId });
+  await nudgePositions(); // committed: the places behind move up
 
   revalidatePath(`/dashboard/forms/${formId}`, "layout"); // the list and its Responses
   // redirect() throws, so it stays outside withWorkspace's database scope.

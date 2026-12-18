@@ -106,7 +106,7 @@ export type ClaimedDelivery = {
 
 /**
  * Takes up to `limit` due deliveries across workspaces, oldest due first, and holds them
- * for `holdMs` (their next_attempt_at moves on), so the next minute's run does not take
+ * for `holdMs` (their next_attempt_at moves on), so another run meanwhile does not take
  * them again while this one sends. A run that dies leaves them to be retried after the
  * hold; the try still counts. Rows another run holds are skipped.
  */

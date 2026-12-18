@@ -1,6 +1,6 @@
 import { isDisposableEmail } from "@papertwig/core/disposable-email";
 import { verifyEntry } from "@papertwig/db/public-waitlist";
-import { allowSubmit, pagesSite, withPagesDb } from "@/lib/server.ts";
+import { allowSubmit, nudgePositions, pagesSite, withPagesDb } from "@/lib/server.ts";
 import { handleVerify } from "@/lib/verify.ts";
 
 // POST /verify/confirm: a waitlist visitor confirms their email (Phase 4 slice 2). Checks
@@ -14,8 +14,11 @@ export function POST(request: Request): Promise<Response> {
     handleVerify(request, {
       site,
       allow: allowSubmit,
-      verify: (project, tokenHash, now) =>
-        verifyEntry(db, project, tokenHash, now, isDisposableEmail),
+      verify: async (project, tokenHash, now) => {
+        const done = await verifyEntry(db, project, tokenHash, now, isDisposableEmail);
+        if (done) await nudgePositions(); // committed: positions change once confirmed
+        return done;
+      },
       now: () => new Date(),
     }),
   );

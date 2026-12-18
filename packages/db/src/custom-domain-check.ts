@@ -21,8 +21,8 @@ import { customDomain } from "./schema/custom-domain.ts";
 import { project } from "./schema/project.ts";
 
 // The custom domain check (Phase 6 slice 6), run only by the jobs Worker: for a `domain.check`
-// job (added, Check now, Reconnect) and every few minutes for domains not live yet (once a
-// day for live ones). Job code: the workspace comes from the stored row. The row stays
+// job (added, Check now, Reconnect; followed every 5 minutes for an hour) and in each check
+// run for domains not live yet (once a day for live ones). Job code: the workspace comes from the stored row. The row stays
 // locked while Cloudflare is asked, so a removal waits and then sees what was made there.
 //
 //   pending      our TXT record found -> made at Cloudflare -> connecting

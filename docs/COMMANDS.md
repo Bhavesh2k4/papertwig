@@ -62,8 +62,8 @@ Local values (never reused anywhere else):
   `DODO_PAYMENTS_WEBHOOK_KEY` (the `whsec_...` signing secret of a Dodo webhook endpoint)
   is apart from the six: without it `/api/billing/dodo` answers 503. Dodo cannot reach
   this machine, so locally it is used only by tests; real webhooks are tried on preview.
-  With the six set, `pnpm dev`'s jobs Worker runs the billing check every 10 minutes
-  against test mode. `ALERT_EMAIL` (optional locally): where its alerts go; blank, they
+  With the six set, `pnpm dev`'s jobs Worker runs the billing check in each check run
+  (hourly; see "Jobs schedule" below) against test mode. `ALERT_EMAIL` (optional locally): where its alerts go; blank, they
   are only logged. `DODO_ADDON_DOMAIN_MONTHLY` and `DODO_ADDON_DOMAIN_YEARLY` (optional,
   both or neither): the test-mode ids (`adn_...`) of Pro's extra custom domain add-ons,
   $3 a month and $25 a year, each attached to the Pro product of its interval. Blank,
@@ -231,6 +231,21 @@ an unknown path there.
   `cf workers triggers deploy --prebuilt --mode <mode>` after `cf build`. The upload and submit rate limiters need nothing
   created: their namespace numbers are in `uploadRateLimitNamespace` and
   `submitRateLimitNamespace`, same file.
+
+### Jobs schedule (database time)
+
+The jobs Worker's regular checks run every `CHECK_EVERY_MINUTES`, set in
+`apps/jobs/cloudflare.config.ts` (`bindings.text("60")`; 1, 2, 3, 4, 5, 6, 10, 12, 15, 20,
+30 or 60). Each run wakes Neon, whose free plan counts the hours it is awake, so it is an
+hour. Once paying Neon for more time is worth it, lower it (10 brings back the old
+10-minute billing check), commit and deploy; a value not in that list is logged as an
+error and read as 60. Nothing in `secrets/` changes. To try a run locally with
+`pnpm --filter @papertwig/jobs dev`, post to the Local Explorer:
+
+```sh
+curl -X POST 'http://localhost:5175/cdn-cgi/local/explorer/api/local/scheduled?worker=papertwig-jobs' \
+  -H 'Content-Type: application/json' -d '{"cron":"* * * * *","scheduled_time":<epoch ms at minute 7>}'
+```
 
 ## Logs
 

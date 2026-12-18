@@ -5,7 +5,7 @@ import { type Db, insertResolvedOutbox, type Tx } from "./outbox.ts";
 import { waitlist, waitlistEntry } from "./schema/waitlist.ts";
 
 // Waitlist positions (Phase 4 slice 4; ARCHITECTURE.md, Waitlist position), for the jobs
-// Worker. Not a tenant repository: the minute task finds changed waitlists across all
+// Worker. Not a tenant repository: a nudge or check run finds changed waitlists across all
 // workspaces, and each job's workspace comes from its outbox row, never from the payload.
 // Every statement on a waitlist is scoped by that workspace.
 
@@ -13,9 +13,14 @@ import { waitlist, waitlistEntry } from "./schema/waitlist.ts";
  * Writes one sealed `waitlist.positions` outbox row for each waitlist whose positions
  * changed since its last job, unless that job was queued less than POSITIONS_EVERY_MS ago
  * (then it waits for a later minute). Longest-waiting first, `limit` at most. Waitlists
- * locked by a join or confirm in progress are skipped this time. Returns the rows' ids.
+ * locked by a join or confirm in progress are skipped this time. Returns the rows' ids,
+ * and whether any waitlist still has a change waiting (so the caller looks again later).
  */
-export async function queueDuePositions(db: Db, key: CryptoKey, limit: number): Promise<string[]> {
+export async function queueDuePositions(
+  db: Db,
+  key: CryptoKey,
+  limit: number,
+): Promise<{ ids: string[]; waiting: boolean }> {
   return db.transaction(async (tx) => {
     const due = await tx.execute<{ workspace_id: string; form_id: string }>(sql`
       update ${waitlist} as w
@@ -44,7 +49,11 @@ export async function queueDuePositions(db: Db, key: CryptoKey, limit: number): 
       );
       ids.push(id);
     }
-    return ids;
+    const left = await tx.execute<{ waiting: boolean }>(sql`
+      select exists (
+        select 1 from ${waitlist} where positions_version <> positions_queued_version
+      ) as waiting`);
+    return { ids, waiting: left.rows[0]?.waiting === true };
   });
 }
 

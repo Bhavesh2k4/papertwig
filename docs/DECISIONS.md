@@ -2,6 +2,33 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-18: The jobs Worker lets the database sleep
+
+- Found while planning Phase 7: the jobs Worker's minute task queried Postgres every
+  minute (outbox sweep, waitlist positions, webhook sends; billing and domain checks every
+  10 and 5). Neon's free plan gives 100 compute hours a project a month and sleeps only
+  after 5 minutes without a query, so the database never slept: at the smallest size,
+  about 180 hours a month, enough to suspend each project around the 16th.
+- Owner (as proposed, 2026-12-18): the regular checks run every `CHECK_EVERY_MINUTES`, a
+  setting in the jobs Worker's config, 60 for now, always in minute 7 with the analytics
+  rollup. Lower it once revenue pays for more database time; no code change.
+- Work people wait for moves to queue messages instead of polling: a response's webhook
+  deliveries are sent as soon as the fan-out saves them, each retry gets a delayed
+  wake-up at its time, a full run starts another; a waitlist confirm, leave or removal
+  nudges positions a minute later (again a minute later while one still waits for its
+  minute); a new domain, Check now or Reconnect is followed every 5 minutes for an hour.
+- What gets slower, only when something fails: an outbox row whose queue send failed, a
+  lost Dodo webhook (the billing check) or a lost queue message waits for the next check
+  run (up to an hour, was 3 to 10 minutes); a live domain that breaks is noticed within
+  an hour (was 5 minutes); abandoned uploads stay up to an hour longer. The first request
+  after a quiet spell waits while Neon wakes (Neon says a few hundred milliseconds; not
+  measured here).
+- Queue use falls: the minute task's own messages go from about 18 an hour per
+  environment to 2 (the Workers free plan includes 10,000 queue operations a day).
+- Why: about 15 to 20 compute hours a month with no traffic instead of about 180, on the
+  free plan, without a new host. Change if: revenue pays for Neon time (lower the setting),
+  or the host changes to one without a compute meter.
+
 ## 2026-12-18: Phase 6b exit gate, how members are covered
 
 - Members are covered by testing how the workspace is chosen, not by repeating every

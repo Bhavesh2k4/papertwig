@@ -14,7 +14,7 @@ import type {
 import { log } from "@papertwig/platform/log";
 import { z } from "zod";
 
-// The minute task's webhook sends (Phase 5 slice 4; ARCHITECTURE.md, Outgoing webhooks).
+// The jobs Worker's webhook sends (Phase 5 slice 4; ARCHITECTURE.md, Outgoing webhooks).
 // Claimed deliveries are read one by one (one database connection), sent together, then
 // recorded one by one. Before each send the host is resolved over DNS over HTTPS and every
 // address must be public; the request does not follow redirects and gives up after 10 s.
@@ -115,8 +115,13 @@ function outcomeOf(d: ClaimedDelivery, result: TryResult, now: Date): DeliveryOu
     : { status: "failed", statusCode: result.statusCode, error: result.error };
 }
 
-/** Sends the due deliveries; returns how many were claimed. */
-export async function sendDueWebhooks(deps: SendDeps): Promise<number> {
+/**
+ * Sends the due deliveries; returns how many were claimed, and when each one that failed
+ * is to be tried again (so the caller can wake up then).
+ */
+export async function sendDueWebhooks(
+  deps: SendDeps,
+): Promise<{ claimed: number; retryAt: Date[] }> {
   const claimed = await deps.claim();
   const plans: { d: ClaimedDelivery; outcome?: DeliveryOutcome; send?: Promise<TryResult> }[] = [];
   for (const d of claimed) {
@@ -152,6 +157,7 @@ export async function sendDueWebhooks(deps: SendDeps): Promise<number> {
     }
   }
   const results = await Promise.all(plans.map((p) => p.send));
+  const retryAt: Date[] = [];
   for (const [i, p] of plans.entries()) {
     const result = results[i];
     const outcome = p.outcome ?? (result ? outcomeOf(p.d, result, deps.now()) : undefined);
@@ -165,6 +171,7 @@ export async function sendDueWebhooks(deps: SendDeps): Promise<number> {
       error: "error" in outcome ? (outcome.error ?? undefined) : undefined,
     });
     await deps.finish(p.d, outcome);
+    if (outcome.status === "retry") retryAt.push(outcome.nextAttemptAt);
   }
-  return claimed.length;
+  return { claimed: claimed.length, retryAt };
 }

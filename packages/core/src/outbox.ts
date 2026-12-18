@@ -69,10 +69,20 @@ export const WaitlistVerifyPayload = z.object({
 export type WaitlistVerifyPayload = z.infer<typeof WaitlistVerifyPayload>;
 
 // Payload of `waitlist.positions` (Phase 4 slice 4): rank the waitlist's confirmed entries
-// again. The jobs Worker's minute task writes it for waitlists that changed, at most once
-// a minute each (core waitlist-position.ts); the job reads the entries as they are then.
+// again. The jobs Worker writes it for waitlists that changed, at most once a minute each
+// (core waitlist-position.ts), when nudged (below); the job reads the entries as they are
+// then.
 export const WaitlistPositionsPayload = z.object({ formId: z.uuid() });
 export type WaitlistPositionsPayload = z.infer<typeof WaitlistPositionsPayload>;
+
+// Queue messages that are not outbox rows: a task for the jobs Worker, carrying nothing
+// about any workspace (each task reads what is due itself). Only our Workers can send to
+// the queue. The positions nudge follows a confirm or a removal on a waitlist, a minute
+// late, so a burst of them finds the waitlists' jobs due (DECISIONS 2026-12-18).
+export const PositionsNudge = z.object({ task: z.literal("positions.queue") });
+export type PositionsNudge = z.infer<typeof PositionsNudge>;
+export const POSITIONS_NUDGE: PositionsNudge = { task: "positions.queue" };
+export const POSITIONS_NUDGE_DELAY_S = 60;
 
 /** Every day at 08:00 UTC (owner, 2026-12-10). */
 export const RESPONSE_DIGEST_CRON = "0 8 * * *";
@@ -122,9 +132,16 @@ export const RESPONSE_EMAILS_PER_HOUR = 100;
 export const THANK_YOU_EVERY_MS = 24 * 60 * 60 * 1000;
 
 // Payload of `domain.check` (Phase 6 slice 6): look at one custom domain now, for the
-// dashboard's Check now and Reconnect; the jobs Worker also checks every few minutes. Only
-// the jobs Worker holds the Cloudflare token. A check of a domain that is gone does nothing.
-export const DomainCheckPayload = z.object({ domainId: z.uuid() });
+// dashboard's add, Check now and Reconnect. While it is not live, the job writes the next
+// one, DOMAIN_FOLLOW_DELAY_S later, `round` counting up to DOMAIN_FOLLOW_ROUNDS (an hour);
+// then the jobs Worker's regular check takes over. Only the jobs Worker holds the
+// Cloudflare token. A check of a domain that is gone does nothing.
+export const DOMAIN_FOLLOW_ROUNDS = 12;
+export const DOMAIN_FOLLOW_DELAY_S = 5 * 60;
+export const DomainCheckPayload = z.object({
+  domainId: z.uuid(),
+  round: z.number().int().min(0).max(DOMAIN_FOLLOW_ROUNDS).optional(),
+});
 export type DomainCheckPayload = z.infer<typeof DomainCheckPayload>;
 
 // Payload of `domain.remove`: custom domains whose row is gone (removed, or with their

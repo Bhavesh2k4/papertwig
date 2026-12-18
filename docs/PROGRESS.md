@@ -2,9 +2,9 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 06b-workspaces-invites, done once the exit gate merges (slices 1 to 4
-merged, PRs #78 to #82); Phase 7, Acorn Feedback, next. Still open for 6b: the owner adds
-and removes one seat on preview. Phase 6's code is done (PRs #61 to #77); still open
+**Current phase:** 06b-workspaces-invites is done (PRs #78 to #83); still open there, the
+owner adds and removes one seat on preview. Before Phase 7 (plan on branch
+`phase7-1a-board`, not merged): the jobs Worker lets the database sleep (below). Phase 6's code is done (PRs #61 to #77); still open
 there, owner checks on preview: a switch down at the renewal, plans while Indian-card
 payments wait, checkout's policy links; its full test-mode run waits for Phase 12.
 Phase 8b (MCP server) planned (PR #69, merged).
@@ -14,6 +14,22 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## The jobs Worker lets the database sleep, 2026-12-18
+
+- The minute task queried Neon every minute, so the database never slept (about 180
+  compute hours a month; the free plan gives 100). Now its checks run every
+  `CHECK_EVERY_MINUTES` (jobs `cloudflare.config.ts`, 60), at minute 7; webhook sends,
+  waitlist positions and new domains start from queue messages (DECISIONS).
+- New setting, not secret: `CHECK_EVERY_MINUTES`, jobs Worker only, in its config (60 in
+  every environment). Nothing new in `secrets/`.
+- Tested: unit (schedule, handlers' send start and domain follow-ups, webhook retry
+  times, config), db (positions report a change still waiting). Run locally with the
+  jobs Worker: minute 30 touched nothing; minute 7 swept the outbox, queued positions
+  (and the nudge a minute later), swept uploads, sent and pruned webhooks, and ran the
+  billing and domain checks from their messages.
+- Not tested yet: on preview, Neon's compute hours falling (check its Usage page a day
+  after deploying), a real webhook retry's wake-up, and a real domain being followed.
 
 ## Phase 6 slices 5 and 6, 2026-12-16 (PR #68, merged)
 

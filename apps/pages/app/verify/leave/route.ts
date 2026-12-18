@@ -1,5 +1,5 @@
 import { leaveWaitlist } from "@papertwig/db/public-waitlist-status";
-import { allowSubmit, pagesSite, withPagesDb } from "@/lib/server.ts";
+import { allowSubmit, nudgePositions, pagesSite, withPagesDb } from "@/lib/server.ts";
 import { handleLeave } from "@/lib/verify.ts";
 
 // POST /verify/leave: a waitlist member removes themselves (Phase 4 slice 7). Checks and
@@ -12,7 +12,11 @@ export function POST(request: Request): Promise<Response> {
     handleLeave(request, {
       site,
       allow: allowSubmit,
-      leave: (project, tokenHash, now) => leaveWaitlist(db, project, tokenHash, now),
+      leave: async (project, tokenHash, now) => {
+        const left = await leaveWaitlist(db, project, tokenHash, now);
+        if (left) await nudgePositions(); // committed: the places behind move up
+        return left;
+      },
       now: () => new Date(),
     }),
   );

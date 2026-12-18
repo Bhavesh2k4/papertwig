@@ -261,8 +261,9 @@ describe("positions", () => {
 });
 
 describe("changes and the debounced job", () => {
+  let lastWaiting = false;
   async function due(ws: string) {
-    await queueDuePositions(db, key, 1000);
+    lastWaiting = (await queueDuePositions(db, key, 1000)).waiting;
     const rows = await db
       .select({ id: outbox.id })
       .from(outbox)
@@ -286,6 +287,7 @@ describe("changes and the debounced job", () => {
     expect(await due(ws)).toBe(1); // nothing new
     await member(f, "b@example.test");
     expect(await due(ws)).toBe(1); // changed, but queued less than a minute ago
+    expect(lastWaiting).toBe(true); // so the caller looks again a minute later
     await minuteAgo(f.id);
     expect(await due(ws)).toBe(2);
     await minuteAgo(f.id);
