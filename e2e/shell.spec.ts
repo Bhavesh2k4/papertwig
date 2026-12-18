@@ -130,7 +130,7 @@ test.describe("dashboard shell (signed in)", () => {
         path: "/feedback",
         h1: "Acorn Feedback",
         tool: "feedback",
-        empty: "No ideas yet",
+        empty: "No feedback board yet",
       },
       {
         label: "Testimonials",

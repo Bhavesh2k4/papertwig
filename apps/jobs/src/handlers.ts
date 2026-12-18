@@ -1,4 +1,6 @@
 import {
+  BoardDeletePayload,
+  BoardSnapshotPayload,
   DOMAIN_FOLLOW_DELAY_S,
   DOMAIN_FOLLOW_ROUNDS,
   DomainCheckPayload,
@@ -33,7 +35,13 @@ import {
 } from "@papertwig/email";
 import { deleteFilesUnder, type FileStore, formFilesPrefix } from "@papertwig/platform/files";
 import { log } from "@papertwig/platform/log";
-import { deleteSnapshots, type SnapshotStore, writeSnapshot } from "@papertwig/platform/snapshots";
+import {
+  deleteBoards,
+  deleteSnapshots,
+  type SnapshotStore,
+  writeBoard,
+  writeSnapshot,
+} from "@papertwig/platform/snapshots";
 import { type ResponseEmailDeps, responseEmailHandlers } from "./response-emails.ts";
 import { logSendFailure } from "./send-failure.ts";
 
@@ -48,6 +56,12 @@ type ReadLive = (
   workspaceId: string,
   formId: string,
 ) => Promise<{ versionId: string; schema: unknown } | null>;
+
+/** Clears the board's waiting mark and reads it, in `tx` (db public-board.ts); null if gone. */
+type TakeBoard = (
+  tx: Tx,
+  boardId: string,
+) => Promise<{ projectSlug: string; snapshot: unknown } | null>;
 
 /** Takes the workspace's responses not yet in a summary, in `tx` (db response-digest.ts). */
 type ClaimDigest = (tx: Tx, workspaceId: string) => Promise<ResponseDigest | null>;
@@ -98,6 +112,7 @@ export function createHandlers(deps: {
   from: string;
   kv: SnapshotStore;
   readLive: ReadLive;
+  takeBoard: TakeBoard;
   files: FileStore;
   claimDigest: ClaimDigest;
   owners: Owners;
@@ -131,6 +146,20 @@ export function createHandlers(deps: {
       const parsed = SnapshotDeletePayload.safeParse(job.data);
       if (!parsed.success) throw new PermanentError("invalid_payload");
       await deleteSnapshots(deps.kv, parsed.data.versionIds);
+    },
+    // Writes the board as it is now, so a late or repeated job writes what is current. The
+    // board row stays locked until the job commits, after the write (takeBoardForSnapshot).
+    "board.snapshot": async (job, tx) => {
+      const parsed = BoardSnapshotPayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      const built = await deps.takeBoard(tx, parsed.data.boardId);
+      if (!built) return; // deleted with its project: its board.delete job cleans up
+      await writeBoard(deps.kv, built.projectSlug, built.snapshot);
+    },
+    "board.delete": async (job) => {
+      const parsed = BoardDeletePayload.safeParse(job.data);
+      if (!parsed.success) throw new PermanentError("invalid_payload");
+      await deleteBoards(deps.kv, parsed.data.projectSlugs);
     },
     // The forms' rows are gone; their files in R2 go by prefix, under the workspace the
     // outbox row names (never one from the payload).

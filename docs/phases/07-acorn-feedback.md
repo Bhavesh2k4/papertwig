@@ -10,10 +10,13 @@ project's pages host: `<project>.papertwig.link/feedback` (ideas and each idea),
 `/roadmap`, `/changelog` and its RSS feed; a customer domain serves the same paths.
 
 **Database compute** (Neon free plan, limited compute hours): visitors reading the board,
-roadmap, changelog or feed never query Postgres. Those pages read a KV snapshot of the
-project's board, rebuilt by the jobs Worker at most once a minute and only after a change.
+roadmap, changelog or feed don't query Postgres. Those pages read a KV snapshot of the
+project's board, rebuilt by the jobs Worker only after a change (at once for the owner's
+changes; votes at most every 5 minutes on free KV, every minute on Workers Paid); only a
+missing snapshot is read from Postgres once (DECISIONS, slice 1a).
 Postgres is touched only by writes (an idea, a vote, a comment, a confirmation) and the
-owner's dashboard. Vote counts others see can lag by up to a minute (owner, 2026-12-18).
+owner's dashboard. Vote counts others see can lag by up to 5 minutes on free KV (owner,
+2026-12-18).
 No new frequent cron touches the database.
 
 ## Slices
@@ -24,8 +27,10 @@ No new frequent cron touches the database.
      Turnstile); new ideas wait in the owner's approval queue (approve, decline); the
      dashboard's Project › Feedback with the Ideas tab, the queue and Settings
      (categories, allow new ideas).
-     - [ ] Board pages make no Postgres query (snapshot only).
-     - [ ] An idea waiting for approval is never on the board.
+     - [x] Board pages read the KV snapshot; Postgres only when it is missing (owner,
+           2026-12-18). (pages `lib/board.test.ts`)
+     - [x] An idea waiting for approval is never on the board. (`feedback.db.test.ts`,
+           `e2e/feedback.spec.ts`)
    - **1b. Confirmed voting.** A vote counts once the voter confirms their email by link
      (posted by the page, like the waitlist's confirm, so link scanners can't confirm);
      the confirmed browser is remembered on that host, so later votes take one click;

@@ -34,3 +34,29 @@ export async function writeSnapshot(
 export async function deleteSnapshots(kv: SnapshotStore, versionIds: string[]): Promise<void> {
   for (const id of versionIds) await kv.delete(snapshotKey(id));
 }
+
+// A project's feedback board (Phase 7; ARCHITECTURE.md, Feedback board), keyed by project
+// slug, since the pages Worker knows the slug from the host without a query. Rebuilt by the
+// jobs Worker after each change, so unlike a form version it is replaced in place.
+
+export function boardKey(projectSlug: string): string {
+  return `board/${projectSlug}`;
+}
+
+/** The stored board, or null when there is no copy. */
+export async function readBoard(kv: SnapshotStore, projectSlug: string): Promise<unknown> {
+  return (await kv.get(boardKey(projectSlug), "json")) ?? null;
+}
+
+export async function writeBoard(
+  kv: SnapshotStore,
+  projectSlug: string,
+  board: unknown,
+): Promise<void> {
+  await kv.put(boardKey(projectSlug), JSON.stringify(board));
+}
+
+/** Deleting a key that does not exist succeeds, so a repeated job is harmless. */
+export async function deleteBoards(kv: SnapshotStore, projectSlugs: string[]): Promise<void> {
+  for (const slug of projectSlugs) await kv.delete(boardKey(slug));
+}

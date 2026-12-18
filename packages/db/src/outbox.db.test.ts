@@ -59,6 +59,8 @@ function recording(fn?: (job: OutboxJob) => Promise<void>) {
     "response.notify": record,
     "response.thank_you": record,
     "workspace.invite": record,
+    "board.snapshot": record,
+    "board.delete": record,
   };
   return { jobs, handlers };
 }

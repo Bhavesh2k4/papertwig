@@ -2,6 +2,42 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-18: Phase 7 slice 1a (board, ideas, approval queue)
+
+- Owner (as proposed, 2026-12-18):
+  - **The board is off until the owner opens it** (Project › Feedback, "Open feedback
+    board"). Settings can close it again (its page is then not found; nothing is deleted)
+    or stop new ideas.
+  - **Rebuilds:** the owner's and members' changes rebuild the snapshot at once; votes
+    (slice 1b) at most every 5 minutes on Cloudflare's free KV (1,000 writes a day), every
+    minute once on Workers Paid at launch.
+  - **No snapshot in KV:** the pages Worker reads the board from Postgres once and queues
+    a rebuild, as a form reads its version when KV has no copy. This also lets the e2e
+    tests run without the jobs Worker. The phase's "no Postgres query" check reads "only
+    when the snapshot is missing".
+  - **Members approve and decline ideas** and edit the board's settings; deleting ideas
+    comes later and will be the owner's.
+  - **`/feedback`, `/roadmap` and `/changelog` are reserved** for the board: no form may
+    take them (core RESERVED_FORM_SLUGS). Migration 0032 renames any form that had one to
+    `<slug>-form` (`<slug>-form-<first 8 of its id>` when that is taken in the project); its
+    old link stops working (no paying customers yet).
+- Also decided while building, for the owner to check:
+  - A plan saved by a billing webhook or the regular check rebuilds every board of that
+    account (the badge and project locks are in the snapshot); its jobs wait for the
+    outbox sweep (the billing code has no queue binding at hand), so up to a check run.
+    Deleting a project or workspace rebuilds the account's other boards too (a lock can
+    lift).
+  - The snapshot holds the 2,000 newest approved ideas at most (about 4 MB at the longest,
+    KV allows 25 MiB); the dashboard lists 500 per group.
+  - A filled honeypot is answered as success and nothing is stored (forms store it as
+    spam; an idea has no spam list yet).
+  - Two clicks on "Send idea" are stopped in the page; there is no idempotency key, so a
+    retry after a lost reply can store the idea twice (the owner declines one).
+- Not in 1a: the report-abuse link (none on public pages yet; Phase 7 slice 4 and the
+  launch checks), votes, deleting ideas.
+- Change if: KV writes or Neon hours run short (rebuild less often), or a board needs
+  more than 2,000 public ideas.
+
 ## 2026-12-18: Phase 7 plan (Acorn Feedback)
 
 - Owner (as proposed, with the search changed to both kinds of matching):

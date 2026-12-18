@@ -68,6 +68,15 @@ const OPEN: Record<string, string[]> = {
     "starProjectAction",
   ],
   "dashboard/(builder)/forms/[formId]/actions.ts": ["setPasswordAction", "saveQrStyleAction"],
+  // Moderating ideas is everyday work (owner, 2026-12-18); deleting ideas will be the owner's.
+  "dashboard/(app)/projects/[slug]/feedback/actions.ts": [
+    "openBoardAction",
+    "saveBoardSettingsAction",
+    "addCategoryAction",
+    "renameCategoryAction",
+    "removeCategoryAction",
+    "setIdeaStatusAction",
+  ],
   "dashboard/(app)/route.ts": ["GET"],
   "dashboard/(app)/forms/route.ts": ["GET"],
   "dashboard/(app)/testimonials/route.ts": ["GET"],

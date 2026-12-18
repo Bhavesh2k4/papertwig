@@ -163,7 +163,7 @@ export function billingWebhookDeps(): WebhookDeps {
     provider,
     transaction: (work) =>
       withDb(env.HYPERDRIVE, waitUntil, (db) =>
-        db.transaction((tx) => work(webhookStore(tx, provider.name))),
+        db.transaction(async (tx) => work(webhookStore(tx, provider.name, await outboxKey()))),
       ),
   };
 }

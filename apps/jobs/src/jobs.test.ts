@@ -32,6 +32,7 @@ const noFiles: FileStore = {
 const deps = {
   kv: noKv,
   readLive: async () => null,
+  takeBoard: async () => null,
   files: noFiles,
   claimDigest: async () => null,
   owners: async () => [],
@@ -365,6 +366,7 @@ describe("snapshot handlers", () => {
         reads.push(args);
         return live;
       },
+      takeBoard: deps.takeBoard,
       files: noFiles,
       claimDigest: deps.claimDigest,
       owners: deps.owners,
@@ -411,6 +413,64 @@ describe("snapshot handlers", () => {
     await at("snapshot.delete", { versionIds: [versionId] });
     await at("snapshot.delete", { versionIds: [versionId] });
     expect([...data.keys()]).toEqual(["form-version/other"]);
+  });
+
+  function boardSetup(built: { projectSlug: string; snapshot: unknown } | null) {
+    const data = new Map<string, string>();
+    const kv: SnapshotStore = {
+      get: async (k) => (data.has(k) ? JSON.parse(data.get(k) ?? "null") : null),
+      put: async (k, v) => {
+        data.set(k, v);
+      },
+      delete: async (k) => {
+        data.delete(k);
+      },
+    };
+    const takes: unknown[][] = [];
+    const handlers = createHandlers({
+      ...deps,
+      send: vi.fn(),
+      from: "x",
+      kv,
+      takeBoard: async (...args) => {
+        takes.push(args);
+        return built;
+      },
+    });
+    const at = (topic: OutboxJob["topic"], payload: unknown, workspaceId: string | null = ws) =>
+      handlers[topic]({ ...job(payload), topic, workspaceId }, tx);
+    return { data, takes, at };
+  }
+  const boardId = "0190a000-0000-7000-8000-00000000b0a1";
+
+  it("board.snapshot writes the board under its project's slug, inside the job's transaction", async () => {
+    const snapshot = { v: 1, state: "open", ideas: [] };
+    const { data, takes, at } = boardSetup({ projectSlug: "acme", snapshot });
+    await at("board.snapshot", { boardId });
+    await at("board.snapshot", { boardId }); // repeated: same result
+    expect(takes).toEqual([
+      [tx, boardId],
+      [tx, boardId],
+    ]);
+    expect([...data]).toEqual([["board/acme", JSON.stringify(snapshot)]]);
+  });
+
+  it("board.snapshot writes nothing for a board that is gone; board.delete removes copies", async () => {
+    const { data, at } = boardSetup(null);
+    await at("board.snapshot", { boardId });
+    expect(data.size).toBe(0);
+    data.set("board/acme", "{}");
+    data.set("board/other", "{}");
+    await at("board.delete", { projectSlugs: ["acme", "never-written"] });
+    await at("board.delete", { projectSlugs: ["acme"] });
+    expect([...data.keys()]).toEqual(["board/other"]);
+  });
+
+  it("refuses malformed board payloads and a board job with no workspace", async () => {
+    const { at } = boardSetup(null);
+    await expect(at("board.snapshot", { boardId: "nope" })).rejects.toBeInstanceOf(PermanentError);
+    await expect(at("board.snapshot", { boardId }, null)).rejects.toBeInstanceOf(PermanentError);
+    await expect(at("board.delete", { projectSlugs: [] })).rejects.toBeInstanceOf(PermanentError);
   });
 
   it("refuses malformed payloads and a snapshot job with no workspace", async () => {

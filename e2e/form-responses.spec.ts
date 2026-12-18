@@ -52,12 +52,13 @@ test("the owner searches, opens, moves to Spam, restores and deletes responses",
   test.setTimeout(60_000); // three visitors submit through Turnstile first
   await signIn(page);
   const { host, formUrl } = await newForm(page, "Feedback");
+  // Its address is /feedback-form: /feedback is the project's feedback board (Phase 7).
   await addQuestion(page, "Short text", "Your name");
   await publish(page);
   const formId = formIdOf(formUrl);
-  await answer(context, `${host}/feedback`, "Your name", "Ada Lovelace");
-  await answer(context, `${host}/feedback`, "Your name", "Grace Hopper");
-  await answer(context, `${host}/feedback`, "Your name", "Buy pills", true);
+  await answer(context, `${host}/feedback-form`, "Your name", "Ada Lovelace");
+  await answer(context, `${host}/feedback-form`, "Your name", "Grace Hopper");
+  await answer(context, `${host}/feedback-form`, "Your name", "Buy pills", true);
   expect(await usageOf(formId)).toBe(2);
 
   // From the builder to the table: the answers, newest first; spam is not here.

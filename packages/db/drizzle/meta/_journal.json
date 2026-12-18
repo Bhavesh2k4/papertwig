@@ -225,6 +225,13 @@
       "when": 1797529245817,
       "tag": "0031_extra_seats",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797573399073,
+      "tag": "0032_board",
+      "breakpoints": true
     }
   ]
 }

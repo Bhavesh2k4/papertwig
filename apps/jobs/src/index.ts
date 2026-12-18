@@ -24,6 +24,7 @@ import {
 } from "@papertwig/db/custom-domain-check";
 import type { Db } from "@papertwig/db/outbox";
 import { findStaleOutbox, insertResolvedOutbox, processOutboxMessage } from "@papertwig/db/outbox";
+import { takeBoardForSnapshot } from "@papertwig/db/public-board";
 import { readSnapshotSource } from "@papertwig/db/public-form";
 import { sweepUnattachedUploads } from "@papertwig/db/public-upload";
 import { takeEmail } from "@papertwig/db/public-waitlist";
@@ -165,6 +166,7 @@ export default {
       send: (message, idempotencyKey) => sendEmail(RESEND_API_KEY, message, idempotencyKey),
       kv: env.SNAPSHOTS,
       readLive: readSnapshotSource,
+      takeBoard: takeBoardForSnapshot,
       files: env.UPLOADS,
       claimDigest: claimResponseDigest,
       owners: workspaceOwners,
@@ -398,12 +400,13 @@ async function runBillingCheck(db: Db, endpoint: boolean): Promise<void> {
     return;
   }
   try {
-    const { RESEND_API_KEY, APP_URL } = secrets();
+    const { RESEND_API_KEY, APP_URL, OUTBOX_KEY } = secrets();
+    const key = await importSealKey(OUTBOX_KEY);
     const alertTo = z.email().safeParse(env.ALERT_EMAIL);
     const webhookUrl = new URL("/api/billing/dodo", APP_URL).toString();
     await checkBilling({
       provider,
-      transaction: (work) => db.transaction((tx) => work(webhookStore(tx, provider.name))),
+      transaction: (work) => db.transaction((tx) => work(webhookStore(tx, provider.name, key))),
       now: () => new Date(),
       webhookUrl,
       // Dodo can't reach a local app, so only deployed Workers check the endpoint.

@@ -3,7 +3,7 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 07-acorn-feedback (plan approved 2026-12-18, in the phase file;
-DECISIONS); slice 1a next. Phase 6b is done (PRs #78 to #83); still open there, the owner
+DECISIONS); slice 1a built on `phase7-1a-board` (not pushed), slice 1b next. Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
 merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77); still open
 there, owner checks on preview: a switch down at the renewal, plans while Indian-card
@@ -15,6 +15,30 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 7 slice 1a: board, ideas, approval queue, 2026-12-18
+
+- Project › Feedback: "Open feedback board", then Ideas (Waiting, On the board, Declined;
+  Approve and Decline) and Settings (board open, take new ideas, categories). Members may
+  do all of it. The board at `<project>.papertwig.link/feedback`: approved ideas newest
+  first, category filter, "Suggest an idea" (title, details, category, optional name,
+  email, Turnstile, honeypot) posting to `/feedback/submit`. New ideas wait as pending.
+- The board reads its KV snapshot (`board/<project slug>`), built by the jobs Worker
+  (`board.snapshot`, `board.delete`); Postgres only when the snapshot is missing.
+  Owner changes rebuild at once; a plan saved, a project or workspace deleted rebuild the
+  account's boards (DECISIONS).
+- Migration 0032: `board`, `idea_category`, `voter`, `idea`; forms with the slugs
+  `feedback`, `roadmap` or `changelog` move to `<slug>-form`. Not applied to preview or
+  production yet (next deploy).
+- No new variables or secrets: the SNAPSHOTS KV, queue and Turnstile keys already bound.
+- Tested: unit 1,839 (core feedback, pages board and submit, jobs handlers, tenant and
+  owner-only guards), db 438 (repository, A/B isolation for all four tables, snapshot
+  contents, deletes, a plan saved), e2e `feedback.spec.ts` (open, submit on a phone,
+  approve, decline, close), the rename SQL by hand on local Postgres, screenshots at 390
+  and 1440px. Not tested: a real KV write and read (no jobs Worker in e2e; the handler is
+  unit-tested with a fake KV), a custom domain's board (same code as forms' challenge
+  frame).
+- Not in 1a: votes (1b), report-abuse link (none on public pages yet), deleting ideas.
 
 ## The jobs Worker lets the database sleep, 2026-12-18
 

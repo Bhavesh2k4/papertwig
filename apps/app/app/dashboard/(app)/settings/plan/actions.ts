@@ -26,6 +26,7 @@ import {
 import {
   appOrigin,
   billing,
+  outboxKey,
   sellsExtras,
   type WorkspaceContext,
   withWorkspace,
@@ -93,7 +94,10 @@ function manageDeps({ db, workspace, user }: WorkspaceContext): ManageDeps {
       syncSubscription(
         {
           provider,
-          transaction: (work) => db.transaction((tx) => work(webhookStore(tx, provider.name))),
+          transaction: async (work) => {
+            const key = await outboxKey();
+            return db.transaction((tx) => work(webhookStore(tx, provider.name, key)));
+          },
         },
         id,
         pending,
