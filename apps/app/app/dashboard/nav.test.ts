@@ -57,6 +57,13 @@ describe("project routes", () => {
       { label: "Acme", href: "/dashboard/projects/acme" },
       { label: "Project settings" },
     ]);
+    expect(
+      crumbsFor("/dashboard/projects/acme/feedback/0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", projects),
+    ).toEqual([
+      { label: "Acme", href: "/dashboard/projects/acme" },
+      { label: "Acorn Feedback", href: "/dashboard/projects/acme/feedback", tool: "feedback" },
+      { label: "Idea" },
+    ]);
     expect(crumbsFor("/dashboard/projects/other", projects)).toEqual([]);
     expect(crumbsFor("/dashboard/projects", projects)).toEqual([{ label: "All projects" }]);
     expect(crumbsFor("/dashboard/settings/webhooks", projects)).toEqual([{ label: "Settings" }]);

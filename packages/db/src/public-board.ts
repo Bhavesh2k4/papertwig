@@ -196,6 +196,8 @@ async function buildBoard(
           status: idea.status,
           createdAt: idea.createdAt,
           votes: confirmedVotes(ws),
+          replyText: idea.officialReply,
+          repliedAt: idea.repliedAt,
         })
         .from(idea)
         .leftJoin(voter, and(eq(voter.workspaceId, ws), eq(voter.id, idea.authorVoterId)))
@@ -222,9 +224,16 @@ async function buildBoard(
       allowNewIdeas: row.allowNewIdeas,
       badge: !plan.badgeRemovable,
       categories,
-      ideas: ideas.map((i) => {
+      ideas: ideas.map(({ replyText, repliedAt, ...i }) => {
         const days = recent.get(i.id);
-        return { ...i, createdAt: i.createdAt.toISOString(), ...(days ? { recent: days } : {}) };
+        return {
+          ...i,
+          createdAt: i.createdAt.toISOString(),
+          ...(days ? { recent: days } : {}),
+          ...(replyText && repliedAt
+            ? { reply: { text: replyText, at: repliedAt.toISOString() } }
+            : {}),
+        };
       }),
       builtAt: builtAt.toISOString(),
     },

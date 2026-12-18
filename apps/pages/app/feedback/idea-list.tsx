@@ -23,15 +23,20 @@ export type ListedIdea = {
   createdAt: string;
   categoryName: string | null;
   votes: number;
+  /** The owner's official reply (slice 3), its date formatted on the server too. */
+  reply: { text: string; at: string; date: string } | null;
 };
 
 export function IdeaList({
   ideas,
+  projectName,
   empty,
   turnstileSiteKey,
   turnstileFrame,
 }: {
   ideas: ListedIdea[];
+  /** Whose replies they are: "Reply from Acme". */
+  projectName: string;
   /** What to say when the list has no ideas at all. */
   empty: string;
   turnstileSiteKey: string;
@@ -103,6 +108,20 @@ export function IdeaList({
                 <time dateTime={i.createdAt}>{i.date}</time>
                 {i.categoryName ? <span>{i.categoryName}</span> : null}
               </p>
+              {i.reply ? (
+                <div
+                  className="grid gap-1 rounded-lg border-l-2 border-foreground/30 bg-muted px-3 py-2"
+                  data-testid="idea-reply"
+                >
+                  <p className="text-xs font-semibold">
+                    Reply from {projectName} ·{" "}
+                    <time dateTime={i.reply.at} className="font-normal">
+                      {i.reply.date}
+                    </time>
+                  </p>
+                  <p className="text-sm whitespace-pre-line break-words">{i.reply.text}</p>
+                </div>
+              ) : null}
               <VoteButton
                 ideaId={i.id}
                 title={i.title}

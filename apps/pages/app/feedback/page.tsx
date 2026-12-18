@@ -167,6 +167,7 @@ function Ideas({
     createdAt: i.createdAt,
     categoryName: (i.categoryId && names.get(i.categoryId)) || null,
     votes: i.votes,
+    reply: i.reply ? { ...i.reply, date: date.format(new Date(i.reply.at)) } : null,
   }));
   // Category and sort links keep each other; the default sort stays out of the address.
   const href = (category: string | undefined, by: IdeaSort) => {
@@ -208,6 +209,7 @@ function Ideas({
       </nav>
       <IdeaList
         ideas={ideas}
+        projectName={snapshot.projectName}
         empty={current ? "No ideas in this category yet." : "No ideas yet."}
         turnstileSiteKey={turnstileSiteKey}
         turnstileFrame={turnstileFrame}

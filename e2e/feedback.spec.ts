@@ -16,6 +16,7 @@ import { app, sealedLinkFor, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 // approval, then shows once approved, never with an email; declined or closed, it's gone.
 // Slice 1b: a vote waits for its emailed link; that browser then votes in one click.
 // Slice 2: sort, search, similar ideas while writing one, duplicates in the queue.
+// Slice 3: the owner's reply, a vote added for a customer, and merging duplicates.
 // No jobs Worker runs here, so the board has no KV copy and the pages Worker reads it from
 // Postgres each time (lib/board.ts), as on a first view.
 
@@ -290,4 +291,106 @@ test("ideas sort by top, new and trending; search; similar ideas and likely dupl
   await page.goto(feedback);
   const dupes = page.getByTestId("likely-duplicates");
   await expect(dupes).toContainText("Dark mode · 0 votes");
+});
+
+test("the owner replies, adds a customer's vote and merges duplicates, each voter once", async ({
+  page,
+  context,
+}) => {
+  test.slow();
+  await signIn(page);
+  const slug = await newProject(page);
+  const feedback = `${app}/dashboard/projects/${slug}/feedback`;
+  const board = `http://${slug}.localhost:4302/feedback`;
+  await page.goto(feedback, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Open feedback board" }).click();
+  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+
+  const ideas: [string, string][] = [
+    ["Dark mode", "open"],
+    ["Night theme", "open"],
+    ["Dark mode please", "pending"],
+  ];
+  for (const [title, status] of ideas) {
+    await query(
+      `insert into idea (id, workspace_id, board_id, title, status)
+       select gen_random_uuid(), b.workspace_id, b.id, $2, $3
+       from board b join project p on p.id = b.project_id where p.slug = $1`,
+      [slug, title, status],
+    );
+  }
+  // "both" voted for the two duplicates; each has one voter of its own.
+  const votes: [string, string][] = [
+    ["both", "Dark mode"],
+    ["both", "Night theme"],
+    ["dark", "Dark mode"],
+    ["night", "Night theme"],
+  ];
+  for (const [who, title] of votes) {
+    await query(
+      `with v as (
+         insert into voter (id, workspace_id, project_id, email_normalised, email_canonical, confirmed_at)
+         select gen_random_uuid(), b.workspace_id, b.project_id, $2, $2, now()
+         from board b join project p on p.id = b.project_id where p.slug = $1
+         on conflict (project_id, email_canonical) do update set updated_at = now()
+         returning id, workspace_id)
+       insert into vote (workspace_id, idea_id, voter_id, confirmed_at)
+       select v.workspace_id, i.id, v.id, now() from v
+       join idea i on i.workspace_id = v.workspace_id and i.title = $3`,
+      [slug, `${who}-${slug}@example.test`, title],
+    );
+  }
+
+  // The idea's page: who voted, a reply, and a vote added for a customer.
+  await page.goto(`${feedback}?show=public`);
+  await page.getByRole("link", { name: "Dark mode", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Dark mode", level: 2 })).toBeVisible();
+  await expect(page.getByTestId("idea-voters").getByRole("listitem")).toHaveCount(2);
+  await page.getByLabel("Official reply").fill("Planned for May.");
+  await page.getByRole("button", { name: "Post reply" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  const customer = page.getByRole("form", { name: "Add a vote for a customer" });
+  await customer.getByLabel("Their email").fill(`customer-${slug}@example.test`);
+  await customer.getByLabel(/^Their name/).fill("Cus");
+  await customer.getByRole("button", { name: "Add vote" }).click();
+  await expect(page.getByText("Vote added.")).toBeVisible();
+  await expect(page.getByTestId("idea-voters")).toContainText("Cus");
+  await expect(page.getByTestId("idea-votes")).toHaveText("3 votes");
+
+  const visitor = await visitBoard(context, board);
+  const reply = visitor.getByTestId("idea-reply");
+  await expect(reply).toContainText("Reply from Acme");
+  await expect(reply).toContainText("Planned for May.");
+
+  // Merge Night theme into Dark mode: "both" is counted once (3 + 1, not 3 + 2).
+  await page.goto(`${feedback}?show=public`);
+  await page.getByRole("link", { name: "Night theme", exact: true }).click();
+  await page.getByLabel("Merge into").selectOption({ label: "Dark mode (3 votes)" });
+  await page.getByRole("button", { name: "Merge…" }).click();
+  await expect(page.getByText("This can’t be undone.")).toBeVisible();
+  await page.getByRole("button", { name: "Merge", exact: true }).click();
+  await expect(page.getByTestId("merged-into")).toContainText("Merged into Dark mode");
+
+  await visitor.reload({ waitUntil: "networkidle" });
+  const titles = visitor.getByTestId("idea-list").getByRole("heading", { level: 3 });
+  await expect(titles).toHaveText(["Dark mode"]);
+  await expect(visitor.getByTestId("vote-button")).toHaveAccessibleName(
+    "Vote for Dark mode, 4 votes",
+  );
+
+  // In the queue, the waiting duplicate merges with one button and a confirmation.
+  await page.goto(feedback);
+  await page.getByRole("button", { name: "Merge into this" }).click();
+  await page.getByRole("button", { name: "Merge", exact: true }).click();
+  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await page.goto(`${feedback}?show=declined`);
+  await expect(page.getByTestId("merged-into")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /^Approve/ })).toHaveCount(0);
+
+  // The idea's page fits a phone.
+  await page.setViewportSize(PHONE);
+  await page.getByRole("link", { name: "Dark mode", exact: true }).first().click();
+  await expect(page.getByLabel("Official reply")).toHaveValue("Planned for May.");
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(PHONE.width);
 });

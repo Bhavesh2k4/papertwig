@@ -77,6 +77,13 @@ const OPEN: Record<string, string[]> = {
     "removeCategoryAction",
     "setIdeaStatusAction",
   ],
+  // The owner's tools on an idea (slice 3): everyday moderation too (owner, 2026-12-18).
+  "dashboard/(app)/projects/[slug]/feedback/idea-actions.ts": [
+    "setReplyAction",
+    "mergeIdeaAction",
+    "addCustomerVoteAction",
+    "addCustomerIdeaAction",
+  ],
   "dashboard/(app)/route.ts": ["GET"],
   "dashboard/(app)/forms/route.ts": ["GET"],
   "dashboard/(app)/testimonials/route.ts": ["GET"],
