@@ -9,11 +9,12 @@ import {
   query,
   signIn,
 } from "./form-helpers";
-import { app, uniqueIp } from "./sign-in-helpers";
+import { app, sealedLinkFor, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
 // Phase 7 slice 1a: Acorn Feedback's board. The owner opens it and adds a category; a
 // visitor suggests an idea (Turnstile's always-pass test keys, as for forms); it waits for
 // approval, then shows once approved, never with an email; declined or closed, it's gone.
+// Slice 1b: a vote waits for its emailed link; that browser then votes in one click.
 // No jobs Worker runs here, so the board has no KV copy and the pages Worker reads it from
 // Postgres each time (lib/board.ts), as on a first view.
 
@@ -129,4 +130,75 @@ test("the owner opens a board; an idea waits for approval, then shows without it
     headers: { origin: `http://${slug}.localhost:4302` },
   });
   expect([403, 404]).toContain(refused.status());
+});
+
+test("a vote counts once its emailed link is opened; that browser then votes in one click", async ({
+  page,
+  context,
+}) => {
+  test.slow();
+  await signIn(page);
+  const slug = await newProject(page);
+  const feedback = `${app}/dashboard/projects/${slug}/feedback`;
+  const board = `http://${slug}.localhost:4302/feedback`;
+  await page.goto(feedback, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Open feedback board" }).click();
+  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await query(
+    `insert into idea (id, workspace_id, board_id, title, status)
+     select gen_random_uuid(), b.workspace_id, b.id, 'Dark mode', 'open'
+     from board b join project p on p.id = b.project_id where p.slug = $1`,
+    [slug],
+  );
+  const votes = () =>
+    query<{ confirmed: boolean }>(
+      `select v.confirmed_at is not null as confirmed from vote v
+       join idea i on i.id = v.idea_id join board b on b.id = i.board_id
+       join project p on p.id = b.project_id where p.slug = $1`,
+      [slug],
+    );
+
+  // Not remembered: the vote asks for an email and waits for the link.
+  const visitor = await visitBoard(context, board);
+  const button = visitor.getByTestId("vote-button");
+  await expect(button).toHaveAccessibleName("Vote for Dark mode, 0 votes");
+  await button.click();
+  const asking = visitor.getByTestId("vote-email-form");
+  await expect(asking).toBeVisible();
+  const email = uniqueEmail("voter");
+  await asking.getByLabel("Your email, to confirm your vote").fill(email);
+  await humanChecked(visitor);
+  await asking.getByRole("button", { name: "Send link" }).click();
+  await expect(visitor.getByText("Check your email and open the link")).toBeVisible();
+  expect(await votes()).toEqual([{ confirmed: false }]);
+  const width = await visitor.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(PHONE.width);
+
+  // The emailed link, opened in this browser: the vote counts and the browser is remembered.
+  const link = await sealedLinkFor("board.verify_email", email);
+  expect(new URL(link).origin).toBe(new URL(board).origin);
+  await visitor.goto(link);
+  await expect(visitor).toHaveURL(`${board}?voted=1`);
+  await expect(visitor.getByText("Thanks, your vote is confirmed.")).toBeVisible();
+  expect(await votes()).toEqual([{ confirmed: true }]);
+  await expect(button).toHaveAccessibleName("Voted for Dark mode, 1 vote");
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+
+  // Used once: the same link no longer works.
+  await visitor.goto(link);
+  await expect(visitor.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
+
+  // Remembered: taken back and given again in one click each, no email.
+  await visitor.goto(board, { waitUntil: "networkidle" });
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(votes).toEqual([]);
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await expect(asking).toHaveCount(0);
+  await expect.poll(votes).toEqual([{ confirmed: true }]);
+
+  // The owner sees the count, never who voted.
+  await page.goto(`${feedback}?show=public`);
+  await expect(page.getByTestId("idea-votes")).toHaveText("1 vote");
 });

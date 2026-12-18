@@ -49,6 +49,7 @@
     "./submit": "./src/submit.ts",
     "./turnstile": "./src/turnstile.ts",
     "./upload": "./src/upload.ts",
+    "./vote": "./src/vote.ts",
     "./waitlist": "./src/waitlist.ts",
     "./waitlist-owner": "./src/waitlist-owner.ts",
     "./waitlist-position": "./src/waitlist-position.ts",

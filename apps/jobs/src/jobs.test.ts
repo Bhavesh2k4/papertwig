@@ -103,6 +103,68 @@ describe("auth.magic_link handler", () => {
   });
 });
 
+describe("board.verify_email handler", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const vote = {
+    email: "ada@example.test",
+    url: "https://acme.pages.example/feedback/verify?token=v0teT0ken",
+    projectName: "Acme",
+  };
+  const theirs = (data: unknown, workspaceId: string | null = "ws_a"): OutboxJob => ({
+    ...job(data),
+    topic: "board.verify_email",
+    workspaceId,
+  });
+
+  function handlerWith(result: SendResult, allowance = true) {
+    const send = vi.fn(async () => result);
+    const takeEmail = vi.fn(async () => allowance);
+    const handlers = createHandlers({ ...deps, send, from: "Papertwig <f@x.test>", takeEmail });
+    const handle = (j: OutboxJob) => handlers["board.verify_email"](j, tx);
+    return { send, takeEmail, handle };
+  }
+
+  it("takes one email of the row's workspace, then sends the link keyed by the job", async () => {
+    const { send, takeEmail, handle } = handlerWith({ ok: true });
+    await handle(theirs(vote));
+    expect(takeEmail).toHaveBeenCalledWith(tx, "ws_a");
+    const [message, key] = send.mock.calls[0] as unknown as [Record<string, string>, string];
+    expect(message.to).toBe(vote.email);
+    expect(message.subject).toBe("Confirm your vote on Acme");
+    expect(message.text).toContain(vote.url);
+    expect(key).toBe("board-verify/0190a000-0000-7000-8000-000000000001");
+  });
+
+  it("sends nothing past the allowance; refuses a bad payload or no workspace", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const over = handlerWith({ ok: true }, false);
+    await over.handle(theirs(vote));
+    expect(over.send).not.toHaveBeenCalled();
+    const { send, takeEmail, handle } = handlerWith({ ok: true });
+    await expect(handle(theirs({ ...vote, url: "nope" }))).rejects.toBeInstanceOf(PermanentError);
+    await expect(handle(theirs(vote, null))).rejects.toBeInstanceOf(PermanentError);
+    expect(takeEmail).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("stops on a refusal, retries the rest; logs no address or link", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const refused = handlerWith({
+      ok: false,
+      permanent: true,
+      code: "validation_error",
+      status: 422,
+    });
+    await expect(refused.handle(theirs(vote))).rejects.toBeInstanceOf(PermanentError);
+    const later = handlerWith({ ok: false, permanent: false, code: "rate_limit", status: 429 });
+    const err = await later.handle(theirs(vote)).catch((e: unknown) => e);
+    expect(err).not.toBeInstanceOf(PermanentError);
+    const logged = warn.mock.calls.flat().join("\n");
+    expect(logged).not.toContain(vote.email);
+    expect(logged).not.toContain("v0teT0ken");
+  });
+});
+
 describe("waitlist.verify_email handler", () => {
   afterEach(() => vi.restoreAllMocks());
   const signup = {

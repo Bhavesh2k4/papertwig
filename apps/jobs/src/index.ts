@@ -27,6 +27,7 @@ import { findStaleOutbox, insertResolvedOutbox, processOutboxMessage } from "@pa
 import { takeBoardForSnapshot } from "@papertwig/db/public-board";
 import { readSnapshotSource } from "@papertwig/db/public-form";
 import { sweepUnattachedUploads } from "@papertwig/db/public-upload";
+import { deletePendingVotes } from "@papertwig/db/public-vote";
 import { takeEmail } from "@papertwig/db/public-waitlist";
 import {
   claimResponseDigest,
@@ -256,6 +257,10 @@ export default {
       ),
     );
     log.info("uploads.sweep", { deleted: swept.length });
+    if (isHourlyRun(at)) {
+      const cleared = await withDb(env.HYPERDRIVE, waitUntil, (db) => deletePendingVotes(db, at));
+      log.info("votes.cleanup", cleared);
+    }
     await queueTask({ task: "billing.check", endpoint: isHourlyRun(at) });
     await queueTask({ task: "domains.check" });
     // Last, so a webhook failure (such as a missing key) never holds up the tasks above.

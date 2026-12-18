@@ -83,6 +83,7 @@ describe("board state", () => {
       author: null,
       status: "open" as const,
       createdAt: "2026-12-18T00:00:00.000Z",
+      votes: 0,
     });
     const snapshot = {
       categories: [{ id: category, name: "Integrations" }],

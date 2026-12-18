@@ -1,6 +1,7 @@
 import {
   BoardDeletePayload,
   BoardSnapshotPayload,
+  BoardVerifyPayload,
   DOMAIN_FOLLOW_DELAY_S,
   DOMAIN_FOLLOW_ROUNDS,
   DomainCheckPayload,
@@ -24,6 +25,7 @@ import { ViewsNoticePayload } from "@papertwig/core/usage-notice";
 import type { OutboxHandlers, Tx } from "@papertwig/db/outbox";
 import type { ResponseDigest } from "@papertwig/db/response-digest";
 import {
+  boardVerifyEmail,
   type EmailContent,
   IDEMPOTENCY_KEY_USED,
   inviteEmail,
@@ -160,6 +162,25 @@ export function createHandlers(deps: {
       const parsed = BoardDeletePayload.safeParse(job.data);
       if (!parsed.success) throw new PermanentError("invalid_payload");
       await deleteBoards(deps.kv, parsed.data.projectSlugs);
+    },
+    // A vote's confirmation link (Phase 7 slice 1b), as for a waitlist signup: from the
+    // account's email allowance; over it, nothing is sent and the vote waits.
+    "board.verify_email": async (job, tx) => {
+      const parsed = BoardVerifyPayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      if (!(await deps.takeEmail(tx, job.workspaceId))) {
+        log.info("board.verify_email.over_allowance", { jobId: job.id });
+        return;
+      }
+      const { email, url, projectName } = parsed.data;
+      const result = await deps.send(
+        { from: deps.from, to: email, ...boardVerifyEmail({ projectName, url }) },
+        `board-verify/${job.id}`,
+      );
+      if (result.ok || result.code === IDEMPOTENCY_KEY_USED) return;
+      logSendFailure(job.id, result);
+      if (result.permanent) throw new PermanentError(result.code);
+      throw new Error("email send failed");
     },
     // The forms' rows are gone; their files in R2 go by prefix, under the workspace the
     // outbox row names (never one from the payload).

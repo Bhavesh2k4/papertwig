@@ -15,7 +15,7 @@ import { inAccountOf } from "./account.ts";
 import { type Db, insertResolvedOutbox, type Tx } from "./outbox.ts";
 import { olderProjects } from "./project-order.ts";
 import { member } from "./schema/auth.ts";
-import { board, idea, ideaCategory, voter } from "./schema/feedback.ts";
+import { board, idea, ideaCategory, vote, voter } from "./schema/feedback.ts";
 import { project } from "./schema/project.ts";
 import { workspacePlan } from "./workspace.ts";
 
@@ -32,16 +32,25 @@ const QUEUED_FOR = "10 minutes";
  * Adds a `board.snapshot` job for each board `where` picks that has none waiting, and marks
  * it as waiting, in one statement per call; the job ids to enqueue. A board whose job is
  * waiting gets none: that job reads the board when it runs, so it sees this change too.
+ * `force` adds one even then: an owner's change shows at once, not after a vote's delayed
+ * job (pages VOTE_REBUILD_SECONDS).
  */
-export async function queueBoardSnapshots(tx: Tx, key: CryptoKey, where: SQL): Promise<string[]> {
+export async function queueBoardSnapshots(
+  tx: Tx,
+  key: CryptoKey,
+  where: SQL,
+  options: { force?: boolean } = {},
+): Promise<string[]> {
   const rows = await tx
     .update(board)
     .set({ snapshotQueuedAt: sql`now()` })
     .where(
-      and(
-        where,
-        sql`(${board.snapshotQueuedAt} is null or ${board.snapshotQueuedAt} < now() - interval '${sql.raw(QUEUED_FOR)}')`,
-      ),
+      options.force
+        ? where
+        : and(
+            where,
+            sql`(${board.snapshotQueuedAt} is null or ${board.snapshotQueuedAt} < now() - interval '${sql.raw(QUEUED_FOR)}')`,
+          ),
     )
     .returning({ id: board.id, workspaceId: board.workspaceId });
   const ids: string[] = [];
@@ -185,6 +194,7 @@ async function buildBoard(
           author: voter.name,
           status: idea.status,
           createdAt: idea.createdAt,
+          votes: confirmedVotes(ws),
         })
         .from(idea)
         .leftJoin(voter, and(eq(voter.workspaceId, ws), eq(voter.id, idea.authorVoterId)))
@@ -203,7 +213,7 @@ async function buildBoard(
     workspaceId: ws,
     projectSlug: row.projectSlug,
     snapshot: {
-      v: 1,
+      v: 2,
       state,
       projectName: row.projectName,
       allowNewIdeas: row.allowNewIdeas,
@@ -213,6 +223,48 @@ async function buildBoard(
       builtAt: new Date().toISOString(),
     },
   };
+}
+
+/** A confirmed vote count per idea, for a select on `idea`. */
+function confirmedVotes(ws: string) {
+  return sql<number>`(select count(*) from ${vote} where ${vote.workspaceId} = ${ws} and ${vote.ideaId} = ${idea.id} and ${vote.confirmedAt} is not null)`.mapWith(
+    Number,
+  );
+}
+
+export type SlugBoard = {
+  boardId: string;
+  workspaceId: string;
+  projectId: string;
+  projectName: string;
+  allowNewIdeas: boolean;
+  /** Enabled and its project not locked: it takes ideas (if allowed) and votes. */
+  open: boolean;
+};
+
+/** The board of the project at `projectSlug` as it is now, for a visitor's idea or vote. */
+export async function boardOfSlug(tx: Tx, projectSlug: string): Promise<SlugBoard | null> {
+  const [row] = await tx
+    .select({
+      boardId: board.id,
+      workspaceId: board.workspaceId,
+      projectId: board.projectId,
+      projectName: project.name,
+      enabled: board.enabled,
+      allowNewIdeas: board.allowNewIdeas,
+      olderProjects,
+    })
+    .from(board)
+    .innerJoin(
+      project,
+      and(eq(project.workspaceId, board.workspaceId), eq(project.id, board.projectId)),
+    )
+    .where(eq(project.slug, projectSlug));
+  if (!row) return null;
+  const plan = PLANS[await workspacePlan(tx, row.workspaceId)];
+  const locked = isLocked(row.olderProjects, plan.limits.projects);
+  const { enabled, olderProjects: _, ...rest } = row;
+  return { ...rest, open: enabled && !locked };
 }
 
 export type SubmitIdeaResult =
@@ -232,26 +284,10 @@ export async function submitIdea(
   input: Pick<SubmitIdeaBody, "title" | "details" | "categoryId" | "name" | "email">,
 ): Promise<SubmitIdeaResult> {
   return db.transaction(async (tx): Promise<SubmitIdeaResult> => {
-    const [row] = await tx
-      .select({
-        boardId: board.id,
-        workspaceId: board.workspaceId,
-        projectId: board.projectId,
-        enabled: board.enabled,
-        allowNewIdeas: board.allowNewIdeas,
-        olderProjects,
-      })
-      .from(board)
-      .innerJoin(
-        project,
-        and(eq(project.workspaceId, board.workspaceId), eq(project.id, board.projectId)),
-      )
-      .where(eq(project.slug, projectSlug));
+    const row = await boardOfSlug(tx, projectSlug);
     if (!row) return { ok: false, error: "not_found" };
     const ws = row.workspaceId;
-    const plan = PLANS[await workspacePlan(tx, ws)];
-    const locked = isLocked(row.olderProjects, plan.limits.projects);
-    if (!row.enabled || locked || !row.allowNewIdeas) return { ok: false, error: "closed" };
+    if (!row.open || !row.allowNewIdeas) return { ok: false, error: "closed" };
 
     const [category] = input.categoryId
       ? await tx

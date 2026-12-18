@@ -22,6 +22,7 @@ export const OutboxTopic = z.enum([
   "workspace.invite",
   "board.snapshot",
   "board.delete",
+  "board.verify_email",
 ]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 
@@ -87,6 +88,16 @@ export type BoardSnapshotPayload = z.infer<typeof BoardSnapshotPayload>;
 // workspace was deleted). Their KV copies go; deleting a key never written is harmless.
 export const BoardDeletePayload = z.object({ projectSlugs: z.array(z.string().min(1)).min(1) });
 export type BoardDeletePayload = z.infer<typeof BoardDeletePayload>;
+
+// Payload of `board.verify_email` (Phase 7 slice 1b): the link that confirms a voter's
+// email and this browser's waiting votes. Sealed in the row (a live link and the address).
+// The row's workspace pays for the email (the month's allowance, plans.ts).
+export const BoardVerifyPayload = z.object({
+  email: z.email(),
+  url: z.url(),
+  projectName: z.string().min(1).max(NAME_MAX),
+});
+export type BoardVerifyPayload = z.infer<typeof BoardVerifyPayload>;
 
 // Queue messages that are not outbox rows: a task for the jobs Worker, carrying nothing
 // about any workspace (each task reads what is due itself). Only our Workers can send to

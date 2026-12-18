@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import type { Db, Tx } from "./outbox.ts";
 import { queueBoardSnapshots } from "./public-board.ts";
-import { board, idea, ideaCategory, voter } from "./schema/feedback.ts";
+import { board, idea, ideaCategory, vote, voter } from "./schema/feedback.ts";
 import { project } from "./schema/project.ts";
 import type { WorkspaceId } from "./tenant.ts";
 
@@ -11,7 +11,7 @@ import type { WorkspaceId } from "./tenant.ts";
 // Feedback. Every function takes the workspace id first and scopes every statement by it,
 // so another workspace's project, idea or category reads as not found and changes nothing.
 // Each change that shows on the public board queues a rebuild of its KV copy (`jobIds`, to
-// enqueue at once: owner changes show without waiting).
+// enqueue at once: owner changes show without waiting, even while a vote's waits).
 
 export type BoardSettings = {
   id: string;
@@ -30,6 +30,8 @@ export type OwnerIdea = {
   /** The address the author typed: the owner and members see it, never the public. */
   authorEmail: string | null;
   createdAt: Date;
+  /** Confirmed votes (slice 1b). */
+  votes: number;
 };
 
 export type BoardChange =
@@ -208,6 +210,10 @@ export async function listIdeas(
       authorName: voter.name,
       authorEmail: voter.emailNormalised,
       createdAt: idea.createdAt,
+      votes:
+        sql<number>`(select count(*) from ${vote} where ${vote.workspaceId} = ${workspaceId} and ${vote.ideaId} = ${idea.id} and ${vote.confirmedAt} is not null)`.mapWith(
+          Number,
+        ),
     })
     .from(idea)
     .innerJoin(board, and(eq(board.workspaceId, workspaceId), eq(board.id, idea.boardId)))
@@ -280,5 +286,6 @@ function queue(workspaceId: WorkspaceId, tx: Tx, key: CryptoKey, projectId: stri
     tx,
     key,
     and(eq(board.workspaceId, workspaceId), eq(board.projectId, projectId)) ?? sql`false`,
+    { force: true },
   );
 }

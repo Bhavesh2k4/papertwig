@@ -17,6 +17,7 @@
     "./outbox": "./src/outbox.ts",
     "./project": "./src/project.ts",
     "./public-board": "./src/public-board.ts",
+    "./public-vote": "./src/public-vote.ts",
     "./public-form": "./src/public-form.ts",
     "./public-submission": "./src/public-submission.ts",
     "./public-upload": "./src/public-upload.ts",

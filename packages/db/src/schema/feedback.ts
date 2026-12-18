@@ -7,6 +7,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -77,11 +78,11 @@ export const ideaCategory = pgTable(
   ],
 );
 
-// Someone who suggested an idea on a project's board (votes come in slice 1b). One per inbox
+// Someone who suggested an idea or voted on a project's board. One per inbox
 // per project: `email_canonical` is the address without plus tag or Gmail dots (core
 // canonicalEmail), `email_normalised` the one they typed (trimmed, lower case), where emails
 // go. `name` is the last one they gave, shown on the board; null shows "Someone".
-// `confirmed_at` is set when they confirm their email (slice 1b).
+// `confirmed_at` is set when they first confirm their email by link (slice 1b).
 export const voter = pgTable(
   "voter",
   {
@@ -94,6 +95,11 @@ export const voter = pgTable(
     emailCanonical: text("email_canonical").notNull(),
     name: text("name"),
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    // The latest emailed link (slice 1b): its token's SHA-256 (the token is never stored) and
+    // when it was made, which dates its expiry and the resend wait (core waitlist.ts's).
+    // Both are cleared once the link is used, so it works once.
+    tokenHash: text("token_hash"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -108,6 +114,9 @@ export const voter = pgTable(
     }).onDelete("cascade"),
     unique("voter_project_email_unique").on(t.projectId, t.emailCanonical),
     unique("voter_workspace_id_unique").on(t.workspaceId, t.id),
+    unique("voter_token_unique").on(t.tokenHash),
+    // The jobs Worker's cleanup of voters never confirmed, all workspaces (db public-board.ts).
+    index("voter_unconfirmed_idx").on(t.createdAt).where(sql`${t.confirmedAt} is null`),
   ],
 );
 
@@ -151,9 +160,43 @@ export const idea = pgTable(
       foreignColumns: [voter.workspaceId, voter.id],
     }).onDelete("set null"),
     index("idea_board_status_idx").on(t.workspaceId, t.boardId, t.status, t.createdAt),
+    unique("idea_workspace_id_unique").on(t.workspaceId, t.id),
     check(
       "idea_status",
       sql`${t.status} in (${sql.raw(IDEA_STATUSES.map((s) => `'${s}'`).join(", "))})`,
     ),
+  ],
+);
+
+// One voter's vote for one idea (slice 1b). Unique per (idea, voter), so a double click or a
+// race keeps one. `confirmed_at` is set when it counts: at once from a browser this host
+// remembers, else when that browser's emailed link is opened. Counts come from these rows
+// when the board's snapshot is built; no counter is updated per vote.
+export const vote = pgTable(
+  "vote",
+  {
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    ideaId: uuid("idea_id").notNull(),
+    voterId: uuid("voter_id").notNull(),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "vote_pkey", columns: [t.ideaId, t.voterId] }),
+    foreignKey({
+      name: "vote_idea_fk",
+      columns: [t.workspaceId, t.ideaId],
+      foreignColumns: [idea.workspaceId, idea.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "vote_voter_fk",
+      columns: [t.workspaceId, t.voterId],
+      foreignColumns: [voter.workspaceId, voter.id],
+    }).onDelete("cascade"),
+    index("vote_voter_idx").on(t.workspaceId, t.voterId),
+    // The jobs Worker's cleanup of votes never confirmed, all workspaces (db public-board.ts).
+    index("vote_pending_idx").on(t.createdAt).where(sql`${t.confirmedAt} is null`),
   ],
 );

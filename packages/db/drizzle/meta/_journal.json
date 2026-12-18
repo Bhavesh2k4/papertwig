@@ -232,6 +232,13 @@
       "when": 1797573399073,
       "tag": "0032_board",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797582245083,
+      "tag": "0033_votes",
+      "breakpoints": true
     }
   ]
 }

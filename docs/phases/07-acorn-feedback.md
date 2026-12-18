@@ -38,9 +38,11 @@ No new frequent cron touches the database.
      canonical email: `a.na+1@gmail.com` is `ana@gmail.com`). Unconfirmed voters and their
      votes go after 30 days. Over the email allowance, votes are saved and wait, unconfirmed,
      as waitlist signups do.
-     - [ ] One vote per verified voter under concurrent requests.
-     - [ ] Vote counts do not create a hot row under bursts (no counter row updated per
+     - [x] One vote per verified voter under concurrent requests.
+           (`public-vote.db.test.ts`, six connections at once)
+     - [x] Vote counts do not create a hot row under bursts (no counter row updated per
            vote; counts come from the vote rows when the snapshot is built).
+           (`public-vote.db.test.ts`: a burst queues one rebuild)
 2. **Finding ideas.** Sort by top, new and trending (votes in the last 7 days); search;
    similar ideas shown while a new one is typed, to cut duplicates. Search and similar
    ideas run in the visitor's browser over the ideas already on the page (MiniSearch:

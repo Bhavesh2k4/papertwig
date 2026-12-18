@@ -206,6 +206,11 @@ function IdeaList({
               </span>
               <time dateTime={i.createdAt.toISOString()}>{date.format(i.createdAt)}</time>
               {i.categoryName ? <span>{i.categoryName}</span> : null}
+              {group === "public" || i.votes > 0 ? (
+                <span data-testid="idea-votes">
+                  {i.votes} {i.votes === 1 ? "vote" : "votes"}
+                </span>
+              ) : null}
             </p>
           </div>
           <IdeaDecision
