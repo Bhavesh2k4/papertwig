@@ -88,7 +88,9 @@ describe("a visitor's idea", () => {
   });
 
   it("stores nothing without a passed human check, or with the honeypot filled", async () => {
-    const failed = deps({ verify: vi.fn(async () => ({ ok: false as const, codes: [] })) });
+    const failed = deps({
+      verify: vi.fn(async () => ({ ok: false, reason: "rejected" }) as const),
+    });
     const res = await json(await handleIdeaSubmit(post(idea), failed));
     expect(res).toMatchObject({ status: 403, body: { message: IDEA_ERRORS.human } });
     const bot = deps();
