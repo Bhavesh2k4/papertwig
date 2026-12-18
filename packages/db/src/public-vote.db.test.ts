@@ -326,6 +326,31 @@ describe("a vote from a remembered browser", () => {
   });
 });
 
+describe("trending", () => {
+  it("the copy holds each idea's votes per day for the last 7 days, today first", async () => {
+    const { ws, p, idea: ideaId } = await board1();
+    const quiet = await approved(ws, p, "Quiet");
+    const a = await confirmed(p.slug, ideaId, "t1@example.test");
+    await confirmed(p.slug, ideaId, "t2@example.test");
+    const c = await confirmed(p.slug, ideaId, "t3@example.test");
+    const day = 24 * 60 * 60_000;
+    await db
+      .update(vote)
+      .set({ confirmedAt: new Date(Date.now() - 3 * day) })
+      .where(and(eq(vote.ideaId, ideaId), eq(vote.voterId, a)));
+    await db
+      .update(vote)
+      .set({ confirmedAt: new Date(Date.now() - 10 * day) })
+      .where(and(eq(vote.ideaId, ideaId), eq(vote.voterId, c)));
+
+    const built = await readBoardOfSlug(db, p.slug);
+    const shown = built?.snapshot.ideas.find((i) => i.id === ideaId);
+    expect(shown?.votes).toBe(3);
+    expect(shown?.recent).toEqual([1, 0, 0, 1, 0, 0, 0]);
+    expect(built?.snapshot.ideas.find((i) => i.id === quiet)).not.toHaveProperty("recent");
+  });
+});
+
 describe("concurrent votes", () => {
   it("keep one vote per voter per idea, from a remembered browser or by email", async () => {
     const { p, idea: ideaId } = await board1();

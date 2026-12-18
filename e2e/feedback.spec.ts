@@ -15,6 +15,7 @@ import { app, sealedLinkFor, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 // visitor suggests an idea (Turnstile's always-pass test keys, as for forms); it waits for
 // approval, then shows once approved, never with an email; declined or closed, it's gone.
 // Slice 1b: a vote waits for its emailed link; that browser then votes in one click.
+// Slice 2: sort, search, similar ideas while writing one, duplicates in the queue.
 // No jobs Worker runs here, so the board has no KV copy and the pages Worker reads it from
 // Postgres each time (lib/board.ts), as on a first view.
 
@@ -201,4 +202,92 @@ test("a vote counts once its emailed link is opened; that browser then votes in 
   // The owner sees the count, never who voted.
   await page.goto(`${feedback}?show=public`);
   await expect(page.getByTestId("idea-votes")).toHaveText("1 vote");
+});
+
+test("ideas sort by top, new and trending; search; similar ideas and likely duplicates", async ({
+  page,
+  context,
+}) => {
+  test.slow();
+  await signIn(page);
+  const slug = await newProject(page);
+  const feedback = `${app}/dashboard/projects/${slug}/feedback`;
+  const board = `http://${slug}.localhost:4302/feedback`;
+  await page.goto(feedback, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Open feedback board" }).click();
+  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+
+  // Zapier: oldest, 2 votes (one this week). Export: 1 vote, 10 days ago. Dark mode: newest.
+  const ideas: [string, string, string][] = [
+    ["Zapier integration", "open", "30 days"],
+    ["Export to CSV", "open", "20 days"],
+    ["Dark mode", "open", "1 day"],
+    ["Dark mode please", "pending", "1 hour"],
+  ];
+  for (const [title, status, age] of ideas) {
+    await query(
+      `insert into idea (id, workspace_id, board_id, title, status, created_at)
+       select gen_random_uuid(), b.workspace_id, b.id, $2, $3, now() - $4::interval
+       from board b join project p on p.id = b.project_id where p.slug = $1`,
+      [slug, title, status, age],
+    );
+  }
+  const votes: [string, string][] = [
+    ["Zapier integration", "1 day"],
+    ["Zapier integration", "20 days"],
+    ["Export to CSV", "10 days"],
+  ];
+  for (const [n, [title, age]] of votes.entries()) {
+    await query(
+      `with v as (
+         insert into voter (id, workspace_id, project_id, email_normalised, email_canonical, confirmed_at)
+         select gen_random_uuid(), b.workspace_id, b.project_id, $2, $2, now()
+         from board b join project p on p.id = b.project_id where p.slug = $1
+         returning id, workspace_id)
+       insert into vote (workspace_id, idea_id, voter_id, confirmed_at)
+       select v.workspace_id, i.id, v.id, now() - $4::interval from v
+       join idea i on i.workspace_id = v.workspace_id and i.title = $3`,
+      [slug, `sorter${n}@example.test`, title, age],
+    );
+  }
+
+  const visitor = await visitBoard(context, board);
+  const list = visitor.getByTestId("idea-list");
+  const titles = () => list.getByRole("heading", { level: 3 }).allTextContents();
+  // Top is the default; the pending idea is never shown.
+  await expect.poll(titles).toEqual(["Zapier integration", "Export to CSV", "Dark mode"]);
+  const sorts = visitor.getByRole("navigation", { name: "Sort ideas" });
+  await sorts.getByRole("link", { name: "New" }).click();
+  await expect(visitor).toHaveURL(`${board}?sort=new`);
+  await expect.poll(titles).toEqual(["Dark mode", "Export to CSV", "Zapier integration"]);
+  await sorts.getByRole("link", { name: "Trending" }).click();
+  await expect.poll(titles).toEqual(["Zapier integration", "Export to CSV", "Dark mode"]);
+  await expect(sorts.getByRole("link", { name: "Trending" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+
+  // Search in the page: a typo still finds it; nothing matching says so.
+  const search = visitor.getByTestId("idea-search");
+  await search.fill("zappier");
+  await expect.poll(titles).toEqual(["Zapier integration"]);
+  await search.fill("kubernetes");
+  await expect(visitor.getByText("No ideas match your search.")).toBeVisible();
+  await search.fill("");
+  await expect.poll(titles).toHaveLength(3);
+
+  // Writing an idea like one on the board shows it, with its Vote button.
+  const form = visitor.getByTestId("idea-form");
+  await openWith(visitor.getByRole("button", { name: "Suggest an idea" }), form);
+  await form.getByLabel("Title").fill("A dark mode for the app");
+  const similar = form.getByTestId("similar-ideas");
+  await expect(similar.getByText("Dark mode", { exact: true })).toBeVisible();
+  await expect(similar.getByTestId("vote-button")).toHaveCount(1);
+  const width = await visitor.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(PHONE.width);
+
+  // The owner's queue shows the waiting idea's likely duplicate.
+  await page.goto(feedback);
+  const dupes = page.getByTestId("likely-duplicates");
+  await expect(dupes).toContainText("Dark mode · 0 votes");
 });

@@ -1,4 +1,12 @@
-import { type BoardSnapshot, ideasIn, takesIdeas } from "@papertwig/core/feedback";
+import {
+  type BoardSnapshot,
+  IDEA_SORTS,
+  type IdeaSort,
+  ideaSort,
+  ideasIn,
+  sortIdeas,
+  takesIdeas,
+} from "@papertwig/core/feedback";
 import { pagesHost } from "@papertwig/core/pages-url";
 import { queueBoardRebuild, readBoardOfSlug } from "@papertwig/db/public-board";
 import { log } from "@papertwig/platform/log";
@@ -22,15 +30,16 @@ import {
 } from "@/lib/server.ts";
 import { VOTED_PARAM } from "@/lib/voter-confirm.ts";
 import { IdeaForm } from "./idea-form";
-import { PromoteWaiting, VoteButton } from "./vote-button";
+import { IdeaList, type ListedIdea } from "./idea-list";
+import { PromoteWaiting } from "./vote-button";
 
 export const dynamic = "force-dynamic";
 
 type Search = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 // A project's feedback board at `<project>.<pages domain>/feedback` (Phase 7 slice 1a): its
-// approved ideas, newest first, by category, with their votes (slice 1b), and a form to
-// suggest one. Read from the KV copy (lib/board.ts); a closed board is not found, a locked
+// approved ideas by category, with their votes (slice 1b), sorted by top, new or trending
+// and searchable (slice 2), and a form to suggest one that shows similar ideas. Read from the KV copy (lib/board.ts); a closed board is not found, a locked
 // project's says it is not open. `?voted=1` follows an emailed vote link (lib/voter-confirm.ts).
 
 const load = cache(async () => {
@@ -64,6 +73,7 @@ export default async function FeedbackPage({ searchParams }: Search) {
   const { snapshot } = board;
   const query = await searchParams;
   const chosen = typeof query.category === "string" ? query.category : undefined;
+  const sort = ideaSort(query.sort);
   const justVoted = query[VOTED_PARAM] === "1" && snapshot.state === "open";
   const site = pagesSite();
   // On a custom domain Turnstile runs in a frame from the project's pages host.
@@ -98,6 +108,7 @@ export default async function FeedbackPage({ searchParams }: Search) {
             {takesIdeas(snapshot) ? (
               <IdeaForm
                 categories={snapshot.categories}
+                ideas={snapshot.ideas.map((i) => ({ id: i.id, title: i.title, votes: i.votes }))}
                 turnstileSiteKey={turnstileSiteKey()}
                 turnstileFrame={turnstileFrame}
               />
@@ -105,6 +116,7 @@ export default async function FeedbackPage({ searchParams }: Search) {
             <Ideas
               snapshot={snapshot}
               chosen={chosen}
+              sort={sort}
               turnstileSiteKey={turnstileSiteKey()}
               turnstileFrame={turnstileFrame}
             />
@@ -123,22 +135,47 @@ export default async function FeedbackPage({ searchParams }: Search) {
 function Ideas({
   snapshot,
   chosen,
+  sort,
   turnstileSiteKey,
   turnstileFrame,
 }: {
   snapshot: BoardSnapshot;
   chosen: string | undefined;
+  sort: IdeaSort;
   turnstileSiteKey: string;
   turnstileFrame: string | undefined;
 }) {
-  const ideas = ideasIn(snapshot, chosen);
   const current = snapshot.categories.some((c) => c.id === chosen) ? chosen : undefined;
   const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
   const date = new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "UTC",
   });
+  const ideas: ListedIdea[] = sortIdeas(
+    ideasIn(snapshot, current),
+    sort,
+    snapshot.builtAt,
+    new Date(),
+  ).map((i) => ({
+    id: i.id,
+    title: i.title,
+    details: i.details,
+    author: i.author ?? "Someone",
+    date: date.format(new Date(i.createdAt)),
+    createdAt: i.createdAt,
+    categoryName: (i.categoryId && names.get(i.categoryId)) || null,
+    votes: i.votes,
+  }));
+  // Category and sort links keep each other; the default sort stays out of the address.
+  const href = (category: string | undefined, by: IdeaSort) => {
+    const q = new URLSearchParams();
+    if (category) q.set("category", category);
+    if (by !== "top") q.set("sort", by);
+    return q.size > 0 ? `/feedback?${q}` : "/feedback";
+  };
+  const sortNames: Record<IdeaSort, string> = { top: "Top", new: "New", trending: "Trending" };
   return (
     <section aria-labelledby="ideas-heading" className="grid gap-4">
       <h2 id="ideas-heading" className="text-lg font-medium">
@@ -146,52 +183,35 @@ function Ideas({
       </h2>
       {snapshot.categories.length > 0 ? (
         <nav aria-label="Categories" className="flex flex-wrap gap-2">
-          <CategoryLink href="/feedback" active={current === undefined}>
+          <CategoryLink href={href(undefined, sort)} active={current === undefined}>
             All
           </CategoryLink>
           {snapshot.categories.map((c) => (
-            <CategoryLink
-              key={c.id}
-              href={`/feedback?${new URLSearchParams({ category: c.id })}`}
-              active={current === c.id}
-            >
+            <CategoryLink key={c.id} href={href(c.id, sort)} active={current === c.id}>
               {c.name}
             </CategoryLink>
           ))}
         </nav>
       ) : null}
-      {ideas.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-muted-foreground">
-          {current ? "No ideas in this category yet." : "No ideas yet."}
-        </p>
-      ) : (
-        <ul className="grid gap-3" data-testid="idea-list">
-          {ideas.map((i) => (
-            <li key={i.id} className="grid gap-2 rounded-xl border border-border bg-card p-4">
-              <h3 className="font-medium break-words">{i.title}</h3>
-              {i.details ? (
-                <p className="text-sm whitespace-pre-line break-words text-muted-foreground">
-                  {i.details}
-                </p>
-              ) : null}
-              <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                <span>{i.author ?? "Someone"}</span>
-                <time dateTime={i.createdAt}>{date.format(new Date(i.createdAt))}</time>
-                {i.categoryId && names.has(i.categoryId) ? (
-                  <span>{names.get(i.categoryId)}</span>
-                ) : null}
-              </p>
-              <VoteButton
-                ideaId={i.id}
-                title={i.title}
-                votes={i.votes}
-                turnstileSiteKey={turnstileSiteKey}
-                turnstileFrame={turnstileFrame}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      <nav aria-label="Sort ideas" className="flex flex-wrap items-center gap-1 text-sm">
+        <span className="mr-1 text-muted-foreground">Sort by</span>
+        {IDEA_SORTS.map((by) => (
+          <a
+            key={by}
+            href={href(current, by)}
+            aria-current={sort === by ? "page" : undefined}
+            className="inline-flex min-h-11 items-center rounded-lg px-3 font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-muted aria-[current=page]:text-foreground"
+          >
+            {sortNames[by]}
+          </a>
+        ))}
+      </nav>
+      <IdeaList
+        ideas={ideas}
+        empty={current ? "No ideas in this category yet." : "No ideas yet."}
+        turnstileSiteKey={turnstileSiteKey}
+        turnstileFrame={turnstileFrame}
+      />
     </section>
   );
 }

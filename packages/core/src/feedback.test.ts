@@ -7,8 +7,11 @@ import {
   IDEA_ERRORS,
   IDEA_TITLE_MAX,
   ideaProblems,
+  ideaSort,
   ideasIn,
+  recentVotes,
   SubmitIdeaBody,
+  sortIdeas,
   takesIdeas,
 } from "./feedback.ts";
 import { RESERVED_FORM_SLUGS } from "./form-meta.ts";
@@ -104,5 +107,53 @@ describe("categories and paths", () => {
 
   it("keeps the board's paths from forms", () => {
     for (const path of BOARD_PATHS) expect(RESERVED_FORM_SLUGS.has(path)).toBe(true);
+  });
+});
+
+describe("sorting and trending", () => {
+  const builtAt = "2026-12-18T09:00:00.000Z";
+  const idea = (id: string, votes: number, createdAt: string, recent?: number[]) => ({
+    id,
+    votes,
+    createdAt,
+    ...(recent ? { recent } : {}),
+  });
+  const ideas = [
+    idea("old-top", 9, "2026-11-01T00:00:00.000Z", [0, 0, 0, 0, 0, 0, 1]),
+    idea("new-hot", 4, "2026-12-17T00:00:00.000Z", [3, 1, 0, 0, 0, 0, 0]),
+    idea("newest", 0, "2026-12-18T00:00:00.000Z"),
+    idea("tie", 4, "2026-12-10T00:00:00.000Z"),
+  ];
+  const at = (iso: string) => new Date(iso);
+  const ids = (sort: "top" | "new" | "trending", now = builtAt) =>
+    sortIdeas(ideas, sort, builtAt, at(now)).map((i) => i.id);
+
+  it("top: most votes, ties to the newer; new: newest first", () => {
+    expect(ids("top")).toEqual(["old-top", "new-hot", "tie", "newest"]);
+    expect(ids("new")).toEqual(["newest", "new-hot", "tie", "old-top"]);
+  });
+
+  it("trending: votes in the last 7 days, dropping days as the copy ages", () => {
+    expect(ids("trending")).toEqual(["new-hot", "old-top", "tie", "newest"]);
+    expect(recentVotes(ideas[0] ?? {}, builtAt, at(builtAt))).toBe(1);
+    // A day later the oldest day falls out; a week later nothing is recent.
+    expect(recentVotes(ideas[0] ?? {}, builtAt, at("2026-12-19T01:00:00.000Z"))).toBe(0);
+    expect(recentVotes(ideas[1] ?? {}, builtAt, at("2026-12-23T23:00:00.000Z"))).toBe(4);
+    expect(recentVotes(ideas[1] ?? {}, builtAt, at("2026-12-24T00:00:00.000Z"))).toBe(3);
+    expect(recentVotes(ideas[1] ?? {}, builtAt, at("2026-12-25T00:00:00.000Z"))).toBe(0);
+    expect(ids("trending", "2026-12-26T00:00:00.000Z")).toEqual(ids("top"));
+  });
+
+  it("reads the sort from the address, else top", () => {
+    expect(ideaSort("trending")).toBe("trending");
+    expect(ideaSort("random")).toBe("top");
+    expect(ideaSort(undefined)).toBe("top");
+    expect(ideaSort(["new"])).toBe("top");
+  });
+
+  it("does not change the list it was given", () => {
+    const before = ideas.map((i) => i.id);
+    sortIdeas(ideas, "top", builtAt, at(builtAt));
+    expect(ideas.map((i) => i.id)).toEqual(before);
   });
 });

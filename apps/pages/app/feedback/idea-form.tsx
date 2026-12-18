@@ -6,15 +6,19 @@ import {
   IDEA_TITLE_MIN,
   VOTER_NAME_MAX,
 } from "@papertwig/core/feedback";
+import { ideaIndex, similarIdeas } from "@papertwig/core/idea-search";
 import { Button } from "@papertwig/ui/components/button";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
 import { Textarea } from "@papertwig/ui/components/textarea";
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useId, useMemo, useRef, useState } from "react";
 import { Turnstile, TurnstileFrame } from "../[formSlug]/turnstile";
+import { VoteButton } from "./vote-button";
 
 // Suggest an idea (Phase 7 slice 1a). Closed until the visitor opens it, so Turnstile's
-// script loads only for someone about to write. Posts JSON to /feedback/submit
+// script loads only for someone about to write. While the title is typed, up to three
+// ideas already on the board with a similar title show with their Vote button (slice 2,
+// core similarIdeas), so a visitor can vote instead of posting it again. Posts JSON to /feedback/submit
 // (lib/idea-submit.ts); the idea waits for the owner's approval before it is on the board.
 
 const NOT_SENT = "Your idea could not be sent. Check your connection and try again.";
@@ -25,10 +29,13 @@ type Reply = { ok?: unknown; message?: unknown; problems?: unknown };
 
 export function IdeaForm({
   categories,
+  ideas,
   turnstileSiteKey,
   turnstileFrame,
 }: {
   categories: { id: string; name: string }[];
+  /** The board's ideas, to find ones like the title being typed. */
+  ideas: { id: string; title: string; votes: number }[];
   turnstileSiteKey: string;
   /** On a custom domain: the challenge frame on the project's pages host (lib/challenge.ts). */
   turnstileFrame?: string;
@@ -47,6 +54,17 @@ export function IdeaForm({
     resetCheck.current = reset;
   }, []);
   const id = useId();
+  const [title, setTitle] = useState("");
+  const typed = useDeferredValue(title);
+  const index = useMemo(
+    () => (open ? ideaIndex(ideas.map((i) => ({ ...i, details: "" }))) : null),
+    [open, ideas],
+  );
+  const similar = useMemo(() => {
+    if (!index) return [];
+    const byId = new Map(ideas.map((i) => [i.id, i]));
+    return similarIdeas(index, typed).flatMap((found) => byId.get(found) ?? []);
+  }, [index, ideas, typed]);
 
   if (sent) {
     return (
@@ -103,6 +121,7 @@ export function IdeaForm({
     setSending(false);
     if (body?.ok === true) {
       setProblems({});
+      setTitle("");
       setOpen(false);
       setSent(true);
       return;
@@ -143,10 +162,37 @@ export function IdeaForm({
           minLength={IDEA_TITLE_MIN}
           maxLength={IDEA_TITLE_MAX}
           autoFocus
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
           {...invalid("title")}
         />
         {error("title")}
       </div>
+      {similar.length > 0 ? (
+        <section
+          aria-labelledby={`${id}-similar`}
+          className="grid gap-3 rounded-lg border border-border bg-muted/40 p-3"
+          data-testid="similar-ideas"
+        >
+          <h3 id={`${id}-similar`} className="text-sm font-medium">
+            Similar ideas already on the board. Vote for one instead?
+          </h3>
+          <ul className="grid gap-3">
+            {similar.map((i) => (
+              <li key={i.id} className="grid gap-2">
+                <p className="text-sm break-words">{i.title}</p>
+                <VoteButton
+                  ideaId={i.id}
+                  title={i.title}
+                  votes={i.votes}
+                  turnstileSiteKey={turnstileSiteKey}
+                  turnstileFrame={turnstileFrame}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <div className="grid gap-2">
         <Label htmlFor={fieldId("details")}>
           Details <span className="font-normal text-muted-foreground">(optional)</span>

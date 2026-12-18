@@ -255,7 +255,7 @@ describe("approving and the board's copy", () => {
     const built = await db.transaction((tx) => takeBoardForSnapshot(tx, b?.id ?? ""));
     expect(built?.projectSlug).toBe(p.slug);
     expect(built?.snapshot).toMatchObject({
-      v: 2,
+      v: 3,
       state: "open",
       projectName: "Acme",
       allowNewIdeas: true,

@@ -45,6 +45,8 @@ export function VoteButton({
     resetCheck.current = reset;
   }, []);
   const id = useId();
+  const emailInput = useRef<HTMLInputElement>(null);
+  const honeypot = useRef<HTMLInputElement>(null);
   const voted = mark === "voted";
 
   const send = async (body: Record<string, unknown>): Promise<Reply | null> => {
@@ -99,19 +101,17 @@ export function VoteButton({
     settle(await send({ vote: wanted }), wanted);
   };
 
-  const submitEmail = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const submitEmail = async () => {
     if (sending) return;
     if (!token.current) {
       setNote({ text: WAIT, error: true });
       return;
     }
-    const form = new FormData(e.currentTarget);
     const reply = await send({
       vote: true,
-      email: String(form.get("email") ?? ""),
+      email: emailInput.current?.value ?? "",
       turnstileToken: token.current,
-      website: String(form.get("website") ?? ""),
+      website: honeypot.current?.value ?? "",
     });
     // A token works once: get a fresh one in case the visitor tries again.
     if (reply?.ok !== true) resetCheck.current();
@@ -143,18 +143,26 @@ export function VoteButton({
         ) : null}
       </div>
       {asking ? (
-        <form
-          onSubmit={submitEmail}
-          noValidate
-          className="grid gap-3 rounded-lg border border-border p-3"
+        // Not a <form>: this panel can sit inside the idea form's similar ideas.
+        <fieldset
+          aria-labelledby={`${id}-email-label`}
+          className="m-0 grid min-w-0 gap-3 rounded-lg border border-border p-3"
           data-testid="vote-email-form"
         >
           <div className="grid gap-2">
-            <Label htmlFor={`${id}-email`}>Your email, to confirm your vote</Label>
+            <Label id={`${id}-email-label`} htmlFor={`${id}-email`}>
+              Your email, to confirm your vote
+            </Label>
             <Input
               id={`${id}-email`}
+              ref={emailInput}
               name="email"
               type="email"
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                void submitEmail();
+              }}
               required
               autoComplete="email"
               autoFocus
@@ -168,7 +176,7 @@ export function VoteButton({
           <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
             <label>
               Leave this empty
-              <input name="website" type="text" tabIndex={-1} autoComplete="off" />
+              <input ref={honeypot} name="website" type="text" tabIndex={-1} autoComplete="off" />
             </label>
           </div>
           {turnstileFrame ? (
@@ -177,14 +185,14 @@ export function VoteButton({
             <Turnstile siteKey={turnstileSiteKey} onToken={onToken} onReset={onReset} />
           )}
           <div className="flex flex-wrap gap-3">
-            <Button type="submit" disabled={sending}>
+            <Button type="button" disabled={sending} onClick={() => void submitEmail()}>
               {sending ? "Sending…" : "Send link"}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setAsking(false)}>
               Cancel
             </Button>
           </div>
-        </form>
+        </fieldset>
       ) : null}
       {note ? (
         <p

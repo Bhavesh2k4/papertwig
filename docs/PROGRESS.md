@@ -3,8 +3,8 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 07-acorn-feedback (plan approved 2026-12-18, in the phase file;
-DECISIONS); slice 1a merged (PR #85); slice 1b built on `phase7-1b-votes` (not pushed),
-slice 2 next. Phase 6b is done (PRs #78 to #83); still open there, the owner
+DECISIONS); slices 1a and 1b merged (PRs #85, #86; preview deployed 2026-12-18); slice 2
+built on `phase7-2-finding` (not pushed), slice 3 next. Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
 merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77); still open
 there, owner checks on preview: a switch down at the renewal, plans while Indian-card
@@ -16,6 +16,22 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 7 slice 2: finding ideas, 2026-12-18
+
+- The board sorts by Top (default), New and Trending (votes in the last 7 days), shows 50
+  ideas at a time with "Show more", and has a search box (word, start of word, small
+  typos) that runs in the browser. "Suggest an idea" shows up to three similar ideas with
+  their Vote button while the title is typed. The dashboard's Waiting list shows likely
+  duplicates already on the board.
+- Snapshot `v: 3` adds each idea's votes per day for the last 7 days; Trending needs no
+  daily job. New dependency: `minisearch` 7.2.0 (MIT) in `packages/core`.
+- No schema change, no new variables or secrets.
+- Tested: unit 1,881 (core search, similar ideas, sorting and Trending's ageing; pages
+  board v3), db 451 (the daily counts in the snapshot), e2e `feedback.spec.ts` (sorts,
+  search with a typo, similar ideas while writing, duplicates in the queue, phone width),
+  full e2e 166, build, screenshots at 390 and 1440px. Not tested: a board near 2,000 ideas (speed on a phone),
+  a real KV snapshot (no jobs Worker in e2e).
 
 ## Phase 7 slice 1b: confirmed voting, 2026-12-18
 
