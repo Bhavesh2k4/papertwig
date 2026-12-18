@@ -2,6 +2,20 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-18: Phase 6b exit gate, how members are covered
+
+- Members are covered by testing how the workspace is chosen, not by repeating every
+  table's A/B test for a member. Every tenant query already takes a `workspaceId`
+  (`tenant.test.ts`), each table already has a test that workspace A can't read or write
+  B, and the dashboard gets its `workspaceId` only from `ensureWorkspace`, from the
+  login's memberships (only `workspace.ts` makes one). So a member is safe for every
+  table once his workspace is always one he belongs to, and what he may do there is
+  checked by role (`owner-only.test.ts`).
+- Why: one set of tests at the single point a member's access is decided, rather than a
+  copy per table that would test the same code again.
+- Change if: a route gets a workspace any other way (from the link, a header or an API
+  key, as Phase 8b's MCP server will), or roles beyond owner and member arrive.
+
 ## 2026-12-17: Phase 6b slice 4, extra seats
 
 - Owner (as proposed): extra seats are $10 a month or $100 a year each, a Dodo add-on on

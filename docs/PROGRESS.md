@@ -2,9 +2,9 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 06b-workspaces-invites (plan in the phase file; DECISIONS 2026-12-17).
-Slices 1 to 3b merged (PRs #78 to #81); slice 4, extra seats, built; the exit gate
-(tenant tests for members) next. Phase 6's code is done (PRs #61 to #77); still open
+**Current phase:** 06b-workspaces-invites, done once the exit gate merges (slices 1 to 4
+merged, PRs #78 to #82); Phase 7, Acorn Feedback, next. Still open for 6b: the owner adds
+and removes one seat on preview. Phase 6's code is done (PRs #61 to #77); still open
 there, owner checks on preview: a switch down at the renewal, plans while Indian-card
 payments wait, checkout's policy links; its full test-mode run waits for Phase 12.
 Phase 8b (MCP server) planned (PR #69, merged).
@@ -59,6 +59,20 @@ preview and production with the next deploy.
 - Not tested yet: a switch down at the renewal in Dodo test mode (a fresh account with the
   US card can do it now), extras on yearly, a downgrade to Starter pausing domains past
   the limit.
+
+## Phase 6b exit gate, members in the tenant tests, 2026-12-18
+
+- A member's workspace comes only from his memberships: `workspace.db.test.ts` shows he
+  gets the owner's workspace (role member, the owner's plan and projects) and never one he
+  doesn't belong to; once removed, his own (made fresh on Free); after leaving, the next
+  one he belongs to.
+- `e2e/members.spec.ts`: a member opens the owner's form, but another owner's project,
+  project settings, form, responses, analytics and form link are "not found" and show
+  none of their content; after removal the same holds for the old owner's. Analytics is a
+  soft 404 (status 200, the not-found page; its loading boundary streams first), as the
+  waitlist page already was.
+- With the per-table workspace A/B tests and `owner-only.test.ts`, that covers members for
+  every tenant table (DECISIONS). No app code changed.
 
 ## Phase 6b slice 4, extra seats, 2026-12-17
 
