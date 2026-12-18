@@ -2,6 +2,7 @@
 // Server side; the builder's client code uses form-edit.ts and form-rules.ts.
 
 import { z } from "zod";
+import { BOARD_PATHS } from "./feedback.ts";
 import { FormDraft } from "./form.ts";
 import { FORM_TEMPLATES } from "./form-templates.ts";
 import { FORM_SLUG_MAX, NAME_MAX, SLUG_PATTERN } from "./project-rules.ts";
@@ -17,7 +18,8 @@ export { FORM_SLUG_MAX };
 
 /**
  * Paths the pages Worker keeps for its own routes (`/api/health`, `/uploads`, `/files`,
- * `/submit`, `/verify`; embeds later). A form never gets one of these as its slug.
+ * `/submit`, `/verify`, embeds, and the feedback board's: core BOARD_PATHS). A form never
+ * gets one of these as its slug.
  */
 export const RESERVED_FORM_SLUGS: ReadonlySet<string> = new Set([
   "api",
@@ -27,6 +29,7 @@ export const RESERVED_FORM_SLUGS: ReadonlySet<string> = new Set([
   "uploads",
   "verify",
   "w",
+  ...BOARD_PATHS,
 ]);
 
 export const FormName = z

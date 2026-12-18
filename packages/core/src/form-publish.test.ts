@@ -71,6 +71,9 @@ describe("formSlug and reserved paths", () => {
   it("never gives a form a path the pages Worker keeps", () => {
     expect(formSlug("API")).toBe("api-form");
     expect(formSlug("Files")).toBe("files-form");
+    expect(formSlug("Feedback")).toBe("feedback-form");
+    expect(formSlug("roadmap")).toBe("roadmap-form");
+    expect(formSlug("Changelog")).toBe("changelog-form");
     expect(formSlug("API keys")).toBe("api-keys");
   });
 });

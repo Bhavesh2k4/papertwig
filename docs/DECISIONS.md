@@ -2,6 +2,76 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-18: Phase 7 slice 1a (board, ideas, approval queue)
+
+- Owner (as proposed, 2026-12-18):
+  - **The board is off until the owner opens it** (Project › Feedback, "Open feedback
+    board"). Settings can close it again (its page is then not found; nothing is deleted)
+    or stop new ideas.
+  - **Rebuilds:** the owner's and members' changes rebuild the snapshot at once; votes
+    (slice 1b) at most every 5 minutes on Cloudflare's free KV (1,000 writes a day), every
+    minute once on Workers Paid at launch.
+  - **No snapshot in KV:** the pages Worker reads the board from Postgres once and queues
+    a rebuild, as a form reads its version when KV has no copy. This also lets the e2e
+    tests run without the jobs Worker. The phase's "no Postgres query" check reads "only
+    when the snapshot is missing".
+  - **Members approve and decline ideas** and edit the board's settings; deleting ideas
+    comes later and will be the owner's.
+  - **`/feedback`, `/roadmap` and `/changelog` are reserved** for the board: no form may
+    take them (core RESERVED_FORM_SLUGS). Migration 0032 renames any form that had one to
+    `<slug>-form` (`<slug>-form-<first 8 of its id>` when that is taken in the project); its
+    old link stops working (no paying customers yet).
+- Also decided while building, for the owner to check:
+  - A plan saved by a billing webhook or the regular check rebuilds every board of that
+    account (the badge and project locks are in the snapshot); its jobs wait for the
+    outbox sweep (the billing code has no queue binding at hand), so up to a check run.
+    Deleting a project or workspace rebuilds the account's other boards too (a lock can
+    lift).
+  - The snapshot holds the 2,000 newest approved ideas at most (about 4 MB at the longest,
+    KV allows 25 MiB); the dashboard lists 500 per group.
+  - A filled honeypot is answered as success and nothing is stored (forms store it as
+    spam; an idea has no spam list yet).
+  - Two clicks on "Send idea" are stopped in the page; there is no idempotency key, so a
+    retry after a lost reply can store the idea twice (the owner declines one).
+- Not in 1a: the report-abuse link (none on public pages yet; Phase 7 slice 4 and the
+  launch checks), votes, deleting ideas.
+- Change if: KV writes or Neon hours run short (rebuild less often), or a board needs
+  more than 2,000 public ideas.
+
+## 2026-12-18: Phase 7 plan (Acorn Feedback)
+
+- Owner (as proposed, with the search changed to both kinds of matching):
+  - **One board per project**, on the project's pages host (`/feedback`, `/roadmap`,
+    `/changelog`); categories instead of several boards.
+  - **A vote counts once the voter confirms their email** by link; the browser is then
+    remembered, so later votes are one click. Not counting at once: 200 typed addresses
+    would otherwise top the board until a cleanup. One voter per inbox per project
+    (canonical email, as waitlist referrals); one vote per voter per idea (unique key).
+  - **Similar ideas and search do word and typo matching** ("theme" finds "themes",
+    "drak" finds "dark") **in the visitor's browser** with MiniSearch (MIT, no
+    dependencies, 7.2.0 of 2025-09; installed in slice 2), over the ideas already on the
+    page. Not Postgres full-text search or `pg_trgm`: a query per key press would keep the
+    database awake.
+  - **Votes the owner adds** for a customer count at once; that address gets no email
+    until its owner confirms it, so the board can't be used to email strangers.
+  - **Merge** moves votes (each voter once) and comments, and redirects the merged idea's
+    link; **no unmerge** (rare, and merges of merges make it hard).
+  - **Public pages** show a name only if the person gave one, vote counts but no voters,
+    never an email.
+- **Database compute** (owner, 2026-12-18: Neon free plan, limited compute hours): board
+  pages read only a KV snapshot, rebuilt at most once a minute after a change; vote counts
+  others see may lag by up to a minute. No counter row updated per vote, which is also the
+  phase's "no hot row" answer. No new frequent cron touches the database.
+- Doc fixes: PRODUCT skipped a voter's confirmation if the email was confirmed on the same
+  project's waitlist, which let anyone vote as that address; now only when the same
+  browser confirmed it. ARCHITECTURE's `idea.vote_count` and `vote.voter_hash` are
+  replaced by `voter` rows (emails are needed to tell voters an idea shipped) and counts
+  from `vote`.
+- Change if: customers want several boards, voter lists or unmerge; a board grows past
+  what a snapshot and the browser search handle (thousands of ideas); or vote counts must
+  be live. Forms could also move to snapshot-only reads to save compute hours (not in
+  this phase).
+
 ## 2026-12-18: The jobs Worker lets the database sleep
 
 - Found while planning Phase 7: the jobs Worker's minute task queried Postgres every

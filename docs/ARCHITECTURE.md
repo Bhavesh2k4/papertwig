@@ -107,9 +107,12 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `submission_key` | workspace_id; primary key (form_id, idempotency_key); points at its submission; stops duplicates, survives later partitioning |
 | `waitlist_entry` | workspace_id; unique (form_id, email_normalised: trimmed, lower case); form_id and the submission it came from (foreign keys within the workspace, cascade); verified_at; verify_token_hash (SHA-256 of the emailed token, unique; kept after confirming, as the status link) and verify_sent_at (the link's start, cleared on confirming). Referrals (slice 3): ref_code (unique), referred_by (an entry of the same form; cleared if it goes), email_canonical (the inbox, for counting), referral_counted_at (unique per form and email_canonical while set). Positions (slice 4): join_seq (unique per form, from its `waitlist` row, which must exist), position (confirmed entries only) |
 | `waitlist` | one per waitlist form (made by its first join; cascades with the form); workspace_id, form_id (primary key), next_seq (the last join_seq given out), referral_boost (0 to 100, default 5), positions_version and positions_queued_version, positions_queued_at |
+| `board` | Acorn Feedback (Phase 7): one per project, made when the owner opens it; workspace_id, project_id (unique; cascade), enabled (off: its page is not found), allow_new_ideas, snapshot_queued_at (a rebuild waiting, so bursts make one); digests_on comes with slice 8 |
+| `idea_category` | workspace_id, board_id (cascade), name (unique per board, whatever the case), position; at most 20 a board |
+| `voter` | workspace_id, project_id (cascade), email_normalised, email_canonical (unique per project: one voter per inbox), name (optional, shown publicly; the last one given), confirmed_at; from slice 1b: token_hash and sent_at (the emailed link, as the waitlist's), added_by_owner (no email until confirmed), unsubscribed_at |
+| `idea` | workspace_id, board_id (cascade), category_id (set null, that column only), author_voter_id (set null, that column only), title, details, status (pending, open, planned, in_progress, shipped, declined); from slice 3: merged_into_id (an idea of the same board; its link redirects there), official_reply and replied_at; no vote counter (counts come from `vote`) |
+| `vote` | workspace_id, idea_id and voter_id (both cascade); unique (idea_id, voter_id); counted only while the voter is confirmed |
 | `changelog_post` | workspace_id, project_id, slug, title, body_md, status, published_at |
-| `idea` | workspace_id, project_id, title, body, status, vote_count |
-| `vote` | unique (workspace_id, idea_id, voter_hash) |
 | `testimonial` | workspace_id, project_id, author fields, rating, text, status, consent_at |
 | `wall` | workspace_id, project_id, slug, layout, filters |
 | `webhook_endpoint` | workspace_id, url, secret (sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the endpoint id), active; no events column while there is one event |
@@ -563,6 +566,34 @@ This is how it would go, so a change is a new adapter and a move of customers, n
   4. Once no row says `dodo` and a last renewal cycle has passed (a refund or dispute can
      still arrive), remove the Dodo adapter, route and variables.
   Rollback: send new checkouts back to Dodo; the moved customers stay where they are.
+
+**Feedback board** (Phase 7; slice 1a built). Built to keep Neon's compute hours low:
+reading the board, an idea, the roadmap, the changelog or its feed reads the project's
+snapshot in KV, not Postgres (unlike a form view, which asks Postgres for the live
+version). Only when there is no snapshot (never built, or KV not caught up) does the pages
+Worker read the board from Postgres, once, and queue a rebuild (`apps/pages/lib/board.ts`);
+a project with no board reads Postgres on each visit to `/feedback`, as an unknown form
+slug does. Each change sets the board's `snapshot_queued_at` and adds one `board.snapshot`
+outbox row if none is waiting (one waiting longer than 10 minutes counts as lost); the
+jobs Worker clears the mark, then rebuilds the snapshot (`board/<project slug>` in the
+SNAPSHOTS KV, since the host gives the slug without a query: state open, off or locked,
+the project's name, the badge, categories, and up to 2,000 newest approved ideas with the
+author's name or none, never an email; later slices add counts, statuses, replies,
+comments and posts) and writes it before its transaction commits (`packages/db/src/public-board.ts`).
+The owner's and members' changes are enqueued at once; votes (slice 1b) will be rebuilt at
+most every 5 minutes on Cloudflare's free KV (1,000 writes a day), every minute on Workers
+Paid. A new idea waits as `pending` and changes nothing public, so it queues nothing.
+Deleting a project or workspace queues `board.delete` for its snapshots. What locks a
+project or changes the badge rebuilds every board of the account: a project or workspace
+deleted, and a plan saved by a billing webhook or the regular check (those jobs wait for
+the outbox sweep, so up to a check run). A plan that changes only with time (a grace week
+ending with no event) shows on the board at its next rebuild; the submit route checks the
+lock in Postgres every time. Writes go to Postgres from the
+pages Worker: one insert per vote (`on conflict do nothing` on `(idea_id, voter_id)`, so a
+double click or a race keeps one), no shared counter. A voter confirms once by an emailed
+link (the waitlist's token helpers and confirm page); the confirmed browser keeps a signed
+cookie for that host only, naming the voter. Search and similar ideas run in the
+visitor's browser over the snapshot (MiniSearch), never a query per key press.
 
 **Jobs schedule** (DECISIONS 2026-12-18). Neon's free plan counts every hour the database
 is awake (100 a month a project), and it sleeps after 5 minutes without a query. So the

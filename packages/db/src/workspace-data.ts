@@ -1,10 +1,12 @@
 import type { WorkspaceRecords } from "@papertwig/core";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { queueDomainCleanup } from "./custom-domain.ts";
 import { lockForms, queueFormCleanup } from "./form.ts";
 import type { Db } from "./outbox.ts";
+import { boardSlugs, queueAccountBoards, queueBoardDelete } from "./public-board.ts";
 import { member, organization, user } from "./schema/auth.ts";
 import { customDomain } from "./schema/custom-domain.ts";
+import { board } from "./schema/feedback.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { outbox } from "./schema/outbox.ts";
 import { project } from "./schema/project.ts";
@@ -137,11 +139,25 @@ export async function deleteWorkspace(
       eq(customDomain.workspaceId, workspaceId),
     );
     if (domains) jobIds.push(domains);
+    const boardJob = await queueBoardDelete(
+      tx,
+      key,
+      workspaceId,
+      await boardSlugs(tx, eq(board.workspaceId, workspaceId)),
+    );
+    if (boardJob) jobIds.push(boardJob);
+    // Read before the memberships go with the workspace.
+    const [owner] = await tx
+      .select({ userId: member.userId })
+      .from(member)
+      .where(and(eq(member.organizationId, workspaceId), eq(member.role, "owner")));
     const rows = await tx
       .delete(organization)
       .where(eq(organization.id, workspaceId))
       .returning({ id: organization.id });
     if (rows.length === 0) return { ok: false, error: "not_found" };
+    // Fewer projects in the account can unlock one in another of its workspaces.
+    if (owner) jobIds.push(...(await queueAccountBoards(tx, key, { userId: owner.userId })));
     return { ok: true, jobIds };
   });
 }

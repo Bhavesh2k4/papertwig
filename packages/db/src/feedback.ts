@@ -1,0 +1,284 @@
+import { type IdeaStatus, MAX_CATEGORIES } from "@papertwig/core/feedback";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { uuidv7 } from "uuidv7";
+import type { Db, Tx } from "./outbox.ts";
+import { queueBoardSnapshots } from "./public-board.ts";
+import { board, idea, ideaCategory, voter } from "./schema/feedback.ts";
+import { project } from "./schema/project.ts";
+import type { WorkspaceId } from "./tenant.ts";
+
+// Tenant repository for the feedback board (Phase 7 slice 1a): the dashboard's Project ›
+// Feedback. Every function takes the workspace id first and scopes every statement by it,
+// so another workspace's project, idea or category reads as not found and changes nothing.
+// Each change that shows on the public board queues a rebuild of its KV copy (`jobIds`, to
+// enqueue at once: owner changes show without waiting).
+
+export type BoardSettings = {
+  id: string;
+  enabled: boolean;
+  allowNewIdeas: boolean;
+  categories: { id: string; name: string }[];
+};
+
+export type OwnerIdea = {
+  id: string;
+  title: string;
+  details: string;
+  status: IdeaStatus;
+  categoryName: string | null;
+  authorName: string | null;
+  /** The address the author typed: the owner and members see it, never the public. */
+  authorEmail: string | null;
+  createdAt: Date;
+};
+
+export type BoardChange =
+  | { ok: true; jobIds: string[] }
+  | { ok: false; error: "not_found" | "name_taken" | "too_many" };
+
+/** The most ideas the dashboard lists in each group (waiting, on the board, declined). */
+export const OWNER_IDEAS_LIMIT = 500;
+
+/** The project's board with its categories in order, or null before it is opened. */
+export async function getBoard(
+  workspaceId: WorkspaceId,
+  db: Db,
+  projectId: string,
+): Promise<BoardSettings | null> {
+  const [row] = await db
+    .select({ id: board.id, enabled: board.enabled, allowNewIdeas: board.allowNewIdeas })
+    .from(board)
+    .where(and(eq(board.workspaceId, workspaceId), eq(board.projectId, projectId)));
+  if (!row) return null;
+  const categories = await db
+    .select({ id: ideaCategory.id, name: ideaCategory.name })
+    .from(ideaCategory)
+    .where(and(eq(ideaCategory.workspaceId, workspaceId), eq(ideaCategory.boardId, row.id)))
+    .orderBy(asc(ideaCategory.position), asc(ideaCategory.name));
+  return { ...row, categories };
+}
+
+/** Opens the project's board: made the first time, switched on again after that. */
+export async function openBoard(
+  workspaceId: WorkspaceId,
+  db: Db,
+  key: CryptoKey,
+  projectId: string,
+): Promise<BoardChange> {
+  return db.transaction(async (tx): Promise<BoardChange> => {
+    const [owned] = await tx
+      .select({ id: project.id })
+      .from(project)
+      .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)));
+    if (!owned) return { ok: false, error: "not_found" };
+    await tx
+      .insert(board)
+      .values({ id: uuidv7(), workspaceId, projectId })
+      .onConflictDoUpdate({ target: board.projectId, set: { enabled: true } });
+    return { ok: true, jobIds: await queue(workspaceId, tx, key, projectId) };
+  });
+}
+
+/** Switches the board on or off, and whether visitors may suggest ideas. */
+export async function saveBoardSettings(
+  workspaceId: WorkspaceId,
+  db: Db,
+  key: CryptoKey,
+  projectId: string,
+  settings: { enabled: boolean; allowNewIdeas: boolean },
+): Promise<BoardChange> {
+  return db.transaction(async (tx): Promise<BoardChange> => {
+    const rows = await tx
+      .update(board)
+      .set(settings)
+      .where(and(eq(board.workspaceId, workspaceId), eq(board.projectId, projectId)))
+      .returning({ id: board.id });
+    if (rows.length === 0) return { ok: false, error: "not_found" };
+    return { ok: true, jobIds: await queue(workspaceId, tx, key, projectId) };
+  });
+}
+
+/** A new category, last in order. The board row is locked so two adds count right. */
+export async function addCategory(
+  workspaceId: WorkspaceId,
+  db: Db,
+  key: CryptoKey,
+  projectId: string,
+  name: string,
+): Promise<BoardChange> {
+  return db.transaction(async (tx): Promise<BoardChange> => {
+    const [row] = await tx
+      .select({ id: board.id })
+      .from(board)
+      .where(and(eq(board.workspaceId, workspaceId), eq(board.projectId, projectId)))
+      .for("update");
+    if (!row) return { ok: false, error: "not_found" };
+    const [stats] = await tx
+      .select({ n: count(), last: sql<number>`coalesce(max(${ideaCategory.position}), -1)` })
+      .from(ideaCategory)
+      .where(and(eq(ideaCategory.workspaceId, workspaceId), eq(ideaCategory.boardId, row.id)));
+    if ((stats?.n ?? 0) >= MAX_CATEGORIES) return { ok: false, error: "too_many" };
+    const added = await tx
+      .insert(ideaCategory)
+      .values({
+        id: uuidv7(),
+        workspaceId,
+        boardId: row.id,
+        name,
+        position: Number(stats?.last ?? -1) + 1,
+      })
+      .onConflictDoNothing()
+      .returning({ id: ideaCategory.id });
+    if (added.length === 0) return { ok: false, error: "name_taken" };
+    return { ok: true, jobIds: await queue(workspaceId, tx, key, projectId) };
+  });
+}
+
+export async function renameCategory(
+  workspaceId: WorkspaceId,
+  db: Db,
+  key: CryptoKey,
+  projectId: string,
+  categoryId: string,
+  name: string,
+): Promise<BoardChange> {
+  return db.transaction(async (tx): Promise<BoardChange> => {
+    const taken = await tx
+      .select({ id: ideaCategory.id })
+      .from(ideaCategory)
+      .innerJoin(board, and(eq(board.workspaceId, workspaceId), eq(board.id, ideaCategory.boardId)))
+      .where(
+        and(
+          eq(ideaCategory.workspaceId, workspaceId),
+          eq(board.projectId, projectId),
+          sql`lower(${ideaCategory.name}) = lower(${name})`,
+          sql`${ideaCategory.id} <> ${categoryId}`,
+        ),
+      );
+    if (taken.length > 0) return { ok: false, error: "name_taken" };
+    const rows = await tx
+      .update(ideaCategory)
+      .set({ name })
+      .where(categoryOf(workspaceId, projectId, categoryId))
+      .returning({ id: ideaCategory.id });
+    if (rows.length === 0) return { ok: false, error: "not_found" };
+    return { ok: true, jobIds: await queue(workspaceId, tx, key, projectId) };
+  });
+}
+
+/** Removes a category; its ideas stay, without a category (the key clears only that). */
+export async function removeCategory(
+  workspaceId: WorkspaceId,
+  db: Db,
+  key: CryptoKey,
+  projectId: string,
+  categoryId: string,
+): Promise<BoardChange> {
+  return db.transaction(async (tx): Promise<BoardChange> => {
+    const rows = await tx
+      .delete(ideaCategory)
+      .where(categoryOf(workspaceId, projectId, categoryId))
+      .returning({ id: ideaCategory.id });
+    if (rows.length === 0) return { ok: false, error: "not_found" };
+    return { ok: true, jobIds: await queue(workspaceId, tx, key, projectId) };
+  });
+}
+
+/**
+ * The board's ideas in one status group (`pending` is the approval queue), newest first,
+ * with their author's name and address.
+ */
+export async function listIdeas(
+  workspaceId: WorkspaceId,
+  db: Db,
+  projectId: string,
+  group: "pending" | "public" | "declined",
+): Promise<OwnerIdea[]> {
+  const statuses =
+    group === "public"
+      ? sql`${idea.status} not in ('pending', 'declined')`
+      : eq(idea.status, group);
+  return db
+    .select({
+      id: idea.id,
+      title: idea.title,
+      details: idea.details,
+      status: idea.status,
+      categoryName: ideaCategory.name,
+      authorName: voter.name,
+      authorEmail: voter.emailNormalised,
+      createdAt: idea.createdAt,
+    })
+    .from(idea)
+    .innerJoin(board, and(eq(board.workspaceId, workspaceId), eq(board.id, idea.boardId)))
+    .leftJoin(
+      ideaCategory,
+      and(eq(ideaCategory.workspaceId, workspaceId), eq(ideaCategory.id, idea.categoryId)),
+    )
+    .leftJoin(voter, and(eq(voter.workspaceId, workspaceId), eq(voter.id, idea.authorVoterId)))
+    .where(and(eq(idea.workspaceId, workspaceId), eq(board.projectId, projectId), statuses))
+    .orderBy(desc(idea.createdAt), desc(idea.id))
+    .limit(OWNER_IDEAS_LIMIT);
+}
+
+/** How many ideas are in each group, for the filter's counts. */
+export async function ideaCounts(
+  workspaceId: WorkspaceId,
+  db: Db,
+  projectId: string,
+): Promise<Record<"pending" | "public" | "declined", number>> {
+  const rows = await db
+    .select({ status: idea.status, n: count() })
+    .from(idea)
+    .innerJoin(board, and(eq(board.workspaceId, workspaceId), eq(board.id, idea.boardId)))
+    .where(and(eq(idea.workspaceId, workspaceId), eq(board.projectId, projectId)))
+    .groupBy(idea.status);
+  const counts = { pending: 0, public: 0, declined: 0 };
+  for (const r of rows) {
+    const group = r.status === "pending" || r.status === "declined" ? r.status : "public";
+    counts[group] += r.n;
+  }
+  return counts;
+}
+
+/** Approves an idea (on the board, as open) or declines it (off the board). */
+export async function setIdeaStatus(
+  workspaceId: WorkspaceId,
+  db: Db,
+  key: CryptoKey,
+  projectId: string,
+  ideaId: string,
+  status: "open" | "declined",
+): Promise<BoardChange> {
+  return db.transaction(async (tx): Promise<BoardChange> => {
+    const rows = await tx
+      .update(idea)
+      .set({ status })
+      .where(
+        and(
+          eq(idea.workspaceId, workspaceId),
+          eq(idea.id, ideaId),
+          sql`${idea.boardId} in (select id from board where workspace_id = ${workspaceId} and project_id = ${projectId})`,
+        ),
+      )
+      .returning({ id: idea.id });
+    if (rows.length === 0) return { ok: false, error: "not_found" };
+    return { ok: true, jobIds: await queue(workspaceId, tx, key, projectId) };
+  });
+}
+
+function categoryOf(workspaceId: WorkspaceId, projectId: string, categoryId: string) {
+  return and(
+    eq(ideaCategory.workspaceId, workspaceId),
+    eq(ideaCategory.id, categoryId),
+    sql`${ideaCategory.boardId} in (select id from board where workspace_id = ${workspaceId} and project_id = ${projectId})`,
+  );
+}
+
+function queue(workspaceId: WorkspaceId, tx: Tx, key: CryptoKey, projectId: string) {
+  return queueBoardSnapshots(
+    tx,
+    key,
+    and(eq(board.workspaceId, workspaceId), eq(board.projectId, projectId)) ?? sql`false`,
+  );
+}

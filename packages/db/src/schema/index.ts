@@ -1,6 +1,7 @@
 export * from "./auth.ts";
 export * from "./billing.ts";
 export * from "./custom-domain.ts";
+export * from "./feedback.ts";
 export * from "./form.ts";
 export * from "./outbox.ts";
 export * from "./project.ts";

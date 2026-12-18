@@ -1,3 +1,4 @@
+import { importSealKey } from "@papertwig/core";
 import { webhookHeaders } from "@papertwig/core/webhook";
 import { schema } from "@papertwig/db";
 import {
@@ -9,7 +10,7 @@ import {
 } from "@papertwig/db/billing";
 import { createTestDatabase } from "@papertwig/db/test-database";
 import { ensureWorkspace, workspacePlan } from "@papertwig/db/workspace";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { uuidv7 } from "uuidv7";
@@ -120,9 +121,10 @@ beforeAll(async () => {
   pool = new Pool({ connectionString: t.url, max: 6 });
   db = drizzle(pool);
   const provider = createDodoProvider(config, api, KEY);
+  const outboxKey = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(7))));
   deps = {
     provider,
-    transaction: (work) => db.transaction((tx) => work(webhookStore(tx, "dodo"))),
+    transaction: (work) => db.transaction((tx) => work(webhookStore(tx, "dodo", outboxKey))),
   };
 });
 
@@ -191,6 +193,31 @@ describe("billing webhooks", () => {
       status: "active",
     });
     expect(row?.currentPeriodEnd).toEqual(new Date("2027-12-16"));
+  });
+
+  it("a saved plan rebuilds the person's feedback boards (badge and locks); a replay doesn't", async () => {
+    const a = await customer();
+    const [p] = await db
+      .insert(schema.project)
+      .values({ id: uuidv7(), workspaceId: a.ws, name: "Acme", slug: `p-${uuidv7().slice(-8)}` })
+      .returning();
+    const boardId = uuidv7();
+    await db
+      .insert(schema.board)
+      .values({ id: boardId, workspaceId: a.ws, projectId: p?.id ?? "" });
+    const boardJobs = () =>
+      db
+        .select()
+        .from(schema.outbox)
+        .where(and(eq(schema.outbox.workspaceId, a.ws), eq(schema.outbox.topic, "board.snapshot")));
+    const sub = `sub_${uuidv7()}`;
+    dodo.set(sub, { customer: a.cus, product: "pdt_sy", status: "active", next: "2027-12-16" });
+    const id = `msg_${uuidv7()}`;
+    expect(await subEvent("subscription.active", sub, id)).toBe(200);
+    expect(await boardJobs()).toHaveLength(1);
+    await db.update(schema.board).set({ snapshotQueuedAt: null }); // the job ran
+    expect(await subEvent("subscription.active", sub, id)).toBe(200);
+    expect(await boardJobs()).toHaveLength(1);
   });
 
   it("renewal moves the period end; the plan stays", async () => {

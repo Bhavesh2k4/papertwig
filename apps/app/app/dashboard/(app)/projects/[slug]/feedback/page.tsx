@@ -1,11 +1,272 @@
+import { pagesHost } from "@papertwig/core";
+import { getBoard, ideaCounts, listIdeas, type OwnerIdea } from "@papertwig/db/feedback";
+import { buttonVariants } from "@papertwig/ui/components/button";
+import { cn } from "@papertwig/ui/lib/utils";
+import { PlantMark } from "@papertwig/ui/marks";
+import { ExternalLinkIcon } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
+import { pagesSite } from "@/lib/server.ts";
+import { CopyButton } from "../../../../copy-button";
+import { projectHref } from "../../../../nav";
+import { PageFrame } from "../../../../page-frame";
 import { withProject } from "../../../../project-context";
-import { ToolPlaceholder } from "../../../../tool-placeholder";
+import {
+  AddCategoryForm,
+  BoardSettingsForm,
+  CategoryRow,
+  IdeaDecision,
+  OpenBoardForm,
+} from "./feedback-forms";
 
 export const metadata: Metadata = { title: "Acorn Feedback" };
+export const dynamic = "force-dynamic";
 
-export default async function FeedbackPage({ params }: { params: Promise<{ slug: string }> }) {
-  // Checks the project is this workspace's, as every project page does.
-  await withProject((await params).slug, async () => null);
-  return <ToolPlaceholder tool="feedback" emptyTitle="No ideas yet" />;
+// One project's feedback board (Acorn Feedback, Phase 7 slice 1a): before it is opened, an
+// empty state that opens it; then Ideas (the approval queue, the board, declined) and
+// Settings (open or closed, new ideas, categories). Owner and members alike.
+
+const GROUPS = [
+  { key: "pending", label: "Waiting" },
+  { key: "public", label: "On the board" },
+  { key: "declined", label: "Declined" },
+] as const;
+type Group = (typeof GROUPS)[number]["key"];
+
+const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const tabClass =
+  "inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-[0.8125rem] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-10";
+
+export default async function FeedbackPage({
+  params: route,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { slug } = await route;
+  const params = await searchParams;
+  const tab = params.tab === "settings" ? "settings" : "ideas";
+  const group: Group = GROUPS.find((g) => g.key === params.show)?.key ?? "pending";
+  const { project, board, ideas, counts } = await withProject(
+    slug,
+    async ({ db, workspace, project }) => {
+      const board = await getBoard(workspace.id, db, project.id);
+      const show = board && tab === "ideas";
+      return {
+        project,
+        board,
+        ideas: show ? await listIdeas(workspace.id, db, project.id, group) : [],
+        counts: show ? await ideaCounts(workspace.id, db, project.id) : null,
+      };
+    },
+  );
+  const site = pagesSite();
+  const host = pagesHost(site, project.slug);
+  const boardUrl = `${site.protocol}//${host}/feedback`;
+  const base = projectHref(project.slug, "/feedback");
+
+  if (!board) {
+    return (
+      <PageFrame>
+        <div data-tool="feedback" className="mt-12 flex flex-col items-center text-center">
+          <PlantMark plant="acorn" size={128} />
+          <h2 className="mt-5 font-display text-2xl font-extrabold tracking-[-0.03em]">
+            No feedback board yet
+          </h2>
+          <p className="mt-2 max-w-sm text-sm text-pretty text-muted-foreground">
+            Open a board where people suggest ideas, at{" "}
+            <span className="font-mono text-[0.8125rem] text-foreground">{host}/feedback</span>. New
+            ideas wait for your approval.
+          </p>
+          <OpenBoardForm projectId={project.id} label="Open feedback board" />
+        </div>
+      </PageFrame>
+    );
+  }
+
+  const viewBoard = board.enabled ? (
+    <a
+      href={boardUrl}
+      target="_blank"
+      rel="noopener"
+      className={buttonVariants({ variant: "outline", size: "sm" })}
+    >
+      <ExternalLinkIcon aria-hidden />
+      <span className="max-sm:sr-only">View board</span>
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  ) : null;
+
+  return (
+    <PageFrame actions={viewBoard}>
+      <div data-tool="feedback" className="grid gap-6">
+        <nav
+          aria-label="Feedback sections"
+          className="flex gap-0.5 justify-self-start rounded-[9px] border border-border bg-card p-[3px]"
+        >
+          <Link
+            href={base}
+            aria-current={tab === "ideas" ? "page" : undefined}
+            className={cn(tabClass, tab === "ideas" && "bg-muted font-semibold text-foreground")}
+          >
+            Ideas
+          </Link>
+          <Link
+            href={`${base}?tab=settings`}
+            aria-current={tab === "settings" ? "page" : undefined}
+            className={cn(tabClass, tab === "settings" && "bg-muted font-semibold text-foreground")}
+          >
+            Settings
+          </Link>
+        </nav>
+
+        {!board.enabled ? (
+          <p
+            role="status"
+            className="rounded-xl border border-border bg-card px-[18px] py-3 text-sm text-muted-foreground"
+          >
+            The board is closed: its page is not found. Open it again in Settings.
+          </p>
+        ) : null}
+
+        {tab === "settings" ? (
+          <Settings projectId={project.id} board={board} boardUrl={boardUrl} />
+        ) : (
+          <section aria-label="Ideas" className="grid gap-4">
+            <nav
+              aria-label="Filter ideas"
+              className="flex flex-wrap gap-0.5 justify-self-start rounded-[9px] border border-border bg-card p-[3px]"
+            >
+              {GROUPS.map((g) => (
+                <Link
+                  key={g.key}
+                  href={g.key === "pending" ? base : `${base}?show=${g.key}`}
+                  aria-current={group === g.key ? "page" : undefined}
+                  className={cn(
+                    tabClass,
+                    group === g.key && "bg-muted font-semibold text-foreground",
+                  )}
+                >
+                  {g.label}
+                  <span className="font-medium text-subtle-foreground tabular-nums">
+                    {counts?.[g.key] ?? 0}
+                  </span>
+                </Link>
+              ))}
+            </nav>
+            <IdeaList projectId={project.id} ideas={ideas} group={group} />
+          </section>
+        )}
+      </div>
+    </PageFrame>
+  );
+}
+
+const EMPTY: Record<Group, string> = {
+  pending: "Nothing waiting. New ideas from your board show here for you to approve.",
+  public: "No ideas on the board yet. Approve one to show it there.",
+  declined: "No declined ideas.",
+};
+
+function IdeaList({
+  projectId,
+  ideas,
+  group,
+}: {
+  projectId: string;
+  ideas: OwnerIdea[];
+  group: Group;
+}) {
+  if (ideas.length === 0) {
+    return (
+      <p className="rounded-xl border border-border bg-card px-[18px] py-8 text-center text-sm text-muted-foreground">
+        {EMPTY[group]}
+      </p>
+    );
+  }
+  return (
+    <ul
+      className="divide-y divide-divider overflow-hidden rounded-xl border border-border bg-card"
+      data-testid="owner-ideas"
+    >
+      {ideas.map((i) => (
+        <li key={i.id} className="grid gap-3 px-[18px] py-4 sm:grid-cols-[1fr_auto]">
+          <div className="grid min-w-0 gap-1.5">
+            <h3 className="font-semibold break-words">{i.title}</h3>
+            {i.details ? (
+              <p className="text-sm whitespace-pre-line break-words text-muted-foreground">
+                {i.details}
+              </p>
+            ) : null}
+            <p className="flex flex-wrap gap-x-3 gap-y-1 text-[0.8125rem] text-subtle-foreground">
+              <span className="break-all">
+                {i.authorName ?? "No name"}
+                {i.authorEmail ? ` · ${i.authorEmail}` : ""}
+              </span>
+              <time dateTime={i.createdAt.toISOString()}>{date.format(i.createdAt)}</time>
+              {i.categoryName ? <span>{i.categoryName}</span> : null}
+            </p>
+          </div>
+          <IdeaDecision
+            projectId={projectId}
+            ideaId={i.id}
+            title={i.title}
+            approve={group !== "public"}
+            decline={group !== "declined"}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Settings({
+  projectId,
+  board,
+  boardUrl,
+}: {
+  projectId: string;
+  board: NonNullable<Awaited<ReturnType<typeof getBoard>>>;
+  boardUrl: string;
+}) {
+  return (
+    <div className="grid gap-6">
+      <section
+        aria-labelledby="board-heading"
+        className="grid gap-4 rounded-xl border border-border bg-card p-[18px]"
+      >
+        <h2 id="board-heading" className="font-semibold">
+          Board
+        </h2>
+        <p className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
+          <span className="min-w-0 truncate font-mono text-[0.8125rem]">{boardUrl}</span>
+          <CopyButton value={boardUrl} label="Copy link to the board" />
+        </p>
+        <BoardSettingsForm
+          projectId={projectId}
+          enabled={board.enabled}
+          allowNewIdeas={board.allowNewIdeas}
+        />
+      </section>
+      <section aria-labelledby="categories-heading" className="grid gap-4">
+        <div className="grid gap-1">
+          <h2 id="categories-heading" className="font-semibold">
+            Categories
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            People pick one when they suggest an idea, and filter the board by them.
+          </p>
+        </div>
+        {board.categories.length > 0 ? (
+          <ul className="divide-y divide-divider overflow-hidden rounded-xl border border-border bg-card">
+            {board.categories.map((c) => (
+              <CategoryRow key={c.id} projectId={projectId} id={c.id} name={c.name} />
+            ))}
+          </ul>
+        ) : null}
+        <AddCategoryForm projectId={projectId} />
+      </section>
+    </div>
+  );
 }

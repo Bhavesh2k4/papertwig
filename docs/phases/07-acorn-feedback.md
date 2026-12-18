@@ -2,26 +2,65 @@
 
 **Starts after** Phase 6b. Built before launch (owner, 2026-12-16): the old precondition of
 20 paying users and the interviews with five of them are dropped. Scope set by the owner
-from Canny as a product reference (ideas only; no text or code copied).
+from Canny as a product reference (ideas only; no text or code copied). Plan approved by
+the owner on 2026-12-18 (DECISIONS).
 
-One tool with three tabs: Ideas, Roadmap, Changelog.
+One tool with three tabs: Ideas, Roadmap, Changelog. One board per project, on the
+project's pages host: `<project>.papertwig.link/feedback` (ideas and each idea),
+`/roadmap`, `/changelog` and its RSS feed; a customer domain serves the same paths.
+
+**Database compute** (Neon free plan, limited compute hours): visitors reading the board,
+roadmap, changelog or feed don't query Postgres. Those pages read a KV snapshot of the
+project's board, rebuilt by the jobs Worker only after a change (at once for the owner's
+changes; votes at most every 5 minutes on free KV, every minute on Workers Paid); only a
+missing snapshot is read from Postgres once (DECISIONS, slice 1a).
+Postgres is touched only by writes (an idea, a vote, a comment, a confirmation) and the
+owner's dashboard. Vote counts others see can lag by up to 5 minutes on free KV (owner,
+2026-12-18).
+No new frequent cron touches the database.
 
 ## Slices
 
-1. **Ideas.** Submission, approval queue, verified voting, categories.
-   - [ ] One vote per verified voter under concurrent requests.
-   - [ ] Vote counts do not create a hot row under bursts.
-2. **Finding ideas.** Sort by top, new and trending; search; similar ideas shown while a
-   new one is typed, to cut duplicates.
-3. **Owner tools.** Merge duplicates (votes kept, each voter counted once); one official
-   reply per idea (not a comment thread); add an idea or a vote for a customer.
+1. **Ideas.** In two PRs.
+   - **1a. Board, ideas, approval queue, categories.** The board on the project's host
+     (from its snapshot); Submit an idea (title, details, category, optional name, email,
+     Turnstile); new ideas wait in the owner's approval queue (approve, decline); the
+     dashboard's Project › Feedback with the Ideas tab, the queue and Settings
+     (categories, allow new ideas).
+     - [x] Board pages read the KV snapshot; Postgres only when it is missing (owner,
+           2026-12-18). (pages `lib/board.test.ts`)
+     - [x] An idea waiting for approval is never on the board. (`feedback.db.test.ts`,
+           `e2e/feedback.spec.ts`)
+   - **1b. Confirmed voting.** A vote counts once the voter confirms their email by link
+     (posted by the page, like the waitlist's confirm, so link scanners can't confirm);
+     the confirmed browser is remembered on that host, so later votes take one click;
+     a second click takes the vote back. One voter per project per inbox (the waitlist's
+     canonical email: `a.na+1@gmail.com` is `ana@gmail.com`). Unconfirmed voters and their
+     votes go after 30 days. Over the email allowance, votes are saved and wait, unconfirmed,
+     as waitlist signups do.
+     - [ ] One vote per verified voter under concurrent requests.
+     - [ ] Vote counts do not create a hot row under bursts (no counter row updated per
+           vote; counts come from the vote rows when the snapshot is built).
+2. **Finding ideas.** Sort by top, new and trending (votes in the last 7 days); search;
+   similar ideas shown while a new one is typed, to cut duplicates. Search and similar
+   ideas run in the visitor's browser over the ideas already on the page (MiniSearch:
+   word, prefix and typo matching), never as a database query per key press. The
+   approval queue shows likely duplicates beside each waiting idea, from the same code.
+3. **Owner tools.** Merge duplicates (votes kept, each voter counted once; comments move;
+   the merged idea's link goes to the one it joined; no unmerge, and the button says so);
+   one official reply per idea (not a comment thread); add an idea or a vote for a
+   customer by email (it counts at once, but that address gets no email until its owner
+   confirms it).
    - [ ] A merge never counts a voter twice.
+   - [ ] An address the owner added gets no email until it is confirmed.
 4. **Comments** (owner, 2026-12-16). Verified people comment on ideas; plain text only;
    the owner hides or deletes any comment, and the official reply stays pinned on top.
    Rate limited, with the report-abuse link.
    - [ ] A comment from an unverified person is never shown.
-   - [ ] A hidden comment is gone from the page, the launcher and webhooks.
-5. **Roadmap.** Statuses and the roadmap view.
+   - [ ] A hidden comment is gone from the page, the launcher and webhooks (from the next
+         snapshot, within about a minute).
+5. **Roadmap.** Statuses (open, planned, in progress, shipped, declined) and the roadmap
+   view (planned, in progress, shipped).
 6. **Changelog tab.** Editor, draft, publish, tags; sanitised rendering; hosted page and RSS.
 7. **Closing the loop.** Link a changelog post to the ideas it shipped; email those ideas'
    verified voters once, counted against the email allowance (PRODUCT.md "Emails").
@@ -34,9 +73,13 @@ One tool with three tabs: Ideas, Roadmap, Changelog.
    latest changelog posts and open ideas.
 10. **Webhooks** for new post, new idea, new comment and status change.
 
+Public pages show a name only if the person gave one ("Someone" otherwise), vote counts
+but no list of voters, and never an email; the owner sees everyone in the dashboard.
+
 ## Exit gate
 
 - [ ] Existing form embeds unchanged and tested.
 
-**Not now:** private boards, AI, sync with issue trackers or
-support tools, revenue-based priority. The `/feedback` landing page is in Phase 12.
+**Not now:** private boards, more than one board per project, unmerge, voter lists on
+public pages, AI, sync with issue trackers or support tools, revenue-based priority. The
+`/feedback` landing page is in Phase 12.

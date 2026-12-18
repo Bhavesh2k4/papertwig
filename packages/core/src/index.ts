@@ -80,6 +80,8 @@ export {
   type SubmissionResult,
 } from "./form-submission.ts";
 export {
+  BoardDeletePayload,
+  BoardSnapshotPayload,
   DOMAIN_FOLLOW_DELAY_S,
   DOMAIN_FOLLOW_ROUNDS,
   DomainCheckPayload,

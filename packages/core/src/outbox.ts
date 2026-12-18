@@ -20,6 +20,8 @@ export const OutboxTopic = z.enum([
   "response.notify",
   "response.thank_you",
   "workspace.invite",
+  "board.snapshot",
+  "board.delete",
 ]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 
@@ -74,6 +76,17 @@ export type WaitlistVerifyPayload = z.infer<typeof WaitlistVerifyPayload>;
 // then.
 export const WaitlistPositionsPayload = z.object({ formId: z.uuid() });
 export type WaitlistPositionsPayload = z.infer<typeof WaitlistPositionsPayload>;
+
+// Payload of `board.snapshot` (Phase 7): build the board's public copy from the database and
+// write it to KV (`board/<project slug>`). The job reads the board as it is then, so a late
+// or repeated job writes what is current.
+export const BoardSnapshotPayload = z.object({ boardId: z.uuid() });
+export type BoardSnapshotPayload = z.infer<typeof BoardSnapshotPayload>;
+
+// Payload of `board.delete`: projects whose board went with them (the project or the
+// workspace was deleted). Their KV copies go; deleting a key never written is harmless.
+export const BoardDeletePayload = z.object({ projectSlugs: z.array(z.string().min(1)).min(1) });
+export type BoardDeletePayload = z.infer<typeof BoardDeletePayload>;
 
 // Queue messages that are not outbox rows: a task for the jobs Worker, carrying nothing
 // about any workspace (each task reads what is due itself). Only our Workers can send to

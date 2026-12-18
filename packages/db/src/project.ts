@@ -1,11 +1,13 @@
 import { can, type PlanKey } from "@papertwig/core";
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { inAccountOf, lockAccount } from "./account.ts";
 import { queueDomainCleanup } from "./custom-domain.ts";
 import { lockForms, queueFormCleanup } from "./form.ts";
 import type { Db } from "./outbox.ts";
+import { boardSlugs, queueAccountBoards, queueBoardDelete } from "./public-board.ts";
 import { customDomain } from "./schema/custom-domain.ts";
+import { board } from "./schema/feedback.ts";
 import { form } from "./schema/form.ts";
 import { project, projectStar } from "./schema/project.ts";
 import type { WorkspaceId } from "./tenant.ts";
@@ -181,8 +183,8 @@ export async function renameProject(
   return rows.length > 0 ? { ok: true } : { ok: false, error: "not_found" };
 }
 
-// Deleting a project cascades to its forms, their versions and uploads. Their KV copies and
-// files go by jobs (`jobIds`); the forms are locked first, as deleteForm does.
+// Deleting a project cascades to its forms, their versions and uploads, and its board. Their
+// KV copies and files go by jobs (`jobIds`); the forms are locked first, as deleteForm does.
 export async function deleteProject(
   workspaceId: WorkspaceId,
   db: Db,
@@ -195,11 +197,19 @@ export async function deleteProject(
     const jobIds = await queueFormCleanup(workspaceId, tx, key, forms);
     const domains = await queueDomainCleanup(workspaceId, tx, key, eq(customDomain.projectId, id));
     if (domains) jobIds.push(domains);
+    const slugs = await boardSlugs(
+      tx,
+      and(eq(board.workspaceId, workspaceId), eq(board.projectId, id)) ?? sql`false`,
+    );
+    const boardJob = await queueBoardDelete(tx, key, workspaceId, slugs);
+    if (boardJob) jobIds.push(boardJob);
     const rows = await tx
       .delete(project)
       .where(and(eq(project.workspaceId, workspaceId), eq(project.id, id)))
       .returning({ id: project.id });
     if (rows.length === 0) return { ok: false, error: "not_found" };
+    // One project fewer can unlock a newer one of the account: its board shows again.
+    jobIds.push(...(await queueAccountBoards(tx, key, { workspaceId })));
     return { ok: true, jobIds };
   });
 }

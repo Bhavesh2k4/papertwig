@@ -97,12 +97,16 @@ disposable email domains.
 
 - Markdown posts with tags, draft and publish, hosted page, RSS feed.
 - Embed: launcher button with unread dot, drawer with latest posts.
+- One board per project, at `<project>.papertwig.link/feedback` (and a customer domain).
 - Visitors submit ideas into an **approval queue** and upvote approved ones.
-- One vote per verified voter per idea.
+- One vote per verified voter per idea; a vote counts once the voter confirms their email
+  (one confirmation per browser, then one click).
 - Categories; sort by top, new and trending; search; similar ideas shown while a new one is
-  typed.
-- The owner merges duplicates (votes kept, each voter once), posts one official reply per
-  idea, and adds ideas or votes for customers.
+  typed (word and typo matching).
+- The owner merges duplicates (votes kept, each voter once; no unmerge), posts one official
+  reply per idea, and adds ideas or votes for customers (counted; no email to that address
+  until its owner confirms it).
+- Public pages show a name only if given, vote counts but not voters, never an email.
 - Statuses: open, planned, in progress, shipped, declined; roadmap view by status.
 - A changelog post links the ideas it shipped; their verified voters get one email (counts
   against the email allowance).
@@ -175,7 +179,8 @@ response; digests and sign-in links do not count against the allowance. Free's 1
 for waitlist and voter verification only. Paid plans can also switch on instant
 response emails, which count, and a thank-you email to the person who responded (forms
 with an Email question, not waitlists), which counts too. Acorn Feedback does not send a voter a second verification if
-they are already verified on the same project's waitlist. Over the allowance, new
+the same browser already confirmed that email on the same project's waitlist (the email
+alone is not proof: anyone could type it). Over the allowance, new
 signups are saved but stay unverified until the next month, an upgrade or an email pack;
 nothing is refused and there is no surprise bill (owner confirmed). Email packs and extra domains are
 billing add-ons (Phase 6); until then paid workspaces stop at their allowance.

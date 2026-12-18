@@ -18,6 +18,7 @@
     "./embed-sites": "./src/embed-sites.ts",
     "./embed-snippet": "./src/embed-snippet.ts",
     "./entitlements": "./src/entitlements.ts",
+    "./feedback": "./src/feedback.ts",
     "./file-link": "./src/file-link.ts",
     "./file-sniff": "./src/file-sniff.ts",
     "./form-access": "./src/form-access.ts",

@@ -1,0 +1,132 @@
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import {
+  humanChecked,
+  openNewProject,
+  openWith,
+  PHONE,
+  projectAddress,
+  projectName,
+  query,
+  signIn,
+} from "./form-helpers";
+import { app, uniqueIp } from "./sign-in-helpers";
+
+// Phase 7 slice 1a: Acorn Feedback's board. The owner opens it and adds a category; a
+// visitor suggests an idea (Turnstile's always-pass test keys, as for forms); it waits for
+// approval, then shows once approved, never with an email; declined or closed, it's gone.
+// No jobs Worker runs here, so the board has no KV copy and the pages Worker reads it from
+// Postgres each time (lib/board.ts), as on a first view.
+
+async function newProject(page: Page): Promise<string> {
+  const slug = `e2e-${crypto.randomUUID().slice(0, 8)}`;
+  await page.goto(`${app}/dashboard/projects`);
+  await openNewProject(page);
+  await projectName(page).fill("Acme");
+  await projectAddress(page).fill(slug);
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page).toHaveURL(`${app}/dashboard/projects/${slug}`);
+  return slug;
+}
+
+/** The board as a visitor on their own address sees it, once hydrated. */
+async function visitBoard(context: BrowserContext, url: string): Promise<Page> {
+  const visitor = await context.newPage();
+  const ip = uniqueIp();
+  await visitor.route(`${new URL(url).origin}/**`, (route) =>
+    route.continue({ headers: { ...route.request().headers(), "cf-connecting-ip": ip } }),
+  );
+  await visitor.setViewportSize(PHONE);
+  await visitor.goto(url, { waitUntil: "networkidle" });
+  return visitor;
+}
+
+test("the owner opens a board; an idea waits for approval, then shows without its email", async ({
+  page,
+  context,
+}) => {
+  test.slow();
+  await signIn(page);
+  const slug = await newProject(page);
+  const feedback = `${app}/dashboard/projects/${slug}/feedback`;
+  const board = `http://${slug}.localhost:4302/feedback`;
+
+  // Before it is opened, the board's page is not found.
+  const before = await context.newPage();
+  expect((await before.goto(board))?.status()).toBe(404);
+  await before.close();
+
+  await page.goto(feedback, { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "No feedback board yet" })).toBeVisible();
+  await page.getByRole("button", { name: "Open feedback board" }).click();
+  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+
+  await page
+    .getByRole("navigation", { name: "Feedback sections" })
+    .getByRole("link", { name: "Settings" })
+    .click();
+  await page.getByLabel("New category").fill("Integrations");
+  await page.getByRole("button", { name: "Add category" }).click();
+  await expect(page.getByLabel("Name of category Integrations")).toHaveValue("Integrations");
+
+  // A visitor on a phone suggests an idea.
+  const visitor = await visitBoard(context, board);
+  await expect(visitor.getByRole("heading", { name: "Feedback" })).toBeVisible();
+  await expect(visitor.getByText("No ideas yet.")).toBeVisible();
+  const form = visitor.getByTestId("idea-form");
+  await openWith(visitor.getByRole("button", { name: "Suggest an idea" }), form);
+  await form.getByLabel("Title").fill("Zapier integration");
+  await form.getByLabel(/^Details/).fill("To send ideas to Slack.");
+  await form.getByLabel(/^Category/).selectOption({ label: "Integrations" });
+  await form.getByLabel("Email").fill("visitor@example.com");
+  await humanChecked(visitor);
+  await form.getByRole("button", { name: "Send idea" }).click();
+  await expect(visitor.getByText("Thanks! Your idea is in.")).toBeVisible();
+  const width = await visitor.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(PHONE.width);
+
+  const rows = await query<{ status: string }>(
+    "select i.status from idea i join board b on b.id = i.board_id join project p on p.id = b.project_id where p.slug = $1",
+    [slug],
+  );
+  expect(rows).toEqual([{ status: "pending" }]);
+  // Waiting for approval: never on the board.
+  await visitor.reload();
+  await expect(visitor.getByText("No ideas yet.")).toBeVisible();
+
+  // The owner sees it with its address, and approves it.
+  await page.goto(feedback);
+  const waiting = page.getByTestId("owner-ideas");
+  await expect(waiting.getByRole("heading", { name: "Zapier integration" })).toBeVisible();
+  await expect(waiting.getByText("visitor@example.com", { exact: false })).toBeVisible();
+  await waiting.getByRole("button", { name: "Approve Zapier integration" }).click();
+  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+
+  await visitor.reload();
+  const list = visitor.getByTestId("idea-list");
+  await expect(list.getByRole("heading", { name: "Zapier integration" })).toBeVisible();
+  await expect(list.getByText("Someone")).toBeVisible();
+  await expect(visitor.getByText("visitor@example.com")).toHaveCount(0);
+  await visitor.getByRole("link", { name: "Integrations" }).click();
+  await expect(visitor).toHaveURL(/\?category=/);
+  await expect(list.getByRole("heading", { name: "Zapier integration" })).toBeVisible();
+
+  // Declined: off the board.
+  await page.goto(`${feedback}?show=public`);
+  await page.getByRole("button", { name: "Decline Zapier integration" }).click();
+  await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
+  await visitor.goto(board);
+  await expect(visitor.getByText("No ideas yet.")).toBeVisible();
+
+  // Closed: the board's page is not found, and it takes no ideas.
+  await page.goto(`${feedback}?tab=settings`, { waitUntil: "networkidle" });
+  await page.getByRole("switch", { name: "Board is open" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("The board is closed")).toBeVisible();
+  await visitor.goto(board);
+  await expect(visitor.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
+  const refused = await visitor.request.post(`http://${slug}.localhost:4302/feedback/submit`, {
+    data: { title: "Another", email: "visitor@example.com", turnstileToken: "x" },
+    headers: { origin: `http://${slug}.localhost:4302` },
+  });
+  expect([403, 404]).toContain(refused.status());
+});
