@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   BOARD_PATHS,
+  BoardSnapshot,
   boardState,
   CategoryName,
+  CustomerIdea,
+  CustomerVote,
   IDEA_DETAILS_MAX,
   IDEA_ERRORS,
+  IDEA_REPLY_MAX,
   IDEA_TITLE_MAX,
+  IdeaReply,
   ideaProblems,
   ideaSort,
   ideasIn,
@@ -155,5 +160,48 @@ describe("sorting and trending", () => {
     const before = ideas.map((i) => i.id);
     sortIdeas(ideas, "top", builtAt, at(builtAt));
     expect(ideas.map((i) => i.id)).toEqual(before);
+  });
+});
+
+describe("owner tools (slice 3)", () => {
+  it("a reply is trimmed plain text up to its limit; empty removes it", () => {
+    expect(IdeaReply.parse("  Planned for May.  ")).toBe("Planned for May.");
+    expect(IdeaReply.parse("   ")).toBe("");
+    expect(IdeaReply.safeParse("x".repeat(IDEA_REPLY_MAX + 1)).success).toBe(false);
+  });
+
+  it("a customer's vote or idea needs a real address; the name is optional", () => {
+    expect(CustomerVote.parse({ email: " ana@example.test ", name: "" })).toEqual({
+      email: "ana@example.test",
+      name: "",
+    });
+    expect(CustomerVote.safeParse({ email: "ana", name: "" }).success).toBe(false);
+    expect(
+      CustomerIdea.parse({ title: "Dark mode", email: "ana@example.test", name: "Ana" }),
+    ).toMatchObject({ title: "Dark mode", details: "", categoryId: null });
+  });
+
+  it("a copy holds a reply or none, so copies built before it still read", () => {
+    const idea = {
+      id: "a",
+      title: "Dark mode",
+      details: "",
+      categoryId: null,
+      author: null,
+      status: "open",
+      votes: 0,
+      createdAt: "2026-12-18T00:00:00.000Z",
+    };
+    const copy = {
+      v: 3,
+      state: "open",
+      projectName: "Acme",
+      allowNewIdeas: true,
+      badge: true,
+      categories: [],
+      ideas: [idea, { ...idea, id: "b", reply: { text: "Soon", at: idea.createdAt } }],
+      builtAt: idea.createdAt,
+    };
+    expect(BoardSnapshot.parse(copy).ideas.map((i) => i.reply?.text)).toEqual([undefined, "Soon"]);
   });
 });

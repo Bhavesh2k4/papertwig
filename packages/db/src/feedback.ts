@@ -1,5 +1,6 @@
 import { type IdeaStatus, MAX_CATEGORIES } from "@papertwig/core/feedback";
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, type SQL, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { uuidv7 } from "uuidv7";
 import type { Db, Tx } from "./outbox.ts";
 import { queueBoardSnapshots } from "./public-board.ts";
@@ -32,6 +33,8 @@ export type OwnerIdea = {
   createdAt: Date;
   /** Confirmed votes (slice 1b). */
   votes: number;
+  /** The idea this one was merged into (slice 3), declined since. */
+  mergedInto: { id: string; title: string } | null;
 };
 
 export type BoardChange =
@@ -200,21 +203,23 @@ export async function listIdeas(
     group === "public"
       ? sql`${idea.status} not in ('pending', 'declined')`
       : eq(idea.status, group);
+  return selectOwnerIdeas(workspaceId, db, projectId, statuses)
+    .orderBy(desc(idea.createdAt), desc(idea.id))
+    .limit(OWNER_IDEAS_LIMIT);
+}
+
+/**
+ * OwnerIdea rows of the project's board that `where` picks: each idea with its category,
+ * author, confirmed votes and the idea it was merged into.
+ */
+export function selectOwnerIdeas(
+  workspaceId: WorkspaceId,
+  db: Db | Tx,
+  projectId: string,
+  where: SQL,
+) {
   return db
-    .select({
-      id: idea.id,
-      title: idea.title,
-      details: idea.details,
-      status: idea.status,
-      categoryName: ideaCategory.name,
-      authorName: voter.name,
-      authorEmail: voter.emailNormalised,
-      createdAt: idea.createdAt,
-      votes:
-        sql<number>`(select count(*) from ${vote} where ${vote.workspaceId} = ${workspaceId} and ${vote.ideaId} = ${idea.id} and ${vote.confirmedAt} is not null)`.mapWith(
-          Number,
-        ),
-    })
+    .select(ownerIdeaColumns(workspaceId))
     .from(idea)
     .innerJoin(board, and(eq(board.workspaceId, workspaceId), eq(board.id, idea.boardId)))
     .leftJoin(
@@ -222,9 +227,33 @@ export async function listIdeas(
       and(eq(ideaCategory.workspaceId, workspaceId), eq(ideaCategory.id, idea.categoryId)),
     )
     .leftJoin(voter, and(eq(voter.workspaceId, workspaceId), eq(voter.id, idea.authorVoterId)))
-    .where(and(eq(idea.workspaceId, workspaceId), eq(board.projectId, projectId), statuses))
-    .orderBy(desc(idea.createdAt), desc(idea.id))
-    .limit(OWNER_IDEAS_LIMIT);
+    .leftJoin(
+      mergedInto,
+      and(eq(mergedInto.workspaceId, workspaceId), eq(mergedInto.id, idea.mergedIntoId)),
+    )
+    .where(and(eq(idea.workspaceId, workspaceId), eq(board.projectId, projectId), where));
+}
+
+const mergedInto = alias(idea, "merged_into");
+
+/** OwnerIdea's columns, for a select from `idea` joined to its category, author and merge. */
+function ownerIdeaColumns(workspaceId: WorkspaceId) {
+  return {
+    id: idea.id,
+    title: idea.title,
+    details: idea.details,
+    status: idea.status,
+    categoryName: ideaCategory.name,
+    authorName: voter.name,
+    authorEmail: voter.emailNormalised,
+    createdAt: idea.createdAt,
+    votes:
+      sql<number>`(select count(*) from ${vote} where ${vote.workspaceId} = ${workspaceId} and ${vote.ideaId} = ${idea.id} and ${vote.confirmedAt} is not null)`.mapWith(
+        Number,
+      ),
+    // Drizzle makes this null when the left join found no idea.
+    mergedInto: { id: mergedInto.id, title: mergedInto.title },
+  };
 }
 
 /** How many ideas are in each group, for the filter's counts. */
@@ -247,7 +276,10 @@ export async function ideaCounts(
   return counts;
 }
 
-/** Approves an idea (on the board, as open) or declines it (off the board). */
+/**
+ * Approves an idea (on the board, as open) or declines it (off the board). An idea merged
+ * into another stays declined: there is no unmerge.
+ */
 export async function setIdeaStatus(
   workspaceId: WorkspaceId,
   db: Db,
@@ -264,6 +296,7 @@ export async function setIdeaStatus(
         and(
           eq(idea.workspaceId, workspaceId),
           eq(idea.id, ideaId),
+          isNull(idea.mergedIntoId),
           sql`${idea.boardId} in (select id from board where workspace_id = ${workspaceId} and project_id = ${projectId})`,
         ),
       )
@@ -281,7 +314,8 @@ function categoryOf(workspaceId: WorkspaceId, projectId: string, categoryId: str
   );
 }
 
-function queue(workspaceId: WorkspaceId, tx: Tx, key: CryptoKey, projectId: string) {
+/** Queues the project's board rebuild now (an owner's change shows at once). */
+export function queue(workspaceId: WorkspaceId, tx: Tx, key: CryptoKey, projectId: string) {
   return queueBoardSnapshots(
     tx,
     key,

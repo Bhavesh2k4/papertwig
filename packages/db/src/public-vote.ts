@@ -40,7 +40,10 @@ async function votableIdea(
         eq(idea.id, ideaId),
         inArray(idea.status, [...PUBLIC_IDEA_STATUSES]),
       ),
-    );
+    )
+    // A merge (db idea-owner.ts) locks the idea for update: a vote waits for it, then reads
+    // the idea again and finds it declined, so no vote is left on a merged idea.
+    .for("key share");
   return row ? { ok: true, board: found } : { ok: false, error: "closed" };
 }
 

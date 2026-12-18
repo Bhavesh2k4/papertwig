@@ -5,6 +5,11 @@ type Fields = {
   projectId?: string | undefined;
   slug?: string | undefined;
   confirm?: string | undefined;
+  // Feedback's owner tools (Phase 7 slice 3).
+  email?: string | undefined;
+  title?: string | undefined;
+  details?: string | undefined;
+  reply?: string | undefined;
 };
 
 export type FormState = {
@@ -19,6 +24,11 @@ export type FormState = {
     confirm?: string;
     projectId?: string;
     template?: string;
+    email?: string;
+    title?: string;
+    details?: string;
+    reply?: string;
+    categoryId?: string;
   };
 };
 

@@ -39,11 +39,13 @@ export function projectHref(slug: string, path: ProjectPage["path"] = ""): strin
 const clean = (pathname: string) => (pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname);
 
 /** The project address and page a path is on, or null off project pages. */
-export function projectRoute(pathname: string): { slug: string; page: ProjectPage } | null {
-  const m = /^\/dashboard\/projects\/([a-z0-9-]+)(\/[a-z]+)?(?:\/.*)?$/.exec(clean(pathname));
+export function projectRoute(
+  pathname: string,
+): { slug: string; page: ProjectPage; below: boolean } | null {
+  const m = /^\/dashboard\/projects\/([a-z0-9-]+)(\/[a-z]+)?(\/.*)?$/.exec(clean(pathname));
   if (!m?.[1]) return null;
   const page = projectPages.find((p) => p.path === (m[2] ?? ""));
-  return page ? { slug: m[1], page } : null;
+  return page ? { slug: m[1], page, below: Boolean(m[3]) } : null;
 }
 
 /** Every other item also matches the pages below it. */
@@ -63,7 +65,15 @@ export function crumbsFor(pathname: string, projects: { slug: string; name: stri
   if (route) {
     const project = projects.find((p) => p.slug === route.slug);
     if (!project) return [];
-    const { title, tool } = route.page;
+    const { title, tool, path } = route.page;
+    // One idea's page (Feedback slice 3): its board's page is a step back.
+    if (route.below && path === "/feedback") {
+      return [
+        { label: project.name, href: projectHref(project.slug) },
+        { label: title, href: projectHref(project.slug, path), tool },
+        { label: "Idea" },
+      ];
+    }
     return [
       { label: project.name, href: projectHref(project.slug) },
       tool ? { label: title, tool } : { label: title },

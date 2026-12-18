@@ -15,9 +15,11 @@ export const VOTER_NAME_MAX = 50;
 export const CATEGORY_NAME_MAX = 30;
 export const MAX_CATEGORIES = 20;
 export const EMAIL_MAX = 254;
+/** The owner's official reply to an idea (slice 3): plain text. */
+export const IDEA_REPLY_MAX = 2000;
 /**
- * The newest public ideas a board's KV copy holds. At the longest an idea is about 2 KB, so
- * the copy stays well under KV's 25 MiB value limit.
+ * The newest public ideas a board's KV copy holds. At the longest an idea is about 4 KB with
+ * its reply, so the copy stays well under KV's 25 MiB value limit.
  */
 export const BOARD_SNAPSHOT_IDEAS = 2000;
 
@@ -85,6 +87,27 @@ export const CategoryName = z
   .max(CATEGORY_NAME_MAX, `Use ${CATEGORY_NAME_MAX} characters or fewer.`);
 
 export const IdeaId = z.uuid("That idea was not found.");
+
+/** The owner's reply as typed; empty removes it. */
+export const IdeaReply = z
+  .string()
+  .trim()
+  .max(IDEA_REPLY_MAX, `Keep the reply to ${IDEA_REPLY_MAX} characters.`);
+
+/**
+ * An idea or a vote the owner adds for a customer (slice 3): their address and, optionally,
+ * name. It counts at once; the address gets no email until its owner confirms it.
+ */
+export const CustomerVote = SubmitIdeaBody.pick({ email: true, name: true });
+export type CustomerVote = z.infer<typeof CustomerVote>;
+export const CustomerIdea = SubmitIdeaBody.pick({
+  title: true,
+  details: true,
+  categoryId: true,
+  email: true,
+  name: true,
+});
+export type CustomerIdea = z.infer<typeof CustomerIdea>;
 export const CategoryId = z.uuid("That category was not found.");
 
 /**
@@ -120,6 +143,11 @@ export const BoardSnapshot = z.object({
        * built first; left out when there were none. See recentVotes.
        */
       recent: z.array(z.number().int().nonnegative()).length(7).optional(),
+      /**
+       * The owner's official reply and when it was last saved (slice 3); left out when there
+       * is none, so a copy built before it still reads.
+       */
+      reply: z.object({ text: z.string(), at: z.string() }).optional(),
       createdAt: z.string(),
     }),
   ),

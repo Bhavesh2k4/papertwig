@@ -3,8 +3,8 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 07-acorn-feedback (plan approved 2026-12-18, in the phase file;
-DECISIONS); slices 1a and 1b merged (PRs #85, #86; preview deployed 2026-12-18); slice 2
-built on `phase7-2-finding` (not pushed), slice 3 next. Phase 6b is done (PRs #78 to #83); still open there, the owner
+DECISIONS); slices 1a, 1b and 2 merged (PRs #85 to #87; preview deployed 2026-12-18);
+slice 3 built on `phase7-3-owner-tools` (not pushed), slice 4 (comments) next. Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
 merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77); still open
 there, owner checks on preview: a switch down at the renewal, plans while Indian-card
@@ -16,6 +16,26 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 7 slice 3: owner tools, 2026-12-18
+
+- Each idea has a dashboard page (Project › Feedback › an idea): status, votes, who voted
+  (name, address, counted or waiting), the official reply, "Add a vote for a customer"
+  and "Merge into…". The approval queue has "Merge into this" beside each likely
+  duplicate, and "Add an idea for a customer" above the list. Owner and members alike.
+- The reply shows on the board as "Reply from {project}" with its date. A merge moves the
+  votes (each voter once), declines the merged idea ("Merged into X" in Declined) and
+  can't be undone. A customer's idea or vote counts at once; they get no email.
+- Migration 0034: `idea.merged_into_id` (same workspace; only on a declined idea),
+  `official_reply`, `replied_at`. Snapshot stays `v: 3` (the reply is optional). No new
+  variables, secrets or dependencies.
+- Tested: unit 1,888 (reply and customer input, snapshot with and without a reply, the
+  idea's breadcrumb, actions classified as open), db 463 (`idea-owner.db.test.ts`: votes
+  moved once each, a confirmed vote kept, no chains, two merges at once, crossed merges,
+  a vote racing a merge, no email for an added address, A/B isolation), e2e
+  `feedback.spec.ts` (reply on the board, customer vote, merge from the idea page and the
+  queue, phone width), full e2e 167, build, screenshots at 390 and 1440px. Not tested: a merged idea’s link
+  (ideas have no public page yet; slice 4), a real KV snapshot.
 
 ## Phase 7 slice 2: finding ideas, 2026-12-18
 

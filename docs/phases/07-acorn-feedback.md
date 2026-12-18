@@ -55,8 +55,12 @@ No new frequent cron touches the database.
    one official reply per idea (not a comment thread); add an idea or a vote for a
    customer by email (it counts at once, but that address gets no email until its owner
    confirms it).
-   - [ ] A merge never counts a voter twice.
-   - [ ] An address the owner added gets no email until it is confirmed.
+   Built 2026-12-18 (DECISIONS): each idea has a dashboard page; the merged idea's link
+   and moving comments wait for idea pages and comments (slice 4).
+   - [x] A merge never counts a voter twice. (`idea-owner.db.test.ts`, also two merges at
+         once; `e2e/feedback.spec.ts`)
+   - [x] An address the owner added gets no email until it is confirmed.
+         (`idea-owner.db.test.ts`: no `board.verify_email` row, voter unconfirmed)
 4. **Comments** (owner, 2026-12-16). Verified people comment on ideas; plain text only;
    the owner hides or deletes any comment, and the official reply stays pinned on top.
    Rate limited, with the report-abuse link.

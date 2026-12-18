@@ -124,6 +124,9 @@ export const voter = pgTable(
 // or declines it; only open, planned, in-progress and shipped ideas are public (core
 // PUBLIC_IDEA_STATUSES). Removing its category or its author clears only that column
 // (`SET NULL (column)`, written by hand in migration 0032).
+// Slice 3: a duplicate merged into another idea keeps `merged_into_id` and is declined (the
+// check below), so it is never public; its votes moved to the other idea. `official_reply`
+// is the owner's one reply, shown on the board with `replied_at` (set on each save).
 export const idea = pgTable(
   "idea",
   {
@@ -137,6 +140,9 @@ export const idea = pgTable(
     title: text("title").notNull(),
     details: text("details").notNull().default(""),
     status: text("status", { enum: IDEA_STATUSES }).notNull().default("pending"),
+    mergedIntoId: uuid("merged_into_id"),
+    officialReply: text("official_reply"),
+    repliedAt: timestamp("replied_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -159,12 +165,24 @@ export const idea = pgTable(
       columns: [t.workspaceId, t.authorVoterId],
       foreignColumns: [voter.workspaceId, voter.id],
     }).onDelete("set null"),
+    // Deleting an idea clears only this column (`SET NULL (column)`, by hand in 0034).
+    foreignKey({
+      name: "idea_merged_into_fk",
+      columns: [t.workspaceId, t.mergedIntoId],
+      foreignColumns: [t.workspaceId, t.id],
+    }).onDelete("set null"),
     index("idea_board_status_idx").on(t.workspaceId, t.boardId, t.status, t.createdAt),
+    // The ideas merged into one (a merge re-points them; deletes check the key).
+    index("idea_merged_into_idx")
+      .on(t.workspaceId, t.mergedIntoId)
+      .where(sql`${t.mergedIntoId} is not null`),
     unique("idea_workspace_id_unique").on(t.workspaceId, t.id),
     check(
       "idea_status",
       sql`${t.status} in (${sql.raw(IDEA_STATUSES.map((s) => `'${s}'`).join(", "))})`,
     ),
+    check("idea_merged_declined", sql`${t.mergedIntoId} is null or ${t.status} = 'declined'`),
+    check("idea_reply", sql`(${t.officialReply} is null) = (${t.repliedAt} is null)`),
   ],
 );
 

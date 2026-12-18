@@ -2,6 +2,34 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-18: Phase 7 slice 3 (owner tools)
+
+- Owner (as proposed, 2026-12-18):
+  - **Each idea has a dashboard page** (Project › Feedback › an idea): status, votes, who
+    voted (name, address, counted or waiting), the reply, a vote for a customer, merging.
+  - **One official reply per idea**, plain text up to 2,000 characters, shown on the board
+    as "Reply from {project}" with the date it was last saved. Saving it empty removes it.
+  - **Merge moves votes, each voter once**, and declines the merged idea, which shows in
+    Declined as "Merged into X". No unmerge; the button asks a second time and says so.
+    "Merge into this" sits beside each likely duplicate in the approval queue. The target
+    must be on the board; a waiting idea can be merged, not merged into.
+  - **Added for a customer:** a vote, or an idea that goes straight onto the board as open
+    with them as its author and their vote counted. No email, and their voter stays
+    unconfirmed (the hourly cleanup keeps it while it has a vote or an idea).
+  - **Owner and members** can use all of these, like approving ideas.
+- Also decided while building, for the owner to check:
+  - **The snapshot stays `v: 3`**: the reply is optional, so copies built before still read
+    and nothing needs rebuilding at deploy. ARCHITECTURE's planned `voter.added_by_owner`
+    is dropped: an unconfirmed voter already gets no email unless they ask for a link.
+  - **The redirect of a merged idea's link** waits for idea pages (slice 4); today ideas
+    have no page of their own on the board. Comments moving with a merge, likewise.
+  - **A visitor's vote locks its idea for key share** so a vote racing a merge waits and
+    then finds the idea closed, instead of landing on the merged idea.
+  - A merged idea can't be approved, replied to or merged again (`merged_into_id` only on a
+    declined idea is a database check).
+- Change if: owners want to undo merges (would need the moved votes recorded), or a reply
+  thread (that is slice 4's comments).
+
 ## 2026-12-18: Phase 7 slice 2 (finding ideas)
 
 - Owner (as proposed, 2026-12-18):
