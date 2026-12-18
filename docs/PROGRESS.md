@@ -2,9 +2,10 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 06b-workspaces-invites is done (PRs #78 to #83); still open there, the
-owner adds and removes one seat on preview. Before Phase 7 (plan on branch
-`phase7-1a-board`, not merged): the jobs Worker lets the database sleep (below). Phase 6's code is done (PRs #61 to #77); still open
+**Current phase:** 07-acorn-feedback (plan approved 2026-12-18, in the phase file;
+DECISIONS); slice 1a next. Phase 6b is done (PRs #78 to #83); still open there, the owner
+adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
+merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77); still open
 there, owner checks on preview: a switch down at the renewal, plans while Indian-card
 payments wait, checkout's policy links; its full test-mode run waits for Phase 12.
 Phase 8b (MCP server) planned (PR #69, merged).
