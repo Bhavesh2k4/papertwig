@@ -213,7 +213,7 @@ describe("sendDueWebhooks", () => {
       async () => send,
       () => new Response(null, { status: 200 }),
     );
-    expect(await sendDueWebhooks(deps)).toBe(1);
+    expect(await sendDueWebhooks(deps)).toEqual({ claimed: 1, retryAt: [] });
     expect(finished).toEqual([["d1", { status: "delivered", statusCode: 200 }]]);
     const body = JSON.parse(String(receiverCalls(calls)[0]?.init?.body));
     expect(body.data.response.answers[0]).toMatchObject({ id: "q", value: "Ann" });
@@ -222,7 +222,11 @@ describe("sendDueWebhooks", () => {
   it("retries a failure a minute later, and gives up after the sixth try", async () => {
     const fail = () => new Response(null, { status: 503 });
     const first = run([claimed(1)], async () => send, fail);
-    await sendDueWebhooks(first.deps);
+    // The caller is told when to wake up for the retry.
+    expect(await sendDueWebhooks(first.deps)).toEqual({
+      claimed: 1,
+      retryAt: [new Date(NOW.getTime() + 60_000)],
+    });
     expect(first.finished).toEqual([
       [
         "d1",
@@ -235,7 +239,7 @@ describe("sendDueWebhooks", () => {
       ],
     ]);
     const last = run([claimed(6)], async () => send, fail);
-    await sendDueWebhooks(last.deps);
+    expect((await sendDueWebhooks(last.deps)).retryAt).toEqual([]);
     expect(last.finished).toEqual([["d1", { status: "failed", statusCode: 503, error: "http" }]]);
   });
 

@@ -269,7 +269,9 @@ referrals`, then `join_seq` (core `rankEntries`); a counted referral moves its r
 even before the referrer confirms. A confirm adds one to the waitlist's
 `positions_version`, in its transaction; so does deleting confirmed entries (a statement
 trigger, so cascades from a response or form count too). A join does not, as an
-unconfirmed entry moves no one. The jobs Worker's minute task claims up to 50 waitlists
+unconfirmed entry moves no one. The confirm, the member's leave and the owner's remove
+then send a positions nudge to the queue, a minute late; for it (and in each check run, see
+Jobs schedule) the jobs Worker claims up to 50 waitlists
 whose version is ahead of `positions_queued_version` and whose last job was queued a
 minute ago or more (`for update skip locked`), writes a `waitlist.positions` outbox row
 for each and enqueues it. The job reads the waitlist's entries, ranks them in core and
@@ -327,7 +329,7 @@ new tab with no opener or referrer. Papertwig's own privacy policy is the app's 
 view, form start, question seen, question passed and completion (core `form-events.ts`;
 IDs only). The page sends the first four to the pages host's `POST /api/events`; the
 submit route writes the completion. The jobs Worker's minute task, at minute 7 of each
-hour, reads yesterday and today through the `analyticsSql` binding and replaces those
+hour (the check runs' minute), reads yesterday and today through the `analyticsSql` binding and replaces those
 days' rows in `stats_daily`. The builder's preview sends nothing, and a browser holding
 the pages host's `pt_self` cookie (set from the dashboard's "Open the form" link, signed
 with `SELF_VISIT_KEY`) is not counted. Form › Analytics shows 7, 30 or 90 days. Counts are
@@ -348,8 +350,10 @@ row only when the plan has webhooks and an endpoint that receives the form is on
 adds one pending `webhook_delivery` per active endpoint within the plan (the oldest) that
 receives the response's form. An endpoint receives all forms (`all_forms`, the default) or
 only those in `webhook_endpoint_form` (Phase 5b): chosen on Settings › Webhooks ("Choose
-forms") or switched per form in the form's Settings › Webhooks. The jobs Worker's
-minute task claims up to 12 due deliveries (`for update skip locked`, held two minutes),
+forms") or switched per form in the form's Settings › Webhooks. Once the fan-out job has
+saved a response's deliveries it queues a `webhooks.send` task; that run (and each check
+run, and a wake-up queued for each retry's time) claims up to 8 due deliveries (`for
+update skip locked`, held two minutes; a full run queues another),
 reads each endpoint and the response as it is now (deleted or moved to Spam: `gone`,
 never sent), sends them together and records each outcome; it waits 1, 5, 30 min, 2 h,
 8 h, so six tries, then `failed`. Before each send the host is resolved over DNS over
@@ -466,9 +470,9 @@ replaces a different one that can still charge. Entitlements are read from our d
 never live from Dodo.
 
 **Billing check** (Phase 6 slice 5): Dodo retries a failing webhook 8 times over about 38
-hours, then stops and tells nobody; a disabled endpoint goes quiet. So every 10 minutes the
-jobs Worker's minute task queues one `billing.check` message (its own run, so its Dodo
-requests don't share the minute task's budget), and the consumer (`packages/billing`
+hours, then stops and tells nobody; a disabled endpoint goes quiet. So in each check run
+(hourly by default; Jobs schedule) the jobs Worker's minute task queues one `billing.check`
+message (its own run, so its Dodo requests don't share the minute task's budget), and the consumer (`packages/billing`
 `reconcile.ts`) reads up to 5 subscriptions again with the webhook's own lock-read-save:
 upgrades waiting for their payment first, then those checked longest ago, every one that
 can still charge and ended ones for a week. Up to 2 customers whose checkout began 15
@@ -487,8 +491,9 @@ customer adds two records: `TXT _papertwig.<host>` = `papertwig-verify=<token>` 
 name is theirs; nothing is made at Cloudflare before it) and `CNAME <host>` →
 `customers.papertwig.link` (preview: `customers.papertwigstg.page`, its own zone, so preview
 never shares production's custom hostnames; app `CUSTOM_DOMAIN_TARGET`). Only the jobs Worker holds the Cloudflare token: adding, Check
-now (at most every 30 s) and Reconnect queue a `domain.check` outbox job; the regular check
-runs every 5 minutes for domains not live and daily for live ones, 8 at a time
+now (at most every 30 s) and Reconnect queue a `domain.check` outbox job, which writes
+the next one 5 minutes later while the domain is not live, for an hour; the regular check
+runs in each check run for domains not live and daily for live ones, 8 at a time
 (db `custom-domain-check.ts`). The check reads the TXT through DNS over HTTPS, creates or
 re-validates the custom hostname (HTTP DV certificate, TLS 1.2+), and once Cloudflare says
 it is live writes `custom-host/<host>` → project slug to the SNAPSHOTS KV, which the pages
@@ -558,6 +563,20 @@ This is how it would go, so a change is a new adapter and a move of customers, n
   4. Once no row says `dodo` and a last renewal cycle has passed (a refund or dispute can
      still arrive), remove the Dodo adapter, route and variables.
   Rollback: send new checkouts back to Dodo; the moved customers stay where they are.
+
+**Jobs schedule** (DECISIONS 2026-12-18). Neon's free plan counts every hour the database
+is awake (100 a month a project), and it sleeps after 5 minutes without a query. So the
+jobs Worker's minute task touches the database only in check runs: every
+`CHECK_EVERY_MINUTES` (the jobs Worker's `cloudflare.config.ts`, 60; any whole number of
+minutes that divides an hour), always including minute 7, the analytics rollup's
+(`apps/jobs/src/schedule.ts`). A check run sweeps outbox rows never enqueued (older than
+2 minutes), queues changed waitlists' positions, deletes unattached uploads, queues the
+billing and domain checks, and sends webhook deliveries left waiting; once an hour it also
+checks the billing endpoint and prunes old deliveries. Work people wait for doesn't wait
+for a check run: outbox jobs are enqueued when written, webhook sends and positions start
+from queue messages (above), and a new custom domain is followed for an hour. With no
+traffic the database wakes about once an hour (about 15 to 20 compute hours a month);
+lowering the setting buys faster safety nets with more database time.
 
 ## Environments
 

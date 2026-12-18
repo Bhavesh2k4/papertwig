@@ -80,6 +80,8 @@ export {
   type SubmissionResult,
 } from "./form-submission.ts";
 export {
+  DOMAIN_FOLLOW_DELAY_S,
+  DOMAIN_FOLLOW_ROUNDS,
   DomainCheckPayload,
   DomainRemovePayload,
   errorCode,
@@ -90,6 +92,9 @@ export {
   OutboxMessage,
   OutboxTopic,
   PermanentError,
+  POSITIONS_NUDGE,
+  POSITIONS_NUDGE_DELAY_S,
+  PositionsNudge,
   RESPONSE_DIGEST_CRON,
   RESPONSE_EMAILS_PER_HOUR,
   ResponseDigestPayload,

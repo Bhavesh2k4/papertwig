@@ -1,4 +1,4 @@
-import { PermanentError } from "@papertwig/core";
+import { DOMAIN_FOLLOW_DELAY_S, DOMAIN_FOLLOW_ROUNDS, PermanentError } from "@papertwig/core";
 import type { OutboxJob, Tx } from "@papertwig/db/outbox";
 import type { ResponseDigest } from "@papertwig/db/response-digest";
 import type { SendResult } from "@papertwig/email";
@@ -6,7 +6,7 @@ import type { FileStore } from "@papertwig/platform/files";
 import type { SnapshotStore } from "@papertwig/platform/snapshots";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { consume, type QueueMessage } from "./consume.ts";
-import { createHandlers } from "./handlers.ts";
+import { createHandlers, WEBHOOKS_SEND } from "./handlers.ts";
 
 const job = (data: unknown): OutboxJob => ({
   id: "0190a000-0000-7000-8000-000000000001",
@@ -40,7 +40,9 @@ const deps = {
   recalculatePositions: async () => 0,
   fanOutWebhooks: async () => 0,
   checkDomain: async () => null,
+  followDomain: async () => "0190a000-0000-7000-8000-0000000000ff",
   removeDomains: async () => true,
+  later: () => {},
   appUrl: "https://app.example",
   readResponse: async () => null,
   acceptedBetween: async () => 0,
@@ -371,7 +373,9 @@ describe("snapshot handlers", () => {
       recalculatePositions: deps.recalculatePositions,
       fanOutWebhooks: deps.fanOutWebhooks,
       checkDomain: deps.checkDomain,
+      followDomain: deps.followDomain,
       removeDomains: deps.removeDomains,
+      later: deps.later,
       appUrl: deps.appUrl,
       readResponse: deps.readResponse,
       acceptedBetween: deps.acceptedBetween,
@@ -513,15 +517,25 @@ describe("webhook.fanout handler", () => {
     createdAt: "2026-12-14T10:00:00.000Z",
   };
 
-  it("adds the response's deliveries for the outbox row's workspace", async () => {
+  it("adds the response's deliveries for the outbox row's workspace, then starts a send", async () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     const fanOutWebhooks = vi.fn(async () => 1);
-    const handlers = createHandlers({ ...deps, send: vi.fn(), from: "x", fanOutWebhooks });
+    const later = vi.fn();
+    const handlers = createHandlers({ ...deps, send: vi.fn(), from: "x", fanOutWebhooks, later });
     await handlers["webhook.fanout"](fanJob(payload), tx);
     expect(fanOutWebhooks).toHaveBeenCalledWith(tx, ws, {
       submissionId: payload.submissionId,
       createdAt: new Date(payload.createdAt),
     });
+    expect(later).toHaveBeenCalledExactlyOnceWith(WEBHOOKS_SEND, 0);
+  });
+
+  it("starts no send when no delivery was added", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const later = vi.fn();
+    const handlers = createHandlers({ ...deps, send: vi.fn(), from: "x", later });
+    await handlers["webhook.fanout"](fanJob(payload), tx);
+    expect(later).not.toHaveBeenCalled();
   });
 
   it("fails for good on a bad payload or a row without a workspace", async () => {
@@ -557,6 +571,56 @@ describe("custom domain handlers", () => {
     await expect(
       handlers["domain.check"](domainJob("domain.check", { domainId }, null), tx),
     ).rejects.toBeInstanceOf(PermanentError);
+  });
+
+  it("looks again in 5 minutes while the domain is not live, for an hour", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    for (const outcome of ["waiting_txt", "dns_failed", "connecting"]) {
+      const followDomain = vi.fn(async () => "0190a000-0000-7000-8000-0000000000f1");
+      const later = vi.fn();
+      const handlers = createHandlers({
+        ...deps,
+        send: vi.fn(),
+        from: "x",
+        checkDomain: async () => outcome,
+        followDomain,
+        later,
+      });
+      await handlers["domain.check"](domainJob("domain.check", { domainId, round: 3 }), tx);
+      expect(followDomain).toHaveBeenCalledExactlyOnceWith(tx, ws, { domainId, round: 4 });
+      expect(later).toHaveBeenCalledExactlyOnceWith(
+        { id: "0190a000-0000-7000-8000-0000000000f1" },
+        DOMAIN_FOLLOW_DELAY_S,
+      );
+    }
+  });
+
+  it("stops looking once live, gone, taken or off, or after the last round", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const cases: [string | null, number][] = [
+      ["active", 0],
+      ["gone", 0],
+      ["taken", 0],
+      ["paused", 0],
+      ["expired", 0],
+      [null, 0],
+      ["waiting_txt", DOMAIN_FOLLOW_ROUNDS],
+    ];
+    for (const [outcome, round] of cases) {
+      const followDomain = vi.fn(async () => "x");
+      const later = vi.fn();
+      const handlers = createHandlers({
+        ...deps,
+        send: vi.fn(),
+        from: "x",
+        checkDomain: async () => outcome,
+        followDomain,
+        later,
+      });
+      await handlers["domain.check"](domainJob("domain.check", { domainId, round }), tx);
+      expect(followDomain, String(outcome)).not.toHaveBeenCalled();
+      expect(later).not.toHaveBeenCalled();
+    }
   });
 
   it("removes the domains, and retries while domains are off", async () => {

@@ -69,7 +69,7 @@ export const webhookEndpointForm = pgTable(
 );
 
 // One response sent (or to be sent) to one endpoint; its id is the `webhook-id` header, so
-// a receiver can drop a repeat. The jobs Worker's minute task sends the due ones. The
+// a receiver can drop a repeat. The jobs Worker sends the due ones (after a fan-out, at each retry's time, at check runs). The
 // response is not a foreign key: a deleted response leaves its log line, and is never
 // sent. Lines older than 30 days are deleted. Bodies the receiver sends back are not kept.
 export const webhookDelivery = pgTable(

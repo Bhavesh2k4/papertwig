@@ -9,8 +9,9 @@ import {
 import { workerName } from "@papertwig/platform/worker-name";
 import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
 
-// Outbox queue consumer, plus a sweeper every minute that re-enqueues rows whose message
-// was lost, and the daily summary at 08:00 UTC (DECISIONS.md, 2026-12-02: 5 retries 30 s apart, then the dead-letter queue).
+// Outbox queue consumer, plus a minute task that runs the regular checks every
+// CHECK_EVERY_MINUTES (below; src/schedule.ts), and the daily summary at 08:00 UTC
+// (DECISIONS.md, 2026-12-02: 5 retries 30 s apart, then the dead-letter queue).
 export default defineConfig({
   worker: defineWorker(({ mode }) => {
     const queue = outboxQueue(mode);
@@ -34,6 +35,11 @@ export default defineConfig({
         // Uploaded files: the jobs Worker deletes those of deleted forms and those never
         // attached to a response.
         UPLOADS: bindings.r2({ name: uploadsBucket(mode) }),
+        // How often the regular checks run, in minutes (1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30
+        // or 60). Each run wakes the database, and Neon's free plan counts each hour it is
+        // awake, so an hour; lower it once paying for more database time is worth faster
+        // safety nets (DECISIONS 2026-12-18). Not secret: change it here and deploy.
+        CHECK_EVERY_MINUTES: bindings.text("60"),
         OUTBOX_KEY: bindings.secret(),
         RESEND_API_KEY: bindings.secret(),
         // Unseals webhook signing secrets (Phase 5 slice 4); the app Worker seals them.
@@ -56,7 +62,7 @@ export default defineConfig({
         // pnpm dev's app is always on :5173; deployed Workers get it with cf, like PAGES_URL.
         APP_URL:
           mode === "development" ? bindings.text("http://localhost:5173") : bindings.secret(),
-        // The billing check (Phase 6 slice 5): every 10 minutes a few subscriptions are read
+        // The billing check (Phase 6 slice 5): in each check run a few subscriptions are read
         // again from Dodo, through the same key, mode and products as the app Worker's
         // (same values; all or none, billing config.ts: with none the check is off). Preview
         // is always test mode.

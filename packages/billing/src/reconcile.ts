@@ -8,7 +8,7 @@ import { resync, type SyncDeps } from "./webhook.ts";
 // fixes what differs (the webhook's own lock-read-save, so nothing new can go wrong) and
 // emails the owner what it found. Once an hour it also checks the endpoint itself.
 
-/** Per run (every 10 minutes): each subscription costs one or two of Dodo's requests. */
+/** Per run (each jobs check run, hourly by default): each subscription costs one or two of Dodo's requests. */
 export const CHECK_SUBSCRIPTIONS = 5;
 /** Customers whose checkout's webhook may never have come, per run (two requests each). */
 export const CHECK_CUSTOMERS = 2;

@@ -1,5 +1,10 @@
 import { env, waitUntil } from "cloudflare:workers";
-import { importSealKey, type OutboxMessage } from "@papertwig/core";
+import {
+  importSealKey,
+  type OutboxMessage,
+  POSITIONS_NUDGE,
+  POSITIONS_NUDGE_DELAY_S,
+} from "@papertwig/core";
 import { badgeHref, parseAppOrigin } from "@papertwig/core/badge";
 import { importFileLinkKey } from "@papertwig/core/file-link";
 import type { EventDataPoint } from "@papertwig/core/form-events";
@@ -134,13 +139,26 @@ export function outboxKey(): Promise<CryptoKey> {
 
 /**
  * Wakes the jobs Worker for a stored outbox row. The row is already committed and the
- * sweeper picks it up within about three minutes, so a failure is logged, not shown.
+ * jobs Worker's next check run picks it up (within the hour), so a failure is logged, not
+ * shown.
  */
 export async function enqueue(jobId: string): Promise<void> {
   try {
     await env.QUEUE.send({ id: jobId } satisfies OutboxMessage);
   } catch (err) {
     log.warn("outbox.enqueue", { jobId, error: err instanceof Error ? err.name : "unknown" });
+  }
+}
+
+/**
+ * Tells the jobs Worker, a minute from now, that a waitlist's positions changed (a confirm
+ * or a leave). Its next check run finds the change anyway, so a failure is logged.
+ */
+export async function nudgePositions(): Promise<void> {
+  try {
+    await env.QUEUE.send(POSITIONS_NUDGE, { delaySeconds: POSITIONS_NUDGE_DELAY_S });
+  } catch (err) {
+    log.warn("positions.nudge", { error: err instanceof Error ? err.name : "unknown" });
   }
 }
 

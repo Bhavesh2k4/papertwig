@@ -1,11 +1,15 @@
 import {
+  DOMAIN_FOLLOW_DELAY_S,
+  DOMAIN_FOLLOW_ROUNDS,
   DomainCheckPayload,
   DomainRemovePayload,
   FilesDeletePayload,
   FormSnapshotPayload,
   MAGIC_LINK_MINUTES,
   MagicLinkPayload,
+  type OutboxMessage,
   PermanentError,
+  type PositionsNudge,
   ResponseDigestPayload,
   SnapshotDeletePayload,
   WaitlistPositionsPayload,
@@ -70,6 +74,24 @@ type FanOut = (
   response: { submissionId: string; createdAt: Date },
 ) => Promise<number>;
 
+/** Writes the next `domain.check` row for the domain in `tx`; its id. */
+type FollowDomain = (tx: Tx, workspaceId: string, payload: DomainCheckPayload) => Promise<string>;
+
+/** Starts a webhook send (index.ts). */
+export const WEBHOOKS_SEND = { task: "webhooks.send" } as const;
+
+/**
+ * A queue message to send once the batch's transactions are done, after `delaySeconds`.
+ * Lost if the Worker stops first: the regular checks find the work anyway.
+ */
+export type Later = (
+  body: OutboxMessage | typeof WEBHOOKS_SEND | PositionsNudge,
+  delaySeconds: number,
+) => void;
+
+/** Domain check outcomes that mean "not live yet, keep looking" (db custom-domain-check.ts). */
+const NOT_LIVE_YET = new Set(["waiting_txt", "dns_failed", "connecting"]);
+
 // One handler per outbox topic. Each must be safe to run twice for the same job id.
 export function createHandlers(deps: {
   send: Send;
@@ -84,7 +106,9 @@ export function createHandlers(deps: {
   recalculatePositions: Recalculate;
   fanOutWebhooks: FanOut;
   checkDomain: CheckDomain;
+  followDomain: FollowDomain;
   removeDomains: RemoveDomains;
+  later: Later;
   /** The app's origin, for the links to the responses. */
   appUrl: string;
   readResponse: ResponseEmailDeps["readResponse"];
@@ -215,7 +239,7 @@ export function createHandlers(deps: {
       log.info("waitlist.positions", { jobId: job.id, written });
     },
     // A new response's webhook deliveries (Phase 5 slice 4), for the row's workspace (never
-    // the payload's). The minute task sends them. Running twice adds nothing.
+    // the payload's), then a send once they are saved. Running twice adds nothing.
     "webhook.fanout": async (job, tx) => {
       const parsed = WebhookFanoutPayload.safeParse(job.data);
       if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
@@ -223,16 +247,25 @@ export function createHandlers(deps: {
         submissionId: parsed.data.submissionId,
         createdAt: new Date(parsed.data.createdAt),
       });
+      if (added > 0) deps.later(WEBHOOKS_SEND, 0);
       log.info("webhook.fanout", { jobId: job.id, added });
     },
     // A custom domain checked now (added, Check now, Reconnect; Phase 6 slice 6), the row's
-    // workspace's only. The regular check does the same every few minutes, so with domains
-    // off here (no Cloudflare token) the job just ends.
+    // workspace's only. Not live yet, it is looked at again every 5 minutes for an hour (core
+    // DOMAIN_FOLLOW_ROUNDS), then by the regular check. With domains off here (no
+    // Cloudflare token) the job just ends.
     "domain.check": async (job, tx) => {
       const parsed = DomainCheckPayload.safeParse(job.data);
       if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
-      const outcome = await deps.checkDomain(tx, job.workspaceId, parsed.data.domainId);
-      log.info("domain.check", { jobId: job.id, outcome: outcome ?? "off" });
+      const { domainId, round = 0 } = parsed.data;
+      const outcome = await deps.checkDomain(tx, job.workspaceId, domainId);
+      let next: number | undefined;
+      if (outcome && NOT_LIVE_YET.has(outcome) && round < DOMAIN_FOLLOW_ROUNDS) {
+        next = round + 1;
+        const id = await deps.followDomain(tx, job.workspaceId, { domainId, round: next });
+        deps.later({ id }, DOMAIN_FOLLOW_DELAY_S);
+      }
+      log.info("domain.check", { jobId: job.id, outcome: outcome ?? "off", round, next });
     },
     // Removed domains off Cloudflare and the pages Worker's host list. With domains off here
     // it fails, to be retried: the hostnames must not stay at Cloudflare.
