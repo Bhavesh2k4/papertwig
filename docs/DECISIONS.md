@@ -2,6 +2,13 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 7 exit gate
+
+- Phase 7 (Acorn Feedback) is closed. Its one exit check, existing form embeds unchanged
+  and tested, is met by the unchanged embed code and tests plus one new test with a form
+  and the launcher on one page (PROGRESS). No app code changed.
+- Change if: a customer reports a form embed behaving differently since the launcher.
+
 ## 2026-12-22: Phase 7 slice 10 (feedback webhooks)
 
 - Owner (as proposed, 2026-12-22):

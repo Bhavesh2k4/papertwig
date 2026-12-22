@@ -2,11 +2,10 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 07-acorn-feedback (plan approved 2026-12-18, in the phase file;
-DECISIONS); slices 1a to 3 merged (PRs #85 to #88; preview deployed 2026-12-18);
-slices 4a to 9 merged (PRs #89 to #95); slice 10 (feedback webhooks) built on
-`phase7-10-webhooks` (not pushed); the phase's exit gate next. Migration 0040 reaches
-preview and production with the next deploy. Production still needs a deploy before about 28 December
+**Current phase:** 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96);
+its exit gate built on `phase7-exit-gate` (not pushed). Next: Phase 8 (Dandelion
+Testimonials), plan first. Phase 7's migrations not yet applied there (0040 at least)
+reach preview and production with the next deploy; the jobs Worker needs `VOTER_KEY` and `PAGES_URL` set with cf there. Production still needs a deploy before about 28 December
 for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
 merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77); still open
@@ -19,6 +18,22 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 7 exit gate, form embeds unchanged, 2026-12-22
+
+- The form's embed is unchanged since before Phase 7 (`git diff` from 81b7168, the
+  commit before slice 1a): the frame page (`/embed/<form>`), the loader's messages, the
+  allowed sites, the security headers, the form snippets and `e2e/embed.spec.ts` show no
+  change. The loader (`/w.js`) gained the launcher (slice 9): the form's frame is built as
+  before (same address, title, style, lazy loading); it only moved into a shared helper.
+- `/embed/feedback` cannot hide a form: `feedback`, `roadmap` and `changelog` are reserved
+  form addresses (slice 1a; migration 0032 renamed any that had one).
+- The loader trusts a message only from the frame that sent it, so the launcher's frame
+  cannot resize or close a form's.
+- New test, `e2e/embed.spec.ts`: a form and the launcher on one customer page from one
+  `/w.js`; the form fits, the drawer opens and closes, the form still fits and submits,
+  no page errors. The four existing embed tests pass unchanged.
+- Tested: embed and launcher specs (14 passed, embed twice), full e2e 176.
 
 ## Phase 7 slice 10: feedback webhooks, 2026-12-22
 

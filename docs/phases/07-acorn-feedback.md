@@ -134,7 +134,10 @@ but no list of voters, and never an email; the owner sees everyone in the dashbo
 
 ## Exit gate
 
-- [ ] Existing form embeds unchanged and tested.
+- [x] Existing form embeds unchanged and tested. (2026-12-22: no change since before
+      Phase 7 to the form's frame page, messages, allowed sites, headers, snippets or
+      `e2e/embed.spec.ts`, whose tests pass; a new test there puts a form and the launcher
+      on one page from one loader, and both work; `feedback` is a reserved form address)
 
 **Not now:** private boards, more than one board per project, unmerge, voter lists on
 public pages, AI, sync with issue trackers or support tools, revenue-based priority. The
