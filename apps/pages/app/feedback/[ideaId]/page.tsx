@@ -96,6 +96,17 @@ export default async function IdeaPage({ params, searchParams }: Props) {
             <time dateTime={idea.createdAt}>{boardDate.format(new Date(idea.createdAt))}</time>
             {category ? <span>{category}</span> : null}
           </p>
+          {idea.shippedIn ? (
+            <p className="text-sm break-words">
+              Shipped in{" "}
+              <a
+                href={`/changelog/${idea.shippedIn.slug}`}
+                className="rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {idea.shippedIn.title}
+              </a>
+            </p>
+          ) : null}
           {open && idea.status === "shipped" ? (
             <ShippedVotes votes={idea.votes} />
           ) : open ? (

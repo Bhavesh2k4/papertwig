@@ -102,8 +102,9 @@ export default defineConfig({
       QUEUE: bindings.queue({ name: outboxQueue(mode).name }),
       OUTBOX_KEY: bindings.secret(),
       // Feedback votes (Phase 7 slice 1b). VOTER_KEY signs the cookie that remembers a
-      // voter who opened their emailed link (core vote.ts); the pages Worker's own, so
-      // changing it only forgets those browsers: secrets/.env locally, cf for deployed
+      // voter who opened their emailed link (core vote.ts), and checks the unsubscribe links
+      // the jobs Worker signs with the same value (slice 7). Changing it forgets those
+      // browsers and ends older unsubscribe links: secrets/.env locally, cf for deployed
       // Workers. VOTE_REBUILD_SECONDS is how long a vote's board rebuild waits, so a burst
       // of votes is one KV write (0 to 480); not secret.
       VOTER_KEY: bindings.secret(),

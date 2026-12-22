@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { POST_IDEAS_MAX } from "./changelog-notice.ts";
 
 // Acorn Feedback's changelog (Phase 7 slice 6; ARCHITECTURE.md, Feedback board): posts the
 // owner writes in Markdown, kept as drafts until published, on the project's pages host at
@@ -29,6 +30,7 @@ export const POST_ERRORS = {
   body: `Keep the post to ${POST_BODY_MAX.toLocaleString("en-GB")} characters.`,
   slug: "Use lower-case letters, numbers and dashes, like dark-mode-is-here.",
   tags: "Choose tags from the list.",
+  ideaIds: `Link up to ${POST_IDEAS_MAX} ideas.`,
 } as const;
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -71,6 +73,16 @@ export const PostInput = z.object({
     .array(PostTag, POST_ERRORS.tags)
     .max(POST_TAGS.length, POST_ERRORS.tags)
     .transform((tags) => POST_TAGS.filter((t) => tags.includes(t))),
+  /**
+   * The ideas it shipped (slice 7), deduped. Ones not on this board are dropped when saved;
+   * publishing marks them shipped and emails their voters.
+   */
+  ideaIds: z
+    .array(z.uuid(POST_ERRORS.ideaIds), POST_ERRORS.ideaIds)
+    .max(POST_IDEAS_MAX * 2, POST_ERRORS.ideaIds)
+    .transform((ids) => [...new Set(ids)])
+    .pipe(z.array(z.string()).max(POST_IDEAS_MAX, POST_ERRORS.ideaIds))
+    .default([]),
 });
 export type PostInput = z.infer<typeof PostInput>;
 
@@ -89,6 +101,8 @@ export const ChangelogSnapshot = z.object({
       tags: z.array(PostTag),
       publishedAt: z.string(),
       updatedAt: z.string(),
+      /** The ideas it shipped (slice 7) still on the board; left out when none. */
+      ideas: z.array(z.object({ id: z.string(), title: z.string() })).optional(),
     }),
   ),
   builtAt: z.string(),

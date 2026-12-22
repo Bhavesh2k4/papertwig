@@ -69,6 +69,7 @@ const input = (over: Partial<PostInput> = {}): PostInput => ({
   body: "# Hello\n\nNow **on**. <script>alert(1)</script>",
   slug: "",
   tags: ["new"],
+  ideaIds: [],
   ...over,
 });
 
@@ -109,16 +110,32 @@ describe("drafts", () => {
   it("can change their address until first published, then it stays", async () => {
     const { ws, p } = await setup();
     const post = await created(ws, p);
-    const renamed = await updatePost(ws, db, key, p.id, post.id, input({ slug: "dark-mode" }));
+    const renamed = await updatePost(
+      ws,
+      db,
+      key,
+      p.id,
+      post.id,
+      input({ slug: "dark-mode" }),
+      null,
+    );
     expect(renamed).toMatchObject({ ok: true, slug: "dark-mode", jobIds: [] });
     await created(ws, p, { title: "Other", slug: "other" });
-    expect(await updatePost(ws, db, key, p.id, post.id, input({ slug: "other" }))).toEqual({
+    expect(await updatePost(ws, db, key, p.id, post.id, input({ slug: "other" }), null)).toEqual({
       ok: false,
       error: "slug_taken",
     });
     await setPostPublished(ws, db, key, p.id, post.id, true);
     await setPostPublished(ws, db, key, p.id, post.id, false);
-    const after = await updatePost(ws, db, key, p.id, post.id, input({ slug: "new-address" }));
+    const after = await updatePost(
+      ws,
+      db,
+      key,
+      p.id,
+      post.id,
+      input({ slug: "new-address" }),
+      null,
+    );
     expect(after).toMatchObject({ ok: true, slug: "dark-mode" });
   });
 });
@@ -148,7 +165,15 @@ describe("publishing", () => {
     await setPostPublished(ws, db, key, p.id, post.id, true);
     const first = (await getPost(ws, db, p.id, post.id))?.publishedAt;
     await job(boardId);
-    const edited = await updatePost(ws, db, key, p.id, post.id, input({ title: "Dark mode, now" }));
+    const edited = await updatePost(
+      ws,
+      db,
+      key,
+      p.id,
+      post.id,
+      input({ title: "Dark mode, now" }),
+      null,
+    );
     expect(edited).toMatchObject({ ok: true, jobIds: [expect.any(String)] });
     expect((await job(boardId))?.changelog?.posts[0]?.title).toBe("Dark mode, now");
     await setPostPublished(ws, db, key, p.id, post.id, false);
@@ -209,7 +234,7 @@ describe("workspace isolation", () => {
     expect(await listPosts(b.ws, db, a.p.id)).toEqual([]);
     expect(await getPost(b.ws, db, a.p.id, post.id)).toBeNull();
     expect(await getPost(b.ws, db, b.p.id, post.id)).toBeNull();
-    expect(await updatePost(b.ws, db, key, a.p.id, post.id, input())).toEqual(notFound);
+    expect(await updatePost(b.ws, db, key, a.p.id, post.id, input(), null)).toEqual(notFound);
     expect(await setPostPublished(b.ws, db, key, b.p.id, post.id, true)).toEqual(notFound);
     expect(await deletePost(b.ws, db, key, a.p.id, post.id)).toEqual(notFound);
     expect(await createPost(b.ws, db, a.p.id, input())).toEqual(notFound);

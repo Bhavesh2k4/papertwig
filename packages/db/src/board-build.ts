@@ -10,7 +10,7 @@ import {
 import { PLANS } from "@papertwig/core/plans";
 import { and, asc, count, desc, eq, gte, inArray, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { takeDueChangelog } from "./changelog-copy.ts";
+import { shippedInPosts, takeDueChangelog } from "./changelog-copy.ts";
 import { type DueComments, shownCommentCount, takeDueComments } from "./comment-copy.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { olderProjects } from "./project-order.ts";
@@ -127,6 +127,7 @@ async function buildBoard(
   const builtAt = new Date();
   const recent = open ? await recentVoteDays(db, ws, row.boardId, builtAt) : new Map();
   const merged = open ? await mergedIdeas(db, ws, row.boardId) : {};
+  const shippedIn = open ? await shippedInPosts(db, ws, row.boardId) : new Map();
   return {
     boardId: row.boardId,
     workspaceId: ws,
@@ -149,6 +150,7 @@ async function buildBoard(
             : {}),
           ...(commentCount > 0 ? { comments: commentCount } : {}),
           ...(i.status === "shipped" ? { shippedAt: (statusAt ?? i.createdAt).toISOString() } : {}),
+          ...(shippedIn.has(i.id) ? { shippedIn: shippedIn.get(i.id) } : {}),
         };
       }),
       ...(Object.keys(merged).length > 0 ? { merged } : {}),

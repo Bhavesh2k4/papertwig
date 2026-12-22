@@ -10,6 +10,7 @@ import {
   postSlug,
   postTag,
 } from "./changelog.ts";
+import { POST_IDEAS_MAX } from "./changelog-notice.ts";
 
 describe("post addresses", () => {
   it("come from the title, plain and short", () => {
@@ -41,7 +42,22 @@ describe("the editor's input", () => {
       body: "Line\nnext",
       slug: "",
       tags: ["new", "fixed"],
+      ideaIds: [],
     });
+  });
+
+  it("dedupes linked ideas, up to 20 (slice 7)", () => {
+    const id = (n: number) => `0193a9f2-7b1c-7c3e-9a4b-${String(n).padStart(12, "0")}`;
+    const ok = { title: "x", body: "", slug: "", tags: [] };
+    expect(PostInput.parse({ ...ok, ideaIds: [id(1), id(2), id(1)] }).ideaIds).toEqual([
+      id(1),
+      id(2),
+    ]);
+    const twenty = Array.from({ length: POST_IDEAS_MAX }, (_, n) => id(n));
+    expect(PostInput.parse({ ...ok, ideaIds: [...twenty, id(0)] }).ideaIds).toHaveLength(20);
+    const issues = (v: object) => PostInput.safeParse(v).error?.issues.map((i) => i.message);
+    expect(issues({ ...ok, ideaIds: [...twenty, id(99)] })).toEqual([POST_ERRORS.ideaIds]);
+    expect(issues({ ...ok, ideaIds: ["nope"] })).toEqual([POST_ERRORS.ideaIds]);
   });
 
   it("refuses an empty title, a long body, an unknown tag", () => {

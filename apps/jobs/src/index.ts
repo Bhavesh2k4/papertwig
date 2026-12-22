@@ -16,8 +16,10 @@ import {
 } from "@papertwig/core";
 import type { BillingProvider } from "@papertwig/core/billing";
 import { ROLLUP_MINUTE } from "@papertwig/core/form-events";
+import { importVoterKey } from "@papertwig/core/vote";
 import { customersToCheck, markChecked, subscriptionsToCheck } from "@papertwig/db/billing";
 import { takeBoardForSnapshot } from "@papertwig/db/board-build";
+import { recordNotices, stopNotices, takeNoticeBatch } from "@papertwig/db/changelog-notice";
 import {
   checkDomain,
   type DomainServices,
@@ -50,7 +52,7 @@ import {
   readDeliveryTarget,
 } from "@papertwig/db/webhook-delivery";
 import { workspacePlan } from "@papertwig/db/workspace";
-import { IDEMPOTENCY_KEY_USED, opsAlertEmail, sendEmail } from "@papertwig/email";
+import { IDEMPOTENCY_KEY_USED, opsAlertEmail, sendEmail, sendEmailBatch } from "@papertwig/email";
 import { parseEnv } from "@papertwig/platform";
 import {
   CloudflareError,
@@ -207,6 +209,15 @@ export default {
         ),
       later: pending.add,
       appUrl: APP_URL,
+      noticeBatch: takeNoticeBatch,
+      recordNotices,
+      stopNotices,
+      queueNotice: async (tx, workspaceId, payload) =>
+        (await insertResolvedOutbox(workspaceId, tx, key, "changelog.notify", payload)).id,
+      sendBatch: (messages, idempotencyKey) =>
+        sendEmailBatch(RESEND_API_KEY, messages, idempotencyKey),
+      // Only these jobs need it, so a missing key fails them alone (and they retry).
+      voterKey: () => importVoterKey(env.VOTER_KEY ?? ""),
     });
     // Webhook sends and positions run once per batch, however many of their messages it has.
     const ran = new Set<string>();

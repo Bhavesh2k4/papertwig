@@ -13,6 +13,8 @@ type Fields = {
   // Changelog posts (Phase 7 slice 6).
   body?: string | undefined;
   tags?: string | undefined;
+  // Their shipped ideas (slice 7).
+  ideaIds?: string | undefined;
 };
 
 export type FormState = {

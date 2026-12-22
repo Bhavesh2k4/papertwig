@@ -109,11 +109,13 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `waitlist` | one per waitlist form (made by its first join; cascades with the form); workspace_id, form_id (primary key), next_seq (the last join_seq given out), referral_boost (0 to 100, default 5), positions_version and positions_queued_version, positions_queued_at |
 | `board` | Acorn Feedback (Phase 7): one per project, made when the owner opens it; workspace_id, project_id (unique; cascade), enabled (off: its page is not found), allow_new_ideas, snapshot_queued_at (a rebuild waiting, so bursts make one); changelog_due (slice 6: the changelog's KV copy needs writing); digests_on comes with slice 8 |
 | `idea_category` | workspace_id, board_id (cascade), name (unique per board, whatever the case), position; at most 20 a board |
-| `voter` | workspace_id, project_id (cascade), email_normalised, email_canonical (unique per project: one voter per inbox), name (optional, shown publicly; the last one given), confirmed_at; from slice 1b: token_hash and sent_at (the emailed link, as the waitlist's), unsubscribed_at (slice 8). A voter the owner added for a customer (slice 3) is an unconfirmed voter like any other: nothing emails them, so no column marks them |
+| `voter` | workspace_id, project_id (cascade), email_normalised, email_canonical (unique per project: one voter per inbox), name (optional, shown publicly; the last one given), confirmed_at; from slice 1b: token_hash and sent_at (the emailed link, as the waitlist's), unsubscribed_at (slice 7: set by the unsubscribe link; no more update emails from that project, verification emails still go). A voter the owner added for a customer (slice 3) is an unconfirmed voter like any other: nothing emails them, so no column marks them |
 | `idea` | workspace_id, board_id (cascade), category_id (set null, that column only), author_voter_id (set null, that column only), title, details, status (pending, open, planned, in_progress, shipped, declined); from slice 3: merged_into_id (an idea of the same workspace, set null when it goes; only on a declined idea, a check; its page's link redirects there, slice 4), official_reply and replied_at (both or neither, a check); from slice 4: comments_due (its comments' KV copy needs writing); from slice 5: status_changed_at (when the owner last set its status, null before; its created_at stands in); no vote or comment counter (counts come from `vote` and `comment`) |
 | `comment` | Slice 4: workspace_id, idea_id and voter_id (both within the workspace, cascade), body (plain text, at most 1,000 characters), confirmed_at (shown once set: at once from a remembered browser, else when the emailed link is opened), hidden_at and report_count (the owner's tools, slice 4b), created_at, updated_at |
 | `vote` | workspace_id, idea_id and voter_id (both cascade); primary key (idea_id, voter_id); confirmed_at (counted once set: at once from a remembered browser, else when that request's emailed link is opened), created_at |
-| `changelog_post` | Slice 6: workspace_id, board_id (within the workspace, cascade), slug (unique per board; fixed once first published), title, body_md (Markdown, at most 20,000 characters), tags (any of new, improved, fixed), status (draft, published), published_at (the first publish, kept through unpublishing; set whenever published, a check), created_at, updated_at; no plan limit |
+| `changelog_post` | Slice 6: workspace_id, board_id (within the workspace, cascade), slug (unique per board; fixed once first published), title, body_md (Markdown, at most 20,000 characters), tags (any of new, improved, fixed), status (draft, published), published_at (the first publish, kept through unpublishing; set whenever published, a check), created_at, updated_at; no plan limit; from slice 7: notify_after (no email before it: 10 minutes after going from draft to published), notice_stopped_at (the month's emails ran out while sending) and unique (workspace_id, id) for the two tables below |
+| `changelog_post_idea` | Slice 7: workspace_id, post_id and idea_id (both within the workspace, cascade); primary key (post_id, idea_id); at most 20 a post (core); only the post's board's public ideas are saved |
+| `changelog_notice` | Slice 7: workspace_id, post_id and voter_id (both within the workspace, cascade), sent_at; primary key (post_id, voter_id): a voter is emailed once per post |
 | `testimonial` | workspace_id, project_id, author fields, rating, text, status, consent_at |
 | `wall` | workspace_id, project_id, slug, layout, filters |
 | `webhook_endpoint` | workspace_id, url, secret (sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the endpoint id), active; no events column while there is one event |
@@ -607,7 +609,8 @@ remembered waits for a new link, even for an address confirmed before (anyone co
 it). Which ideas this browser voted for is kept in its localStorage, so the page makes no
 query. The jobs Worker's hourly check run deletes votes still waiting after 30 days, and
 voters never confirmed in that time with no idea and no vote left. Rotating `VOTER_KEY`
-only forgets browsers: votes are rows, not derived from it. Sorting (top, new, trending) is done by the
+only forgets browsers and breaks unsubscribe links already sent (slice 7): votes are rows,
+not derived from it; it must change on the pages and jobs Workers together. Sorting (top, new, trending) is done by the
 page from the snapshot: Trending drops the days that have passed since it was built, which
 is exact because any vote rebuilds it, so no daily job runs. Search and similar ideas run
 in the visitor's browser over the ideas on the page (MiniSearch, core `idea-search.ts`),
@@ -666,7 +669,27 @@ clears the mark and writes the copy, so a vote's rebuild never rewrites it. `/ch
 (20 posts a page, filtered by tag), `/changelog/<slug>` and `/changelog/rss.xml` (the
 newest 20, `feed`, links on the host asked) read that copy; a missing one is read from
 Postgres once and marks the board due (`apps/pages/lib/changelog.ts`). Older posts stay in
-the dashboard only. Nothing is emailed or sent on publishing yet (slices 7 and 10).
+the dashboard only. Nothing is sent to webhooks on publishing yet (slice 10).
+Closing the loop (slice 7; db `changelog-ideas.ts` and `changelog-notice.ts`, core
+`changelog-notice.ts`): the post editor's "Shipped ideas" links up to 20 of the board's
+public ideas. Publishing (and saving a published post) marks linked open, planned and in
+progress ideas shipped and, on a paid plan (`shippedEmails`), writes a `changelog.notify`
+outbox row with the post and the project's pages origin (built from `PAGES_URL` and the
+post's own project). The jobs Worker's handler locks the post's row, does nothing while it
+is a draft again (unpublished in the wait) and requeues itself until `notify_after`; then
+takes up to 100 voters who are confirmed, not unsubscribed, have no `changelog_notice` row
+for the post, and confirmed a vote on (or wrote) a linked idea, takes one email each from
+the account's allowance, sends them in one Resend batch call (idempotency key from the job
+id), records them, and requeues itself while a batch was full. When the allowance runs out
+it stops and notes it on the post (`notice_stopped_at`); the rest are not sent later. Each
+email links the post and a page that asks before unsubscribing (`/feedback/unsubscribe`,
+GET changes nothing, so mail scanners can't unsubscribe anyone); its button and mail
+clients' one-click (`List-Unsubscribe` and `List-Unsubscribe-Post`, RFC 8058) post to
+`/feedback/unsubscribe/confirm`. The link's token is `VOTER_KEY`'s HMAC of
+`unsubscribe/<voter id>`, a purpose of its own (the vote cookie signs `voter-cookie/<id>`),
+so the jobs Worker has `VOTER_KEY` too. The board's snapshot gives each idea `shippedIn`
+(its newest published post) and the changelog copy gives each post its `ideas`, so the
+public pages link both ways with no query of their own.
 
 **Jobs schedule** (DECISIONS 2026-12-18). Neon's free plan counts every hour the database
 is awake (100 a month a project), and it sleeps after 5 minutes without a query. So the
@@ -798,7 +821,8 @@ production only; blank locally), `PAGES_URL` (app and pages,
 not secret), `APP_URL` (jobs and pages, not secret; the app's origin for email links and
 the form badge's link), `FILE_LINK_KEY` (app and pages, secret), `SELF_VISIT_KEY` (app and
 pages, secret; the owner's "open the live page" links and own-visit cookie), `VOTER_KEY`
-(pages, secret; the feedback board's voter cookie), `VOTE_REBUILD_SECONDS` (pages, not
+(pages and jobs, secret, the same value; the feedback board's voter cookie and the
+unsubscribe links), `VOTE_REBUILD_SECONDS` (pages, not
 secret; in its config), `TURNSTILE_SITE_KEY` (pages, not
 secret) and `TURNSTILE_SECRET_KEY` (pages, secret), `CLOUDFLARE_ACCOUNT_ID`,
 `CLOUDFLARE_API_TOKEN`. Local values live in one git-ignored file, `secrets/.env`,

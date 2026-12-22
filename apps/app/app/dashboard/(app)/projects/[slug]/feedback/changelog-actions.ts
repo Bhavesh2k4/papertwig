@@ -2,9 +2,11 @@
 
 import { POST_BODY_MAX, PostId, PostInput } from "@papertwig/core/changelog";
 import { renderMarkdown } from "@papertwig/core/markdown";
+import { hasFeature, type PlanKey } from "@papertwig/core/plans";
 import {
   createPost,
   deletePost,
+  type Notify,
   type PostChange,
   setPostPublished,
   updatePost,
@@ -12,14 +14,15 @@ import {
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { enqueue, getSession, outboxKey, withWorkspace } from "@/lib/server.ts";
+import { enqueue, getSession, outboxKey, pagesSite, withWorkspace } from "@/lib/server.ts";
 import type { FormState } from "../../../../form-state.ts";
 
 // The changelog's editor (Phase 7 slice 6): save a draft, publish, take back to a draft,
 // delete, and preview. Each action authorises itself through the session's workspace
 // (withWorkspace); another workspace's project or post is "not found". Open to members
 // (owner, 2026-12-22): writing up what shipped is everyday work. A change to a published
-// post rebuilds the public changelog at once.
+// post rebuilds the public changelog at once. Slice 7: the post's shipped ideas come with
+// it, and on a paid plan publishing queues the emails to their voters (`notify`).
 
 const ProjectId = z.uuid();
 /** Only for the address to go on to; the project itself is found by its id. */
@@ -59,16 +62,28 @@ function input(formData: FormData) {
     body: field(formData, "body"),
     slug: field(formData, "slug"),
     tags: formData.getAll("tags"),
+    ideaIds: formData.getAll("ideaIds"),
   });
   if (parsed.success) return { ok: true as const, data: parsed.data };
   const fields: NonNullable<FormState["fields"]> = {};
   for (const issue of parsed.error.issues) {
     const key = issue.path[0];
-    if (key === "title" || key === "body" || key === "slug" || key === "tags") {
+    if (
+      key === "title" ||
+      key === "body" ||
+      key === "slug" ||
+      key === "tags" ||
+      key === "ideaIds"
+    ) {
       fields[key] ??= issue.message;
     }
   }
   return { ok: false as const, state: { status: "error", fields } satisfies FormState };
+}
+
+/** The voters' emails go only on a plan with them (core plans.ts). */
+function notifyFor(plan: PlanKey): Notify {
+  return hasFeature(plan, "shippedEmails") ? { pages: pagesSite() } : null;
 }
 
 /**
@@ -88,8 +103,9 @@ export async function savePostAction(_prev: FormState, formData: FormData): Prom
   const outcome = await withWorkspace(
     async ({ db, workspace }): Promise<FormState | { created: string }> => {
       const key = await outboxKey();
+      const notify = notifyFor(workspace.plan);
       const saved = postId
-        ? await updatePost(workspace.id, db, key, found.projectId, postId.data, typed.data)
+        ? await updatePost(workspace.id, db, key, found.projectId, postId.data, typed.data, notify)
         : await createPost(workspace.id, db, found.projectId, typed.data);
       if (!saved.ok) return refused(saved);
       const jobIds = [...saved.jobIds];
@@ -101,6 +117,7 @@ export async function savePostAction(_prev: FormState, formData: FormData): Prom
           found.projectId,
           saved.id,
           true,
+          notify,
         );
         if (!shown.ok) return refused(shown);
         jobIds.push(...shown.jobIds);

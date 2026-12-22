@@ -2,6 +2,42 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 7 slice 7 (closing the loop)
+
+- Owner (as proposed, 2026-12-22):
+  - **Paid plans only** (`shippedEmails` in core `plans.ts`). Free can still link ideas
+    and ship them; the editor says paid plans email the voters, with Upgrade.
+  - **Publishing marks the linked ideas Shipped** (open, planned or in progress ones).
+  - **A 10-minute wait** (`NOTICE_DELAY_S`) after going from draft to published; unpublishing
+    in it sends nothing.
+  - **One-click unsubscribe now, per project.** It stops update emails only; verification
+    emails still go, as they are asked for each time.
+  - **The jobs Worker gets the pages Worker's `VOTER_KEY`** (the same value) to sign the
+    links, under a purpose of its own (`unsubscribe/<id>`), so a vote cookie's signature
+    is never an unsubscribe token.
+  - **One email per voter per post**, however many linked ideas they voted for or wrote;
+    each takes one from the month's allowance. Who: confirmed voters with a confirmed vote
+    on a linked idea, and the idea's confirmed author. Not customers the owner added
+    (unconfirmed), unsubscribed voters, or people who only commented.
+  - **When the allowance runs out, sending stops** and the post says "Emailed N of M:
+    this month's emails ran out"; the rest are not sent later.
+  - **Batches of 100** (one Resend batch call), the job requeueing itself for the next.
+- Also decided while building, for the owner to check:
+  - **The email's link opens a page that asks** ("Stop emails from Acme?"); only its
+    button, or a mail client's one-click post, unsubscribes. Opening a link changes
+    nothing, because mail scanners open links.
+  - **The job waits by requeueing itself until `notify_after`**, not only by queue delay,
+    so the outbox sweep re-sending it early is harmless.
+  - **Up to 20 ideas a post**, and only the board's public ideas are saved.
+  - **An idea linked after publishing emails only voters not yet emailed about that
+    post**; nobody gets a second email for the same post.
+  - **An address Resend refuses counts as done**: it is not retried, and its email is
+    still counted.
+  - **The links point at the post's own project**, read from the database by the app; the
+    request's project address is used only to go back to the page.
+- Change if: owners want to choose who is emailed, write the email themselves, or send
+  later; or Free should get these emails.
+
 ## 2026-12-22: Phase 7 slice 6 (changelog)
 
 - Owner (as proposed, 2026-12-22):
