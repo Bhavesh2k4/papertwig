@@ -1,6 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openNewProject, PHONE, projectAddress, projectName, signIn } from "./form-helpers";
-import { app } from "./sign-in-helpers";
+import {
+  openNewProject,
+  PHONE,
+  projectAddress,
+  projectName,
+  query,
+  signIn,
+  subscribe,
+} from "./form-helpers";
+import { app, localEnv } from "./sign-in-helpers";
 
 // Phase 7 slice 6: Acorn Feedback's changelog. The owner writes a draft in Markdown and
 // previews it; a draft is never public; published, it shows on /changelog with its tags, on
@@ -149,4 +157,140 @@ test("the changelog: a draft stays private; published it shows, safely, with RSS
     .click();
   await expect(page).toHaveURL(`${feedback}?tab=changelog`);
   await expect(page.getByText("No posts yet.")).toBeVisible();
+});
+
+// Phase 7 slice 7: the post links the ideas it shipped. On Free it says paid plans email
+// the voters; on a paid plan, publishing marks the idea Shipped and queues the emails (the
+// outbox row: no jobs Worker runs here to send them). Visitors see the links both ways.
+// The voter's unsubscribe link asks first, then works; mail clients' one-click post too.
+
+/** Adds an idea to the project's board with one confirmed voter, straight in the database. */
+async function ideaWithVoter(projectSlug: string, title: string): Promise<string> {
+  const [b] = await query<{ ws: string; board: string; project: string }>(
+    `select b.workspace_id as ws, b.id as board, p.id as project
+     from board b join project p on p.id = b.project_id where p.slug = $1`,
+    [projectSlug],
+  );
+  if (!b) throw new Error("no board");
+  const ideaId = crypto.randomUUID();
+  const voterId = crypto.randomUUID();
+  const email = `voter-${voterId}@example.test`;
+  await query(
+    `insert into idea (id, workspace_id, board_id, title, status) values ($1, $2, $3, $4, 'open')`,
+    [ideaId, b.ws, b.board, title],
+  );
+  await query(
+    `insert into voter (id, workspace_id, project_id, email_normalised, email_canonical, confirmed_at)
+     values ($1, $2, $3, $4, $4, now())`,
+    [voterId, b.ws, b.project, email],
+  );
+  await query(
+    `insert into vote (workspace_id, idea_id, voter_id, confirmed_at) values ($1, $2, $3, now())`,
+    [b.ws, ideaId, voterId],
+  );
+  // The board's copy is built again on the next view (no jobs Worker here).
+  return voterId;
+}
+
+/** The voter's unsubscribe token, as the jobs Worker signs it (core changelog-notice.ts). */
+async function unsubscribeToken(voterId: string): Promise<string> {
+  const raw = Uint8Array.from(atob(localEnv().VOTER_KEY ?? ""), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, [
+    "sign",
+  ]);
+  const sig = new Uint8Array(
+    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`unsubscribe/${voterId}`)),
+  );
+  return btoa(String.fromCharCode(...sig))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+test("closing the loop: a post ships ideas, queues their voters' emails, and unsubscribes", async ({
+  page,
+  context,
+  request,
+}) => {
+  test.slow();
+  await signIn(page);
+  const slug = await newBoard(page);
+  const site = `http://${slug}.localhost:4302`;
+  const voterId = await ideaWithVoter(slug, "Dark mode");
+  await ideaWithVoter(slug, "Export to CSV");
+
+  // Free: linking works, the emails are for paid plans.
+  await page.goto(`${app}/dashboard/projects/${slug}/feedback/changelog/new`, {
+    waitUntil: "networkidle",
+  });
+  const notice = page.getByTestId("shipped-notice");
+  await expect(notice).toContainText("Paid plans email each voter when their idea ships.");
+  await expect(notice.getByRole("link", { name: "Upgrade" })).toBeVisible();
+
+  await subscribe(page, "starter");
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(notice).toContainText("Publishing emails each confirmed voter");
+  await page.getByLabel("Title").fill("Dark mode is here");
+  await page.getByRole("textbox", { name: "Post" }).fill("Switch it on in Settings.");
+  const ideas = page.getByRole("group", { name: "Shipped ideas" });
+  await ideas.getByRole("searchbox", { name: "Find an idea" }).fill("dark");
+  await expect(ideas.getByRole("checkbox")).toHaveCount(1);
+  await ideas.getByRole("checkbox", { name: /Dark mode/ }).click();
+  await ideas.getByRole("searchbox", { name: "Find an idea" }).fill("");
+  await expect(ideas.getByText("1 of 20")).toBeVisible();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page).toHaveURL(/\/feedback\/changelog\/[0-9a-f-]{36}\?saved=1$/);
+  await expect(notice).toContainText("The saved ideas have 1 voter;");
+  await expect(ideas.getByRole("checkbox", { name: /Dark mode/ })).toBeChecked();
+
+  // Published: the idea is Shipped, and the email waits 10 minutes.
+  await page.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByTestId("post-status")).toHaveText("Published");
+  await expect(notice).toContainText(/Emails 1 voter at \d\d:\d\d UTC\. Unpublish before then/);
+  const jobs = await query(
+    `select o.id from outbox o join project p on p.workspace_id = o.workspace_id
+     where p.slug = $1 and o.topic = 'changelog.notify'`,
+    [slug],
+  );
+  expect(jobs).toHaveLength(1);
+
+  // Visitors: the post lists what it shipped, and the idea says where.
+  const visitor = await context.newPage();
+  await visitor.setViewportSize(PHONE);
+  await visitor.goto(`${site}/changelog/dark-mode-is-here`);
+  const shipped = visitor.getByRole("region", { name: "Shipped in this post" });
+  await expect(shipped.getByRole("listitem")).toHaveText("Dark mode · 1 vote");
+  await shipped.getByRole("link", { name: "Dark mode" }).click();
+  await expect(visitor.getByRole("heading", { name: "Dark mode", level: 1 })).toBeVisible();
+  await expect(visitor.getByText("Shipped", { exact: true })).toBeVisible();
+  await visitor.getByRole("link", { name: "Dark mode is here" }).click();
+  await expect(visitor).toHaveURL(`${site}/changelog/dark-mode-is-here`);
+
+  // The email's link asks first; a wrong token is refused.
+  const token = await unsubscribeToken(voterId);
+  await visitor.goto(`${site}/feedback/unsubscribe?v=${voterId}&t=x${token.slice(1)}`);
+  await expect(visitor.getByRole("heading", { name: "This link isn't valid" })).toBeVisible();
+  await visitor.goto(`${site}/feedback/unsubscribe?v=${voterId}&t=${token}`);
+  await expect(visitor.getByRole("heading", { name: "Stop emails from Acme?" })).toBeVisible();
+  const [before] = await query<{ at: Date | null }>(
+    "select unsubscribed_at as at from voter where id = $1",
+    [voterId],
+  );
+  expect(before?.at).toBeNull();
+  await visitor.getByRole("button", { name: "Unsubscribe" }).click();
+  await expect(visitor.getByRole("heading", { name: "You're unsubscribed" })).toBeVisible();
+  const [after] = await query<{ at: Date | null }>(
+    "select unsubscribed_at as at from voter where id = $1",
+    [voterId],
+  );
+  expect(after?.at).toBeInstanceOf(Date);
+  await page.reload();
+  await expect(notice).toContainText("No one to email");
+
+  // A mail client's one-click post (no Origin) works too, and a bad one is refused.
+  const confirm = `${site}/feedback/unsubscribe/confirm?v=${voterId}&t=${token}`;
+  const oneClick = await request.post(confirm, { form: { "List-Unsubscribe": "One-Click" } });
+  expect(oneClick.status()).toBe(200);
+  const bad = await request.post(`${confirm}x`, { form: { "List-Unsubscribe": "One-Click" } });
+  expect(bad.status()).toBe(404);
 });

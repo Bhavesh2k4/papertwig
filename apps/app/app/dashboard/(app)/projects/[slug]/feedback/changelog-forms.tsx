@@ -16,7 +16,7 @@ import { Label } from "@papertwig/ui/components/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@papertwig/ui/components/tabs";
 import { Textarea } from "@papertwig/ui/components/textarea";
 import { PostBody } from "@papertwig/ui/post-body";
-import { useActionState, useId, useState, useTransition } from "react";
+import { type ReactNode, useActionState, useId, useState, useTransition } from "react";
 import { FormError } from "../../../../form-error";
 import { initialState } from "../../../../form-state";
 import {
@@ -25,12 +25,14 @@ import {
   savePostAction,
   unpublishPostAction,
 } from "./changelog-actions";
+import { type PickableIdea, ShippedIdeas } from "./changelog-ideas";
 import { FieldError } from "./idea-forms";
 
 // The changelog post editor (Phase 7 slice 6): title, address, tags and a Markdown body
 // with a Preview tab, then Save draft and Publish; a published post saves in place, and can
 // go back to a draft or be deleted. The address is suggested from the title until the post
-// is first published, then fixed so links to it keep working.
+// is first published, then fixed so links to it keep working. Slice 7: the ideas it shipped
+// (changelog-ideas.tsx).
 
 export type EditedPost = {
   id: string;
@@ -61,7 +63,17 @@ export function PostEditor({
   changelogUrl,
   post,
   justSaved,
-}: Omit<Ids, "postId"> & { changelogUrl: string; post: EditedPost | null; justSaved: boolean }) {
+  ideas,
+  linked,
+  notice,
+}: Omit<Ids, "postId"> & {
+  changelogUrl: string;
+  post: EditedPost | null;
+  justSaved: boolean;
+  ideas: PickableIdea[];
+  linked: string[];
+  notice: ReactNode;
+}) {
   const [state, action, pending] = useActionState(savePostAction, initialState);
   const [title, setTitle] = useState(post?.title ?? "");
   const [slug, setSlug] = useState(post && !post.dated ? post.slug : "");
@@ -159,6 +171,8 @@ export function PostEditor({
           ))}
           <FieldError id={`${id}-tags-error`} error={fields?.tags} />
         </fieldset>
+
+        <ShippedIdeas ideas={ideas} linked={linked} error={fields?.ideaIds} notice={notice} />
 
         <div className="grid min-w-0 gap-2">
           <input type="hidden" name="body" value={body} />

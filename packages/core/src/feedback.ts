@@ -170,6 +170,8 @@ export const BoardSnapshot = z.object({
       comments: z.number().int().positive().optional(),
       /** When a shipped idea was marked shipped (slice 5), for the roadmap's order. */
       shippedAt: z.string().optional(),
+      /** The newest published changelog post that shipped it (slice 7); left out when none. */
+      shippedIn: z.object({ slug: z.string(), title: z.string() }).optional(),
       createdAt: z.string(),
     }),
   ),

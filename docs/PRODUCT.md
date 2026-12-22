@@ -108,8 +108,9 @@ disposable email domains.
   until its owner confirms it).
 - Public pages show a name only if given, vote counts but not voters, never an email.
 - Statuses: open, planned, in progress, shipped, declined; roadmap view by status.
-- A changelog post links the ideas it shipped; their verified voters get one email (counts
-  against the email allowance).
+- A changelog post links the ideas it shipped (up to 20); publishing marks them shipped and,
+  on paid plans, emails their verified voters and authors once per post, 10 minutes later
+  (counts against the email allowance; one-click unsubscribe per project).
 - Comments from verified people; the owner hides or deletes them.
 - Email digests, off until the owner switches them on per board: weekly, to verified
   voters and commenters, counted against the email allowance, one-click unsubscribe.
@@ -178,7 +179,8 @@ for the rest of the period now, fewer apply at the renewal, and nobody is remove
 response; digests and sign-in links do not count against the allowance. Free's 100 are
 for waitlist and voter verification only. Paid plans can also switch on instant
 response emails, which count, and a thank-you email to the person who responded (forms
-with an Email question, not waitlists), which counts too. Later (not in Phase 7 slice 1b, owner
+with an Email question, not waitlists), which counts too, and email the voters of ideas a
+changelog post shipped (Phase 7 slice 7), which count too. Later (not in Phase 7 slice 1b, owner
 2026-12-18): Acorn Feedback does not send a voter a second verification if the same browser
 already confirmed that email on the same project's waitlist (the email alone is not proof:
 anyone could type it). Over the allowance, new

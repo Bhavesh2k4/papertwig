@@ -46,6 +46,7 @@ import {
   writeIdeaComments,
   writeSnapshot,
 } from "@papertwig/platform/snapshots";
+import { type ChangelogNoticeDeps, changelogNoticeHandlers } from "./changelog-notice.ts";
 import { type ResponseEmailDeps, responseEmailHandlers } from "./response-emails.ts";
 import { logSendFailure } from "./send-failure.ts";
 
@@ -140,9 +141,16 @@ export function createHandlers(deps: {
   readResponse: ResponseEmailDeps["readResponse"];
   acceptedBetween: ResponseEmailDeps["acceptedBetween"];
   addressAnsweredBetween: ResponseEmailDeps["addressAnsweredBetween"];
+  noticeBatch: ChangelogNoticeDeps["noticeBatch"];
+  recordNotices: ChangelogNoticeDeps["recordNotices"];
+  stopNotices: ChangelogNoticeDeps["stopNotices"];
+  queueNotice: ChangelogNoticeDeps["queueNotice"];
+  sendBatch: ChangelogNoticeDeps["sendBatch"];
+  voterKey: ChangelogNoticeDeps["voterKey"];
 }): OutboxHandlers {
   return {
     ...responseEmailHandlers(deps),
+    ...changelogNoticeHandlers(deps),
     // Copies whatever version is live now, so a late, repeated or out-of-order job still
     // writes the right thing. The form stays locked until the outbox transaction commits,
     // after the write (see readSnapshotSource).

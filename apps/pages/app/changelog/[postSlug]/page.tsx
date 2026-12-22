@@ -13,7 +13,9 @@ type Props = { params: Promise<{ postSlug: string }> };
 
 // One changelog post at `<project>.<pages domain>/changelog/<post>` (Phase 7 slice 6), from
 // the board's changelog copy in KV like the list. A draft, an unpublished or deleted post,
-// or one older than the copy's newest 200 is not found.
+// or one older than the copy's newest 200 is not found. Slice 7: the ideas the post shipped
+// follow its body, each with its votes from the board's copy (an idea the copy no longer
+// holds shows without a count).
 
 async function find(postSlug: string) {
   const board = await loadRequestBoard();
@@ -33,6 +35,7 @@ export default async function PostPage({ params }: Props) {
   const found = await find((await params).postSlug);
   if (!found) notFound();
   const { board, post } = found;
+  const votes = new Map(board.snapshot.ideas.map((i) => [i.id, i.votes]));
 
   return (
     <main className="flex min-h-dvh flex-col bg-background text-foreground">
@@ -51,6 +54,34 @@ export default async function PostPage({ params }: Props) {
           <PostMeta post={post} />
           <PostBody html={post.html} className="mt-2" />
         </article>
+        {post.ideas?.length ? (
+          <section aria-labelledby="shipped-title" className="grid gap-2 border-t pt-6">
+            <h2 id="shipped-title" className="text-base font-medium">
+              Shipped in this post
+            </h2>
+            <ul className="grid gap-1.5">
+              {post.ideas.map((idea) => {
+                const count = votes.get(idea.id);
+                return (
+                  <li key={idea.id} className="break-words">
+                    <a
+                      href={`/feedback/${idea.id}`}
+                      className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {idea.title}
+                    </a>
+                    {count === undefined ? null : (
+                      <span className="text-muted-foreground">
+                        {" "}
+                        · {count} {count === 1 ? "vote" : "votes"}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
         <a
           href="/changelog"
           className="justify-self-start rounded-sm text-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"

@@ -40,3 +40,42 @@ export async function sendEmail(
     status: error.statusCode,
   };
 }
+
+export type BatchMessage = { from: string; to: string; headers?: Record<string, string> } & Omit<
+  EmailContent,
+  "attachments"
+>;
+
+/**
+ * Up to 100 emails in one Resend call (its batch limit), for the changelog's notices. One
+ * bad address doesn't stop the others (permissive validation): `refused` counts those.
+ * `idempotencyKey` makes a retry within 24 hours send nothing new.
+ */
+export async function sendEmailBatch(
+  apiKey: string,
+  messages: readonly BatchMessage[],
+  idempotencyKey: string,
+): Promise<SendResult & { refused?: number }> {
+  if (messages.length === 0) return { ok: true };
+  let result: Awaited<ReturnType<Resend["batch"]["send"]>>;
+  try {
+    result = await new Resend(apiKey).batch.send([...messages], {
+      idempotencyKey,
+      batchValidation: "permissive",
+    });
+  } catch (err) {
+    const code = err instanceof Error ? err.name : "unknown";
+    return { ok: false, permanent: false, code, status: null };
+  }
+  const { error } = result;
+  if (!error) {
+    const refused = (result.data as { errors?: unknown[] } | null)?.errors?.length ?? 0;
+    return { ok: true, refused };
+  }
+  return {
+    ok: false,
+    permanent: isPermanentStatus(error.statusCode) && error.name !== KEY_BUSY,
+    code: error.name,
+    status: error.statusCode,
+  };
+}

@@ -44,6 +44,10 @@ export default defineConfig({
         RESEND_API_KEY: bindings.secret(),
         // Unseals webhook signing secrets (Phase 5 slice 4); the app Worker seals them.
         WEBHOOK_ENCRYPTION_KEY: bindings.secret(),
+        // Signs the unsubscribe links in a changelog post's emails to voters (Phase 7 slice
+        // 7); the pages Worker checks them. The same value as the pages Worker's VOTER_KEY:
+        // secrets/.env locally, cf for deployed Workers.
+        VOTER_KEY: bindings.secret(),
         // Deployed Workers send from our verified Resend domain, mail.papertwig.com (EU
         // region; DECISIONS 2026-12-13). `vite dev` keeps Resend's shared test sender, which
         // delivers only to the Resend account's owner.

@@ -13,6 +13,8 @@
     "./form": "./src/form.ts",
     "./changelog": "./src/changelog.ts",
     "./changelog-copy": "./src/changelog-copy.ts",
+    "./changelog-ideas": "./src/changelog-ideas.ts",
+    "./changelog-notice": "./src/changelog-notice.ts",
     "./comment-owner": "./src/comment-owner.ts",
     "./idea-owner": "./src/idea-owner.ts",
     "./form-password": "./src/form-password.ts",

@@ -4,8 +4,8 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 07-acorn-feedback (plan approved 2026-12-18, in the phase file;
 DECISIONS); slices 1a to 3 merged (PRs #85 to #88; preview deployed 2026-12-18);
-slices 4a to 5 merged (PRs #89 to #91); slice 6 (changelog) built on
-`phase7-6-changelog` (not pushed); slice 7 (closing the loop) next. Production still needs a deploy before about 28 December
+slices 4a to 6 merged (PRs #89 to #92); slice 7 (closing the loop) built on
+`phase7-7-close-loop` (not pushed); slice 8 (email digests) next. Production still needs a deploy before about 28 December
 for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
 merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77); still open
@@ -18,6 +18,40 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 7 slice 7: closing the loop, 2026-12-22
+
+- The post editor has "Shipped ideas": the board's approved ideas with their votes, a box
+  to find one, up to 20 ticked. Publishing marks them Shipped. Under it, what publishing
+  emails: on Free "Paid plans email each voter when their idea ships" with Upgrade; on a
+  paid plan the voters waiting and the emails left this month, then "Emails N voters at
+  09:33 UTC. Unpublish before then to cancel", "Emailed N voters on <date>", or "Emailed
+  N of M: this month's emails ran out".
+- 10 minutes after publishing, the jobs Worker emails each confirmed, subscribed voter of
+  the linked ideas (and their confirmed authors) once per post, in batches of 100, each
+  from the month's allowance. Ideas linked later reach only voters not yet emailed.
+- Each email has a one-click unsubscribe (headers for mail clients, and a link to a page
+  that asks first). It stops that project's update emails, not verification emails.
+- Public pages: a post lists "Shipped in this post" (each idea and its votes, linked), an
+  idea says "Shipped in <post>" (linked).
+- Migration 0038: `changelog_post_idea`, `changelog_notice`, `voter.unsubscribed_at`, and
+  `changelog_post.notify_after` and `notice_stopped_at`. Snapshot stays `v: 3`
+  (`shippedIn` optional), changelog copy `v: 1` (`ideas` optional). No new dependencies.
+- New variable: `VOTER_KEY` for the **jobs Worker** too (secret, the same value as that
+  environment's pages Worker). Locally nothing changes (one `secrets/.env`). The owner sets
+  it with cf on the jobs Worker for preview and production before deploying.
+- Tested: unit 1,969 (unsubscribe tokens and their purpose, post input limits, the email's
+  text and headers, the job: paid only, wait, gone, batches, allowance running out,
+  Resend failures; the unsubscribe handler), db 499 (`changelog-notice.db.test.ts`:
+  links kept to the board's public ideas, shipped on publish, the wait, the payload's own
+  project, one email per voter with all their ideas, the author included, unconfirmed,
+  unconfirmed-vote and unsubscribed voters left out, ideas linked later, unpublish in the
+  wait, the stop note, unsubscribe only on its own project, the snapshot's `shippedIn` and
+  the copy's `ideas`, A/B isolation), e2e `changelog.spec.ts` (Free note, paid: the
+  picker and filter, draft count, publish, the outbox row, both public links, the
+  unsubscribe page, a bad token, one-click post), full e2e 172, build, screenshots at 390
+  and 1440px. Not tested: a real send through Resend or a mail client's one-click (no jobs
+  Worker in e2e; the job is unit-tested with a fake Resend), the 10-minute wait in real time.
 
 ## Phase 7 slice 6: changelog, 2026-12-22
 

@@ -55,6 +55,15 @@ const deps = {
   readResponse: async () => null,
   acceptedBetween: async () => 0,
   addressAnsweredBetween: async () => false,
+  noticeBatch: async () => ({ state: "gone" as const }),
+  recordNotices: async () => {},
+  stopNotices: async () => {},
+  queueNotice: async () => "0190a000-0000-7000-8000-0000000000fe",
+  sendBatch: async () => ({ ok: true as const }),
+  voterKey: () =>
+    crypto.subtle.importKey("raw", new Uint8Array(32), { name: "HMAC", hash: "SHA-256" }, false, [
+      "sign",
+    ]),
 };
 
 const link = { email: "person@example.test", url: "https://app.example/verify?token=t0k3n" };
@@ -452,6 +461,12 @@ describe("snapshot handlers", () => {
       readResponse: deps.readResponse,
       acceptedBetween: deps.acceptedBetween,
       addressAnsweredBetween: deps.addressAnsweredBetween,
+      noticeBatch: deps.noticeBatch,
+      recordNotices: deps.recordNotices,
+      stopNotices: deps.stopNotices,
+      queueNotice: deps.queueNotice,
+      sendBatch: deps.sendBatch,
+      voterKey: deps.voterKey,
     });
     const at = (topic: OutboxJob["topic"], payload: unknown, workspaceId: string | null = ws) =>
       handlers[topic]({ ...job(payload), topic, workspaceId }, tx);

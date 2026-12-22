@@ -104,6 +104,9 @@ export const voter = pgTable(
     // Both are cleared once the link is used, so it works once.
     tokenHash: text("token_hash"),
     sentAt: timestamp("sent_at", { withTimezone: true }),
+    // Slice 7: they opened an email's unsubscribe link, so the project's updates (a post
+    // shipping their idea, later digests) skip them; confirmation links still go.
+    unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -290,6 +293,12 @@ export const changelogPost = pgTable(
       .notNull()
       .default("draft"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    // Slice 7: no voter is emailed before this (10 minutes after each publish); the
+    // changelog.notify job waits for it. Null: never published.
+    notifyAfter: timestamp("notify_after", { withTimezone: true }),
+    // Slice 7: the emails stopped because the month's allowance ran out; cleared when more
+    // are sent. Shown to the owner.
+    noticeStoppedAt: timestamp("notice_stopped_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -297,6 +306,7 @@ export const changelogPost = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [
+    unique("changelog_post_workspace_id_unique").on(t.workspaceId, t.id),
     foreignKey({
       name: "changelog_post_board_fk",
       columns: [t.workspaceId, t.boardId],
@@ -305,5 +315,61 @@ export const changelogPost = pgTable(
     unique("changelog_post_slug_unique").on(t.boardId, t.slug),
     index("changelog_post_board_idx").on(t.workspaceId, t.boardId, t.status, t.publishedAt),
     check("changelog_post_published", sql`${t.status} = 'draft' or ${t.publishedAt} is not null`),
+  ],
+);
+
+// The ideas a changelog post shipped (slice 7), at most 20 a post. Publishing marks them
+// shipped and emails their voters; the post's page and each idea's page link each other.
+export const changelogPostIdea = pgTable(
+  "changelog_post_idea",
+  {
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    postId: uuid("post_id").notNull(),
+    ideaId: uuid("idea_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "changelog_post_idea_pkey", columns: [t.postId, t.ideaId] }),
+    foreignKey({
+      name: "changelog_post_idea_post_fk",
+      columns: [t.workspaceId, t.postId],
+      foreignColumns: [changelogPost.workspaceId, changelogPost.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "changelog_post_idea_idea_fk",
+      columns: [t.workspaceId, t.ideaId],
+      foreignColumns: [idea.workspaceId, idea.id],
+    }).onDelete("cascade"),
+    index("changelog_post_idea_idea_idx").on(t.workspaceId, t.ideaId),
+  ],
+);
+
+// One row per voter emailed about a post (slice 7): never twice, whatever is linked later,
+// retried or published again. Written in the job's transaction with the email's send.
+export const changelogNotice = pgTable(
+  "changelog_notice",
+  {
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    postId: uuid("post_id").notNull(),
+    voterId: uuid("voter_id").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "changelog_notice_pkey", columns: [t.postId, t.voterId] }),
+    foreignKey({
+      name: "changelog_notice_post_fk",
+      columns: [t.workspaceId, t.postId],
+      foreignColumns: [changelogPost.workspaceId, changelogPost.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "changelog_notice_voter_fk",
+      columns: [t.workspaceId, t.voterId],
+      foreignColumns: [voter.workspaceId, voter.id],
+    }).onDelete("cascade"),
+    index("changelog_notice_voter_idx").on(t.workspaceId, t.voterId),
   ],
 );

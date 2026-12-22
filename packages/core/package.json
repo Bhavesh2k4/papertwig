@@ -8,6 +8,7 @@
     "./badge": "./src/badge.ts",
     "./billing": "./src/billing.ts",
     "./changelog": "./src/changelog.ts",
+    "./changelog-notice": "./src/changelog-notice.ts",
     "./contrast": "./src/contrast.ts",
     "./csv": "./src/csv.ts",
     "./custom-domain": "./src/custom-domain.ts",

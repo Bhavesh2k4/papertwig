@@ -1,6 +1,9 @@
 import { type PostInput, type PostTag, postSlug } from "@papertwig/core/changelog";
+import { NOTICE_DELAY_S } from "@papertwig/core/changelog-notice";
+import type { PagesSite } from "@papertwig/core/pages-url";
 import { and, asc, desc, eq, like, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
+import { setPostIdeas, shipPostIdeas } from "./changelog-ideas.ts";
 import { queue } from "./feedback.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { board, changelogPost } from "./schema/feedback.ts";
@@ -10,7 +13,13 @@ import type { WorkspaceId } from "./tenant.ts";
 // Feedback › Changelog. Every statement is scoped by the workspace and the project's board.
 // A draft changes nothing public; publishing, editing a published post, unpublishing or
 // deleting one marks the board's changelog copy due and queues its rebuild at once
-// (`jobIds`), which writes the copy (db changelog-copy.ts).
+// (`jobIds`), which writes the copy (db changelog-copy.ts). Slice 7: a post links the ideas
+// it shipped (db changelog-ideas.ts); publishing marks them shipped and, with `notify` (a
+// paid plan; PAGES_URL for the links), queues the emails to their voters, sent
+// NOTICE_DELAY_S after the publish.
+
+/** Where a paid plan's emails link to (the app's PAGES_URL); null sends none. */
+export type Notify = { pages: PagesSite } | null;
 
 /** The most posts the dashboard lists. */
 export const OWNER_POSTS_LIMIT = 500;
@@ -102,6 +111,7 @@ export async function createPost(
       .onConflictDoNothing()
       .returning({ id: changelogPost.id, slug: changelogPost.slug });
     if (!row) return { ok: false, error: "slug_taken" };
+    await setPostIdeas(workspaceId, tx, { id: row.id, boardId: b.id }, input.ideaIds);
     return { ok: true, ...row, jobIds: [] };
   });
 }
@@ -118,10 +128,12 @@ export async function updatePost(
   projectId: string,
   postId: string,
   input: PostInput,
+  notify: Notify,
 ): Promise<PostChange> {
   return db.transaction(async (tx): Promise<PostChange> => {
     const [found] = await tx
       .select({
+        boardId: changelogPost.boardId,
         slug: changelogPost.slug,
         publishedAt: changelogPost.publishedAt,
         status: changelogPost.status,
@@ -142,13 +154,19 @@ export async function updatePost(
       )
       .returning({ id: changelogPost.id });
     if (rows.length === 0) return { ok: false, error: "slug_taken" };
-    const jobIds =
-      found.status === "published" ? await rebuild(tx, workspaceId, key, projectId) : [];
+    await setPostIdeas(workspaceId, tx, { id: postId, boardId: found.boardId }, input.ideaIds);
+    if (found.status !== "published") return { ok: true, id: postId, slug, jobIds: [] };
+    // Ideas linked now are shipped and their voters emailed, as at the publish.
+    const notices = await shipPostIdeas(workspaceId, tx, key, postId, notify);
+    const jobIds = [...(await rebuild(tx, workspaceId, key, projectId)), ...notices];
     return { ok: true, id: postId, slug, jobIds };
   });
 }
 
-/** Publishes the post (first publish dates it), or takes it back to a draft. */
+/**
+ * Publishes the post (first publish dates it; each publish from a draft starts the wait
+ * before emails), or takes it back to a draft (emails still waiting are not sent).
+ */
 export async function setPostPublished(
   workspaceId: WorkspaceId,
   db: Db,
@@ -156,19 +174,28 @@ export async function setPostPublished(
   projectId: string,
   postId: string,
   published: boolean,
+  notify: Notify = null,
 ): Promise<PostChange> {
   return db.transaction(async (tx): Promise<PostChange> => {
     const [row] = await tx
       .update(changelogPost)
       .set(
         published
-          ? { status: "published", publishedAt: sql`coalesce(${changelogPost.publishedAt}, now())` }
+          ? {
+              status: "published",
+              publishedAt: sql`coalesce(${changelogPost.publishedAt}, now())`,
+              notifyAfter: sql`case when ${changelogPost.status} = 'draft'
+                then now() + make_interval(secs => ${NOTICE_DELAY_S})
+                else ${changelogPost.notifyAfter} end`,
+            }
           : { status: "draft" },
       )
       .where(postOf(workspaceId, projectId, postId))
       .returning({ id: changelogPost.id, slug: changelogPost.slug });
     if (!row) return { ok: false, error: "not_found" };
-    return { ok: true, ...row, jobIds: await rebuild(tx, workspaceId, key, projectId) };
+    const notices = published ? await shipPostIdeas(workspaceId, tx, key, postId, notify) : [];
+    const jobIds = [...(await rebuild(tx, workspaceId, key, projectId)), ...notices];
+    return { ok: true, ...row, jobIds };
   });
 }
 

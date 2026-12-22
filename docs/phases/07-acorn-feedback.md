@@ -93,7 +93,14 @@ No new frequent cron touches the database.
    allow-list; nothing sent on publishing yet (slices 7 and 10).
 7. **Closing the loop.** Link a changelog post to the ideas it shipped; email those ideas'
    verified voters once, counted against the email allowance (PRODUCT.md "Emails").
-   - [ ] A voter gets one email per post however many linked ideas they voted for.
+   Built 2026-12-22 (DECISIONS): "Shipped ideas" in the post editor (up to 20); publishing
+   marks them shipped and, on paid plans, emails their confirmed voters and authors 10
+   minutes later (unpublishing in the wait cancels), batches of 100; one-click unsubscribe
+   per project; "Shipped in" links on the post and idea pages.
+   - [x] A voter gets one email per post however many linked ideas they voted for.
+         (`changelog-notice.db.test.ts`: one recipient with both ideas, once across
+         batches, ideas linked later reach only new voters; `apps/jobs`
+         `changelog-notice.test.ts`: one message each, then recorded)
 8. **Email digests** (owner, 2026-12-16), off until the owner switches them on per board:
    a weekly email to verified voters and commenters with new changelog posts and status
    changes of ideas they follow. Counted against the email allowance; one-click unsubscribe.

@@ -4,6 +4,14 @@ export { type EmailContent, escapeHtml, magicLinkEmail } from "./magic-link.ts";
 export { opsAlertEmail } from "./ops-alert.ts";
 export { DIGEST_FORMS_MAX, oneLine, responseDigestEmail } from "./response-digest.ts";
 export { responseNotifyEmail, thankYouEmail } from "./response-emails.ts";
-export { IDEMPOTENCY_KEY_USED, isPermanentStatus, type SendResult, sendEmail } from "./send.ts";
+export {
+  type BatchMessage,
+  IDEMPOTENCY_KEY_USED,
+  isPermanentStatus,
+  type SendResult,
+  sendEmail,
+  sendEmailBatch,
+} from "./send.ts";
+export { shippedEmail, unsubscribeHeaders } from "./shipped.ts";
 export { viewsNoticeEmail } from "./views-notice.ts";
 export { waitlistVerifyEmail } from "./waitlist-verify.ts";

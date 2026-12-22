@@ -178,7 +178,7 @@ export default async function PlanPage({
         </Row>
         <Row
           title="Emails this month"
-          description="Waitlist confirmations, response emails and thank-yous. Past the limit they are not sent."
+          description="Waitlist confirmations, response emails, thank-yous and shipped-idea emails. Past the limit they are not sent."
         >
           <Meter label="Emails this month" used={emails} limit={plan.limits.emails} />
         </Row>
