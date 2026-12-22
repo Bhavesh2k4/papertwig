@@ -13,4 +13,15 @@ describe("boardVerifyEmail", () => {
       'href="https://acme.papertwig.link/feedback/verify?token=abc&amp;x=1"',
     );
   });
+
+  it("words a comment's link for a comment (slice 4)", () => {
+    const url = "https://acme.papertwig.link/feedback/verify?token=abc";
+    const email = boardVerifyEmail({ projectName: "Acme", url, kind: "comment" });
+    expect(email.subject).toBe("Confirm your comment on Acme");
+    expect(email.text).toContain("Confirm your email to post your comment:");
+    expect(email.html).toContain(">Post my comment</a>");
+    expect(boardVerifyEmail({ projectName: "Acme", url }).subject).toBe(
+      "Confirm your vote on Acme",
+    );
+  });
 });

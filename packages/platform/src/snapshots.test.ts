@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  deleteBoards,
   deleteSnapshots,
+  readIdeaComments,
   readSnapshot,
   type SnapshotStore,
   snapshotKey,
+  writeBoard,
+  writeIdeaComments,
   writeSnapshot,
 } from "./snapshots.ts";
 
@@ -21,6 +25,10 @@ function memoryStore(): SnapshotStore & { keys: () => string[] } {
     async delete(key) {
       data.delete(key);
     },
+    async list({ prefix }) {
+      const keys = [...data.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name }));
+      return { keys, list_complete: true };
+    },
   };
 }
 
@@ -35,5 +43,19 @@ describe("snapshots", () => {
     await deleteSnapshots(kv, ["v1", "never-written"]);
     expect(kv.keys()).toEqual([]);
     await deleteSnapshots(kv, ["v1"]);
+  });
+
+  it("keeps an idea's comments apart, deletes them with null, and with their board", async () => {
+    const kv = memoryStore();
+    await writeBoard(kv, "acme", { v: 3 });
+    await writeIdeaComments(kv, "acme", "i1", { v: 1 });
+    await writeIdeaComments(kv, "acme", "i2", { v: 1 });
+    await writeIdeaComments(kv, "acme-two", "i3", { v: 1 });
+    expect(await readIdeaComments(kv, "acme", "i1")).toEqual({ v: 1 });
+    await writeIdeaComments(kv, "acme", "i2", null);
+    expect(await readIdeaComments(kv, "acme", "i2")).toBeNull();
+    await deleteBoards(kv, ["acme"]);
+    // Another project whose slug starts the same keeps its own.
+    expect(kv.keys()).toEqual(["comments/acme-two/i3"]);
   });
 });

@@ -3,8 +3,10 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 07-acorn-feedback (plan approved 2026-12-18, in the phase file;
-DECISIONS); slices 1a, 1b and 2 merged (PRs #85 to #87; preview deployed 2026-12-18);
-slice 3 built on `phase7-3-owner-tools` (not pushed), slice 4 (comments) next. Phase 6b is done (PRs #78 to #83); still open there, the owner
+DECISIONS); slices 1a to 3 merged (PRs #85 to #88; preview deployed 2026-12-18);
+slice 4a (idea pages, comments) built on `phase7-4a-comments` (not pushed), 4b (the
+owner's comment tools) next. Production still needs a deploy before about 28 December
+for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
 merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77); still open
 there, owner checks on preview: a switch down at the renewal, plans while Indian-card
@@ -16,6 +18,30 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 7 slice 4a: idea pages and comments, 2026-12-22
+
+- Each idea has a page on the board (`/feedback/<idea id>`): the official reply on top,
+  then comments oldest first, then a comment box. The board links each title there and
+  shows "N comments". A merged idea's link goes to the idea it joined (308); an unknown
+  id is not found.
+- Comments work like votes: a remembered browser posts at once; any other gives an email
+  and Turnstile and waits for the same emailed link ("Confirm your comment on X"), which
+  returns to that idea's page. Unconfirmed comments are never shown and go after 30 days.
+  Others see a comment within about 5 minutes; the commenter sees it at once. A merge
+  moves comments.
+- Migration 0035: `comment` table, `idea.comments_due`. Snapshot stays `v: 3` (new fields
+  optional); a second KV copy per idea, `comments/<slug>/<idea id>`. The snapshot builder
+  moved to `packages/db/src/board-build.ts`. No new variables, secrets or dependencies.
+- Tested: unit 1,906 (comment input, the route's paths, the KV copy and its fallback, the
+  confirm redirect, comment email wording, jobs writing and deleting copies), db 471
+  (`public-comment.db.test.ts`: never shown until confirmed, one link per 10 minutes,
+  merge moves comments and deletes the old copy, cleanup, A/B isolation), e2e
+  `feedback.spec.ts` (comment by email, then one click; another browser sees none
+  before; board count; phone width; merged link redirect; 404), full e2e 168 (166 at first; the two that failed, dashboard keyboard tests this
+  slice doesn't touch, pass on a rerun), build,
+  screenshots at 390 and 1440px. Not tested: a real KV copy (no jobs Worker in e2e), an
+  idea near 500 comments.
 
 ## Phase 7 slice 3: owner tools, 2026-12-18
 

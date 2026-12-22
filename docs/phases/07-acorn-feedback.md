@@ -64,7 +64,14 @@ No new frequent cron touches the database.
 4. **Comments** (owner, 2026-12-16). Verified people comment on ideas; plain text only;
    the owner hides or deletes any comment, and the official reply stays pinned on top.
    Rate limited, with the report-abuse link.
-   - [ ] A comment from an unverified person is never shown.
+   4a built 2026-12-22 (DECISIONS): each idea's page (reply on top, then comments oldest
+   first), comments confirmed by the votes' emailed link, a merged idea's link going on,
+   merges moving comments; others see a comment within about 5 minutes. 4b: the owner's
+   hide, show and delete, a per-comment report to the owner, the dashboard list. The
+   Papertwig-wide report-abuse link waits for the launch checks (an abuse inbox).
+   - [x] A comment from an unverified person is never shown.
+         (`public-comment.db.test.ts`: unconfirmed, not in the copy or the count;
+         `e2e/feedback.spec.ts`: another browser sees none until the link is opened)
    - [ ] A hidden comment is gone from the page, the launcher and webhooks (from the next
          snapshot, within about a minute).
 5. **Roadmap.** Statuses (open, planned, in progress, shipped, declined) and the roadmap

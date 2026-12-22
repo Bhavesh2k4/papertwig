@@ -51,6 +51,7 @@
     "./turnstile": "./src/turnstile.ts",
     "./upload": "./src/upload.ts",
     "./vote": "./src/vote.ts",
+    "./comment": "./src/comment.ts",
     "./waitlist": "./src/waitlist.ts",
     "./waitlist-owner": "./src/waitlist-owner.ts",
     "./waitlist-position": "./src/waitlist-position.ts",

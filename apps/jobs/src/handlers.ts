@@ -42,6 +42,7 @@ import {
   deleteSnapshots,
   type SnapshotStore,
   writeBoard,
+  writeIdeaComments,
   writeSnapshot,
 } from "@papertwig/platform/snapshots";
 import { type ResponseEmailDeps, responseEmailHandlers } from "./response-emails.ts";
@@ -63,7 +64,12 @@ type ReadLive = (
 type TakeBoard = (
   tx: Tx,
   boardId: string,
-) => Promise<{ projectSlug: string; snapshot: unknown } | null>;
+) => Promise<{
+  projectSlug: string;
+  snapshot: unknown;
+  /** Its ideas' comments to write again (slice 4); null deletes that idea's copy. */
+  comments: { ideaId: string; copy: unknown }[];
+} | null>;
 
 /** Takes the workspace's responses not yet in a summary, in `tx` (db response-digest.ts). */
 type ClaimDigest = (tx: Tx, workspaceId: string) => Promise<ResponseDigest | null>;
@@ -157,6 +163,9 @@ export function createHandlers(deps: {
       const built = await deps.takeBoard(tx, parsed.data.boardId);
       if (!built) return; // deleted with its project: its board.delete job cleans up
       await writeBoard(deps.kv, built.projectSlug, built.snapshot);
+      for (const c of built.comments) {
+        await writeIdeaComments(deps.kv, built.projectSlug, c.ideaId, c.copy);
+      }
     },
     "board.delete": async (job) => {
       const parsed = BoardDeletePayload.safeParse(job.data);
@@ -172,9 +181,9 @@ export function createHandlers(deps: {
         log.info("board.verify_email.over_allowance", { jobId: job.id });
         return;
       }
-      const { email, url, projectName } = parsed.data;
+      const { email, url, projectName, kind } = parsed.data;
       const result = await deps.send(
-        { from: deps.from, to: email, ...boardVerifyEmail({ projectName, url }) },
+        { from: deps.from, to: email, ...boardVerifyEmail({ projectName, url, kind }) },
         `board-verify/${job.id}`,
       );
       if (result.ok || result.code === IDEMPOTENCY_KEY_USED) return;

@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { readBoardOfSlug, takeBoardForSnapshot } from "./board-build.ts";
 import {
   addCategory,
   getBoard,
@@ -17,13 +18,7 @@ import {
 } from "./feedback.ts";
 import type { Db } from "./outbox.ts";
 import { createProject, deleteProject, type Project } from "./project.ts";
-import {
-  queueAccountBoards,
-  queueBoardRebuild,
-  readBoardOfSlug,
-  submitIdea,
-  takeBoardForSnapshot,
-} from "./public-board.ts";
+import { queueAccountBoards, queueBoardRebuild, submitIdea } from "./public-board.ts";
 import { member, organization, user } from "./schema/auth.ts";
 import { board, idea, ideaCategory, voter } from "./schema/feedback.ts";
 import { outbox } from "./schema/outbox.ts";

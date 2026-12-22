@@ -96,6 +96,8 @@ export const BoardVerifyPayload = z.object({
   email: z.email(),
   url: z.url(),
   projectName: z.string().min(1).max(NAME_MAX),
+  /** What the link confirms (slice 4); rows written before say nothing: a vote. */
+  kind: z.enum(["vote", "comment"]).default("vote"),
 });
 export type BoardVerifyPayload = z.infer<typeof BoardVerifyPayload>;
 

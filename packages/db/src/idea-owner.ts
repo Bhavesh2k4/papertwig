@@ -7,9 +7,10 @@ import { normaliseEmail } from "@papertwig/core/waitlist";
 import { canonicalEmail } from "@papertwig/core/waitlist-referral";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
+import { markCommentsDue } from "./comment-copy.ts";
 import { type OwnerIdea, queue, selectOwnerIdeas } from "./feedback.ts";
 import type { Db, Tx } from "./outbox.ts";
-import { board, idea, ideaCategory, vote, voter } from "./schema/feedback.ts";
+import { board, comment, idea, ideaCategory, vote, voter } from "./schema/feedback.ts";
 import type { WorkspaceId } from "./tenant.ts";
 
 // Tenant repository for the owner's tools on one idea (Phase 7 slice 3): its page in the
@@ -103,7 +104,8 @@ export async function setIdeaReply(
 
 /**
  * Merges `sourceId` into `targetId`, for good (there is no unmerge): the source's votes
- * move to the target, each voter's once (a confirmed vote stays confirmed), and the source
+ * move to the target, each voter's once (a confirmed vote stays confirmed), its comments
+ * move too (slice 4), and the source
  * is declined with `merged_into_id` set, so it leaves the board. Ideas merged into the
  * source before now point at the target, so a merge never chains. The target must be on the
  * board (a public status) and the source not merged already. Both rows are locked in id
@@ -147,6 +149,12 @@ export async function mergeIdea(
       on conflict (idea_id, voter_id)
       do update set confirmed_at = coalesce(vote.confirmed_at, excluded.confirmed_at)`);
     await tx.delete(vote).where(and(eq(vote.workspaceId, workspaceId), eq(vote.ideaId, sourceId)));
+    // Comments move too, waiting ones included (slice 4); both ideas' copies are rewritten.
+    await tx
+      .update(comment)
+      .set({ ideaId: targetId })
+      .where(and(eq(comment.workspaceId, workspaceId), eq(comment.ideaId, sourceId)));
+    await markCommentsDue(tx, workspaceId, [sourceId, targetId]);
     await tx
       .update(idea)
       .set({ mergedIntoId: targetId })

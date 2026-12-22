@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { readBoardOfSlug } from "./board-build.ts";
 import { addCategory, getBoard, listIdeas, openBoard, setIdeaStatus } from "./feedback.ts";
 import {
   addCustomerIdea,
@@ -14,7 +15,7 @@ import {
 } from "./idea-owner.ts";
 import type { Db } from "./outbox.ts";
 import { createProject, type Project } from "./project.ts";
-import { readBoardOfSlug, submitIdea } from "./public-board.ts";
+import { submitIdea } from "./public-board.ts";
 import { confirmVoter, deletePendingVotes, voteAsKnown, voteByEmail } from "./public-vote.ts";
 import { user } from "./schema/auth.ts";
 import { idea, vote, voter } from "./schema/feedback.ts";

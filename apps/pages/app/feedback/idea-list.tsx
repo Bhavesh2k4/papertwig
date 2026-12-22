@@ -5,6 +5,7 @@ import { Button } from "@papertwig/ui/components/button";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ReplyNote } from "./reply-note";
 import { VoteButton } from "./vote-button";
 
 // The board's ideas (Phase 7 slice 2), in the order the page chose (core sortIdeas). The
@@ -25,6 +26,8 @@ export type ListedIdea = {
   votes: number;
   /** The owner's official reply (slice 3), its date formatted on the server too. */
   reply: { text: string; at: string; date: string } | null;
+  /** Comments shown (slice 4). */
+  comments: number;
 };
 
 export function IdeaList({
@@ -97,7 +100,14 @@ export function IdeaList({
         <ul className="grid gap-3" data-testid="idea-list">
           {matching.slice(0, shown).map((i) => (
             <li key={i.id} className="grid gap-2 rounded-xl border border-border bg-card p-4">
-              <h3 className="font-medium break-words">{i.title}</h3>
+              <h3 className="font-medium break-words">
+                <a
+                  href={`/feedback/${i.id}`}
+                  className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {i.title}
+                </a>
+              </h3>
               {i.details ? (
                 <p className="text-sm whitespace-pre-line break-words text-muted-foreground">
                   {i.details}
@@ -107,21 +117,18 @@ export function IdeaList({
                 <span>{i.author}</span>
                 <time dateTime={i.createdAt}>{i.date}</time>
                 {i.categoryName ? <span>{i.categoryName}</span> : null}
-              </p>
-              {i.reply ? (
-                <div
-                  className="grid gap-1 rounded-lg border-l-2 border-foreground/30 bg-muted px-3 py-2"
-                  data-testid="idea-reply"
+                <a
+                  href={`/feedback/${i.id}#comments`}
+                  className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  data-testid="comment-count"
                 >
-                  <p className="text-xs font-semibold">
-                    Reply from {projectName} ·{" "}
-                    <time dateTime={i.reply.at} className="font-normal">
-                      {i.reply.date}
-                    </time>
-                  </p>
-                  <p className="text-sm whitespace-pre-line break-words">{i.reply.text}</p>
-                </div>
-              ) : null}
+                  {i.comments === 0
+                    ? "Comment"
+                    : `${i.comments} ${i.comments === 1 ? "comment" : "comments"}`}
+                  <span className="sr-only"> on {i.title}</span>
+                </a>
+              </p>
+              {i.reply ? <ReplyNote projectName={projectName} reply={i.reply} /> : null}
               <VoteButton
                 ideaId={i.id}
                 title={i.title}

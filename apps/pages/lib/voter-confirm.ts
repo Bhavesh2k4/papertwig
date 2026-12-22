@@ -1,3 +1,4 @@
+import { COMMENTED_PARAM } from "@papertwig/core/comment";
 import { cookieHeader } from "@papertwig/core/form-access";
 import { readCapped } from "@papertwig/core/upload";
 import { VOTE_VERIFY_PATH, VOTER_COOKIE, voterCookieValue } from "@papertwig/core/vote";
@@ -8,8 +9,9 @@ import { type HostSite, projectOfHost } from "./host.ts";
 // POST /feedback/verify/confirm: the link emailed for a vote (Phase 7 slice 1b). As for the
 // waitlist (lib/verify.ts), the link's page posts here by itself once it runs in a browser,
 // or by its button without JavaScript; fetching the link alone, as mail scanners do,
-// confirms nothing. Confirming counts the voter's waiting votes and remembers this browser
-// (the signed `pt_voter` cookie, host-only), then goes back to the board. The token is never
+// confirms nothing. Confirming counts the voter's waiting votes and posts their waiting
+// comments (slice 4), remembers this browser (the signed `pt_voter` cookie, host-only),
+// then goes back to the board, or to the idea of the newest comment it posted. The token is never
 // logged; only its hash is looked up, on this host's project only.
 
 export const VOTER_CONFIRM_STATUS = ["failed", "busy", "invalid"] as const;
@@ -27,7 +29,7 @@ export type VoterConfirmDeps = {
   confirm: (
     projectSlug: string,
     tokenHash: string,
-  ) => Promise<{ voterId: string; jobIds: string[] } | null>;
+  ) => Promise<{ voterId: string; jobIds: string[]; commentIdeaId: string | null } | null>;
   /** Sends the board's rebuild, delayed. Never throws. */
   rebuild: (jobIds: string[]) => Promise<void>;
 };
@@ -61,7 +63,9 @@ export async function handleVoterConfirm(
   return new Response(null, {
     status: 303,
     headers: {
-      location: `/feedback?${VOTED_PARAM}=1`,
+      location: confirmed.commentIdeaId
+        ? `/feedback/${confirmed.commentIdeaId}?${COMMENTED_PARAM}=1`
+        : `/feedback?${VOTED_PARAM}=1`,
       "set-cookie": cookieHeader(VOTER_COOKIE, cookie, deps.site.protocol === "https:"),
       "cache-control": "no-store",
     },

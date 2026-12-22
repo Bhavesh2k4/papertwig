@@ -21,6 +21,7 @@ function deps(over: Partial<VoterConfirmDeps> = {}) {
     confirm: vi.fn<VoterConfirmDeps["confirm"]>(async () => ({
       voterId: VOTER,
       jobIds: ["job-1"],
+      commentIdeaId: null,
     })),
     rebuild: vi.fn(async () => {}),
     ...over,
@@ -55,6 +56,16 @@ describe("confirming a vote's link", () => {
     expect(set).not.toMatch(/Domain=/i);
     const value = readCookie(set.split(";")[0], "pt_voter");
     expect(await readVoterCookie(await importVoterKey(KEY), value)).toBe(VOTER);
+  });
+
+  it("goes to the idea of the newest comment it posted (slice 4)", async () => {
+    const idea = "0190a000-0000-7000-8000-0000000000aa";
+    const d = deps({
+      confirm: vi.fn(async () => ({ voterId: VOTER, jobIds: [], commentIdeaId: idea })),
+    });
+    const res = await handleVoterConfirm(post(TOKEN), d);
+    expect(res.headers.get("location")).toBe(`/feedback/${idea}?commented=1`);
+    expect(res.headers.get("set-cookie")).toMatch(/pt_voter=/);
   });
 
   it("a used or dead link goes back to its page, with no cookie", async () => {

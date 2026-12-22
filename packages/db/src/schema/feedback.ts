@@ -143,6 +143,9 @@ export const idea = pgTable(
     mergedIntoId: uuid("merged_into_id"),
     officialReply: text("official_reply"),
     repliedAt: timestamp("replied_at", { withTimezone: true }),
+    // Slice 4: its comments' KV copy needs writing; the next board.snapshot job writes it
+    // (or deletes it) and clears this (db public-comment.ts).
+    commentsDue: boolean("comments_due").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -216,5 +219,46 @@ export const vote = pgTable(
     index("vote_voter_idx").on(t.workspaceId, t.voterId),
     // The jobs Worker's cleanup of votes never confirmed, all workspaces (db public-board.ts).
     index("vote_pending_idx").on(t.createdAt).where(sql`${t.confirmedAt} is null`),
+  ],
+);
+
+// A comment on an idea (slice 4): plain text from a voter. Shown once `confirmed_at` is set
+// (at once from a browser this host remembers, else when that browser's emailed link is
+// opened) and while `hidden_at` is null (the owner hides it, slice 4b). `report_count`
+// counts visitors' reports, for the owner. Waiting ones go after 30 days (public-vote.ts).
+export const comment = pgTable(
+  "comment",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    ideaId: uuid("idea_id").notNull(),
+    voterId: uuid("voter_id").notNull(),
+    body: text("body").notNull(),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+    reportCount: integer("report_count").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    foreignKey({
+      name: "comment_idea_fk",
+      columns: [t.workspaceId, t.ideaId],
+      foreignColumns: [idea.workspaceId, idea.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "comment_voter_fk",
+      columns: [t.workspaceId, t.voterId],
+      foreignColumns: [voter.workspaceId, voter.id],
+    }).onDelete("cascade"),
+    index("comment_idea_idx").on(t.workspaceId, t.ideaId, t.createdAt),
+    index("comment_voter_idx").on(t.workspaceId, t.voterId),
+    // The jobs Worker's cleanup of comments never confirmed, all workspaces (public-vote.ts).
+    index("comment_pending_idx").on(t.createdAt).where(sql`${t.confirmedAt} is null`),
   ],
 );

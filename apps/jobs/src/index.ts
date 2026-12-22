@@ -17,6 +17,7 @@ import {
 import type { BillingProvider } from "@papertwig/core/billing";
 import { ROLLUP_MINUTE } from "@papertwig/core/form-events";
 import { customersToCheck, markChecked, subscriptionsToCheck } from "@papertwig/db/billing";
+import { takeBoardForSnapshot } from "@papertwig/db/board-build";
 import {
   checkDomain,
   type DomainServices,
@@ -24,7 +25,6 @@ import {
 } from "@papertwig/db/custom-domain-check";
 import type { Db } from "@papertwig/db/outbox";
 import { findStaleOutbox, insertResolvedOutbox, processOutboxMessage } from "@papertwig/db/outbox";
-import { takeBoardForSnapshot } from "@papertwig/db/public-board";
 import { readSnapshotSource } from "@papertwig/db/public-form";
 import { sweepUnattachedUploads } from "@papertwig/db/public-upload";
 import { deletePendingVotes } from "@papertwig/db/public-vote";

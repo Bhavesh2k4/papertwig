@@ -22,7 +22,14 @@ const noKv: SnapshotStore = {
   get: async () => null,
   put: async () => {},
   delete: async () => {},
+  list: async () => ({ keys: [], list_complete: true }),
 };
+
+/** KV list over a test's Map: one page, every key with the prefix. */
+const listOf = (data: Map<string, string>) => async (o: { prefix: string }) => ({
+  keys: [...data.keys()].filter((k) => k.startsWith(o.prefix)).map((name) => ({ name })),
+  list_complete: true,
+});
 const noFiles: FileStore = {
   put: async () => undefined,
   get: async () => null,
@@ -418,6 +425,7 @@ describe("snapshot handlers", () => {
       delete: async (k) => {
         data.delete(k);
       },
+      list: listOf(data),
     };
     const reads: unknown[][] = [];
     const handlers = createHandlers({
@@ -477,7 +485,13 @@ describe("snapshot handlers", () => {
     expect([...data.keys()]).toEqual(["form-version/other"]);
   });
 
-  function boardSetup(built: { projectSlug: string; snapshot: unknown } | null) {
+  function boardSetup(
+    built: {
+      projectSlug: string;
+      snapshot: unknown;
+      comments: { ideaId: string; copy: unknown }[];
+    } | null,
+  ) {
     const data = new Map<string, string>();
     const kv: SnapshotStore = {
       get: async (k) => (data.has(k) ? JSON.parse(data.get(k) ?? "null") : null),
@@ -487,6 +501,7 @@ describe("snapshot handlers", () => {
       delete: async (k) => {
         data.delete(k);
       },
+      list: listOf(data),
     };
     const takes: unknown[][] = [];
     const handlers = createHandlers({
@@ -507,14 +522,27 @@ describe("snapshot handlers", () => {
 
   it("board.snapshot writes the board under its project's slug, inside the job's transaction", async () => {
     const snapshot = { v: 1, state: "open", ideas: [] };
-    const { data, takes, at } = boardSetup({ projectSlug: "acme", snapshot });
+    const copy = { v: 1, ideaId: "i1", comments: [] };
+    const { data, takes, at } = boardSetup({
+      projectSlug: "acme",
+      snapshot,
+      comments: [
+        { ideaId: "i1", copy },
+        { ideaId: "i2", copy: null },
+      ],
+    });
+    data.set("comments/acme/i2", "{}");
     await at("board.snapshot", { boardId });
     await at("board.snapshot", { boardId }); // repeated: same result
     expect(takes).toEqual([
       [tx, boardId],
       [tx, boardId],
     ]);
-    expect([...data]).toEqual([["board/acme", JSON.stringify(snapshot)]]);
+    // Each due idea's comments are written, or deleted when it shows none (slice 4).
+    expect([...data].sort()).toEqual([
+      ["board/acme", JSON.stringify(snapshot)],
+      ["comments/acme/i1", JSON.stringify(copy)],
+    ]);
   });
 
   it("board.snapshot writes nothing for a board that is gone; board.delete removes copies", async () => {
@@ -523,9 +551,11 @@ describe("snapshot handlers", () => {
     expect(data.size).toBe(0);
     data.set("board/acme", "{}");
     data.set("board/other", "{}");
+    data.set("comments/acme/i1", "{}");
+    data.set("comments/other/i2", "{}");
     await at("board.delete", { projectSlugs: ["acme", "never-written"] });
     await at("board.delete", { projectSlugs: ["acme"] });
-    expect([...data.keys()]).toEqual(["board/other"]);
+    expect([...data.keys()]).toEqual(["board/other", "comments/other/i2"]);
   });
 
   it("refuses malformed board payloads and a board job with no workspace", async () => {
