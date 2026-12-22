@@ -3,7 +3,7 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 08-testimonials: slices 1 and 2 merged (PRs #98 and #99, with Phase 7's
-exit gate); slice 3 (approval queue) done on `phase8-3-approval`, not yet pushed. Next:
+exit gate); slice 3 (approval queue) in PR #100 (`phase8-3-approval`). Next:
 slice 4 (organise), plan first. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach preview and production with the next deploy; the jobs Worker needs `VOTER_KEY` and `PAGES_URL` set with cf there. Production still needs a deploy before about 28 December
 for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
