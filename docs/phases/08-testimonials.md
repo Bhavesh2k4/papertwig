@@ -19,16 +19,23 @@ product reference (ideas only; no text or code copied).
          `testimonial-from-response.db.test.ts`, `e2e/testimonial-from-response.spec.ts`)
 6. **From social posts** (owner, 2026-12-16). The owner adds a post from X, Reddit,
    LinkedIn or similar by hand: the text, the author's name and handle, the date and the
-   post's link. It shows as a card in that platform's style with "View on <platform>"
-   linking to the source. Nothing is fetched or scraped: no text, avatar or image comes
-   from the platform. The avatar is uploaded by the owner or shown as initials. The card
-   uses a small platform icon and the platform's colours and layout, never a copy of its
-   interface, so it cannot pass for a real screenshot; the icon's licence and each
-   platform's brand rules are checked first. The owner ticks "I have permission to show
-   this post", recorded like the consent of a CSV import.
-   - [ ] A social post without the permission tick cannot be saved.
-   - [ ] The source link must be on that platform's own host.
-   - [ ] The server never requests the link.
+   post's link. It shows as a card with "View on <platform>" linking to the source.
+   Nothing is fetched or scraped: no text, avatar or image comes from the platform. The
+   avatar is uploaded by the owner or shown as initials. The owner ticks "I have
+   permission to show this post", recorded like the consent of a CSV import. Brand rules
+   checked (owner, 2026-12-22; DECISIONS): the platform's small mark in its own colour
+   from Simple Icons (CC0), not its colours or layout for the card, so it cannot pass for
+   a screenshot; LinkedIn's terms allow no mark, so it is named in text only. The six
+   platforms: X, LinkedIn, Reddit, Bluesky, Threads, Product Hunt. A post has no rating.
+   The public card arrives with slice 7's walls.
+   - [x] A social post without the permission tick cannot be saved. (core
+         `testimonial-post.test.ts`, app `lib/testimonial-post-add.test.ts`,
+         `e2e/testimonial-post.spec.ts`)
+   - [x] The source link must be on that platform's own host. (core
+         `testimonial-post.test.ts`: hosts, lookalikes, short links, https only, no
+         credentials or port)
+   - [x] The server never requests the link. (app `lib/testimonial-post-add.test.ts`:
+         `fetch` throws and is never called; the e2e sees no request to a platform)
 7. **Walls and widgets.** Masonry wall, carousel and a single-testimonial embed; hosted
    and embedded. Several of each, each showing a chosen set (by tag, rating or by hand).
    Review markup on the hosted wall for search engines.

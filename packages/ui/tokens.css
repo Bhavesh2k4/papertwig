@@ -107,6 +107,11 @@
   --google-green: #34a853; /* guidelines require its own four colours */
   --google-yellow: #fbbc05;
   --google-red: #ea4335;
+  /* Platforms' own colours for their marks on a social post's card (platform-mark.tsx),
+     from their brand pages via Simple Icons. Marks only, never text or the card. */
+  --platform-reddit: #ff4500;
+  --platform-bluesky: #1185fe;
+  --platform-producthunt: #da552f;
 }
 
 [data-tool="forms"] {

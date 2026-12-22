@@ -2,6 +2,44 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 8 slice 6 (social posts)
+
+- Brand rules checked first, as the phase file asks (2026-12-22, reading each platform's
+  own page; not legal advice):
+  - LinkedIn "generally does not permit … third party developers … to use its name,
+    trademarks, logos"; its [in] logo only links to one's own profile, or for API
+    partners. Simple Icons removed LinkedIn in v14.0.0 for this reason.
+  - Reddit asks for a licence (licensing@reddit.com) for commercial use of its brand.
+  - X allows only its own assets and real, unaltered posts.
+  - AGENTS.md said "Never copy another site's logo".
+- Owner (as proposed, 2026-12-22, after that check):
+  - **Logos for X, Reddit, Bluesky, Threads and Product Hunt**: Simple Icons 16.41.0 paths
+    (CC0-1.0), five copied into `platform-mark.tsx` rather than the 16 MB package, drawn
+    unaltered and small, in the platform's own colour (X and Threads in ink), beside "Posted
+    on …" and the "View on …" link. The card is otherwise ours, so it cannot pass for a
+    screenshot. The marks stay their owners' trademarks: the owner takes that on.
+  - **LinkedIn in text only** ("Posted on LinkedIn", "View on LinkedIn") until LinkedIn
+    agrees; not "[in]" either, which is its logo.
+  - **AGENTS.md's exception** for these marks only.
+  - **The six platforms** and their exact hosts (core `testimonial-post.ts`): X
+    (`x.com`, `twitter.com`, with `www.` and `mobile.`), LinkedIn, Reddit (with `old.`),
+    Bluesky (`bsky.app`), Threads (`.net` and `.com`), Product Hunt. No short links
+    (`t.co`, `redd.it`, `lnkd.in`) and no Mastodon (no single host).
+  - **No rating**: `rating` is null exactly for social posts (a check); the rating filter
+    leaves them out, and slice 7's review markup will too.
+- Also decided while building, for the owner to check:
+  - **Same table**, source `social`, with `platform`, `post_url`, `posted_on` and an
+    optional `author_handle`, so the queue, tags, plan count and walls treat posts like
+    any testimonial. Waits for approval like slice 2's.
+  - **The platform comes from the link**, so the two cannot disagree. The link is kept
+    without query, fragment or trailing slash (tracking such as `?s=20` goes), and one post
+    per link in a project (a unique index; refused with a message).
+  - **The date**: from 2003 (LinkedIn's start) to a day after the server's today (for
+    time zones ahead of UTC).
+  - The handle is kept as typed ("@ada", "u/ada"), without spaces, up to 60 characters.
+- Change if: LinkedIn grants permission (add its mark); another platform's rules change;
+  owners want posts on platforms with many hosts (Mastodon).
+
 ## 2026-12-22: Phase 8 slice 5b (a response made into a testimonial)
 
 - Owner (as proposed, 2026-12-22):

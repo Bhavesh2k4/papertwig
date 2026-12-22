@@ -73,7 +73,9 @@ format, shadcn/ui on Base UI, Better Auth 1.7, Zod 4, Tailwind 4.
   (artwork only, such as avatar styles).
 - Never copy code from AGPL, GPL, FSL, BSL or "source available" projects.
   Read them for product ideas only. Never paste their code into this repo.
-- Never copy another site's logo, illustrations, text or testimonials.
+- Never copy another site's logo, illustrations, text or testimonials. One exception
+  (owner, 2026-12-22; DECISIONS): platforms' marks on a social post's card, linking to the
+  post, drawn unaltered from Simple Icons (CC0), and never LinkedIn's.
 
 ## Architecture invariants (never break these)
 
