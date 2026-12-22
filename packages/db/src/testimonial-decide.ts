@@ -1,13 +1,15 @@
 import type { TestimonialStatus } from "@papertwig/core/testimonial";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { TAGS_MAX } from "@papertwig/core/testimonial-organise";
+import { and, arrayContains, count, eq, inArray, ne, not, sql } from "drizzle-orm";
 import { type Db, insertOutbox } from "./outbox.ts";
 import { testimonial } from "./schema/testimonial.ts";
 import type { WorkspaceId } from "./tenant.ts";
 
-// Tenant repository for Dandelion Testimonials' approval queue (Phase 8 slice 3). Every
-// function takes the workspace id first; testimonials of another project or workspace are
-// left alone. Approve and reject are open to members; delete is the owner's (the action
-// checks canManageWorkspace).
+// Tenant repository for Dandelion Testimonials' approval queue (Phase 8 slice 3) and tags
+// (slice 4). Every function takes the workspace id first; testimonials of another project
+// or workspace are left alone. Approve, reject and tag are open to members; delete is the
+// owner's (the action checks canManageWorkspace). Tags come cleaned and checked (core
+// testimonial-organise.ts).
 
 /**
  * Approves or rejects the project's testimonials among `ids` (either way; none goes back
@@ -82,4 +84,60 @@ export async function deleteTestimonials(
     );
     return { deleted: rows.length, jobId: job?.id ?? null };
   });
+}
+
+/**
+ * Replaces one testimonial's tags (an empty list removes them). False when it is not the
+ * project's, or is gone.
+ */
+export async function setTestimonialTags(
+  workspaceId: WorkspaceId,
+  db: Db,
+  projectId: string,
+  id: string,
+  tags: readonly string[],
+): Promise<boolean> {
+  const rows = await db
+    .update(testimonial)
+    .set({ tags: [...tags] })
+    .where(
+      and(
+        eq(testimonial.workspaceId, workspaceId),
+        eq(testimonial.projectId, projectId),
+        eq(testimonial.id, id),
+      ),
+    )
+    .returning({ id: testimonial.id });
+  return rows.length > 0;
+}
+
+/**
+ * Adds one tag to the project's testimonials among `ids`, in one statement: one that has
+ * it already is left as it is, and one with TAGS_MAX tags is skipped. `found` is how many
+ * of `ids` are the project's; `full`, how many were skipped for having TAGS_MAX.
+ */
+export async function addTestimonialTag(
+  workspaceId: WorkspaceId,
+  db: Db,
+  projectId: string,
+  ids: readonly string[],
+  tag: string,
+): Promise<{ tagged: number; full: number; found: number }> {
+  if (ids.length === 0) return { tagged: 0, full: 0, found: 0 };
+  const chosen = and(
+    eq(testimonial.workspaceId, workspaceId),
+    eq(testimonial.projectId, projectId),
+    inArray(testimonial.id, [...ids]),
+  );
+  const lacking = not(arrayContains(testimonial.tags, [tag]));
+  const tagged = await db
+    .update(testimonial)
+    .set({ tags: sql`array_append(${testimonial.tags}, ${tag}::text)` })
+    .where(and(chosen, lacking, sql`cardinality(${testimonial.tags}) < ${TAGS_MAX}`))
+    .returning({ id: testimonial.id });
+  const [after] = await db
+    .select({ found: count(), full: sql<number>`(count(*) filter (where ${lacking}))::int` })
+    .from(testimonial)
+    .where(chosen);
+  return { tagged: tagged.length, full: after?.full ?? 0, found: after?.found ?? 0 };
 }

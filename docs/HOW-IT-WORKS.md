@@ -154,6 +154,14 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
   goes back to Waiting. Delete asks first, removes the words and photo for good, and frees
   a place under the plan's testimonials. Owner and members approve and reject; only the
   owner deletes. Nothing is public yet (walls are slice 7).
+- **Organising:** above the list, a search box (the words, the name and the role), a
+  rating menu (**5 stars**, **4+ stars** and so on) and a tag menu, then **Filter**;
+  **Clear** drops them. The tabs keep them and count only what matches; so does the address
+  (`?q=&rating=&tag=`), which can be shared or bookmarked. Each one has **Tags**: type
+  them with commas between, or pick from the project's tags (letters, numbers, spaces and
+  hyphens, up to 30 characters, at most 10, written in lower case). **Add a tag to
+  selected** gives one tag to those ticked. A tag on a row shows only those with it.
+  Tags are for the owner and members, never shown on a wall.
 - **Add your own** (both states; owner and members): **Add a testimonial by hand** (their
   words, name, rating, optional role and photo) and **Import from a CSV file**. Each needs
   the tick "I have their permission to publish…" (for a file, from each person in it);

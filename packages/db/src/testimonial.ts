@@ -8,7 +8,23 @@ import {
   type TestimonialSource,
   type TestimonialStatus,
 } from "@papertwig/core/testimonial";
-import { and, count, desc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
+import { LISTED_TAGS, type TestimonialFilters } from "@papertwig/core/testimonial-organise";
+import {
+  and,
+  arrayContains,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
+import { likePattern } from "./like.ts";
 import { type Db, insertOutbox, type Tx } from "./outbox.ts";
 import { olderProjects } from "./project-order.ts";
 import { isProjectGone, testimonialsUsed } from "./public-testimonial.ts";
@@ -17,8 +33,9 @@ import { testimonial } from "./schema/testimonial.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { workspacePlan } from "./workspace.ts";
 
-// Tenant repository for Dandelion Testimonials (Phase 8 slices 1 to 3): what the dashboard
-// does (approving, rejecting and deleting are in testimonial-decide.ts). Every function takes the workspace id first; a project or testimonial of another
+// Tenant repository for Dandelion Testimonials (Phase 8 slices 1 to 4): what the dashboard
+// does (approving, rejecting, deleting and tagging are in testimonial-decide.ts). Every
+// function takes the workspace id first; a project or testimonial of another
 // workspace reads as not found. Visitors' testimonials go through public-testimonial.ts.
 
 export type OwnerTestimonial = {
@@ -30,28 +47,34 @@ export type OwnerTestimonial = {
   hasAvatar: boolean;
   status: TestimonialStatus;
   source: TestimonialSource;
+  tags: string[];
   createdAt: Date;
 };
 
 export type TestimonialOverview = {
   /** The collection form takes testimonials. */
   open: boolean;
-  /** Every status together. */
+  /** Every status together, whatever the filters. */
   total: number;
+  /** How many of each status match the filters. */
   counts: Record<TestimonialStatus, number>;
-  /** The newest LISTED_TESTIMONIALS of the status shown. */
+  /** The newest LISTED_TESTIMONIALS of the tab shown that match the filters. */
   testimonials: OwnerTestimonial[];
+  /** The project's LISTED_TAGS most used tags, by name. */
+  tags: string[];
 };
 
 /**
  * The project's collection switch, how many testimonials it has of each status, and the
- * newest of one status (the approval queue's tab), newest first; null: no project.
+ * newest of one status (the approval queue's tab), newest first; null: no project. The
+ * filters (slice 4): `q` matches the words, name or role; `rating` is that many stars and
+ * up; `tag` is one of its tags. The counts follow the filters; `total` does not.
  */
 export async function testimonialOverview(
   workspaceId: WorkspaceId,
   db: Db,
   projectId: string,
-  show: TestimonialStatus = "pending",
+  filters: TestimonialFilters = { show: "pending", q: "" },
 ): Promise<TestimonialOverview | null> {
   const [found] = await db
     .select({ open: project.testimonialsOpen })
@@ -59,8 +82,13 @@ export async function testimonialOverview(
     .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)));
   if (!found) return null;
   const where = and(eq(testimonial.workspaceId, workspaceId), eq(testimonial.projectId, projectId));
+  const match = matching(filters) ?? sql`true`;
   const byStatus = await db
-    .select({ status: testimonial.status, n: count() })
+    .select({
+      status: testimonial.status,
+      all: count(),
+      n: sql<number>`(count(*) filter (where ${match}))::int`,
+    })
     .from(testimonial)
     .where(where)
     .groupBy(testimonial.status);
@@ -79,18 +107,47 @@ export async function testimonialOverview(
       avatarType: testimonial.avatarType,
       status: testimonial.status,
       source: testimonial.source,
+      tags: testimonial.tags,
       createdAt: testimonial.createdAt,
     })
     .from(testimonial)
-    .where(and(where, eq(testimonial.status, show)))
+    .where(and(where, eq(testimonial.status, filters.show), match))
     .orderBy(desc(testimonial.createdAt), desc(testimonial.id))
     .limit(LISTED_TESTIMONIALS);
+  const each = db
+    .select({ tag: sql<string>`unnest(${testimonial.tags})`.as("tag") })
+    .from(testimonial)
+    .where(where)
+    .as("each");
+  const tags = await db
+    .select({ tag: each.tag })
+    .from(each)
+    .groupBy(each.tag)
+    .orderBy(desc(count()), asc(each.tag))
+    .limit(LISTED_TAGS);
   return {
     open: found.open,
-    total: byStatus.reduce((sum, r) => sum + r.n, 0),
+    total: byStatus.reduce((sum, r) => sum + r.all, 0),
     counts,
     testimonials: rows.map(({ avatarType, ...r }) => ({ ...r, hasAvatar: avatarType !== null })),
+    tags: tags.map((t) => t.tag).sort(),
   };
+}
+
+/** The filters' condition, or undefined when none is set. */
+function matching(f: TestimonialFilters): SQL | undefined {
+  const pattern = likePattern(f.q);
+  return and(
+    f.q === ""
+      ? undefined
+      : or(
+          ilike(testimonial.text, pattern),
+          ilike(testimonial.authorName, pattern),
+          ilike(testimonial.authorRole, pattern),
+        ),
+    f.rating === undefined ? undefined : gte(testimonial.rating, f.rating),
+    f.tag === undefined ? undefined : arrayContains(testimonial.tags, [f.tag]),
+  );
 }
 
 /** Switches the project's collection form on or off. */

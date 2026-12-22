@@ -18,6 +18,8 @@ import { app, uniqueIp } from "./sign-in-helpers";
 // Phase 8 slice 2: the owner adds one by hand with a photo, and imports a CSV; each records
 // their permission tick and waits for approval like the rest. Slice 3: the approval queue's
 // tabs, approving in bulk, rejecting and moving back, and deleting after a confirmation.
+// Slice 4: tags on one and in bulk, search, and the filters by rating and tag, kept by the
+// tabs and after approving.
 
 // A real 8x8 JPEG with a GPS position and an author in its EXIF (made with exiftool).
 const JPEG = Buffer.from(
@@ -399,4 +401,108 @@ test("the approval queue: approve in bulk, reject, move back, and delete with it
     [slug],
   );
   expect(jobs[0]?.n).toBe(1);
+});
+
+test("organising: tags on one and in bulk, search, and filters by rating and tag", async ({
+  page,
+}) => {
+  await signIn(page);
+  const slug = await newProject(page);
+  const base = `${app}/dashboard/projects/${slug}/testimonials`;
+  await page.goto(base, { waitUntil: "networkidle" });
+  await page.getByText("Import from a CSV file").click();
+  const file = page.getByRole("form", { name: "Import testimonials" });
+  await file.getByRole("checkbox", { name: /^I have permission from each person/ }).check();
+  await file.getByLabel("CSV file").setInputFiles({
+    name: "four.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "name,text,rating,role\nAda,Onboarding was quick,5,CTO\nGrace,Pricing is fair,4,Founder\nLinus,Support replied fast,3,\nMallory,Fine overall,2,Head of onboarding\n",
+    ),
+  });
+  await file.getByRole("button", { name: "Import" }).click();
+  await expect(file.getByText("Imported 4 testimonials.", { exact: false })).toBeVisible();
+
+  const tabs = page.getByRole("navigation", { name: "Filter testimonials" });
+  const list = page.getByTestId("owner-testimonials");
+  const rows = list.locator(":scope > li");
+  const row = (name: string) => rows.filter({ hasText: name });
+  const filters = page.locator("search");
+  await expect(rows).toHaveCount(4);
+
+  // One testimonial's tags, typed with commas: written one way. A bad one is refused.
+  await list.getByRole("button", { name: "Edit the tags of Ada" }).click();
+  const edit = page.getByRole("dialog", { name: "Tags for Ada" });
+  await edit.getByLabel("Tags", { exact: true }).fill(" Launch, Pricing  Page, launch ");
+  await edit.getByRole("button", { name: "Save tags" }).click();
+  await expect(edit).toBeHidden();
+  await expect(row("Ada").getByRole("list", { name: "Tags" })).toHaveText(/launch\s*pricing page/);
+  await list.getByRole("button", { name: "Edit the tags of Grace" }).click();
+  const graceTags = page.getByRole("dialog", { name: "Tags for Grace" });
+  await graceTags.getByLabel("Tags", { exact: true }).fill("c++");
+  await graceTags.getByRole("button", { name: "Save tags" }).click();
+  await expect(
+    graceTags.getByText("Tags use letters, numbers, spaces and hyphens only."),
+  ).toBeVisible();
+  await graceTags.getByRole("button", { name: "Cancel" }).click();
+
+  // One tag for the ticked ones, picked from the project's tags.
+  await list.getByRole("checkbox", { name: "Select the testimonial of Grace" }).check();
+  await list.getByRole("checkbox", { name: "Select the testimonial of Linus" }).check();
+  await page.getByRole("button", { name: "Add a tag to selected" }).click();
+  const add = page.getByRole("dialog", { name: "Add a tag to the selected testimonials" });
+  await add.getByRole("button", { name: "launch", exact: true }).click();
+  await expect(add.getByLabel("Tag", { exact: true })).toHaveValue("launch");
+  await add.getByRole("button", { name: "Add tag" }).click();
+  await expect(page.getByText("Added “launch” to 2 testimonials.")).toBeVisible();
+  const stored = await query<{ author_name: string; tags: string[] }>(
+    "select t.author_name, t.tags from testimonial t join project p on p.id = t.project_id where p.slug = $1 order by t.author_name",
+    [slug],
+  );
+  expect(stored.map((r) => [r.author_name, r.tags])).toEqual([
+    ["Ada", ["launch", "pricing page"]],
+    ["Grace", ["launch"]],
+    ["Linus", ["launch"]],
+    ["Mallory", []],
+  ]);
+
+  // A tag on a row filters by it; Clear brings them all back.
+  await row("Ada").getByRole("link", { name: "Show testimonials tagged pricing page" }).click();
+  await expect(page).toHaveURL(`${base}?tag=pricing+page`);
+  await expect(rows).toHaveCount(1);
+  await filters.getByRole("link", { name: "Clear" }).click();
+  await expect(page).toHaveURL(base);
+  await expect(rows).toHaveCount(4);
+
+  // Search covers the words and the role; the rating narrows it; the counts follow.
+  await filters.getByLabel("Search testimonials").fill("ONBOARDING");
+  await filters.getByRole("button", { name: "Filter" }).click();
+  // The form's empty fields are dropped: the address says only what is set.
+  await expect(page).toHaveURL(`${base}?q=ONBOARDING`);
+  await expect(rows).toHaveCount(2);
+  await filters.locator("select[name=rating]").selectOption("4");
+  await filters.getByRole("button", { name: "Filter" }).click();
+  await expect(page).toHaveURL(`${base}?q=ONBOARDING&rating=4`);
+  await expect(rows).toHaveCount(1);
+  await expect(tabs.getByRole("link", { name: "Waiting 1" })).toBeVisible();
+
+  // Approving keeps the filters; the Approved tab keeps them too.
+  await list.getByRole("button", { name: "Approve the testimonial of Ada" }).click();
+  await expect(page.getByText("No testimonials here match.")).toBeVisible();
+  await expect(page).toHaveURL(`${base}?q=ONBOARDING&rating=4`);
+  await tabs.getByRole("link", { name: "Approved 1" }).click();
+  await expect(page).toHaveURL(`${base}?show=approved&q=ONBOARDING&rating=4`);
+  await expect(row("Ada")).toBeVisible();
+  await expect(filters.getByLabel("Search testimonials")).toHaveValue("ONBOARDING");
+
+  // Back to Waiting, cleared, then by the tag menu.
+  await tabs.getByRole("link", { name: /^Waiting/ }).click();
+  await page.getByRole("link", { name: "Clear the filters" }).click();
+  await expect(page).toHaveURL(base);
+  await expect(rows).toHaveCount(3);
+  await filters.locator("select[name=tag]").selectOption("launch");
+  await filters.getByRole("button", { name: "Filter" }).click();
+  await expect(page).toHaveURL(`${base}?tag=launch`);
+  await expect(rows).toHaveCount(2);
+  await expect(row("Mallory")).toHaveCount(0);
 });

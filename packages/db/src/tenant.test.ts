@@ -49,6 +49,7 @@ const GLOBAL_MODULES = new Set([
   "custom-domain-rules.ts", // a workspace's domain slots, for tenant and job code alike
   "index.ts",
   "invite-accept.ts", // the invite link: the workspace comes from the token's invitation row
+  "like.ts", // the ILIKE escape for search boxes; no queries
   "local.ts",
   "migrate.ts",
   "outbox.ts", // system functions; insertOutbox still takes WorkspaceId | null first

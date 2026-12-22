@@ -2,6 +2,31 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 8 slice 4 (organise)
+
+- Owner (as proposed, 2026-12-22):
+  - **Tags are an array on the testimonial** (`tags text[]`, at most 10, a check), not a
+    table: no join, and slice 7 can pick a wall's testimonials with `tags && ...`.
+  - **Tags are private** to the owner and members, never shown on a wall.
+  - **Add a tag to selected**, as well as each one's own tags; add only, no bulk remove.
+  - **The rating filter is "this many stars and up"**.
+- Also decided while building, for the owner to check:
+  - **Tags are written one way**: lower case, NFC, spaces collapsed; letters (any script),
+    numbers, spaces and hyphens, 1 to 30 characters. So "Pricing" and "pricing " are one
+    tag, and slice 7's sets match exactly.
+  - **The filters are the address** (`?q=&rating=&tag=`), a plain GET form that works
+    before scripts load. The page redirects to the clean address, dropping empty fields
+    and values it does not understand (never an error). The tabs and actions keep them.
+  - **Search is one ILIKE** over the words, name and role in Postgres, across every row,
+    not MiniSearch over the 100 shown; `%`, `_` and `\` match only themselves (the
+    escape now shared with the responses search, db `like.ts`). No index: a project
+    holds at most 10,000.
+  - **The tab counts follow the filters**; "the newest 100 that match" when there are
+    more. The tag menu and the dialogs offer the project's 100 most used tags.
+  - **Migration 0043** adds `tags`; existing rows have none.
+- Change if: owners want to rename or merge a tag across a project, filter by several
+  tags, tags in the CSV import, or search ranked by relevance.
+
 ## 2026-12-22: Phase 8 slice 3 (approval queue)
 
 - Owner (as proposed, 2026-12-22):

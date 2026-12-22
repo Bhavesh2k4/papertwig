@@ -100,7 +100,12 @@ const OPEN: Record<string, string[]> = {
     "previewPostAction",
   ],
   // Testimonials (Phase 8 slice 1): collecting them is everyday work, as the board's switches.
-  "dashboard/(app)/projects/[slug]/testimonials/actions.ts": ["setCollectionAction"],
+  // Tags (slice 4): everyday work too.
+  "dashboard/(app)/projects/[slug]/testimonials/actions.ts": [
+    "setCollectionAction",
+    "tagTestimonialAction",
+    "addTagAction",
+  ],
   "dashboard/avatars/[testimonialId]/route.ts": ["GET"],
   "dashboard/(app)/route.ts": ["GET"],
   "dashboard/(app)/forms/route.ts": ["GET"],

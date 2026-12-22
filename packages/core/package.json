@@ -56,6 +56,7 @@
     "./submit": "./src/submit.ts",
     "./testimonial": "./src/testimonial.ts",
     "./testimonial-import": "./src/testimonial-import.ts",
+    "./testimonial-organise": "./src/testimonial-organise.ts",
     "./turnstile": "./src/turnstile.ts",
     "./upload": "./src/upload.ts",
     "./vote": "./src/vote.ts",
