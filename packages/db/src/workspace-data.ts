@@ -1,5 +1,5 @@
 import type { WorkspaceRecords } from "@papertwig/core";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { queueDomainCleanup } from "./custom-domain.ts";
 import { lockForms, queueFormCleanup } from "./form.ts";
 import type { Db } from "./outbox.ts";
@@ -12,6 +12,7 @@ import { outbox } from "./schema/outbox.ts";
 import { project } from "./schema/project.ts";
 import { usageCounter } from "./schema/usage.ts";
 import type { WorkspaceId } from "./tenant.ts";
+import { queueAvatarsDelete } from "./testimonial.ts";
 
 // Tenant repository for a workspace's own settings (Phase 2 slice 5): rename, export and
 // delete. Callers check the role (core canManageWorkspace); these scope every statement
@@ -118,9 +119,9 @@ export async function readWorkspaceExport(
 // transaction, sealed payloads included. A project created at the same moment either
 // commits first and is cascaded, or waits on the organization row and then fails its
 // foreign key check. Later phases add their own cleanup here (DECISIONS.md, slice 5):
-// published versions' KV copies go by one snapshot.delete job and stored files by one
-// files.delete job (`jobIds`), added after the workspace's other outbox rows are gone.
-// Their rows keep the deleted workspace's id, which has no foreign key, and hold only ids.
+// published versions' KV copies go by one snapshot.delete job and stored files (forms'
+// uploads, then testimonials' avatars) by files.delete jobs (`jobIds`), added after the
+// workspace's other outbox rows are gone. Their rows keep the deleted workspace's id, which has no foreign key, and hold only ids.
 export async function deleteWorkspace(
   workspaceId: WorkspaceId,
   db: Db,
@@ -132,6 +133,8 @@ export async function deleteWorkspace(
     await tx.delete(outbox).where(eq(outbox.workspaceId, workspaceId));
     const forms = await lockForms(workspaceId, tx, eq(form.workspaceId, workspaceId));
     const jobIds = await queueFormCleanup(workspaceId, tx, key, forms);
+    const avatars = await queueAvatarsDelete(workspaceId, tx, key, sql`true`);
+    if (avatars) jobIds.push(avatars);
     const domains = await queueDomainCleanup(
       workspaceId,
       tx,

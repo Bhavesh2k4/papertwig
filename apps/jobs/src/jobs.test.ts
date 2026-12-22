@@ -626,6 +626,8 @@ describe("files.delete handler", () => {
       `w/${ws}/f/${f1}/b`,
       `w/${ws}/f/${f2}/c`,
       `w/other/f/${f1}/d`,
+      `w/${ws}/t/${f1}/e`,
+      `w/other/t/${f1}/g`,
     ]);
     const files: FileStore = {
       ...noFiles,
@@ -647,15 +649,29 @@ describe("files.delete handler", () => {
     const { keys, at } = setup();
     await at({ formIds: [f1] });
     await at({ formIds: [f1] });
-    expect([...keys].sort()).toEqual([`w/other/f/${f1}/d`, `w/${ws}/f/${f2}/c`]);
+    expect([...keys].sort()).toEqual([
+      `w/other/f/${f1}/d`,
+      `w/other/t/${f1}/g`,
+      `w/${ws}/f/${f2}/c`,
+      `w/${ws}/t/${f1}/e`,
+    ]);
+  });
+
+  it("deletes the listed projects' avatars under the job's own workspace (Phase 8)", async () => {
+    const { keys, at } = setup();
+    await at({ projectIds: [f1] });
+    expect(keys.has(`w/${ws}/t/${f1}/e`)).toBe(false);
+    expect(keys.has(`w/other/t/${f1}/g`)).toBe(true);
+    expect(keys.size).toBe(5);
   });
 
   it("refuses a malformed payload and a job with no workspace", async () => {
     const { keys, at } = setup();
     await expect(at({ formIds: ["../x"] })).rejects.toBeInstanceOf(PermanentError);
     await expect(at({ formIds: [] })).rejects.toBeInstanceOf(PermanentError);
+    await expect(at({ projectIds: ["../x"] })).rejects.toBeInstanceOf(PermanentError);
     await expect(at({ formIds: [f1] }, null)).rejects.toBeInstanceOf(PermanentError);
-    expect(keys.size).toBe(4);
+    expect(keys.size).toBe(6);
   });
 });
 

@@ -59,7 +59,8 @@ the account, not the workspace, since 2026-12-16.)
 ## We do write ourselves
 
 Form schema, logic (rules, jumps, calculations, scoring, endings) and its expression
-evaluator, public form renderer (from shadcn parts), upload checks,
+evaluator, public form renderer (from shadcn parts), upload checks, removing photo metadata from
+avatars (`image-metadata.ts`, Phase 8; DECISIONS 2026-12-22),
 waitlist ranking, plan entitlements, tenant repositories, the embed loader, the QR
 code's SVG drawing (on `qrcode`'s grid; DECISIONS 2026-12-14), the theme colours worked
 out from two choices (`form-theme.ts`: no library checks contrast for every derived pair).

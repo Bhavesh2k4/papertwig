@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -25,6 +26,10 @@ export const project = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
+    // Dandelion Testimonials (Phase 8 slice 1): the collection form at `/testimonial` takes
+    // testimonials only while the owner has it on; off by default, so an unused project
+    // cannot collect spam.
+    testimonialsOpen: boolean("testimonials_open").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

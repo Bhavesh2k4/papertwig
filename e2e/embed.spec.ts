@@ -10,7 +10,7 @@ import {
   saved,
   signIn,
 } from "./form-helpers";
-import { uniqueIp } from "./sign-in-helpers";
+import { app, uniqueIp } from "./sign-in-helpers";
 
 // Phase 5 slice 1: the embed loader on a customer's site. The customer's page is served by
 // Playwright on its own origin; the loader and the form come from the local pages build.
@@ -148,6 +148,55 @@ test("an inline embed fits its form, ignores forged messages and submits", async
   await expect(open).toHaveAttribute("href", "/contact");
   await expect(open).toHaveAttribute("target", "_blank");
   await expect(form.getByLabel("Password")).toHaveCount(0);
+});
+
+// Phase 7's exit gate: the loader now also carries the feedback launcher (slice 9). A page
+// with both gets both, and the launcher changes nothing about the form's frame.
+test("a form and the feedback launcher on one page, from one loader, each work", async ({
+  page,
+  context,
+}) => {
+  test.slow();
+  const { host, formId, inline } = await publishedForm(page);
+  const slug = new URL(host).hostname.split(".")[0];
+  await page.goto(`${app}/dashboard/projects/${slug}/feedback`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Open feedback board" }).click();
+  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+
+  const { page: site, errors } = await customerPage(
+    context,
+    host,
+    `${inline}\n<div data-papertwig-feedback></div>`,
+  );
+  await expect(site.locator(`script[src="${host}/w.js"]`)).toHaveCount(1);
+  const form = site.frameLocator('iframe[title="Form"]');
+  await expect(form.getByLabel("Your name")).toBeVisible();
+  await expectFitted(site, form, "Form");
+
+  // The launcher opens and closes; the form's frame still fits its own form (Turnstile may
+  // still change the form's real height, so no fixed number).
+  const button = site.getByRole("button", { name: "What's new" });
+  await expect(button).toBeVisible();
+  await button.click();
+  const drawer = site.getByRole("dialog", { name: "What's new" });
+  await expect(drawer).toBeVisible();
+  const frame = site.frameLocator('iframe[title="What\'s new"]');
+  await expect(frame.getByRole("heading", { name: "What's new", level: 1 })).toBeVisible();
+  await expectFitted(site, form, "Form");
+  await site.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+
+  // The form still submits as before.
+  await form.getByLabel("Your name").fill("Ada");
+  await expect(form.locator("input[name=cf-turnstile-response]")).toHaveValue(/.+/, {
+    timeout: 15_000,
+  });
+  await form.getByRole("button", { name: "Submit" }).click();
+  await expect(form.getByRole("heading", { name: "Thank you" })).toBeVisible();
+  await expectFitted(site, form, "Form");
+  const rows = await query("select id from submission where form_id = $1", [formId]);
+  expect(rows).toHaveLength(1);
+  expect(errors).toEqual([]);
 });
 
 test("a popup opens from a button added later, closes on Escape and the backdrop", async ({

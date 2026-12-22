@@ -281,7 +281,9 @@ describe("deleting forms removes their files", () => {
     await insertUpload(db, wsA, answer(f.id), GB);
     const r = await deleteForm(wsA, db, key, f.id);
     if (!r.ok) throw new Error(r.error);
-    expect(await filesJob(r.jobIds)).toEqual([{ workspaceId: wsA, formIds: [f.id] }]);
+    expect(await filesJob(r.jobIds)).toEqual([
+      { workspaceId: wsA, formIds: [f.id], projectIds: [] },
+    ]);
     expect(await rows(f.id)).toHaveLength(0);
   });
 
@@ -291,14 +293,18 @@ describe("deleting forms removes their files", () => {
     await insertUpload(db, ws, answer(withFiles.id), GB);
     const p = await deleteProject(ws, db, key, withFiles.projectId);
     if (!p.ok) throw new Error(p.error);
-    expect(await filesJob(p.jobIds)).toEqual([{ workspaceId: ws, formIds: [withFiles.id] }]);
+    expect(await filesJob(p.jobIds)).toEqual([
+      { workspaceId: ws, formIds: [withFiles.id], projectIds: [] },
+    ]);
 
     const a = await liveForm(ws);
     await liveForm(ws); // no files
     await insertUpload(db, ws, answer(a.id), GB);
     const w = await deleteWorkspace(ws, db, key);
     if (!w.ok) throw new Error(w.error);
-    expect(await filesJob(w.jobIds)).toEqual([{ workspaceId: ws, formIds: [a.id] }]);
+    expect(await filesJob(w.jobIds)).toEqual([
+      { workspaceId: ws, formIds: [a.id], projectIds: [] },
+    ]);
     expect(await rows(a.id)).toHaveLength(0);
   });
 

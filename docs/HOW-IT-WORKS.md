@@ -70,7 +70,8 @@ unconfirmed; nothing is refused.
 - **Overview:** responses over a chosen range, forms count, busiest form, latest
   activity, tools. Top right: the pages host (opens it) and **New waitlist**, which turns
   into **Open waitlist** once the project has one.
-- **Feedback** and **Testimonials** pages say "Coming soon".
+- **Testimonials:** see Testimonials (Dandelion Testimonials) below. Feedback (Acorn
+  Feedback, Phase 7) is not described here yet.
 
 ## Forms (Pitcher Forms)
 
@@ -138,6 +139,24 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
 5. **Leaving:** the status page has a leave link; it asks before removing them.
 6. **Owner (Waitlist tab):** the list with places and referrals, top referrers, remove
    someone, export CSV.
+
+## Testimonials (Dandelion Testimonials)
+
+- **Empty:** "No testimonials yet" and **Turn on collection form**. Off by default; off,
+  `acme.papertwig.link/testimonial` is not found. Owner and members alike.
+- **On:** the form's link (copy), **Turn off** (nothing is deleted), and **Received** with
+  a count: the newest 100, each with photo or initials, name, role, stars, words, date and
+  "Waiting for approval". Nothing is public yet (approval is slice 3).
+- **The form** (a visitor): rating 1 to 5 stars, the testimonial (up to 2,000 characters),
+  name, optional role or company, optional photo (PNG, JPEG or WebP, up to 1 MB) and a box
+  to agree to it being published, which must be ticked. Turnstile and a honeypot as on
+  forms. Then "Thank you! Your testimonial is in."
+- **The photo:** its type is decided by its bytes (an SVG named `.png` is refused), and its
+  location, camera details and other metadata are removed before it is stored. The owner
+  sees it through a five-minute link on the pages host.
+- **Limits:** every testimonial counts (Free 15, Starter 1,000, Pro 10,000, across the
+  owner's workspaces); at the limit the form says it isn't taking testimonials right now.
+  A project locked after a downgrade shows the page but takes none.
 
 ## Webhooks (Settings › Webhooks)
 

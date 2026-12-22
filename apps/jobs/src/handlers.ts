@@ -37,7 +37,12 @@ import {
   viewsNoticeEmail,
   waitlistVerifyEmail,
 } from "@papertwig/email";
-import { deleteFilesUnder, type FileStore, formFilesPrefix } from "@papertwig/platform/files";
+import {
+  deleteFilesUnder,
+  type FileStore,
+  formFilesPrefix,
+  projectAvatarsPrefix,
+} from "@papertwig/platform/files";
 import { log } from "@papertwig/platform/log";
 import {
   deleteBoards,
@@ -225,6 +230,10 @@ export function createHandlers(deps: {
       if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
       for (const formId of parsed.data.formIds) {
         await deleteFilesUnder(deps.files, formFilesPrefix(job.workspaceId, formId));
+      }
+      // Testimonials' avatars (Phase 8 slice 1), by project.
+      for (const projectId of parsed.data.projectIds) {
+        await deleteFilesUnder(deps.files, projectAvatarsPrefix(job.workspaceId, projectId));
       }
     },
     // The daily summary: emails each owner once per job about the responses this job takes.

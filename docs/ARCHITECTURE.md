@@ -103,7 +103,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 
 | Table | Key columns and rules |
 |---|---|
-| `project` | workspace_id, name, slug (globally unique, used as subdomain, fixed once created), branding (added when pages use it) |
+| `project` | workspace_id, name, slug (globally unique, used as subdomain, fixed once created), testimonials_open (Phase 8 slice 1: the collection form takes testimonials; default off), branding (added when pages use it) |
 | `custom_domain` | workspace_id, project_id (unique: one per project; cascade), hostname (unique per workspace, and among rows past `pending`: the first to prove a name keeps it), token (the TXT ownership value), status (pending, connecting, active, paused), provider_id (Cloudflare's custom hostname id), detail (a short code from the last check), checked_at, connected_at |
 | `form` | workspace_id, project_id, kind (form, waitlist), name, slug, status (draft, published), draft_schema, draft_revision, published_version_id (one of its own versions), password_hash, qr_style (the Share tab's QR code design, jsonb, not versioned; null for the plain code) |
 | `form_version` | workspace_id, form_id, number (1, 2, 3 per form), schema; immutable (trigger) |
@@ -121,7 +121,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `changelog_post` | Slice 6: workspace_id, board_id (within the workspace, cascade), slug (unique per board; fixed once first published), title, body_md (Markdown, at most 20,000 characters), tags (any of new, improved, fixed), status (draft, published), published_at (the first publish, kept through unpublishing; set whenever published, a check), created_at, updated_at; no plan limit; from slice 7: notify_after (no email before it: 10 minutes after going from draft to published), notice_stopped_at (the month's emails ran out while sending) and unique (workspace_id, id) for the two tables below |
 | `changelog_post_idea` | Slice 7: workspace_id, post_id and idea_id (both within the workspace, cascade); primary key (post_id, idea_id); at most 20 a post (core); only the post's board's public ideas are saved |
 | `changelog_notice` | Slice 7: workspace_id, post_id and voter_id (both within the workspace, cascade), sent_at; primary key (post_id, voter_id): a voter is emailed once per post |
-| `testimonial` | workspace_id, project_id, author fields, rating, text, status, consent_at |
+| `testimonial` | Phase 8 slice 1: workspace_id, project_id (within the workspace, cascade), rating (1 to 5), text (1 to 2,000 characters), author_name (1 to 80), author_role (optional, up to 100), avatar_type (PNG, JPEG or WebP) and avatar_size (both or neither; up to 1 MB; not counted in file storage), status (pending, approved, rejected; only approved ones are ever public, slice 3), consent_at (required, a check), submit_key (unique per project: a retried submit is stored once); avatar in R2 at `w/<workspace>/t/<project>/<id>`; every row counts toward the plan's testimonials |
 | `wall` | workspace_id, project_id, slug, layout, filters |
 | `webhook_endpoint` | workspace_id, url, secret (sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the endpoint id), active, events (text[], at least one of core `WEBHOOK_EVENTS`; new endpoints all five, those made before Phase 7 slice 10 `form.response.created` only) |
 | `webhook_delivery` | workspace_id, endpoint_id (cascade), event, submission_id and submission_created_at for a response, or subject_id and subject_at (the idea, comment or post, and when the event happened) and detail (a status change's from and to) for a feedback event, one pair or the other (check `webhook_delivery_subject`; no foreign keys: a deleted row leaves its log line), status (pending, delivered, failed, gone, skipped), attempts, next_attempt_at (set only while pending), last_status_code, last_error (a short code), delivered_at; unique (endpoint_id, submission_id, event) and (endpoint_id, event, subject_id, subject_at); its id is the `webhook-id` header |
@@ -738,6 +738,23 @@ of each) and the top 5 open, planned or in-progress ideas of the board snapshot,
 opening it queries no database; `/embed/feedback/latest` answers the newest post's date.
 Both are not found while the board is closed or locked.
 
+**Testimonial collection** (Phase 8 slice 1; core `testimonial.ts`, pages `testimonial/`,
+lib `testimonial-submit.ts`, db `public-testimonial.ts`). The form is at `/testimonial` on
+the project's host once the owner turns it on (one query per view). It posts multipart
+form data, the optional avatar with it (1 MB plus 32 KB at most, read with a cap), to
+`/testimonial/submit`. In order: host, same origin, rate limit (the submit namespace),
+body, fields (consent must be "yes"), the avatar's type from its bytes (core `file-sniff`;
+PNG, JPEG or WebP only) and its metadata removed (core `image-metadata.ts`: EXIF, XMP,
+IPTC, text chunks and comments; a JPEG keeps only its Orientation), Turnstile, honeypot,
+the form on and the project not locked. The avatar goes to R2 under the new
+testimonial's id, then the row is saved in one transaction under the account's
+`testimonials` lock, within core `can("testimonial.create")`; a row not saved (closed,
+full, a repeat of the page's key, an error) removes the avatar. The owner opens an avatar
+through `/dashboard/avatars/<id>`, which signs a five-minute link (`FILE_LINK_KEY`) to
+`/files/avatar/<id>` on the pages host: inline, `nosniff`, a sandboxing CSP, never cached.
+Deleting a project or workspace locks its projects and adds a `files.delete` job with
+their ids (`projectIds`), which removes their avatar prefixes.
+
 **Jobs schedule** (DECISIONS 2026-12-18). Neon's free plan counts every hour the database
 is awake (100 a month a project), and it sleeps after 5 minutes without a query. So the
 jobs Worker's minute task touches the database only in check runs: every
@@ -817,7 +834,8 @@ pages. Rules and reasons: `DECISIONS.md` (slice 6).
   project's own listed custom domain, plus the embed's sites when embedded.
 - Sanitise rendered markdown; no raw HTML. No SVG uploads.
 - Uploads: type checked on the bytes, size and storage limits, served only from the
-  pages domain as attachments, never from the app domain.
+  pages domain as attachments, never from the app domain. Testimonial avatars (Phase 8):
+  images only, metadata removed, served inline only from the pages domain.
 - `postMessage` checks origin and message shape on both sides.
 - Escape CSV cells starting with `= + - @`, tab or carriage return.
 - Hash IP identifiers with a rotating secret; do not store raw IPs. Voter

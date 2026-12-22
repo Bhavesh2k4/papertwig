@@ -4,7 +4,8 @@
 //
 // Keys are `w/<workspace>/f/<form>/<upload>`: no visitor-chosen text, and everything of a
 // form sits under one prefix, so deleting a form (or project, or workspace) deletes its
-// files by listing that prefix.
+// files by listing that prefix. A testimonial's avatar (Phase 8 slice 1) is
+// `w/<workspace>/t/<project>/<testimonial>`, under its project's prefix the same way.
 
 /** The parts of an R2 bucket binding used here, so this file needs no Workers types. */
 export type FileStore = {
@@ -28,6 +29,14 @@ export function fileKey(workspaceId: string, formId: string, uploadId: string): 
 
 export function formFilesPrefix(workspaceId: string, formId: string): string {
   return `w/${workspaceId}/f/${formId}/`;
+}
+
+export function avatarKey(workspaceId: string, projectId: string, testimonialId: string): string {
+  return `${projectAvatarsPrefix(workspaceId, projectId)}${testimonialId}`;
+}
+
+export function projectAvatarsPrefix(workspaceId: string, projectId: string): string {
+  return `w/${workspaceId}/t/${projectId}/`;
 }
 
 export async function putFile(
@@ -59,7 +68,7 @@ const LIST_LIMIT = 1000;
 
 /** Deletes every file under the prefix, page by page. Returns how many it deleted. */
 export async function deleteFilesUnder(store: FileStore, prefix: string): Promise<number> {
-  if (!/^w\/[^/]+\/f\/[^/]+\/$/.test(prefix)) throw new Error("Refusing an unexpected prefix");
+  if (!/^w\/[^/]+\/[ft]\/[^/]+\/$/.test(prefix)) throw new Error("Refusing an unexpected prefix");
   let deleted = 0;
   // Each page is deleted before the next is listed, so listing again from the start
   // (no cursor) always sees what is left.

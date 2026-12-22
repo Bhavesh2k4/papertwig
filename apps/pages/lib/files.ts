@@ -1,3 +1,4 @@
+import type { ServedAvatar } from "@papertwig/db/public-testimonial";
 import type { ServedFile } from "@papertwig/db/public-upload";
 import { type HostSite, projectOfHost } from "./host.ts";
 
@@ -62,16 +63,63 @@ export async function handleFile(
   return new Response(stored.body, {
     headers: {
       ...cors,
+      ...SAFE_FILE_HEADERS,
       "content-type": file.contentType,
       "content-length": String(stored.size),
       "content-disposition": contentDisposition(isPicture ? "inline" : "attachment", file.name),
-      "x-content-type-options": "nosniff",
-      "content-security-policy": "default-src 'none'; frame-ancestors 'none'; sandbox",
-      "referrer-policy": "no-referrer",
       // Pictures show in forms and in the dashboard's preview (another site); a visitor's
       // file is only ever opened here, by the owner, and never kept in a shared cache.
       "cross-origin-resource-policy": isPicture ? "cross-origin" : "same-origin",
       "cache-control": isPicture ? "public, max-age=3600" : "private, no-store",
+    },
+  });
+}
+
+/** Stop a browser from running a stored file as a page, whatever is in it. */
+const SAFE_FILE_HEADERS = {
+  "x-content-type-options": "nosniff",
+  "content-security-policy": "default-src 'none'; frame-ancestors 'none'; sandbox",
+  "referrer-policy": "no-referrer",
+} as const;
+
+export type AvatarDeps = {
+  site: HostSite;
+  find: (projectSlug: string, testimonialId: string) => Promise<ServedAvatar | null>;
+  checkLink: FileDeps["checkLink"];
+  get: (avatar: ServedAvatar) => Promise<{ body: ReadableStream; size: number } | null>;
+};
+
+/**
+ * A testimonial's avatar (Phase 8 slice 1): only with a short-lived link the app Worker
+ * signed after checking the owner, as a visitor's file, while no testimonial is public
+ * (slice 3). Shown inline, as an image in the dashboard (another site), never cached.
+ */
+export async function handleAvatar(
+  request: Request,
+  testimonialId: string,
+  deps: AvatarDeps,
+): Promise<Response> {
+  const host = request.headers.get("host");
+  const projectSlug = host ? await projectOfHost(deps.site, host) : null;
+  if (!projectSlug || !UUID.test(testimonialId)) return text(404, "File not found.");
+  const avatar = await deps.find(projectSlug, testimonialId);
+  if (!avatar) return text(404, "File not found.");
+  const url = new URL(request.url);
+  const query = { expires: url.searchParams.get("expires"), sig: url.searchParams.get("sig") };
+  if (!(await deps.checkLink(avatar.id, query))) {
+    return text(403, "This link has expired. Open it again from your dashboard.");
+  }
+  const stored = await deps.get(avatar);
+  if (!stored) return text(404, "File not found.");
+  const ext = avatar.contentType.split("/")[1] ?? "img";
+  return new Response(stored.body, {
+    headers: {
+      ...SAFE_FILE_HEADERS,
+      "content-type": avatar.contentType,
+      "content-length": String(stored.size),
+      "content-disposition": contentDisposition("inline", `avatar.${ext === "jpeg" ? "jpg" : ext}`),
+      "cross-origin-resource-policy": "cross-origin",
+      "cache-control": "private, no-store",
     },
   });
 }

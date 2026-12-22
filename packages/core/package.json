@@ -54,6 +54,7 @@
     "./response-export": "./src/response-export.ts",
     "./self-visit": "./src/self-visit.ts",
     "./submit": "./src/submit.ts",
+    "./testimonial": "./src/testimonial.ts",
     "./turnstile": "./src/turnstile.ts",
     "./upload": "./src/upload.ts",
     "./vote": "./src/vote.ts",

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  avatarKey,
   deleteFiles,
   deleteFilesUnder,
   type FileStore,
   fileKey,
   formFilesPrefix,
   getFile,
+  projectAvatarsPrefix,
   putFile,
 } from "./files.ts";
 
@@ -64,9 +66,20 @@ describe("files", () => {
     expect(await deleteFilesUnder(store, formFilesPrefix("ws", "f1"))).toBe(0);
   });
 
-  it("refuses a prefix wider than one form", async () => {
+  it("deletes a project's avatars and nothing else", async () => {
     const store = memoryStore();
-    for (const prefix of ["", "w/", "w/ws/", "w/ws/f/", "w/ws/f/f1"]) {
+    await putFile(store, avatarKey("ws", "p1", "t1"), new Uint8Array(1), "image/png");
+    await putFile(store, avatarKey("ws", "p2", "t2"), new Uint8Array(1), "image/png");
+    await putFile(store, fileKey("ws", "p1", "u1"), new Uint8Array(1), "image/png");
+    expect(avatarKey("ws", "p1", "t1")).toBe("w/ws/t/p1/t1");
+    expect(await deleteFilesUnder(store, projectAvatarsPrefix("ws", "p1"))).toBe(1);
+    expect(await getFile(store, avatarKey("ws", "p2", "t2"))).not.toBeNull();
+    expect(await getFile(store, fileKey("ws", "p1", "u1"))).not.toBeNull();
+  });
+
+  it("refuses a prefix wider than one form or project", async () => {
+    const store = memoryStore();
+    for (const prefix of ["", "w/", "w/ws/", "w/ws/f/", "w/ws/f/f1", "w/ws/t/", "w/ws/x/p/"]) {
       await expect(deleteFilesUnder(store, prefix)).rejects.toThrow(/unexpected prefix/);
     }
   });
