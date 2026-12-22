@@ -39,7 +39,8 @@ preview and production with the next deploy.
   merge moves comments and deletes the old copy, cleanup, A/B isolation), e2e
   `feedback.spec.ts` (comment by email, then one click; another browser sees none
   before; board count; phone width; merged link redirect; 404), full e2e 168 (166 at first; the two that failed, dashboard keyboard tests this
-  slice doesn't touch, pass on a rerun), build,
+  slice doesn't touch, pass on a rerun; the waitlist one, flaky on main too, now waits for
+  focus to return after Escape and passed 10 runs in a row), build,
   screenshots at 390 and 1440px. Not tested: a real KV copy (no jobs Worker in e2e), an
   idea near 500 comments.
 
