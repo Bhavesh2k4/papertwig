@@ -1,3 +1,4 @@
+import type { WebhookEventName } from "@papertwig/core/webhook-rules";
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import type { Db, Tx } from "./outbox.ts";
 import { form } from "./schema/form.ts";
@@ -5,7 +6,8 @@ import { webhookEndpoint, webhookEndpointForm } from "./schema/webhook.ts";
 import type { WorkspaceId } from "./tenant.ts";
 
 // Tenant repository for which forms each webhook receives (Phase 5b): all of the
-// workspace's forms (the default), or only those chosen. Every statement is scoped by the
+// workspace's forms (the default), or only those chosen; and which events (Phase 7 slice
+// 10, set with the forms). Every statement is scoped by the
 // workspace, so another workspace's endpoint or form reads as not found.
 
 /** What an endpoint receives; `formIds` is empty when it receives all forms. */
@@ -58,19 +60,22 @@ async function addForms(
 
 /**
  * Sets an endpoint to all forms, or to only `formIds`; ids of forms not in the workspace
- * are left out. False when the endpoint is not found.
+ * are left out. With `events` (at least one, checked by the caller), what it receives too.
+ * False when the endpoint is not found.
  */
 export async function setWebhookForms(
   workspaceId: WorkspaceId,
   db: Db,
   id: string,
-  choice: { allForms: true } | { allForms: false; formIds: string[] },
+  choice: ({ allForms: true } | { allForms: false; formIds: string[] }) & {
+    events?: WebhookEventName[];
+  },
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     if (!(await lockEndpoint(tx, workspaceId, id))) return false;
     await tx
       .update(webhookEndpoint)
-      .set({ allForms: choice.allForms })
+      .set({ allForms: choice.allForms, ...(choice.events ? { events: choice.events } : {}) })
       .where(and(eq(webhookEndpoint.workspaceId, workspaceId), eq(webhookEndpoint.id, id)));
     await tx
       .delete(webhookEndpointForm)

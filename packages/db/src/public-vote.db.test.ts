@@ -59,7 +59,7 @@ async function board1() {
   if (!opened.ok) throw new Error(opened.error);
   const boardId = (await getBoard(ws, db, p.id))?.id ?? "";
   const idea1 = await approved(ws, p, "Dark mode");
-  const pending = await submitIdea(db, p.slug, {
+  const pending = await submitIdea(db, key, p.slug, {
     title: "Later",
     details: "",
     categoryId: null,
@@ -72,7 +72,7 @@ async function board1() {
 }
 
 async function approved(ws: WorkspaceId, p: Project, title: string): Promise<string> {
-  const r = await submitIdea(db, p.slug, {
+  const r = await submitIdea(db, key, p.slug, {
     title,
     details: "",
     categoryId: null,

@@ -47,6 +47,7 @@ const deps = {
   takeEmail: async () => true,
   recalculatePositions: async () => 0,
   fanOutWebhooks: async () => 0,
+  fanOutFeedbackWebhooks: async () => 0,
   checkDomain: async () => null,
   followDomain: async () => "0190a000-0000-7000-8000-0000000000ff",
   removeDomains: async () => true,
@@ -458,6 +459,7 @@ describe("snapshot handlers", () => {
       takeEmail: deps.takeEmail,
       recalculatePositions: deps.recalculatePositions,
       fanOutWebhooks: deps.fanOutWebhooks,
+      fanOutFeedbackWebhooks: deps.fanOutFeedbackWebhooks,
       checkDomain: deps.checkDomain,
       followDomain: deps.followDomain,
       removeDomains: deps.removeDomains,
@@ -735,6 +737,73 @@ describe("webhook.fanout handler", () => {
     await expect(handle(fanJob({ submissionId: "x" }), tx)).rejects.toBeInstanceOf(PermanentError);
     await expect(handle(fanJob(payload, null), tx)).rejects.toBeInstanceOf(PermanentError);
     expect(fanOutWebhooks).not.toHaveBeenCalled();
+  });
+});
+
+describe("webhook.feedback handler (slice 10)", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const ws = "w-row";
+  const feedbackJob = (data: unknown, workspaceId: string | null = ws): OutboxJob => ({
+    id: "0190a000-0000-7000-8000-000000000010",
+    workspaceId,
+    topic: "webhook.feedback",
+    attempts: 1,
+    data,
+  });
+  const change = {
+    event: "feedback.idea.status_changed",
+    subjectId: "0190a000-0000-7000-8000-0000000000bb",
+    subjectAt: "2026-12-22T10:00:00.000Z",
+    detail: { from: "pending", to: "open" },
+  };
+  const created = {
+    event: "feedback.idea.created",
+    subjectId: "0190a000-0000-7000-8000-0000000000cc",
+    subjectAt: "2026-12-22T09:00:00.000Z",
+  };
+
+  it("adds the events' deliveries for the outbox row's workspace, then starts a send", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const fanOutFeedbackWebhooks = vi.fn(async () => 2);
+    const later = vi.fn();
+    const handlers = createHandlers({
+      ...deps,
+      send: vi.fn(),
+      from: "x",
+      fanOutFeedbackWebhooks,
+      later,
+    });
+    await handlers["webhook.feedback"](feedbackJob({ events: [change, created] }), tx);
+    expect(fanOutFeedbackWebhooks).toHaveBeenCalledWith(tx, ws, [
+      { ...change, subjectAt: new Date(change.subjectAt) },
+      { ...created, subjectAt: new Date(created.subjectAt) },
+    ]);
+    expect(later).toHaveBeenCalledExactlyOnceWith(WEBHOOKS_SEND, 0);
+  });
+
+  it("starts no send when no delivery was added", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const later = vi.fn();
+    const handlers = createHandlers({ ...deps, send: vi.fn(), from: "x", later });
+    await handlers["webhook.feedback"](feedbackJob({ events: [created] }), tx);
+    expect(later).not.toHaveBeenCalled();
+  });
+
+  it("fails for good on a bad payload or a row without a workspace", async () => {
+    const fanOutFeedbackWebhooks = vi.fn(async () => 1);
+    const handlers = createHandlers({ ...deps, send: vi.fn(), from: "x", fanOutFeedbackWebhooks });
+    const handle = handlers["webhook.feedback"];
+    for (const bad of [
+      { events: [] },
+      { events: [{ ...created, event: "form.response.created" }] },
+      { events: [{ ...change, detail: { from: "x", to: "y" } }] },
+    ]) {
+      await expect(handle(feedbackJob(bad), tx)).rejects.toBeInstanceOf(PermanentError);
+    }
+    await expect(handle(feedbackJob({ events: [created] }, null), tx)).rejects.toBeInstanceOf(
+      PermanentError,
+    );
+    expect(fanOutFeedbackWebhooks).not.toHaveBeenCalled();
   });
 });
 

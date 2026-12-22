@@ -88,6 +88,8 @@ export {
   DomainCheckPayload,
   DomainRemovePayload,
   errorCode,
+  FEEDBACK_EVENTS_PER_JOB,
+  FeedbackWebhookEvent,
   FilesDeletePayload,
   FormSnapshotPayload,
   MAX_ATTEMPTS,
@@ -107,6 +109,7 @@ export {
   WaitlistPositionsPayload,
   WaitlistVerifyPayload,
   WebhookFanoutPayload,
+  WebhookFeedbackPayload,
 } from "./outbox.ts";
 export {
   formUrl,

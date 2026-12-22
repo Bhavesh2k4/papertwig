@@ -9,6 +9,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { markCommentsDue } from "./comment-copy.ts";
 import { type OwnerIdea, queue, selectOwnerIdeas } from "./feedback.ts";
+import { queueFeedbackWebhooks, statusChange } from "./feedback-webhook.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { board, comment, idea, ideaCategory, vote, voter } from "./schema/feedback.ts";
 import type { WorkspaceId } from "./tenant.ts";
@@ -159,11 +160,22 @@ export async function mergeIdea(
       .update(idea)
       .set({ mergedIntoId: targetId })
       .where(and(eq(idea.workspaceId, workspaceId), eq(idea.mergedIntoId, sourceId)));
-    await tx
+    const [declined] = await tx
       .update(idea)
       .set({ status: "declined", mergedIntoId: targetId, statusChangedAt: sql`now()` })
-      .where(and(eq(idea.workspaceId, workspaceId), eq(idea.id, sourceId)));
-    return { ok: true, jobIds: await queue(workspaceId, tx, key, projectId) };
+      .where(and(eq(idea.workspaceId, workspaceId), eq(idea.id, sourceId)))
+      .returning({ at: idea.statusChangedAt });
+    const events =
+      declined?.at && source.status !== "declined"
+        ? [statusChange(sourceId, declined.at, source.status, "declined")]
+        : [];
+    return {
+      ok: true,
+      jobIds: [
+        ...(await queue(workspaceId, tx, key, projectId)),
+        ...(await queueFeedbackWebhooks(tx, workspaceId, key, events)),
+      ],
+    };
   });
 }
 
@@ -239,18 +251,26 @@ export async function addCustomerIdea(
       : [];
     const voterId = await upsertVoter(workspaceId, tx, projectId, input);
     const ideaId = uuidv7();
-    await tx.insert(idea).values({
-      id: ideaId,
-      workspaceId,
-      boardId: row.id,
-      categoryId: category?.id ?? null,
-      authorVoterId: voterId,
-      title: input.title,
-      details: input.details,
-      status: "open",
-    });
+    const [made] = await tx
+      .insert(idea)
+      .values({
+        id: ideaId,
+        workspaceId,
+        boardId: row.id,
+        categoryId: category?.id ?? null,
+        authorVoterId: voterId,
+        title: input.title,
+        details: input.details,
+        status: "open",
+      })
+      .returning({ createdAt: idea.createdAt });
+    if (!made) throw new Error("idea insert returned no row");
     await tx.insert(vote).values({ workspaceId, ideaId, voterId, confirmedAt: sql`now()` });
-    return { ok: true, ideaId, jobIds: await queue(workspaceId, tx, key, projectId) } as const;
+    const webhooks = await queueFeedbackWebhooks(tx, workspaceId, key, [
+      { event: "feedback.idea.created", subjectId: ideaId, subjectAt: made.createdAt },
+    ]);
+    const jobIds = [...(await queue(workspaceId, tx, key, projectId)), ...webhooks];
+    return { ok: true, ideaId, jobIds } as const;
   });
 }
 

@@ -9,6 +9,7 @@ import { canonicalEmail } from "@papertwig/core/waitlist-referral";
 import { and, eq, gt, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { markCommentsDue } from "./comment-copy.ts";
+import { queueFeedbackWebhooks } from "./feedback-webhook.ts";
 import { type Db, insertResolvedOutbox, type Tx } from "./outbox.ts";
 import { boardOfSlug, queueBoardSnapshots, type SlugBoard } from "./public-board.ts";
 import { board, comment, idea, vote, voter } from "./schema/feedback.ts";
@@ -219,13 +220,19 @@ export async function emailVoter(
  * is, on this host's project, and their waiting votes and comments (slice 4); the link then
  * works no more. The voter's id for the browser's cookie, the rebuild to enqueue when
  * something now shows, and the idea of the newest comment confirmed, to go back to. Null
- * when the link isn't live here.
+ * when the link isn't live here. `webhookJobIds`: the comments' webhooks (slice 10), to
+ * enqueue now.
  */
 export async function confirmVoter(
   db: Db,
   key: CryptoKey,
   input: { projectSlug: string; tokenHash: string; now: Date },
-): Promise<{ voterId: string; jobIds: string[]; commentIdeaId: string | null } | null> {
+): Promise<{
+  voterId: string;
+  jobIds: string[];
+  webhookJobIds: string[];
+  commentIdeaId: string | null;
+} | null> {
   return db.transaction(async (tx) => {
     const [row] = await tx
       .select({ id: voter.id, workspaceId: voter.workspaceId, projectId: voter.projectId })
@@ -263,7 +270,7 @@ export async function confirmVoter(
       .where(
         and(eq(comment.workspaceId, ws), eq(comment.voterId, row.id), isNull(comment.confirmedAt)),
       )
-      .returning({ ideaId: comment.ideaId, createdAt: comment.createdAt });
+      .returning({ id: comment.id, ideaId: comment.ideaId, createdAt: comment.createdAt });
     await markCommentsDue(tx, ws, [...new Set(posted.map((p) => p.ideaId))]);
     const newest = posted.reduce<(typeof posted)[number] | null>(
       (a, b) => (a && a.createdAt >= b.createdAt ? a : b),
@@ -277,7 +284,17 @@ export async function confirmVoter(
             and(eq(board.workspaceId, ws), eq(board.projectId, row.projectId)) ?? sql`false`,
           )
         : [];
-    return { voterId: row.id, jobIds, commentIdeaId: newest?.ideaId ?? null };
+    const webhookJobIds = await queueFeedbackWebhooks(
+      tx,
+      ws,
+      key,
+      posted.map((p) => ({
+        event: "feedback.comment.created" as const,
+        subjectId: p.id,
+        subjectAt: p.createdAt,
+      })),
+    );
+    return { voterId: row.id, jobIds, webhookJobIds, commentIdeaId: newest?.ideaId ?? null };
   });
 }
 

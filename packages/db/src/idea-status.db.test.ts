@@ -53,7 +53,7 @@ async function setup() {
   const opened = await openBoard(ws, db, key, p.id);
   if (!opened.ok) throw new Error(opened.error);
   const add = async (title: string) => {
-    const r = await submitIdea(db, p.slug, {
+    const r = await submitIdea(db, key, p.slug, {
       title,
       details: "",
       categoryId: null,

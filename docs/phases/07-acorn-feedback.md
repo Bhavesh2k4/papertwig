@@ -75,11 +75,12 @@ No new frequent cron touches the database.
    - [x] A comment from an unverified person is never shown.
          (`public-comment.db.test.ts`: unconfirmed, not in the copy or the count;
          `e2e/feedback.spec.ts`: another browser sees none until the link is opened)
-   - [ ] A hidden comment is gone from the page, the launcher and webhooks (from the next
+   - [x] A hidden comment is gone from the page, the launcher and webhooks (from the next
          snapshot, within about a minute). The page: done (`comment-owner.db.test.ts`:
          gone from the copy and the count at the forced rebuild; `e2e/feedback.spec.ts`).
-         The launcher: done, it shows no comments at all (slice 9). Webhooks (slice 10)
-         are ticked there.
+         The launcher: done, it shows no comments at all (slice 9). Webhooks: done
+         (slice 10, `feedback-webhook.db.test.ts`: hidden or still waiting reads as gone,
+         never sent).
 5. **Roadmap.** Statuses (open, planned, in progress, shipped, declined) and the roadmap
    view (planned, in progress, shipped).
    Built 2026-12-22 (DECISIONS): the owner sets the status on the idea's dashboard page;
@@ -122,6 +123,11 @@ No new frequent cron touches the database.
    board is closed or locked; the code in Feedback › Settings › Add to your site; every
    plan. Opening it counts no view yet (Phase 9).
 10. **Webhooks** for new post, new idea, new comment and status change.
+   Built 2026-12-22 (DECISIONS): four events beside form responses, chosen per endpoint
+   in Settings › Webhooks › Choose events (older endpoints keep form responses only); a
+   new idea on submission, every status change with from and to, a comment once it
+   shows, a post's first publish; gone before sending is never sent; authors' names and
+   emails in the body, no voter lists; the same plans as form webhooks.
 
 Public pages show a name only if the person gave one ("Someone" otherwise), vote counts
 but no list of voters, and never an email; the owner sees everyone in the dashboard.

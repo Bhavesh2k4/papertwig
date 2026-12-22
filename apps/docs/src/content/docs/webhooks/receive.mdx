@@ -1,13 +1,15 @@
 ---
 title: Receive webhooks
-description: Get each new form response on your server as a signed POST request.
+description: Get new form responses and feedback on your server as signed POST requests.
 ---
 
 import { Code } from "@astrojs/starlight/components";
 import example from "../../../snippets/example-body.json?raw";
+import feedback from "../../../snippets/feedback-example-body.json?raw";
 
-A webhook sends each new response to your server as it arrives, so you can add it to a
-spreadsheet, a CRM or your own database. Webhooks come with the Starter and Pro plans.
+A webhook sends each new response, and what happens on your feedback boards, to your
+server as it happens, so you can add it to a spreadsheet, a CRM, a chat channel or your
+own database. Webhooks come with the Starter and Pro plans.
 
 ## Add a webhook
 
@@ -16,12 +18,14 @@ spreadsheet, a CRM or your own database. Webhooks come with the Starter and Pro 
    and local addresses are refused.
 3. Copy the **signing secret** that appears. It starts with `whsec_` and is shown only
    once. Keep it on your server, for example in an environment variable.
-4. Choose which forms it receives: all of them, or only the ones you pick. A form's own
-   **Settings** tab can turn a webhook on or off for that form too.
+4. A new webhook sends every event. To change that, choose **Choose events** on its row
+   and tick the ones you want. With **Form responses** ticked, choose which forms: all of
+   them, or only the ones you pick. A form's own **Settings** tab can turn a webhook on or
+   off for that form too.
 
 ## What we send
 
-For each new response, a `POST` with a JSON body and these headers:
+For each event, a `POST` with a JSON body and these headers:
 
 | Header | What it holds |
 | --- | --- |
@@ -30,8 +34,20 @@ For each new response, a `POST` with a JSON body and these headers:
 | `webhook-timestamp` | When this attempt was sent, in Unix seconds. |
 | `webhook-signature` | The signature of the ID, timestamp and body. [Verify it](/webhooks/verify/) before you trust the request. |
 
-The body follows the [Standard Webhooks](https://www.standardwebhooks.com/) format. The
-only event so far is `form.response.created`:
+The body follows the [Standard Webhooks](https://www.standardwebhooks.com/) format:
+`type` names the event, `timestamp` says when it happened and `data` holds the rest.
+
+| Event | Sent when |
+| --- | --- |
+| `form.response.created` | A form or waitlist gets a new response. |
+| `feedback.idea.created` | Someone suggests an idea (it is waiting for your approval), or you add one for a customer. |
+| `feedback.idea.status_changed` | An idea's status changes: approved, declined, merged, moved on the roadmap, or shipped by a changelog post. |
+| `feedback.comment.created` | A comment shows on the board (after its writer confirms their email). |
+| `feedback.post.published` | A changelog post is published for the first time. |
+
+### Form responses
+
+A new response's body:
 
 <Code code={example} lang="json" title="Example body" />
 
@@ -41,6 +57,28 @@ only event so far is `form.response.created`:
 - `hidden` holds the form's hidden fields, such as values passed in the form's link.
 - `files` lists uploaded files by name, size and type. Their links are not sent: open them
   from the dashboard.
+
+### Feedback
+
+Every feedback body names its `project`, so one webhook can take all your projects. An
+idea's status change:
+
+<Code code={feedback} lang="json" title="Example body" />
+
+- `idea` is the idea as it is when sent: `status`, `votes` (confirmed votes), `category`
+  (or `null`) and `author` (the name and email they gave, or `null` for an idea with no
+  author). Voters are never listed. `url` is its public page, `null` while it is not on
+  the board (waiting for approval or declined).
+- `from` and `to` are the statuses before and after: `pending` (waiting for approval),
+  `open`, `planned`, `in_progress`, `shipped` or `declined`.
+- `feedback.idea.created` sends the same `idea` without `from` and `to`.
+- `feedback.comment.created` sends `idea` (its `id`, `title` and `url`) and `comment`
+  (`id`, `body`, `createdAt` and `author`).
+- `feedback.post.published` sends `post`: `id`, `title`, `slug`, `url`, `tags`, `body` (as
+  written, in Markdown), `publishedAt` and `ideaIds`, the ideas it shipped.
+
+An idea, comment or post that is deleted, hidden or taken back to a draft before its
+delivery is sent is never sent. It shows as **Deleted before sending** in the log.
 
 ## Answer quickly
 
@@ -60,8 +98,8 @@ Deliveries older than 30 days are deleted.
 
 From the webhook's row on the Webhooks page:
 
-- **Turn off** stops sending: new responses are not sent, and deliveries still waiting
-  show as **Not sent**. **Turn on** starts again from the next response.
+- **Turn off** stops sending: new events are not sent, and deliveries still waiting
+  show as **Not sent**. **Turn on** starts again from the next event.
 - **New secret** replaces the signing secret. The old one stops working at once, so
   update your server straight away.
 - **Delete** removes the webhook and its delivery log.

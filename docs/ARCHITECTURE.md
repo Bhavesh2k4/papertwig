@@ -123,8 +123,8 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `changelog_notice` | Slice 7: workspace_id, post_id and voter_id (both within the workspace, cascade), sent_at; primary key (post_id, voter_id): a voter is emailed once per post |
 | `testimonial` | workspace_id, project_id, author fields, rating, text, status, consent_at |
 | `wall` | workspace_id, project_id, slug, layout, filters |
-| `webhook_endpoint` | workspace_id, url, secret (sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the endpoint id), active; no events column while there is one event |
-| `webhook_delivery` | workspace_id, endpoint_id (cascade), event, submission_id and submission_created_at (no foreign key: a deleted response leaves its log line), status (pending, delivered, failed, gone, skipped), attempts, next_attempt_at (set only while pending), last_status_code, last_error (a short code), delivered_at; unique (endpoint_id, submission_id, event); its id is the `webhook-id` header |
+| `webhook_endpoint` | workspace_id, url, secret (sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the endpoint id), active, events (text[], at least one of core `WEBHOOK_EVENTS`; new endpoints all five, those made before Phase 7 slice 10 `form.response.created` only) |
+| `webhook_delivery` | workspace_id, endpoint_id (cascade), event, submission_id and submission_created_at for a response, or subject_id and subject_at (the idea, comment or post, and when the event happened) and detail (a status change's from and to) for a feedback event, one pair or the other (check `webhook_delivery_subject`; no foreign keys: a deleted row leaves its log line), status (pending, delivered, failed, gone, skipped), attempts, next_attempt_at (set only while pending), last_status_code, last_error (a short code), delivered_at; unique (endpoint_id, submission_id, event) and (endpoint_id, event, subject_id, subject_at); its id is the `webhook-id` header |
 | `outbox` | workspace_id, topic, payload, attempts, processed_at |
 | `billing_customer` | user_id (primary key; the account pays, not the workspace), provider, provider_customer_id (unique per provider), checked_at (the billing check's last look for its subscription); made just before the person's first checkout, so the portal can open |
 | `subscription` | user_id (primary key), provider, provider_customer_id, provider_subscription_id (unique per provider), plan_key (starter, pro), status (pending, active, past_due, on_hold, paused, cancelled, failed, expired), interval (monthly, yearly), current_period_end, cancel_at_period_end, scheduled_plan_key, scheduled_interval and scheduled_at (a switch waiting for the period's end: all three or none), status_since, payment_failed_at (first failure since last paid), pending_plan_key, pending_interval, pending_payment_id and pending_since (an upgrade waiting for its payment: all four or none), upgrade_failed_plan_key and upgrade_failed_at, checked_at (the billing check's last comparison with the provider), extra_domains (Pro's extra custom domains paid for, 0 to 1000) and scheduled_extra_domains (what a waiting change leaves; set exactly when scheduled_plan_key is); a workspace's plan is decided by core `planOf` from these and the time now (see Billing) |
@@ -354,25 +354,45 @@ reject private, loopback and link-local targets, 10-second timeout, exponential 
 dead-letter after the last attempt. Settings › Webhooks (`/dashboard/settings/webhooks`,
 owner only): add (within `plans.ts` `webhooks`; Free has none), turn off or on, new
 secret (shown once, replaces the old at once), delete, and each endpoint's last 50
-deliveries with "Send again" for a finished one (same `webhook-id`). One event,
+deliveries with "Send again" for a finished one (same `webhook-id`). Each endpoint
+takes the events ticked in "Choose events" (`webhook_endpoint.events`, Phase 7 slice 10).
 `form.response.created`: an accepted response to a form or waitlist (not spam, not over
 the cap, not a waitlist rejoin). The submit transaction writes a `webhook.fanout` outbox
-row only when the plan has webhooks and an endpoint that receives the form is on; its job
+row only when the plan has webhooks and an endpoint that takes responses and receives the
+form is on; its job
 adds one pending `webhook_delivery` per active endpoint within the plan (the oldest) that
 receives the response's form. An endpoint receives all forms (`all_forms`, the default) or
 only those in `webhook_endpoint_form` (Phase 5b): chosen on Settings › Webhooks ("Choose
-forms") or switched per form in the form's Settings › Webhooks. Once the fan-out job has
+events", with Form responses ticked) or switched per form in the form's Settings ›
+Webhooks, which lists only endpoints that take responses. Acorn Feedback's four events
+(slice 10): `feedback.idea.created` (a visitor's idea, waiting for approval, or one the
+owner adds for a customer), `feedback.idea.status_changed` (every change, with from and
+to: approve, decline, merge, roadmap moves, shipped by a post; setting the same status
+sends nothing), `feedback.comment.created` (when it shows: at once from a known browser,
+or when the email link is opened) and `feedback.post.published` (the first publish only:
+the update returns `published_at = now()`, true only when this publish set the date). The
+transaction that made the change writes a `webhook.feedback` outbox row (up to 25 events
+each) when an active endpoint takes one of them (db `feedback-webhook.ts`); the pages
+Worker enqueues it at once, not with the board's delayed rebuild. Its job adds one pending
+delivery per event and active endpoint within the plan that takes it, once (unique on
+endpoint, event, subject and time). Once the fan-out job has
 saved a response's deliveries it queues a `webhooks.send` task; that run (and each check
 run, and a wake-up queued for each retry's time) claims up to 8 due deliveries (`for
 update skip locked`, held two minutes; a full run queues another),
-reads each endpoint and the response as it is now (deleted or moved to Spam: `gone`,
-never sent), sends them together and records each outcome; it waits 1, 5, 30 min, 2 h,
+reads each endpoint and the response or feedback row as it is now (a response deleted
+or moved to Spam, an idea deleted, a comment hidden or deleted, a post deleted or back to
+a draft: `gone`, "Deleted before sending", never sent; nothing already sent is recalled),
+sends them together and records each outcome; it waits 1, 5, 30 min, 2 h,
 8 h, so six tries, then `failed`. Before each send the host is resolved over DNS over
 HTTPS (`cloudflare-dns.com`) and every A and AAAA address must be public
 (core `isPublicAddress`); the URL rule (core `webhookUrl`) is checked on save and again
 before each send. The body: form id and name, response id and time, every question of
 the version it answered (`value` as stored, `text` as the dashboard shows it), hidden
-fields and file names (never links). Logs carry the delivery id, try, status and code;
+fields and file names (never links). A feedback body (core `feedback-webhook.ts`) names
+the project and carries the idea (title, details, status, category, confirmed votes, its
+board link on the pages host or null while not public, author's name and email), the
+comment (body, author) or the post (title, link, tags, Markdown body, shipped idea ids);
+never a list of voters. Logs carry the delivery id, try, status and code;
 never the URL, body or reply. Finished deliveries older than 30 days are deleted at
 minute 30 of each hour.
 

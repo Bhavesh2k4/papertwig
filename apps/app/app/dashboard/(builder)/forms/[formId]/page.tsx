@@ -7,6 +7,7 @@ import {
   pagesHost,
 } from "@papertwig/core";
 import { effectiveQrStyle } from "@papertwig/core/qr";
+import { WEBHOOK_EVENT } from "@papertwig/core/webhook-rules";
 import { getForm } from "@papertwig/db/form";
 import { getQrStyle } from "@papertwig/db/form-qr";
 import { listWebhookEndpoints } from "@papertwig/db/webhook";
@@ -47,17 +48,20 @@ export default async function FormBuilderPage({
       endpoints.filter((e) => e.active && e.olderActive < limit).map((e) => e.id),
     );
     const webhooks: FormWebhooks = {
-      endpoints: endpoints.map((e) => {
-        const choice = choices.find((c) => c.endpointId === e.id);
-        const allForms = choice?.allForms ?? true;
-        return {
-          id: e.id,
-          url: e.url,
-          allForms,
-          on: allForms || (choice?.formIds.includes(form.id) ?? false),
-          sending: sending.has(e.id),
-        };
-      }),
+      // Only those sending form responses (Phase 7 slice 10): the others take no forms.
+      endpoints: endpoints
+        .filter((e) => e.events.includes(WEBHOOK_EVENT))
+        .map((e) => {
+          const choice = choices.find((c) => c.endpointId === e.id);
+          const allForms = choice?.allForms ?? true;
+          return {
+            id: e.id,
+            url: e.url,
+            allForms,
+            on: allForms || (choice?.formIds.includes(form.id) ?? false),
+            sending: sending.has(e.id),
+          };
+        }),
       canManage: canManageWorkspace(workspace.role),
       planHasWebhooks: limit > 0,
     };

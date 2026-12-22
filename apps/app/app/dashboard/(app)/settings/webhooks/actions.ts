@@ -130,21 +130,25 @@ export async function replayDeliveryAction(
 export type WebhookFormsResult = { ok: true } | { ok: false; message: string };
 
 /**
- * Which forms an endpoint receives: all, or only those chosen (Phase 5b). Not limited by
- * the plan, like turning one off: it only narrows what is sent.
+ * What an endpoint receives: its events (Phase 7 slice 10, at least one) and, for form
+ * responses, all forms or only those chosen (Phase 5b). Not limited by the plan, like
+ * turning one off: the plan's endpoints are counted, not their events.
  */
 export async function setWebhookFormsAction(input: unknown): Promise<WebhookFormsResult> {
   return withWorkspace(async ({ db, workspace }): Promise<WebhookFormsResult> => {
     if (!canManageWorkspace(workspace.role))
       return { ok: false, message: WEBHOOK_ERRORS.notAllowed };
     const parsed = WebhookFormsInput.safeParse(input);
-    if (!parsed.success) return { ok: false, message: WEBHOOK_ERRORS.notFound };
-    const { id, allForms, formIds } = parsed.data;
+    if (!parsed.success) {
+      const events = parsed.error.issues.some((i) => i.path[0] === "events");
+      return { ok: false, message: events ? WEBHOOK_ERRORS.noEvents : WEBHOOK_ERRORS.notFound };
+    }
+    const { id, events, allForms, formIds } = parsed.data;
     const found = await setWebhookForms(
       workspace.id,
       db,
       id,
-      allForms ? { allForms } : { allForms, formIds },
+      allForms ? { allForms, events } : { allForms, formIds, events },
     );
     if (!found) return { ok: false, message: WEBHOOK_ERRORS.notFound };
     revalidatePath(PAGE);

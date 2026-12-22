@@ -75,7 +75,7 @@ async function board1() {
 }
 
 async function waiting(p: Project, title: string): Promise<string> {
-  const r = await submitIdea(db, p.slug, {
+  const r = await submitIdea(db, key, p.slug, {
     title,
     details: "",
     categoryId: null,

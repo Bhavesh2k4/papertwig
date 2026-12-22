@@ -1,6 +1,10 @@
 import { can, type PlanKey, seal } from "@papertwig/core";
 import { newWebhookSecret, webhookSecretAad } from "@papertwig/core/webhook";
-import { WEBHOOK_LOG_SIZE } from "@papertwig/core/webhook-rules";
+import {
+  WEBHOOK_EVENTS,
+  WEBHOOK_LOG_SIZE,
+  type WebhookEventName,
+} from "@papertwig/core/webhook-rules";
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { inAccountOf, lockAccount } from "./account.ts";
@@ -13,11 +17,23 @@ import type { WorkspaceId } from "./tenant.ts";
 // endpoint or delivery reads as not found. Sending is the jobs Worker's
 // (webhook-delivery.ts). A secret leaves here only once, when it is made.
 
-export type WebhookEndpoint = { id: string; url: string; active: boolean; createdAt: Date };
+export type WebhookEndpoint = {
+  id: string;
+  url: string;
+  active: boolean;
+  /** What it receives (Phase 7 slice 10). */
+  events: WebhookEventName[];
+  createdAt: Date;
+};
 
 export type WebhookDeliveryLine = {
   id: string;
-  submissionId: string;
+  event: string;
+  /** The response, idea, comment or post it is about. */
+  submissionId: string | null;
+  subjectId: string | null;
+  /** A status change's `{ from, to }`. */
+  detail: unknown;
   status: "pending" | "delivered" | "failed" | "gone" | "skipped";
   attempts: number;
   lastStatusCode: number | null;
@@ -30,6 +46,7 @@ const endpointColumns = {
   id: webhookEndpoint.id,
   url: webhookEndpoint.url,
   active: webhookEndpoint.active,
+  events: webhookEndpoint.events,
   createdAt: webhookEndpoint.createdAt,
 };
 
@@ -65,7 +82,8 @@ export type CreateWebhookResult =
 /**
  * Adds an endpoint for `url` (already checked with core webhookUrl) within the plan's
  * limit, counted across the account under its lock so two at once cannot both take the last
- * place. Returns its new secret, the only time it is shown.
+ * place. It receives every event (Phase 7 slice 10). Returns its new secret, the only time
+ * it is shown.
  */
 export async function createWebhookEndpoint(
   workspaceId: WorkspaceId,
@@ -86,7 +104,13 @@ export async function createWebhookEndpoint(
     const secret = newWebhookSecret();
     const [row] = await tx
       .insert(webhookEndpoint)
-      .values({ id, workspaceId, url, secret: await seal(key, webhookSecretAad(id), secret) })
+      .values({
+        id,
+        workspaceId,
+        url,
+        secret: await seal(key, webhookSecretAad(id), secret),
+        events: [...WEBHOOK_EVENTS],
+      })
       .returning(endpointColumns);
     if (!row) throw new Error("Webhook endpoint insert returned no row");
     return { ok: true, endpoint: row, secret };
@@ -149,7 +173,10 @@ export async function listWebhookDeliveries(
     const rows = await db
       .select({
         id: webhookDelivery.id,
+        event: webhookDelivery.event,
         submissionId: webhookDelivery.submissionId,
+        subjectId: webhookDelivery.subjectId,
+        detail: webhookDelivery.detail,
         status: webhookDelivery.status,
         attempts: webhookDelivery.attempts,
         lastStatusCode: webhookDelivery.lastStatusCode,

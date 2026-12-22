@@ -26,6 +26,7 @@ function deps(over: Partial<CommentDeps> = {}) {
       ok: true,
       comment: POSTED,
       jobIds: ["job-1"],
+      webhookJobIds: ["hook-1"],
     })),
     byEmail: vi.fn<CommentDeps["byEmail"]>(async () => ({
       ok: true,
@@ -83,6 +84,8 @@ describe("a comment from a remembered browser", () => {
       name: "Ana",
     });
     expect(d.rebuild).toHaveBeenCalledWith(["job-1"]);
+    // Its webhooks go now, not with the delayed rebuild (slice 10).
+    expect(d.enqueue).toHaveBeenCalledWith("hook-1");
     expect(d.verify).not.toHaveBeenCalled();
   });
 

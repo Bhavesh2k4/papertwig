@@ -21,9 +21,11 @@ function deps(over: Partial<VoterConfirmDeps> = {}) {
     confirm: vi.fn<VoterConfirmDeps["confirm"]>(async () => ({
       voterId: VOTER,
       jobIds: ["job-1"],
+      webhookJobIds: ["hook-1"],
       commentIdeaId: null,
     })),
     rebuild: vi.fn(async () => {}),
+    enqueue: vi.fn(async () => {}),
     ...over,
   } satisfies VoterConfirmDeps;
 }
@@ -50,6 +52,7 @@ describe("confirming a vote's link", () => {
     expect(res.headers.get("location")).toBe("/feedback?voted=1");
     expect(d.confirm).toHaveBeenCalledWith("acme", await hashVerifyToken(TOKEN));
     expect(d.rebuild).toHaveBeenCalledWith(["job-1"]);
+    expect(d.enqueue).toHaveBeenCalledWith("hook-1");
     const set = res.headers.get("set-cookie") ?? "";
     expect(set).toMatch(/HttpOnly/);
     expect(set).toMatch(/Secure/);
@@ -61,7 +64,12 @@ describe("confirming a vote's link", () => {
   it("goes to the idea of the newest comment it posted (slice 4)", async () => {
     const idea = "0190a000-0000-7000-8000-0000000000aa";
     const d = deps({
-      confirm: vi.fn(async () => ({ voterId: VOTER, jobIds: [], commentIdeaId: idea })),
+      confirm: vi.fn(async () => ({
+        voterId: VOTER,
+        jobIds: [],
+        webhookJobIds: [],
+        commentIdeaId: idea,
+      })),
     });
     const res = await handleVoterConfirm(post(TOKEN), d);
     expect(res.headers.get("location")).toBe(`/feedback/${idea}?commented=1`);

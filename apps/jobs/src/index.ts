@@ -33,6 +33,7 @@ import {
   stopDigest,
   takeDigestBatch,
 } from "@papertwig/db/feedback-digest";
+import { fanOutFeedbackWebhooks } from "@papertwig/db/feedback-webhook";
 import type { Db } from "@papertwig/db/outbox";
 import { findStaleOutbox, insertResolvedOutbox, processOutboxMessage } from "@papertwig/db/outbox";
 import { readSnapshotSource } from "@papertwig/db/public-form";
@@ -215,6 +216,13 @@ export default {
           response,
           PLANS[await workspacePlan(tx, workspaceId)].limits.webhooks,
         ),
+      fanOutFeedbackWebhooks: async (tx, workspaceId, events) =>
+        fanOutFeedbackWebhooks(
+          tx,
+          workspaceId,
+          events,
+          PLANS[await workspacePlan(tx, workspaceId)].limits.webhooks,
+        ),
       later: pending.add,
       appUrl: APP_URL,
       noticeBatch: takeNoticeBatch,
@@ -328,7 +336,8 @@ async function queueWeeklyDigests(week: string): Promise<void> {
   log.info("board.digest.queue", { week, boards: ids.length });
 }
 
-// Where the boards live (PAGES_URL), for the weekly emails' links. Read only by those jobs.
+// Where the boards live (PAGES_URL), for the weekly emails' and feedback webhooks' links.
+// Read only by those jobs.
 function pagesSite(): PagesSite {
   const site = parsePagesUrl(env.PAGES_URL ?? "");
   if (!site) {
@@ -501,7 +510,7 @@ async function sendWebhooks(db: Db, later: Later, prune: boolean): Promise<void>
   const key = await webhookKey();
   const sent = await sendDueWebhooks({
     claim: () => claimDueDeliveries(db, WEBHOOK_BATCH, WEBHOOK_HOLD_MS),
-    read: (d) => readDeliveryTarget(db, key, d),
+    read: (d) => readDeliveryTarget(db, key, pagesSite, d),
     finish: (d, outcome) => finishDelivery(db, d, outcome),
     planAllows: async (workspaceId) =>
       PLANS[await workspacePlan(db, workspaceId)].limits.webhooks > 0,

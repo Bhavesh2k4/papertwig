@@ -4,8 +4,9 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 07-acorn-feedback (plan approved 2026-12-18, in the phase file;
 DECISIONS); slices 1a to 3 merged (PRs #85 to #88; preview deployed 2026-12-18);
-slices 4a to 8 merged (PRs #89 to #94); slice 9 (launcher) built on
-`phase7-9-launcher` (not pushed); slice 10 (webhooks) next. Production still needs a deploy before about 28 December
+slices 4a to 9 merged (PRs #89 to #95); slice 10 (feedback webhooks) built on
+`phase7-10-webhooks` (not pushed); the phase's exit gate next. Migration 0040 reaches
+preview and production with the next deploy. Production still needs a deploy before about 28 December
 for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
 merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77); still open
@@ -18,6 +19,33 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 7 slice 10: feedback webhooks, 2026-12-22
+
+- Webhooks now send Acorn Feedback's events beside form responses: a new idea (on
+  submission, or one added for a customer), every status change with from and to
+  (approve, decline, merge, roadmap moves, shipped by a post), a comment once it shows,
+  and a changelog post's first publish. Signed, retried and logged as form responses are.
+- Settings › Webhooks: "Choose events" (checkboxes; Form responses shows the forms
+  choice). The row says "Every event" or the events chosen; the log says what each line is
+  about ("New idea", "Status: Waiting for approval → Open", "Comment", "Post"). Endpoints
+  from before keep only form responses; new ones take all five.
+- Anything deleted, hidden or back to a draft before sending is never sent ("Deleted
+  before sending"). Bodies name the project, carry authors' names and emails, never voter
+  lists. Same plans (Starter 1, Pro 5 endpoints).
+- Migration 0040 (`webhook_endpoint.events`; feedback columns on `webhook_delivery`). No
+  new variables or dependencies; the jobs Worker's `PAGES_URL` (slice 8) is used for links.
+- Customer docs: Receive webhooks lists the events and shows a feedback body (kept true
+  by a test).
+- Tested: unit 2,015 (bodies, payload limits, the events choice, the jobs handler, the
+  docs example), db 517 (`feedback-webhook.db.test.ts`: a job only with an endpoint
+  that takes the event, 25 a job, each change's event, nothing for the same status or a
+  second publish, fan-out to the endpoints that chose it within the plan and once, form
+  responses skip the others, gone cases, A/B isolation, the checks), e2e
+  `feedback-webhooks.spec.ts` and `webhooks.spec.ts`, full e2e 175, build,
+  screenshots at 390 and 1440px.
+  Not tested: a real send of a feedback event to a server (the jobs Worker does not run in
+  e2e; the send path is the form webhooks', unit tested), preview.
 
 ## Phase 7 slice 9: launcher, 2026-12-22
 

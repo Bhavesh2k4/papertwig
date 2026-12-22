@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { IdeaStatus } from "./feedback.ts";
 import { NAME_MAX } from "./project-rules.ts";
+import { FEEDBACK_EVENTS } from "./webhook-rules.ts";
 
 // Outbox message shapes and rules shared by the app (writes rows) and the jobs Worker
 // (processes them). The queue message carries only the row id; everything else is read
@@ -25,6 +27,7 @@ export const OutboxTopic = z.enum([
   "board.verify_email",
   "changelog.notify",
   "board.digest",
+  "webhook.feedback",
 ]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 
@@ -141,6 +144,29 @@ export const WebhookFanoutPayload = z.object({
   createdAt: z.iso.datetime(),
 });
 export type WebhookFanoutPayload = z.infer<typeof WebhookFanoutPayload>;
+
+// Payload of `webhook.feedback` (Phase 7 slice 10): Acorn Feedback events, written in the
+// transaction that made them, only when the workspace has an active endpoint for one of
+// them. The job adds a delivery per endpoint that receives each event (db
+// feedback-webhook.ts); its idea, comment or post is read again when each is sent, so a
+// deleted or hidden one is never sent. `subjectAt` is when it happened (an idea's status
+// change, a post's first publish), so one change is one delivery however often it is
+// queued. `detail` is a status change's before and after.
+export const FeedbackWebhookEvent = z.object({
+  event: z.enum(FEEDBACK_EVENTS),
+  subjectId: z.uuid(),
+  subjectAt: z.iso.datetime(),
+  detail: z.object({ from: IdeaStatus, to: IdeaStatus }).optional(),
+});
+export type FeedbackWebhookEvent = z.infer<typeof FeedbackWebhookEvent>;
+
+/** Events in one job; more (a voter confirming many comments at once) make more jobs. */
+export const FEEDBACK_EVENTS_PER_JOB = 25;
+
+export const WebhookFeedbackPayload = z.object({
+  events: z.array(FeedbackWebhookEvent).min(1).max(FEEDBACK_EVENTS_PER_JOB),
+});
+export type WebhookFeedbackPayload = z.infer<typeof WebhookFeedbackPayload>;
 
 // Payload of `response.notify` and `response.thank_you` (Phase 6 slice 4b): emails about
 // one accepted response, written in its transaction when the published form has them on

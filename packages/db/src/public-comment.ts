@@ -3,6 +3,7 @@ import { PUBLIC_IDEA_STATUSES } from "@papertwig/core/feedback";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { buildIdeaComments, markCommentsDue, shownComments } from "./comment-copy.ts";
+import { queueFeedbackWebhooks } from "./feedback-webhook.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { boardOfSlug, queueBoardSnapshots } from "./public-board.ts";
 import { emailVoter, type VoteError, votableIdea } from "./public-vote.ts";
@@ -18,7 +19,8 @@ import { board, comment, idea, voter } from "./schema/feedback.ts";
 type Posted = { id: string; createdAt: string };
 
 export type KnownCommentResult =
-  | { ok: true; comment: Posted; jobIds: string[] }
+  /** `jobIds`: the board's rebuild, to send delayed; `webhookJobIds` (slice 10), now. */
+  | { ok: true; comment: Posted; jobIds: string[]; webhookJobIds: string[] }
   | { ok: false; error: VoteError | "unknown_voter" };
 
 /**
@@ -51,7 +53,14 @@ export async function commentAsKnown(
     const posted = await insertComment(tx, ws, input.ideaId, known.id, input.body, true);
     await markCommentsDue(tx, ws, [input.ideaId]);
     const jobIds = await queueBoardSnapshots(tx, key, eq(board.id, found.board.boardId));
-    return { ok: true, comment: posted, jobIds };
+    const webhookJobIds = await queueFeedbackWebhooks(tx, ws, key, [
+      {
+        event: "feedback.comment.created",
+        subjectId: posted.id,
+        subjectAt: new Date(posted.createdAt),
+      },
+    ]);
+    return { ok: true, comment: posted, jobIds, webhookJobIds };
   });
 }
 

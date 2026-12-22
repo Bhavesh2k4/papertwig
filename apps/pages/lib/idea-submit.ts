@@ -33,6 +33,8 @@ export type IdeaSubmitDeps = {
     host: string,
   ) => Promise<TurnstileResult>;
   store: (projectSlug: string, idea: SubmitIdeaBody) => Promise<SubmitIdeaResult>;
+  /** Sends a job now (the idea's webhooks, slice 10). Never throws. */
+  enqueue: (jobId: string) => Promise<void>;
 };
 
 const reply = (status: number, body: SubmitIdeaResponse) =>
@@ -71,7 +73,10 @@ export async function handleIdeaSubmit(request: Request, deps: IdeaSubmitDeps): 
   if (isHoneypotFilled(input.data.website)) return reply(201, { ok: true });
 
   const stored = await deps.store(projectSlug, input.data);
-  if (stored.ok) return reply(201, { ok: true });
+  if (stored.ok) {
+    for (const id of stored.webhookJobIds) await deps.enqueue(id);
+    return reply(201, { ok: true });
+  }
   return refuse(stored.error === "closed" ? 403 : 404, IDEA_ERRORS.closed);
 }
 

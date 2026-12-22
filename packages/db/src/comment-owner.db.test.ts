@@ -54,7 +54,7 @@ async function setup() {
   const opened = await openBoard(ws, db, key, p.id);
   if (!opened.ok) throw new Error(opened.error);
   const boardId = (await getBoard(ws, db, p.id))?.id ?? "";
-  const submitted = await submitIdea(db, p.slug, {
+  const submitted = await submitIdea(db, key, p.slug, {
     title: "Dark mode",
     details: "",
     categoryId: null,

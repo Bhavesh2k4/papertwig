@@ -1,8 +1,15 @@
-import { type FormDefinition, unseal } from "@papertwig/core";
-import { type WebhookResponse, WebhookSecret, webhookSecretAad } from "@papertwig/core/webhook";
-import { WEBHOOK_EVENT } from "@papertwig/core/webhook-rules";
-import { and, asc, eq, inArray, isNotNull, lt, lte, ne, sql } from "drizzle-orm";
+import { FeedbackWebhookEvent, type FormDefinition, unseal } from "@papertwig/core";
+import { feedbackWebhookBody } from "@papertwig/core/feedback-webhook";
+import type { PagesSite } from "@papertwig/core/pages-url";
+import { WebhookSecret, webhookBody, webhookSecretAad } from "@papertwig/core/webhook";
+import {
+  FEEDBACK_EVENTS,
+  type FeedbackEventName,
+  WEBHOOK_EVENT,
+} from "@papertwig/core/webhook-rules";
+import { and, arrayContains, asc, eq, inArray, isNotNull, lt, lte, ne, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
+import { readFeedbackWebhook } from "./feedback-webhook.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { submission } from "./schema/submission.ts";
@@ -10,7 +17,8 @@ import { upload } from "./schema/upload.ts";
 import { webhookDelivery, webhookEndpoint, webhookEndpointForm } from "./schema/webhook.ts";
 import { olderActiveEndpoints } from "./webhook.ts";
 
-// Sending outgoing webhooks (Phase 5 slice 4), for the jobs Worker. Not a tenant
+// Sending outgoing webhooks (Phase 5 slice 4; feedback events from Phase 7 slice 10,
+// feedback-webhook.ts), for the jobs Worker. Not a tenant
 // repository: the workspace comes from the outbox row or the delivery row, never from
 // request input. Every statement after that is scoped by it.
 
@@ -34,6 +42,7 @@ export async function fanOutWebhooks(
       and(
         eq(webhookEndpoint.workspaceId, workspaceId),
         eq(webhookEndpoint.active, true),
+        arrayContains(webhookEndpoint.events, [WEBHOOK_EVENT]),
         lt(olderActiveEndpoints, limit),
       ),
     )
@@ -98,8 +107,14 @@ export type ClaimedDelivery = {
   id: string;
   workspaceId: string;
   endpointId: string;
-  submissionId: string;
-  submissionCreatedAt: Date;
+  event: string;
+  /** A form response's delivery. */
+  submissionId: string | null;
+  submissionCreatedAt: Date | null;
+  /** A feedback event's (Phase 7 slice 10). */
+  subjectId: string | null;
+  subjectAt: Date | null;
+  detail: unknown;
   /** Tries so far, this one included. */
   attempts: number;
 };
@@ -146,8 +161,12 @@ export async function claimDueDeliveries(
         id: webhookDelivery.id,
         workspaceId: webhookDelivery.workspaceId,
         endpointId: webhookDelivery.endpointId,
+        event: webhookDelivery.event,
         submissionId: webhookDelivery.submissionId,
         submissionCreatedAt: webhookDelivery.submissionCreatedAt,
+        subjectId: webhookDelivery.subjectId,
+        subjectAt: webhookDelivery.subjectAt,
+        detail: webhookDelivery.detail,
         attempts: webhookDelivery.attempts,
       });
   });
@@ -156,16 +175,19 @@ export async function claimDueDeliveries(
 export type DeliveryTarget =
   | { kind: "endpoint_gone" }
   | { kind: "inactive" }
-  | { kind: "response_gone" }
-  | { kind: "send"; url: string; secret: string; response: WebhookResponse };
+  | { kind: "gone" }
+  | { kind: "send"; url: string; secret: string; body: string };
 
 /**
- * What a claimed delivery needs: its endpoint (secret unsealed) and the response as it is
- * now. A response deleted or moved to Spam since is `response_gone`.
+ * What a claimed delivery needs: its endpoint (secret unsealed) and the body, from what it
+ * is about as it is now. A response deleted or moved to Spam since, or a feedback event's
+ * idea, comment or post gone (feedback-webhook.ts), is `gone`. `site` makes feedback links,
+ * asked for only by those.
  */
 export async function readDeliveryTarget(
   db: Db,
   key: CryptoKey,
+  site: () => PagesSite,
   d: ClaimedDelivery,
 ): Promise<DeliveryTarget> {
   const [endpoint] = await db
@@ -180,7 +202,39 @@ export async function readDeliveryTarget(
     );
   if (!endpoint) return { kind: "endpoint_gone" };
   if (!endpoint.active) return { kind: "inactive" };
+  const body = await bodyOf(db, site, d);
+  if (body === null) return { kind: "gone" };
+  const secret = WebhookSecret.parse(
+    await unseal(key, webhookSecretAad(d.endpointId), endpoint.secret),
+  );
+  return { kind: "send", url: endpoint.url, secret, body };
+}
 
+const isFeedbackEvent = (event: string): event is FeedbackEventName =>
+  (FEEDBACK_EVENTS as readonly string[]).includes(event);
+
+/** The delivery's body; null when what it is about is gone. */
+async function bodyOf(db: Db, site: () => PagesSite, d: ClaimedDelivery): Promise<string | null> {
+  if (d.event === WEBHOOK_EVENT && d.submissionId && d.submissionCreatedAt) {
+    return responseBody(db, d.workspaceId, d.submissionId, d.submissionCreatedAt);
+  }
+  if (!isFeedbackEvent(d.event) || !d.subjectId || !d.subjectAt) return null;
+  const detail = FeedbackWebhookEvent.shape.detail.safeParse(d.detail ?? undefined);
+  const event = await readFeedbackWebhook(db, d.workspaceId, site(), {
+    event: d.event,
+    subjectId: d.subjectId,
+    subjectAt: d.subjectAt,
+    detail: detail.success ? detail.data : undefined,
+  });
+  return event && feedbackWebhookBody(event);
+}
+
+async function responseBody(
+  db: Db,
+  workspaceId: string,
+  submissionId: string,
+  createdAt: Date,
+): Promise<string | null> {
   const [row] = await db
     .select({
       id: submission.id,
@@ -205,13 +259,13 @@ export async function readDeliveryTarget(
     )
     .where(
       and(
-        eq(submission.workspaceId, d.workspaceId),
-        eq(submission.createdAt, d.submissionCreatedAt),
-        eq(submission.id, d.submissionId),
+        eq(submission.workspaceId, workspaceId),
+        eq(submission.createdAt, createdAt),
+        eq(submission.id, submissionId),
         eq(submission.status, "accepted"),
       ),
     );
-  if (!row) return { kind: "response_gone" };
+  if (!row) return null;
 
   const files = await db
     .select({
@@ -223,31 +277,22 @@ export async function readDeliveryTarget(
     .from(upload)
     .where(
       and(
-        eq(upload.workspaceId, d.workspaceId),
+        eq(upload.workspaceId, workspaceId),
         isNotNull(upload.submissionId),
-        eq(upload.submissionId, d.submissionId),
+        eq(upload.submissionId, submissionId),
       ),
     )
     .orderBy(asc(upload.createdAt), asc(upload.id));
-
-  const secret = WebhookSecret.parse(
-    await unseal(key, webhookSecretAad(d.endpointId), endpoint.secret),
-  );
-  return {
-    kind: "send",
-    url: endpoint.url,
-    secret,
-    response: {
-      id: row.id,
-      createdAt: row.createdAt,
-      formId: row.formId,
-      formName: row.formName,
-      definition: row.schema as FormDefinition,
-      answers: row.answers as Record<string, unknown>,
-      hidden: row.hidden as Record<string, unknown>,
-      files,
-    },
-  };
+  return webhookBody({
+    id: row.id,
+    createdAt: row.createdAt,
+    formId: row.formId,
+    formName: row.formName,
+    definition: row.schema as FormDefinition,
+    answers: row.answers as Record<string, unknown>,
+    hidden: row.hidden as Record<string, unknown>,
+    files,
+  });
 }
 
 export type DeliveryOutcome =

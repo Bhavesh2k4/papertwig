@@ -29,9 +29,16 @@ export type VoterConfirmDeps = {
   confirm: (
     projectSlug: string,
     tokenHash: string,
-  ) => Promise<{ voterId: string; jobIds: string[]; commentIdeaId: string | null } | null>;
+  ) => Promise<{
+    voterId: string;
+    jobIds: string[];
+    webhookJobIds: string[];
+    commentIdeaId: string | null;
+  } | null>;
   /** Sends the board's rebuild, delayed. Never throws. */
   rebuild: (jobIds: string[]) => Promise<void>;
+  /** Sends a job now (the comments' webhooks, slice 10). Never throws. */
+  enqueue: (jobId: string) => Promise<void>;
 };
 
 const BODY_BYTES = 1_024;
@@ -59,6 +66,7 @@ export async function handleVoterConfirm(
   // posting by itself.
   if (!confirmed) return back("failed", token);
   await deps.rebuild(confirmed.jobIds);
+  for (const id of confirmed.webhookJobIds) await deps.enqueue(id);
   const cookie = await voterCookieValue(await deps.voterKey(), confirmed.voterId);
   return new Response(null, {
     status: 303,

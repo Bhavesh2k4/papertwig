@@ -1,9 +1,14 @@
 import { canManageWorkspace, PLANS } from "@papertwig/core";
 import { DOCS_LINKS } from "@papertwig/core/docs-links";
+import { STATUS_LABELS } from "@papertwig/core/feedback";
 import {
   DELIVERY_ERROR_LABELS,
   DELIVERY_STATUS_LABELS,
   type DeliveryStatus,
+  WEBHOOK_EVENT,
+  WEBHOOK_EVENT_LABELS,
+  WEBHOOK_EVENTS,
+  type WebhookEventName,
 } from "@papertwig/core/webhook-rules";
 import { listForms } from "@papertwig/db/form";
 import {
@@ -19,7 +24,7 @@ import { redirect } from "next/navigation";
 import { withWorkspace } from "@/lib/server.ts";
 import { UpgradeButton } from "../../../upgrade-button";
 import { Group, Row } from "../rows";
-import { FormsPicker, type PickableForm } from "./forms-picker";
+import { EventsPicker, type PickableForm } from "./events-picker";
 import { AddWebhookForm, EndpointActions, ReplayButton } from "./webhook-forms";
 
 export const metadata: Metadata = { title: "Webhooks" };
@@ -58,12 +63,54 @@ function result(line: WebhookDeliveryLine): string {
 
 /** Which forms an endpoint sends, in a line: all, none, or their names. */
 function formsLine(choice: WebhookForms | undefined, forms: PickableForm[]): string {
-  if (!choice || choice.allForms) return "All forms";
+  if (!choice || choice.allForms) return "all forms";
   const names = forms.filter((f) => choice.formIds.includes(f.id)).map((f) => f.name);
-  if (names.length === 0) return "No forms chosen, so nothing is sent";
+  if (names.length === 0) return "no forms chosen";
   return names.length <= 3
     ? names.join(", ")
     : `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
+}
+
+/** What an endpoint receives, in a line: its events, and for responses which forms. */
+function eventsLine(
+  events: WebhookEventName[],
+  choice: WebhookForms | undefined,
+  forms: PickableForm[],
+): string {
+  if (events.length === WEBHOOK_EVENTS.length && (!choice || choice.allForms)) {
+    return "Every event";
+  }
+  return events
+    .map((e) =>
+      e === WEBHOOK_EVENT
+        ? `${WEBHOOK_EVENT_LABELS[e]} (${formsLine(choice, forms)})`
+        : WEBHOOK_EVENT_LABELS[e],
+    )
+    .join(" · ");
+}
+
+const ABOUT: Record<WebhookEventName, string> = {
+  "form.response.created": "Response",
+  "feedback.idea.created": "New idea",
+  "feedback.idea.status_changed": "Status",
+  "feedback.comment.created": "Comment",
+  "feedback.post.published": "Post",
+};
+
+const isEvent = (event: string): event is WebhookEventName =>
+  (WEBHOOK_EVENTS as readonly string[]).includes(event);
+
+/** What a delivery is about, as the log shows it: "Status: Planned → Shipped". */
+function aboutLine(line: WebhookDeliveryLine): string {
+  if (!isEvent(line.event)) return line.event;
+  const detail = line.detail as { from?: unknown; to?: unknown } | null;
+  const label = (s: unknown) =>
+    typeof s === "string" && s in STATUS_LABELS
+      ? STATUS_LABELS[s as keyof typeof STATUS_LABELS]
+      : "?";
+  return line.event === "feedback.idea.status_changed" && detail
+    ? `${ABOUT[line.event]}: ${label(detail.from)} → ${label(detail.to)}`
+    : ABOUT[line.event];
 }
 
 function DeliveryLog({ lines, canReplay }: { lines: WebhookDeliveryLine[]; canReplay: boolean }) {
@@ -82,7 +129,7 @@ function DeliveryLog({ lines, canReplay }: { lines: WebhookDeliveryLine[]; canRe
       {lines.map((line) => (
         <li
           key={line.id}
-          className="grid min-h-14 grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 px-5 py-2 text-sm sm:grid-cols-[170px_96px_1fr_auto]"
+          className="grid min-h-14 grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 px-5 py-2 text-sm sm:grid-cols-[170px_160px_1fr_auto]"
         >
           <span className="col-span-2 text-[0.8125rem] text-muted-foreground tabular-nums sm:col-span-1">
             {when.format(line.createdAt)} UTC
@@ -93,10 +140,10 @@ function DeliveryLog({ lines, canReplay }: { lines: WebhookDeliveryLine[]; canRe
             </Badge>
           </span>
           <span
-            title={`Response ${line.submissionId}`}
+            title={line.submissionId ?? line.subjectId ?? undefined}
             className="row-start-2 min-w-0 text-muted-foreground sm:row-start-auto sm:truncate"
           >
-            {result(line)}
+            <span className="text-foreground">{aboutLine(line)}</span> · {result(line)}
             {line.attempts > 1 ? ` · ${line.attempts} tries` : ""}
           </span>
           <span className="col-start-3 row-span-2 row-start-1 sm:col-start-auto sm:row-span-1 sm:row-start-auto">
@@ -140,7 +187,7 @@ export default async function WebhooksPage() {
       <Group>
         <Row
           title="Endpoints"
-          description="New responses go to your server as signed POST requests."
+          description="New responses and feedback go to your server as signed POST requests."
         >
           {limit === 0 ? (
             <span className="flex items-center gap-3 text-sm text-muted-foreground">
@@ -177,15 +224,16 @@ export default async function WebhooksPage() {
                       {e.active ? `Not sending on ${plan.name}` : "Off"}
                     </Badge>
                   )}
-                  <span data-testid="webhook-forms" className="truncate">
-                    {formsLine(choice, forms)}
+                  <span data-testid="webhook-events" className="truncate">
+                    {eventsLine(e.events, choice, forms)}
                   </span>
                 </span>
               </div>
               <div className="flex flex-wrap items-start gap-2">
-                <FormsPicker
+                <EventsPicker
                   id={e.id}
                   forms={forms}
+                  events={e.events}
                   allForms={choice?.allForms ?? true}
                   formIds={choice?.formIds ?? []}
                 />
