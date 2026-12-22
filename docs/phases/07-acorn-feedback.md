@@ -81,6 +81,10 @@ No new frequent cron touches the database.
          The launcher (slice 9) and webhooks (slice 10) are ticked there.
 5. **Roadmap.** Statuses (open, planned, in progress, shipped, declined) and the roadmap
    view (planned, in progress, shipped).
+   Built 2026-12-22 (DECISIONS): the owner sets the status on the idea's dashboard page;
+   badges on the board; `/roadmap` with three columns from the snapshot; shipped ideas
+   leave the Ideas tab (still shown as similar ideas) and take no votes, comments stay
+   open; no roadmap switch; a status change sends nothing yet (slices 7 and 10).
 6. **Changelog tab.** Editor, draft, publish, tags; sanitised rendering; hosted page and RSS.
 7. **Closing the loop.** Link a changelog post to the ideas it shipped; email those ideas'
    verified voters once, counted against the email allowance (PRODUCT.md "Emails").

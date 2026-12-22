@@ -7,6 +7,7 @@ import { badgeLink, turnstileSiteKey } from "@/lib/server.ts";
 import { boardDate, loadComments, loadRequestBoard, turnstileFrameFor } from "../board-data";
 import { CommentThread } from "../comment-thread";
 import { ReplyNote } from "../reply-note";
+import { ShippedVotes, StatusBadge } from "../status-badge";
 import { PromoteWaiting, VoteButton } from "../vote-button";
 
 export const dynamic = "force-dynamic";
@@ -89,12 +90,15 @@ export default async function IdeaPage({ params, searchParams }: Props) {
           {idea.details ? (
             <p className="whitespace-pre-line break-words text-muted-foreground">{idea.details}</p>
           ) : null}
-          <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <StatusBadge status={idea.status} />
             <span>{idea.author ?? "Someone"}</span>
             <time dateTime={idea.createdAt}>{boardDate.format(new Date(idea.createdAt))}</time>
             {category ? <span>{category}</span> : null}
           </p>
-          {open ? (
+          {open && idea.status === "shipped" ? (
+            <ShippedVotes votes={idea.votes} />
+          ) : open ? (
             <VoteButton
               ideaId={idea.id}
               title={idea.title}

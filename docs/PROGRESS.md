@@ -4,8 +4,8 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 07-acorn-feedback (plan approved 2026-12-18, in the phase file;
 DECISIONS); slices 1a to 3 merged (PRs #85 to #88; preview deployed 2026-12-18);
-slice 4a merged (PR #89); 4b (the owner's comment tools) built on
-`phase7-4b-comment-tools` (not pushed); slice 5 (roadmap) next. Production still needs a deploy before about 28 December
+slices 4a and 4b merged (PRs #89, #90); slice 5 (roadmap) built on `phase7-5-roadmap`
+(not pushed); slice 6 (changelog) next. Production still needs a deploy before about 28 December
 for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
 merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77); still open
@@ -18,6 +18,22 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 7 slice 5: roadmap, 2026-12-22
+
+- The owner sets each idea's status (Open, Planned, In progress, Shipped) on its dashboard
+  page. Badges on the board, the idea's page and the dashboard list.
+- A Roadmap tab (`/roadmap`): Planned, In progress, Shipped, from the board's snapshot (no
+  query). Shipped ideas leave the Ideas tab, still show as similar ideas, take no votes,
+  and keep comments.
+- Migration 0036: `idea.status_changed_at` (nullable). Snapshot stays `v: 3` (`shippedAt`
+  optional). No new variables, secrets or dependencies.
+- Tested: unit 1,918 (core roadmap order, shipped off the Ideas tab, labels), db 482
+  (`idea-status.db.test.ts`: statuses with when, shippedAt in the snapshot and its
+  fallback, approve first, no votes on shipped but comments, A/B isolation), e2e
+  `feedback.spec.ts` (statuses from the dashboard, the roadmap's columns, the tabs, shipped
+  as a similar idea with no Vote button, phone width), full e2e 170, build,
+  screenshots at 390 and 1440px. Not tested: a real KV snapshot.
 
 ## Phase 7 slice 4b: the owner's comment tools, 2026-12-22
 

@@ -32,7 +32,7 @@ export async function commentAsKnown(
   input: { projectSlug: string; voterId: string; ideaId: string; body: string; name: string },
 ): Promise<KnownCommentResult> {
   return db.transaction(async (tx): Promise<KnownCommentResult> => {
-    const found = await votableIdea(tx, input.projectSlug, input.ideaId);
+    const found = await votableIdea(tx, input.projectSlug, input.ideaId, PUBLIC_IDEA_STATUSES);
     if (!found.ok) return found;
     const ws = found.board.workspaceId;
     const [known] = await tx
@@ -79,7 +79,7 @@ export async function commentByEmail(
   },
 ): Promise<EmailCommentResult> {
   return db.transaction(async (tx): Promise<EmailCommentResult> => {
-    const found = await votableIdea(tx, input.projectSlug, input.ideaId);
+    const found = await votableIdea(tx, input.projectSlug, input.ideaId, PUBLIC_IDEA_STATUSES);
     if (!found.ok) return found;
     const linked = await emailVoter(tx, key, found.board, { ...input, kind: "comment" });
     const ws = found.board.workspaceId;

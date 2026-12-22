@@ -1,11 +1,13 @@
 "use client";
 
+import type { IdeaStatus } from "@papertwig/core/feedback";
 import { ideaIndex, searchIdeas } from "@papertwig/core/idea-search";
 import { Button } from "@papertwig/ui/components/button";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ReplyNote } from "./reply-note";
+import { StatusBadge } from "./status-badge";
 import { VoteButton } from "./vote-button";
 
 // The board's ideas (Phase 7 slice 2), in the order the page chose (core sortIdeas). The
@@ -24,6 +26,8 @@ export type ListedIdea = {
   createdAt: string;
   categoryName: string | null;
   votes: number;
+  /** Open, planned or in progress: shipped ideas are on the roadmap (slice 5). */
+  status: IdeaStatus;
   /** The owner's official reply (slice 3), its date formatted on the server too. */
   reply: { text: string; at: string; date: string } | null;
   /** Comments shown (slice 4). */
@@ -113,7 +117,8 @@ export function IdeaList({
                   {i.details}
                 </p>
               ) : null}
-              <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <StatusBadge status={i.status} />
                 <span>{i.author}</span>
                 <time dateTime={i.createdAt}>{i.date}</time>
                 {i.categoryName ? <span>{i.categoryName}</span> : null}

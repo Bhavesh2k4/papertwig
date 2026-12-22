@@ -1,4 +1,4 @@
-import { PUBLIC_IDEA_STATUSES } from "@papertwig/core/feedback";
+import { type IdeaStatus, VOTABLE_IDEA_STATUSES } from "@papertwig/core/feedback";
 import { PENDING_VOTE_DAYS } from "@papertwig/core/vote";
 import {
   normaliseEmail,
@@ -23,13 +23,14 @@ import { project } from "./schema/project.ts";
 export type VoteError = "not_found" | "closed";
 
 /**
- * The board at `projectSlug` when it takes votes and comments, with the public idea
- * `ideaId` on it.
+ * The board at `projectSlug` when it takes votes and comments, with the idea `ideaId` on it
+ * in one of `statuses`: votes leave shipped ideas out (slice 5), comments take any public.
  */
 export async function votableIdea(
   tx: Tx,
   projectSlug: string,
   ideaId: string,
+  statuses: readonly IdeaStatus[] = VOTABLE_IDEA_STATUSES,
 ): Promise<{ ok: true; board: SlugBoard } | { ok: false; error: VoteError }> {
   const found = await boardOfSlug(tx, projectSlug);
   if (!found) return { ok: false, error: "not_found" };
@@ -42,7 +43,7 @@ export async function votableIdea(
         eq(idea.workspaceId, found.workspaceId),
         eq(idea.boardId, found.boardId),
         eq(idea.id, ideaId),
-        inArray(idea.status, [...PUBLIC_IDEA_STATUSES]),
+        inArray(idea.status, [...statuses]),
       ),
     )
     // A merge (db idea-owner.ts) locks the idea for update: a vote waits for it, then reads

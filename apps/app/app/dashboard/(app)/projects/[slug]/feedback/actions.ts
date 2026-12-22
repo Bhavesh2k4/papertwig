@@ -1,6 +1,12 @@
 "use server";
 
-import { CategoryId, CategoryName, IdeaId, MAX_CATEGORIES } from "@papertwig/core/feedback";
+import {
+  BOARD_IDEA_STATUSES,
+  CategoryId,
+  CategoryName,
+  IdeaId,
+  MAX_CATEGORIES,
+} from "@papertwig/core/feedback";
 import {
   addCategory,
   type BoardChange,
@@ -122,9 +128,12 @@ export async function removeCategoryAction(
   );
 }
 
-const Decision = z.enum(["open", "declined"]);
+const Decision = z.enum([...BOARD_IDEA_STATUSES, "declined"]);
 
-/** Approve (on the board) or decline (off it) one idea. */
+/**
+ * Approve (on the board) or decline (off it) one idea, or move one on the board along the
+ * roadmap (slice 5: planned, in progress, shipped).
+ */
 export async function setIdeaStatusAction(
   _prev: FormState,
   formData: FormData,

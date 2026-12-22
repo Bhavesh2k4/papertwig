@@ -15,6 +15,7 @@ import { VOTED_PARAM } from "@/lib/voter-confirm.ts";
 import { boardDate, loadRequestBoard, turnstileFrameFor } from "./board-data";
 import { IdeaForm } from "./idea-form";
 import { IdeaList, type ListedIdea } from "./idea-list";
+import { BoardTabs } from "./status-badge";
 import { PromoteWaiting } from "./vote-button";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,8 @@ type Search = { searchParams: Promise<Record<string, string | string[] | undefin
 
 // A project's feedback board at `<project>.<pages domain>/feedback` (Phase 7 slice 1a): its
 // approved ideas by category, with their votes (slice 1b), sorted by top, new or trending
-// and searchable (slice 2), and a form to suggest one that shows similar ideas. Read from the KV copy (lib/board.ts); a closed board is not found, a locked
+// and searchable (slice 2), and a form to suggest one that shows similar ideas. Shipped
+// ideas are on the Roadmap tab instead (slice 5), still found as similar ideas. Read from the KV copy (lib/board.ts); a closed board is not found, a locked
 // project's says it is not open. `?voted=1` follows an emailed vote link (lib/voter-confirm.ts).
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -48,6 +50,7 @@ export default async function FeedbackPage({ searchParams }: Search) {
         <header className="grid gap-2">
           <p className="text-sm font-medium text-muted-foreground">{snapshot.projectName}</p>
           <h1 className="text-[1.75rem] leading-tight font-medium tracking-[-0.015em]">Feedback</h1>
+          <BoardTabs current="ideas" />
         </header>
         {justVoted ? (
           <p role="status" className="rounded-xl border border-border bg-card p-4">
@@ -65,7 +68,12 @@ export default async function FeedbackPage({ searchParams }: Search) {
             {takesIdeas(snapshot) ? (
               <IdeaForm
                 categories={snapshot.categories}
-                ideas={snapshot.ideas.map((i) => ({ id: i.id, title: i.title, votes: i.votes }))}
+                ideas={snapshot.ideas.map((i) => ({
+                  id: i.id,
+                  title: i.title,
+                  votes: i.votes,
+                  status: i.status,
+                }))}
                 turnstileSiteKey={turnstileSiteKey()}
                 turnstileFrame={turnstileFrame}
               />
@@ -119,6 +127,7 @@ function Ideas({
     createdAt: i.createdAt,
     categoryName: (i.categoryId && names.get(i.categoryId)) || null,
     votes: i.votes,
+    status: i.status,
     reply: i.reply ? { ...i.reply, date: date.format(new Date(i.reply.at)) } : null,
     comments: i.comments ?? 0,
   }));

@@ -19,6 +19,7 @@ import { app, sealedLinkFor, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 // Slice 3: the owner's reply, a vote added for a customer, and merging duplicates.
 // Slice 4: each idea's page, comments confirmed by email, a merged idea's link going on.
 // Slice 4b: a visitor reports a comment; the owner hides, shows and deletes it.
+// Slice 5: statuses and the roadmap; shipped ideas leave the Ideas tab and take no votes.
 // No jobs Worker runs here, so the board has no KV copy and the pages Worker reads it from
 // Postgres each time (lib/board.ts), as on a first view.
 
@@ -568,4 +569,77 @@ test("a reported comment reaches the owner, who hides, shows and deletes it", as
   const width = await visitor.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(PHONE.width);
   await stranger.close();
+});
+
+test("the roadmap: the owner moves ideas along; shipped ones leave the Ideas tab and votes", async ({
+  page,
+  context,
+}) => {
+  test.slow();
+  await signIn(page);
+  const slug = await newProject(page);
+  const feedback = `${app}/dashboard/projects/${slug}/feedback`;
+  const site = `http://${slug}.localhost:4302`;
+  await page.goto(feedback, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Open feedback board" }).click();
+  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  for (const title of ["Dark mode", "Export to CSV", "Slack alerts", "Offline use"]) {
+    await query(
+      `insert into idea (id, workspace_id, board_id, title, status)
+       select gen_random_uuid(), b.workspace_id, b.id, $2, 'open'
+       from board b join project p on p.id = b.project_id where p.slug = $1`,
+      [slug, title],
+    );
+  }
+
+  // The owner sets each status on the idea's page; the list shows it.
+  const statuses = [
+    ["Dark mode", "Shipped"],
+    ["Export to CSV", "In progress"],
+    ["Slack alerts", "Planned"],
+  ] as const;
+  for (const [title, status] of statuses) {
+    await page.goto(`${feedback}?show=public`, { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: title, exact: true }).click();
+    await page.getByLabel("Status").selectOption({ label: status });
+    await page.getByRole("button", { name: "Save status" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  }
+  await page.goto(`${feedback}?show=public`, { waitUntil: "networkidle" });
+  await expect(page.getByTestId("idea-status")).toHaveText(["Planned", "In progress", "Shipped"], {
+    useInnerText: true,
+  });
+
+  // The Roadmap tab: three columns, each idea in its own; Open ideas in none.
+  const visitor = await visitBoard(context, `${site}/feedback`);
+  await visitor.getByRole("link", { name: "Roadmap" }).click();
+  await expect(visitor).toHaveURL(`${site}/roadmap`);
+  await expect(visitor.getByRole("heading", { name: "Roadmap", level: 1 })).toBeVisible();
+  await expect(visitor.getByTestId("roadmap-planned")).toContainText("Slack alerts");
+  await expect(visitor.getByTestId("roadmap-in_progress")).toContainText("Export to CSV");
+  await expect(visitor.getByTestId("roadmap-shipped")).toContainText("Dark mode");
+  await expect(visitor.getByText("Offline use")).toHaveCount(0);
+  const width = await visitor.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(PHONE.width);
+
+  // The Ideas tab: badges, and no shipped idea; it still shows as done while writing one.
+  await visitor.getByRole("link", { name: "Ideas", exact: true }).click();
+  const list = visitor.getByTestId("idea-list");
+  await expect(list).toContainText("Slack alerts");
+  await expect(list).not.toContainText("Dark mode");
+  await expect(list.getByTestId("idea-status")).toHaveText(["Planned", "In progress"], {
+    useInnerText: true,
+  });
+  const form = visitor.getByTestId("idea-form");
+  await openWith(visitor.getByRole("button", { name: "Suggest an idea" }), form);
+  await form.getByLabel("Title").fill("A dark mode for the app");
+  const similar = form.getByTestId("similar-ideas");
+  await expect(similar.getByTestId("shipped-votes")).toHaveText("Shipped · 0 votes");
+  await expect(similar.getByTestId("vote-button")).toHaveCount(0);
+
+  // A shipped idea's page: its count, no Vote button, comments still open.
+  await similar.getByRole("link", { name: "Dark mode" }).click();
+  await expect(visitor.getByTestId("idea-status")).toHaveText("Shipped");
+  await expect(visitor.getByTestId("vote-button")).toHaveCount(0);
+  await expect(visitor.getByTestId("comment-form")).toBeVisible();
 });

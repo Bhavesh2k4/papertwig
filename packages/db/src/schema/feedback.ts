@@ -146,6 +146,9 @@ export const idea = pgTable(
     // Slice 4: its comments' KV copy needs writing; the next board.snapshot job writes it
     // (or deletes it) and clears this (db public-comment.ts).
     commentsDue: boolean("comments_due").notNull().default(false),
+    // Slice 5: when the owner last set its status; null until then (its created_at stands
+    // in). Orders the roadmap's Shipped column.
+    statusChangedAt: timestamp("status_changed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

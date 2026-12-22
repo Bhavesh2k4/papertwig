@@ -1,6 +1,11 @@
 "use client";
 
-import { IDEA_REPLY_MAX } from "@papertwig/core/feedback";
+import {
+  BOARD_IDEA_STATUSES,
+  type BoardIdeaStatus,
+  IDEA_REPLY_MAX,
+  STATUS_LABELS,
+} from "@papertwig/core/feedback";
 import { Button } from "@papertwig/ui/components/button";
 import { Label } from "@papertwig/ui/components/label";
 import { Textarea } from "@papertwig/ui/components/textarea";
@@ -8,6 +13,7 @@ import { useActionState, useId, useState } from "react";
 import { FormError } from "../../../../form-error";
 import { type FormState, initialState } from "../../../../form-state";
 import { NativeSelect } from "../../../forms/native-select";
+import { setIdeaStatusAction } from "./actions";
 import { mergeIdeaAction, setReplyAction } from "./idea-actions";
 
 // The owner's tools on an idea (Phase 7 slice 3). Each form posts the project's and the
@@ -211,5 +217,51 @@ export function MergeForm({
         label="Merge…"
       />
     </div>
+  );
+}
+
+/**
+ * Where an idea on the board stands (slice 5): open, planned, in progress or shipped. The
+ * last three show on the board's roadmap; shipped ideas leave the Ideas tab and take no
+ * more votes.
+ */
+export function StatusForm({ projectId, ideaId, status }: Ids & { status: BoardIdeaStatus }) {
+  const id = useId();
+  const [state, action, pending] = useActionState(setIdeaStatusAction, initialState);
+  const [chosen, setChosen] = useState<string>(status);
+  return (
+    <form action={action} className="grid gap-2">
+      <Hidden projectId={projectId} ideaId={ideaId} />
+      <Label htmlFor={id}>Status</Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <NativeSelect
+          id={id}
+          name="status"
+          value={chosen}
+          onChange={(e) => setChosen(e.currentTarget.value)}
+          aria-describedby={`${id}-hint`}
+          className="w-auto"
+        >
+          {BOARD_IDEA_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {STATUS_LABELS[s]}
+            </option>
+          ))}
+        </NativeSelect>
+        <Button type="submit" size="sm" disabled={pending || chosen === status} aria-busy={pending}>
+          {pending ? "Saving…" : "Save status"}
+        </Button>
+        <Saved state={state} pending={pending} text="Saved." />
+      </div>
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        Planned, In progress and Shipped show on the board’s roadmap. A shipped idea leaves the
+        Ideas tab and takes no more votes.
+      </p>
+      {state.message ? (
+        <p role="alert" className="text-sm text-destructive">
+          {state.message}
+        </p>
+      ) : null}
+    </form>
   );
 }

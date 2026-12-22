@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  BOARD_IDEA_STATUSES,
   BOARD_PATHS,
+  BoardIdeaStatus,
   BoardSnapshot,
   boardState,
   CategoryName,
@@ -15,9 +17,12 @@ import {
   ideaSort,
   ideasIn,
   recentVotes,
+  roadmap,
+  STATUS_LABELS,
   SubmitIdeaBody,
   sortIdeas,
   takesIdeas,
+  VOTABLE_IDEA_STATUSES,
 } from "./feedback.ts";
 import { RESERVED_FORM_SLUGS } from "./form-meta.ts";
 
@@ -100,6 +105,64 @@ describe("board state", () => {
     expect(ideasIn(snapshot, category).map((i) => i.id)).toEqual(["a"]);
     expect(ideasIn(snapshot, undefined).map((i) => i.id)).toEqual(["a", "b"]);
     expect(ideasIn(snapshot, "someone-elses").map((i) => i.id)).toEqual(["a", "b"]);
+  });
+
+  it("leaves shipped ideas off the Ideas tab: they are on the roadmap", () => {
+    const at = (id: string, status: "open" | "planned" | "shipped") => ({
+      id,
+      title: id,
+      details: "",
+      categoryId: category,
+      author: null,
+      status,
+      createdAt: "2026-12-18T00:00:00.000Z",
+      votes: 0,
+    });
+    const snapshot = {
+      categories: [{ id: category, name: "Integrations" }],
+      ideas: [at("a", "open"), at("b", "shipped"), at("c", "planned")],
+    };
+    expect(ideasIn(snapshot, undefined).map((i) => i.id)).toEqual(["a", "c"]);
+    expect(ideasIn(snapshot, category).map((i) => i.id)).toEqual(["a", "c"]);
+  });
+});
+
+describe("roadmap", () => {
+  const idea = (
+    id: string,
+    status: "open" | "planned" | "in_progress" | "shipped",
+    votes: number,
+    createdAt: string,
+    shippedAt?: string,
+  ) => ({ id, status, votes, createdAt, ...(shippedAt ? { shippedAt } : {}) });
+
+  it("puts planned and in progress by votes, shipped newest shipped first; open nowhere", () => {
+    const columns = roadmap([
+      idea("open", "open", 9, "2026-12-01T00:00:00.000Z"),
+      idea("p-few", "planned", 1, "2026-12-02T00:00:00.000Z"),
+      idea("p-many", "planned", 5, "2026-12-01T00:00:00.000Z"),
+      idea("p-tie-new", "planned", 1, "2026-12-03T00:00:00.000Z"),
+      idea("w", "in_progress", 2, "2026-12-01T00:00:00.000Z"),
+      idea("s-old", "shipped", 50, "2026-12-05T00:00:00.000Z", "2026-12-10T00:00:00.000Z"),
+      idea("s-new", "shipped", 1, "2026-12-01T00:00:00.000Z", "2026-12-20T00:00:00.000Z"),
+      // No date in the copy: its idea's date stands in.
+      idea("s-none", "shipped", 1, "2026-12-15T00:00:00.000Z"),
+    ]);
+    expect(columns.planned.map((i) => i.id)).toEqual(["p-many", "p-tie-new", "p-few"]);
+    expect(columns.in_progress.map((i) => i.id)).toEqual(["w"]);
+    expect(columns.shipped.map((i) => i.id)).toEqual(["s-new", "s-none", "s-old"]);
+  });
+
+  it("labels every status and keeps votes off shipped ideas", () => {
+    expect(BOARD_IDEA_STATUSES.map((s) => STATUS_LABELS[s])).toEqual([
+      "Open",
+      "Planned",
+      "In progress",
+      "Shipped",
+    ]);
+    expect(VOTABLE_IDEA_STATUSES).not.toContain("shipped");
+    expect(BoardIdeaStatus.safeParse("declined").success).toBe(false);
+    expect(BoardIdeaStatus.safeParse("in_progress").success).toBe(true);
   });
 });
 

@@ -43,6 +43,24 @@ export const PUBLIC_IDEA_STATUSES: readonly IdeaStatus[] = [
   "shipped",
 ];
 
+/** Statuses that take votes (slice 5): a shipped idea keeps its count, closed to votes. */
+export const VOTABLE_IDEA_STATUSES: readonly IdeaStatus[] = ["open", "planned", "in_progress"];
+
+/** The statuses the owner sets on an idea on the board (slice 5); declining is apart. */
+export const BOARD_IDEA_STATUSES = ["open", "planned", "in_progress", "shipped"] as const;
+export const BoardIdeaStatus = z.enum(BOARD_IDEA_STATUSES, "Choose a status from the list.");
+export type BoardIdeaStatus = z.infer<typeof BoardIdeaStatus>;
+
+/** How a status reads, in the dashboard and on the board. */
+export const STATUS_LABELS: Record<IdeaStatus, string> = {
+  pending: "Waiting for approval",
+  open: "Open",
+  planned: "Planned",
+  in_progress: "In progress",
+  shipped: "Shipped",
+  declined: "Declined",
+};
+
 export const IDEA_ERRORS = {
   title: `Give your idea a title of ${IDEA_TITLE_MIN} to ${IDEA_TITLE_MAX} characters.`,
   details: `Keep the details to ${IDEA_DETAILS_MAX} characters.`,
@@ -150,6 +168,8 @@ export const BoardSnapshot = z.object({
       reply: z.object({ text: z.string(), at: z.string() }).optional(),
       /** Comments shown (slice 4); left out when none, so its copy is never read. */
       comments: z.number().int().positive().optional(),
+      /** When a shipped idea was marked shipped (slice 5), for the roadmap's order. */
+      shippedAt: z.string().optional(),
       createdAt: z.string(),
     }),
   ),
@@ -173,13 +193,42 @@ export function takesIdeas(snapshot: Pick<BoardSnapshot, "state" | "allowNewIdea
   return snapshot.state === "open" && snapshot.allowNewIdeas;
 }
 
-/** The board's own ideas in a category, or all of them; newest first as built. */
+/**
+ * The Ideas tab's ideas in a category, or all of them; newest first as built. Shipped ideas
+ * live on the roadmap (slice 5), not here.
+ */
 export function ideasIn(
   snapshot: Pick<BoardSnapshot, "ideas" | "categories">,
   categoryId: string | undefined,
 ): BoardSnapshot["ideas"] {
-  if (!categoryId || !snapshot.categories.some((c) => c.id === categoryId)) return snapshot.ideas;
-  return snapshot.ideas.filter((i) => i.categoryId === categoryId);
+  const listed = snapshot.ideas.filter((i) => i.status !== "shipped");
+  if (!categoryId || !snapshot.categories.some((c) => c.id === categoryId)) return listed;
+  return listed.filter((i) => i.categoryId === categoryId);
+}
+
+/** The roadmap's columns (slice 5), in order. */
+export const ROADMAP_COLUMNS = ["planned", "in_progress", "shipped"] as const;
+export type RoadmapColumn = (typeof ROADMAP_COLUMNS)[number];
+
+/**
+ * The board's ideas by roadmap column: planned and in progress by votes, shipped newest
+ * shipped first (its idea's date when the copy has none); ties go to the newer idea.
+ */
+export function roadmap<
+  T extends Pick<BoardSnapshot["ideas"][number], "status" | "votes" | "createdAt" | "id"> & {
+    shippedAt?: string;
+  },
+>(ideas: readonly T[]): Record<RoadmapColumn, T[]> {
+  const newer = (a: T, b: T) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
+  const top = (a: T, b: T) => b.votes - a.votes || newer(a, b);
+  const shipped = (a: T, b: T) =>
+    (b.shippedAt ?? b.createdAt).localeCompare(a.shippedAt ?? a.createdAt) || newer(a, b);
+  const of = (status: RoadmapColumn) => ideas.filter((i) => i.status === status);
+  return {
+    planned: of("planned").sort(top),
+    in_progress: of("in_progress").sort(top),
+    shipped: of("shipped").sort(shipped),
+  };
 }
 
 /** The board's orders (slice 2): most votes, newest, most votes in the last week. */
