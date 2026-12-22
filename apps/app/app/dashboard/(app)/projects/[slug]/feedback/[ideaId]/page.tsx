@@ -1,4 +1,9 @@
-import { IdeaId, type IdeaStatus, PUBLIC_IDEA_STATUSES } from "@papertwig/core/feedback";
+import {
+  BoardIdeaStatus,
+  IdeaId,
+  PUBLIC_IDEA_STATUSES,
+  STATUS_LABELS,
+} from "@papertwig/core/feedback";
 import { IDEA_COMMENTS_LIMIT, listIdeaComments } from "@papertwig/db/comment-owner";
 import { getBoard, listIdeas } from "@papertwig/db/feedback";
 import { getIdea, IDEA_VOTERS_LIMIT, type OwnerIdeaPage } from "@papertwig/db/idea-owner";
@@ -13,7 +18,7 @@ import { withProject } from "../../../../../project-context";
 import { CommentList } from "../comment-forms";
 import { CustomerVoteForm } from "../customer-forms";
 import { IdeaDecision } from "../feedback-forms";
-import { MergeForm, ReplyForm } from "../idea-forms";
+import { MergeForm, ReplyForm, StatusForm } from "../idea-forms";
 
 export const metadata: Metadata = { title: "Idea · Acorn Feedback" };
 export const dynamic = "force-dynamic";
@@ -22,15 +27,6 @@ export const dynamic = "force-dynamic";
 // addresses, which only the owner and members see), the official reply, its comments with
 // Hide and Delete (slice 4b), a vote added for a customer, and merging it into another idea.
 // A merged idea shows where it went, and no tools (its comments moved with it).
-
-const STATUS: Record<IdeaStatus, string> = {
-  pending: "Waiting for approval",
-  open: "Open",
-  planned: "Planned",
-  in_progress: "In progress",
-  shipped: "Shipped",
-  declined: "Declined",
-};
 
 const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
@@ -65,6 +61,7 @@ export default async function IdeaPage({
         ? `${base}?show=declined`
         : `${base}?show=public`;
   const isPublic = PUBLIC_IDEA_STATUSES.includes(idea.status);
+  const boardStatus = BoardIdeaStatus.safeParse(idea.status);
   const ids = { projectId: project.id, ideaId: idea.id };
 
   return (
@@ -88,7 +85,9 @@ export default async function IdeaPage({
                 {idea.title}
               </h2>
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-subtle-foreground">
-                <Badge variant={isPublic ? "tool" : "secondary"}>{STATUS[idea.status]}</Badge>
+                <Badge variant={isPublic ? "tool" : "secondary"}>
+                  {STATUS_LABELS[idea.status]}
+                </Badge>
                 <span data-testid="idea-votes">
                   {idea.votes} {idea.votes === 1 ? "vote" : "votes"}
                 </span>
@@ -113,6 +112,11 @@ export default async function IdeaPage({
             <p className="text-sm whitespace-pre-line break-words text-muted-foreground">
               {idea.details}
             </p>
+          ) : null}
+          {boardStatus.success && !idea.mergedInto ? (
+            <div className="border-t border-divider pt-3">
+              <StatusForm {...ids} status={boardStatus.data} />
+            </div>
           ) : null}
         </section>
 

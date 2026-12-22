@@ -1,6 +1,8 @@
 import { pagesHost } from "@papertwig/core";
+import { STATUS_LABELS } from "@papertwig/core/feedback";
 import { ideaIndex, similarIdeas } from "@papertwig/core/idea-search";
 import { getBoard, ideaCounts, listIdeas, type OwnerIdea } from "@papertwig/db/feedback";
+import { Badge } from "@papertwig/ui/components/badge";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
 import { PlantMark } from "@papertwig/ui/marks";
@@ -258,7 +260,12 @@ function IdeaList({
                 {i.details}
               </p>
             ) : null}
-            <p className="flex flex-wrap gap-x-3 gap-y-1 text-[0.8125rem] text-subtle-foreground">
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-subtle-foreground">
+              {group === "public" && i.status !== "open" ? (
+                <Badge variant="tool" data-testid="idea-status">
+                  {STATUS_LABELS[i.status]}
+                </Badge>
+              ) : null}
               <span className="break-all">
                 {i.authorName ?? "No name"}
                 {i.authorEmail ? ` · ${i.authorEmail}` : ""}

@@ -110,7 +110,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `board` | Acorn Feedback (Phase 7): one per project, made when the owner opens it; workspace_id, project_id (unique; cascade), enabled (off: its page is not found), allow_new_ideas, snapshot_queued_at (a rebuild waiting, so bursts make one); digests_on comes with slice 8 |
 | `idea_category` | workspace_id, board_id (cascade), name (unique per board, whatever the case), position; at most 20 a board |
 | `voter` | workspace_id, project_id (cascade), email_normalised, email_canonical (unique per project: one voter per inbox), name (optional, shown publicly; the last one given), confirmed_at; from slice 1b: token_hash and sent_at (the emailed link, as the waitlist's), unsubscribed_at (slice 8). A voter the owner added for a customer (slice 3) is an unconfirmed voter like any other: nothing emails them, so no column marks them |
-| `idea` | workspace_id, board_id (cascade), category_id (set null, that column only), author_voter_id (set null, that column only), title, details, status (pending, open, planned, in_progress, shipped, declined); from slice 3: merged_into_id (an idea of the same workspace, set null when it goes; only on a declined idea, a check; its page's link redirects there, slice 4), official_reply and replied_at (both or neither, a check); from slice 4: comments_due (its comments' KV copy needs writing); no vote or comment counter (counts come from `vote` and `comment`) |
+| `idea` | workspace_id, board_id (cascade), category_id (set null, that column only), author_voter_id (set null, that column only), title, details, status (pending, open, planned, in_progress, shipped, declined); from slice 3: merged_into_id (an idea of the same workspace, set null when it goes; only on a declined idea, a check; its page's link redirects there, slice 4), official_reply and replied_at (both or neither, a check); from slice 4: comments_due (its comments' KV copy needs writing); from slice 5: status_changed_at (when the owner last set its status, null before; its created_at stands in); no vote or comment counter (counts come from `vote` and `comment`) |
 | `comment` | Slice 4: workspace_id, idea_id and voter_id (both within the workspace, cascade), body (plain text, at most 1,000 characters), confirmed_at (shown once set: at once from a remembered browser, else when the emailed link is opened), hidden_at and report_count (the owner's tools, slice 4b), created_at, updated_at |
 | `vote` | workspace_id, idea_id and voter_id (both cascade); primary key (idea_id, voter_id); confirmed_at (counted once set: at once from a remembered browser, else when that request's emailed link is opened), created_at |
 | `changelog_post` | workspace_id, project_id, slug, title, body_md, status, published_at |
@@ -568,7 +568,7 @@ This is how it would go, so a change is a new adapter and a move of customers, n
      still arrive), remove the Dodo adapter, route and variables.
   Rollback: send new checkouts back to Dodo; the moved customers stay where they are.
 
-**Feedback board** (Phase 7; slices 1a to 4b built). Built to keep Neon's compute hours low:
+**Feedback board** (Phase 7; slices 1a to 5 built). Built to keep Neon's compute hours low:
 reading the board, an idea, the roadmap, the changelog or its feed reads the project's
 snapshot in KV, not Postgres (unlike a form view, which asks Postgres for the live
 version). Only when there is no snapshot (never built, or KV not caught up) does the pages
@@ -646,6 +646,13 @@ within about a minute. A visitor's Report (`/feedback/comment/report`, no email,
 limit keyed apart) adds one to `report_count` on a comment the board shows, and changes
 nothing public, so it queues nothing; the dashboard's list shows "N comments reported" on
 each idea until those comments are hidden or deleted.
+Statuses (slice 5): the owner moves an idea on the board between open, planned, in
+progress and shipped (`setIdeaStatus`, rebuilt at once). The Roadmap tab (`/roadmap`)
+reads the same snapshot and shows Planned and In progress by votes and Shipped newest
+shipped first (core `roadmap()`, from each shipped idea's `shippedAt`), so it needs no
+query and no KV write of its own. Shipped ideas leave the Ideas tab but stay in the
+snapshot, so similar ideas still find them; they take no votes (`votableIdea` with
+`VOTABLE_IDEA_STATUSES`) and keep taking comments.
 
 **Jobs schedule** (DECISIONS 2026-12-18). Neon's free plan counts every hour the database
 is awake (100 a month a project), and it sleeps after 5 minutes without a query. So the

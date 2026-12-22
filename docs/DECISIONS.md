@@ -2,6 +2,33 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 7 slice 5 (roadmap)
+
+- Owner (as proposed, 2026-12-22):
+  - **The owner sets an idea's status** (Open, Planned, In progress, Shipped) on its
+    dashboard page; Decline stays apart. Badges show on the board, the idea's page and the
+    dashboard list; open ideas get none.
+  - **A Roadmap tab at `/roadmap`**: Planned and In progress by votes, Shipped newest
+    shipped first (50, then "Show all"). Tabs "Ideas · Roadmap" on both pages.
+  - **Shipped ideas leave the Ideas tab**; similar ideas still show them as done
+    ("Shipped · N votes"), so nobody suggests them again.
+  - **Shipped ideas take no votes** (count kept); comments stay open.
+  - **No roadmap switch**: it is on whenever the board is.
+  - **A status change sends nothing yet**: voters hear through a changelog post (slice 7),
+    webhooks come with slice 10.
+- Also decided while building, for the owner to check:
+  - **`idea.status_changed_at`** (migration 0036, nullable: no table rewrite) is set by
+    every status change, including a merge's decline; ideas never changed use their
+    created date. The snapshot carries `shippedAt` only on shipped ideas, so it stays
+    `v: 3`.
+  - **Planned, In progress and Shipped need an approved idea**: a waiting or declined one
+    must be approved first (the database refuses otherwise).
+  - **Taking back a vote on a shipped idea is refused too**, so the count stays as it was
+    when it shipped.
+  - The existing status action takes the new statuses; no new action.
+- Change if: owners want the roadmap private, shipped ideas back on the Ideas tab, or
+  voters emailed on every status change.
+
 ## 2026-12-22: Phase 7 slice 4b (the owner's comment tools)
 
 - Owner (as proposed in slice 4's plan, 2026-12-22): the dashboard's idea page lists its

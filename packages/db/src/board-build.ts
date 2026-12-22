@@ -101,6 +101,7 @@ async function buildBoard(
           author: voter.name,
           status: idea.status,
           createdAt: idea.createdAt,
+          statusAt: idea.statusChangedAt,
           votes: confirmedVotes(ws),
           replyText: idea.officialReply,
           repliedAt: idea.repliedAt,
@@ -132,7 +133,7 @@ async function buildBoard(
       allowNewIdeas: row.allowNewIdeas,
       badge: !plan.badgeRemovable,
       categories,
-      ideas: ideas.map(({ replyText, repliedAt, commentCount, ...i }) => {
+      ideas: ideas.map(({ replyText, repliedAt, commentCount, statusAt, ...i }) => {
         const days = recent.get(i.id);
         return {
           ...i,
@@ -142,6 +143,7 @@ async function buildBoard(
             ? { reply: { text: replyText, at: repliedAt.toISOString() } }
             : {}),
           ...(commentCount > 0 ? { comments: commentCount } : {}),
+          ...(i.status === "shipped" ? { shippedAt: (statusAt ?? i.createdAt).toISOString() } : {}),
         };
       }),
       ...(Object.keys(merged).length > 0 ? { merged } : {}),

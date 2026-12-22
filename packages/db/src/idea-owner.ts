@@ -161,7 +161,7 @@ export async function mergeIdea(
       .where(and(eq(idea.workspaceId, workspaceId), eq(idea.mergedIntoId, sourceId)));
     await tx
       .update(idea)
-      .set({ status: "declined", mergedIntoId: targetId })
+      .set({ status: "declined", mergedIntoId: targetId, statusChangedAt: sql`now()` })
       .where(and(eq(idea.workspaceId, workspaceId), eq(idea.id, sourceId)));
     return { ok: true, jobIds: await queue(workspaceId, tx, key, projectId) };
   });

@@ -1,5 +1,10 @@
-import { type IdeaStatus, MAX_CATEGORIES } from "@papertwig/core/feedback";
-import { and, asc, count, desc, eq, isNull, type SQL, sql } from "drizzle-orm";
+import {
+  type BoardIdeaStatus,
+  type IdeaStatus,
+  MAX_CATEGORIES,
+  PUBLIC_IDEA_STATUSES,
+} from "@papertwig/core/feedback";
+import { and, asc, count, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { uuidv7 } from "uuidv7";
 import type { Db, Tx } from "./outbox.ts";
@@ -283,8 +288,10 @@ export async function ideaCounts(
 }
 
 /**
- * Approves an idea (on the board, as open) or declines it (off the board). An idea merged
- * into another stays declined: there is no unmerge.
+ * Approves an idea (on the board, as open), declines it (off the board), or moves one on
+ * the board along the roadmap (slice 5: planned, in progress, shipped; approve it first).
+ * Records when, for the roadmap's order. An idea merged into another stays declined: there
+ * is no unmerge.
  */
 export async function setIdeaStatus(
   workspaceId: WorkspaceId,
@@ -292,17 +299,20 @@ export async function setIdeaStatus(
   key: CryptoKey,
   projectId: string,
   ideaId: string,
-  status: "open" | "declined",
+  status: BoardIdeaStatus | "declined",
 ): Promise<BoardChange> {
   return db.transaction(async (tx): Promise<BoardChange> => {
     const rows = await tx
       .update(idea)
-      .set({ status })
+      .set({ status, statusChangedAt: sql`now()` })
       .where(
         and(
           eq(idea.workspaceId, workspaceId),
           eq(idea.id, ideaId),
           isNull(idea.mergedIntoId),
+          status === "open" || status === "declined"
+            ? undefined
+            : inArray(idea.status, [...PUBLIC_IDEA_STATUSES]),
           sql`${idea.boardId} in (select id from board where workspace_id = ${workspaceId} and project_id = ${projectId})`,
         ),
       )

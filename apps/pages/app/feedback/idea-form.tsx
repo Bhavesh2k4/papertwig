@@ -4,6 +4,7 @@ import {
   IDEA_DETAILS_MAX,
   IDEA_TITLE_MAX,
   IDEA_TITLE_MIN,
+  type IdeaStatus,
   VOTER_NAME_MAX,
 } from "@papertwig/core/feedback";
 import { ideaIndex, similarIdeas } from "@papertwig/core/idea-search";
@@ -13,6 +14,7 @@ import { Label } from "@papertwig/ui/components/label";
 import { Textarea } from "@papertwig/ui/components/textarea";
 import { useCallback, useDeferredValue, useId, useMemo, useRef, useState } from "react";
 import { Turnstile, TurnstileFrame } from "../[formSlug]/turnstile";
+import { ShippedVotes, StatusBadge } from "./status-badge";
 import { VoteButton } from "./vote-button";
 
 // Suggest an idea (Phase 7 slice 1a). Closed until the visitor opens it, so Turnstile's
@@ -35,7 +37,8 @@ export function IdeaForm({
 }: {
   categories: { id: string; name: string }[];
   /** The board's ideas, to find ones like the title being typed. */
-  ideas: { id: string; title: string; votes: number }[];
+  /** Shipped ones too (slice 5): they show as done, with no Vote button. */
+  ideas: { id: string; title: string; votes: number; status: IdeaStatus }[];
   turnstileSiteKey: string;
   /** On a custom domain: the challenge frame on the project's pages host (lib/challenge.ts). */
   turnstileFrame?: string;
@@ -180,14 +183,26 @@ export function IdeaForm({
           <ul className="grid gap-3">
             {similar.map((i) => (
               <li key={i.id} className="grid gap-2">
-                <p className="text-sm break-words">{i.title}</p>
-                <VoteButton
-                  ideaId={i.id}
-                  title={i.title}
-                  votes={i.votes}
-                  turnstileSiteKey={turnstileSiteKey}
-                  turnstileFrame={turnstileFrame}
-                />
+                <p className="flex flex-wrap items-center gap-2 text-sm break-words">
+                  <a
+                    href={`/feedback/${i.id}`}
+                    className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {i.title}
+                  </a>
+                  <StatusBadge status={i.status} />
+                </p>
+                {i.status === "shipped" ? (
+                  <ShippedVotes votes={i.votes} />
+                ) : (
+                  <VoteButton
+                    ideaId={i.id}
+                    title={i.title}
+                    votes={i.votes}
+                    turnstileSiteKey={turnstileSiteKey}
+                    turnstileFrame={turnstileFrame}
+                  />
+                )}
               </li>
             ))}
           </ul>
