@@ -2,7 +2,6 @@ import {
   isPublicAddress,
   nextWebhookAttempt,
   WEBHOOK_TIMEOUT_MS,
-  webhookBody,
   webhookHeaders,
   webhookUrl,
 } from "@papertwig/core/webhook";
@@ -147,12 +146,12 @@ export async function sendDueWebhooks(
     if (target.kind === "endpoint_gone") continue; // its deliveries went with it
     if (target.kind === "inactive") {
       plans.push({ d, outcome: { status: "skipped", statusCode: null, error: "inactive" } });
-    } else if (target.kind === "response_gone") {
+    } else if (target.kind === "gone") {
       plans.push({ d, outcome: { status: "gone", statusCode: null, error: null } });
     } else {
       plans.push({
         d,
-        send: sendOnce(deps.fetch, target, d.id, webhookBody(target.response), deps.now()),
+        send: sendOnce(deps.fetch, target, d.id, target.body, deps.now()),
       });
     }
   }

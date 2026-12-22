@@ -1,5 +1,5 @@
 import type { FormDefinition } from "@papertwig/core";
-import { newWebhookSecret, webhookHeaders } from "@papertwig/core/webhook";
+import { newWebhookSecret, webhookBody, webhookHeaders } from "@papertwig/core/webhook";
 import type {
   ClaimedDelivery,
   DeliveryOutcome,
@@ -165,7 +165,7 @@ describe("sendDueWebhooks", () => {
     kind: "send",
     url: RECEIVER,
     secret: SECRET,
-    response: {
+    body: webhookBody({
       id: "r1",
       createdAt: NOW,
       formId: "f1",
@@ -174,14 +174,18 @@ describe("sendDueWebhooks", () => {
       answers: { q: "Ann" },
       hidden: {},
       files: [],
-    },
+    }),
   };
   const claimed = (attempts: number, id = "d1"): ClaimedDelivery => ({
     id,
     workspaceId: "w1",
     endpointId: "e1",
+    event: "form.response.created",
     submissionId: "r1",
     submissionCreatedAt: NOW,
+    subjectId: null,
+    subjectAt: null,
+    detail: null,
     attempts,
   });
 
@@ -257,7 +261,7 @@ describe("sendDueWebhooks", () => {
       ["d1", { status: "skipped", statusCode: null, error: "inactive" }],
     ]);
 
-    const gone = run([claimed(1)], async () => ({ kind: "response_gone" }), never);
+    const gone = run([claimed(1)], async () => ({ kind: "gone" }), never);
     await sendDueWebhooks(gone.deps);
     expect(gone.finished).toEqual([["d1", { status: "gone", statusCode: null, error: null }]]);
 

@@ -21,7 +21,8 @@ function deps(over: Partial<IdeaSubmitDeps> = {}) {
     site,
     allow: vi.fn(async () => true),
     verify: vi.fn(async () => ({ ok: true as const })),
-    store: vi.fn(async () => ({ ok: true as const, ideaId: "i" })),
+    store: vi.fn(async () => ({ ok: true as const, ideaId: "i", webhookJobIds: ["hook-1"] })),
+    enqueue: vi.fn(async () => {}),
     ...over,
   };
   return d;
@@ -55,6 +56,7 @@ describe("a visitor's idea", () => {
     });
     expect(d.allow).toHaveBeenCalledWith("idea:203.0.113.9");
     expect(d.verify).toHaveBeenCalledWith("tok", "203.0.113.9", HOST);
+    expect(d.enqueue).toHaveBeenCalledWith("hook-1");
     expect(d.store).toHaveBeenCalledWith("acme", {
       ...idea,
       categoryId: null,

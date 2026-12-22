@@ -221,18 +221,18 @@ test("a webhook sends all forms or only those chosen, from either page", async (
   // The Webhooks page: from all forms to Alpha only.
   await page.goto(WEBHOOKS);
   const card = page.getByRole("region", { name: `Webhook ${HOOK}` });
-  await expect(card.getByTestId("webhook-forms")).toHaveText("All forms");
-  await card.getByRole("button", { name: "Choose forms" }).click();
+  await expect(card.getByTestId("webhook-events")).toHaveText("Form responses (all forms)");
+  await card.getByRole("button", { name: "Choose events" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("switch", { name: /All forms/ }).click();
-  await expect(dialog.getByText("With none chosen, this webhook sends nothing.")).toBeVisible();
+  await expect(dialog.getByText("With none chosen, no form responses are sent.")).toBeVisible();
   await dialog.getByRole("checkbox", { name: "Alpha" }).click();
   await page.setViewportSize(PHONE);
   await page.screenshot({ path: "test-results/webhook-forms-390.png" });
   await page.setViewportSize({ width: 1440, height: 900 });
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(card.getByTestId("webhook-forms")).toHaveText("Alpha");
+  await expect(card.getByTestId("webhook-events")).toHaveText("Form responses (Alpha)");
   expect(await chosen()).toEqual({ all_forms: false, forms: ["Alpha"] });
 
   // Alpha's own settings: the webhook is on for it; turning it off leaves none.
@@ -254,13 +254,13 @@ test("a webhook sends all forms or only those chosen, from either page", async (
   await expect(hook).not.toBeChecked();
   await expect.poll(chosen).toEqual({ all_forms: false, forms: [] });
   await page.goto(WEBHOOKS);
-  await expect(card.getByTestId("webhook-forms")).toHaveText("No forms chosen, so nothing is sent");
+  await expect(card.getByTestId("webhook-events")).toHaveText("Form responses (no forms chosen)");
 
   // Back to all forms; then leaving Alpha out from its settings keeps Beta.
-  await card.getByRole("button", { name: "Choose forms" }).click();
+  await card.getByRole("button", { name: "Choose events" }).click();
   await dialog.getByRole("switch", { name: /All forms/ }).click();
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(card.getByTestId("webhook-forms")).toHaveText("All forms");
+  await expect(card.getByTestId("webhook-events")).toHaveText("Form responses (all forms)");
   await page.goto(`${alpha.formUrl}?tab=settings`);
   await page
     .getByRole("navigation", { name: "Settings" })

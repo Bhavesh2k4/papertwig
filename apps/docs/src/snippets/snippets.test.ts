@@ -1,7 +1,9 @@
 import type { FormDefinition } from "@papertwig/core";
+import { feedbackWebhookBody } from "@papertwig/core/feedback-webhook";
 import { newWebhookSecret, webhookBody, webhookHeaders } from "@papertwig/core/webhook";
 import { describe, expect, it } from "vitest";
 import example from "./example-body.json" with { type: "json" };
+import feedback from "./feedback-example-body.json" with { type: "json" };
 import { verifyWebhook } from "./verify-webhook.ts";
 import { readWebhook } from "./verify-with-library.ts";
 
@@ -40,6 +42,20 @@ describe("example webhook body", () => {
       files: [],
     });
     expect(JSON.parse(sent)).toEqual(example);
+  });
+
+  it("is exactly what Papertwig sends for that idea's status change", () => {
+    const { project, idea, from, to } = feedback.data;
+    const sent = feedbackWebhookBody({
+      event: "feedback.idea.status_changed",
+      at: new Date(feedback.timestamp),
+      project,
+      idea: { ...idea, status: "planned", createdAt: new Date(idea.createdAt) },
+      from: "open",
+      to: "planned",
+    });
+    expect(JSON.parse(sent)).toEqual(feedback);
+    expect([from, to]).toEqual(["open", "planned"]);
   });
 });
 

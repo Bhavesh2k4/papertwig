@@ -8,6 +8,7 @@ import { and, asc, count, desc, eq, inArray, isNull, type SQL, sql } from "drizz
 import { alias } from "drizzle-orm/pg-core";
 import { uuidv7 } from "uuidv7";
 import { digestFollowers } from "./feedback-digest.ts";
+import { queueFeedbackWebhooks, statusChange } from "./feedback-webhook.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { queueBoardSnapshots } from "./public-board.ts";
 import { board, comment, idea, ideaCategory, vote, voter } from "./schema/feedback.ts";
@@ -330,8 +331,8 @@ export async function ideaCounts(
 /**
  * Approves an idea (on the board, as open), declines it (off the board), or moves one on
  * the board along the roadmap (slice 5: planned, in progress, shipped; approve it first).
- * Records when, for the roadmap's order. An idea merged into another stays declined: there
- * is no unmerge.
+ * Records when, for the roadmap's order, and sends a change to webhooks (slice 10). An
+ * idea merged into another stays declined: there is no unmerge.
  */
 export async function setIdeaStatus(
   workspaceId: WorkspaceId,
@@ -342,9 +343,9 @@ export async function setIdeaStatus(
   status: BoardIdeaStatus | "declined",
 ): Promise<BoardChange> {
   return db.transaction(async (tx): Promise<BoardChange> => {
-    const rows = await tx
-      .update(idea)
-      .set({ status, statusChangedAt: sql`now()` })
+    const [current] = await tx
+      .select({ status: idea.status })
+      .from(idea)
       .where(
         and(
           eq(idea.workspaceId, workspaceId),
@@ -356,9 +357,24 @@ export async function setIdeaStatus(
           sql`${idea.boardId} in (select id from board where workspace_id = ${workspaceId} and project_id = ${projectId})`,
         ),
       )
-      .returning({ id: idea.id });
-    if (rows.length === 0) return { ok: false, error: "not_found" };
-    return { ok: true, jobIds: await queue(workspaceId, tx, key, projectId) };
+      .for("update");
+    if (!current) return { ok: false, error: "not_found" };
+    const [changed] = await tx
+      .update(idea)
+      .set({ status, statusChangedAt: sql`now()` })
+      .where(and(eq(idea.workspaceId, workspaceId), eq(idea.id, ideaId)))
+      .returning({ at: idea.statusChangedAt });
+    const events =
+      changed?.at && current.status !== status
+        ? [statusChange(ideaId, changed.at, current.status, status)]
+        : [];
+    return {
+      ok: true,
+      jobIds: [
+        ...(await queue(workspaceId, tx, key, projectId)),
+        ...(await queueFeedbackWebhooks(tx, workspaceId, key, events)),
+      ],
+    };
   });
 }
 

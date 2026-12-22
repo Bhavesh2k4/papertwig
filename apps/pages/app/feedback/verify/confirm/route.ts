@@ -1,6 +1,7 @@
 import { confirmVoter } from "@papertwig/db/public-vote";
 import {
   allowSubmit,
+  enqueue,
   enqueueRebuild,
   outboxKey,
   pagesSite,
@@ -25,5 +26,6 @@ export function POST(request: Request): Promise<Response> {
       );
     },
     rebuild: enqueueRebuild,
+    enqueue,
   });
 }

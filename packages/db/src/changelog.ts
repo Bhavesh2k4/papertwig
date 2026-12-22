@@ -5,6 +5,7 @@ import { and, asc, desc, eq, like, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { setPostIdeas, shipPostIdeas } from "./changelog-ideas.ts";
 import { queue } from "./feedback.ts";
+import { queueFeedbackWebhooks } from "./feedback-webhook.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { board, changelogPost } from "./schema/feedback.ts";
 import type { WorkspaceId } from "./tenant.ts";
@@ -164,8 +165,9 @@ export async function updatePost(
 }
 
 /**
- * Publishes the post (first publish dates it; each publish from a draft starts the wait
- * before emails), or takes it back to a draft (emails still waiting are not sent).
+ * Publishes the post (first publish dates it and sends it to webhooks, slice 10; each
+ * publish from a draft starts the wait before emails), or takes it back to a draft (emails
+ * still waiting are not sent).
  */
 export async function setPostPublished(
   workspaceId: WorkspaceId,
@@ -191,11 +193,27 @@ export async function setPostPublished(
           : { status: "draft" },
       )
       .where(postOf(workspaceId, projectId, postId))
-      .returning({ id: changelogPost.id, slug: changelogPost.slug });
+      .returning({
+        id: changelogPost.id,
+        slug: changelogPost.slug,
+        publishedAt: changelogPost.publishedAt,
+        // now() is the transaction's start: equal only when this publish set the date.
+        first: sql<boolean>`${changelogPost.publishedAt} = now()`,
+      });
     if (!row) return { ok: false, error: "not_found" };
     const notices = published ? await shipPostIdeas(workspaceId, tx, key, postId, notify) : [];
-    const jobIds = [...(await rebuild(tx, workspaceId, key, projectId)), ...notices];
-    return { ok: true, ...row, jobIds };
+    const firstPublish =
+      published && row.first && row.publishedAt
+        ? await queueFeedbackWebhooks(tx, workspaceId, key, [
+            { event: "feedback.post.published", subjectId: postId, subjectAt: row.publishedAt },
+          ])
+        : [];
+    const jobIds = [
+      ...(await rebuild(tx, workspaceId, key, projectId)),
+      ...notices,
+      ...firstPublish,
+    ];
+    return { ok: true, id: row.id, slug: row.slug, jobIds };
   });
 }
 

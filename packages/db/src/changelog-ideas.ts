@@ -2,6 +2,7 @@ import { PUBLIC_IDEA_STATUSES } from "@papertwig/core/feedback";
 import { type PagesSite, pagesHost } from "@papertwig/core/pages-url";
 import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { waitingVoters } from "./changelog-notice.ts";
+import { queueFeedbackWebhooks, statusChange } from "./feedback-webhook.ts";
 import { type Db, insertOutbox, type Tx } from "./outbox.ts";
 import {
   board,
@@ -89,7 +90,8 @@ export async function postIdeaIds(
  * For a published post: marks its linked ideas shipped (those still open, planned or in
  * progress) and, when `notify` is given (a paid plan), queues the emails to their voters.
  * The job waits for `notify_after`, sends only to voters not emailed about this post, and
- * finds nothing to do when nobody is linked. Returns the outbox ids to enqueue.
+ * finds nothing to do when nobody is linked. Each idea shipped is a status change for
+ * webhooks (slice 10). Returns the outbox ids to enqueue.
  */
 export async function shipPostIdeas(
   workspaceId: WorkspaceId,
@@ -100,17 +102,44 @@ export async function shipPostIdeas(
 ): Promise<string[]> {
   const linked = await postIdeaIds(workspaceId, tx, postId);
   if (linked.length === 0) return [];
-  await tx
-    .update(idea)
-    .set({ status: "shipped", statusChangedAt: sql`now()` })
+  const shipping = await tx
+    .select({ id: idea.id, status: idea.status })
+    .from(idea)
     .where(
       and(
         eq(idea.workspaceId, workspaceId),
         inArray(idea.id, linked),
         inArray(idea.status, ["open", "planned", "in_progress"]),
       ),
-    );
-  if (!notify) return [];
+    )
+    .orderBy(asc(idea.id))
+    .for("update");
+  const shipped =
+    shipping.length === 0
+      ? []
+      : await tx
+          .update(idea)
+          .set({ status: "shipped", statusChangedAt: sql`now()` })
+          .where(
+            and(
+              eq(idea.workspaceId, workspaceId),
+              inArray(
+                idea.id,
+                shipping.map((i) => i.id),
+              ),
+            ),
+          )
+          .returning({ id: idea.id, at: idea.statusChangedAt });
+  const webhooks = await queueFeedbackWebhooks(
+    tx,
+    workspaceId,
+    key,
+    shipped.flatMap((i) => {
+      const from = shipping.find((s) => s.id === i.id)?.status;
+      return from && i.at ? [statusChange(i.id, i.at, from, "shipped")] : [];
+    }),
+  );
+  if (!notify) return webhooks;
   // The links go to the post's own project, read here rather than taken from the request.
   const [owner] = await tx
     .select({ slug: project.slug })
@@ -118,10 +147,10 @@ export async function shipPostIdeas(
     .innerJoin(board, eq(board.id, changelogPost.boardId))
     .innerJoin(project, eq(project.id, board.projectId))
     .where(and(eq(changelogPost.workspaceId, workspaceId), eq(changelogPost.id, postId)));
-  if (!owner) return [];
+  if (!owner) return webhooks;
   const site = `${notify.pages.protocol}//${pagesHost(notify.pages, owner.slug)}`;
   const job = await insertOutbox(workspaceId, tx, key, "changelog.notify", { postId, site });
-  return [job.id];
+  return [...webhooks, job.id];
 }
 
 /** What the dashboard shows about a post's emails. */

@@ -78,7 +78,7 @@ async function built(boardId: string) {
   await db.transaction((tx) => takeBoardForSnapshot(tx, boardId));
 }
 
-const visitor = (over: Partial<Parameters<typeof submitIdea>[2]> = {}) => ({
+const visitor = (over: Partial<Parameters<typeof submitIdea>[3]> = {}) => ({
   title: "Dark mode",
   details: "Please",
   categoryId: null,
@@ -169,11 +169,11 @@ describe("a visitor's idea", () => {
     await addCategory(ws, db, key, p.id, "Bugs");
     const cat = (await getBoard(ws, db, p.id))?.categories[0];
     expect(
-      await submitIdea(db, p.slug, visitor({ name: "Ana", categoryId: cat?.id ?? null })),
+      await submitIdea(db, key, p.slug, visitor({ name: "Ana", categoryId: cat?.id ?? null })),
     ).toMatchObject({ ok: true });
     // The same inbox written another way, with no name: the name kept stays.
     expect(
-      await submitIdea(db, p.slug, visitor({ email: "an.a@gmail.com", title: "Export" })),
+      await submitIdea(db, key, p.slug, visitor({ email: "an.a@gmail.com", title: "Export" })),
     ).toMatchObject({ ok: true });
 
     const voters = await db.select().from(voter).where(eq(voter.projectId, p.id));
@@ -201,7 +201,7 @@ describe("a visitor's idea", () => {
     const two = await opened();
     await addCategory(two.ws, db, key, two.p.id, "Theirs");
     const theirs = (await getBoard(two.ws, db, two.p.id))?.categories[0]?.id ?? null;
-    await submitIdea(db, one.p.slug, visitor({ categoryId: theirs }));
+    await submitIdea(db, key, one.p.slug, visitor({ categoryId: theirs }));
     const [row] = await db
       .select({ categoryId: idea.categoryId })
       .from(idea)
@@ -212,19 +212,25 @@ describe("a visitor's idea", () => {
   it("is refused by a board that is closed, not taking ideas, locked or missing", async () => {
     const { ws, p } = await opened();
     await saveBoardSettings(ws, db, key, p.id, { enabled: true, allowNewIdeas: false });
-    expect(await submitIdea(db, p.slug, visitor())).toEqual({ ok: false, error: "closed" });
+    expect(await submitIdea(db, key, p.slug, visitor())).toEqual({ ok: false, error: "closed" });
     await saveBoardSettings(ws, db, key, p.id, { enabled: false, allowNewIdeas: true });
-    expect(await submitIdea(db, p.slug, visitor())).toEqual({ ok: false, error: "closed" });
+    expect(await submitIdea(db, key, p.slug, visitor())).toEqual({ ok: false, error: "closed" });
 
     // Free allows one project: the second is locked.
     const second = await project(ws, "Second");
     await openBoard(ws, db, key, second.id);
-    expect(await submitIdea(db, second.slug, visitor())).toEqual({ ok: false, error: "closed" });
+    expect(await submitIdea(db, key, second.slug, visitor())).toEqual({
+      ok: false,
+      error: "closed",
+    });
     expect((await readBoardOfSlug(db, second.slug))?.snapshot.state).toBe("locked");
 
     const none = await project((await workspace()).ws);
-    expect(await submitIdea(db, none.slug, visitor())).toEqual({ ok: false, error: "not_found" });
-    expect(await submitIdea(db, "no-such-project", visitor())).toEqual({
+    expect(await submitIdea(db, key, none.slug, visitor())).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    expect(await submitIdea(db, key, "no-such-project", visitor())).toEqual({
       ok: false,
       error: "not_found",
     });
@@ -237,9 +243,9 @@ describe("approving and the board's copy", () => {
     const { ws, p } = await opened();
     await addCategory(ws, db, key, p.id, "Bugs");
     const cat = (await getBoard(ws, db, p.id))?.categories[0];
-    await submitIdea(db, p.slug, visitor({ name: "Ana", categoryId: cat?.id ?? null }));
-    await submitIdea(db, p.slug, visitor({ title: "Waiting", email: "b@example.test" }));
-    await submitIdea(db, p.slug, visitor({ title: "No", email: "c@example.test" }));
+    await submitIdea(db, key, p.slug, visitor({ name: "Ana", categoryId: cat?.id ?? null }));
+    await submitIdea(db, key, p.slug, visitor({ title: "Waiting", email: "b@example.test" }));
+    await submitIdea(db, key, p.slug, visitor({ title: "No", email: "c@example.test" }));
     const [no, waiting, dark] = await listIdeas(ws, db, p.id, "pending");
     expect([no?.title, waiting?.title, dark?.title]).toEqual(["No", "Waiting", "Dark mode"]);
     expect((await setIdeaStatus(ws, db, key, p.id, dark?.id ?? "", "open")).ok).toBe(true);
@@ -283,7 +289,7 @@ describe("approving and the board's copy", () => {
 
   it("a closed board's copy shows nothing", async () => {
     const { ws, p } = await opened();
-    await submitIdea(db, p.slug, visitor());
+    await submitIdea(db, key, p.slug, visitor());
     const [i] = await listIdeas(ws, db, p.id, "pending");
     await setIdeaStatus(ws, db, key, p.id, i?.id ?? "", "open");
     await saveBoardSettings(ws, db, key, p.id, { enabled: false, allowNewIdeas: true });
@@ -368,7 +374,7 @@ describe("workspace isolation", () => {
     const a = await opened();
     const { ws: wsB } = await workspace();
     await addCategory(a.ws, db, key, a.p.id, "Bugs");
-    await submitIdea(db, a.p.slug, visitor());
+    await submitIdea(db, key, a.p.slug, visitor());
     const catId = (await getBoard(a.ws, db, a.p.id))?.categories[0]?.id ?? "";
     const ideaId = (await listIdeas(a.ws, db, a.p.id, "pending"))[0]?.id ?? "";
 

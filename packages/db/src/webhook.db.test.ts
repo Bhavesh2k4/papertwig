@@ -40,6 +40,7 @@ import { ensureWorkspace } from "./workspace.ts";
 const outboxKey = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(7))));
 const hookKey = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(9))));
 const URL_A = "https://hooks.example.com/a";
+const SITE = { protocol: "https:", hostSuffix: "papertwig.link" } as const;
 
 let drop: () => Promise<void>;
 let url: string;
@@ -352,16 +353,17 @@ describe("sending", () => {
     );
     const [d] = (await claimAll()).filter((x) => x.workspaceId === ws);
     if (!d) throw new Error("not claimed");
-    const target = await readDeliveryTarget(db, hookKey, d);
-    expect(target).toMatchObject({
-      kind: "send",
-      url: URL_A,
-      secret: a.secret,
+    const target = await readDeliveryTarget(db, hookKey, () => SITE, d);
+    expect(target).toMatchObject({ kind: "send", url: URL_A, secret: a.secret });
+    if (target.kind !== "send") throw new Error("not sent");
+    expect(JSON.parse(target.body).data).toMatchObject({
+      form: { id: f.id, name: "Apply" },
       response: {
         id: r.id,
-        formId: f.id,
-        formName: "Apply",
-        answers: { name: "Ann", cv: [fileId] },
+        answers: [
+          { id: "name", value: "Ann" },
+          { id: "cv", value: [fileId] },
+        ],
         hidden: { source: "ad" },
         files: [{ id: fileId, name: "cv.pdf", size: 10, contentType: "application/pdf" }],
       },
@@ -371,11 +373,11 @@ describe("sending", () => {
       .update(submission)
       .set({ status: "spam" })
       .where(and(eq(submission.workspaceId, ws), eq(submission.id, r.id)));
-    expect(await readDeliveryTarget(db, hookKey, d)).toEqual({ kind: "response_gone" });
+    expect(await readDeliveryTarget(db, hookKey, () => SITE, d)).toEqual({ kind: "gone" });
     await setWebhookActive(ws, db, a.endpoint.id, false);
-    expect(await readDeliveryTarget(db, hookKey, d)).toEqual({ kind: "inactive" });
+    expect(await readDeliveryTarget(db, hookKey, () => SITE, d)).toEqual({ kind: "inactive" });
     await deleteWebhookEndpoint(ws, db, a.endpoint.id);
-    expect(await readDeliveryTarget(db, hookKey, d)).toEqual({ kind: "endpoint_gone" });
+    expect(await readDeliveryTarget(db, hookKey, () => SITE, d)).toEqual({ kind: "endpoint_gone" });
   });
 
   it("records outcomes, and leaves alone a delivery replayed meanwhile", async () => {

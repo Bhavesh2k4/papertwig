@@ -18,10 +18,12 @@ import {
   WaitlistPositionsPayload,
   WaitlistVerifyPayload,
   WebhookFanoutPayload,
+  WebhookFeedbackPayload,
 } from "@papertwig/core";
 import { InvitePayload } from "@papertwig/core/invite";
 import { PLANS, type PlanKey } from "@papertwig/core/plans";
 import { ViewsNoticePayload } from "@papertwig/core/usage-notice";
+import type { FeedbackEvent } from "@papertwig/db/feedback-webhook";
 import type { OutboxHandlers, Tx } from "@papertwig/db/outbox";
 import type { ResponseDigest } from "@papertwig/db/response-digest";
 import {
@@ -101,6 +103,9 @@ type FanOut = (
   response: { submissionId: string; createdAt: Date },
 ) => Promise<number>;
 
+/** Adds the feedback events' deliveries (Phase 7 slice 10); how many. */
+type FanOutFeedback = (tx: Tx, workspaceId: string, events: FeedbackEvent[]) => Promise<number>;
+
 /** Writes the next `domain.check` row for the domain in `tx`; its id. */
 type FollowDomain = (tx: Tx, workspaceId: string, payload: DomainCheckPayload) => Promise<string>;
 
@@ -133,6 +138,7 @@ export function createHandlers(deps: {
   takeEmail: TakeEmail;
   recalculatePositions: Recalculate;
   fanOutWebhooks: FanOut;
+  fanOutFeedbackWebhooks: FanOutFeedback;
   checkDomain: CheckDomain;
   followDomain: FollowDomain;
   removeDomains: RemoveDomains;
@@ -329,6 +335,19 @@ export function createHandlers(deps: {
       });
       if (added > 0) deps.later(WEBHOOKS_SEND, 0);
       log.info("webhook.fanout", { jobId: job.id, added });
+    },
+    // Acorn Feedback events' webhook deliveries (Phase 7 slice 10), for the row's workspace
+    // (never the payload's), then a send. Running twice adds nothing.
+    "webhook.feedback": async (job, tx) => {
+      const parsed = WebhookFeedbackPayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      const added = await deps.fanOutFeedbackWebhooks(
+        tx,
+        job.workspaceId,
+        parsed.data.events.map((e) => ({ ...e, subjectAt: new Date(e.subjectAt) })),
+      );
+      if (added > 0) deps.later(WEBHOOKS_SEND, 0);
+      log.info("webhook.feedback", { jobId: job.id, added });
     },
     // A custom domain checked now (added, Check now, Reconnect; Phase 6 slice 6), the row's
     // workspace's only. Not live yet, it is looked at again every 5 minutes for an hour (core

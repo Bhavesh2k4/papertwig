@@ -1,6 +1,7 @@
 import { currentPeriod } from "@papertwig/core/plans";
 import type { AnswerUploads } from "@papertwig/core/submit";
-import { and, count, eq, exists, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { WEBHOOK_EVENT } from "@papertwig/core/webhook-rules";
+import { and, arrayContains, count, eq, exists, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { addAccountUsage } from "./account.ts";
 import { type Db, insertResolvedOutbox } from "./outbox.ts";
@@ -349,6 +350,7 @@ async function hasActiveWebhook(tx: Db, workspaceId: string, formId: string): Pr
       and(
         eq(webhookEndpoint.workspaceId, workspaceId),
         eq(webhookEndpoint.active, true),
+        arrayContains(webhookEndpoint.events, [WEBHOOK_EVENT]),
         or(
           eq(webhookEndpoint.allForms, true),
           exists(

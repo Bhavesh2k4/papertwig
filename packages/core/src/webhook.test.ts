@@ -210,19 +210,37 @@ describe("choosing forms", () => {
   const id = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
   const formId = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c";
 
+  const events = ["form.response.created"];
+
   it("takes all forms or a list of form ids, within the cap", () => {
-    expect(WebhookFormsInput.safeParse({ id, allForms: true, formIds: [] }).success).toBe(true);
-    expect(WebhookFormsInput.safeParse({ id, allForms: false, formIds: [formId] }).success).toBe(
+    expect(WebhookFormsInput.safeParse({ id, events, allForms: true, formIds: [] }).success).toBe(
       true,
     );
+    expect(
+      WebhookFormsInput.safeParse({ id, events, allForms: false, formIds: [formId] }).success,
+    ).toBe(true);
     const many = Array.from({ length: WEBHOOK_FORMS_MAX + 1 }, () => formId);
-    expect(WebhookFormsInput.safeParse({ id, allForms: false, formIds: many }).success).toBe(false);
-    expect(WebhookFormsInput.safeParse({ id, allForms: false, formIds: ["x"] }).success).toBe(
-      false,
-    );
-    expect(WebhookFormsInput.safeParse({ id: "x", allForms: true, formIds: [] }).success).toBe(
-      false,
-    );
+    expect(
+      WebhookFormsInput.safeParse({ id, events, allForms: false, formIds: many }).success,
+    ).toBe(false);
+    expect(
+      WebhookFormsInput.safeParse({ id, events, allForms: false, formIds: ["x"] }).success,
+    ).toBe(false);
+    expect(
+      WebhookFormsInput.safeParse({ id: "x", events, allForms: true, formIds: [] }).success,
+    ).toBe(false);
+  });
+
+  it("takes at least one known event, in the dashboard's order, once each", () => {
+    const parse = (events: unknown) =>
+      WebhookFormsInput.safeParse({ id, events, allForms: true, formIds: [] });
+    expect(
+      parse(["feedback.post.published", "form.response.created", "feedback.post.published"]).data
+        ?.events,
+    ).toEqual(["form.response.created", "feedback.post.published"]);
+    expect(parse([]).success).toBe(false);
+    expect(parse(["feedback.vote.created"]).success).toBe(false);
+    expect(parse(undefined).success).toBe(false);
   });
 
   it("takes one form in or out", () => {

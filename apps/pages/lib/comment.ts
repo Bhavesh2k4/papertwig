@@ -52,7 +52,7 @@ export type CommentDeps = {
     tokenHash: string;
     url: string;
   }) => Promise<EmailCommentResult>;
-  /** Sends the confirmation email's job now. Never throws. */
+  /** Sends a job now: the confirmation email, a shown comment's webhooks. Never throws. */
   enqueue: (jobId: string) => Promise<void>;
   /** Sends the board's rebuild, delayed. Never throws. */
   rebuild: (jobIds: string[]) => Promise<void>;
@@ -98,6 +98,7 @@ export async function handleComment(request: Request, deps: CommentDeps): Promis
     const known = await deps.asKnown({ projectSlug, voterId, ideaId, body, name });
     if (known.ok) {
       await deps.rebuild(known.jobIds);
+      for (const id of known.webhookJobIds) await deps.enqueue(id);
       return reply(200, { ok: true, state: "posted", comment: known.comment });
     }
     if (known.error !== "unknown_voter") return refuse(403, COMMENT_ERRORS.closed);

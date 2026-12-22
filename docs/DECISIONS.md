@@ -2,6 +2,55 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 7 slice 10 (feedback webhooks)
+
+- Owner (as proposed, 2026-12-22):
+  - **Four events**: `feedback.idea.created`, `feedback.idea.status_changed`,
+    `feedback.comment.created`, `feedback.post.published`, beside
+    `form.response.created`.
+  - **Each endpoint picks its events** ("Choose events", checkboxes). Endpoints made
+    before this slice keep only form responses (the column's default), so no one's server
+    gets new kinds of requests unasked; a new endpoint takes all five.
+  - **A new idea is sent when it is submitted** (waiting for approval); approving it then
+    sends a status change, pending to open. The owner's server learns of it first.
+  - **Authors' names and emails are in the body** (it goes to the owner's own server, as
+    an export does); a list of voters is never sent, only the count.
+  - **Gone before sending is never sent**: a comment hidden or deleted, an idea deleted, a
+    post deleted or taken back to a draft. Nothing already sent is recalled and there is
+    no "hidden" event. The log says "Deleted before sending" (it said "Response deleted"),
+    for responses too.
+  - **The same plans as form webhooks** (Starter 1, Pro 5 endpoints); no new plan key.
+  - **No choice per project**: the body names the project.
+- Also decided while building, for the owner to check:
+  - **Every status change is sent, once**, each with from and to: approve, decline,
+    merge (the source, to declined), roadmap moves, and each idea a published post ships.
+    Setting the status it already has sends nothing.
+  - **A post is sent on its first publish only**: the update returns
+    `published_at = now()`, true only when this publish set the date (`now()` is the
+    transaction's start). Publishing again after a draft sends nothing.
+  - **A comment is sent when it shows**: at once from a browser the board knows, or when
+    its writer opens the email link (`confirmVoter`), one event per comment.
+  - **Jobs are written in the change's transaction**, only while an active endpoint takes
+    one of the events, up to 25 events a job (a post can ship 20 ideas). The plan is
+    checked when sending, as for responses.
+  - **The pages Worker enqueues these jobs at once**, not with the board's delayed rebuild
+    (`VOTE_REBUILD_SECONDS`), so a new idea reaches the server within seconds.
+  - **One delivery per endpoint, event, subject and time** (a unique key), so a job run
+    twice adds nothing, while a second status change of the same idea is a new delivery.
+  - **The body is read when sending**, as for responses: the idea as it is then (status,
+    confirmed votes, category, author). Its `url` is the board page on the pages host,
+    `null` while the idea is not public (waiting or declined). A post's body is its
+    Markdown, with the ids of the ideas it shipped.
+  - **The jobs Worker reads `PAGES_URL` only for feedback events**, so a bad value cannot
+    stop form webhooks.
+  - **A form's own Settings › Webhooks lists only endpoints that take form responses.**
+  - **One migration (0040)**: `webhook_endpoint.events` (at least one known event, a
+    check) and, on `webhook_delivery`, the response columns become nullable beside
+    `subject_id`, `subject_at` and `detail`, with a check that a row is one kind or the
+    other.
+- Change if: owners want a hidden or deleted event, events per project, voter lists, the
+  body as it was at the change rather than at sending, or more endpoints for feedback.
+
 ## 2026-12-22: Phase 7 slice 9 (launcher)
 
 - Owner (as proposed, 2026-12-22):

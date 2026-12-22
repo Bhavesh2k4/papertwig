@@ -64,6 +64,7 @@ function recording(fn?: (job: OutboxJob) => Promise<void>) {
     "board.verify_email": record,
     "changelog.notify": record,
     "board.digest": record,
+    "webhook.feedback": record,
   };
   return { jobs, handlers };
 }

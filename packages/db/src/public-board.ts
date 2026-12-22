@@ -6,6 +6,7 @@ import { canonicalEmail } from "@papertwig/core/waitlist-referral";
 import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { inAccountOf } from "./account.ts";
+import { queueFeedbackWebhooks } from "./feedback-webhook.ts";
 import { type Db, insertResolvedOutbox, type Tx } from "./outbox.ts";
 import { olderProjects } from "./project-order.ts";
 import { member } from "./schema/auth.ts";
@@ -151,7 +152,8 @@ export async function boardOfSlug(tx: Tx, projectSlug: string): Promise<SlugBoar
 }
 
 export type SubmitIdeaResult =
-  | { ok: true; ideaId: string }
+  /** `webhookJobIds`: the idea's webhook jobs (slice 10), to enqueue now. */
+  | { ok: true; ideaId: string; webhookJobIds: string[] }
   | { ok: false; error: "not_found" | "closed" };
 
 /**
@@ -159,10 +161,11 @@ export type SubmitIdeaResult =
  * (open, taking ideas, its project not locked), then stored as `pending`, for the approval
  * queue, with its author as the project's voter for that inbox (made if new; a name given
  * replaces the one kept). A category not of this board is dropped. Nothing public changes,
- * so no snapshot is queued.
+ * so no snapshot is queued; its webhooks (slice 10), sealed with `key`, are.
  */
 export async function submitIdea(
   db: Db,
+  key: CryptoKey,
   projectSlug: string,
   input: Pick<SubmitIdeaBody, "title" | "details" | "categoryId" | "name" | "email">,
 ): Promise<SubmitIdeaResult> {
@@ -206,15 +209,22 @@ export async function submitIdea(
     if (!author) throw new Error("voter upsert returned no row");
 
     const id = uuidv7();
-    await tx.insert(idea).values({
-      id,
-      workspaceId: ws,
-      boardId: row.boardId,
-      categoryId: category?.id ?? null,
-      authorVoterId: author.id,
-      title: input.title,
-      details: input.details,
-    });
-    return { ok: true, ideaId: id };
+    const [made] = await tx
+      .insert(idea)
+      .values({
+        id,
+        workspaceId: ws,
+        boardId: row.boardId,
+        categoryId: category?.id ?? null,
+        authorVoterId: author.id,
+        title: input.title,
+        details: input.details,
+      })
+      .returning({ createdAt: idea.createdAt });
+    if (!made) throw new Error("idea insert returned no row");
+    const webhookJobIds = await queueFeedbackWebhooks(tx, ws, key, [
+      { event: "feedback.idea.created", subjectId: id, subjectAt: made.createdAt },
+    ]);
+    return { ok: true, ideaId: id, webhookJobIds };
   });
 }
