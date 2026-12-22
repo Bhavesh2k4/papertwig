@@ -2,6 +2,41 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-23: Phase 8 slice 8 (a YouTube or Loom video)
+
+- Owner (as proposed, 2026-12-23):
+  - **Click to play.** A wall's card shows a panel of ours ("Play video on YouTube"); the
+    provider's player is framed only when the visitor presses it, so a view asks nothing
+    of YouTube or Loom. No thumbnail: YouTube's is an image from Google on every view, and
+    Loom's needs its API. Change if: owners want thumbnails (fetch once and keep a copy).
+  - **Where:** the collection form and the owner's add by hand. Not the CSV import,
+    responses or social posts. Change if: owners ask.
+  - **No switch** for the form's field: it is optional, and the owner sees every video
+    before approving.
+- Also decided while building, for the owner to check:
+  - **Only the provider and id are kept**, never the link: every address is built from
+    them, and the table checks each id's form. A start time and tracking (`?si=`) are
+    dropped.
+  - **Links taken:** YouTube's `youtube.com`, `www.`, `m.` (watch, Shorts, live, embed),
+    `youtu.be` and `youtube-nocookie.com`; Loom's `loom.com` and `www.` share and embed
+    pages (with or without the title before the id). Not `music.youtube.com`, playlists or
+    channels.
+  - **The player:** YouTube's privacy-enhanced host (`youtube-nocookie.com`), which sets no
+    cookies before playing; Loom's embed. Both start at once (`autoplay=1`, after the
+    press). Sandboxed (scripts, same origin, presentation, popups), with the referrer
+    YouTube now requires (error 153 without). Checked by hand with the real players on a hosted
+    wall: both play in the sandbox. The loader's wall frame passes autoplay and full
+    screen down (its attribute checked by the e2e; real playback inside an embedded wall
+    not checked).
+  - **YouTube's and Loom's own terms apply to their players** (YouTube's API Services
+    Terms for embeds); we use the players unaltered and never download the video.
+  - **The consent wording** now names the video: "…with my name, role, photo and video."
+    (and the owner's tick the same). Older testimonials' consent is unchanged; they have no
+    video.
+  - The video's link in the queue and on a wall opens its page in a new tab (`nofollow
+    noopener noreferrer ugc`).
+- Change if: a provider changes its embed rules; owners want Vimeo or Wistia.
+
 ## 2026-12-23: Phase 8 slice 7 (walls and widgets)
 
 - Owner (2026-12-23):

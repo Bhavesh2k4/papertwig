@@ -5,6 +5,7 @@ import {
 } from "@papertwig/core/testimonial";
 import { TAGS_MAX } from "@papertwig/core/testimonial-organise";
 import { HANDLE_MAX, POST_URL_MAX, SOCIAL_PLATFORMS } from "@papertwig/core/testimonial-post";
+import { VIDEO_ID_PATTERNS, VIDEO_PROVIDERS } from "@papertwig/core/testimonial-video";
 import {
   WALL_LAYOUTS,
   WALL_PICKED_MAX,
@@ -58,6 +59,10 @@ import { project } from "./project.ts";
 // `posted_on` and an optional `author_handle`, and no `rating`: these are set exactly for
 // a post (checks). Only a post has no rating.
 //
+// Slice 8: an optional video, `video_provider` (youtube, loom) and `video_id`, both or
+// neither, the id in its provider's format (checks). Only these are kept, never the link
+// given: every address is built from them (core testimonial-video.ts).
+//
 // Slice 4: `tags`, the owner's own (never on a wall), cleaned and checked by core
 // testimonial-organise.ts; at most TAGS_MAX (a check). An array, not a table: slice 7
 // chooses a wall's testimonials with `tags && ...`.
@@ -77,6 +82,8 @@ export const testimonial = pgTable(
     platform: text("platform", { enum: SOCIAL_PLATFORMS }),
     postUrl: text("post_url"),
     postedOn: date("posted_on", { mode: "string" }),
+    videoProvider: text("video_provider", { enum: VIDEO_PROVIDERS }),
+    videoId: text("video_id"),
     avatarType: text("avatar_type", { enum: AVATAR_TYPES }),
     avatarSize: integer("avatar_size"),
     status: text("status", { enum: TESTIMONIAL_STATUSES }).notNull().default("pending"),
@@ -119,6 +126,14 @@ export const testimonial = pgTable(
       sql`char_length(${t.authorHandle}) between 1 and ${sql.raw(String(HANDLE_MAX))}`,
     ),
     uniqueIndex("testimonial_project_post_url_unique").on(t.projectId, t.postUrl),
+    check(
+      "testimonial_video",
+      sql`(${t.videoProvider} is null) = (${t.videoId} is null) and (${t.videoProvider} <> 'youtube' or ${t.videoId} ~ ${sql.raw(`'${VIDEO_ID_PATTERNS.youtube}'`)}) and (${t.videoProvider} <> 'loom' or ${t.videoId} ~ ${sql.raw(`'${VIDEO_ID_PATTERNS.loom}'`)})`,
+    ),
+    check(
+      "testimonial_video_provider",
+      sql`${t.videoProvider} in (${sql.raw(VIDEO_PROVIDERS.map((s) => `'${s}'`).join(", "))})`,
+    ),
     check("testimonial_text_length", sql`char_length(${t.text}) between 1 and 2000`),
     check("testimonial_author_name_length", sql`char_length(${t.authorName}) between 1 and 80`),
     check("testimonial_author_role_length", sql`char_length(${t.authorRole}) <= 100`),

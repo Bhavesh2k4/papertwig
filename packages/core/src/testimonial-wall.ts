@@ -4,6 +4,7 @@ import { type FormTheme, THEME_PRESETS } from "./form-theme.ts";
 import { NAME_MAX, SLUG_PATTERN } from "./project-rules.ts";
 import { splitTags, TAGS_MAX, testimonialTag } from "./testimonial-organise.ts";
 import type { SocialPlatform } from "./testimonial-post.ts";
+import type { Video } from "./testimonial-video.ts";
 
 // Walls and widgets (Phase 8 slice 7): a project's approved testimonials shown publicly, at
 // `<project>.papertwig.link/testimonials/<wall>` and in an iframe on the owner's own site
@@ -144,6 +145,8 @@ export type WallCard = {
   /** Shown from the pages Worker's `/files/testimonial/<id>`, while it is approved. */
   avatar: boolean;
   post: { platform: SocialPlatform; url: string; postedOn: string } | null;
+  /** Slice 8: a YouTube or Loom video. Missing in copies written before it: none. */
+  video?: Video | null;
 };
 
 /**

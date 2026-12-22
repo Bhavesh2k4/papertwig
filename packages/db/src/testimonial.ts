@@ -4,12 +4,13 @@ import {
   type Avatar,
   LISTED_TESTIMONIALS,
   TESTIMONIAL_STATUSES,
-  type TestimonialContent,
   type TestimonialSource,
   type TestimonialStatus,
+  type TestimonialWithVideo,
 } from "@papertwig/core/testimonial";
 import { LISTED_TAGS, type TestimonialFilters } from "@papertwig/core/testimonial-organise";
 import type { SocialPlatform } from "@papertwig/core/testimonial-post";
+import { type Video, videoOf } from "@papertwig/core/testimonial-video";
 import {
   and,
   arrayContains,
@@ -48,6 +49,8 @@ export type OwnerTestimonial = {
   authorRole: string | null;
   /** A social post's (slice 6): its platform, link, date and optional handle. */
   post: { platform: SocialPlatform; url: string; postedOn: string; handle: string | null } | null;
+  /** Slice 8: the YouTube or Loom video, if one was given. */
+  video: Video | null;
   hasAvatar: boolean;
   status: TestimonialStatus;
   source: TestimonialSource;
@@ -112,6 +115,8 @@ export async function testimonialOverview(
       platform: testimonial.platform,
       postUrl: testimonial.postUrl,
       postedOn: testimonial.postedOn,
+      videoProvider: testimonial.videoProvider,
+      videoId: testimonial.videoId,
       avatarType: testimonial.avatarType,
       status: testimonial.status,
       source: testimonial.source,
@@ -137,14 +142,26 @@ export async function testimonialOverview(
     open: found.open,
     total: byStatus.reduce((sum, r) => sum + r.all, 0),
     counts,
-    testimonials: rows.map(({ avatarType, authorHandle, platform, postUrl, postedOn, ...r }) => ({
-      ...r,
-      hasAvatar: avatarType !== null,
-      post:
-        platform && postUrl && postedOn
-          ? { platform, url: postUrl, postedOn, handle: authorHandle }
-          : null,
-    })),
+    testimonials: rows.map(
+      ({
+        avatarType,
+        authorHandle,
+        platform,
+        postUrl,
+        postedOn,
+        videoProvider,
+        videoId,
+        ...r
+      }) => ({
+        ...r,
+        hasAvatar: avatarType !== null,
+        video: videoOf(videoProvider, videoId),
+        post:
+          platform && postUrl && postedOn
+            ? { platform, url: postUrl, postedOn, handle: authorHandle }
+            : null,
+      }),
+    ),
     tags: tags.map((t) => t.tag).sort(),
   };
 }
@@ -181,7 +198,7 @@ export async function setTestimonialsOpen(
 }
 
 /** A testimonial the owner adds: its id is made first, so its photo can go to R2 under it. */
-export type NewTestimonial = TestimonialContent & {
+export type NewTestimonial = TestimonialWithVideo & {
   id: string;
   avatar: (Pick<Avatar, "contentType"> & { size: number }) | null;
 };
@@ -243,6 +260,8 @@ export async function addTestimonials(
             text: r.text,
             authorName: r.name,
             authorRole: r.role === "" ? null : r.role,
+            videoProvider: r.video?.provider ?? null,
+            videoId: r.video?.id ?? null,
             avatarType: r.avatar?.contentType ?? null,
             avatarSize: r.avatar?.size ?? null,
             source: by.source,

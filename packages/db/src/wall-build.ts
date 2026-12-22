@@ -1,5 +1,6 @@
 import { isLocked } from "@papertwig/core";
 import { PLANS } from "@papertwig/core/plans";
+import { videoOf } from "@papertwig/core/testimonial-video";
 import { WALL_CARDS_MAX, type WallCard, type WallSnapshot } from "@papertwig/core/testimonial-wall";
 import { and, arrayOverlaps, desc, eq, gte, inArray, type SQL, sql } from "drizzle-orm";
 import { inAccountOf } from "./account.ts";
@@ -251,6 +252,8 @@ async function wallCards(db: Db | Tx, wall: WallChoice): Promise<WallCard[]> {
       platform: testimonial.platform,
       postUrl: testimonial.postUrl,
       postedOn: testimonial.postedOn,
+      videoProvider: testimonial.videoProvider,
+      videoId: testimonial.videoId,
     })
     .from(testimonial)
     .where(
@@ -263,9 +266,12 @@ async function wallCards(db: Db | Tx, wall: WallChoice): Promise<WallCard[]> {
     )
     .orderBy(desc(testimonial.createdAt), desc(testimonial.id))
     .limit(wall.layout === "single" ? 1 : WALL_CARDS_MAX);
-  return rows.map(({ avatarType, platform, postUrl, postedOn, ...card }) => ({
-    ...card,
-    avatar: avatarType !== null,
-    post: platform && postUrl && postedOn ? { platform, url: postUrl, postedOn } : null,
-  }));
+  return rows.map(
+    ({ avatarType, platform, postUrl, postedOn, videoProvider, videoId, ...card }) => ({
+      ...card,
+      avatar: avatarType !== null,
+      post: platform && postUrl && postedOn ? { platform, url: postUrl, postedOn } : null,
+      video: videoOf(videoProvider, videoId),
+    }),
+  );
 }

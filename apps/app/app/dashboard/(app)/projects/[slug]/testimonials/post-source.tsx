@@ -1,7 +1,8 @@
 import { PLATFORM_NAMES } from "@papertwig/core/testimonial-post";
+import { VIDEO_PROVIDER_NAMES, type Video, videoPageUrl } from "@papertwig/core/testimonial-video";
 import type { OwnerTestimonial } from "@papertwig/db/testimonial";
 import { PlatformMark } from "@papertwig/ui/platform-mark";
-import { ArrowUpRightIcon } from "lucide-react";
+import { ArrowUpRightIcon, PlayIcon } from "lucide-react";
 
 // Where a social post came from (Phase 8 slice 6): the platform's mark (none for
 // LinkedIn), its name and the date posted, and a link to the post. The link opens the
@@ -32,6 +33,28 @@ export function PostSource({ post }: { post: NonNullable<OwnerTestimonial["post"
         className="inline-flex items-center gap-0.5 font-medium text-foreground underline underline-offset-4"
       >
         View on {name}
+        <ArrowUpRightIcon aria-hidden className="size-3.5" />
+        <span className="sr-only">(opens in a new tab)</span>
+      </a>
+    </p>
+  );
+}
+
+/**
+ * A testimonial's video (slice 8), for the owner to watch before approving: a link to its
+ * page on YouTube or Loom, in a new tab. The dashboard frames no player.
+ */
+export function VideoSource({ video }: { video: Video }) {
+  return (
+    <p className="text-sm">
+      <a
+        href={videoPageUrl(video)}
+        target="_blank"
+        rel="nofollow noopener noreferrer ugc"
+        className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
+      >
+        <PlayIcon aria-hidden className="size-3.5" />
+        Video on {VIDEO_PROVIDER_NAMES[video.provider]}
         <ArrowUpRightIcon aria-hidden className="size-3.5" />
         <span className="sr-only">(opens in a new tab)</span>
       </a>

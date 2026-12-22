@@ -267,6 +267,7 @@ describe("what a wall shows", () => {
       handle: null,
       avatar: true,
       post: null,
+      video: null,
     });
   });
 

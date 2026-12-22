@@ -79,6 +79,9 @@ function start(): void {
         `${origin}/embed/testimonials/${encodeURIComponent(slug)}`,
         el.getAttribute(TITLE) || "Testimonials",
       );
+      // A testimonial's video player (slice 8) starts and goes full screen in the wall's
+      // frame only if this page passes those features down to it.
+      frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
       frame.style.cssText = FRAME_CSS;
       frame.loading = "lazy";
       el.appendChild(frame);

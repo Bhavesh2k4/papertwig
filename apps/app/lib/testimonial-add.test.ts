@@ -97,12 +97,31 @@ describe("adding a testimonial by hand", () => {
           text: "Saved us hours",
           name: "Grace Hopper",
           role: "CTO",
+          video: null,
           avatar: { contentType: "image/png", size: avatar.bytes.byteLength },
         },
       ],
       { source: "manual", key: KEY },
     );
     expect(d.removeAvatar).not.toHaveBeenCalled();
+  });
+
+  it("keeps a Loom or YouTube video as its provider and id, and refuses another site", async () => {
+    const d = deps();
+    const id = "e5b8c04bca094dd8a5507925ab887002";
+    const video = `https://www.loom.com/share/Our-onboarding-${id}?sid=abc`;
+    expect((await handleAddTestimonial(post(form({ ...fields, video })), d)).status).toBe(201);
+    expect(vi.mocked(d.add).mock.calls[0]?.[0][0]?.video).toEqual({ provider: "loom", id });
+    const bad = deps();
+    const res = await json(
+      await handleAddTestimonial(
+        post(form({ ...fields, video: "https://loom.com.evil.example/share/x" })),
+        bad,
+      ),
+    );
+    expect(res.status).toBe(400);
+    expect(res.body.problems).toEqual({ video: ADD_TESTIMONIAL_ERRORS.video });
+    expect(bad.add).not.toHaveBeenCalled();
   });
 
   it("needs the permission tick, and stores nothing without it", async () => {
