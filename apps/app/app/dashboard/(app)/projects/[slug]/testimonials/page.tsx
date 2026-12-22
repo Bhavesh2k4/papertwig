@@ -16,14 +16,17 @@ import { CopyButton } from "../../../../copy-button";
 import { PageFrame } from "../../../../page-frame";
 import { withProject } from "../../../../project-context";
 import { CollectionSwitch } from "./collection-form";
+import { ImportTestimonialsForm } from "./import-testimonials";
+import { AddTestimonialForm } from "./own-testimonials";
 
 export const metadata: Metadata = { title: "Dandelion Testimonials" };
 export const dynamic = "force-dynamic";
 
-// One project's testimonials (Dandelion Testimonials, Phase 8 slice 1): before anything is
-// collected, an empty state that turns the collection form on; then the form's link and
-// switch, and what came in, newest first. Approving and rejecting are slice 3; until then
-// everything waits. Owner and members alike.
+// One project's testimonials (Dandelion Testimonials, Phase 8 slices 1 and 2): before
+// anything is collected, an empty state that turns the collection form on; then the form's
+// link and switch, and what came in, newest first. In both, the owner can add one by hand or
+// import a CSV (slice 2). Approving and rejecting are slice 3; until then everything waits.
+// Owner and members alike.
 
 const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
@@ -38,27 +41,6 @@ export default async function TestimonialsPage({ params }: { params: Promise<{ s
   const host = pagesHost(site, project.slug);
   const formUrl = `${site.protocol}//${host}/testimonial`;
 
-  if (!overview.open && overview.total === 0) {
-    return (
-      <PageFrame>
-        <div data-tool="testimonials" className="mt-12 flex flex-col items-center text-center">
-          <PlantMark plant={plantOfTool.testimonials} size={128} />
-          <h2 className="mt-5 font-display text-2xl font-extrabold tracking-[-0.03em]">
-            No testimonials yet
-          </h2>
-          <p className="mt-2 max-w-sm text-sm text-pretty text-muted-foreground">
-            Turn on a page where people leave a testimonial, at{" "}
-            <span className="font-mono text-[0.8125rem] text-foreground">{host}/testimonial</span>.
-            Each one waits for your approval.
-          </p>
-          <div className="mt-6">
-            <CollectionSwitch projectId={project.id} open label="Turn on collection form" />
-          </div>
-        </div>
-      </PageFrame>
-    );
-  }
-
   const viewForm = overview.open ? (
     <a
       href={formUrl}
@@ -71,66 +53,134 @@ export default async function TestimonialsPage({ params }: { params: Promise<{ s
       <span className="sr-only"> (opens in a new tab)</span>
     </a>
   ) : null;
+  const empty = !overview.open && overview.total === 0;
 
+  // One tree in both states, with the owner's forms in the same place: adding the first
+  // testimonial ends the empty state without closing the form or losing its message.
   return (
     <PageFrame actions={viewForm}>
       <div data-tool="testimonials" className="grid gap-6">
-        <section
-          aria-labelledby="collection-heading"
-          className="grid gap-3 rounded-xl border border-border bg-card p-[18px]"
-        >
-          <h2 id="collection-heading" className="font-semibold">
-            Collection form
-          </h2>
-          {overview.open ? (
-            <>
+        {empty ? (
+          <EmptyIntro projectId={project.id} host={host} />
+        ) : (
+          <Collection projectId={project.id} open={overview.open} formUrl={formUrl} />
+        )}
+        <OwnTestimonials projectId={project.id} />
+        {empty ? null : (
+          <section aria-labelledby="received-heading" className="grid gap-3">
+            <h2 id="received-heading" className="font-semibold">
+              Received{" "}
+              <span className="font-medium text-subtle-foreground tabular-nums">
+                {overview.total}
+              </span>
+            </h2>
+            {overview.total > LISTED_TESTIMONIALS ? (
               <p className="text-sm text-muted-foreground">
-                On: anyone with the link can leave a testimonial. Each one waits for your approval.
+                The newest {LISTED_TESTIMONIALS} are shown.
               </p>
-              <p className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-                <span className="min-w-0 truncate font-mono text-[0.8125rem]">{formUrl}</span>
-                <CopyButton value={formUrl} label="Copy link to the collection form" />
-              </p>
-              <CollectionSwitch
-                projectId={project.id}
-                open={false}
-                label="Turn off"
-                variant="outline"
-              />
-            </>
-          ) : (
-            <>
-              <p role="status" className="text-sm text-muted-foreground">
-                Off: the form's page is not found. Nothing is deleted.
-              </p>
-              <CollectionSwitch projectId={project.id} open label="Turn on" />
-            </>
-          )}
-        </section>
-        <section aria-labelledby="received-heading" className="grid gap-3">
-          <h2 id="received-heading" className="font-semibold">
-            Received{" "}
-            <span className="font-medium text-subtle-foreground tabular-nums">
-              {overview.total}
-            </span>
-          </h2>
-          {overview.total > LISTED_TESTIMONIALS ? (
-            <p className="text-sm text-muted-foreground">
-              The newest {LISTED_TESTIMONIALS} are shown.
-            </p>
-          ) : null}
-          <TestimonialList testimonials={overview.testimonials} />
-        </section>
+            ) : null}
+            <TestimonialList testimonials={overview.testimonials} />
+          </section>
+        )}
       </div>
     </PageFrame>
   );
 }
 
+/** Before anything is collected or added: what the collection form is, and its switch. */
+function EmptyIntro({ projectId, host }: { projectId: string; host: string }) {
+  return (
+    <div className="mt-12 mb-4 flex flex-col items-center text-center">
+      <PlantMark plant={plantOfTool.testimonials} size={128} />
+      <h2 className="mt-5 font-display text-2xl font-extrabold tracking-[-0.03em]">
+        No testimonials yet
+      </h2>
+      <p className="mt-2 max-w-sm text-sm text-pretty text-muted-foreground">
+        Turn on a page where people leave a testimonial, at{" "}
+        <span className="font-mono text-[0.8125rem] text-foreground">{host}/testimonial</span>. Each
+        one waits for your approval.
+      </p>
+      <div className="mt-6">
+        <CollectionSwitch projectId={projectId} open label="Turn on collection form" />
+      </div>
+    </div>
+  );
+}
+
+/** The collection form's state, link and switch. */
+function Collection({
+  projectId,
+  open,
+  formUrl,
+}: {
+  projectId: string;
+  open: boolean;
+  formUrl: string;
+}) {
+  return (
+    <section
+      aria-labelledby="collection-heading"
+      className="grid gap-3 rounded-xl border border-border bg-card p-[18px]"
+    >
+      <h2 id="collection-heading" className="font-semibold">
+        Collection form
+      </h2>
+      {open ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            On: anyone with the link can leave a testimonial. Each one waits for your approval.
+          </p>
+          <p className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
+            <span className="min-w-0 truncate font-mono text-[0.8125rem]">{formUrl}</span>
+            <CopyButton value={formUrl} label="Copy link to the collection form" />
+          </p>
+          <CollectionSwitch projectId={projectId} open={false} label="Turn off" variant="outline" />
+        </>
+      ) : (
+        <>
+          <p role="status" className="text-sm text-muted-foreground">
+            Off: the form's page is not found. Nothing is deleted.
+          </p>
+          <CollectionSwitch projectId={projectId} open label="Turn on" />
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Testimonials the owner already has: by hand or from a CSV file (slice 2). */
+function OwnTestimonials({ projectId }: { projectId: string }) {
+  const panel = "group rounded-xl border border-border bg-card";
+  const summary =
+    "cursor-pointer rounded-xl px-[18px] py-3 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  return (
+    <section aria-labelledby="own-heading" className="grid gap-3">
+      <h2 id="own-heading" className="font-semibold">
+        Add your own
+      </h2>
+      <details className={panel}>
+        <summary className={summary}>Add a testimonial by hand</summary>
+        <div className="border-t border-divider px-[18px] py-4">
+          <AddTestimonialForm projectId={projectId} />
+        </div>
+      </details>
+      <details className={panel}>
+        <summary className={summary}>Import from a CSV file</summary>
+        <div className="border-t border-divider px-[18px] py-4">
+          <ImportTestimonialsForm projectId={projectId} />
+        </div>
+      </details>
+    </section>
+  );
+}
+
+const SOURCE_LABEL = { form: null, manual: "Added by hand", import: "Imported" } as const;
+
 function TestimonialList({ testimonials }: { testimonials: OwnerTestimonial[] }) {
   if (testimonials.length === 0) {
     return (
       <p className="rounded-xl border border-border bg-card px-[18px] py-8 text-center text-sm text-muted-foreground">
-        Nothing yet. Share the form's link with your customers; what they send shows here.
+        Nothing yet. Share the form's link with your customers, or add your own above.
       </p>
     );
   }
@@ -169,6 +219,7 @@ function TestimonialList({ testimonials }: { testimonials: OwnerTestimonial[] })
             <p className="text-sm whitespace-pre-line break-words">{t.text}</p>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-subtle-foreground">
               {t.status === "pending" ? <Badge variant="tool">Waiting for approval</Badge> : null}
+              {SOURCE_LABEL[t.source] ? <span>{SOURCE_LABEL[t.source]}</span> : null}
               <time dateTime={t.createdAt.toISOString()}>{date.format(t.createdAt)}</time>
             </p>
           </div>

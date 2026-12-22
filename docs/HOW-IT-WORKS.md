@@ -146,7 +146,18 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
   `acme.papertwig.link/testimonial` is not found. Owner and members alike.
 - **On:** the form's link (copy), **Turn off** (nothing is deleted), and **Received** with
   a count: the newest 100, each with photo or initials, name, role, stars, words, date and
-  "Waiting for approval". Nothing is public yet (approval is slice 3).
+  "Waiting for approval", and "Added by hand" or "Imported" for the owner's own. Nothing
+  is public yet (approval is slice 3).
+- **Add your own** (both states; owner and members): **Add a testimonial by hand** (their
+  words, name, rating, optional role and photo) and **Import from a CSV file**. Each needs
+  the tick "I have their permission to publish…" (for a file, from each person in it);
+  who ticked it and when is kept. Both wait for approval like the form's.
+- **The CSV:** UTF-8 (Excel's "CSV UTF-8"; commas or semicolons), a first row naming the
+  columns `name`, `text`, `rating` (1 to 5) and optionally `role`, in any case and order;
+  other columns are ignored. Up to 1,000 rows and 2 MB. All or nothing: one bad row and
+  nothing is imported, with each problem by its spreadsheet row ("Row 3: …"). No photos
+  (each shows initials); nothing in the file is fetched. The same file sent twice from
+  one open page is stored once.
 - **The form** (a visitor): rating 1 to 5 stars, the testimonial (up to 2,000 characters),
   name, optional role or company, optional photo (PNG, JPEG or WebP, up to 1 MB) and a box
   to agree to it being published, which must be ticked. Turnstile and a honeypot as on
@@ -156,7 +167,8 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
   sees it through a five-minute link on the pages host.
 - **Limits:** every testimonial counts (Free 15, Starter 1,000, Pro 10,000, across the
   owner's workspaces); at the limit the form says it isn't taking testimonials right now.
-  A project locked after a downgrade shows the page but takes none.
+  An import must fit whole: past the limit it says how many more fit. A project locked
+  after a downgrade shows the page but takes none, by form, hand or import.
 
 ## Webhooks (Settings › Webhooks)
 

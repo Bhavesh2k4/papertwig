@@ -6,7 +6,8 @@ import { stripImageMetadata } from "./image-metadata.ts";
 // form on the project's pages host at `/testimonial`, open once the owner switches it on.
 // A visitor gives a rating, their words, name, optional role and avatar, and must agree to
 // it being published. It waits as `pending`; only approved ones with consent are ever
-// public (slice 3).
+// public (slice 3). Slice 2: the owner adds one by hand or imports a CSV
+// (testimonial-import.ts), ticking that they have the person's permission to publish.
 
 /** The paths testimonials take on a project's site, so no form can have them as its slug. */
 export const TESTIMONIAL_PATHS = ["testimonial", "testimonials"] as const;
@@ -25,6 +26,13 @@ export type TestimonialStatus = (typeof TESTIMONIAL_STATUSES)[number];
 
 export const AVATAR_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 
+/**
+ * Where a testimonial came from: the collection form (the person's own consent box), or
+ * the dashboard by hand or by CSV import (the owner's permission tick, by `consent_by`).
+ */
+export const TESTIMONIAL_SOURCES = ["form", "manual", "import"] as const;
+export type TestimonialSource = (typeof TESTIMONIAL_SOURCES)[number];
+
 export const TESTIMONIAL_ERRORS = {
   rating: "Choose a rating from 1 to 5 stars.",
   text: `Write a few words, up to ${TESTIMONIAL_TEXT_MAX} characters.`,
@@ -40,18 +48,42 @@ export const TESTIMONIAL_ERRORS = {
   failed: "Your testimonial could not be saved. Please try again.",
 } as const;
 
+/** The same checks with the owner as reader: they add someone else's words (slice 2). */
+export const ADD_TESTIMONIAL_ERRORS = {
+  rating: "Choose a rating from 1 to 5 stars.",
+  text: `Enter their words, up to ${TESTIMONIAL_TEXT_MAX} characters.`,
+  name: `Enter their name, up to ${TESTIMONIAL_NAME_MAX} characters.`,
+  role: `Keep their role to ${TESTIMONIAL_ROLE_MAX} characters.`,
+  permission: "Tick the box to confirm you have their permission to publish it.",
+  avatarType: "The photo must be a PNG, JPEG or WebP image.",
+  avatarSize: "The photo can be up to 1 MB.",
+  badRequest: "That could not be read. Reload the page and try again.",
+  notFound: "That project no longer exists. Reload the page.",
+  locked: "This project is locked on your plan, so it can't take testimonials.",
+} as const;
+
 const text = (max: number, message: string) => z.string().trim().max(max, message);
+
+type FieldErrors = Record<"rating" | "text" | "name" | "role", string>;
+
+/** Rating, words, name and role: the same rules wherever a testimonial comes from. */
+export const testimonialShape = (errors: FieldErrors) => ({
+  rating: z.coerce
+    .number(errors.rating)
+    .int(errors.rating)
+    .min(1, errors.rating)
+    .max(5, errors.rating),
+  text: text(TESTIMONIAL_TEXT_MAX, errors.text).min(1, errors.text),
+  name: text(TESTIMONIAL_NAME_MAX, errors.name).min(1, errors.name),
+  role: text(TESTIMONIAL_ROLE_MAX, errors.role).default(""),
+});
+
+/** What any testimonial holds: a role of "" is none. */
+export type TestimonialContent = { rating: number; text: string; name: string; role: string };
 
 /** The text fields a visitor sends to `POST /testimonial/submit` (multipart form data). */
 export const SubmitTestimonialFields = z.object({
-  rating: z.coerce
-    .number(TESTIMONIAL_ERRORS.rating)
-    .int(TESTIMONIAL_ERRORS.rating)
-    .min(1, TESTIMONIAL_ERRORS.rating)
-    .max(5, TESTIMONIAL_ERRORS.rating),
-  text: text(TESTIMONIAL_TEXT_MAX, TESTIMONIAL_ERRORS.text).min(1, TESTIMONIAL_ERRORS.text),
-  name: text(TESTIMONIAL_NAME_MAX, TESTIMONIAL_ERRORS.name).min(1, TESTIMONIAL_ERRORS.name),
-  role: text(TESTIMONIAL_ROLE_MAX, TESTIMONIAL_ERRORS.role).default(""),
+  ...testimonialShape(TESTIMONIAL_ERRORS),
   /** The consent box; an unticked checkbox sends nothing. */
   consent: z.literal("yes", TESTIMONIAL_ERRORS.consent),
   /** Made once per page load, so a retry of the same testimonial is stored once. */
@@ -69,17 +101,51 @@ export type SubmitTestimonialResponse =
   | { ok: false; message: string; problems?: TestimonialProblems };
 
 /** The first message for each field, for the form to show beside it. */
-export function testimonialProblems(
-  issues: readonly { path: readonly PropertyKey[]; message: string }[],
-): TestimonialProblems {
-  const problems: TestimonialProblems = {};
+export function testimonialProblems(issues: readonly Issue[]): TestimonialProblems {
+  return firstProblems(SubmitTestimonialFields.shape, issues);
+}
+
+type Issue = { path: readonly PropertyKey[]; message: string };
+
+function firstProblems<K extends string>(
+  shape: Record<K, unknown>,
+  issues: readonly Issue[],
+): Partial<Record<K, string>> {
+  const problems: Partial<Record<K, string>> = {};
   for (const issue of issues) {
     const field = issue.path[0];
-    if (typeof field === "string" && field in SubmitTestimonialFields.shape) {
-      problems[field as keyof SubmitTestimonialFields] ??= issue.message;
-    }
+    if (typeof field === "string" && field in shape) problems[field as K] ??= issue.message;
   }
   return problems;
+}
+
+/** The owner's permission tick (dashboard add and import); unticked sends nothing. */
+export const permissionTick = z.literal("yes", ADD_TESTIMONIAL_ERRORS.permission);
+
+/** The text fields of the dashboard's "Add testimonial" (multipart, with an optional photo). */
+export const AddTestimonialFields = z.object({
+  ...testimonialShape(ADD_TESTIMONIAL_ERRORS),
+  permission: permissionTick,
+  /** Made once per add, so a retry is stored once. */
+  submitKey: z.uuid(ADD_TESTIMONIAL_ERRORS.badRequest),
+});
+export type AddTestimonialFields = z.infer<typeof AddTestimonialFields>;
+
+export type AddTestimonialProblems = Partial<Record<keyof AddTestimonialFields | "avatar", string>>;
+export type AddTestimonialResponse =
+  | { ok: true }
+  | { ok: false; message: string; problems?: AddTestimonialProblems };
+
+/** The first message for each field of the dashboard's add. */
+export function addTestimonialProblems(issues: readonly Issue[]): AddTestimonialProblems {
+  return firstProblems(AddTestimonialFields.shape, issues);
+}
+
+/** The plan's testimonials are used up: says how many still fit, for an import. */
+export function testimonialsFullMessage(limit: number, room: number): string {
+  const total = `Your plan holds ${limit.toLocaleString("en-US")} testimonials`;
+  if (room <= 0) return `${total} and they are all used. Upgrade to add more.`;
+  return `${total}: there is room for ${room.toLocaleString("en-US")} more. Upgrade to add more, or import fewer.`;
 }
 
 export type Avatar = { bytes: Uint8Array; contentType: (typeof AVATAR_TYPES)[number] };
@@ -88,16 +154,18 @@ export type Avatar = { bytes: Uint8Array; contentType: (typeof AVATAR_TYPES)[num
  * The avatar to store: its type decided by its bytes (never the name or the browser's
  * type), up to AVATAR_MAX_BYTES, and with its metadata removed (image-metadata.ts).
  */
-export function prepareAvatar(
-  bytes: Uint8Array,
-): { ok: true; avatar: Avatar } | { ok: false; message: string } {
-  if (bytes.byteLength > AVATAR_MAX_BYTES)
-    return { ok: false, message: TESTIMONIAL_ERRORS.avatarSize };
+export function prepareAvatar(bytes: Uint8Array):
+  | { ok: true; avatar: Avatar }
+  /** `problem` names the check, for a message to the owner (ADD_TESTIMONIAL_ERRORS). */
+  | { ok: false; problem: "avatarSize" | "avatarType"; message: string } {
+  const refuse = (problem: "avatarSize" | "avatarType") =>
+    ({ ok: false, problem, message: TESTIMONIAL_ERRORS[problem] }) as const;
+  if (bytes.byteLength > AVATAR_MAX_BYTES) return refuse("avatarSize");
   const sniffed = sniffFile(bytes)?.mime;
   const contentType = AVATAR_TYPES.find((t) => t === sniffed);
-  if (!contentType) return { ok: false, message: TESTIMONIAL_ERRORS.avatarType };
+  if (!contentType) return refuse("avatarType");
   const stripped = stripImageMetadata(bytes, contentType);
-  if (!stripped) return { ok: false, message: TESTIMONIAL_ERRORS.avatarType };
+  if (!stripped) return refuse("avatarType");
   return { ok: true, avatar: { bytes: stripped, contentType } };
 }
 

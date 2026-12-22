@@ -2,9 +2,9 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08-testimonials: slice 1 in PR #98 (`phase8-1-collect`, which also
-carries Phase 7's exit gate commit). Next: slice 2 (manual add and CSV import), plan
-first. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
+**Current phase:** 08-testimonials: slice 1 merged (PR #98, with Phase 7's exit gate);
+slice 2 (manual add and CSV import) done on `phase8-2-import`, not yet pushed. Next:
+slice 3 (approval queue), plan first. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach preview and production with the next deploy; the jobs Worker needs `VOTER_KEY` and `PAGES_URL` set with cf there. Production still needs a deploy before about 28 December
 for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
@@ -18,6 +18,39 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8 slice 2: manual add and CSV import, 2026-12-22
+
+- Project › Testimonials, in both states: **Add your own** with **Add a testimonial by
+  hand** (words, name, rating, optional role and photo) and **Import from a CSV file**.
+  Each needs the permission tick; who ticked it and when is stored (`source`,
+  `consent_by`, `consent_at`). Both wait as `pending`; the list says "Added by hand" or
+  "Imported". Owner and members alike; not into a locked project.
+- CSV (core `testimonial-import.ts`, papaparse): UTF-8 only, `name`, `text`, `rating` and
+  optional `role` in any case and order, commas or semicolons, quoted cells across lines,
+  up to 1,000 rows and 2 MB. All or nothing, problems by spreadsheet row; the whole file
+  must fit the plan's cap (the message says how many fit). No photos, nothing fetched.
+- Routes `/api/projects/<id>/testimonials` and `…/import` (app `lib/testimonial-add.ts`):
+  same origin, capped bodies, photos checked and stripped as the form's. A retry is
+  stored once (`md5(<key>:<i>)` in `submit_key`).
+- Migration 0042 (`source`, `consent_by`, two checks); applied locally only. No new
+  variables, secrets, bindings or dependencies.
+- Found, not changed: papaparse is already in the pages and jobs bundles on main, through
+  core `waitlist-owner.ts` and `response-export.ts` importing `csv.ts`'s `utcCell`.
+- Tested: unit 2,093 (the CSV parser: BOM, CRLF, semicolons, quoted line breaks, formula
+  text kept, blank rows and row numbers, ratings "4.5", "★★★★", "0x5", "5e0", lengths, short
+  rows, unclosed quotes, missing and repeated columns, empty, 1,001 rows, Windows-1252,
+  over 2 MB; the add's fields and tick; the route handlers' order, refusals, photo
+  removal on repeat, full, locked, gone and error, the full message), db 535
+  (`testimonial.db.test.ts`: recorded consent, a repeated add and import stored once even
+  at the cap, all or none at the cap with the room, an import racing a visitor for the
+  last place, locked, a project deleted mid-import, the new checks, A/B add and import),
+  e2e quick 12 (`testimonials.spec.ts`: a GPS JPEG added by hand stored without EXIF, the
+  tick needed, a bad CSV naming row 3 and storing nothing, an Excel-style CSV imported,
+  the form kept open across the first add, the tick cleared after an import, another
+  origin 403 for both routes), full e2e 180, build (the known vinext warnings), screenshots
+  at 390 and 1440px (empty, errors, list). Not tested: a real Excel or Numbers export (crafted
+  files only), real R2 (Miniflare), preview.
 
 ## Phase 8 slice 1: testimonial collection form, 2026-12-22
 

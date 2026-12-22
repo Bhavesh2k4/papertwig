@@ -15,6 +15,8 @@ import { app, uniqueIp } from "./sign-in-helpers";
 // being published (Turnstile's always-pass test keys, as for forms). It waits for approval;
 // the owner sees it in the dashboard, its photo served from the pages host by a short-lived
 // link and stripped of its location. An SVG passed off as a PNG is refused.
+// Phase 8 slice 2: the owner adds one by hand with a photo, and imports a CSV; each records
+// their permission tick and waits for approval like the rest.
 
 // A real 8x8 JPEG with a GPS position and an author in its EXIF (made with exiftool).
 const JPEG = Buffer.from(
@@ -170,4 +172,153 @@ test("an SVG named .png is refused, and a closed form is not found", async ({ pa
   await page.getByRole("button", { name: "Turn off" }).click();
   await expect(page.getByRole("heading", { name: "No testimonials yet" })).toBeVisible();
   expect((await visitor.goto(url))?.status()).toBe(404);
+});
+
+const own = (slug: string) =>
+  query<{
+    source: string;
+    status: string;
+    author_name: string;
+    text: string;
+    avatar_type: string | null;
+    by_owner: boolean;
+  }>(
+    "select t.source, t.status, t.author_name, t.text, t.avatar_type, t.consent_by = (select m.user_id from member m where m.organization_id = t.workspace_id and m.role = 'owner') as by_owner from testimonial t join project p on p.id = t.project_id where p.slug = $1 order by t.created_at, t.author_name",
+    [slug],
+  );
+
+test("the owner adds one by hand with a photo and imports a CSV, each with their permission", async ({
+  page,
+}) => {
+  await signIn(page);
+  const slug = await newProject(page);
+  await page.setViewportSize(PHONE);
+  await page.goto(`${app}/dashboard/projects/${slug}/testimonials`, { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "No testimonials yet" })).toBeVisible();
+
+  // By hand: the permission tick is needed; the photo loses its location.
+  await page.getByText("Add a testimonial by hand").click();
+  const add = page.getByRole("form", { name: "Add a testimonial" });
+  await add.getByLabel("Their words", { exact: true }).fill("Saved us a week of work.");
+  await add.getByLabel("Their name", { exact: true }).fill("Grace Hopper");
+  await add.getByLabel(/^Role or company/).fill("CTO, Compilers");
+  await add.getByLabel("Rating").selectOption("5");
+  await add
+    .getByLabel(/^Their photo/)
+    .setInputFiles({ name: "grace.jpg", mimeType: "image/jpeg", buffer: JPEG });
+  await add.getByRole("button", { name: "Add testimonial" }).click();
+  await expect(
+    add.getByText("Tick the box to confirm you have their permission to publish it."),
+  ).toBeVisible();
+  expect(await own(slug)).toEqual([]);
+  await add.getByRole("checkbox", { name: /^I have their permission/ }).check();
+  await add.getByRole("button", { name: "Add testimonial" }).click();
+  await expect(add.getByText("Added. It waits for your approval with the others.")).toBeVisible();
+  const list = page.getByTestId("owner-testimonials");
+  await expect(list.getByText("Grace Hopper")).toBeVisible();
+  await expect(list.getByText("Added by hand")).toBeVisible();
+  // The first one ends the empty state without closing the form or losing its message.
+  await expect(add.getByText("Added. It waits for your approval with the others.")).toBeVisible();
+  await expect
+    .poll(() => list.locator("img").evaluate((i: HTMLImageElement) => i.naturalWidth))
+    .toBe(8);
+  const [row] = await query<{ id: string }>(
+    "select t.id from testimonial t join project p on p.id = t.project_id where p.slug = $1",
+    [slug],
+  );
+  const photo = await (await page.request.get(`${app}/dashboard/avatars/${row?.id}`)).body();
+  expect(photo.includes("Exif")).toBe(false);
+
+  // A CSV with a bad row stores nothing and names the row.
+  await page.getByText("Import from a CSV file").click();
+  const file = page.getByRole("form", { name: "Import testimonials" });
+  await file.getByRole("checkbox", { name: /^I have permission from each person/ }).check();
+  await file.getByLabel("CSV file").setInputFiles({
+    name: "bad.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("name,text,rating\nAda,Good,5\nLinus,Fine,4.5\n"),
+  });
+  await file.getByRole("button", { name: "Import" }).click();
+  await expect(file.getByText("Nothing was imported. Fix these rows and try again:")).toBeVisible();
+  await expect(file.getByTestId("import-problems")).toHaveText(
+    "Row 3: Choose a rating from 1 to 5 stars.",
+  );
+  expect(await own(slug)).toHaveLength(1);
+
+  // A good one, as Excel saves it: byte order mark, semicolons, a quoted cell over two lines.
+  await file.getByLabel("CSV file").setInputFiles({
+    name: "good.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      '\uFEFFName;Text;Rating;Role\r\nAda Lovelace;"Set up in ten minutes.\nWorth it.";5;Founder\r\nLinus;Fast;4;\r\n',
+    ),
+  });
+  await file.getByRole("checkbox", { name: /^I have permission from each person/ }).check();
+  await file.getByRole("button", { name: "Import" }).click();
+  await expect(
+    file.getByText("Imported 2 testimonials. They wait for your approval."),
+  ).toBeVisible();
+  await expect(list.getByText("Imported", { exact: true })).toHaveCount(2);
+  // The next file needs its own tick.
+  await expect(
+    file.getByRole("checkbox", { name: /^I have permission from each person/ }),
+  ).not.toBeChecked();
+  await expect(list.getByText("Waiting for approval")).toHaveCount(3);
+
+  expect(await own(slug)).toEqual([
+    {
+      source: "manual",
+      status: "pending",
+      author_name: "Grace Hopper",
+      text: "Saved us a week of work.",
+      avatar_type: "image/jpeg",
+      by_owner: true,
+    },
+    {
+      source: "import",
+      status: "pending",
+      author_name: "Ada Lovelace",
+      text: "Set up in ten minutes.\nWorth it.",
+      avatar_type: null,
+      by_owner: true,
+    },
+    {
+      source: "import",
+      status: "pending",
+      author_name: "Linus",
+      text: "Fast",
+      avatar_type: null,
+      by_owner: true,
+    },
+  ]);
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(PHONE.width);
+});
+
+test("another site cannot add or import through the owner's browser", async ({ page }) => {
+  await signIn(page);
+  const slug = await newProject(page);
+  const [p] = await query<{ id: string }>("select id from project where slug = $1", [slug]);
+  const headers = { origin: "https://evil.example" };
+  const added = await page.request.post(`${app}/api/projects/${p?.id}/testimonials`, {
+    headers,
+    multipart: {
+      rating: "5",
+      text: "Fake",
+      name: "Fake",
+      permission: "yes",
+      submitKey: crypto.randomUUID(),
+    },
+  });
+  expect(added.status()).toBe(403);
+  const imported = await page.request.post(`${app}/api/projects/${p?.id}/testimonials/import`, {
+    headers,
+    multipart: {
+      permission: "yes",
+      importKey: crypto.randomUUID(),
+      file: { name: "t.csv", mimeType: "text/csv", buffer: Buffer.from("name,text,rating\nA,B,5") },
+    },
+  });
+  expect(imported.status()).toBe(403);
+  expect(await own(slug)).toEqual([]);
 });

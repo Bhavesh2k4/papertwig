@@ -11,7 +11,7 @@ import {
   testimonialProblems,
 } from "@papertwig/core/testimonial";
 import type { TurnstileResult } from "@papertwig/core/turnstile";
-import { readCapped } from "@papertwig/core/upload";
+import { filePart, readMultipart, textFields } from "@papertwig/core/upload";
 import type { Collection, SaveTestimonialResult } from "@papertwig/db/public-testimonial";
 import { type HostSite, projectOfHost } from "./host.ts";
 
@@ -70,15 +70,12 @@ export async function handleTestimonialSubmit(
     return refuse(429, TESTIMONIAL_ERRORS.tooMany);
   }
 
-  const form = await readForm(request);
+  const form = await readMultipart(request, SUBMIT_TESTIMONIAL_BODY_BYTES);
   if (form === "too_big")
     return refuse(413, TESTIMONIAL_ERRORS.avatarSize, { avatar: TESTIMONIAL_ERRORS.avatarSize });
   if (form === null) return refuse(400, TESTIMONIAL_ERRORS.badRequest);
   const fields = SubmitTestimonialFields.safeParse(textFields(form));
-  const file = form.get("avatar");
-  // An empty file input still sends a part, with no name and no bytes: no avatar.
-  const bytes =
-    file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+  const bytes = await filePart(form, "avatar");
   const avatar = bytes ? prepareAvatar(bytes) : null;
   if (!fields.success || avatar?.ok === false) {
     const problems = fields.success ? {} : testimonialProblems(fields.error.issues);
@@ -120,32 +117,4 @@ export async function handleTestimonialSubmit(
   if (stored && !(saved.ok && saved.stored)) await deps.removeAvatar(found, id);
   if (saved.ok) return reply(201, { ok: true });
   return refuse(403, TESTIMONIAL_ERRORS.closed);
-}
-
-/** The multipart body within SUBMIT_TESTIMONIAL_BODY_BYTES; anything unreadable is null. */
-async function readForm(request: Request): Promise<FormData | "too_big" | null> {
-  const type = request.headers.get("content-type") ?? "";
-  if (!type.toLowerCase().startsWith("multipart/form-data")) return null;
-  const declared = Number(request.headers.get("content-length") ?? 0);
-  if (declared > SUBMIT_TESTIMONIAL_BODY_BYTES) return "too_big";
-  const bytes = await readCapped(request.body, SUBMIT_TESTIMONIAL_BODY_BYTES);
-  if (bytes === "too_big") return bytes;
-  try {
-    return await new Request("https://form.invalid/", {
-      method: "POST",
-      headers: { "content-type": type },
-      body: bytes,
-    }).formData();
-  } catch {
-    return null;
-  }
-}
-
-/** The form's text parts by name (the last of a repeated one); files are left out. */
-function textFields(form: FormData): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [name, value] of form.entries()) {
-    if (typeof value === "string") out[name] = value;
-  }
-  return out;
 }
