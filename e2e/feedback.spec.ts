@@ -17,6 +17,7 @@ import { app, sealedLinkFor, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 // Slice 1b: a vote waits for its emailed link; that browser then votes in one click.
 // Slice 2: sort, search, similar ideas while writing one, duplicates in the queue.
 // Slice 3: the owner's reply, a vote added for a customer, and merging duplicates.
+// Slice 4: each idea's page, comments confirmed by email, a merged idea's link going on.
 // No jobs Worker runs here, so the board has no KV copy and the pages Worker reads it from
 // Postgres each time (lib/board.ts), as on a first view.
 
@@ -393,4 +394,104 @@ test("the owner replies, adds a customer's vote and merges duplicates, each vote
   await expect(page.getByLabel("Official reply")).toHaveValue("Planned for May.");
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(PHONE.width);
+});
+
+test("an idea's page: a comment waits for its emailed link, then that browser posts in one click", async ({
+  page,
+  context,
+  browser,
+}) => {
+  test.slow();
+  await signIn(page);
+  const slug = await newProject(page);
+  const feedback = `${app}/dashboard/projects/${slug}/feedback`;
+  const board = `http://${slug}.localhost:4302/feedback`;
+  await page.goto(feedback, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Open feedback board" }).click();
+  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  for (const title of ["Dark mode", "Night theme"]) {
+    await query(
+      `insert into idea (id, workspace_id, board_id, title, status)
+       select gen_random_uuid(), b.workspace_id, b.id, $2, 'open'
+       from board b join project p on p.id = b.project_id where p.slug = $1`,
+      [slug, title],
+    );
+  }
+  const ids = Object.fromEntries(
+    (
+      await query<{ id: string; title: string }>(
+        `select i.id, i.title from idea i join board b on b.id = i.board_id
+         join project p on p.id = b.project_id where p.slug = $1`,
+        [slug],
+      )
+    ).map((r) => [r.title, r.id]),
+  );
+  const shown = () =>
+    query<{ confirmed: boolean }>(
+      `select c.confirmed_at is not null as confirmed from comment c
+       join idea i on i.id = c.idea_id join board b on b.id = i.board_id
+       join project p on p.id = b.project_id where p.slug = $1 order by c.created_at`,
+      [slug],
+    );
+
+  // From the board to the idea's page.
+  const visitor = await visitBoard(context, board);
+  await visitor.getByRole("link", { name: "Dark mode", exact: true }).click();
+  await expect(visitor).toHaveURL(`${board}/${ids["Dark mode"]}`);
+  await expect(visitor.getByRole("heading", { name: "Dark mode", level: 1 })).toBeVisible();
+  await expect(visitor.getByText("No comments yet.")).toBeVisible();
+
+  // Not remembered: the comment asks for an email and waits, shown only to this browser.
+  const form = visitor.getByTestId("comment-form");
+  await form.getByLabel("Your comment").fill("Yes please, my eyes hurt at night.");
+  await form.getByLabel(/^Your name/).fill("Ana");
+  await form.getByRole("button", { name: "Post comment" }).click();
+  const email = uniqueEmail("commenter");
+  await form.getByLabel("Your email, to confirm your comment").fill(email);
+  await humanChecked(visitor);
+  await form.getByRole("button", { name: "Send link" }).click();
+  await expect(
+    visitor.getByText("Check your email and open the link to post your comment."),
+  ).toBeVisible();
+  await expect(visitor.getByTestId("own-comment")).toContainText(
+    "Waiting for you to confirm by email",
+  );
+  expect(await shown()).toEqual([{ confirmed: false }]);
+  const stranger = await browser.newContext();
+  const other = await visitBoard(stranger, `${board}/${ids["Dark mode"]}`);
+  await expect(other.getByText("No comments yet.")).toBeVisible();
+  await stranger.close();
+
+  // The emailed link, opened here: posted, back on the idea, and the browser remembered.
+  const link = await sealedLinkFor("board.verify_email", email);
+  await visitor.goto(link);
+  await expect(visitor).toHaveURL(`${board}/${ids["Dark mode"]}?commented=1`);
+  await expect(visitor.getByText("Thanks, your comment is posted.")).toBeVisible();
+  const list = visitor.getByTestId("comment-list");
+  await expect(list).toContainText("Yes please, my eyes hurt at night.");
+  await expect(list).toContainText("Ana");
+  expect(await shown()).toEqual([{ confirmed: true }]);
+
+  // Remembered: the next comment posts in one click, no email.
+  await form.getByLabel("Your comment").fill("Also for the emails.");
+  await form.getByRole("button", { name: "Post comment" }).click();
+  await expect(
+    visitor.getByRole("status").filter({ hasText: "Thanks, your comment is posted." }),
+  ).toBeVisible();
+  await expect.poll(shown).toEqual([{ confirmed: true }, { confirmed: true }]);
+  await visitor.goto(board, { waitUntil: "networkidle" });
+  await expect(visitor.getByRole("link", { name: "2 comments on Dark mode" })).toBeVisible();
+  const width = await visitor.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(PHONE.width);
+
+  // Merged into Dark mode: Night theme's link goes on; an idea not on the board is not found.
+  await page.goto(`${feedback}?show=public`);
+  await page.getByRole("link", { name: "Night theme", exact: true }).click();
+  await page.getByLabel("Merge into").selectOption({ label: "Dark mode (0 votes)" });
+  await page.getByRole("button", { name: "Merge…" }).click();
+  await page.getByRole("button", { name: "Merge", exact: true }).click();
+  await expect(page.getByTestId("merged-into")).toBeVisible();
+  await visitor.goto(`${board}/${ids["Night theme"]}`);
+  await expect(visitor).toHaveURL(`${board}/${ids["Dark mode"]}`);
+  expect((await visitor.goto(`${board}/${crypto.randomUUID()}`))?.status()).toBe(404);
 });

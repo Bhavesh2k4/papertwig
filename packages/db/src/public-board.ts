@@ -1,30 +1,24 @@
 import { isLocked } from "@papertwig/core";
-import {
-  BOARD_SNAPSHOT_IDEAS,
-  type BoardSnapshot,
-  boardState,
-  PUBLIC_IDEA_STATUSES,
-  RECENT_DAYS,
-  type SubmitIdeaBody,
-} from "@papertwig/core/feedback";
+import type { SubmitIdeaBody } from "@papertwig/core/feedback";
 import { PLANS } from "@papertwig/core/plans";
 import { normaliseEmail } from "@papertwig/core/waitlist";
 import { canonicalEmail } from "@papertwig/core/waitlist-referral";
-import { and, asc, count, desc, eq, gte, inArray, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { inAccountOf } from "./account.ts";
 import { type Db, insertResolvedOutbox, type Tx } from "./outbox.ts";
 import { olderProjects } from "./project-order.ts";
 import { member } from "./schema/auth.ts";
-import { board, idea, ideaCategory, vote, voter } from "./schema/feedback.ts";
+import { board, idea, ideaCategory, voter } from "./schema/feedback.ts";
 import { project } from "./schema/project.ts";
 import { workspacePlan } from "./workspace.ts";
 
 // The feedback board seen from outside a signed-in workspace (Phase 7; ARCHITECTURE.md,
-// Feedback board): the pages Worker (a visitor's idea, the board when its KV copy is
-// missing), the jobs Worker (building that copy) and billing (a plan change). Not a tenant
-// repository: the workspace comes from the host's project (its globally unique slug), the
-// outbox row's board, or the paying account; never from request input (AGENTS.md).
+// Feedback board): the pages Worker (a visitor's idea, queueing a rebuild), the owner's
+// changes (queueing one, or the copy's delete) and billing (a plan change). The snapshot
+// itself is built in board-build.ts. Not a tenant repository: the workspace comes from the host's project (its
+// globally unique slug), the outbox row's board, or the paying account; never from request
+// input (AGENTS.md).
 
 /** A waiting `board.snapshot` job older than this is taken as lost, and another is added. */
 const QUEUED_FOR = "10 minutes";
@@ -119,170 +113,6 @@ export async function queueBoardDelete(
 ): Promise<string | null> {
   if (projectSlugs.length === 0) return null;
   return (await insertResolvedOutbox(workspaceId, tx, key, "board.delete", { projectSlugs })).id;
-}
-
-export type BuiltBoard = { projectSlug: string; snapshot: BoardSnapshot };
-
-/**
- * For the board.snapshot job: clears the board's waiting mark first, so a change that
- * commits while the copy is built queues another job, then reads the board. The board row
- * stays locked until the job's transaction commits, after the KV write, so a project delete
- * (whose board.delete job follows) waits for it. Null when the board is gone.
- */
-export async function takeBoardForSnapshot(tx: Tx, boardId: string): Promise<BuiltBoard | null> {
-  const [taken] = await tx
-    .update(board)
-    .set({ snapshotQueuedAt: null })
-    .where(eq(board.id, boardId))
-    .returning({ id: board.id });
-  if (!taken) return null;
-  return buildBoard(tx, eq(board.id, boardId));
-}
-
-/**
- * The board of the project at `projectSlug`, read from the database: the pages Worker's
- * fallback when the KV copy is missing. Null when the project has no board.
- */
-export async function readBoardOfSlug(
-  db: Db,
-  projectSlug: string,
-): Promise<(BuiltBoard & { boardId: string; workspaceId: string }) | null> {
-  return buildBoard(db, eq(project.slug, projectSlug));
-}
-
-async function buildBoard(
-  db: Db | Tx,
-  where: SQL,
-): Promise<(BuiltBoard & { boardId: string; workspaceId: string }) | null> {
-  const [row] = await db
-    .select({
-      boardId: board.id,
-      workspaceId: board.workspaceId,
-      enabled: board.enabled,
-      allowNewIdeas: board.allowNewIdeas,
-      projectName: project.name,
-      projectSlug: project.slug,
-      olderProjects,
-    })
-    .from(board)
-    .innerJoin(
-      project,
-      and(eq(project.workspaceId, board.workspaceId), eq(project.id, board.projectId)),
-    )
-    .where(where);
-  if (!row) return null;
-  const ws = row.workspaceId;
-  const plan = PLANS[await workspacePlan(db, ws)];
-  const state = boardState({
-    enabled: row.enabled,
-    locked: isLocked(row.olderProjects, plan.limits.projects),
-  });
-  const open = state === "open";
-  const categories = open
-    ? await db
-        .select({ id: ideaCategory.id, name: ideaCategory.name })
-        .from(ideaCategory)
-        .where(and(eq(ideaCategory.workspaceId, ws), eq(ideaCategory.boardId, row.boardId)))
-        .orderBy(asc(ideaCategory.position), asc(ideaCategory.name))
-    : [];
-  const ideas = open
-    ? await db
-        .select({
-          id: idea.id,
-          title: idea.title,
-          details: idea.details,
-          categoryId: idea.categoryId,
-          author: voter.name,
-          status: idea.status,
-          createdAt: idea.createdAt,
-          votes: confirmedVotes(ws),
-          replyText: idea.officialReply,
-          repliedAt: idea.repliedAt,
-        })
-        .from(idea)
-        .leftJoin(voter, and(eq(voter.workspaceId, ws), eq(voter.id, idea.authorVoterId)))
-        .where(
-          and(
-            eq(idea.workspaceId, ws),
-            eq(idea.boardId, row.boardId),
-            inArray(idea.status, [...PUBLIC_IDEA_STATUSES]),
-          ),
-        )
-        .orderBy(desc(idea.createdAt), desc(idea.id))
-        .limit(BOARD_SNAPSHOT_IDEAS)
-    : [];
-  const builtAt = new Date();
-  const recent = open ? await recentVoteDays(db, ws, row.boardId, builtAt) : new Map();
-  return {
-    boardId: row.boardId,
-    workspaceId: ws,
-    projectSlug: row.projectSlug,
-    snapshot: {
-      v: 3,
-      state,
-      projectName: row.projectName,
-      allowNewIdeas: row.allowNewIdeas,
-      badge: !plan.badgeRemovable,
-      categories,
-      ideas: ideas.map(({ replyText, repliedAt, ...i }) => {
-        const days = recent.get(i.id);
-        return {
-          ...i,
-          createdAt: i.createdAt.toISOString(),
-          ...(days ? { recent: days } : {}),
-          ...(replyText && repliedAt
-            ? { reply: { text: replyText, at: repliedAt.toISOString() } }
-            : {}),
-        };
-      }),
-      builtAt: builtAt.toISOString(),
-    },
-  };
-}
-
-/**
- * Votes confirmed on each of the last RECENT_DAYS days (UTC) per idea of the board, the
- * build's day first, for Trending (core recentVotes). Ideas with none are left out.
- */
-async function recentVoteDays(
-  db: Db | Tx,
-  ws: string,
-  boardId: string,
-  builtAt: Date,
-): Promise<Map<string, number[]>> {
-  const today = Math.floor(builtAt.getTime() / DAY_MS);
-  const since = new Date((today - (RECENT_DAYS - 1)) * DAY_MS);
-  const rows = await db
-    .select({
-      ideaId: vote.ideaId,
-      day: sql<number>`floor(extract(epoch from ${vote.confirmedAt}) / 86400)`.mapWith(Number),
-      n: count(),
-    })
-    .from(vote)
-    .innerJoin(
-      idea,
-      and(eq(idea.workspaceId, ws), eq(idea.id, vote.ideaId), eq(idea.boardId, boardId)),
-    )
-    .where(and(eq(vote.workspaceId, ws), gte(vote.confirmedAt, since)))
-    .groupBy(vote.ideaId, sql`2`);
-  const days = new Map<string, number[]>();
-  for (const r of rows) {
-    const age = today - r.day;
-    if (age < 0 || age >= RECENT_DAYS) continue;
-    const counts = days.get(r.ideaId) ?? Array<number>(RECENT_DAYS).fill(0);
-    counts[age] = (counts[age] ?? 0) + r.n;
-    days.set(r.ideaId, counts);
-  }
-  return days;
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** A confirmed vote count per idea, for a select on `idea`. */
-function confirmedVotes(ws: string) {
-  return sql<number>`(select count(*) from ${vote} where ${vote.workspaceId} = ${ws} and ${vote.ideaId} = ${idea.id} and ${vote.confirmedAt} is not null)`.mapWith(
-    Number,
-  );
 }
 
 export type SlugBoard = {

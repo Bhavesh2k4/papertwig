@@ -4,10 +4,11 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { readBoardOfSlug, takeBoardForSnapshot } from "./board-build.ts";
 import { getBoard, listIdeas, openBoard, saveBoardSettings, setIdeaStatus } from "./feedback.ts";
 import type { Db } from "./outbox.ts";
 import { createProject, type Project } from "./project.ts";
-import { readBoardOfSlug, submitIdea, takeBoardForSnapshot } from "./public-board.ts";
+import { submitIdea } from "./public-board.ts";
 import { confirmVoter, deletePendingVotes, voteAsKnown, voteByEmail } from "./public-vote.ts";
 import { user } from "./schema/auth.ts";
 import { board, idea, vote, voter } from "./schema/feedback.ts";
@@ -144,6 +145,7 @@ describe("a vote by email", () => {
     expect(BoardVerifyPayload.parse(await unseal(key, job?.id ?? "", job?.payload ?? ""))).toEqual({
       email: "a.na+votes@gmail.com",
       url: `https://${p.slug}.papertwig.link/feedback/verify?token=t`,
+      kind: "vote",
       projectName: "Acme",
     });
 

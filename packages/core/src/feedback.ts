@@ -148,9 +148,16 @@ export const BoardSnapshot = z.object({
        * is none, so a copy built before it still reads.
        */
       reply: z.object({ text: z.string(), at: z.string() }).optional(),
+      /** Comments shown (slice 4); left out when none, so its copy is never read. */
+      comments: z.number().int().positive().optional(),
       createdAt: z.string(),
     }),
   ),
+  /**
+   * Ideas merged into one on the board (slice 4): merged idea's id to the other's, so an
+   * old link goes on. Left out when there are none.
+   */
+  merged: z.record(z.string(), z.string()).optional(),
   builtAt: z.string(),
 });
 export type BoardSnapshot = z.infer<typeof BoardSnapshot>;

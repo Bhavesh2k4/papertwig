@@ -41,7 +41,9 @@ test("start the project's waitlist from Overview by keyboard, publish it and joi
   const dialog = await openNewWaitlist(page, project);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await page.getByRole("button", { name: "New waitlist" }).focus();
+  // Closing ends by putting focus back on the button, as a keyboard user expects; Enter
+  // pressed before then, while the dialog finishes closing, is lost (CI, 2026-12-22).
+  await expect(page.getByRole("button", { name: "New waitlist" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(dialog).toBeVisible();
 

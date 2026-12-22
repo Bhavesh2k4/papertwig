@@ -8,9 +8,10 @@ import {
 import { canonicalEmail } from "@papertwig/core/waitlist-referral";
 import { and, eq, gt, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
+import { markCommentsDue } from "./comment-copy.ts";
 import { type Db, insertResolvedOutbox, type Tx } from "./outbox.ts";
 import { boardOfSlug, queueBoardSnapshots, type SlugBoard } from "./public-board.ts";
-import { board, idea, vote, voter } from "./schema/feedback.ts";
+import { board, comment, idea, vote, voter } from "./schema/feedback.ts";
 import { project } from "./schema/project.ts";
 
 // Votes on a feedback board, from the pages Worker and the jobs Worker's cleanup (Phase 7
@@ -21,8 +22,11 @@ import { project } from "./schema/project.ts";
 
 export type VoteError = "not_found" | "closed";
 
-/** The board at `projectSlug` when it takes votes, with the public idea `ideaId` on it. */
-async function votableIdea(
+/**
+ * The board at `projectSlug` when it takes votes and comments, with the public idea
+ * `ideaId` on it.
+ */
+export async function votableIdea(
   tx: Tx,
   projectSlug: string,
   ideaId: string,
@@ -139,55 +143,88 @@ export async function voteByEmail(
     const found = await votableIdea(tx, input.projectSlug, input.ideaId);
     if (!found.ok) return found;
     const ws = found.board.workspaceId;
-    const email = normaliseEmail(input.email);
-    const [row] = await tx
-      .insert(voter)
-      .values({
-        id: uuidv7(),
-        workspaceId: ws,
-        projectId: found.board.projectId,
-        emailNormalised: email,
-        emailCanonical: canonicalEmail(email),
-      })
-      .onConflictDoUpdate({
-        target: [voter.projectId, voter.emailCanonical],
-        set: { updatedAt: sql`now()` },
-      })
-      .returning({ id: voter.id, email: voter.emailNormalised, sentAt: voter.sentAt });
-    if (!row) throw new Error("voter upsert returned no row");
-
+    const linked = await emailVoter(tx, key, found.board, { ...input, kind: "vote" });
     await tx
       .insert(vote)
-      .values({ workspaceId: ws, ideaId: input.ideaId, voterId: row.id })
+      .values({ workspaceId: ws, ideaId: input.ideaId, voterId: linked.voterId })
       .onConflictDoNothing();
-
-    const resend =
-      row.sentAt === null || input.now.getTime() - row.sentAt.getTime() >= VERIFY_RESEND_AFTER_MS;
-    if (!resend) return { ok: true, state: "sent_already" };
-    await tx
-      .update(voter)
-      .set({ tokenHash: input.tokenHash, sentAt: input.now })
-      .where(and(eq(voter.workspaceId, ws), eq(voter.id, row.id)));
-    const job = await insertResolvedOutbox(ws, tx, key, "board.verify_email", {
-      email: row.email,
-      url: input.url,
-      projectName: found.board.projectName,
-    });
-    return { ok: true, state: "check_email", jobId: job.id };
+    return linked.state === "check_email"
+      ? { ok: true, state: "check_email", jobId: linked.jobId }
+      : { ok: true, state: "sent_already" };
   });
+}
+
+export type EmailedVoter =
+  | { voterId: string; state: "check_email"; jobId: string }
+  | { voterId: string; state: "sent_already" };
+
+/**
+ * The project's voter for this inbox (made if new; a name given replaces the one kept), and
+ * a new link (`tokenHash`, its `url`) emailed to them unless one went in the last
+ * VERIFY_RESEND_AFTER_MS; it replaces the last one. The email goes to the address the voter
+ * first typed (one inbox, core canonicalEmail). For a vote or a comment (slice 4).
+ */
+export async function emailVoter(
+  tx: Tx,
+  key: CryptoKey,
+  found: SlugBoard,
+  input: {
+    email: string;
+    name?: string;
+    tokenHash: string;
+    url: string;
+    now: Date;
+    kind: "vote" | "comment";
+  },
+): Promise<EmailedVoter> {
+  const ws = found.workspaceId;
+  const email = normaliseEmail(input.email);
+  const name = input.name ? input.name : null;
+  const [row] = await tx
+    .insert(voter)
+    .values({
+      id: uuidv7(),
+      workspaceId: ws,
+      projectId: found.projectId,
+      emailNormalised: email,
+      emailCanonical: canonicalEmail(email),
+      name,
+    })
+    .onConflictDoUpdate({
+      target: [voter.projectId, voter.emailCanonical],
+      set: { name: sql`coalesce(excluded.name, ${voter.name})`, updatedAt: sql`now()` },
+    })
+    .returning({ id: voter.id, email: voter.emailNormalised, sentAt: voter.sentAt });
+  if (!row) throw new Error("voter upsert returned no row");
+
+  const resend =
+    row.sentAt === null || input.now.getTime() - row.sentAt.getTime() >= VERIFY_RESEND_AFTER_MS;
+  if (!resend) return { voterId: row.id, state: "sent_already" };
+  await tx
+    .update(voter)
+    .set({ tokenHash: input.tokenHash, sentAt: input.now })
+    .where(and(eq(voter.workspaceId, ws), eq(voter.id, row.id)));
+  const job = await insertResolvedOutbox(ws, tx, key, "board.verify_email", {
+    email: row.email,
+    url: input.url,
+    projectName: found.projectName,
+    kind: input.kind,
+  });
+  return { voterId: row.id, state: "check_email", jobId: job.id };
 }
 
 /**
  * The emailed link: confirms the voter whose live link (made within VERIFY_LINK_TTL_MS) this
- * is, on this host's project, and their waiting votes; the link then works no more. The
- * voter's id for the browser's cookie, and the rebuild to enqueue when votes now count.
- * Null when the link isn't live here.
+ * is, on this host's project, and their waiting votes and comments (slice 4); the link then
+ * works no more. The voter's id for the browser's cookie, the rebuild to enqueue when
+ * something now shows, and the idea of the newest comment confirmed, to go back to. Null
+ * when the link isn't live here.
  */
 export async function confirmVoter(
   db: Db,
   key: CryptoKey,
   input: { projectSlug: string; tokenHash: string; now: Date },
-): Promise<{ voterId: string; jobIds: string[] } | null> {
+): Promise<{ voterId: string; jobIds: string[]; commentIdeaId: string | null } | null> {
   return db.transaction(async (tx) => {
     const [row] = await tx
       .select({ id: voter.id, workspaceId: voter.workspaceId, projectId: voter.projectId })
@@ -219,32 +256,48 @@ export async function confirmVoter(
       .set({ confirmedAt: sql`now()` })
       .where(and(eq(vote.workspaceId, ws), eq(vote.voterId, row.id), isNull(vote.confirmedAt)))
       .returning({ ideaId: vote.ideaId });
+    const posted = await tx
+      .update(comment)
+      .set({ confirmedAt: sql`now()` })
+      .where(
+        and(eq(comment.workspaceId, ws), eq(comment.voterId, row.id), isNull(comment.confirmedAt)),
+      )
+      .returning({ ideaId: comment.ideaId, createdAt: comment.createdAt });
+    await markCommentsDue(tx, ws, [...new Set(posted.map((p) => p.ideaId))]);
+    const newest = posted.reduce<(typeof posted)[number] | null>(
+      (a, b) => (a && a.createdAt >= b.createdAt ? a : b),
+      null,
+    );
     const jobIds =
-      counted.length > 0
+      counted.length > 0 || posted.length > 0
         ? await queueBoardSnapshots(
             tx,
             key,
             and(eq(board.workspaceId, ws), eq(board.projectId, row.projectId)) ?? sql`false`,
           )
         : [];
-    return { voterId: row.id, jobIds };
+    return { voterId: row.id, jobIds, commentIdeaId: newest?.ideaId ?? null };
   });
 }
 
 /**
- * The jobs Worker's hourly cleanup, all workspaces: votes still waiting after
- * PENDING_VOTE_DAYS, then voters never confirmed in that time who wrote no idea and have no
- * vote left. Nothing public changes: waiting votes never counted.
+ * The jobs Worker's hourly cleanup, all workspaces: votes and comments (slice 4) still
+ * waiting after PENDING_VOTE_DAYS, then voters never confirmed in that time who wrote no
+ * idea and have no vote or comment left. Nothing public changes: waiting ones never showed.
  */
 export async function deletePendingVotes(
   db: Db,
   now: Date,
-): Promise<{ votes: number; voters: number }> {
+): Promise<{ votes: number; comments: number; voters: number }> {
   const before = new Date(now.getTime() - PENDING_VOTE_DAYS * 24 * 60 * 60 * 1000);
   const votes = await db
     .delete(vote)
     .where(and(isNull(vote.confirmedAt), lt(vote.createdAt, before)))
     .returning({ ideaId: vote.ideaId });
+  const comments = await db
+    .delete(comment)
+    .where(and(isNull(comment.confirmedAt), lt(comment.createdAt, before)))
+    .returning({ id: comment.id });
   const voters = await db
     .delete(voter)
     .where(
@@ -253,8 +306,9 @@ export async function deletePendingVotes(
         lt(voter.createdAt, before),
         sql`not exists (select 1 from ${vote} where ${vote.workspaceId} = ${voter.workspaceId} and ${vote.voterId} = ${voter.id})`,
         sql`not exists (select 1 from ${idea} where ${idea.workspaceId} = ${voter.workspaceId} and ${idea.authorVoterId} = ${voter.id})`,
+        sql`not exists (select 1 from ${comment} where ${comment.workspaceId} = ${voter.workspaceId} and ${comment.voterId} = ${voter.id})`,
       ),
     )
     .returning({ id: voter.id });
-  return { votes: votes.length, voters: voters.length };
+  return { votes: votes.length, comments: comments.length, voters: voters.length };
 }

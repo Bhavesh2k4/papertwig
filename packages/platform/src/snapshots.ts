@@ -11,6 +11,10 @@ export type SnapshotStore = {
   get(key: string, type: "json"): Promise<unknown>;
   put(key: string, value: string): Promise<void>;
   delete(key: string): Promise<void>;
+  list(options: {
+    prefix: string;
+    cursor?: string;
+  }): Promise<{ keys: { name: string }[]; list_complete: boolean; cursor?: string }>;
 };
 
 export function snapshotKey(versionId: string): string {
@@ -56,7 +60,52 @@ export async function writeBoard(
   await kv.put(boardKey(projectSlug), JSON.stringify(board));
 }
 
-/** Deleting a key that does not exist succeeds, so a repeated job is harmless. */
+/**
+ * Deleting a key that does not exist succeeds, so a repeated job is harmless. Each board's
+ * ideas' comment copies go too (listed by prefix).
+ */
 export async function deleteBoards(kv: SnapshotStore, projectSlugs: string[]): Promise<void> {
-  for (const slug of projectSlugs) await kv.delete(boardKey(slug));
+  for (const slug of projectSlugs) {
+    await kv.delete(boardKey(slug));
+    let cursor: string | undefined;
+    do {
+      const page = await kv.list({
+        prefix: `${commentsPrefix(slug)}`,
+        ...(cursor ? { cursor } : {}),
+      });
+      for (const k of page.keys) await kv.delete(k.name);
+      cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor);
+  }
+}
+
+// One idea's comments (Phase 7 slice 4), apart from the board's copy so an idea's page
+// reads only its own. Written by the jobs Worker when they change; the board's copy says how
+// many there are, so an idea with none is never read.
+
+const commentsPrefix = (projectSlug: string) => `comments/${projectSlug}/`;
+
+export function ideaCommentsKey(projectSlug: string, ideaId: string): string {
+  return `${commentsPrefix(projectSlug)}${ideaId}`;
+}
+
+/** The stored comments, or null when there is no copy. */
+export async function readIdeaComments(
+  kv: SnapshotStore,
+  projectSlug: string,
+  ideaId: string,
+): Promise<unknown> {
+  return (await kv.get(ideaCommentsKey(projectSlug, ideaId), "json")) ?? null;
+}
+
+/** Writes the idea's comments, or deletes its copy when `comments` is null. */
+export async function writeIdeaComments(
+  kv: SnapshotStore,
+  projectSlug: string,
+  ideaId: string,
+  comments: unknown,
+): Promise<void> {
+  const key = ideaCommentsKey(projectSlug, ideaId);
+  if (comments === null) await kv.delete(key);
+  else await kv.put(key, JSON.stringify(comments));
 }

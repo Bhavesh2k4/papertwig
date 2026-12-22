@@ -2,6 +2,45 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 7 slice 4a (idea pages and comments)
+
+- Owner (as proposed, 2026-12-22):
+  - **Each idea has a page on the board** (`/feedback/<idea id>`): the official reply
+    pinned on top, then comments oldest first, then a comment box. The board links each
+    title there and shows its comment count.
+  - **A merged idea's link redirects** (308) to the idea it joined.
+  - **Comments work like votes:** a remembered browser posts at once; any other gives an
+    email and Turnstile, and the comment waits for the same emailed link. An unconfirmed
+    comment is never shown and is deleted after 30 days. Name optional ("Someone"
+    otherwise), plain text only, at most 1,000 characters.
+  - **No approval queue for comments**; the owner hides or deletes them instead (4b).
+  - **Two PRs:** 4a (pages, the redirect, posting, confirming) and 4b (hide, show, delete,
+    a per-comment Report to the owner, the dashboard comments list).
+  - **The Papertwig-wide "Report abuse" link waits for the launch checks**: it needs an
+    abuse inbox address.
+- Also decided while building, for the owner to check:
+  - **A second KV copy per idea** (`comments/<slug>/<idea id>`, newest 500) instead of
+    comments in the board's copy, so the board stays small; the board carries each idea's
+    count, so an idea with none is never read. `idea.comments_due` marks which copies the
+    next `board.snapshot` job writes (migration 0035).
+  - **The snapshot stays `v: 3`**: `comments` and `merged` are optional fields, so copies
+    built before still read.
+  - **Others see a comment within about 5 minutes** (the vote rebuild's delay, so a burst
+    is one KV write); the commenter sees theirs at once, kept in this browser's
+    localStorage for 7 days.
+  - **One emailed link for votes and comments.** The `board.verify_email` job carries a
+    `kind` (vote by default, so jobs already queued still send) for the email's words;
+    opening the link confirms the voter's waiting votes and comments and returns to the
+    commented idea's page.
+  - **The address limit is shared** with ideas and votes (SUBMIT_LIMIT, 10 a minute).
+  - **Moved into 4a from 4b:** a merge moving comments (the merged idea's copy is
+    deleted, the target's rewritten) and the 30-day cleanup, since 4a's comments needed
+    both.
+  - **The snapshot builder moved to `packages/db/src/board-build.ts`**, keeping
+    `public-board.ts` under about 300 lines.
+- Change if: comments need replies or editing, a board's ideas often pass 500 comments,
+  or owners want comments approved first.
+
 ## 2026-12-18: Phase 7 slice 3 (owner tools)
 
 - Owner (as proposed, 2026-12-18):

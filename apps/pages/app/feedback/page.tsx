@@ -7,28 +7,12 @@ import {
   sortIdeas,
   takesIdeas,
 } from "@papertwig/core/feedback";
-import { pagesHost } from "@papertwig/core/pages-url";
-import { queueBoardRebuild, readBoardOfSlug } from "@papertwig/db/public-board";
-import { log } from "@papertwig/platform/log";
-import { readBoard } from "@papertwig/platform/snapshots";
 import { MadeWith } from "@papertwig/ui/form";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { cache } from "react";
-import { loadBoard } from "@/lib/board.ts";
-import { challengeUrl } from "@/lib/challenge.ts";
-import { isCustomHost } from "@/lib/host.ts";
-import {
-  badgeLink,
-  enqueue,
-  outboxKey,
-  pagesSite,
-  snapshots,
-  turnstileSiteKey,
-  withPagesDb,
-} from "@/lib/server.ts";
+import { badgeLink, turnstileSiteKey } from "@/lib/server.ts";
 import { VOTED_PARAM } from "@/lib/voter-confirm.ts";
+import { boardDate, loadRequestBoard, turnstileFrameFor } from "./board-data";
 import { IdeaForm } from "./idea-form";
 import { IdeaList, type ListedIdea } from "./idea-list";
 import { PromoteWaiting } from "./vote-button";
@@ -42,48 +26,21 @@ type Search = { searchParams: Promise<Record<string, string | string[] | undefin
 // and searchable (slice 2), and a form to suggest one that shows similar ideas. Read from the KV copy (lib/board.ts); a closed board is not found, a locked
 // project's says it is not open. `?voted=1` follows an emailed vote link (lib/voter-confirm.ts).
 
-const load = cache(async () => {
-  const host = (await headers()).get("host");
-  const board = await loadBoard(pagesSite(), host, {
-    readFromKv: (slug) => readBoard(snapshots(), slug),
-    readFromDb: (slug) => withPagesDb((db) => readBoardOfSlug(db, slug)),
-    rebuild: async (boardId) => {
-      try {
-        const key = await outboxKey();
-        const ids = await withPagesDb((db) => queueBoardRebuild(db, key, boardId));
-        for (const id of ids) await enqueue(id);
-      } catch (err) {
-        // The page still shows; the next view without a copy tries again.
-        log.warn("board.rebuild", { error: err instanceof Error ? err.name : "unknown" });
-      }
-    },
-  });
-  return board && board.snapshot.state !== "off" ? { ...board, host: host ?? "" } : null;
-});
-
 export async function generateMetadata(): Promise<Metadata> {
-  const board = await load();
+  const board = await loadRequestBoard();
   if (!board) return { title: "Page not found" };
   return { title: `Feedback · ${board.snapshot.projectName}` };
 }
 
 export default async function FeedbackPage({ searchParams }: Search) {
-  const board = await load();
+  const board = await loadRequestBoard();
   if (!board) notFound();
   const { snapshot } = board;
   const query = await searchParams;
   const chosen = typeof query.category === "string" ? query.category : undefined;
   const sort = ideaSort(query.sort);
   const justVoted = query[VOTED_PARAM] === "1" && snapshot.state === "open";
-  const site = pagesSite();
-  // On a custom domain Turnstile runs in a frame from the project's pages host.
-  const turnstileFrame = isCustomHost(site, board.host)
-    ? challengeUrl(
-        `${site.protocol}//${pagesHost(site, board.projectSlug)}`,
-        board.host.toLowerCase(),
-        null,
-      )
-    : undefined;
+  const turnstileFrame = turnstileFrameFor(board);
 
   return (
     <main className="flex min-h-dvh flex-col bg-background text-foreground">
@@ -147,12 +104,7 @@ function Ideas({
 }) {
   const current = snapshot.categories.some((c) => c.id === chosen) ? chosen : undefined;
   const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
-  const date = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  const date = boardDate;
   const ideas: ListedIdea[] = sortIdeas(
     ideasIn(snapshot, current),
     sort,
@@ -168,6 +120,7 @@ function Ideas({
     categoryName: (i.categoryId && names.get(i.categoryId)) || null,
     votes: i.votes,
     reply: i.reply ? { ...i.reply, date: date.format(new Date(i.reply.at)) } : null,
+    comments: i.comments ?? 0,
   }));
   // Category and sort links keep each other; the default sort stays out of the address.
   const href = (category: string | undefined, by: IdeaSort) => {

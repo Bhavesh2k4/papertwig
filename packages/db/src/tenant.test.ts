@@ -38,6 +38,7 @@ const GLOBAL_INDEXES = new Set([
   "custom_domain_status_checked_idx", // the jobs Worker's custom domain check, all workspaces
   "vote_pending_idx", // the jobs Worker's hourly cleanup of votes never confirmed, all workspaces
   "voter_unconfirmed_idx", // the jobs Worker's hourly cleanup of voters never confirmed, all workspaces
+  "comment_pending_idx", // the jobs Worker's hourly cleanup of comments never confirmed, all workspaces
 ]);
 
 // Modules in packages/db/src that are not tenant repositories.
@@ -51,6 +52,9 @@ const GLOBAL_MODULES = new Set([
   "local.ts",
   "migrate.ts",
   "outbox.ts", // system functions; insertOutbox still takes WorkspaceId | null first
+  "comment-copy.ts", // jobs and pages: the board being rebuilt, or the host's project
+  "public-comment.ts", // pages and jobs: the host's project, or the outbox row's board
+  "board-build.ts", // jobs and pages: the outbox row's board, or the host's project
   "public-board.ts", // pages, jobs and billing: the host's project, the outbox row's board, the account
   "public-form.ts", // public pages and jobs: the workspace comes from the host's project
   "public-submission.ts", // public pages: the workspace comes from the host's project
