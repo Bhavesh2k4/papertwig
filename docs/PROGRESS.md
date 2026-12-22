@@ -2,10 +2,9 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08-testimonials: slice 1 built on `phase8-1-collect` (from
-`phase7-exit-gate`; not committed or pushed). Next: slice 2 (manual add and CSV import),
-plan first. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96); its exit
-gate built on `phase7-exit-gate` (not pushed). Phase 7's migrations not yet applied there (0040 at least)
+**Current phase:** 08-testimonials: slice 1 in PR #98 (`phase8-1-collect`, which also
+carries Phase 7's exit gate commit). Next: slice 2 (manual add and CSV import), plan
+first. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach preview and production with the next deploy; the jobs Worker needs `VOTER_KEY` and `PAGES_URL` set with cf there. Production still needs a deploy before about 28 December
 for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
@@ -53,8 +52,8 @@ preview and production with the next deploy.
   `form-uploads` unchanged), build (the known vinext warnings), screenshots at 390 and
   1440px. Also checked by hand: real camera-style JPEG and PNG with GPS, author and XMP
   (`sips`, `exiftool`): all gone after stripping, orientation kept, both still decode.
-  Not tested: real R2 (Miniflare only), a WebP from a real encoder (crafted bytes only),
-  preview, the full `pnpm e2e` (before the PR).
+  Full e2e 178. Not tested: real R2 (Miniflare only), a WebP from a real encoder (crafted
+  bytes only), preview.
 
 ## Phase 7 exit gate, form embeds unchanged, 2026-12-22
 
