@@ -7,6 +7,7 @@ export * from "./outbox.ts";
 export * from "./project.ts";
 export * from "./stats.ts";
 export * from "./submission.ts";
+export * from "./testimonial.ts";
 export * from "./upload.ts";
 export * from "./usage.ts";
 export * from "./waitlist.ts";

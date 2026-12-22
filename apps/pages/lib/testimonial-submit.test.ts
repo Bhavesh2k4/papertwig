@@ -1,0 +1,263 @@
+import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
+import { SUBMIT_TESTIMONIAL_BODY_BYTES, TESTIMONIAL_ERRORS } from "@papertwig/core/testimonial";
+import type { Collection } from "@papertwig/db/public-testimonial";
+import { describe, expect, it, vi } from "vitest";
+import { handleTestimonialSubmit, type TestimonialSubmitDeps } from "./testimonial-submit.ts";
+
+const parsed = parsePagesUrl("https://{project}.papertwig.link");
+if (!parsed) throw new Error("bad setting");
+const site: PagesSite = parsed;
+const HOST = "acme.papertwig.link";
+const KEY = "0190a000-0000-7000-8000-000000000001";
+
+const collection: Collection = {
+  workspaceId: "ws",
+  projectId: "p",
+  projectName: "Acme",
+  plan: "free",
+  state: "open",
+  badge: true,
+};
+
+const enc = new TextEncoder();
+// A PNG with a text chunk (metadata) that must not be stored.
+// biome-ignore format: one chunk per line
+const PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+  ...[0, 0, 0, 13], ...enc.encode("IHDR"), ...new Array(13).fill(0), 1, 2, 3, 4,
+  ...[0, 0, 0, 7], ...enc.encode("tEXt"), ...enc.encode("GPS\0x,y"), 1, 2, 3, 4,
+  ...[0, 0, 0, 0], ...enc.encode("IEND"), 1, 2, 3, 4,
+]);
+
+const fields = {
+  rating: "4",
+  text: "Saved us hours",
+  name: "Ada Lovelace",
+  role: "Founder",
+  consent: "yes",
+  submitKey: KEY,
+  turnstileToken: "tok",
+  website: "",
+};
+
+function deps(over: Partial<TestimonialSubmitDeps> = {}) {
+  return {
+    site,
+    allow: vi.fn(async () => true),
+    verify: vi.fn(async () => ({ ok: true as const })),
+    find: vi.fn(async () => collection),
+    newId: () => "t-1",
+    putAvatar: vi.fn(async () => {}),
+    removeAvatar: vi.fn(async () => {}),
+    save: vi.fn(async () => ({ ok: true as const, stored: true })),
+    ...over,
+  };
+}
+
+function body(
+  values: Record<string, string>,
+  avatar?: { bytes: Uint8Array; name: string; type: string },
+) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(values)) form.set(k, v);
+  if (avatar)
+    form.set("avatar", new File([avatar.bytes.slice()], avatar.name, { type: avatar.type }));
+  return form;
+}
+
+function post(form: FormData | string, headers: Record<string, string> = {}) {
+  return new Request(`https://${HOST}/testimonial/submit`, {
+    method: "POST",
+    headers: {
+      host: HOST,
+      origin: `https://${HOST}`,
+      "cf-connecting-ip": "203.0.113.9",
+      ...headers,
+    },
+    body: form,
+  });
+}
+
+async function json(res: Response) {
+  return {
+    status: res.status,
+    body: (await res.json()) as { ok: boolean; message?: string; problems?: unknown },
+    cache: res.headers.get("cache-control"),
+  };
+}
+
+describe("a visitor's testimonial", () => {
+  it("is saved for the host's project after the human check, and never cached", async () => {
+    const d = deps();
+    expect(await json(await handleTestimonialSubmit(post(body(fields)), d))).toEqual({
+      status: 201,
+      body: { ok: true },
+      cache: "no-store",
+    });
+    expect(d.allow).toHaveBeenCalledWith("testimonial:203.0.113.9");
+    expect(d.verify).toHaveBeenCalledWith("tok", "203.0.113.9", HOST);
+    expect(d.save).toHaveBeenCalledWith("acme", "t-1", { ...fields, rating: 4 }, null);
+    expect(d.putAvatar).not.toHaveBeenCalled();
+  });
+
+  it("stores the avatar without its metadata, under the testimonial's id", async () => {
+    const d = deps();
+    const res = await handleTestimonialSubmit(
+      post(body(fields, { bytes: PNG, name: "me.svg", type: "image/svg+xml" })),
+      d,
+    );
+    expect(res.status).toBe(201);
+    const [found, id, avatar] = vi.mocked(d.putAvatar).mock.calls[0] as unknown as [
+      Collection,
+      string,
+      { bytes: Uint8Array; contentType: string },
+    ];
+    expect([found, id, avatar.contentType]).toEqual([collection, "t-1", "image/png"]);
+    expect(Buffer.from(avatar.bytes).includes(Buffer.from("GPS"))).toBe(false);
+    expect(d.save).toHaveBeenCalledWith("acme", "t-1", expect.anything(), {
+      contentType: "image/png",
+      size: avatar.bytes.byteLength,
+    });
+    expect(d.removeAvatar).not.toHaveBeenCalled();
+  });
+
+  it("takes an empty file input as no avatar", async () => {
+    const d = deps();
+    const res = await handleTestimonialSubmit(
+      post(body(fields, { bytes: new Uint8Array(), name: "", type: "application/octet-stream" })),
+      d,
+    );
+    expect(res.status).toBe(201);
+    expect(d.save).toHaveBeenCalledWith("acme", "t-1", expect.anything(), null);
+  });
+
+  it("refuses another site, an unknown host and too many at once, before reading the body", async () => {
+    const limited = deps({ allow: vi.fn(async () => false) });
+    expect(
+      (
+        await handleTestimonialSubmit(
+          post(body(fields), { origin: "https://evil.example" }),
+          limited,
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (await handleTestimonialSubmit(post(body(fields), { host: "papertwig.link" }), limited))
+        .status,
+    ).toBe(404);
+    expect(await json(await handleTestimonialSubmit(post(body(fields)), limited))).toMatchObject({
+      status: 429,
+      body: { ok: false, message: TESTIMONIAL_ERRORS.tooMany },
+    });
+    expect(limited.verify).not.toHaveBeenCalled();
+    expect(limited.save).not.toHaveBeenCalled();
+  });
+
+  it("needs consent, and says which fields are wrong", async () => {
+    const d = deps();
+    const { consent: _, ...rest } = fields;
+    const res = await json(
+      await handleTestimonialSubmit(post(body({ ...rest, rating: "9", name: " " })), d),
+    );
+    expect(res.status).toBe(400);
+    expect(res.body.problems).toEqual({
+      consent: TESTIMONIAL_ERRORS.consent,
+      rating: TESTIMONIAL_ERRORS.rating,
+      name: TESTIMONIAL_ERRORS.name,
+    });
+    expect(d.verify).not.toHaveBeenCalled();
+    expect(d.save).not.toHaveBeenCalled();
+  });
+
+  it("refuses an SVG, HTML or a GIF avatar whatever it is called, before storing anything", async () => {
+    for (const [content, name] of [
+      ['<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', "me.png"],
+      ["<!doctype html><script>alert(1)</script>", "me.jpg"],
+      ["GIF89a\u0001\u0000\u0001\u0000", "me.webp"],
+    ] as const) {
+      const d = deps();
+      const res = await json(
+        await handleTestimonialSubmit(
+          post(body(fields, { bytes: enc.encode(content), name, type: "image/png" })),
+          d,
+        ),
+      );
+      expect(res).toMatchObject({
+        status: 400,
+        body: { problems: { avatar: TESTIMONIAL_ERRORS.avatarType } },
+      });
+      expect(d.putAvatar).not.toHaveBeenCalled();
+    }
+  });
+
+  it("refuses a body past the cap, declared or not, and one that is not form data", async () => {
+    const d = deps();
+    const big = new Uint8Array(SUBMIT_TESTIMONIAL_BODY_BYTES + 1);
+    big.set(PNG);
+    const res = await handleTestimonialSubmit(
+      post(body(fields, { bytes: big, name: "a.png", type: "image/png" })),
+      d,
+    );
+    expect(res.status).toBe(413);
+    const declared = post(body(fields), {
+      "content-length": String(SUBMIT_TESTIMONIAL_BODY_BYTES + 1),
+    });
+    expect((await handleTestimonialSubmit(declared, d)).status).toBe(413);
+    const asJson = post(JSON.stringify(fields), { "content-type": "application/json" });
+    expect((await handleTestimonialSubmit(asJson, d)).status).toBe(400);
+    expect(d.putAvatar).not.toHaveBeenCalled();
+  });
+
+  it("fails the human check, and answers a filled honeypot as success without storing", async () => {
+    const failed = deps({
+      verify: vi.fn(async () => ({ ok: false, reason: "rejected" }) as const),
+    });
+    expect((await handleTestimonialSubmit(post(body(fields)), failed)).status).toBe(403);
+    const bot = deps();
+    expect(
+      (await handleTestimonialSubmit(post(body({ ...fields, website: "spam" })), bot)).status,
+    ).toBe(201);
+    expect(bot.find).not.toHaveBeenCalled();
+    expect(bot.save).not.toHaveBeenCalled();
+  });
+
+  it("stores nothing while the form is off or the project locked", async () => {
+    const off = deps({ find: vi.fn(async () => null) });
+    expect(
+      (
+        await handleTestimonialSubmit(
+          post(body(fields, { bytes: PNG, name: "a.png", type: "image/png" })),
+          off,
+        )
+      ).status,
+    ).toBe(404);
+    const locked = deps({ find: vi.fn(async () => ({ ...collection, state: "locked" as const })) });
+    expect((await handleTestimonialSubmit(post(body(fields)), locked)).status).toBe(403);
+    expect(off.putAvatar).not.toHaveBeenCalled();
+    expect(locked.save).not.toHaveBeenCalled();
+  });
+
+  it("removes the stored avatar when the row is not saved: full, closed, a repeat or an error", async () => {
+    const avatar = { bytes: PNG, name: "a.png", type: "image/png" };
+    const full = deps({
+      save: vi.fn(async () => ({ ok: false as const, error: "full" as const })),
+    });
+    expect(
+      await json(await handleTestimonialSubmit(post(body(fields, avatar)), full)),
+    ).toMatchObject({
+      status: 403,
+      body: { message: TESTIMONIAL_ERRORS.closed },
+    });
+    expect(full.removeAvatar).toHaveBeenCalledWith(collection, "t-1");
+
+    const repeat = deps({ save: vi.fn(async () => ({ ok: true as const, stored: false })) });
+    expect((await handleTestimonialSubmit(post(body(fields, avatar)), repeat)).status).toBe(201);
+    expect(repeat.removeAvatar).toHaveBeenCalledWith(collection, "t-1");
+
+    const broken = deps({ save: vi.fn(async () => Promise.reject(new Error("db down"))) });
+    await expect(handleTestimonialSubmit(post(body(fields, avatar)), broken)).rejects.toThrow(
+      "db down",
+    );
+    expect(broken.removeAvatar).toHaveBeenCalledWith(collection, "t-1");
+  });
+});

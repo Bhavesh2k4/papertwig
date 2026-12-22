@@ -141,7 +141,7 @@ export async function storeUpload(
 export async function readCapped(
   body: ReadableStream<Uint8Array> | null,
   max: number,
-): Promise<Uint8Array | "too_big"> {
+): Promise<Uint8Array<ArrayBuffer> | "too_big"> {
   if (!body) return new Uint8Array();
   const reader = body.getReader();
   const chunks: Uint8Array[] = [];

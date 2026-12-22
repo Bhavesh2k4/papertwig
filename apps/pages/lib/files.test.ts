@@ -1,7 +1,14 @@
 import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
+import type { ServedAvatar } from "@papertwig/db/public-testimonial";
 import type { ServedFile } from "@papertwig/db/public-upload";
 import { describe, expect, it, vi } from "vitest";
-import { contentDisposition, type FileDeps, handleFile } from "./files.ts";
+import {
+  type AvatarDeps,
+  contentDisposition,
+  type FileDeps,
+  handleAvatar,
+  handleFile,
+} from "./files.ts";
 
 const parsed = parsePagesUrl("https://{project}.papertwig.link");
 if (!parsed) throw new Error("bad setting");
@@ -114,5 +121,58 @@ describe("contentDisposition", () => {
     expect(contentDisposition("inline", "it's (1).png")).toBe(
       `inline; filename="it's (1).png"; filename*=UTF-8''it%27s%20%281%29.png`,
     );
+  });
+});
+
+describe("handleAvatar", () => {
+  const avatar: ServedAvatar = {
+    id: ID,
+    workspaceId: "ws",
+    projectId: "p",
+    contentType: "image/jpeg",
+    size: 5,
+  };
+  const avatarDeps = (found: ServedAvatar | null, linkOk = true) =>
+    ({
+      site,
+      find: vi.fn(async () => found),
+      checkLink: vi.fn(async () => linkOk),
+      get: vi.fn(async () => ({ body: new Blob(["hello"]).stream(), size: 5 })),
+    }) satisfies AvatarDeps;
+
+  it("serves the avatar inline with a valid link, as an image that cannot run, never cached", async () => {
+    const d = avatarDeps(avatar);
+    const res = await handleAvatar(get(`/files/avatar/${ID}?expires=1&sig=x`), ID, d);
+    expect(res.status).toBe(200);
+    expect(d.find).toHaveBeenCalledWith("acme", ID);
+    expect(d.checkLink).toHaveBeenCalledWith(ID, { expires: "1", sig: "x" });
+    expect(Object.fromEntries(res.headers)).toMatchObject({
+      "content-type": "image/jpeg",
+      "content-disposition": contentDisposition("inline", "avatar.jpg"),
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; frame-ancestors 'none'; sandbox",
+      "cross-origin-resource-policy": "cross-origin",
+      "cache-control": "private, no-store",
+    });
+    expect(await res.text()).toBe("hello");
+  });
+
+  it("needs the link: none or an expired one is refused before the file is read", async () => {
+    const d = avatarDeps(avatar, false);
+    expect((await handleAvatar(get(`/files/avatar/${ID}`), ID, d)).status).toBe(403);
+    expect(d.get).not.toHaveBeenCalled();
+  });
+
+  it("is not found on another host, for a bad id, without an avatar or without the file", async () => {
+    expect(
+      (await handleAvatar(get(`/files/avatar/${ID}`, "papertwig.link"), ID, avatarDeps(avatar)))
+        .status,
+    ).toBe(404);
+    expect((await handleAvatar(get("/files/avatar/x"), "x", avatarDeps(avatar))).status).toBe(404);
+    expect((await handleAvatar(get(`/files/avatar/${ID}`), ID, avatarDeps(null))).status).toBe(404);
+    const missing = { ...avatarDeps(avatar), get: vi.fn(async () => null) };
+    expect(
+      (await handleAvatar(get(`/files/avatar/${ID}?expires=1&sig=x`), ID, missing)).status,
+    ).toBe(404);
   });
 });

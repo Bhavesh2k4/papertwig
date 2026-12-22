@@ -2,9 +2,10 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96);
-its exit gate built on `phase7-exit-gate` (not pushed). Next: Phase 8 (Dandelion
-Testimonials), plan first. Phase 7's migrations not yet applied there (0040 at least)
+**Current phase:** 08-testimonials: slice 1 built on `phase8-1-collect` (from
+`phase7-exit-gate`; not committed or pushed). Next: slice 2 (manual add and CSV import),
+plan first. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96); its exit
+gate built on `phase7-exit-gate` (not pushed). Phase 7's migrations not yet applied there (0040 at least)
 reach preview and production with the next deploy; the jobs Worker needs `VOTER_KEY` and `PAGES_URL` set with cf there. Production still needs a deploy before about 28 December
 for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
@@ -18,6 +19,42 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8 slice 1: testimonial collection form, 2026-12-22
+
+- Project › Testimonials: empty state with **Turn on collection form**; then the form's
+  link (copy), **Turn off**, and **Received** (newest 100 with a count: photo or initials,
+  name, role, stars, words, date, "Waiting for approval"). Owner and members alike.
+- The form at `/testimonial` on the project's host (custom domains too), not found while
+  off: rating, words, name, optional role and photo, a consent box that must be ticked,
+  Turnstile and the honeypot. Locked projects show it but take none. At the plan's cap
+  (every testimonial counts, across the account) it says it isn't taking any.
+- The photo: PNG, JPEG or WebP decided by its bytes, up to 1 MB, its metadata removed
+  (core `image-metadata.ts`, ours: EXIF/GPS, XMP, IPTC, comments; a JPEG keeps only its
+  Orientation). In R2 at `w/<ws>/t/<project>/<id>`, sent with the testimonial in one
+  request, removed again if the row is not saved. The owner sees it by a five-minute
+  signed link on the pages host; nothing is public until approval (slice 3).
+- Deleting a project or workspace queues a `files.delete` job for its avatars
+  (`projectIds`); the jobs Worker removes them. `testimonial` and `testimonials` are
+  reserved form addresses.
+- Migration 0041 (`testimonial`, `project.testimonials_open`, renames forms with those
+  addresses); applied locally only. No new variables, secrets or dependencies (the star
+  is Lucide's path, ISC, drawn inline: the pages app has no icon library). Removed the
+  unused `tool-placeholder.tsx`.
+- Tested: unit 2,056 (metadata stripping with crafted JPEG, PNG and WebP and random
+  bytes; fields, consent, avatar types and sizes; the submit handler's order, refusals
+  and avatar removal; avatar serving headers and link; R2 prefixes; jobs `files.delete`
+  by project; the owner-only list), db 529 (`testimonial.db.test.ts`: on/off, locked,
+  stored once per key, Free's 15 across two workspaces with rejected ones counted, two at
+  once for the last place, a project deleted while one waits, the table's checks, A/B
+  isolation, avatar jobs on project and workspace delete), e2e quick 35
+  (`testimonials.spec.ts`: a JPEG with GPS stored without it and drawn in the dashboard,
+  consent needed, no signed link 403, an SVG named .png refused, off 404; `shell` and
+  `form-uploads` unchanged), build (the known vinext warnings), screenshots at 390 and
+  1440px. Also checked by hand: real camera-style JPEG and PNG with GPS, author and XMP
+  (`sips`, `exiftool`): all gone after stripping, orientation kept, both still decode.
+  Not tested: real R2 (Miniflare only), a WebP from a real encoder (crafted bytes only),
+  preview, the full `pnpm e2e` (before the PR).
 
 ## Phase 7 exit gate, form embeds unchanged, 2026-12-22
 

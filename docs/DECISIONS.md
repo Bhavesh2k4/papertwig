@@ -2,6 +2,41 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 8 slice 1 (testimonial collection form)
+
+- Owner (as proposed, 2026-12-22):
+  - **Off until the owner turns it on**: `project.testimonials_open`, default off, so an
+    unused project cannot fill its plan with spam. Off, `/testimonial` is not found.
+  - **Avatars do not count against file storage**: the testimonial cap bounds them (Free
+    15 MB, Pro about 10 GB). PRODUCT's storage line covers uploads and signatures.
+  - **Photo metadata is removed** before an avatar is stored (core `image-metadata.ts`,
+    ours: no small maintained library runs in a Worker without decoding the image). EXIF
+    (GPS, camera, time), XMP, IPTC and comments go; the image data is copied untouched. A
+    JPEG keeps only its Orientation, written anew, so a turned phone photo is not shown on
+    its side. A file that cannot be walked to its end is refused.
+  - **Every testimonial counts toward the plan's cap**, waiting, approved or rejected,
+    across the owner's workspaces; the owner deletes spam from slice 3 on.
+- Also decided while building, for the owner to check:
+  - **The form is at `/testimonial`** on the project's host (custom domains too);
+    `testimonial` and `testimonials` are reserved form addresses (migration 0041 renames
+    any form that had one, as 0032 did).
+  - **One request**: the avatar is sent with the testimonial (multipart, 1 MB plus 32 KB
+    at most), so no unattached file is ever left behind. It goes to R2 at
+    `w/<workspace>/t/<project>/<testimonial>` before the row; a row not saved (closed, full,
+    a repeat, an error) removes it again.
+  - **A repeat is stored once**: the page makes a key per load (unique per project).
+  - **Avatars are private in this slice**: the owner opens one by a five-minute signed link
+    (`FILE_LINK_KEY`), served inline as an image from the pages host. Public serving comes
+    with approval (slice 3).
+  - **Deleting a project or workspace removes its avatars** by a `files.delete` job
+    (`projectIds` beside `formIds`); the projects are locked first, so a testimonial sent
+    meanwhile fails its foreign key and removes its own avatar.
+  - **The collection switch is open to members**, as the board's switches are.
+  - **The dashboard lists the newest 100** with a count; search and filters are slice 4.
+  - **No view counting** on the form yet, as the board's pages (Phase 9's checks).
+- Change if: spam fills Free plans despite the switch (count only approved ones), or
+  owners want photo metadata kept.
+
 ## 2026-12-22: Phase 7 exit gate
 
 - Phase 7 (Acorn Feedback) is closed. Its one exit check, existing form embeds unchanged

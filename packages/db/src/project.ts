@@ -11,6 +11,7 @@ import { board } from "./schema/feedback.ts";
 import { form } from "./schema/form.ts";
 import { project, projectStar } from "./schema/project.ts";
 import type { WorkspaceId } from "./tenant.ts";
+import { queueAvatarsDelete } from "./testimonial.ts";
 
 // Tenant repository for projects. Every function takes the workspace id first and scopes
 // every statement by it, so a project id from another workspace reads as not found and
@@ -195,6 +196,8 @@ export async function deleteProject(
     const forms = await lockForms(workspaceId, tx, eq(form.projectId, id));
     // A project of another workspace has no forms here, so no job is added for it.
     const jobIds = await queueFormCleanup(workspaceId, tx, key, forms);
+    const avatars = await queueAvatarsDelete(workspaceId, tx, key, eq(project.id, id));
+    if (avatars) jobIds.push(avatars);
     const domains = await queueDomainCleanup(workspaceId, tx, key, eq(customDomain.projectId, id));
     if (domains) jobIds.push(domains);
     const slugs = await boardSlugs(

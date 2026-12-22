@@ -6,7 +6,10 @@ product reference (ideas only; no text or code copied).
 ## Slices
 
 1. Collection form with consent; avatar upload to R2.
-   - [ ] File type checked by content, size capped, no SVG, served safely.
+   - [x] File type checked by content, size capped, no SVG, served safely. (core
+         `testimonial.test.ts`, pages `lib/testimonial-submit.test.ts` and
+         `lib/files.test.ts`, `e2e/testimonials.spec.ts`; metadata removed too, core
+         `image-metadata.test.ts`)
 2. Manual add and CSV import with consent recorded.
 3. Approval queue.
 4. **Organise.** Tags, search, and filters by rating and tag.
