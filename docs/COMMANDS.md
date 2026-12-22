@@ -17,7 +17,7 @@ All local values live in one git-ignored file, `secrets/.env`. `secrets/.env.exa
 app's Vite `envDir` and the database scripts read it. A Worker gets only the secrets its
 `cloudflare.config.ts` declares, so the pages Worker sees only `PAGES_URL`, `APP_URL`,
 `FILE_LINK_KEY`, `SELF_VISIT_KEY`, `OUTBOX_KEY`, `VOTER_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, and the jobs Worker only
-`OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `RESEND_API_KEY`, `VOTER_KEY`, `APP_URL` (`pnpm dev` sets `APP_URL` itself), the six `DODO_*`
+`OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `RESEND_API_KEY`, `VOTER_KEY`, `PAGES_URL`, `APP_URL` (`pnpm dev` sets `APP_URL` and `PAGES_URL` itself), the six `DODO_*`
 billing values and the four `DODO_ADDON_*` ids (not the webhook key), `ALERT_EMAIL`,
 `CUSTOM_HOSTNAMES_TOKEN` and `CUSTOM_HOSTNAMES_ZONE_ID`. The app Worker gets every `DODO_*` value. Deployed Workers never read it.
 
@@ -204,7 +204,8 @@ an unknown path there.
   widget, hostname `papertwig.link`, which covers its subdomains). Jobs Worker:
   `OUTBOX_KEY` and `WEBHOOK_ENCRYPTION_KEY` (same values as the app's in that environment),
   `RESEND_API_KEY`, `VOTER_KEY` (the same value as that environment's pages Worker; it signs
-  the unsubscribe links in shipped-idea emails), `APP_URL`
+  the unsubscribe links in shipped-idea emails), `PAGES_URL` (the same value as that
+  environment's app and pages Workers; the links in the boards' weekly emails), `APP_URL`
   (the app's origin, for links in emails; not secret, same value as the app's
   `BETTER_AUTH_URL`), the same `DODO_*` values as the app's except the webhook key (eight;
   seven on preview) for the billing check, `ALERT_EMAIL` (who gets its alerts: the

@@ -107,7 +107,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `submission_key` | workspace_id; primary key (form_id, idempotency_key); points at its submission; stops duplicates, survives later partitioning |
 | `waitlist_entry` | workspace_id; unique (form_id, email_normalised: trimmed, lower case); form_id and the submission it came from (foreign keys within the workspace, cascade); verified_at; verify_token_hash (SHA-256 of the emailed token, unique; kept after confirming, as the status link) and verify_sent_at (the link's start, cleared on confirming). Referrals (slice 3): ref_code (unique), referred_by (an entry of the same form; cleared if it goes), email_canonical (the inbox, for counting), referral_counted_at (unique per form and email_canonical while set). Positions (slice 4): join_seq (unique per form, from its `waitlist` row, which must exist), position (confirmed entries only) |
 | `waitlist` | one per waitlist form (made by its first join; cascades with the form); workspace_id, form_id (primary key), next_seq (the last join_seq given out), referral_boost (0 to 100, default 5), positions_version and positions_queued_version, positions_queued_at |
-| `board` | Acorn Feedback (Phase 7): one per project, made when the owner opens it; workspace_id, project_id (unique; cascade), enabled (off: its page is not found), allow_new_ideas, snapshot_queued_at (a rebuild waiting, so bursts make one); changelog_due (slice 6: the changelog's KV copy needs writing); digests_on comes with slice 8 |
+| `board` | Acorn Feedback (Phase 7): one per project, made when the owner opens it; workspace_id, project_id (unique; cascade), enabled (off: its page is not found), allow_new_ideas, snapshot_queued_at (a rebuild waiting, so bursts make one); changelog_due (slice 6: the changelog's KV copy needs writing); from slice 8: digests_on (the weekly email; paid plans), digest_week (the Monday of the week last queued), digest_cursor (the last person emailed that week), digest_sent and digest_stopped_at (the month's emails ran out) |
 | `idea_category` | workspace_id, board_id (cascade), name (unique per board, whatever the case), position; at most 20 a board |
 | `voter` | workspace_id, project_id (cascade), email_normalised, email_canonical (unique per project: one voter per inbox), name (optional, shown publicly; the last one given), confirmed_at; from slice 1b: token_hash and sent_at (the emailed link, as the waitlist's), unsubscribed_at (slice 7: set by the unsubscribe link; no more update emails from that project, verification emails still go). A voter the owner added for a customer (slice 3) is an unconfirmed voter like any other: nothing emails them, so no column marks them |
 | `idea` | workspace_id, board_id (cascade), category_id (set null, that column only), author_voter_id (set null, that column only), title, details, status (pending, open, planned, in_progress, shipped, declined); from slice 3: merged_into_id (an idea of the same workspace, set null when it goes; only on a declined idea, a check; its page's link redirects there, slice 4), official_reply and replied_at (both or neither, a check); from slice 4: comments_due (its comments' KV copy needs writing); from slice 5: status_changed_at (when the owner last set its status, null before; its created_at stands in); no vote or comment counter (counts come from `vote` and `comment`) |
@@ -690,6 +690,23 @@ clients' one-click (`List-Unsubscribe` and `List-Unsubscribe-Post`, RFC 8058) po
 so the jobs Worker has `VOTER_KEY` too. The board's snapshot gives each idea `shippedIn`
 (its newest published post) and the changelog copy gives each post its `ideas`, so the
 public pages link both ways with no query of their own.
+The weekly email (slice 8; core and db `feedback-digest.ts`, jobs `feedback-digest.ts`), on
+paid plans (`feedbackDigest`) when the owner or a member switches it on in Feedback ›
+Settings. On Mondays the 08:00 UTC trigger that queues the owners' response summaries also
+calls `queueBoardDigests`: each switched-on, open board not yet queued for that week gets
+its week set (cursor and count reset) and one `board.digest` outbox row, so a second run
+writes nothing. The job locks the board's row, does nothing if it was switched off,
+closed, stopped or queued for a later week, and reads the seven days before that Monday
+(00:00 UTC): posts first published then, and the board's ideas moved to Planned, In
+progress or Shipped then. With neither, nobody is emailed. Otherwise it takes up to 100
+people after `digest_cursor` (in id order) who are confirmed, not unsubscribed, and follow
+one of the board's public ideas (wrote it, or confirmed a vote or a comment on it); with
+no new post, only those following a moved idea. Each takes one email from the account's
+allowance; one Resend batch (idempotency key from the job id) sends them, the cursor moves
+past them and the count goes up, and a full batch queues the next job. When the allowance
+runs out the week stops (`digest_stopped_at`), the rest skipped. Links come from the jobs
+Worker's `PAGES_URL` and the board's project; the unsubscribe link is slice 7's, which
+stops both kinds of update email.
 
 **Jobs schedule** (DECISIONS 2026-12-18). Neon's free plan counts every hour the database
 is awake (100 a month a project), and it sleeps after 5 minutes without a query. So the
@@ -817,7 +834,7 @@ CNAMEs point), `PAPERTWIG_E2E_BUILD` (set only by the e2e build command; drops t
 routes),
 `IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY` (app and jobs, secret; seals and unseals
 webhook signing secrets), `OUTBOX_KEY`, `SIGNUP_EMAILS` (app,
-production only; blank locally), `PAGES_URL` (app and pages,
+production only; blank locally), `PAGES_URL` (app, pages and jobs,
 not secret), `APP_URL` (jobs and pages, not secret; the app's origin for email links and
 the form badge's link), `FILE_LINK_KEY` (app and pages, secret), `SELF_VISIT_KEY` (app and
 pages, secret; the owner's "open the live page" links and own-visit cookie), `VOTER_KEY`

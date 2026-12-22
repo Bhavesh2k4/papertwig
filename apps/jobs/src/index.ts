@@ -15,7 +15,9 @@ import {
   RESPONSE_DIGEST_CRON,
 } from "@papertwig/core";
 import type { BillingProvider } from "@papertwig/core/billing";
+import { digestWeekOf } from "@papertwig/core/feedback-digest";
 import { ROLLUP_MINUTE } from "@papertwig/core/form-events";
+import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
 import { importVoterKey } from "@papertwig/core/vote";
 import { customersToCheck, markChecked, subscriptionsToCheck } from "@papertwig/db/billing";
 import { takeBoardForSnapshot } from "@papertwig/db/board-build";
@@ -25,6 +27,12 @@ import {
   type DomainServices,
   domainsToCheck,
 } from "@papertwig/db/custom-domain-check";
+import {
+  advanceDigest,
+  queueBoardDigests,
+  stopDigest,
+  takeDigestBatch,
+} from "@papertwig/db/feedback-digest";
 import type { Db } from "@papertwig/db/outbox";
 import { findStaleOutbox, insertResolvedOutbox, processOutboxMessage } from "@papertwig/db/outbox";
 import { readSnapshotSource } from "@papertwig/db/public-form";
@@ -218,6 +226,12 @@ export default {
         sendEmailBatch(RESEND_API_KEY, messages, idempotencyKey),
       // Only these jobs need it, so a missing key fails them alone (and they retry).
       voterKey: () => importVoterKey(env.VOTER_KEY ?? ""),
+      digestBatch: takeDigestBatch,
+      advanceDigest,
+      stopDigest,
+      queueDigest: async (tx, workspaceId, payload) =>
+        (await insertResolvedOutbox(workspaceId, tx, key, "board.digest", payload)).id,
+      pagesSite,
     });
     // Webhook sends and positions run once per batch, however many of their messages it has.
     const ran = new Set<string>();
@@ -242,7 +256,14 @@ export default {
   async scheduled(controller: ScheduledController): Promise<void> {
     const at = new Date(controller.scheduledTime);
     if (controller.cron === RESPONSE_DIGEST_CRON) {
-      await queueDigests(at);
+      // The boards' weekly emails ride on this trigger (no cron of their own), and are
+      // queued even if the owners' summaries fail.
+      const week = digestWeekOf(at);
+      try {
+        await queueDigests(at);
+      } finally {
+        if (week) await queueWeeklyDigests(week);
+      }
       return;
     }
     if (at.getUTCMinutes() === ROLLUP_MINUTE) await rollUpStats();
@@ -292,6 +313,29 @@ async function queueDigests(at: Date): Promise<void> {
     await env.QUEUE.sendBatch(batch.map((id) => ({ body: { id } satisfies OutboxMessage })));
   }
   log.info("digest.queue", { day, workspaces: ids.length });
+}
+
+// The boards' weekly emails (Phase 7 slice 8), on Mondays: one outbox row per switched-on
+// board, then their ids to the queue. Ids that fail to send stay unprocessed, and the
+// sweeper sends them at the next check run.
+async function queueWeeklyDigests(week: string): Promise<void> {
+  const key = await importSealKey(secrets().OUTBOX_KEY);
+  const ids = await withDb(env.HYPERDRIVE, waitUntil, (db) => queueBoardDigests(db, key, week));
+  for (let i = 0; i < ids.length; i += QUEUE_BATCH) {
+    const batch = ids.slice(i, i + QUEUE_BATCH);
+    await env.QUEUE.sendBatch(batch.map((id) => ({ body: { id } satisfies OutboxMessage })));
+  }
+  log.info("board.digest.queue", { week, boards: ids.length });
+}
+
+// Where the boards live (PAGES_URL), for the weekly emails' links. Read only by those jobs.
+function pagesSite(): PagesSite {
+  const site = parsePagesUrl(env.PAGES_URL ?? "");
+  if (!site) {
+    log.error("jobs.env", { error: "PAGES_URL is invalid" });
+    throw new Error("PAGES_URL is invalid");
+  }
+  return site;
 }
 
 // The billing or domain check's turn: a queue message. A failed send is logged; the next

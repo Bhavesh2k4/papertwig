@@ -112,8 +112,10 @@ disposable email domains.
   on paid plans, emails their verified voters and authors once per post, 10 minutes later
   (counts against the email allowance; one-click unsubscribe per project).
 - Comments from verified people; the owner hides or deletes them.
-- Email digests, off until the owner switches them on per board: weekly, to verified
-  voters and commenters, counted against the email allowance, one-click unsubscribe.
+- Email digests, off until the owner switches them on per board (paid plans): weekly on
+  Mondays, to verified voters, commenters and authors, with the week's new posts and the
+  ideas they follow that moved; counted against the email allowance, one-click
+  unsubscribe (the same as the shipped emails').
 - Webhook on new post, new idea, new comment and status change.
 
 ## 3. Dandelion Testimonials
@@ -176,11 +178,13 @@ waiting), called seats on screen. Extra seats follow the plan's interval; more a
 for the rest of the period now, fewer apply at the renewal, and nobody is removed.
 
 **Emails.** Every plan gets a daily digest of new responses instead of an email per
-response; digests and sign-in links do not count against the allowance. Free's 100 are
+response; those summaries and sign-in links do not count against the allowance (the
+boards' weekly emails to voters do, below). Free's 100 are
 for waitlist and voter verification only. Paid plans can also switch on instant
 response emails, which count, and a thank-you email to the person who responded (forms
 with an Email question, not waitlists), which counts too, and email the voters of ideas a
-changelog post shipped (Phase 7 slice 7), which count too. Later (not in Phase 7 slice 1b, owner
+changelog post shipped (Phase 7 slice 7) and the boards' weekly emails to the people who
+follow their ideas (slice 8), which count too. Later (not in Phase 7 slice 1b, owner
 2026-12-18): Acorn Feedback does not send a voter a second verification if the same browser
 already confirmed that email on the same project's waitlist (the email alone is not proof:
 anyone could type it). Over the allowance, new

@@ -72,6 +72,7 @@ const OPEN: Record<string, string[]> = {
   "dashboard/(app)/projects/[slug]/feedback/actions.ts": [
     "openBoardAction",
     "saveBoardSettingsAction",
+    "saveDigestsAction",
     "addCategoryAction",
     "renameCategoryAction",
     "removeCategoryAction",

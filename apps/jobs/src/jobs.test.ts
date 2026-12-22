@@ -64,6 +64,11 @@ const deps = {
     crypto.subtle.importKey("raw", new Uint8Array(32), { name: "HMAC", hash: "SHA-256" }, false, [
       "sign",
     ]),
+  digestBatch: async () => ({ state: "gone" as const }),
+  advanceDigest: async () => {},
+  stopDigest: async () => {},
+  queueDigest: async () => "0190a000-0000-7000-8000-0000000000fd",
+  pagesSite: () => ({ protocol: "https:" as const, hostSuffix: ".papertwig.test" }),
 };
 
 const link = { email: "person@example.test", url: "https://app.example/verify?token=t0k3n" };
@@ -467,6 +472,11 @@ describe("snapshot handlers", () => {
       queueNotice: deps.queueNotice,
       sendBatch: deps.sendBatch,
       voterKey: deps.voterKey,
+      digestBatch: deps.digestBatch,
+      advanceDigest: deps.advanceDigest,
+      stopDigest: deps.stopDigest,
+      queueDigest: deps.queueDigest,
+      pagesSite: deps.pagesSite,
     });
     const at = (topic: OutboxJob["topic"], payload: unknown, workspaceId: string | null = ws) =>
       handlers[topic]({ ...job(payload), topic, workspaceId }, tx);

@@ -274,6 +274,13 @@
       "when": 1797929728510,
       "tag": "0038_close_loop",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797935596124,
+      "tag": "0039_board_digests",
+      "breakpoints": true
     }
   ]
 }

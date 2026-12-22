@@ -7,6 +7,7 @@ import {
 import { and, asc, count, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { uuidv7 } from "uuidv7";
+import { digestFollowers } from "./feedback-digest.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { queueBoardSnapshots } from "./public-board.ts";
 import { board, comment, idea, ideaCategory, vote, voter } from "./schema/feedback.ts";
@@ -24,6 +25,17 @@ export type BoardSettings = {
   enabled: boolean;
   allowNewIdeas: boolean;
   categories: { id: string; name: string }[];
+  /** The weekly email (slice 8): its switch and how the last week went. */
+  digest: {
+    on: boolean;
+    /** The Monday of the last week queued; null before the first. */
+    week: string | null;
+    sent: number;
+    /** The month's emails ran out during that week. */
+    stoppedAt: Date | null;
+    /** Who follows the board's ideas and can be emailed now. */
+    followers: number;
+  };
 };
 
 export type OwnerIdea = {
@@ -57,17 +69,45 @@ export async function getBoard(
   db: Db,
   projectId: string,
 ): Promise<BoardSettings | null> {
-  const [row] = await db
-    .select({ id: board.id, enabled: board.enabled, allowNewIdeas: board.allowNewIdeas })
+  const [found] = await db
+    .select({
+      id: board.id,
+      enabled: board.enabled,
+      allowNewIdeas: board.allowNewIdeas,
+      on: board.digestsOn,
+      week: board.digestWeek,
+      sent: board.digestSent,
+      stoppedAt: board.digestStoppedAt,
+      followers: sql<number>`(${digestFollowers(workspaceId, sql`${board.id}`, projectId)})`,
+    })
     .from(board)
     .where(and(eq(board.workspaceId, workspaceId), eq(board.projectId, projectId)));
-  if (!row) return null;
+  if (!found) return null;
+  const { on, week, sent, stoppedAt, followers, ...row } = found;
   const categories = await db
     .select({ id: ideaCategory.id, name: ideaCategory.name })
     .from(ideaCategory)
     .where(and(eq(ideaCategory.workspaceId, workspaceId), eq(ideaCategory.boardId, row.id)))
     .orderBy(asc(ideaCategory.position), asc(ideaCategory.name));
-  return { ...row, categories };
+  return { ...row, categories, digest: { on, week, sent, stoppedAt, followers } };
+}
+
+/**
+ * Switches the board's weekly email on or off (slice 8). The caller checks the plan before
+ * switching it on. Nothing public changes, so nothing is rebuilt.
+ */
+export async function setBoardDigests(
+  workspaceId: WorkspaceId,
+  db: Db,
+  projectId: string,
+  on: boolean,
+): Promise<BoardChange> {
+  const rows = await db
+    .update(board)
+    .set({ digestsOn: on })
+    .where(and(eq(board.workspaceId, workspaceId), eq(board.projectId, projectId)))
+    .returning({ id: board.id });
+  return rows.length === 0 ? { ok: false, error: "not_found" } : { ok: true, jobIds: [] };
 }
 
 /** Opens the project's board: made the first time, switched on again after that. */

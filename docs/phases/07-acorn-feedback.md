@@ -104,7 +104,13 @@ No new frequent cron touches the database.
 8. **Email digests** (owner, 2026-12-16), off until the owner switches them on per board:
    a weekly email to verified voters and commenters with new changelog posts and status
    changes of ideas they follow. Counted against the email allowance; one-click unsubscribe.
-   - [ ] Nothing is sent while the toggle is off, or to someone who unsubscribed.
+   Built 2026-12-22 (DECISIONS): paid plans; "Weekly email to voters" in Feedback ›
+   Settings; Mondays at 08:00 UTC on the existing trigger; followers are those who voted,
+   commented or wrote an idea (confirmed); batches of 100 from a cursor on the board; slice
+   7's unsubscribe stops both; the settings say when the next goes and how the last went.
+   - [x] Nothing is sent while the toggle is off, or to someone who unsubscribed.
+         (`feedback-digest.db.test.ts`: off, closed or another week is "gone", never
+         queued while off, unsubscribed and unconfirmed people left out)
 9. **Launcher.** Button (Shadow DOM) with unread dot, and an iframe drawer showing the
    latest changelog posts and open ideas.
 10. **Webhooks** for new post, new idea, new comment and status change.
