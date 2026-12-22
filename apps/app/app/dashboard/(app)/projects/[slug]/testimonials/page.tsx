@@ -1,41 +1,47 @@
-import { pagesHost } from "@papertwig/core";
-import { initialsOf } from "@papertwig/core/testimonial";
-import {
-  LISTED_TESTIMONIALS,
-  type OwnerTestimonial,
-  testimonialOverview,
-} from "@papertwig/db/testimonial";
-import { Badge } from "@papertwig/ui/components/badge";
+import { canManageWorkspace, pagesHost } from "@papertwig/core";
+import { testimonialOverview } from "@papertwig/db/testimonial";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import { PlantMark, plantOfTool } from "@papertwig/ui/marks";
-import { ExternalLinkIcon, StarIcon } from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { pagesSite } from "@/lib/server.ts";
 import { CopyButton } from "../../../../copy-button";
+import { projectHref } from "../../../../nav";
 import { PageFrame } from "../../../../page-frame";
 import { withProject } from "../../../../project-context";
 import { CollectionSwitch } from "./collection-form";
 import { ImportTestimonialsForm } from "./import-testimonials";
 import { AddTestimonialForm } from "./own-testimonials";
+import { QUEUE_TABS, TestimonialQueue } from "./testimonial-queue";
 
 export const metadata: Metadata = { title: "Dandelion Testimonials" };
 export const dynamic = "force-dynamic";
 
-// One project's testimonials (Dandelion Testimonials, Phase 8 slices 1 and 2): before
+// One project's testimonials (Dandelion Testimonials, Phase 8 slices 1 to 3): before
 // anything is collected, an empty state that turns the collection form on; then the form's
-// link and switch, and what came in, newest first. In both, the owner can add one by hand or
-// import a CSV (slice 2). Approving and rejecting are slice 3; until then everything waits.
-// Owner and members alike.
+// link and switch, and the approval queue (testimonial-queue.tsx): Waiting, Approved and
+// Rejected, newest first (`?show=`). In both, the owner can add one by hand or import a CSV
+// (slice 2). Owner and members alike; deleting is the owner's.
 
-const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
-
-export default async function TestimonialsPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function TestimonialsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { slug } = await params;
-  const { project, overview } = await withProject(slug, async ({ db, workspace, project }) => ({
-    project,
-    overview: await testimonialOverview(workspace.id, db, project.id),
-  }));
+  const query = await searchParams;
+  const show = QUEUE_TABS.find((t) => t.key === query.show)?.key ?? "pending";
+  const { project, overview, owner } = await withProject(
+    slug,
+    async ({ db, workspace, project }) => ({
+      project,
+      overview: await testimonialOverview(workspace.id, db, project.id, show),
+      owner: canManageWorkspace(workspace.role),
+    }),
+  );
   if (!overview) notFound();
   const site = pagesSite();
   const host = pagesHost(site, project.slug);
@@ -67,20 +73,14 @@ export default async function TestimonialsPage({ params }: { params: Promise<{ s
         )}
         <OwnTestimonials projectId={project.id} />
         {empty ? null : (
-          <section aria-labelledby="received-heading" className="grid gap-3">
-            <h2 id="received-heading" className="font-semibold">
-              Received{" "}
-              <span className="font-medium text-subtle-foreground tabular-nums">
-                {overview.total}
-              </span>
-            </h2>
-            {overview.total > LISTED_TESTIMONIALS ? (
-              <p className="text-sm text-muted-foreground">
-                The newest {LISTED_TESTIMONIALS} are shown.
-              </p>
-            ) : null}
-            <TestimonialList testimonials={overview.testimonials} />
-          </section>
+          <TestimonialQueue
+            projectId={project.id}
+            base={projectHref(project.slug, "/testimonials")}
+            show={show}
+            counts={overview.counts}
+            testimonials={overview.testimonials}
+            canDelete={owner}
+          />
         )}
       </div>
     </PageFrame>
@@ -171,74 +171,5 @@ function OwnTestimonials({ projectId }: { projectId: string }) {
         </div>
       </details>
     </section>
-  );
-}
-
-const SOURCE_LABEL = { form: null, manual: "Added by hand", import: "Imported" } as const;
-
-function TestimonialList({ testimonials }: { testimonials: OwnerTestimonial[] }) {
-  if (testimonials.length === 0) {
-    return (
-      <p className="rounded-xl border border-border bg-card px-[18px] py-8 text-center text-sm text-muted-foreground">
-        Nothing yet. Share the form's link with your customers, or add your own above.
-      </p>
-    );
-  }
-  return (
-    <ul
-      className="divide-y divide-divider overflow-hidden rounded-xl border border-border bg-card"
-      data-testid="owner-testimonials"
-    >
-      {testimonials.map((t) => (
-        <li key={t.id} className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 px-[18px] py-4">
-          {t.hasAvatar ? (
-            // The app never serves files: this redirects to a short-lived link on the pages host.
-            <img
-              src={`/dashboard/avatars/${t.id}`}
-              alt=""
-              width={40}
-              height={40}
-              className="size-10 rounded-full bg-muted object-cover"
-            />
-          ) : (
-            <span
-              aria-hidden
-              className="flex size-10 items-center justify-center rounded-full bg-tool-soft text-sm font-semibold text-tool-ink"
-            >
-              {initialsOf(t.authorName)}
-            </span>
-          )}
-          <div className="grid min-w-0 gap-1.5">
-            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span className="font-semibold break-words">{t.authorName}</span>
-              {t.authorRole ? (
-                <span className="text-sm break-words text-muted-foreground">{t.authorRole}</span>
-              ) : null}
-            </p>
-            <Stars rating={t.rating} />
-            <p className="text-sm whitespace-pre-line break-words">{t.text}</p>
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-subtle-foreground">
-              {t.status === "pending" ? <Badge variant="tool">Waiting for approval</Badge> : null}
-              {SOURCE_LABEL[t.source] ? <span>{SOURCE_LABEL[t.source]}</span> : null}
-              <time dateTime={t.createdAt.toISOString()}>{date.format(t.createdAt)}</time>
-            </p>
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Stars({ rating }: { rating: number }) {
-  return (
-    <p className="flex gap-0.5 text-foreground" role="img" aria-label={`${rating} of 5 stars`}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <StarIcon
-          key={n}
-          aria-hidden
-          className={n <= rating ? "size-4 fill-current" : "size-4 text-subtle-foreground"}
-        />
-      ))}
-    </p>
   );
 }

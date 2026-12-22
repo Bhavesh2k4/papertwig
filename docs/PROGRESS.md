@@ -2,9 +2,9 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08-testimonials: slice 1 merged (PR #98, with Phase 7's exit gate);
-slice 2 (manual add and CSV import) in PR #99 (`phase8-2-import`). Next:
-slice 3 (approval queue), plan first. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
+**Current phase:** 08-testimonials: slices 1 and 2 merged (PRs #98 and #99, with Phase 7's
+exit gate); slice 3 (approval queue) done on `phase8-3-approval`, not yet pushed. Next:
+slice 4 (organise), plan first. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach preview and production with the next deploy; the jobs Worker needs `VOTER_KEY` and `PAGES_URL` set with cf there. Production still needs a deploy before about 28 December
 for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
@@ -18,6 +18,32 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8 slice 3: approval queue, 2026-12-22
+
+- Project › Testimonials has tabs **Waiting**, **Approved** and **Rejected** (`?show=`), each
+  with its count, newest first, the newest 100 shown. Each row has its own buttons and a
+  tick box; **Select all shown** and a bar act on the ticked ones in one go.
+- Approve and reject: owner and members. Approved and rejected switch either way; nothing
+  goes back to Waiting. Delete: owner only (`decideTestimonialsAction` checks the role),
+  behind a confirm; it frees places under the plan's cap.
+- Deleting removes the rows and, in the same transaction, queues one `files.delete` job
+  naming only the photos (`avatars`, at most 100). The jobs Worker builds each key from
+  the job's own workspace (core `avatarKey`), never from the payload.
+- Photos stay behind the five-minute signed link until the walls (slice 7); slice 1's
+  DECISIONS note corrected.
+- Code: db `testimonial-decide.ts` (`setTestimonialStatus`, `deleteTestimonials`), core
+  `TestimonialsDecision` and `decisionMessage`, app `testimonial-queue.tsx` and
+  `testimonial-actions.tsx`. No migration, variables, secrets, bindings or dependencies.
+- Tested: unit 2,099 (the decision's fields and limits, the messages; the jobs Worker
+  deleting photos by exact key under its own workspace, a repeat harmless, `../` refused),
+  db 542 (`testimonial-decide.db.test.ts`: both ways and counts, another project's and
+  unknown ids left alone, tab counts and order, a delete freeing places under Free's 15,
+  one job naming only the photos, a delete racing an approve, A/B), full e2e 181 (bulk
+  approve, reject by row, back from Rejected, cancel then delete, the photo's link 404
+  after, one job), build, screenshots at 390 and 1440px (tabs, bulk bar, dialog). Not
+  tested: a member refused delete in e2e (covered by the owner-only test), real R2
+  (Miniflare), preview.
 
 ## Phase 8 slice 2: manual add and CSV import, 2026-12-22
 

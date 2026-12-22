@@ -144,10 +144,16 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
 
 - **Empty:** "No testimonials yet" and **Turn on collection form**. Off by default; off,
   `acme.papertwig.link/testimonial` is not found. Owner and members alike.
-- **On:** the form's link (copy), **Turn off** (nothing is deleted), and **Received** with
-  a count: the newest 100, each with photo or initials, name, role, stars, words, date and
-  "Waiting for approval", and "Added by hand" or "Imported" for the owner's own. Nothing
-  is public yet (approval is slice 3).
+- **On:** the form's link (copy), **Turn off** (nothing is deleted), and **Testimonials**:
+  tabs **Waiting**, **Approved** and **Rejected** with counts, the newest 100 of each, each
+  with photo or initials, name, role, stars, words, date, and "Added by hand" or
+  "Imported" for the owner's own.
+- **Approving:** each one has **Approve** or **Reject** (whichever it isn't) and
+  **Delete**; tick several (or **Select all shown**) for **Approve selected**, **Reject
+  selected** or **Delete selected**. Approved and rejected switch either way; nothing
+  goes back to Waiting. Delete asks first, removes the words and photo for good, and frees
+  a place under the plan's testimonials. Owner and members approve and reject; only the
+  owner deletes. Nothing is public yet (walls are slice 7).
 - **Add your own** (both states; owner and members): **Add a testimonial by hand** (their
   words, name, rating, optional role and photo) and **Import from a CSV file**. Each needs
   the tick "I have their permission to publish…" (for a file, from each person in it);

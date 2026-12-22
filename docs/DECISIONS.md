@@ -2,6 +2,28 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 8 slice 3 (approval queue)
+
+- Owner (as proposed, 2026-12-22):
+  - **Deleting is the owner's**, as for responses; members approve and reject.
+  - **Photos stay private until walls (slice 7)**: an approved one is still seen by the
+    five-minute link, since no public page shows testimonials yet. This replaces slice 1's
+    "public serving comes with approval (slice 3)", corrected below.
+  - **Approved and rejected switch either way**; nothing goes back to Waiting.
+- Also decided while building, for the owner to check:
+  - **Tabs Waiting, Approved and Rejected** with counts (`?show=`), the newest 100 of each,
+    as the board's queue. Each row has its own buttons and a checkbox for "Approve
+    selected", "Reject selected" and "Delete selected" (a confirm first), as the responses
+    table. Up to 100 a request, a tab's worth.
+  - **A delete's photos go by one `files.delete` job** in the same transaction, naming each
+    photo (`avatars`, its project and testimonial ids). The jobs Worker builds the keys
+    under the outbox row's workspace. A delete frees its places under the plan's cap.
+  - **No migration**: `status` already allowed the three. Who approved and when is not kept.
+  - Row buttons are named for screen readers by `aria-label` ("Approve the testimonial of
+    Ada"), not hidden text, so the page's text is the name once.
+- Change if: owners want a record of who approved, a way back to Waiting, or photos public
+  sooner (an embed before slice 7).
+
 ## 2026-12-22: Phase 8 slice 2 (manual add and CSV import)
 
 - Owner (as proposed, 2026-12-22):
@@ -66,7 +88,7 @@ Newest first. Format: date, decision, why, what would make us change it.
   - **A repeat is stored once**: the page makes a key per load (unique per project).
   - **Avatars are private in this slice**: the owner opens one by a five-minute signed link
     (`FILE_LINK_KEY`), served inline as an image from the pages host. Public serving comes
-    with approval (slice 3).
+    with the walls (slice 7; owner, slice 3: no public page shows them before).
   - **Deleting a project or workspace removes its avatars** by a `files.delete` job
     (`projectIds` beside `formIds`); the projects are locked first, so a testimonial sent
     meanwhile fails its foreign key and removes its own avatar.

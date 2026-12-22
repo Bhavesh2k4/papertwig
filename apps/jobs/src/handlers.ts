@@ -38,6 +38,8 @@ import {
   waitlistVerifyEmail,
 } from "@papertwig/email";
 import {
+  avatarKey,
+  deleteFiles,
   deleteFilesUnder,
   type FileStore,
   formFilesPrefix,
@@ -235,6 +237,10 @@ export function createHandlers(deps: {
       for (const projectId of parsed.data.projectIds) {
         await deleteFilesUnder(deps.files, projectAvatarsPrefix(job.workspaceId, projectId));
       }
+      // Single avatars of deleted testimonials (slice 3), by their exact keys.
+      const ws = job.workspaceId;
+      const keys = parsed.data.avatars.map((a) => avatarKey(ws, a.projectId, a.testimonialId));
+      if (keys.length > 0) await deleteFiles(deps.files, keys);
     },
     // The daily summary: emails each owner once per job about the responses this job takes.
     // They are taken inside a savepoint, so a failure puts them back for the next try, even

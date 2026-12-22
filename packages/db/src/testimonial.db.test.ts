@@ -438,7 +438,9 @@ describe("deleting removes the avatars", () => {
     expect((await deleteProject(ws, db, key, without.id)).ok).toBe(true);
     expect(await filesJobs(ws)).toEqual([]);
     expect((await deleteProject(ws, db, key, withAvatar.id)).ok).toBe(true);
-    expect(await filesJobs(ws)).toEqual([{ formIds: [], projectIds: [withAvatar.id] }]);
+    expect(await filesJobs(ws)).toEqual([
+      { formIds: [], projectIds: [withAvatar.id], avatars: [] },
+    ]);
     expect(await db.select().from(testimonial).where(eq(testimonial.workspaceId, ws))).toEqual([]);
   });
 
