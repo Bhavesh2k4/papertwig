@@ -490,6 +490,7 @@ describe("snapshot handlers", () => {
       projectSlug: string;
       snapshot: unknown;
       comments: { ideaId: string; copy: unknown }[];
+      changelog?: unknown;
     } | null,
   ) {
     const data = new Map<string, string>();
@@ -511,7 +512,7 @@ describe("snapshot handlers", () => {
       kv,
       takeBoard: async (...args) => {
         takes.push(args);
-        return built;
+        return built && { changelog: undefined, ...built };
       },
     });
     const at = (topic: OutboxJob["topic"], payload: unknown, workspaceId: string | null = ws) =>
@@ -545,6 +546,17 @@ describe("snapshot handlers", () => {
     ]);
   });
 
+  it("board.snapshot writes the changelog only when it changed (slice 6)", async () => {
+    const changelog = { v: 1, posts: [], builtAt: "2026-12-22T00:00:00.000Z" };
+    const due = boardSetup({ projectSlug: "acme", snapshot: {}, comments: [], changelog });
+    await due.at("board.snapshot", { boardId });
+    expect(due.data.get("changelog/acme")).toBe(JSON.stringify(changelog));
+    const unchanged = boardSetup({ projectSlug: "acme", snapshot: {}, comments: [] });
+    unchanged.data.set("changelog/acme", "kept");
+    await unchanged.at("board.snapshot", { boardId });
+    expect(unchanged.data.get("changelog/acme")).toBe("kept");
+  });
+
   it("board.snapshot writes nothing for a board that is gone; board.delete removes copies", async () => {
     const { data, at } = boardSetup(null);
     await at("board.snapshot", { boardId });
@@ -553,6 +565,7 @@ describe("snapshot handlers", () => {
     data.set("board/other", "{}");
     data.set("comments/acme/i1", "{}");
     data.set("comments/other/i2", "{}");
+    data.set("changelog/acme", "{}");
     await at("board.delete", { projectSlugs: ["acme", "never-written"] });
     await at("board.delete", { projectSlugs: ["acme"] });
     expect([...data.keys()]).toEqual(["board/other", "comments/other/i2"]);

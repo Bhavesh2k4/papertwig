@@ -1,3 +1,4 @@
+import { POST_TAGS } from "@papertwig/core/changelog";
 import { IDEA_STATUSES } from "@papertwig/core/feedback";
 import { sql } from "drizzle-orm";
 import {
@@ -32,6 +33,9 @@ export const board = pgTable(
     enabled: boolean("enabled").notNull().default(true),
     allowNewIdeas: boolean("allow_new_ideas").notNull().default(true),
     snapshotQueuedAt: timestamp("snapshot_queued_at", { withTimezone: true }),
+    // Slice 6: the changelog's KV copy needs writing; the next board.snapshot job writes it
+    // and clears this (db changelog-copy.ts), so votes never rewrite the changelog.
+    changelogDue: boolean("changelog_due").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -263,5 +267,43 @@ export const comment = pgTable(
     index("comment_voter_idx").on(t.workspaceId, t.voterId),
     // The jobs Worker's cleanup of comments never confirmed, all workspaces (public-vote.ts).
     index("comment_pending_idx").on(t.createdAt).where(sql`${t.confirmedAt} is null`),
+  ],
+);
+
+// A changelog post (slice 6): the owner's Markdown, a draft until published. `slug` is its
+// address on the board (`/changelog/<slug>`), unique per board, fixed once first published;
+// `published_at` is that first publish, kept through edits and unpublishing. The public
+// pages read the board's changelog copy in KV, rendered to safe HTML when it is built.
+export const changelogPost = pgTable(
+  "changelog_post",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    boardId: uuid("board_id").notNull(),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    bodyMd: text("body_md").notNull().default(""),
+    tags: text("tags", { enum: POST_TAGS }).array().notNull().default(sql`'{}'::text[]`),
+    status: text("status", { enum: ["draft", "published"] })
+      .notNull()
+      .default("draft"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    foreignKey({
+      name: "changelog_post_board_fk",
+      columns: [t.workspaceId, t.boardId],
+      foreignColumns: [board.workspaceId, board.id],
+    }).onDelete("cascade"),
+    unique("changelog_post_slug_unique").on(t.boardId, t.slug),
+    index("changelog_post_board_idx").on(t.workspaceId, t.boardId, t.status, t.publishedAt),
+    check("changelog_post_published", sql`${t.status} = 'draft' or ${t.publishedAt} is not null`),
   ],
 );

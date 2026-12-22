@@ -10,6 +10,9 @@ type Fields = {
   title?: string | undefined;
   details?: string | undefined;
   reply?: string | undefined;
+  // Changelog posts (Phase 7 slice 6).
+  body?: string | undefined;
+  tags?: string | undefined;
 };
 
 export type FormState = {

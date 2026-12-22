@@ -86,6 +86,11 @@ No new frequent cron touches the database.
    leave the Ideas tab (still shown as similar ideas) and take no votes, comments stay
    open; no roadmap switch; a status change sends nothing yet (slices 7 and 10).
 6. **Changelog tab.** Editor, draft, publish, tags; sanitised rendering; hosted page and RSS.
+   Built 2026-12-22 (DECISIONS): a Changelog tab in the dashboard's Feedback page;
+   Markdown with a Preview tab; tags New, Improved, Fixed; the address fixed once
+   published; `/changelog` (tag filters, 20 a page), `/changelog/<slug>` and
+   `/changelog/rss.xml`, from the KV copy `changelog/<project>` rendered once through an
+   allow-list; nothing sent on publishing yet (slices 7 and 10).
 7. **Closing the loop.** Link a changelog post to the ideas it shipped; email those ideas'
    verified voters once, counted against the email allowance (PRODUCT.md "Emails").
    - [ ] A voter gets one email per post however many linked ideas they voted for.

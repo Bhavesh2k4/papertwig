@@ -4,8 +4,8 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 07-acorn-feedback (plan approved 2026-12-18, in the phase file;
 DECISIONS); slices 1a to 3 merged (PRs #85 to #88; preview deployed 2026-12-18);
-slices 4a and 4b merged (PRs #89, #90); slice 5 (roadmap) built on `phase7-5-roadmap`
-(not pushed); slice 6 (changelog) next. Production still needs a deploy before about 28 December
+slices 4a to 5 merged (PRs #89 to #91); slice 6 (changelog) built on
+`phase7-6-changelog` (not pushed); slice 7 (closing the loop) next. Production still needs a deploy before about 28 December
 for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
 merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77); still open
@@ -18,6 +18,34 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 7 slice 6: changelog, 2026-12-22
+
+- A Changelog tab in Project › Feedback: drafts first, then published posts. The editor
+  has a title, an address (`/changelog/<slug>`, suggested from the title, fixed once first
+  published), the tags New, Improved and Fixed, and a Markdown body with a Preview tab.
+  Buttons: Publish and Save draft; on a published post Save changes, Unpublish, and Delete
+  (asks first). Owner and members.
+- On the board: `/changelog` (tabs Ideas · Roadmap · Changelog, tag filters, 20 a page,
+  "Older posts", a link to the RSS feed), `/changelog/<slug>`, `/changelog/rss.xml`
+  (newest 20). A draft is never public.
+- Markdown is rendered once, when the copy is built, through an allow-list (no raw HTML,
+  no scripts; links nofollow; images from https only, any other becomes its description).
+- KV `changelog/<project>`: the newest 200 published posts, written only when a published
+  post changes; a missing copy is read from Postgres once and queued.
+- Migration 0037: `changelog_post` (board_id, tags) and `board.changelog_due`. Dependencies
+  (approved): `unified`, `remark-parse`, `remark-gfm`, `remark-rehype`, `rehype-sanitize`,
+  `rehype-stringify` in `packages/core`; `feed` in `apps/pages`. No new variables or
+  secrets.
+- Tested: unit 1,947 (Markdown rendering and attacks, post input and addresses, paging and
+  tags, the KV copy and its fallback, the RSS feed, jobs writing the copy only when due,
+  the breadcrumb, the new actions classified as open), db 490 (`changelog.db.test.ts`:
+  free addresses, taken ones, fixed once published, first publish date kept, drafts never
+  in the copy, rendered safely, edits, unpublish, delete, the fallback, A/B isolation),
+  e2e `changelog.spec.ts` (draft, preview, private draft, publish, the page, tag filter,
+  post page, RSS, HTML and script links dropped, edit in place, unpublish, delete, phone
+  width), full e2e 171, build, screenshots at 390 and 1440px. Not tested: a real KV copy (no jobs
+  Worker in e2e), a feed reader, more than 20 posts in the browser (paging is unit-tested).
 
 ## Phase 7 slice 5: roadmap, 2026-12-22
 

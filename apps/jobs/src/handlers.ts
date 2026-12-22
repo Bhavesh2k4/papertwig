@@ -42,6 +42,7 @@ import {
   deleteSnapshots,
   type SnapshotStore,
   writeBoard,
+  writeChangelog,
   writeIdeaComments,
   writeSnapshot,
 } from "@papertwig/platform/snapshots";
@@ -69,6 +70,8 @@ type TakeBoard = (
   snapshot: unknown;
   /** Its ideas' comments to write again (slice 4); null deletes that idea's copy. */
   comments: { ideaId: string; copy: unknown }[];
+  /** The changelog to write (slice 6); undefined when it didn't change. */
+  changelog: unknown;
 } | null>;
 
 /** Takes the workspace's responses not yet in a summary, in `tx` (db response-digest.ts). */
@@ -165,6 +168,9 @@ export function createHandlers(deps: {
       await writeBoard(deps.kv, built.projectSlug, built.snapshot);
       for (const c of built.comments) {
         await writeIdeaComments(deps.kv, built.projectSlug, c.ideaId, c.copy);
+      }
+      if (built.changelog !== undefined) {
+        await writeChangelog(deps.kv, built.projectSlug, built.changelog);
       }
     },
     "board.delete": async (job) => {

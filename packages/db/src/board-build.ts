@@ -1,4 +1,5 @@
 import { isLocked } from "@papertwig/core";
+import type { ChangelogSnapshot } from "@papertwig/core/changelog";
 import {
   BOARD_SNAPSHOT_IDEAS,
   type BoardSnapshot,
@@ -9,6 +10,7 @@ import {
 import { PLANS } from "@papertwig/core/plans";
 import { and, asc, count, desc, eq, gte, inArray, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { takeDueChangelog } from "./changelog-copy.ts";
 import { type DueComments, shownCommentCount, takeDueComments } from "./comment-copy.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { olderProjects } from "./project-order.ts";
@@ -33,7 +35,9 @@ export type BuiltBoard = { projectSlug: string; snapshot: BoardSnapshot };
 export async function takeBoardForSnapshot(
   tx: Tx,
   boardId: string,
-): Promise<(BuiltBoard & { comments: DueComments[] }) | null> {
+): Promise<
+  (BuiltBoard & { comments: DueComments[]; changelog: ChangelogSnapshot | undefined }) | null
+> {
   const [taken] = await tx
     .update(board)
     .set({ snapshotQueuedAt: null })
@@ -41,8 +45,9 @@ export async function takeBoardForSnapshot(
     .returning({ id: board.id, workspaceId: board.workspaceId });
   if (!taken) return null;
   const comments = await takeDueComments(tx, taken.workspaceId, boardId);
+  const changelog = await takeDueChangelog(tx, taken.workspaceId, boardId);
   const built = await buildBoard(tx, eq(board.id, boardId));
-  return built && { ...built, comments };
+  return built && { ...built, comments, changelog };
 }
 
 /**

@@ -24,11 +24,12 @@ export function ShippedVotes({ votes }: { votes: number }) {
   );
 }
 
-/** "Ideas · Roadmap" at the top of the board's pages; the changelog joins in slice 6. */
-export function BoardTabs({ current }: { current: "ideas" | "roadmap" }) {
+/** "Ideas · Roadmap · Changelog" at the top of the board's pages. */
+export function BoardTabs({ current }: { current: "ideas" | "roadmap" | "changelog" }) {
   const tabs = [
     { key: "ideas", href: "/feedback", label: "Ideas" },
     { key: "roadmap", href: "/roadmap", label: "Roadmap" },
+    { key: "changelog", href: "/changelog", label: "Changelog" },
   ] as const;
   return (
     <nav aria-label="Board" className="flex gap-1 text-sm">

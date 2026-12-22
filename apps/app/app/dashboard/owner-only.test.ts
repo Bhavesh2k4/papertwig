@@ -89,6 +89,13 @@ const OPEN: Record<string, string[]> = {
     "setCommentHiddenAction",
     "deleteCommentAction",
   ],
+  // Changelog posts (slice 6): writing up what shipped is everyday work (owner, 2026-12-22).
+  "dashboard/(app)/projects/[slug]/feedback/changelog-actions.ts": [
+    "savePostAction",
+    "unpublishPostAction",
+    "deletePostAction",
+    "previewPostAction",
+  ],
   "dashboard/(app)/route.ts": ["GET"],
   "dashboard/(app)/forms/route.ts": ["GET"],
   "dashboard/(app)/testimonials/route.ts": ["GET"],

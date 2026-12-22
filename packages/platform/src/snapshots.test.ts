@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   deleteBoards,
   deleteSnapshots,
+  readChangelog,
   readIdeaComments,
   readSnapshot,
   type SnapshotStore,
   snapshotKey,
   writeBoard,
+  writeChangelog,
   writeIdeaComments,
   writeSnapshot,
 } from "./snapshots.ts";
@@ -45,12 +47,14 @@ describe("snapshots", () => {
     await deleteSnapshots(kv, ["v1"]);
   });
 
-  it("keeps an idea's comments apart, deletes them with null, and with their board", async () => {
+  it("keeps comments and the changelog apart; deletes comments with null, all with the board", async () => {
     const kv = memoryStore();
     await writeBoard(kv, "acme", { v: 3 });
     await writeIdeaComments(kv, "acme", "i1", { v: 1 });
     await writeIdeaComments(kv, "acme", "i2", { v: 1 });
     await writeIdeaComments(kv, "acme-two", "i3", { v: 1 });
+    await writeChangelog(kv, "acme", { v: 1, posts: [] });
+    expect(await readChangelog(kv, "acme")).toEqual({ v: 1, posts: [] });
     expect(await readIdeaComments(kv, "acme", "i1")).toEqual({ v: 1 });
     await writeIdeaComments(kv, "acme", "i2", null);
     expect(await readIdeaComments(kv, "acme", "i2")).toBeNull();
