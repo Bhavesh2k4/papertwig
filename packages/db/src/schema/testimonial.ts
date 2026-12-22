@@ -4,9 +4,11 @@ import {
   TESTIMONIAL_STATUSES,
 } from "@papertwig/core/testimonial";
 import { TAGS_MAX } from "@papertwig/core/testimonial-organise";
+import { HANDLE_MAX, POST_URL_MAX, SOCIAL_PLATFORMS } from "@papertwig/core/testimonial-post";
 import { sql } from "drizzle-orm";
 import {
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -15,6 +17,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { organization } from "./auth.ts";
@@ -41,6 +44,12 @@ import { project } from "./project.ts";
 // was ticked: `consent_at` is when it was sent, `consent_by` null (the person consented),
 // `submit_key` the response's id, so one response makes one testimonial.
 //
+// Slice 6: `source` social, a post from X, LinkedIn, Reddit, Bluesky, Threads or Product
+// Hunt added by hand with the owner's permission tick (`consent_by`, as slice 2). It has
+// `platform`, `post_url` (on that platform's own host, never fetched; one per project),
+// `posted_on` and an optional `author_handle`, and no `rating`: these are set exactly for
+// a post (checks). Only a post has no rating.
+//
 // Slice 4: `tags`, the owner's own (never on a wall), cleaned and checked by core
 // testimonial-organise.ts; at most TAGS_MAX (a check). An array, not a table: slice 7
 // chooses a wall's testimonials with `tags && ...`.
@@ -52,10 +61,14 @@ export const testimonial = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
     projectId: uuid("project_id").notNull(),
-    rating: smallint("rating").notNull(),
+    rating: smallint("rating"),
     text: text("text").notNull(),
     authorName: text("author_name").notNull(),
     authorRole: text("author_role"),
+    authorHandle: text("author_handle"),
+    platform: text("platform", { enum: SOCIAL_PLATFORMS }),
+    postUrl: text("post_url"),
+    postedOn: date("posted_on", { mode: "string" }),
     avatarType: text("avatar_type", { enum: AVATAR_TYPES }),
     avatarSize: integer("avatar_size"),
     status: text("status", { enum: TESTIMONIAL_STATUSES }).notNull().default("pending"),
@@ -79,6 +92,25 @@ export const testimonial = pgTable(
     unique("testimonial_project_submit_key_unique").on(t.projectId, t.submitKey),
     index("testimonial_workspace_project_idx").on(t.workspaceId, t.projectId, t.createdAt),
     check("testimonial_rating", sql`${t.rating} between 1 and 5`),
+    // Slice 6: a post has no rating; everything else has one.
+    check("testimonial_rating_social", sql`(${t.rating} is null) = (${t.source} = 'social')`),
+    check(
+      "testimonial_post",
+      sql`(${t.source} = 'social') = (${t.platform} is not null and ${t.postUrl} is not null and ${t.postedOn} is not null) and (${t.source} = 'social' or ${t.authorHandle} is null)`,
+    ),
+    check(
+      "testimonial_platform",
+      sql`${t.platform} in (${sql.raw(SOCIAL_PLATFORMS.map((s) => `'${s}'`).join(", "))})`,
+    ),
+    check(
+      "testimonial_post_url_length",
+      sql`char_length(${t.postUrl}) <= ${sql.raw(String(POST_URL_MAX))}`,
+    ),
+    check(
+      "testimonial_author_handle_length",
+      sql`char_length(${t.authorHandle}) between 1 and ${sql.raw(String(HANDLE_MAX))}`,
+    ),
+    uniqueIndex("testimonial_project_post_url_unique").on(t.projectId, t.postUrl),
     check("testimonial_text_length", sql`char_length(${t.text}) between 1 and 2000`),
     check("testimonial_author_name_length", sql`char_length(${t.authorName}) between 1 and 80`),
     check("testimonial_author_role_length", sql`char_length(${t.authorRole}) <= 100`),

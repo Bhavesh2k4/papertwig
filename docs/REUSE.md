@@ -24,6 +24,7 @@ Run each command from the app that needs it and follow its current docs.
 |---|---|---|
 | Sidebar, dialogs, drawer, tabs, inputs | shadcn blocks and components | MIT |
 | Icons, toasts | `lucide-react`, `sonner` | ISC, MIT |
+| Platform marks on a social post's card (X, Reddit, Bluesky, Threads, Product Hunt) | Five paths copied from Simple Icons 16.41.0 into `packages/ui/src/platform-mark.tsx`, not the 16 MB package; the marks stay their owners' trademarks; no LinkedIn mark (its terms do not allow it) | CC0-1.0 |
 | Data tables | `@tanstack/react-table` with shadcn table (match the major version the examples use) | MIT |
 | Charts | shadcn chart (`recharts`) | MIT |
 | Forms and validation | `react-hook-form`, `zod`, `@hookform/resolvers` | MIT |

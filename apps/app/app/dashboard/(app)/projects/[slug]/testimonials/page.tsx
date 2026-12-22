@@ -15,6 +15,7 @@ import { CopyButton } from "../../../../copy-button";
 import { projectHref } from "../../../../nav";
 import { PageFrame } from "../../../../page-frame";
 import { withProject } from "../../../../project-context";
+import { AddPostForm } from "./add-post";
 import { CollectionSwitch } from "./collection-form";
 import { ImportTestimonialsForm } from "./import-testimonials";
 import { AddTestimonialForm } from "./own-testimonials";
@@ -158,7 +159,7 @@ function Collection({
   );
 }
 
-/** Testimonials the owner already has: by hand or from a CSV file (slice 2). */
+/** Testimonials the owner already has: by hand or from a CSV file (slice 2), or a social post (slice 6). */
 function OwnTestimonials({ projectId }: { projectId: string }) {
   const panel = "group rounded-xl border border-border bg-card";
   const summary =
@@ -178,6 +179,12 @@ function OwnTestimonials({ projectId }: { projectId: string }) {
         <summary className={summary}>Import from a CSV file</summary>
         <div className="border-t border-divider px-[18px] py-4">
           <ImportTestimonialsForm projectId={projectId} />
+        </div>
+      </details>
+      <details className={panel}>
+        <summary className={summary}>Add a social post</summary>
+        <div className="border-t border-divider px-[18px] py-4">
+          <AddPostForm projectId={projectId} />
         </div>
       </details>
     </section>

@@ -92,6 +92,12 @@ edge with a soft halo. Light theme only in V1.
 
 ## Logo and plant marks
 
+- **Platform marks** (Phase 8 slice 6): `<PlatformMark>` in `@papertwig/ui/platform-mark`,
+  16px beside a social post's "Posted on …", decorative (the platform is always named).
+  Unaltered Simple Icons paths in the platform's own colour (`--platform-*` in
+  tokens.css, like `--google-*`): Reddit, Bluesky and Product Hunt in theirs, X and Threads
+  in ink. Never for text, the card's colours or anything else. LinkedIn has none.
+
 - **Logo**: the lowercase wordmark "papertwig" with a leaf for the dot of the i
   (`<Logo>`), and the Sprout app icon, the i with two leaves on an ink tile
   (`<LogoMark>`, also the favicon), in `@papertwig/ui/marks`. Owner's design; files in

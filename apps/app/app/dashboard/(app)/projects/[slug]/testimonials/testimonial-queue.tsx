@@ -14,6 +14,7 @@ import { buttonVariants } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
 import { StarIcon } from "lucide-react";
 import Link from "next/link";
+import { PostSource } from "./post-source";
 import { SelectAll, TestimonialActions } from "./testimonial-actions";
 import { TestimonialFiltersBar } from "./testimonial-filters";
 import { AddTag, EditTags } from "./testimonial-tags";
@@ -41,6 +42,7 @@ const SOURCE_LABEL = {
   manual: "Added by hand",
   import: "Imported",
   response: "From a form response",
+  social: null,
 } as const;
 const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const tabClass =
@@ -192,8 +194,12 @@ function Row({
           {t.authorRole ? (
             <span className="text-sm break-words text-muted-foreground">{t.authorRole}</span>
           ) : null}
+          {t.post?.handle ? (
+            <span className="text-sm break-all text-muted-foreground">{t.post.handle}</span>
+          ) : null}
         </p>
-        <Stars rating={t.rating} />
+        {t.rating === null ? null : <Stars rating={t.rating} />}
+        {t.post ? <PostSource post={t.post} /> : null}
         <p className="text-sm whitespace-pre-line break-words">{t.text}</p>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-subtle-foreground">
           {t.status === "pending" ? <Badge variant="tool">Waiting for approval</Badge> : null}

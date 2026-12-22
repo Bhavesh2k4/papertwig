@@ -153,7 +153,8 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
 - **On:** the form's link (copy), **Turn off** (nothing is deleted), and **Testimonials**:
   tabs **Waiting**, **Approved** and **Rejected** with counts, the newest 100 of each, each
   with photo or initials, name, role, stars, words, date, and "Added by hand" or
-  "Imported" for the owner's own.
+  "Imported" for the owner's own. A social post has no stars: its handle, the
+  platform's mark (none for LinkedIn), "Posted on X, 1 Dec 2026" and **View on X ↗**.
 - **Approving:** each one has **Approve** or **Reject** (whichever it isn't) and
   **Delete**; tick several (or **Select all shown**) for **Approve selected**, **Reject
   selected** or **Delete selected**. Approved and rejected switch either way; nothing
@@ -172,6 +173,12 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
   words, name, rating, optional role and photo) and **Import from a CSV file**. Each needs
   the tick "I have their permission to publish…" (for a file, from each person in it);
   who ticked it and when is kept. Both wait for approval like the form's.
+- **Add a social post:** the post's link (X, LinkedIn, Reddit, Bluesky, Threads or Product
+  Hunt; the platform shows as it is typed), their words as posted, name, optional handle,
+  the date posted and an optional photo the owner uploads, and the tick "I have
+  permission to show this post". The link must be on the platform's own site; it is kept
+  without its tracking (`?s=20`) and never opened by Papertwig. The same post twice in a
+  project is refused. No rating. It waits for approval like the rest.
 - **The CSV:** UTF-8 (Excel's "CSV UTF-8"; commas or semicolons), a first row naming the
   columns `name`, `text`, `rating` (1 to 5) and optionally `role`, in any case and order;
   other columns are ignored. Up to 1,000 rows and 2 MB. All or nothing: one bad row and

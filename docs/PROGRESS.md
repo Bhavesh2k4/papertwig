@@ -2,9 +2,9 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08-testimonials: slices 1 to 4 and 5a merged (PRs #98 to #102, with
-Phase 7's exit gate); slice 5b (a response made into a testimonial)
-in PR #103 (`phase8-5b-from-response`). Next: slice 6 (from social posts). 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
+**Current phase:** 08-testimonials: slices 1 to 5b merged (PRs #98 to #103, with
+Phase 7's exit gate); slice 6 (social posts) in PR #104 (`phase8-6-social-posts`).
+Next: slice 7 (walls and widgets). 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
 Worker lacked `VOTER_KEY` and `PAGES_URL`, so nothing deployed after #92, though each run
 migrated); both set on `papertwig-jobs-preview` with cf on 22 December (owner approved) and
@@ -23,6 +23,37 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8 slice 6: social posts, 2026-12-22
+
+- Project › Testimonials › **Add a social post**: the link (X, LinkedIn, Reddit, Bluesky,
+  Threads or Product Hunt; the platform shows as it is typed), the words as posted, name,
+  optional handle, date posted, optional photo and "I have permission to show this post".
+  It waits in the queue with no stars: its handle, the platform's mark, "Posted on X, 1
+  Dec 2026" and **View on X ↗** (`nofollow noopener noreferrer ugc`, a new tab).
+- Brand rules checked first (DECISIONS): the marks of X, Reddit, Bluesky, Threads and
+  Product Hunt are Simple Icons paths (CC0), unaltered, in their own colour; LinkedIn is
+  named in text only. AGENTS.md has the owner's narrow exception for these marks.
+- The link is only parsed (core `postLink`): https, the platform's exact hosts, no user,
+  password or port; kept without query or fragment; one per project. Nothing requests it.
+- Core `testimonial-post.ts`, db `testimonial-post.ts`, ui `platform-mark.tsx`, app
+  `add-post.tsx`, `post-source.tsx`, `handleAddPost` and the route
+  `/api/projects/<id>/testimonials/post`. Migration 0045 (source `social`, the post's
+  columns and checks, rating null only for posts). Applied locally only. No new
+  variables, secrets, bindings or dependencies.
+- Tested: unit 2,153 (`testimonial-post.test.ts`: each platform's hosts, lookalikes, short
+  links, http, credentials, ports, the home page, the kept link, the date's range, the
+  handle, the tick; `testimonial-post-add.test.ts`: stored with the clean link and
+  `fetch` never called, nothing without the tick, a host off the platform, another site,
+  a duplicate, locked, full, a repeat, the photo removed when nothing is stored), db 570
+  (`testimonial-post.db.test.ts`: pending with the tick and no rating, once per add, one
+  per link even two at once, in the queue and out of the rating filter, Free's 15, a
+  locked project, A/B isolation, the table's checks), full e2e 185
+  (`testimonial-post.spec.ts`: a LinkedIn post with a photo and no mark, an X post with
+  its mark and handle, the tick needed, a lookalike host, a duplicate, the stored rows,
+  no request to any platform), build (the known vinext warnings), screenshots at 390 and
+  1440px (the form, the queue with all six platforms; no sideways scroll). Not tested:
+  preview.
 
 ## Phase 8 slice 5b: a response made into a testimonial, 2026-12-22
 

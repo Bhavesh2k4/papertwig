@@ -16,7 +16,8 @@
     "./form": "./src/form/form-renderer.tsx",
     "./form-theme": "./src/form/theme-style.ts",
     "./form-fonts.css": "./form-fonts.css",
-    "./post-body": "./src/post-body.tsx"
+    "./post-body": "./src/post-body.tsx",
+    "./platform-mark": "./src/platform-mark.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

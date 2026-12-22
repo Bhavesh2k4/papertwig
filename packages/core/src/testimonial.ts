@@ -29,9 +29,10 @@ export const AVATAR_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 /**
  * Where a testimonial came from: the collection form (the person's own consent box), the
  * dashboard by hand or by CSV import (the owner's permission tick, by `consent_by`), or a
- * Pitcher Forms response whose Testimonial permission was ticked (slice 5b; the person's).
+ * Pitcher Forms response whose Testimonial permission was ticked (slice 5b; the person's),
+ * or a social post the owner added by hand (slice 6; the owner's tick, and no rating).
  */
-export const TESTIMONIAL_SOURCES = ["form", "manual", "import", "response"] as const;
+export const TESTIMONIAL_SOURCES = ["form", "manual", "import", "response", "social"] as const;
 export type TestimonialSource = (typeof TESTIMONIAL_SOURCES)[number];
 
 export const TESTIMONIAL_ERRORS = {
@@ -108,7 +109,8 @@ export function testimonialProblems(issues: readonly Issue[]): TestimonialProble
 
 type Issue = { path: readonly PropertyKey[]; message: string };
 
-function firstProblems<K extends string>(
+/** The first issue's message for each field of `shape`. */
+export function firstProblems<K extends string>(
   shape: Record<K, unknown>,
   issues: readonly Issue[],
 ): Partial<Record<K, string>> {

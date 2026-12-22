@@ -58,6 +58,7 @@
     "./testimonial-from-response": "./src/testimonial-from-response.ts",
     "./testimonial-import": "./src/testimonial-import.ts",
     "./testimonial-organise": "./src/testimonial-organise.ts",
+    "./testimonial-post": "./src/testimonial-post.ts",
     "./turnstile": "./src/turnstile.ts",
     "./upload": "./src/upload.ts",
     "./vote": "./src/vote.ts",

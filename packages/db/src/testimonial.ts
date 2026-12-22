@@ -9,6 +9,7 @@ import {
   type TestimonialStatus,
 } from "@papertwig/core/testimonial";
 import { LISTED_TAGS, type TestimonialFilters } from "@papertwig/core/testimonial-organise";
+import type { SocialPlatform } from "@papertwig/core/testimonial-post";
 import {
   and,
   arrayContains,
@@ -40,10 +41,13 @@ import { workspacePlan } from "./workspace.ts";
 
 export type OwnerTestimonial = {
   id: string;
-  rating: number;
+  /** null for a social post (slice 6), which has no rating. */
+  rating: number | null;
   text: string;
   authorName: string;
   authorRole: string | null;
+  /** A social post's (slice 6): its platform, link, date and optional handle. */
+  post: { platform: SocialPlatform; url: string; postedOn: string; handle: string | null } | null;
   hasAvatar: boolean;
   status: TestimonialStatus;
   source: TestimonialSource;
@@ -104,6 +108,10 @@ export async function testimonialOverview(
       text: testimonial.text,
       authorName: testimonial.authorName,
       authorRole: testimonial.authorRole,
+      authorHandle: testimonial.authorHandle,
+      platform: testimonial.platform,
+      postUrl: testimonial.postUrl,
+      postedOn: testimonial.postedOn,
       avatarType: testimonial.avatarType,
       status: testimonial.status,
       source: testimonial.source,
@@ -129,7 +137,14 @@ export async function testimonialOverview(
     open: found.open,
     total: byStatus.reduce((sum, r) => sum + r.all, 0),
     counts,
-    testimonials: rows.map(({ avatarType, ...r }) => ({ ...r, hasAvatar: avatarType !== null })),
+    testimonials: rows.map(({ avatarType, authorHandle, platform, postUrl, postedOn, ...r }) => ({
+      ...r,
+      hasAvatar: avatarType !== null,
+      post:
+        platform && postUrl && postedOn
+          ? { platform, url: postUrl, postedOn, handle: authorHandle }
+          : null,
+    })),
     tags: tags.map((t) => t.tag).sort(),
   };
 }
