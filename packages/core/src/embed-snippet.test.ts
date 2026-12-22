@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { embedSnippets } from "./embed-snippet.ts";
+import { embedSnippets, launcherSnippet } from "./embed-snippet.ts";
 
 describe("embedSnippets", () => {
   it("loads the loader from the form's own host and names the form", () => {
@@ -23,5 +23,13 @@ describe("embedSnippets", () => {
     );
     expect(popup).toContain(">Tom &amp; Jerry's &quot;&lt;b&gt;form&lt;/b&gt;&quot;</button>");
     expect(popup).not.toContain("<b>");
+  });
+});
+
+describe("launcherSnippet", () => {
+  it("places the launcher and loads the loader from the project's pages host", () => {
+    expect(launcherSnippet("https://acme.papertwig.link/feedback")).toBe(
+      '<div data-papertwig-feedback></div>\n<script src="https://acme.papertwig.link/w.js" async></script>',
+    );
   });
 });

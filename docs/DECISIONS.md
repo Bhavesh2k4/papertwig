@@ -2,6 +2,37 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 7 slice 9 (launcher)
+
+- Owner (as proposed, 2026-12-22):
+  - **The drawer is read-only**: no voting or commenting in the frame. "Suggest an idea",
+    "See all ideas", "All updates" and each title open the board in a new tab, where
+    verification and cookies already work.
+  - **Any site may frame `/embed/feedback`** (`frame-ancestors *`): it shows only what the
+    public board shows, and the button is useful on any of the owner's sites.
+  - **The dot keeps one date in the customer site's localStorage**
+    (`papertwig-feedback-seen:<pages host>`), when the visitor last opened the drawer. It
+    bends the loader's "no storage" rule; nothing about the visitor leaves their browser.
+    Storage that is blocked or throws means the dot shows each visit until opened.
+  - **Every plan has it**, Free included.
+- Also decided while building, for the owner to check:
+  - **The snippet**: `<div data-papertwig-feedback></div>` and the usual `/w.js`. One
+    launcher a page; `data-papertwig-label` renames the button (default "What's new").
+  - **The dot**: shown when the newest post is newer than the stored date, or with none
+    stored; never with no posts. Opening sets it to the newest post's date.
+  - **What the drawer shows**: the latest 5 posts (date, tags, the first 160 characters of
+    text) and the top 5 open, planned or in-progress ideas by votes (then newest), with
+    their status and votes. No comments, so a hidden comment is never in it.
+  - **Nothing while the board is closed or locked**: `/embed/feedback/latest` answers 404
+    and the button does not appear; `/embed/feedback` is not found.
+  - **All from the KV copies**: opening it queries no database. The browser keeps the
+    latest date 5 minutes, so a new post's dot can take that long.
+  - **The frame is made on the first click**, so a page with the button loads no frame.
+  - **Views**: opening the drawer counts none, nor do board pages (PRODUCT "Views" counts
+    both). Left for Phase 9's checks.
+- Change if: owners want voting in the drawer, to limit which sites show it, a different
+  corner or colours, or visitors' dots to follow them across devices.
+
 ## 2026-12-22: Phase 7 slice 8 (weekly email digests)
 
 - Owner (as proposed, 2026-12-22):

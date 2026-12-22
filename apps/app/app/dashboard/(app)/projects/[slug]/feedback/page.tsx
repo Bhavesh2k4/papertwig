@@ -27,6 +27,7 @@ import {
   OpenBoardForm,
 } from "./feedback-forms";
 import { MergeIntoButton } from "./idea-forms";
+import { LauncherSettings } from "./launcher-settings";
 
 export const metadata: Metadata = { title: "Acorn Feedback" };
 export const dynamic = "force-dynamic";
@@ -358,6 +359,7 @@ function Settings({
           allowNewIdeas={board.allowNewIdeas}
         />
       </section>
+      <LauncherSettings boardUrl={boardUrl} />
       <DigestSettings
         projectId={projectId}
         digest={board.digest}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { embedAncestors, embedSlug } from "./embed-policy.ts";
+import { ancestorsFor, embedAncestors, embedSlug } from "./embed-policy.ts";
 
 const form = (settings?: Record<string, unknown>) => async () => ({
   definition: settings ? { settings } : {},
@@ -19,6 +19,21 @@ describe("embedSlug", () => {
     ]) {
       expect(embedSlug(path), path).toBeNull();
     }
+  });
+});
+
+describe("ancestorsFor", () => {
+  it("lets any site frame the launcher's drawer, without a form lookup", async () => {
+    const forms = vi.fn(async () => "'none'");
+    expect(embedSlug("/embed/feedback")).toBe("feedback");
+    expect(await ancestorsFor("feedback", forms)).toBe("*");
+    expect(forms).not.toHaveBeenCalled();
+  });
+
+  it("asks the form's sites for any other slug", async () => {
+    const forms = vi.fn(async () => "https://example.com");
+    expect(await ancestorsFor("waitlist", forms)).toBe("https://example.com");
+    expect(forms).toHaveBeenCalledWith("waitlist");
   });
 });
 

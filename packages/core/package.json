@@ -10,6 +10,7 @@
     "./changelog": "./src/changelog.ts",
     "./changelog-notice": "./src/changelog-notice.ts",
     "./feedback-digest": "./src/feedback-digest.ts",
+    "./launcher": "./src/launcher.ts",
     "./contrast": "./src/contrast.ts",
     "./csv": "./src/csv.ts",
     "./custom-domain": "./src/custom-domain.ts",
