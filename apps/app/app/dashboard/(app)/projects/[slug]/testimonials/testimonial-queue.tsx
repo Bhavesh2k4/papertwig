@@ -3,16 +3,25 @@ import {
   LISTED_TESTIMONIALS,
   type TestimonialStatus,
 } from "@papertwig/core/testimonial";
+import {
+  isFiltered,
+  type TestimonialFilters,
+  testimonialsHref,
+} from "@papertwig/core/testimonial-organise";
 import type { OwnerTestimonial } from "@papertwig/db/testimonial";
 import { Badge } from "@papertwig/ui/components/badge";
+import { buttonVariants } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
 import { StarIcon } from "lucide-react";
 import Link from "next/link";
 import { SelectAll, TestimonialActions } from "./testimonial-actions";
+import { TestimonialFiltersBar } from "./testimonial-filters";
+import { AddTag, EditTags } from "./testimonial-tags";
 
 // The approval queue (Dandelion Testimonials, Phase 8 slice 3): tabs for Waiting, Approved
 // and Rejected with their counts, the newest LISTED_TESTIMONIALS of the open tab, each with
-// its own buttons and a checkbox for the buttons above the list.
+// its own buttons and a checkbox for the buttons above the list. Slice 4: search, filters by
+// rating and tag (kept by the tabs), and each one's tags.
 
 export const QUEUE_TABS = [
   { key: "pending", label: "Waiting" },
@@ -35,19 +44,24 @@ const tabClass =
 export function TestimonialQueue({
   projectId,
   base,
-  show,
+  filters,
   counts,
   testimonials,
+  tags,
   canDelete,
 }: {
   projectId: string;
-  /** The page's own address; a tab adds `?show=`. */
+  /** The page's own address; the tab and filters go in its query. */
   base: string;
-  show: TestimonialStatus;
+  filters: TestimonialFilters;
   counts: Record<TestimonialStatus, number>;
   testimonials: OwnerTestimonial[];
+  /** The project's tags. */
+  tags: string[];
   canDelete: boolean;
 }) {
+  const { show } = filters;
+  const filtered = isFiltered(filters);
   return (
     <section aria-labelledby="queue-heading" className="grid gap-3">
       <h2 id="queue-heading" className="font-semibold">
@@ -60,7 +74,7 @@ export function TestimonialQueue({
         {QUEUE_TABS.map((t) => (
           <Link
             key={t.key}
-            href={t.key === "pending" ? base : `${base}?show=${t.key}`}
+            href={testimonialsHref(base, { ...filters, show: t.key })}
             aria-current={show === t.key ? "page" : undefined}
             className={cn(tabClass, show === t.key && "bg-muted font-semibold text-foreground")}
           >
@@ -69,30 +83,54 @@ export function TestimonialQueue({
           </Link>
         ))}
       </nav>
+      <TestimonialFiltersBar base={base} filters={filters} tags={tags} />
       {counts[show] > LISTED_TESTIMONIALS ? (
-        <p className="text-sm text-muted-foreground">The newest {LISTED_TESTIMONIALS} are shown.</p>
+        <p className="text-sm text-muted-foreground">
+          {filtered
+            ? `The newest ${LISTED_TESTIMONIALS} that match are shown.`
+            : `The newest ${LISTED_TESTIMONIALS} are shown.`}
+        </p>
       ) : null}
       {testimonials.length === 0 ? (
-        <p className="rounded-xl border border-border bg-card px-[18px] py-8 text-center text-sm text-muted-foreground">
-          {EMPTY[show]}
-        </p>
+        <div className="grid justify-items-center gap-3 rounded-xl border border-border bg-card px-[18px] py-8 text-center text-sm text-muted-foreground">
+          <p>{filtered ? "No testimonials here match." : EMPTY[show]}</p>
+          {filtered ? (
+            <Link
+              href={testimonialsHref(base, { show, q: "" })}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Clear the filters
+            </Link>
+          ) : null}
+        </div>
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SelectAll formName={BULK} />
-            <TestimonialActions
-              formName={BULK}
-              projectId={projectId}
-              show={show}
-              canDelete={canDelete}
-            />
+            <div className="flex flex-wrap items-start gap-2">
+              <AddTag projectId={projectId} formName={BULK} known={tags} />
+              <TestimonialActions
+                formName={BULK}
+                projectId={projectId}
+                show={show}
+                canDelete={canDelete}
+              />
+            </div>
           </div>
           <ul
             className="divide-y divide-divider overflow-hidden rounded-xl border border-border bg-card"
             data-testid="owner-testimonials"
           >
             {testimonials.map((t) => (
-              <Row key={t.id} t={t} projectId={projectId} show={show} canDelete={canDelete} />
+              <Row
+                key={t.id}
+                t={t}
+                projectId={projectId}
+                base={base}
+                filters={filters}
+                known={tags}
+                canDelete={canDelete}
+              />
             ))}
           </ul>
         </>
@@ -104,12 +142,16 @@ export function TestimonialQueue({
 function Row({
   t,
   projectId,
-  show,
+  base,
+  filters,
+  known,
   canDelete,
 }: {
   t: OwnerTestimonial;
   projectId: string;
-  show: TestimonialStatus;
+  base: string;
+  filters: TestimonialFilters;
+  known: string[];
   canDelete: boolean;
 }) {
   return (
@@ -153,14 +195,36 @@ function Row({
           {SOURCE_LABEL[t.source] ? <span>{SOURCE_LABEL[t.source]}</span> : null}
           <time dateTime={t.createdAt.toISOString()}>{date.format(t.createdAt)}</time>
         </p>
-        <div className="mt-1">
+        {t.tags.length > 0 ? (
+          <ul aria-label="Tags" className="flex flex-wrap gap-1">
+            {t.tags.map((tag) => (
+              <li key={tag}>
+                <Badge
+                  variant="secondary"
+                  render={<Link href={testimonialsHref(base, { ...filters, tag })} />}
+                  aria-label={`Show testimonials tagged ${tag}`}
+                >
+                  {tag}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <div className="mt-1 flex flex-wrap items-start gap-2">
           <TestimonialActions
             formName={`testimonial-${t.id}`}
             projectId={projectId}
-            show={show}
+            show={filters.show}
             canDelete={canDelete}
             ids={[t.id]}
             name={t.authorName}
+          />
+          <EditTags
+            projectId={projectId}
+            id={t.id}
+            name={t.authorName}
+            tags={t.tags}
+            known={known}
           />
         </div>
       </div>

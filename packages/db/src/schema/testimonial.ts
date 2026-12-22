@@ -3,6 +3,7 @@ import {
   TESTIMONIAL_SOURCES,
   TESTIMONIAL_STATUSES,
 } from "@papertwig/core/testimonial";
+import { TAGS_MAX } from "@papertwig/core/testimonial-organise";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -35,6 +36,10 @@ import { project } from "./project.ts";
 // not count against file storage (owner, 2026-12-22): the plan's testimonial cap bounds
 // them. `submit_key` is made once per page load, so a retried submit is stored once.
 // Rows go with their project (cascade); the project's delete job removes the avatars.
+//
+// Slice 4: `tags`, the owner's own (never on a wall), cleaned and checked by core
+// testimonial-organise.ts; at most TAGS_MAX (a check). An array, not a table: slice 7
+// chooses a wall's testimonials with `tags && ...`.
 export const testimonial = pgTable(
   "testimonial",
   {
@@ -53,6 +58,7 @@ export const testimonial = pgTable(
     source: text("source", { enum: TESTIMONIAL_SOURCES }).notNull().default("form"),
     consentAt: timestamp("consent_at", { withTimezone: true }).notNull(),
     consentBy: text("consent_by"),
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     submitKey: uuid("submit_key"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -86,5 +92,6 @@ export const testimonial = pgTable(
     ),
     check("testimonial_consent_by", sql`(${t.source} = 'form') = (${t.consentBy} is null)`),
     check("testimonial_avatar_size", sql`${t.avatarSize} between 1 and 1048576`),
+    check("testimonial_tags", sql`cardinality(${t.tags}) <= ${sql.raw(String(TAGS_MAX))}`),
   ],
 );

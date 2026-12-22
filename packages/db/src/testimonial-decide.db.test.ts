@@ -136,7 +136,7 @@ describe("the queue's tabs", () => {
     const [a, b, c] = [await sent(p), await sent(p), await sent(p)];
     await setTestimonialStatus(ws, db, p.id, [a, c], "approved");
     await setTestimonialStatus(ws, db, p.id, [b], "rejected");
-    const approved = await testimonialOverview(ws, db, p.id, "approved");
+    const approved = await testimonialOverview(ws, db, p.id, { show: "approved", q: "" });
     expect(approved?.counts).toEqual({ pending: 0, approved: 2, rejected: 1 });
     expect(approved?.total).toBe(3);
     expect(approved?.testimonials.map((t) => t.id)).toEqual([c, a]);
@@ -207,6 +207,6 @@ describe("workspace A cannot decide B's testimonials", () => {
     expect(await deleteTestimonials(b, db, key, pa.id, [id])).toEqual({ deleted: 0, jobId: null });
     expect(await statusOf(id)).toBe("pending");
     expect(await filesJobs(b)).toEqual([]);
-    expect(await testimonialOverview(b, db, pa.id, "approved")).toBeNull();
+    expect(await testimonialOverview(b, db, pa.id, { show: "approved", q: "" })).toBeNull();
   });
 });

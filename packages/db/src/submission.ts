@@ -3,6 +3,7 @@ import type { FormKind } from "@papertwig/core/form-templates";
 import type { InboxView } from "@papertwig/core/inbox";
 import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { addAccountUsage } from "./account.ts";
+import { likePattern } from "./like.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { submission } from "./schema/submission.ts";
@@ -36,11 +37,6 @@ export type InboxQueryInput = {
 };
 
 const STATUS: Record<InboxView, "accepted" | "spam"> = { inbox: "accepted", spam: "spam" };
-
-/** `%` and `_` (and the escape itself) match only themselves in an ILIKE pattern. */
-function likePattern(q: string): string {
-  return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-}
 
 /**
  * One page of a form's responses, newest first. `q` matches the text of any answer or

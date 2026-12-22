@@ -2,9 +2,9 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08-testimonials: slices 1 and 2 merged (PRs #98 and #99, with Phase 7's
-exit gate); slice 3 (approval queue) in PR #100 (`phase8-3-approval`). Next:
-slice 4 (organise), plan first. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
+**Current phase:** 08-testimonials: slices 1 to 3 merged (PRs #98 to #100, with Phase 7's
+exit gate); slice 4 (organise) done on `phase8-4-organise`, not yet pushed. Next:
+slice 5 (from a form response), plan first. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach preview and production with the next deploy; the jobs Worker needs `VOTER_KEY` and `PAGES_URL` set with cf there. Production still needs a deploy before about 28 December
 for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
@@ -18,6 +18,35 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8 slice 4: organise, 2026-12-22
+
+- Project › Testimonials: a search box (words, name, role), a rating menu ("4+ stars": that
+  many and up) and a tag menu, then **Filter** and **Clear**. They are the address
+  (`?q=&rating=&tag=`; the page redirects to the clean one), kept by the tabs and after
+  approving; the tab counts follow them. "No testimonials here match" with **Clear the
+  filters**.
+- Tags: each one's **Tags** dialog (commas between, or pick from the project's 100 most
+  used) and **Add a tag to selected**. Lower case, letters, numbers, spaces and hyphens,
+  up to 30 characters, at most 10 each. A tag on a row filters by it. Private: never on a
+  wall; slice 7 chooses sets with them. Owner and members.
+- Code: core `testimonial-organise.ts`, db `testimonialOverview` (filters, counts, tags),
+  `setTestimonialTags` and `addTestimonialTag` (one `array_append` update), db `like.ts`
+  (the ILIKE escape, now shared with the responses search), app `testimonial-filters.tsx`
+  and `testimonial-tags.tsx`; `tagTestimonialAction` and `addTagAction` are open to
+  members. Migration 0043 (`tags`, a check); applied locally only. No new variables,
+  secrets, bindings or dependencies.
+- Tested: unit 2,114 (tag cleanup: case, NFC accents, spaces, repeats, symbols, 31
+  characters, an 11th tag; the filters: bad values dropped, a long search cut, the clean
+  address and its redirect cases, the messages), db 554 (`testimonial-organise.db.test.ts`:
+  search over words, name and role, `%`, `_` and `\` taken literally, "N and up", one tag
+  whole, combined filters, counts with filters and the total, the project's tags and the
+  100 most used, set and clear tags, add skipping those with it or with 10, the 10-tag
+  check, another project left alone, A/B), full e2e 182 (tags on one, a bad tag refused,
+  one tag for two picked from the project's, a row's tag filtering, search, rating, the
+  clean addresses, filters kept after approving and across tabs, nothing matching then
+  Clear, the tag menu), build (the known vinext warnings), screenshots at 390 and 1440px
+  (the list with tags and filters, both dialogs, nothing matching). Not tested: preview.
 
 ## Phase 8 slice 3: approval queue, 2026-12-22
 

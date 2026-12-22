@@ -1,10 +1,15 @@
 import { canManageWorkspace, pagesHost } from "@papertwig/core";
+import {
+  isCleanQuery,
+  parseTestimonialFilters,
+  testimonialsHref,
+} from "@papertwig/core/testimonial-organise";
 import { testimonialOverview } from "@papertwig/db/testimonial";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import { PlantMark, plantOfTool } from "@papertwig/ui/marks";
 import { ExternalLinkIcon } from "lucide-react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { pagesSite } from "@/lib/server.ts";
 import { CopyButton } from "../../../../copy-button";
 import { projectHref } from "../../../../nav";
@@ -13,7 +18,7 @@ import { withProject } from "../../../../project-context";
 import { CollectionSwitch } from "./collection-form";
 import { ImportTestimonialsForm } from "./import-testimonials";
 import { AddTestimonialForm } from "./own-testimonials";
-import { QUEUE_TABS, TestimonialQueue } from "./testimonial-queue";
+import { TestimonialQueue } from "./testimonial-queue";
 
 export const metadata: Metadata = { title: "Dandelion Testimonials" };
 export const dynamic = "force-dynamic";
@@ -21,8 +26,9 @@ export const dynamic = "force-dynamic";
 // One project's testimonials (Dandelion Testimonials, Phase 8 slices 1 to 3): before
 // anything is collected, an empty state that turns the collection form on; then the form's
 // link and switch, and the approval queue (testimonial-queue.tsx): Waiting, Approved and
-// Rejected, newest first (`?show=`). In both, the owner can add one by hand or import a CSV
-// (slice 2). Owner and members alike; deleting is the owner's.
+// Rejected, newest first (`?show=`), with search, filters and tags (slice 4: `?q=`,
+// `?rating=`, `?tag=`). In both, the owner can add one by hand or import a CSV (slice 2).
+// Owner and members alike; deleting is the owner's.
 
 export default async function TestimonialsPage({
   params,
@@ -33,16 +39,19 @@ export default async function TestimonialsPage({
 }) {
   const { slug } = await params;
   const query = await searchParams;
-  const show = QUEUE_TABS.find((t) => t.key === query.show)?.key ?? "pending";
+  const filters = parseTestimonialFilters(query);
   const { project, overview, owner } = await withProject(
     slug,
     async ({ db, workspace, project }) => ({
       project,
-      overview: await testimonialOverview(workspace.id, db, project.id, show),
+      overview: await testimonialOverview(workspace.id, db, project.id, filters),
       owner: canManageWorkspace(workspace.role),
     }),
   );
   if (!overview) notFound();
+  const base = projectHref(project.slug, "/testimonials");
+  // The search form sends its empty fields too: the clean address says the same.
+  if (!isCleanQuery(query, filters)) redirect(testimonialsHref(base, filters));
   const site = pagesSite();
   const host = pagesHost(site, project.slug);
   const formUrl = `${site.protocol}//${host}/testimonial`;
@@ -75,10 +84,11 @@ export default async function TestimonialsPage({
         {empty ? null : (
           <TestimonialQueue
             projectId={project.id}
-            base={projectHref(project.slug, "/testimonials")}
-            show={show}
+            base={base}
+            filters={filters}
             counts={overview.counts}
             testimonials={overview.testimonials}
+            tags={overview.tags}
             canDelete={owner}
           />
         )}

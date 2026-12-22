@@ -121,7 +121,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `changelog_post` | Slice 6: workspace_id, board_id (within the workspace, cascade), slug (unique per board; fixed once first published), title, body_md (Markdown, at most 20,000 characters), tags (any of new, improved, fixed), status (draft, published), published_at (the first publish, kept through unpublishing; set whenever published, a check), created_at, updated_at; no plan limit; from slice 7: notify_after (no email before it: 10 minutes after going from draft to published), notice_stopped_at (the month's emails ran out while sending) and unique (workspace_id, id) for the two tables below |
 | `changelog_post_idea` | Slice 7: workspace_id, post_id and idea_id (both within the workspace, cascade); primary key (post_id, idea_id); at most 20 a post (core); only the post's board's public ideas are saved |
 | `changelog_notice` | Slice 7: workspace_id, post_id and voter_id (both within the workspace, cascade), sent_at; primary key (post_id, voter_id): a voter is emailed once per post |
-| `testimonial` | Phase 8 slice 1: workspace_id, project_id (within the workspace, cascade), rating (1 to 5), text (1 to 2,000 characters), author_name (1 to 80), author_role (optional, up to 100), avatar_type (PNG, JPEG or WebP) and avatar_size (both or neither; up to 1 MB; not counted in file storage), status (pending, approved, rejected; only approved ones are ever public, slice 7; slice 3's queue sets the last two, either way), consent_at (required, a check), submit_key (unique per project: a retried submit is stored once); avatar in R2 at `w/<workspace>/t/<project>/<id>`; every row counts toward the plan's testimonials. Slice 2: source (form, manual, import), consent_by (the user who ticked the owner's permission box; set exactly when the source is not the form, a check; no foreign key, so it outlives the member) |
+| `testimonial` | Phase 8 slice 1: workspace_id, project_id (within the workspace, cascade), rating (1 to 5), text (1 to 2,000 characters), author_name (1 to 80), author_role (optional, up to 100), avatar_type (PNG, JPEG or WebP) and avatar_size (both or neither; up to 1 MB; not counted in file storage), status (pending, approved, rejected; only approved ones are ever public, slice 7; slice 3's queue sets the last two, either way), consent_at (required, a check), submit_key (unique per project: a retried submit is stored once); avatar in R2 at `w/<workspace>/t/<project>/<id>`; every row counts toward the plan's testimonials. Slice 2: source (form, manual, import), consent_by (the user who ticked the owner's permission box; set exactly when the source is not the form, a check; no foreign key, so it outlives the member). Slice 4: tags (text array, at most 10, a check; cleaned and checked by core `testimonial-organise.ts`; never public) |
 | `wall` | workspace_id, project_id, slug, layout, filters |
 | `webhook_endpoint` | workspace_id, url, secret (sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the endpoint id), active, events (text[], at least one of core `WEBHOOK_EVENTS`; new endpoints all five, those made before Phase 7 slice 10 `form.response.created` only) |
 | `webhook_delivery` | workspace_id, endpoint_id (cascade), event, submission_id and submission_created_at for a response, or subject_id and subject_at (the idea, comment or post, and when the event happened) and detail (a status change's from and to) for a feedback event, one pair or the other (check `webhook_delivery_subject`; no foreign keys: a deleted row leaves its log line), status (pending, delivered, failed, gone, skipped), attempts, next_attempt_at (set only while pending), last_status_code, last_error (a short code), delivered_at; unique (endpoint_id, submission_id, event) and (endpoint_id, event, subject_id, subject_at); its id is the `webhook-id` header |
@@ -777,6 +777,17 @@ count says how many changed. Delete (the owner's, `canManageWorkspace`) locks th
 adds one `files.delete` job naming the photos (`avatars`: project and testimonial ids) in
 the same transaction, and deletes them; the jobs Worker removes those exact keys under the
 outbox row's workspace. Photos stay private (the five-minute link) until slice 7.
+
+**Organising testimonials** (Phase 8 slice 4; core `testimonial-organise.ts`, db
+`testimonialOverview`, `setTestimonialTags` and `addTestimonialTag`). The queue's tab and
+filters are the page's query (`?show=&q=&rating=&tag=`), parsed by core: a value not
+understood is dropped, and an address that is not already clean (the GET form's empty
+fields, a tag in capitals) redirects to the clean one. `q` is one ILIKE over the words,
+name and role (db `like.ts` escapes `%`, `_` and `\`), `rating` is that many stars and
+up, `tag` is `tags @> array[tag]`; the tab counts use the same condition (`count(*)
+filter`), `total` does not. The tag menu offers the project's 100 most used. Adding a tag
+to many is one `update` with `array_append`, skipping rows that have it or have 10.
+Search runs in Postgres, so it covers every row, not only the 100 shown.
 
 **Jobs schedule** (DECISIONS 2026-12-18). Neon's free plan counts every hour the database
 is awake (100 a month a project), and it sleeps after 5 minutes without a query. So the
