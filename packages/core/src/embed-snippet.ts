@@ -1,7 +1,7 @@
 // The HTML a customer pastes to show a form on their own site (Phase 5 slice 1): the form
 // inline, or a button that opens it in a dialog, plus the loader from the project's pages
-// host (apps/widget). Built from the form's hosted address. No Zod, so client code may
-// import it.
+// host (apps/widget). Built from the form's hosted address. Phase 7 slice 9: the feedback
+// launcher, from the same loader. No Zod, so client code may import it.
 
 const escapeHtml = (s: string) =>
   s
@@ -19,4 +19,10 @@ export function embedSnippets(formUrl: string, label: string): { inline: string;
     inline: `<div data-papertwig-form="${slug}"></div>\n${script}`,
     popup: `<button type="button" data-papertwig-popup="${slug}">${escapeHtml(label)}</button>\n${script}`,
   };
+}
+
+/** The feedback launcher for the project whose pages are at `origin` (`https://acme.papertwig.link`). */
+export function launcherSnippet(origin: string): string {
+  const script = `<script src="${escapeHtml(`${new URL(origin).origin}/w.js`)}" async></script>`;
+  return `<div data-papertwig-feedback></div>\n${script}`;
 }

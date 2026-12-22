@@ -4,8 +4,8 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 07-acorn-feedback (plan approved 2026-12-18, in the phase file;
 DECISIONS); slices 1a to 3 merged (PRs #85 to #88; preview deployed 2026-12-18);
-slices 4a to 7 merged (PRs #89 to #93); slice 8 (weekly email digests) built on
-`phase7-8-digests` (not pushed); slice 9 (launcher) next. Production still needs a deploy before about 28 December
+slices 4a to 8 merged (PRs #89 to #94); slice 9 (launcher) built on
+`phase7-9-launcher` (not pushed); slice 10 (webhooks) next. Production still needs a deploy before about 28 December
 for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
 merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77); still open
@@ -18,6 +18,30 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 7 slice 9: launcher, 2026-12-22
+
+- Feedback › Settings › Add to your site gives the code (copy button):
+  `<div data-papertwig-feedback></div>` and the usual `/w.js`. On the owner's site a
+  "What's new" button floats bottom right, with a dot until the visitor opens it after
+  the newest post (one date in that site's localStorage).
+- It opens a drawer on the right (a phone's whole width): the latest 5 posts (date, tags,
+  a short excerpt) and the top 5 open, planned and in-progress ideas with status and
+  votes; "Suggest an idea", "See all ideas", "All updates" and each title open the board
+  in a new tab. Read-only. Closes with ×, Escape or a click outside. Every plan.
+- Nothing shows while the board is closed or locked. All from the KV copies, no queries.
+  Any site may frame `/embed/feedback`; `/embed/feedback/latest` is readable by any site.
+- No new tables, columns, variables or dependencies. The loader is 2.2 KB gzipped (budget
+  5 KB).
+- Not done: opening the drawer counts no view, nor do board pages (PRODUCT says they
+  count): in Phase 9's checks.
+- Tested: unit 2,005 (the excerpt, idea order, the snippet, the dot and stored date, the
+  latest route's answers and headers, framing for `/embed/feedback`), db 505 (unchanged),
+  e2e `feedback-launcher.spec.ts` (the code in Settings, framing and CORS headers, button
+  and dot, drawer contents and order, Escape from inside the frame, the dot gone after
+  reload and back for a newer post, links in a new tab, click outside, phone width, a
+  closed board shows nothing), full e2e 174, build, screenshots at 390 and 1440px.
+  Not tested: Safari and Firefox (Phase 9), a real customer site on preview.
 
 ## Phase 7 slice 8: weekly email digests, 2026-12-22
 

@@ -78,7 +78,8 @@ No new frequent cron touches the database.
    - [ ] A hidden comment is gone from the page, the launcher and webhooks (from the next
          snapshot, within about a minute). The page: done (`comment-owner.db.test.ts`:
          gone from the copy and the count at the forced rebuild; `e2e/feedback.spec.ts`).
-         The launcher (slice 9) and webhooks (slice 10) are ticked there.
+         The launcher: done, it shows no comments at all (slice 9). Webhooks (slice 10)
+         are ticked there.
 5. **Roadmap.** Statuses (open, planned, in progress, shipped, declined) and the roadmap
    view (planned, in progress, shipped).
    Built 2026-12-22 (DECISIONS): the owner sets the status on the idea's dashboard page;
@@ -113,6 +114,13 @@ No new frequent cron touches the database.
          queued while off, unsubscribed and unconfirmed people left out)
 9. **Launcher.** Button (Shadow DOM) with unread dot, and an iframe drawer showing the
    latest changelog posts and open ideas.
+   Built 2026-12-22 (DECISIONS): `<div data-papertwig-feedback>` with the same `/w.js`
+   puts a "What's new" button bottom right; a dot until the visitor opens it after the
+   newest post (one date in the site's localStorage); the drawer (`/embed/feedback`, all
+   of a phone's width) shows the latest 5 posts and the top 5 open, planned and
+   in-progress ideas, read-only, links opening the board in a new tab; nothing while the
+   board is closed or locked; the code in Feedback › Settings › Add to your site; every
+   plan. Opening it counts no view yet (Phase 9).
 10. **Webhooks** for new post, new idea, new comment and status change.
 
 Public pages show a name only if the person gave one ("Someone" otherwise), vote counts

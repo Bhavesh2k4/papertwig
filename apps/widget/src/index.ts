@@ -1,13 +1,16 @@
+import { LAUNCHER, mountLauncher } from "./launcher";
 import { fromFrame } from "./messages";
+import { safe } from "./safe";
 
 // The embed loader (Phase 5 slice 1). Customers load the stable `/w.js` from their project's
 // pages host, which loads this file under a versioned name. It runs on the customer's page,
-// so it stays small and careful: DOM calls only (no innerHTML), no globals, no cookies or
-// storage, and every entry point swallows its own errors so a fault here never breaks the
-// host page.
+// so it stays small and careful: DOM calls only (no innerHTML), no globals, no cookies, no
+// storage but the launcher's one date (launcher.ts), and every entry point swallows its own
+// errors so a fault here never breaks the host page.
 //
 //   <div data-papertwig-form="waitlist"></div>             the form, inline
 //   <button data-papertwig-popup="waitlist">Join</button>   opens the form in a dialog
+//   <div data-papertwig-feedback></div>                    the feedback launcher (launcher.ts)
 //
 // Either takes `data-papertwig-title` for the frame's accessible name. Elements added later
 // (React and other single-page apps) are picked up too. Each form is an iframe of
@@ -30,16 +33,6 @@ const POPUP_CSS =
 
 const FRAME_CSS = "display:block;width:100%;height:480px;border:0";
 
-function safe<A extends unknown[]>(fn: (...args: A) => void): (...args: A) => void {
-  return (...args) => {
-    try {
-      fn(...args);
-    } catch {
-      // Never let a fault reach the host page.
-    }
-  };
-}
-
 function start(): void {
   const script = document.currentScript;
   if (!(script instanceof HTMLScriptElement) || !script.src) return;
@@ -47,12 +40,22 @@ function start(): void {
   const frames = new Set<HTMLIFrameElement>();
   const popups = new WeakMap<Element, HTMLDialogElement>();
 
-  const frameFor = (el: Element, slug: string): HTMLIFrameElement => {
+  let launched = false;
+
+  const makeFrame = (src: string, title: string): HTMLIFrameElement => {
     const frame = document.createElement("iframe");
-    frame.src = `${origin}/embed/${encodeURIComponent(slug)}`;
-    frame.title = el.getAttribute(TITLE) || "Form";
-    frame.style.cssText = FRAME_CSS;
+    frame.src = src;
+    frame.title = title;
     frames.add(frame);
+    return frame;
+  };
+
+  const frameFor = (el: Element, slug: string): HTMLIFrameElement => {
+    const frame = makeFrame(
+      `${origin}/embed/${encodeURIComponent(slug)}`,
+      el.getAttribute(TITLE) || "Form",
+    );
+    frame.style.cssText = FRAME_CSS;
     return frame;
   };
 
@@ -64,6 +67,12 @@ function start(): void {
       const frame = frameFor(el, slug);
       frame.loading = "lazy";
       el.appendChild(frame);
+    }
+    const launcher = document.querySelector(`[${LAUNCHER}]:not([${SEEN}])`);
+    if (launcher && !launched) {
+      launched = true;
+      launcher.setAttribute(SEEN, "");
+      mountLauncher(launcher, origin, makeFrame).catch(() => {});
     }
   });
 

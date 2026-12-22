@@ -96,7 +96,8 @@ disposable email domains.
 ## 2. Acorn Feedback (ideas, roadmap, changelog tab)
 
 - Markdown posts with tags, draft and publish, hosted page, RSS feed.
-- Embed: launcher button with unread dot, drawer with latest posts.
+- Embed: launcher button with unread dot, drawer with latest posts and top ideas
+  (read-only; its links open the board). Every plan.
 - One board per project, at `<project>.papertwig.link/feedback` (and a customer domain).
 - Visitors submit ideas into an **approval queue** and upvote approved ones.
 - One vote per verified voter per idea; a vote counts once the voter confirms their email

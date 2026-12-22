@@ -2,7 +2,7 @@ import { log } from "@papertwig/platform/log";
 import { REQUEST_ID_HEADER, requestId } from "@papertwig/platform/request-id";
 import { type NextRequest, NextResponse } from "next/server";
 import { CHALLENGE_PATH, challengeParent } from "@/lib/challenge.ts";
-import { embedAncestors, embedSlug } from "@/lib/embed-policy.ts";
+import { ancestorsFor, embedAncestors, embedSlug } from "@/lib/embed-policy.ts";
 import { loadPublishedForm } from "@/lib/published-form.ts";
 import { securityHeaders } from "@/lib/security-headers.ts";
 import { pagesSite, withPagesDb } from "@/lib/server.ts";
@@ -11,7 +11,8 @@ import { pagesSite, withPagesDb } from "@/lib/server.ts";
 // request header, so server code and onRequestError can log it, and returned to the
 // client, so a person reporting a problem can quote it. A client's own value is replaced.
 // Then the security headers, per path (lib/security-headers.ts); an embedded form's
-// allowed sites are looked up here, since a page cannot set its own headers.
+// allowed sites are looked up here, since a page cannot set its own headers. Any site may
+// frame the feedback launcher's drawer (`/embed/feedback`).
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const id = requestId(request.headers);
   const headers = new Headers(request.headers);
@@ -33,7 +34,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       ? await challengeAncestors(request.nextUrl.searchParams, host, formAncestors, onError)
       : slug === null
         ? undefined
-        : await formAncestors(slug);
+        : await ancestorsFor(slug, formAncestors);
   for (const [name, value] of Object.entries(securityHeaders(path, ancestors))) {
     response.headers.set(name, value);
   }

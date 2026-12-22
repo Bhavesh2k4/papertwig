@@ -68,6 +68,9 @@ written in PROGRESS. A failure becomes a fix in this phase.
 - [ ] Phase 5 slice 4: private and local webhook addresses are blocked, including via
       redirects (the code blocks them and never follows redirects; check on preview).
 - [ ] Phase 5 slice 6: text contrast at least 4.5:1 for every theme and colour choice.
+- [ ] Phase 7: board pages and the feedback launcher's drawer count no views yet, though
+      PRODUCT "Views" counts them (slice 9, DECISIONS 2026-12-22). Count them, or change
+      PRODUCT.
 
 **Plans and limits** (needs billing from Phase 6)
 

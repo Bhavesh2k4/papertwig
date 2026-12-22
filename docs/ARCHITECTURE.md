@@ -61,7 +61,12 @@ Phase 0 proves it with our real needs. To keep an exit:
 `apps/widget` is a tiny vanilla TypeScript loader. It injects iframes that point
 at `apps/pages` (`/embed/<form>`), so the same React pages serve both hosted and embedded
 views and customer sites never run our UI code in their own origin. The pages Worker
-builds it (a Vite plugin in its config) and serves it on each project's host.
+builds it (a Vite plugin in its config) and serves it on each project's host. The same
+loader puts the feedback launcher (Phase 7 slice 9) on a site: a "What's new" button in a
+shadow root, which asks `/embed/feedback/latest` (the newest post's date, from the
+changelog's KV copy, CORS `*`, cached five minutes; 404 while the board is closed) and
+opens `/embed/feedback` in a drawer. Its one stored value is the date the visitor last
+opened it, in the customer site's localStorage.
 
 `apps/docs` is the customer docs on `docs.papertwig.com`: static pages built by Starlight
 (Astro) and served by an assets-only Worker with no bindings or secrets. It shares only the
@@ -707,6 +712,11 @@ past them and the count goes up, and a full batch queues the next job. When the 
 runs out the week stops (`digest_stopped_at`), the rest skipped. Links come from the jobs
 Worker's `PAGES_URL` and the board's project; the unsubscribe link is slice 7's, which
 stops both kinds of update email.
+The launcher (slice 9; core `launcher.ts`, widget `launcher.ts`, pages `embed/feedback`):
+`/embed/feedback` renders the latest 5 posts of the changelog copy (a plain-text excerpt
+of each) and the top 5 open, planned or in-progress ideas of the board snapshot, so
+opening it queries no database; `/embed/feedback/latest` answers the newest post's date.
+Both are not found while the board is closed or locked.
 
 **Jobs schedule** (DECISIONS 2026-12-18). Neon's free plan counts every hour the database
 is awake (100 a month a project), and it sleeps after 5 minutes without a query. So the
@@ -782,7 +792,8 @@ pages. Rules and reasons: `DECISIONS.md` (slice 6).
 - Host-only, `HttpOnly`, `Secure` session cookies on the app domain.
 - App and pages forbid framing. Only `/embed/<form>` on pages allows it: the form's
   allowed sites, or any site when the owner lists none (`frame-ancestors`, set by the
-  pages proxy). `/api/challenge` (Turnstile for a custom domain) may be framed only by the
+  pages proxy). Any site may frame the read-only launcher drawer `/embed/feedback`
+  (`feedback` is a reserved form slug). `/api/challenge` (Turnstile for a custom domain) may be framed only by the
   project's own listed custom domain, plus the embed's sites when embedded.
 - Sanitise rendered markdown; no raw HTML. No SVG uploads.
 - Uploads: type checked on the bytes, size and storage limits, served only from the
