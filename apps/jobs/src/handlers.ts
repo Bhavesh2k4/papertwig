@@ -17,6 +17,8 @@ import {
   SnapshotDeletePayload,
   WaitlistPositionsPayload,
   WaitlistVerifyPayload,
+  WallDeletePayload,
+  WallSnapshotPayload,
   WebhookFanoutPayload,
   WebhookFeedbackPayload,
 } from "@papertwig/core";
@@ -49,11 +51,13 @@ import { log } from "@papertwig/platform/log";
 import {
   deleteBoards,
   deleteSnapshots,
+  deleteWalls,
   type SnapshotStore,
   writeBoard,
   writeChangelog,
   writeIdeaComments,
   writeSnapshot,
+  writeWall,
 } from "@papertwig/platform/snapshots";
 import { type ChangelogNoticeDeps, changelogNoticeHandlers } from "./changelog-notice.ts";
 import { type FeedbackDigestDeps, feedbackDigestHandlers } from "./feedback-digest.ts";
@@ -73,6 +77,12 @@ type ReadLive = (
 ) => Promise<{ versionId: string; schema: unknown } | null>;
 
 /** Clears the board's waiting mark and reads it, in `tx` (db public-board.ts); null if gone. */
+/** Takes a testimonial wall for its copy (db wall-build.ts); null when it is gone. */
+type TakeWall = (
+  tx: Tx,
+  wallId: string,
+) => Promise<{ projectSlug: string; wallSlug: string; snapshot: unknown } | null>;
+
 type TakeBoard = (
   tx: Tx,
   boardId: string,
@@ -138,6 +148,7 @@ export function createHandlers(deps: {
   kv: SnapshotStore;
   readLive: ReadLive;
   takeBoard: TakeBoard;
+  takeWall: TakeWall;
   files: FileStore;
   claimDigest: ClaimDigest;
   owners: Owners;
@@ -205,6 +216,20 @@ export function createHandlers(deps: {
       const parsed = BoardDeletePayload.safeParse(job.data);
       if (!parsed.success) throw new PermanentError("invalid_payload");
       await deleteBoards(deps.kv, parsed.data.projectSlugs);
+    },
+    // A testimonial wall (Phase 8 slice 7), written as it is now, as boards are; the wall row
+    // stays locked until the job commits, after the write (takeWallForSnapshot).
+    "wall.snapshot": async (job, tx) => {
+      const parsed = WallSnapshotPayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      const built = await deps.takeWall(tx, parsed.data.wallId);
+      if (!built) return; // deleted: its wall.delete job cleans up
+      await writeWall(deps.kv, built.projectSlug, built.wallSlug, built.snapshot);
+    },
+    "wall.delete": async (job) => {
+      const parsed = WallDeletePayload.safeParse(job.data);
+      if (!parsed.success) throw new PermanentError("invalid_payload");
+      await deleteWalls(deps.kv, parsed.data.walls, parsed.data.projectSlugs);
     },
     // A vote's confirmation link (Phase 7 slice 1b), as for a waitlist signup: from the
     // account's email allowance; over it, nothing is sent and the vote waits.

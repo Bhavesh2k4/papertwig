@@ -53,6 +53,7 @@ import {
 import { saveDailyStats } from "@papertwig/db/stats-rollup";
 import { queueViewsNotices } from "@papertwig/db/views-notice";
 import { queueDuePositions, recalculatePositions } from "@papertwig/db/waitlist-position";
+import { takeWallForSnapshot } from "@papertwig/db/wall-build";
 import {
   claimDueDeliveries,
   fanOutWebhooks,
@@ -179,6 +180,7 @@ export default {
       kv: env.SNAPSHOTS,
       readLive: readSnapshotSource,
       takeBoard: takeBoardForSnapshot,
+      takeWall: takeWallForSnapshot,
       files: env.UPLOADS,
       claimDigest: claimResponseDigest,
       owners: workspaceOwners,

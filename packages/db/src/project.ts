@@ -10,8 +10,10 @@ import { customDomain } from "./schema/custom-domain.ts";
 import { board } from "./schema/feedback.ts";
 import { form } from "./schema/form.ts";
 import { project, projectStar } from "./schema/project.ts";
+import { testimonialWall } from "./schema/testimonial.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { queueAvatarsDelete } from "./testimonial.ts";
+import { projectsWithWalls, queueAccountWalls, queueWallsDelete } from "./wall-build.ts";
 
 // Tenant repository for projects. Every function takes the workspace id first and scopes
 // every statement by it, so a project id from another workspace reads as not found and
@@ -206,13 +208,22 @@ export async function deleteProject(
     );
     const boardJob = await queueBoardDelete(tx, key, workspaceId, slugs);
     if (boardJob) jobIds.push(boardJob);
+    const wallsJob = await queueWallsDelete(tx, key, workspaceId, {
+      projectSlugs: await projectsWithWalls(
+        tx,
+        and(eq(testimonialWall.workspaceId, workspaceId), eq(testimonialWall.projectId, id)) ??
+          sql`false`,
+      ),
+    });
+    if (wallsJob) jobIds.push(wallsJob);
     const rows = await tx
       .delete(project)
       .where(and(eq(project.workspaceId, workspaceId), eq(project.id, id)))
       .returning({ id: project.id });
     if (rows.length === 0) return { ok: false, error: "not_found" };
-    // One project fewer can unlock a newer one of the account: its board shows again.
+    // One project fewer can unlock a newer one of the account: its board and walls show again.
     jobIds.push(...(await queueAccountBoards(tx, key, { workspaceId })));
+    jobIds.push(...(await queueAccountWalls(tx, key, { workspaceId })));
     return { ok: true, jobIds };
   });
 }

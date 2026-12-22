@@ -28,6 +28,8 @@ export const OutboxTopic = z.enum([
   "changelog.notify",
   "board.digest",
   "webhook.feedback",
+  "wall.snapshot",
+  "wall.delete",
 ]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 
@@ -104,6 +106,24 @@ export type BoardSnapshotPayload = z.infer<typeof BoardSnapshotPayload>;
 // workspace was deleted). Their KV copies go; deleting a key never written is harmless.
 export const BoardDeletePayload = z.object({ projectSlugs: z.array(z.string().min(1)).min(1) });
 export type BoardDeletePayload = z.infer<typeof BoardDeletePayload>;
+
+// Payload of `wall.snapshot` (Phase 8 slice 7): build a testimonial wall's public copy and
+// write it to KV (`wall/<project slug>/<wall slug>`). As for boards, the job reads the wall
+// as it is then, so a late or repeated job writes what is current.
+export const WallSnapshotPayload = z.object({ wallId: z.uuid() });
+export type WallSnapshotPayload = z.infer<typeof WallSnapshotPayload>;
+
+// Payload of `wall.delete`: walls deleted or moved to another address (`walls`), and
+// projects deleted with all their walls (`projectSlugs`, by key prefix). Their KV copies
+// go; deleting a key never written is harmless.
+const WallKey = z.object({ projectSlug: z.string().min(1), wallSlug: z.string().min(1) });
+export const WallDeletePayload = z
+  .object({
+    walls: z.array(WallKey).max(100).default([]),
+    projectSlugs: z.array(z.string().min(1)).default([]),
+  })
+  .refine((p) => p.walls.length + p.projectSlugs.length > 0);
+export type WallDeletePayload = z.infer<typeof WallDeletePayload>;
 
 // Payload of `board.verify_email` (Phase 7 slice 1b): the link that confirms a voter's
 // email and this browser's waiting votes. Sealed in the row (a live link and the address).

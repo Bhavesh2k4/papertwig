@@ -5,6 +5,14 @@ import {
 } from "@papertwig/core/testimonial";
 import { TAGS_MAX } from "@papertwig/core/testimonial-organise";
 import { HANDLE_MAX, POST_URL_MAX, SOCIAL_PLATFORMS } from "@papertwig/core/testimonial-post";
+import {
+  WALL_LAYOUTS,
+  WALL_PICKED_MAX,
+  WALL_PICKS,
+  WALL_SITES_MAX,
+  WALL_SLUG_MAX,
+  WALL_THEMES,
+} from "@papertwig/core/testimonial-wall";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -133,5 +141,68 @@ export const testimonial = pgTable(
     ),
     check("testimonial_avatar_size", sql`${t.avatarSize} between 1 and 1048576`),
     check("testimonial_tags", sql`cardinality(${t.tags}) <= ${sql.raw(String(TAGS_MAX))}`),
+  ],
+);
+
+const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
+
+// Slice 7: a wall shows the project's approved testimonials in public, at
+// `/testimonials/<slug>` on the project's pages host and in an embed (core
+// testimonial-wall.ts). `pick` says which: all, those with any of `tags` and at least
+// `min_rating` (filter), or `picked` (by hand; ids, not foreign keys: a deleted or
+// rejected testimonial is simply not shown). `sites` are the embed's allowed sites as CSP
+// sources, checked by core. At most WALLS_PER_PROJECT per project, counted under the
+// project's row lock (db testimonial-wall.ts). `snapshot_queued_at` coalesces rebuilds, as
+// the board's does. Rows go with their project (cascade); the delete job removes copies.
+export const testimonialWall = pgTable(
+  "testimonial_wall",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").notNull(),
+    name: text("name").notNull(),
+    slug: text("slug").notNull(),
+    layout: text("layout", { enum: WALL_LAYOUTS }).notNull(),
+    pick: text("pick", { enum: WALL_PICKS }).notNull(),
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    minRating: smallint("min_rating"),
+    picked: uuid("picked").array().notNull().default(sql`'{}'::uuid[]`),
+    theme: text("theme").notNull().default("plain"),
+    sites: text("sites").array().notNull().default(sql`'{}'::text[]`),
+    snapshotQueuedAt: timestamp("snapshot_queued_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    foreignKey({
+      name: "testimonial_wall_project_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [project.workspaceId, project.id],
+    }).onDelete("cascade"),
+    unique("testimonial_wall_project_slug_unique").on(t.projectId, t.slug),
+    index("testimonial_wall_workspace_project_idx").on(t.workspaceId, t.projectId),
+    check("testimonial_wall_name_length", sql`char_length(${t.name}) between 1 and 60`),
+    check(
+      "testimonial_wall_slug",
+      sql`char_length(${t.slug}) <= ${sql.raw(String(WALL_SLUG_MAX))} and ${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`,
+    ),
+    check("testimonial_wall_layout", sql`${t.layout} in (${inList(WALL_LAYOUTS)})`),
+    check("testimonial_wall_pick", sql`${t.pick} in (${inList(WALL_PICKS)})`),
+    check("testimonial_wall_theme", sql`${t.theme} in (${inList(WALL_THEMES)})`),
+    check("testimonial_wall_min_rating", sql`${t.minRating} between 1 and 5`),
+    check("testimonial_wall_tags", sql`cardinality(${t.tags}) <= ${sql.raw(String(TAGS_MAX))}`),
+    check(
+      "testimonial_wall_picked",
+      sql`cardinality(${t.picked}) <= ${sql.raw(String(WALL_PICKED_MAX))}`,
+    ),
+    check(
+      "testimonial_wall_sites",
+      sql`cardinality(${t.sites}) <= ${sql.raw(String(WALL_SITES_MAX))}`,
+    ),
   ],
 );

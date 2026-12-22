@@ -127,3 +127,51 @@ export async function writeChangelog(
 ): Promise<void> {
   await kv.put(changelogKey(projectSlug), JSON.stringify(changelog));
 }
+
+// A testimonial wall (Phase 8 slice 7), keyed by project and wall slug, so the pages
+// Worker finds it from the host and path without a query. Rebuilt in place by the jobs
+// Worker after each change that may alter what it shows.
+
+const wallsPrefix = (projectSlug: string) => `wall/${projectSlug}/`;
+
+export function wallKey(projectSlug: string, wallSlug: string): string {
+  return `${wallsPrefix(projectSlug)}${wallSlug}`;
+}
+
+/** The stored wall, or null when there is no copy. */
+export async function readWall(
+  kv: SnapshotStore,
+  projectSlug: string,
+  wallSlug: string,
+): Promise<unknown> {
+  return (await kv.get(wallKey(projectSlug, wallSlug), "json")) ?? null;
+}
+
+export async function writeWall(
+  kv: SnapshotStore,
+  projectSlug: string,
+  wallSlug: string,
+  wall: unknown,
+): Promise<void> {
+  await kv.put(wallKey(projectSlug, wallSlug), JSON.stringify(wall));
+}
+
+/**
+ * Deletes single walls' copies, and every wall of `projectSlugs` (listed by prefix).
+ * Deleting a key that does not exist succeeds, so a repeated job is harmless.
+ */
+export async function deleteWalls(
+  kv: SnapshotStore,
+  walls: { projectSlug: string; wallSlug: string }[],
+  projectSlugs: string[],
+): Promise<void> {
+  for (const w of walls) await kv.delete(wallKey(w.projectSlug, w.wallSlug));
+  for (const slug of projectSlugs) {
+    let cursor: string | undefined;
+    do {
+      const page = await kv.list({ prefix: wallsPrefix(slug), ...(cursor ? { cursor } : {}) });
+      for (const k of page.keys) await kv.delete(k.name);
+      cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor);
+  }
+}

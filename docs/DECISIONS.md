@@ -2,6 +2,44 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-23: Phase 8 slice 7 (walls and widgets)
+
+- Owner (2026-12-23):
+  - **One PR** for the masonry wall, carousel and single embed, hosted and embedded.
+  - **Each wall at `/testimonials/<wall>`** on the project's host; the embed at
+    `/embed/testimonials/<wall>`.
+  - **View counts deferred** to Phase 9, as the board's.
+  - **20 walls a project** on every plan, a core constant (`WALLS_PER_PROJECT`), not a
+    plan limit.
+  - **Review markup my choice**: one `Product` JSON-LD on the hosted wall (the project's
+    name, the rated cards as `Review`s and their `AggregateRating`); posts and unrated
+    cards are left out, and no script when nothing is rated. None on the embed (Google
+    reads it from the host page, not a frame). Why `Product`: Google shows review
+    snippets for `Product`, not for `Organization` reviews a business writes about
+    itself; the owner should still check Google's self-serving review rules apply to
+    their case. Change if: Google drops the snippet or penalises it.
+  - **No autoplay**: Previous and Next, keys and touch only.
+- Also decided while building, for the owner to check:
+  - **`/testimonials` alone is not a page.** It is a reserved form slug, so it is not
+    found, rather than showing the first wall. Change if: owners want a default wall.
+  - **A copy in KV** (`wall/<project>/<wall>`), rebuilt as the board's: the owner's changes
+    at once; an approved testimonial approved, unapproved, deleted or retagged rebuilds the
+    project's walls. So `setTestimonialStatus`, `deleteTestimonials`, `setTestimonialTags`
+    and `addTestimonialTag` now take the seal key and run in one transaction, returning the
+    job ids to enqueue.
+  - **A project rename doesn't rebuild its walls** (boards have the same gap); the new
+    name shows at the next rebuild. Change if: owners notice.
+  - **Approved photos are public** at `/files/testimonial/<id>` on the pages host, cached
+    for an hour, so one may linger in caches up to an hour after being unapproved; others
+    stay behind the five-minute link.
+  - **Sites to embed**: the form's rules (none listed: any site; up to 20). The proxy reads
+    the wall's copy for `frame-ancestors`, and the page reads it again (two KV reads a
+    view). Change if: KV reads cost.
+  - **Up to 100 cards** a wall (newest first) and 100 picked by hand; tags any-of, rating
+    at least; the dashboard offers the 200 newest approved to pick from.
+  - **Look**: plain or a form theme's preset, by key.
+- Change if: owners want more than 100 cards (paging), or view counts sooner.
+
 ## 2026-12-22: Phase 8 slice 6 (social posts)
 
 - Brand rules checked first, as the phase file asks (2026-12-22, reading each platform's

@@ -6,12 +6,16 @@
 // style their frame with it too.
 
 import type { FormDefinition } from "@papertwig/core";
-import { themeColours, themeFont } from "@papertwig/core/form-theme";
+import { type FormTheme, themeColours, themeFont } from "@papertwig/core/form-theme";
 import type { CSSProperties } from "react";
 
 /** The theme as an inline style, or undefined for the default look (theme.css as is). */
 export function themeStyle(def: FormDefinition | undefined): CSSProperties | undefined {
-  const theme = def?.settings?.theme;
+  return themeStyleOf(def?.settings?.theme);
+}
+
+/** The same for a theme alone, such as a testimonial wall's look (Phase 8 slice 7). */
+export function themeStyleOf(theme: FormTheme | undefined): CSSProperties | undefined {
   const colours = themeColours(theme);
   const font = themeFont(theme);
   if (!colours && !font) return undefined;

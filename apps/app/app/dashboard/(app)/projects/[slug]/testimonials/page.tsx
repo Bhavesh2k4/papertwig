@@ -20,6 +20,7 @@ import { CollectionSwitch } from "./collection-form";
 import { ImportTestimonialsForm } from "./import-testimonials";
 import { AddTestimonialForm } from "./own-testimonials";
 import { TestimonialQueue } from "./testimonial-queue";
+import { TestimonialsNav } from "./testimonials-nav";
 
 export const metadata: Metadata = { title: "Dandelion Testimonials" };
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ export const dynamic = "force-dynamic";
 // link and switch, and the approval queue (testimonial-queue.tsx): Waiting, Approved and
 // Rejected, newest first (`?show=`), with search, filters and tags (slice 4: `?q=`,
 // `?rating=`, `?tag=`). In both, the owner can add one by hand or import a CSV (slice 2).
-// Owner and members alike; deleting is the owner's.
+// Owner and members alike; deleting is the owner's. Slice 7: a Walls section beside it.
 
 export default async function TestimonialsPage({
   params,
@@ -76,6 +77,7 @@ export default async function TestimonialsPage({
   return (
     <PageFrame actions={viewForm}>
       <div data-tool="testimonials" className="grid gap-6">
+        <TestimonialsNav base={base} current="list" />
         {empty ? (
           <EmptyIntro projectId={project.id} host={host} />
         ) : (

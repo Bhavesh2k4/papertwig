@@ -108,6 +108,8 @@ export {
   THANK_YOU_EVERY_MS,
   WaitlistPositionsPayload,
   WaitlistVerifyPayload,
+  WallDeletePayload,
+  WallSnapshotPayload,
   WebhookFanoutPayload,
   WebhookFeedbackPayload,
 } from "./outbox.ts";

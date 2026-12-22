@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { ancestorsFor, embedAncestors, embedSlug } from "./embed-policy.ts";
+import {
+  ancestorsFor,
+  embedAncestors,
+  embedSlug,
+  wallEmbedAncestors,
+  wallEmbedSlug,
+} from "./embed-policy.ts";
 
 const form = (settings?: Record<string, unknown>) => async () => ({
   definition: settings ? { settings } : {},
@@ -64,5 +70,43 @@ describe("embedAncestors", () => {
       }, onError),
     ).toBe("'none'");
     expect(onError).toHaveBeenCalledWith(boom);
+  });
+});
+
+describe("wall embeds (slice 7)", () => {
+  it("reads the wall from /embed/testimonials/<wall> only; no form embed path is one", () => {
+    expect(wallEmbedSlug("/embed/testimonials/home")).toBe("home");
+    for (const path of [
+      "/embed/testimonials/",
+      "/embed/testimonials",
+      "/embed/testimonials/a/b",
+      "/testimonials/home",
+      "/embed/home",
+    ]) {
+      expect(wallEmbedSlug(path), path).toBeNull();
+    }
+    // Deeper than a form's embed, so it never reads as one.
+    expect(embedSlug("/embed/testimonials/home")).toBeNull();
+  });
+
+  it("lets the wall's sites frame it, any site when none, none when locked, gone or failing", async () => {
+    const onError = vi.fn();
+    const wall =
+      (sites: string[], state: "open" | "locked" = "open") =>
+      async () => ({
+        snapshot: { sites, state },
+      });
+    expect(await wallEmbedAncestors(wall([]), onError)).toBe("*");
+    expect(
+      await wallEmbedAncestors(wall(["https://example.com", "https://*.acme.io"]), onError),
+    ).toBe("https://example.com https://*.acme.io");
+    expect(await wallEmbedAncestors(wall([], "locked"), onError)).toBe("'none'");
+    expect(await wallEmbedAncestors(async () => null, onError)).toBe("'none'");
+    expect(onError).not.toHaveBeenCalled();
+    const boom = async () => {
+      throw new Error("kv down");
+    };
+    expect(await wallEmbedAncestors(boom, onError)).toBe("'none'");
+    expect(onError).toHaveBeenCalledTimes(1);
   });
 });

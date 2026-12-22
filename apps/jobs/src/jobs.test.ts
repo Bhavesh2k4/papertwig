@@ -40,6 +40,7 @@ const deps = {
   kv: noKv,
   readLive: async () => null,
   takeBoard: async () => null,
+  takeWall: async () => null,
   files: noFiles,
   claimDigest: async () => null,
   owners: async () => [],
@@ -452,6 +453,7 @@ describe("snapshot handlers", () => {
         return live;
       },
       takeBoard: deps.takeBoard,
+      takeWall: deps.takeWall,
       files: noFiles,
       claimDigest: deps.claimDigest,
       owners: deps.owners,
@@ -603,6 +605,64 @@ describe("snapshot handlers", () => {
     await expect(at("board.snapshot", { boardId: "nope" })).rejects.toBeInstanceOf(PermanentError);
     await expect(at("board.snapshot", { boardId }, null)).rejects.toBeInstanceOf(PermanentError);
     await expect(at("board.delete", { projectSlugs: [] })).rejects.toBeInstanceOf(PermanentError);
+  });
+
+  it("wall.snapshot writes the wall under its project and wall slug; nothing when it is gone", async () => {
+    const wallId = "0190a000-0000-7000-8000-00000000ba11";
+    const snapshot = { v: 1, state: "open", cards: [] };
+    const { data, at } = boardSetup(null);
+    await at("wall.snapshot", { wallId });
+    expect(data.size).toBe(0);
+    const takes: unknown[][] = [];
+    const handlers = createHandlers({
+      ...deps,
+      send: vi.fn(),
+      from: "x",
+      kv: {
+        get: async () => null,
+        put: async (k, v) => {
+          data.set(k, v);
+        },
+        delete: async (k) => {
+          data.delete(k);
+        },
+        list: listOf(data),
+      },
+      takeWall: async (...args) => {
+        takes.push(args);
+        return { projectSlug: "acme", wallSlug: "home", snapshot };
+      },
+    });
+    const job_ = { ...job({ wallId }), topic: "wall.snapshot" as const, workspaceId: ws };
+    await handlers["wall.snapshot"](job_, tx);
+    await handlers["wall.snapshot"](job_, tx); // repeated: same result
+    expect(takes).toEqual([
+      [tx, wallId],
+      [tx, wallId],
+    ]);
+    expect([...data]).toEqual([["wall/acme/home", JSON.stringify(snapshot)]]);
+    await expect(at("wall.snapshot", { wallId: "nope" })).rejects.toBeInstanceOf(PermanentError);
+    await expect(at("wall.snapshot", { wallId }, null)).rejects.toBeInstanceOf(PermanentError);
+  });
+
+  it("wall.delete removes single walls and every wall of a project, and is safe to repeat", async () => {
+    const { data, at } = boardSetup(null);
+    for (const k of ["wall/acme/home", "wall/acme/old", "wall/acme/x", "wall/other/home"]) {
+      data.set(k, "{}");
+    }
+    data.set("board/acme", "{}");
+    const moved = { walls: [{ projectSlug: "acme", wallSlug: "old" }] };
+    await at("wall.delete", moved);
+    await at("wall.delete", moved);
+    expect([...data.keys()].sort()).toEqual([
+      "board/acme",
+      "wall/acme/home",
+      "wall/acme/x",
+      "wall/other/home",
+    ]);
+    await at("wall.delete", { projectSlugs: ["acme", "never-written"] });
+    expect([...data.keys()].sort()).toEqual(["board/acme", "wall/other/home"]);
+    await expect(at("wall.delete", {})).rejects.toBeInstanceOf(PermanentError);
   });
 
   it("refuses malformed payloads and a snapshot job with no workspace", async () => {

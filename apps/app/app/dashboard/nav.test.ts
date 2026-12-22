@@ -73,6 +73,25 @@ describe("project routes", () => {
       },
       { label: "Changelog post" },
     ]);
+    const testimonials = {
+      label: "Dandelion Testimonials",
+      href: "/dashboard/projects/acme/testimonials",
+      tool: "testimonials",
+    };
+    expect(crumbsFor("/dashboard/projects/acme/testimonials/walls", projects)).toEqual([
+      { label: "Acme", href: "/dashboard/projects/acme" },
+      testimonials,
+      { label: "Walls" },
+    ]);
+    expect(crumbsFor("/dashboard/projects/acme/testimonials/walls/new", projects)).toEqual([
+      { label: "Acme", href: "/dashboard/projects/acme" },
+      testimonials,
+      { label: "Walls", href: "/dashboard/projects/acme/testimonials/walls" },
+      { label: "New wall" },
+    ]);
+    expect(
+      crumbsFor(`/dashboard/projects/acme/testimonials/walls/${id(1)}`, projects).at(-1),
+    ).toEqual({ label: "Wall" });
     expect(crumbsFor("/dashboard/projects/other", projects)).toEqual([]);
     expect(crumbsFor("/dashboard/projects", projects)).toEqual([{ label: "All projects" }]);
     expect(crumbsFor("/dashboard/settings/webhooks", projects)).toEqual([{ label: "Settings" }]);

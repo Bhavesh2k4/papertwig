@@ -39,6 +39,20 @@ product reference (ideas only; no text or code copied).
 7. **Walls and widgets.** Masonry wall, carousel and a single-testimonial embed; hosted
    and embedded. Several of each, each showing a chosen set (by tag, rating or by hand).
    Review markup on the hosted wall for search engines.
+   Owner (2026-12-23): one PR; each wall at `/testimonials/<wall>`; view counts deferred
+   (Phase 9, as the board's); 20 walls a project; review markup my choice (a `Product`
+   with the rated testimonials); no autoplay.
+   - [x] Only approved testimonials are public, without tags, emails or consent. (db
+         `testimonial-wall.db.test.ts`: approved only, no private fields;
+         `e2e/testimonial-wall.spec.ts`)
+   - [x] A wall shows its chosen set: by tag and rating (posts left out by a rating), by
+         hand, or the newest one. (db `testimonial-wall.db.test.ts`, the e2e)
+   - [x] Embedding follows the wall's sites. (pages `embed-policy.test.ts`, the e2e:
+         `frame-ancestors *`, then `https://example.com`, a bad site refused)
+   - [x] Review markup holds rated testimonials only, escaped. (core
+         `testimonial-wall.test.ts`, the e2e reads the JSON-LD)
+   - [x] Workspace A cannot read or write B's walls. (db `testimonial-wall.db.test.ts`)
+   - [x] The carousel works by keyboard and never moves by itself. (the e2e)
 8. Optional YouTube or Loom link, allow-listed hosts only.
 
 **Not now:** video hosting or recording in the browser, importing from other platforms (no

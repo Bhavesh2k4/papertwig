@@ -228,6 +228,12 @@ lands in that tool after sign-in.
 - Customer logo and one brand colour. Compute a readable text colour for it.
 - Large touch targets (44px), Enter to continue in step mode, visible progress.
 - Badge is small and quiet. No other advertising.
+- Testimonial walls (Phase 8 slice 7) take a form theme's look. A card: stars (none for a
+  post), the words, then photo or initials, name and role or handle; a post adds its
+  platform's small mark, the date and "View on X ↗", never the platform's colours or
+  layout. Wall: CSS columns (one, two at 640px, three at 1024px). Carousel: a snapping
+  row that scrolls by touch, keys or Previous and Next, never by itself, no motion with
+  reduced motion. Single: one centred card.
 
 ## Customer docs (docs.papertwig.com)
 

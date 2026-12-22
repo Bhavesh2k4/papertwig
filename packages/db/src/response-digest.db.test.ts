@@ -293,6 +293,8 @@ describe("a mail failure through the outbox", () => {
       "changelog.notify": none,
       "board.digest": none,
       "webhook.feedback": none,
+      "wall.snapshot": none,
+      "wall.delete": none,
       "workspace.response_digest": async (job, tx) => {
         await tx.transaction(async (sp) => {
           const digest = await claimResponseDigest(sp, job.workspaceId ?? "");

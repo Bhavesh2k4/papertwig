@@ -1,3 +1,4 @@
+import { importSealKey } from "@papertwig/core";
 import type { TestimonialStatus } from "@papertwig/core/testimonial";
 import type { TestimonialFilters } from "@papertwig/core/testimonial-organise";
 import { eq } from "drizzle-orm";
@@ -18,6 +19,7 @@ import { ensureWorkspace } from "./workspace.ts";
 // Dandelion Testimonials, slice 4: search, the filters by rating and tag, the project's
 // tags, setting one testimonial's tags and adding one tag to many; A/B isolation.
 
+const key = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(6))));
 let drop: () => Promise<void>;
 let url: string;
 let client: Client;
@@ -181,9 +183,11 @@ describe("setTestimonialTags", () => {
     const ws = await person();
     const p = await project(ws);
     const id = await row(ws, p, { tags: ["old"] });
-    expect(await setTestimonialTags(ws, db, p.id, id, ["pricing", "launch"])).toBe(true);
+    expect((await setTestimonialTags(ws, db, key, p.id, id, ["pricing", "launch"])).saved).toBe(
+      true,
+    );
     expect(await tagsOf(id)).toEqual(["pricing", "launch"]);
-    expect(await setTestimonialTags(ws, db, p.id, id, [])).toBe(true);
+    expect((await setTestimonialTags(ws, db, key, p.id, id, [])).saved).toBe(true);
     expect(await tagsOf(id)).toEqual([]);
   });
 
@@ -192,8 +196,8 @@ describe("setTestimonialTags", () => {
     const p = await project(ws);
     const other = await project(ws);
     const theirs = await row(ws, other, { tags: ["keep"] });
-    expect(await setTestimonialTags(ws, db, p.id, theirs, ["x"])).toBe(false);
-    expect(await setTestimonialTags(ws, db, p.id, uuidv7(), ["x"])).toBe(false);
+    expect((await setTestimonialTags(ws, db, key, p.id, theirs, ["x"])).saved).toBe(false);
+    expect((await setTestimonialTags(ws, db, key, p.id, uuidv7(), ["x"])).saved).toBe(false);
     expect(await tagsOf(theirs)).toEqual(["keep"]);
   });
 
@@ -202,7 +206,7 @@ describe("setTestimonialTags", () => {
     const p = await project(ws);
     const id = await row(ws, p);
     const eleven = Array.from({ length: 11 }, (_, i) => `t${i}`);
-    await expect(setTestimonialTags(ws, db, p.id, id, eleven)).rejects.toThrow();
+    await expect(setTestimonialTags(ws, db, key, p.id, id, eleven)).rejects.toThrow();
     await expect(row(ws, p, { tags: eleven })).rejects.toThrow();
   });
 });
@@ -214,16 +218,17 @@ describe("addTestimonialTag", () => {
     const plain = await row(ws, p, { tags: ["pricing"] });
     const has = await row(ws, p, { tags: ["launch"] });
     const full = await row(ws, p, { tags: Array.from({ length: 10 }, (_, i) => `t${i}`) });
-    const result = await addTestimonialTag(ws, db, p.id, [plain, has, full], "launch");
-    expect(result).toEqual({ tagged: 1, full: 1, found: 3 });
+    const result = await addTestimonialTag(ws, db, key, p.id, [plain, has, full], "launch");
+    expect(result).toEqual({ tagged: 1, full: 1, found: 3, jobIds: [] });
     expect(await tagsOf(plain)).toEqual(["pricing", "launch"]);
     expect(await tagsOf(has)).toEqual(["launch"]);
     expect(await tagsOf(full)).toHaveLength(10);
     // Again: nothing changes, and none is full for want of room.
-    expect(await addTestimonialTag(ws, db, p.id, [plain, has], "launch")).toEqual({
+    expect(await addTestimonialTag(ws, db, key, p.id, [plain, has], "launch")).toEqual({
       tagged: 0,
       full: 0,
       found: 2,
+      jobIds: [],
     });
   });
 
@@ -232,15 +237,17 @@ describe("addTestimonialTag", () => {
     const p = await project(ws);
     const other = await project(ws);
     const theirs = await row(ws, other);
-    expect(await addTestimonialTag(ws, db, p.id, [theirs, uuidv7()], "launch")).toEqual({
+    expect(await addTestimonialTag(ws, db, key, p.id, [theirs, uuidv7()], "launch")).toEqual({
       tagged: 0,
       full: 0,
       found: 0,
+      jobIds: [],
     });
-    expect(await addTestimonialTag(ws, db, p.id, [], "launch")).toEqual({
+    expect(await addTestimonialTag(ws, db, key, p.id, [], "launch")).toEqual({
       tagged: 0,
       full: 0,
       found: 0,
+      jobIds: [],
     });
     expect(await tagsOf(theirs)).toEqual([]);
   });
@@ -252,11 +259,12 @@ describe("workspace A cannot organise B's testimonials", () => {
     const b = await person();
     const pa = await project(a);
     const id = await row(a, pa, { tags: ["mine"] });
-    expect(await setTestimonialTags(b, db, pa.id, id, ["theirs"])).toBe(false);
-    expect(await addTestimonialTag(b, db, pa.id, [id], "theirs")).toEqual({
+    expect((await setTestimonialTags(b, db, key, pa.id, id, ["theirs"])).saved).toBe(false);
+    expect(await addTestimonialTag(b, db, key, pa.id, [id], "theirs")).toEqual({
       tagged: 0,
       full: 0,
       found: 0,
+      jobIds: [],
     });
     expect(await tagsOf(id)).toEqual(["mine"]);
     expect(
