@@ -14,6 +14,7 @@ import {
   type LucideIcon,
   MailIcon,
   MapPinIcon,
+  MessageSquareQuoteIcon,
   SignatureIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
@@ -47,6 +48,7 @@ export const TYPE_ICONS: Record<QuestionType, LucideIcon> = {
   matrix: Grid3x3Icon,
   file_upload: UploadIcon,
   signature: SignatureIcon,
+  testimonial_consent: MessageSquareQuoteIcon,
 };
 
 /** The palette's groups, in order. Every builder type is in exactly one. */
@@ -63,7 +65,11 @@ export const TYPE_GROUPS: { title: string; tile: string; types: BuilderType[] }[
     types: ["single_choice", "multiple_choice", "dropdown", "picture_choice", "ranking", "matrix"],
   },
   { title: "Rating", tile: "bg-qtype-rating", types: ["rating", "opinion_scale", "nps", "slider"] },
-  { title: "Other", tile: "bg-qtype-other", types: ["file_upload", "signature"] },
+  {
+    title: "Other",
+    tile: "bg-qtype-other",
+    types: ["file_upload", "signature", "testimonial_consent"],
+  },
 ];
 
 /** The palette's first column. */
@@ -96,4 +102,5 @@ export const TYPE_HINTS: Record<BuilderType, string> = {
   slider: "A value along a range",
   file_upload: "A file, such as a CV or a photo",
   signature: "A drawn or typed signature",
+  testimonial_consent: "Their permission to publish answers as a testimonial",
 };

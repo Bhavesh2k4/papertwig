@@ -133,6 +133,7 @@ const by: {
     kinds: fc.subarray([...FILE_KINDS], { minLength: 1 }),
   }),
   signature: fc.record({ type: fc.constant("signature") }),
+  testimonial_consent: fc.record({ type: fc.constant("testimonial_consent") }),
 };
 
 export const question: fc.Arbitrary<Question> = fc
@@ -272,6 +273,8 @@ export function answerFor(q: Question): fc.Arbitrary<unknown> {
       return fc.uniqueArray(fc.uuid({ version: 7 }), { minLength: 1, maxLength: q.maxFiles });
     case "signature":
       return fc.uuid({ version: 7 });
+    case "testimonial_consent":
+      return fc.constant(true);
   }
 }
 
@@ -297,7 +300,11 @@ export const filledForm = definition.chain((def) =>
 
 /** A non-blank answer that must be refused for this question. */
 export function wrongAnswerFor(q: Question): fc.Arbitrary<unknown> {
-  const always: fc.Arbitrary<unknown>[] = [fc.constant(true), fc.constant({ NOT_A_KEY: "x" })];
+  // `true` is the one right answer to a testimonial permission.
+  const always: fc.Arbitrary<unknown>[] =
+    q.type === "testimonial_consent"
+      ? [fc.constant({ NOT_A_KEY: "x" })]
+      : [fc.constant(true), fc.constant({ NOT_A_KEY: "x" })];
   const extra: fc.Arbitrary<unknown>[] = (() => {
     switch (q.type) {
       case "short_text":
@@ -384,6 +391,8 @@ export function wrongAnswerFor(q: Question): fc.Arbitrary<unknown> {
         ];
       case "signature":
         return [fc.constant("not-a-uuid")];
+      case "testimonial_consent":
+        return [fc.constant(false), fc.constant("yes"), fc.constant(1)];
     }
   })();
   return fc.oneof(...always, ...extra);

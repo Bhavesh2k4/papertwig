@@ -109,6 +109,12 @@ const every = {
       kinds: ["image", "pdf"],
     },
     { id: "sign", type: "signature", label: "Sign here", required: false },
+    {
+      id: "permission",
+      type: "testimonial_consent",
+      label: "You may publish what I wrote here as a testimonial, with my name.",
+      required: false,
+    },
   ],
 };
 

@@ -2,6 +2,25 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 8 slice 5a (the testimonial permission question)
+
+- Owner (as proposed, 2026-12-22):
+  - **A question type of its own, Testimonial permission** (`testimonial_consent`), not a
+    general consent box: only it can count as permission to publish, so a privacy-policy
+    box never does. Added to PRODUCT.md's question types.
+  - **Slice 5 in two PRs**: 5a this question in Pitcher Forms; 5b a ticked response made
+    into a testimonial (the rating only from a 5-star rating answer; the words as given).
+- Also decided while building, for the owner to check:
+  - **Its title is the statement**, starting as "You may publish what I wrote here as a
+    testimonial, with my name."; the owner may reword it. One row, "I agree".
+  - **Ticked is `true`; unticked is no answer**, never `false`, so "answered" in logic means
+    ticked. `false`, "yes" or 1 sent by hand are refused. Optional by default.
+  - **"Ticked"** in the inbox, the response's page and the CSV export; it cannot be
+    recalled in later text, like a matrix, file or signature.
+  - Found and fixed: the builder offered "Recall its answer with {{q:…}}" for matrix, file
+    and signature questions, which cannot be recalled; it now shows only for those that can.
+- Change if: owners want a consent box for other purposes (terms, newsletters).
+
 ## 2026-12-22: Phase 8 slice 4 (organise)
 
 - Owner (as proposed, 2026-12-22):

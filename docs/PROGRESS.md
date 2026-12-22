@@ -2,9 +2,10 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08-testimonials: slices 1 to 3 merged (PRs #98 to #100, with Phase 7's
-exit gate); slice 4 (organise) done on `phase8-4-organise`, not yet pushed. Next:
-slice 5 (from a form response), plan first. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
+**Current phase:** 08-testimonials: slices 1 to 4 merged (PRs #98 to #101, with Phase 7's
+exit gate); slice 5a (the testimonial permission question) done on
+`phase8-5a-consent-question`, not yet pushed. Next: slice 5b (a response made into a
+testimonial), as planned. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
 Worker lacked `VOTER_KEY` and `PAGES_URL`, so nothing deployed after #92, though each run
 migrated); both set on `papertwig-jobs-preview` with cf on 22 December (owner approved) and
@@ -23,6 +24,28 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8 slice 5a: the testimonial permission question, 2026-12-22
+
+- Pitcher Forms gets **Testimonial permission** (`testimonial_consent`, in the builder's
+  Other group): the title is the statement, one "I agree" box. Ticked is `true`, unticked
+  no answer; "answered" or not in logic; "Ticked" in the inbox, response and export; not
+  recallable. Core: `form-rules`, `form-questions`, `form-edit`, `form-answers`,
+  `form-check`, `inbox`, `form-recall` and the arbitraries; ui `TestimonialConsent`.
+- The builder's "Recall its answer" line now shows only for recallable types (it showed
+  for matrix, file and signature too).
+- No migration, variables, secrets, bindings or dependencies.
+- Found, not changed: the builder's in-place title is one line, so a long title (this
+  type's statement, or any label near 300 characters) is cut off while editing; the
+  visitor sees it whole.
+- Tested: unit 2,120 (`testimonial-consent.test.ts`: the blank question and its name,
+  only `true` taken, never `false`, "yes" or 1, required and optional, the Zod validator
+  and the server check agreeing, a later question shown only when ticked, "Ticked" in the
+  inbox and export, not recallable; the forms' property tests now generate it too), db
+  554, full e2e 183 (`testimonial-permission.spec.ts`: added from the palette with its
+  statement, a visitor on a phone ticks it and another leaves it, stored as `true` or
+  absent, "Ticked" on the response's page), build (the known vinext warnings),
+  screenshots at 390 and 1440px (builder, visitor). Not tested: preview.
 
 ## Phase 8 slice 4: organise, 2026-12-22
 

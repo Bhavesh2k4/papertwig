@@ -6,9 +6,17 @@ import type { Walk } from "./form-logic.ts";
 import type { Question } from "./form-questions.ts";
 import { FORM_LIMITS } from "./form-rules.ts";
 
-/** Matrix, file and signature answers have no sensible text form, so they cannot be recalled. */
+/**
+ * Matrix, file, signature and testimonial permission answers have no sensible text form, so
+ * they cannot be recalled.
+ */
 export function isRecallable(q: Question): boolean {
-  return q.type !== "matrix" && q.type !== "file_upload" && q.type !== "signature";
+  return (
+    q.type !== "matrix" &&
+    q.type !== "file_upload" &&
+    q.type !== "signature" &&
+    q.type !== "testimonial_consent"
+  );
 }
 
 // {{q:id}} an earlier answer, {{h:id}} a hidden field, {{v:id}} a variable (endings only).

@@ -26,6 +26,10 @@ export const QUESTION_TYPES = [
   "matrix",
   "file_upload",
   "signature",
+  // Phase 8 slice 5a: one box the visitor ticks to let the owner publish their answers as
+  // a testimonial (Dandelion Testimonials, slice 5b). Its own type, so no other box (a
+  // privacy policy, say) can count as that permission.
+  "testimonial_consent",
 ] as const;
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 

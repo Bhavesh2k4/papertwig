@@ -7,6 +7,7 @@ import {
   replaceQuestion,
   TYPE_NAMES,
 } from "@papertwig/core/form-edit";
+import { isRecallable } from "@papertwig/core/form-recall";
 import { isSafeId, FORM_LIMITS as L, PREFILL_TYPES } from "@papertwig/core/form-rules";
 import { Button } from "@papertwig/ui/components/button";
 import {
@@ -156,7 +157,8 @@ export function QuestionSettings({
       <code className="rounded-[5px] bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
         {q.id}
       </code>
-      Recall its answer with {`{{q:${q.id}}}`}
+      {/* Matrix, file, signature and permission answers have no text to recall. */}
+      {isRecallable(q) ? <>Recall its answer with {`{{q:${q.id}}}`}</> : null}
     </div>
   );
 

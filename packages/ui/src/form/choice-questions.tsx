@@ -119,6 +119,37 @@ function Checks({
   );
 }
 
+/**
+ * A testimonial permission (Phase 8 slice 5a): the question's title is the statement; one
+ * row to tick, "I agree". Ticked is `true`; unticked sends no answer.
+ */
+export function TestimonialConsent({
+  value,
+  onChange,
+  describedBy,
+}: QuestionProps<"testimonial_consent">) {
+  return (
+    <div className={choiceList}>
+      <Label className={optionRow}>
+        <Checkbox
+          checked={value === true}
+          onCheckedChange={(on) => onChange(on ? true : undefined)}
+          aria-describedby={describedBy}
+          className={cover}
+        />
+        <span aria-hidden className={keyBox}>
+          {/* Empty until ticked, so an unticked box never looks agreed. */}
+          <CheckIcon
+            className="size-3.5 opacity-0 group-has-checked/opt:opacity-100 group-has-data-checked/opt:opacity-100"
+            strokeWidth={2.4}
+          />
+        </span>
+        I agree
+      </Label>
+    </div>
+  );
+}
+
 export function SingleChoice({
   question: q,
   value,

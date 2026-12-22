@@ -37,6 +37,7 @@ export const BUILDER_TYPES = [
   "matrix",
   "file_upload",
   "signature",
+  "testimonial_consent",
 ] as const satisfies readonly QuestionType[];
 export type BuilderType = (typeof BUILDER_TYPES)[number];
 
@@ -61,7 +62,12 @@ export const TYPE_NAMES: Record<QuestionType, string> = {
   matrix: "Matrix",
   file_upload: "File upload",
   signature: "Signature",
+  testimonial_consent: "Testimonial permission",
 };
+
+/** The permission's statement until the owner words it (slice 5a). */
+export const TESTIMONIAL_CONSENT_LABEL =
+  "You may publish what I wrote here as a testimonial, with my name.";
 
 export function emptyForm(): FormDefinition {
   return { layout: "steps", questions: [] };
@@ -98,6 +104,8 @@ export function blankQuestion(type: BuilderType, id: string): Question {
     case "nps":
     case "signature":
       return { ...base, type };
+    case "testimonial_consent":
+      return { ...base, type, label: TESTIMONIAL_CONSENT_LABEL };
     case "number":
       return { ...base, type, integer: false };
     case "date":
