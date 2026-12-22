@@ -1,6 +1,12 @@
 import { canManageWorkspace, FormId } from "@papertwig/core";
 import { type AnswerView, answerView } from "@papertwig/core/inbox";
+import {
+  FROM_RESPONSE_ERRORS,
+  type ResponseFields,
+  responseFields,
+} from "@papertwig/core/testimonial-from-response";
 import { getSubmission, type ResponseFile } from "@papertwig/db/submission";
+import { responseTestimonial } from "@papertwig/db/testimonial-from-response";
 import { Badge } from "@papertwig/ui/components/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@papertwig/ui/components/card";
 import { ArrowLeftIcon } from "lucide-react";
@@ -9,6 +15,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { withWorkspace } from "@/lib/server.ts";
+import { MakeTestimonial } from "../make-testimonial";
 import { ResponseActions } from "../response-actions";
 
 export const metadata: Metadata = { title: "Response" };
@@ -77,9 +84,10 @@ export default async function ResponsePage({
   const formId = FormId.safeParse(raw.formId);
   const id = ResponseId.safeParse(raw.responseId);
   if (!formId.success || !id.success) notFound();
-  const { r, owner } = await withWorkspace(async ({ db, workspace }) => ({
+  const { r, owner, made } = await withWorkspace(async ({ db, workspace }) => ({
     r: await getSubmission(workspace.id, db, formId.data, id.data),
     owner: canManageWorkspace(workspace.role),
+    made: await responseTestimonial(workspace.id, db, formId.data, id.data),
   }));
   if (!r) notFound();
 
@@ -88,6 +96,7 @@ export default async function ResponsePage({
   const files = new Map(r.files.map((f) => [f.id, f]));
   const answered = r.version.schema.questions.filter((q) => Object.hasOwn(r.answers, q.id));
   const hidden = Object.entries(r.hidden);
+  const fields = responseFields(r.version.schema, r.answers);
 
   return (
     <div className="mx-auto grid w-full max-w-4xl content-start gap-6 px-4 pt-6 pb-16 md:px-6 md:pt-8">
@@ -141,6 +150,16 @@ export default async function ResponsePage({
         </CardContent>
       </Card>
 
+      {view === "inbox" && fields.asked && made ? (
+        <TestimonialCard
+          formId={r.form.id}
+          responseId={r.id}
+          fields={fields}
+          made={made.made}
+          testimonials={`/dashboard/projects/${made.projectSlug}/testimonials`}
+        />
+      ) : null}
+
       {hidden.length > 0 ? (
         <Card variant="flat">
           <CardHeader>
@@ -161,5 +180,54 @@ export default async function ResponsePage({
         </Card>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Slice 5b: a response whose version asked the Testimonial permission question can become
+ * a testimonial, once, if it was ticked.
+ */
+function TestimonialCard({
+  formId,
+  responseId,
+  fields,
+  made,
+  testimonials,
+}: {
+  formId: string;
+  responseId: string;
+  fields: ResponseFields;
+  made: boolean;
+  testimonials: string;
+}) {
+  const link = (
+    <Link href={testimonials} className="font-medium underline underline-offset-4">
+      Open Testimonials
+    </Link>
+  );
+  return (
+    <Card variant="flat">
+      <CardHeader>
+        <CardTitle>
+          <h2>Testimonial</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-3 text-sm">
+        {made ? (
+          <p role="status">
+            {FROM_RESPONSE_ERRORS.already} {link}
+          </p>
+        ) : fields.consented ? (
+          <>
+            <p className="text-muted-foreground">
+              They gave permission to publish their answers as a testimonial.
+            </p>
+            <MakeTestimonial formId={formId} responseId={responseId} fields={fields} />
+          </>
+        ) : (
+          <p className="text-muted-foreground">{FROM_RESPONSE_ERRORS.noConsent}</p>
+        )}
+      </CardContent>
+    </Card>
   );
 }

@@ -41,6 +41,7 @@
     "./signup-source": "./src/signup-source.ts",
     "./testimonial": "./src/testimonial.ts",
     "./testimonial-decide": "./src/testimonial-decide.ts",
+    "./testimonial-from-response": "./src/testimonial-from-response.ts",
     "./stats-rollup": "./src/stats-rollup.ts",
     "./submission": "./src/submission.ts",
     "./test-database": "./src/test-database.ts",

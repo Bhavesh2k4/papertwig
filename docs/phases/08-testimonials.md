@@ -15,7 +15,8 @@ product reference (ideas only; no text or code copied).
 4. **Organise.** Tags, search, and filters by rating and tag.
 5. **From a form response.** Turn a Pitcher Forms response into a testimonial; it needs
    the person's consent to publish, asked for in the form.
-   - [ ] A response without consent cannot be published.
+   - [x] A response without consent cannot be published. (db
+         `testimonial-from-response.db.test.ts`, `e2e/testimonial-from-response.spec.ts`)
 6. **From social posts** (owner, 2026-12-16). The owner adds a post from X, Reddit,
    LinkedIn or similar by hand: the text, the author's name and handle, the date and the
    post's link. It shows as a card in that platform's style with "View on <platform>"

@@ -27,10 +27,11 @@ export type TestimonialStatus = (typeof TESTIMONIAL_STATUSES)[number];
 export const AVATAR_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 
 /**
- * Where a testimonial came from: the collection form (the person's own consent box), or
- * the dashboard by hand or by CSV import (the owner's permission tick, by `consent_by`).
+ * Where a testimonial came from: the collection form (the person's own consent box), the
+ * dashboard by hand or by CSV import (the owner's permission tick, by `consent_by`), or a
+ * Pitcher Forms response whose Testimonial permission was ticked (slice 5b; the person's).
  */
-export const TESTIMONIAL_SOURCES = ["form", "manual", "import"] as const;
+export const TESTIMONIAL_SOURCES = ["form", "manual", "import", "response"] as const;
 export type TestimonialSource = (typeof TESTIMONIAL_SOURCES)[number];
 
 export const TESTIMONIAL_ERRORS = {
