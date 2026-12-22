@@ -2,6 +2,41 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 7 slice 8 (weekly email digests)
+
+- Owner (as proposed, 2026-12-22):
+  - **Paid plans only** (`feedbackDigest`), like the shipped emails: Free's emails are
+    for verification. The switch, "Weekly email to voters", is in Feedback › Settings for
+    owner and members; on Free it is off with Upgrade, and one left on can be switched off.
+  - **Mondays at 08:00 UTC, on the existing 08:00 trigger** (no new cron: Workers Free
+    allows five an account), so the database wakes at an hour it already does.
+  - **One unsubscribe for both** the weekly email and the shipped emails, per project;
+    verification emails still go.
+  - **No table of who was emailed**: the board keeps the week, a cursor (the last person
+    emailed, in id order), the count sent and when the emails ran out. A retry is safe
+    through the batch's idempotency key.
+  - **Each email counts one**; when the month's run out the week stops and Settings says
+    "Sent 28 Dec to 120 people, then this month's emails ran out"; the rest are skipped.
+  - **The jobs Worker gets `PAGES_URL`** (owner, 2026-12-22, over saving the address on
+    the board), the same value as the app's and the pages Worker's, for the emails' links.
+  - **Five board columns**, not the three first planned (owner, 2026-12-22): the count and
+    the stop time are needed to say how the last week went.
+- Also decided while building, for the owner to check:
+  - **Who follows an idea**: its confirmed author, and anyone with a confirmed vote or
+    comment on it. No Follow button.
+  - **What a week is**: the seven days before that Monday, 00:00 UTC. Posts count by their
+    first publish; ideas by `status_changed_at` with a status of Planned, In progress or
+    Shipped then.
+  - **A new post goes to everyone who follows the board's ideas**; with no new post, only
+    to those whose ideas moved. Nobody gets an empty email.
+  - **Up to 5 posts and 10 ideas are named**, then "and N more" linking the changelog or
+    the board.
+  - **A closed board sends nothing**, even with the switch on.
+  - **e2e checks the switch and the status line only**: no jobs Worker runs there, so the
+    Monday run and the sending are checked by database and unit tests.
+- Change if: owners want to pick the day, see or edit the email first, or a Follow button;
+  or a week should include comments and new ideas.
+
 ## 2026-12-22: Phase 7 slice 7 (closing the loop)
 
 - Owner (as proposed, 2026-12-22):

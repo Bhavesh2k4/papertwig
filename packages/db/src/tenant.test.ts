@@ -55,6 +55,7 @@ const GLOBAL_MODULES = new Set([
   "changelog-copy.ts", // jobs and pages: the board being rebuilt, or the host's project
   "changelog-notice.ts", // jobs and pages: the outbox row's post, or the host's project
   "comment-copy.ts", // jobs and pages: the board being rebuilt, or the host's project
+  "feedback-digest.ts", // jobs: the board being queued, then the outbox row's board
   "public-comment.ts", // pages and jobs: the host's project, or the outbox row's board
   "board-build.ts", // jobs and pages: the outbox row's board, or the host's project
   "public-board.ts", // pages, jobs and billing: the host's project, the outbox row's board, the account

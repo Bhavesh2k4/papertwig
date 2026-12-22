@@ -1,6 +1,7 @@
-import { pagesHost } from "@papertwig/core";
+import { canManageWorkspace, pagesHost } from "@papertwig/core";
 import { STATUS_LABELS } from "@papertwig/core/feedback";
 import { ideaIndex, similarIdeas } from "@papertwig/core/idea-search";
+import type { PlanKey } from "@papertwig/core/plans";
 import { listPosts } from "@papertwig/db/changelog";
 import { getBoard, ideaCounts, listIdeas, type OwnerIdea } from "@papertwig/db/feedback";
 import { Badge } from "@papertwig/ui/components/badge";
@@ -17,6 +18,7 @@ import { PageFrame } from "../../../../page-frame";
 import { withProject } from "../../../../project-context";
 import { ChangelogList } from "./changelog-list";
 import { CustomerIdeaForm } from "./customer-forms";
+import { DigestSettings } from "./digest-settings";
 import {
   AddCategoryForm,
   BoardSettingsForm,
@@ -64,7 +66,7 @@ export default async function FeedbackPage({
   const params = await searchParams;
   const tab: Tab = TABS.find((t) => t.key === params.tab)?.key ?? "ideas";
   const group: Group = GROUPS.find((g) => g.key === params.show)?.key ?? "pending";
-  const { project, board, ideas, counts, onBoard, posts } = await withProject(
+  const { project, board, ideas, counts, onBoard, posts, plan, owner } = await withProject(
     slug,
     async ({ db, workspace, project }) => {
       const board = await getBoard(workspace.id, db, project.id);
@@ -72,6 +74,8 @@ export default async function FeedbackPage({
       return {
         project,
         board,
+        plan: workspace.plan,
+        owner: canManageWorkspace(workspace.role),
         ideas: show ? await listIdeas(workspace.id, db, project.id, group) : [],
         counts: show ? await ideaCounts(workspace.id, db, project.id) : null,
         // The approval queue shows likely duplicates among the ideas already on the board.
@@ -149,7 +153,13 @@ export default async function FeedbackPage({
         ) : null}
 
         {tab === "settings" ? (
-          <Settings projectId={project.id} board={board} boardUrl={boardUrl} />
+          <Settings
+            projectId={project.id}
+            board={board}
+            boardUrl={boardUrl}
+            plan={plan}
+            owner={owner}
+          />
         ) : tab === "changelog" ? (
           <ChangelogList
             base={base}
@@ -320,10 +330,14 @@ function Settings({
   projectId,
   board,
   boardUrl,
+  plan,
+  owner,
 }: {
   projectId: string;
   board: NonNullable<Awaited<ReturnType<typeof getBoard>>>;
   boardUrl: string;
+  plan: PlanKey;
+  owner: boolean;
 }) {
   return (
     <div className="grid gap-6">
@@ -344,6 +358,13 @@ function Settings({
           allowNewIdeas={board.allowNewIdeas}
         />
       </section>
+      <DigestSettings
+        projectId={projectId}
+        digest={board.digest}
+        plan={plan}
+        owner={owner}
+        now={new Date()}
+      />
       <section aria-labelledby="categories-heading" className="grid gap-4">
         <div className="grid gap-1">
           <h2 id="categories-heading" className="font-semibold">

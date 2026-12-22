@@ -7,6 +7,7 @@ import {
   IdeaId,
   MAX_CATEGORIES,
 } from "@papertwig/core/feedback";
+import { hasFeature } from "@papertwig/core/plans";
 import {
   addCategory,
   type BoardChange,
@@ -14,6 +15,7 @@ import {
   removeCategory,
   renameCategory,
   saveBoardSettings,
+  setBoardDigests,
   setIdeaStatus,
 } from "@papertwig/db/feedback";
 import { revalidatePath } from "next/cache";
@@ -68,6 +70,25 @@ export async function saveBoardSettingsAction(
   return withWorkspace(async ({ db, workspace }) =>
     done(await saveBoardSettings(workspace.id, db, await outboxKey(), project.data, settings)),
   );
+}
+
+/**
+ * The board's weekly email (slice 8): on a paid plan only (core plans.ts); switching it off
+ * always works, so a downgraded workspace can still turn it off.
+ */
+export async function saveDigestsAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const project = ProjectId.safeParse(field(formData, "projectId"));
+  if (!project.success) return { status: "error", message: MESSAGES.not_found };
+  const on = field(formData, "digestsOn") === "on";
+  return withWorkspace(async ({ db, workspace }) => {
+    if (on && !hasFeature(workspace.plan, "feedbackDigest")) {
+      return {
+        status: "error",
+        message: "The weekly email is on paid plans. Upgrade to switch it on.",
+      };
+    }
+    return done(await setBoardDigests(workspace.id, db, project.data, on));
+  });
 }
 
 export async function addCategoryAction(_prev: FormState, formData: FormData): Promise<FormState> {

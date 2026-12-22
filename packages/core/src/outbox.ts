@@ -24,6 +24,7 @@ export const OutboxTopic = z.enum([
   "board.delete",
   "board.verify_email",
   "changelog.notify",
+  "board.digest",
 ]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 

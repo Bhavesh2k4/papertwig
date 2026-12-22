@@ -48,6 +48,14 @@ export default defineConfig({
         // 7); the pages Worker checks them. The same value as the pages Worker's VOTER_KEY:
         // secrets/.env locally, cf for deployed Workers.
         VOTER_KEY: bindings.secret(),
+        // Where published pages live, with {project} for the project's slug (core
+        // pages-url.ts), for the links in the boards' weekly emails (Phase 7 slice 8). Not
+        // secret; the same value as the app's and the pages Worker's: secrets/.env locally
+        // (pnpm dev's pages are on :5174), cf for deployed Workers.
+        PAGES_URL:
+          mode === "development"
+            ? bindings.text("http://{project}.localhost:5174")
+            : bindings.secret(),
         // Deployed Workers send from our verified Resend domain, mail.papertwig.com (EU
         // region; DECISIONS 2026-12-13). `vite dev` keeps Resend's shared test sender, which
         // delivers only to the Resend account's owner.

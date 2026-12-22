@@ -32,8 +32,8 @@ export type Limits = {
 
 /**
  * Features only paid plans have (owner, 2026-12-12: Starter and up). Form features, and
- * emailing an idea's voters when a changelog post ships it (Phase 7 slice 7, which on
- * Free's verification-only emails can't be sent). The server
+ * emailing an idea's voters when a changelog post ships it (Phase 7 slice 7) or weekly
+ * (slice 8), which on Free's verification-only emails can't be sent). The server
  * checks these at publish and when a password or QR design is saved; the public page and
  * the Share tab drop a feature a workspace no longer has (form-access.ts withPlan, qr.ts).
  */
@@ -46,6 +46,7 @@ export const PAID_FEATURES = [
   "instantEmails",
   "thankYouEmail",
   "shippedEmails",
+  "feedbackDigest",
 ] as const;
 export type PaidFeature = (typeof PAID_FEATURES)[number];
 
@@ -58,6 +59,7 @@ export const FEATURE_NAMES: Readonly<Record<PaidFeature, string>> = {
   instantEmails: "Email on every response",
   thankYouEmail: "Thank-you email to responders",
   shippedEmails: "Email voters when their idea ships",
+  feedbackDigest: "Weekly email to voters",
 };
 
 export type Plan = {

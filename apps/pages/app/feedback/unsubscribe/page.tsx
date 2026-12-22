@@ -30,7 +30,8 @@ export default async function UnsubscribePage({ searchParams }: Search) {
     return (
       <Frame title="You're unsubscribed">
         <p className="text-lg text-muted-foreground">
-          You won't get emails from {name} when ideas you voted for ship.
+          You won't get {name}'s updates: no weekly email, and no email when an idea you follow
+          ships.
         </p>
         <BoardLink />
       </Frame>
@@ -51,8 +52,8 @@ export default async function UnsubscribePage({ searchParams }: Search) {
   return (
     <Frame title={`Stop emails from ${name}?`}>
       <p className="text-lg text-muted-foreground">
-        You'll no longer get an email when an idea you voted for ships. If you vote again, its
-        confirmation email still comes.
+        No more weekly email, and no email when an idea you follow ships. If you vote or comment
+        again, its confirmation email still comes.
       </p>
       <form method="post" action={action}>
         <input type="hidden" name="List-Unsubscribe" value="One-Click" />

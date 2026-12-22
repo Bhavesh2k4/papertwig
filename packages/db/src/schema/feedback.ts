@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -36,6 +37,14 @@ export const board = pgTable(
     // Slice 6: the changelog's KV copy needs writing; the next board.snapshot job writes it
     // and clears this (db changelog-copy.ts), so votes never rewrite the changelog.
     changelogDue: boolean("changelog_due").notNull().default(false),
+    // Slice 8: the weekly email to the people who follow its ideas (paid plans). The week
+    // being sent (its Monday), the last person emailed (ids ascending, so a job picks up
+    // after them), how many went and when the month's emails ran out (db feedback-digest.ts).
+    digestsOn: boolean("digests_on").notNull().default(false),
+    digestWeek: date("digest_week", { mode: "string" }),
+    digestCursor: uuid("digest_cursor"),
+    digestSent: integer("digest_sent").notNull().default(0),
+    digestStoppedAt: timestamp("digest_stopped_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

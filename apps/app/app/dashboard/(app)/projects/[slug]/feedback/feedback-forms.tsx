@@ -5,7 +5,7 @@ import { Button } from "@papertwig/ui/components/button";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
 import { Switch } from "@papertwig/ui/components/switch";
-import { useActionState, useId } from "react";
+import { type ReactNode, useActionState, useId } from "react";
 import { FormError } from "../../../../form-error";
 import { initialState } from "../../../../form-state";
 import {
@@ -14,6 +14,7 @@ import {
   removeCategoryAction,
   renameCategoryAction,
   saveBoardSettingsAction,
+  saveDigestsAction,
   setIdeaStatusAction,
 } from "./actions";
 
@@ -120,16 +121,60 @@ export function BoardSettingsForm({
   );
 }
 
+/** The board's weekly email (slice 8); `note` says when it goes, and how the last one went. */
+export function DigestForm({
+  projectId,
+  on,
+  allowed,
+  note,
+}: {
+  projectId: string;
+  on: boolean;
+  /** A paid plan; else only switching off saves. */
+  allowed: boolean;
+  note: ReactNode;
+}) {
+  const [state, action, pending] = useActionState(saveDigestsAction, initialState);
+  return (
+    <form action={action} className="grid gap-4">
+      <FormError message={state.message} />
+      <input type="hidden" name="projectId" value={projectId} />
+      <SwitchRow
+        name="digestsOn"
+        label="Weekly email to voters"
+        hint="Mondays: the week's new posts, and the ideas each person follows that moved. Only to people who voted, commented or suggested, and confirmed their email."
+        checked={on}
+        disabled={!allowed && !on}
+      />
+      {note}
+      {allowed || on ? (
+        <div className="flex items-center gap-3">
+          <Button type="submit" disabled={pending} aria-busy={pending}>
+            {pending ? "Saving…" : "Save"}
+          </Button>
+          {state.status === "done" && !pending ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              Saved.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </form>
+  );
+}
+
 function SwitchRow({
   name,
   label,
   hint,
   checked,
+  disabled,
 }: {
   name: string;
   label: string;
   hint: string;
   checked: boolean;
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
@@ -140,7 +185,13 @@ function SwitchRow({
           {hint}
         </p>
       </div>
-      <Switch id={id} name={name} defaultChecked={checked} aria-describedby={`${id}-hint`} />
+      <Switch
+        id={id}
+        name={name}
+        defaultChecked={checked}
+        disabled={disabled}
+        aria-describedby={`${id}-hint`}
+      />
     </div>
   );
 }

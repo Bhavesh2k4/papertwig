@@ -63,6 +63,7 @@ function recording(fn?: (job: OutboxJob) => Promise<void>) {
     "board.delete": record,
     "board.verify_email": record,
     "changelog.notify": record,
+    "board.digest": record,
   };
   return { jobs, handlers };
 }

@@ -4,8 +4,8 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 07-acorn-feedback (plan approved 2026-12-18, in the phase file;
 DECISIONS); slices 1a to 3 merged (PRs #85 to #88; preview deployed 2026-12-18);
-slices 4a to 6 merged (PRs #89 to #92); slice 7 (closing the loop) built on
-`phase7-7-close-loop` (not pushed); slice 8 (email digests) next. Production still needs a deploy before about 28 December
+slices 4a to 7 merged (PRs #89 to #93); slice 8 (weekly email digests) built on
+`phase7-8-digests` (not pushed); slice 9 (launcher) next. Production still needs a deploy before about 28 December
 for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
 merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77); still open
@@ -18,6 +18,33 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 7 slice 8: weekly email digests, 2026-12-22
+
+- Feedback › Settings has "Weekly email to voters" (paid plans; on Free it is off with
+  Upgrade). It says when the next one goes and how many people follow the ideas, then
+  "Last sent 28 Dec to 140 people" or "Sent 28 Dec to 120 people, then this month's emails
+  ran out".
+- Mondays at 08:00 UTC (the existing response-summary trigger), each switched-on, open
+  board emails the people who follow its ideas (confirmed authors, voters and commenters,
+  not unsubscribed): the week's new posts and the ideas they follow that moved to Planned,
+  In progress or Shipped. Someone with neither gets nothing. Batches of 100, each email
+  from the month's allowance; when it runs out the week stops.
+- Slice 7's unsubscribe link stops both kinds of update email; its page says so.
+- Migration 0039: five `board` columns (`digests_on`, `digest_week`, `digest_cursor`,
+  `digest_sent`, `digest_stopped_at`). No new tables or dependencies.
+- New variable: `PAGES_URL` for the **jobs Worker** (not secret, the same value as that
+  environment's app and pages Workers). Locally nothing changes. The owner sets it with cf
+  on the jobs Worker for preview and production before deploying.
+- Tested: unit 1,984 (the week rules, the email's text, escaping and "and N more", the
+  job: paid only, quiet weeks, batches, links on the board's host, signed unsubscribe,
+  allowance running out, Resend failures), db 505 (`feedback-digest.db.test.ts`: queued
+  once a week only when on and open, who follows, unconfirmed, waiting and unsubscribed
+  people left out, only that week's posts and moves, the cursor, the stop, off or closed
+  sends nothing, A/B isolation), e2e `feedback-digest.spec.ts` (Free off with Upgrade,
+  paid on and saved, the next-send and ran-out lines, phone width, switched off), full
+  e2e 173, build, screenshots at 390 and 1440px. Not tested: a real Monday run or send
+  (no jobs Worker in e2e; covered by db and unit tests), a mail client's one-click.
 
 ## Phase 7 slice 7: closing the loop, 2026-12-22
 
