@@ -3,8 +3,8 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 08-testimonials: slices 1 to 4 merged (PRs #98 to #101, with Phase 7's
-exit gate); slice 5a (the testimonial permission question) done on
-`phase8-5a-consent-question`, not yet pushed. Next: slice 5b (a response made into a
+exit gate); slice 5a (the testimonial permission question) in PR #102
+(`phase8-5a-consent-question`). Next: slice 5b (a response made into a
 testimonial), as planned. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
 Worker lacked `VOTER_KEY` and `PAGES_URL`, so nothing deployed after #92, though each run
