@@ -16,7 +16,8 @@ import { app, uniqueIp } from "./sign-in-helpers";
 // the owner sees it in the dashboard, its photo served from the pages host by a short-lived
 // link and stripped of its location. An SVG passed off as a PNG is refused.
 // Phase 8 slice 2: the owner adds one by hand with a photo, and imports a CSV; each records
-// their permission tick and waits for approval like the rest.
+// their permission tick and waits for approval like the rest. Slice 3: the approval queue's
+// tabs, approving in bulk, rejecting and moving back, and deleting after a confirmation.
 
 // A real 8x8 JPEG with a GPS position and an author in its EXIF (made with exiftool).
 const JPEG = Buffer.from(
@@ -321,4 +322,81 @@ test("another site cannot add or import through the owner's browser", async ({ p
   });
   expect(imported.status()).toBe(403);
   expect(await own(slug)).toEqual([]);
+});
+
+test("the approval queue: approve in bulk, reject, move back, and delete with its photo", async ({
+  page,
+}) => {
+  await signIn(page);
+  const slug = await newProject(page);
+  await page.goto(`${app}/dashboard/projects/${slug}/testimonials`, { waitUntil: "networkidle" });
+  await page.getByText("Import from a CSV file").click();
+  const file = page.getByRole("form", { name: "Import testimonials" });
+  await file.getByRole("checkbox", { name: /^I have permission from each person/ }).check();
+  await file.getByLabel("CSV file").setInputFiles({
+    name: "three.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("name,text,rating\nAda,Good,5\nGrace,Great,4\nLinus,Fine,3\n"),
+  });
+  await file.getByRole("button", { name: "Import" }).click();
+  await expect(file.getByText("Imported 3 testimonials.", { exact: false })).toBeVisible();
+
+  const tabs = page.getByRole("navigation", { name: "Filter testimonials" });
+  const list = page.getByTestId("owner-testimonials");
+  await expect(tabs.getByRole("link", { name: "Waiting 3" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+
+  // Two at once, by their checkboxes.
+  await list.getByRole("checkbox", { name: "Select the testimonial of Ada" }).check();
+  await list.getByRole("checkbox", { name: "Select the testimonial of Grace" }).check();
+  await page.getByRole("button", { name: "Approve selected" }).click();
+  await expect(page.getByText("Approved 2 testimonials.")).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Waiting 1" })).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Approved 2" })).toBeVisible();
+
+  // One by its own button; then from Rejected back to Approved.
+  await list.getByRole("button", { name: "Reject the testimonial of Linus" }).click();
+  await expect(tabs.getByRole("link", { name: "Rejected 1" })).toBeVisible();
+  await expect(page.getByText("Nothing waiting.", { exact: false })).toBeVisible();
+  await tabs.getByRole("link", { name: "Rejected 1" }).click();
+  await expect(page).toHaveURL(/\?show=rejected$/);
+  await list.getByRole("button", { name: "Approve the testimonial of Linus" }).click();
+  await expect(tabs.getByRole("link", { name: "Approved 3" })).toBeVisible();
+  expect((await own(slug)).map((r) => r.status)).toEqual(["approved", "approved", "approved"]);
+
+  // Delete one with a photo: asked first, then its row and photo link are gone.
+  await page.getByText("Add a testimonial by hand").click();
+  const add = page.getByRole("form", { name: "Add a testimonial" });
+  await add.getByLabel("Their words", { exact: true }).fill("Worth every penny.");
+  await add.getByLabel("Their name", { exact: true }).fill("Mallory");
+  await add.getByLabel("Rating").selectOption("4");
+  await add
+    .getByLabel(/^Their photo/)
+    .setInputFiles({ name: "m.jpg", mimeType: "image/jpeg", buffer: JPEG });
+  await add.getByRole("checkbox", { name: /^I have their permission/ }).check();
+  await add.getByRole("button", { name: "Add testimonial" }).click();
+  await tabs.getByRole("link", { name: "Waiting 1" }).click();
+  const [row] = await query<{ id: string }>(
+    "select t.id from testimonial t join project p on p.id = t.project_id where p.slug = $1 and t.author_name = 'Mallory'",
+    [slug],
+  );
+  expect((await page.request.get(`${app}/dashboard/avatars/${row?.id}`)).status()).toBe(200);
+  await list.getByRole("button", { name: "Delete the testimonial of Mallory" }).click();
+  const confirm = page.getByRole("dialog", { name: "Delete this testimonial?" });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  expect(await own(slug)).toHaveLength(4);
+  await list.getByRole("button", { name: "Delete the testimonial of Mallory" }).click();
+  await confirm.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Nothing waiting.", { exact: false })).toBeVisible();
+  expect(await own(slug)).toHaveLength(3);
+  expect((await page.request.get(`${app}/dashboard/avatars/${row?.id}`)).status()).toBe(404);
+  // Its photo goes by a files.delete job, queued with the delete.
+  const jobs = await query<{ n: number }>(
+    "select count(*)::int as n from outbox o join project p on p.workspace_id = o.workspace_id where p.slug = $1 and o.topic = 'files.delete'",
+    [slug],
+  );
+  expect(jobs[0]?.n).toBe(1);
 });

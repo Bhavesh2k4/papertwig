@@ -56,12 +56,17 @@ export type SnapshotDeletePayload = z.infer<typeof SnapshotDeletePayload>;
 // deleted. Their stored files go (by key prefix, under the row's workspace); their upload
 // rows already went with the form. Deleting what is already gone is harmless. Phase 8
 // slice 1 adds projects, for their testimonials' avatars; rows from before have none.
+// Slice 3 adds single avatars, of testimonials the owner deleted (at most 100 a job).
 export const FilesDeletePayload = z
   .object({
     formIds: z.array(z.uuid()).default([]),
     projectIds: z.array(z.uuid()).default([]),
+    avatars: z
+      .array(z.object({ projectId: z.uuid(), testimonialId: z.uuid() }))
+      .max(100)
+      .default([]),
   })
-  .refine((p) => p.formIds.length + p.projectIds.length > 0);
+  .refine((p) => p.formIds.length + p.projectIds.length + p.avatars.length > 0);
 export type FilesDeletePayload = z.infer<typeof FilesDeletePayload>;
 
 // Payload of `workspace.response_digest` (Phase 3 slice 9): the daily summary email to the

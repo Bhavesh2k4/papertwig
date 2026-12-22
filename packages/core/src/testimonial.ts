@@ -119,6 +119,38 @@ function firstProblems<K extends string>(
   return problems;
 }
 
+/** The dashboard shows the newest this many in each tab (slice 4 adds search and filters). */
+export const LISTED_TESTIMONIALS = 100;
+
+/**
+ * The approval queue (slice 3): approve or reject (either way, never back to waiting) or
+ * delete, for one testimonial or those selected in a tab. Deleting is the owner's.
+ */
+export const TESTIMONIAL_ACTIONS = ["approve", "reject", "delete"] as const;
+export type TestimonialAction = (typeof TESTIMONIAL_ACTIONS)[number];
+
+export const DECISION_ERRORS = {
+  invalid: "Choose at least one testimonial.",
+  notFound: "Those testimonials are no longer there. Reload the page.",
+} as const;
+
+export const TestimonialsDecision = z.object({
+  projectId: z.uuid(DECISION_ERRORS.notFound),
+  action: z.enum(TESTIMONIAL_ACTIONS, DECISION_ERRORS.invalid),
+  ids: z
+    .array(z.uuid(DECISION_ERRORS.notFound))
+    .min(1, DECISION_ERRORS.invalid)
+    .max(LISTED_TESTIMONIALS, DECISION_ERRORS.invalid),
+});
+export type TestimonialsDecision = z.infer<typeof TestimonialsDecision>;
+
+const DONE = { approve: "Approved", reject: "Rejected", delete: "Deleted" } as const;
+
+/** "Approved 3 testimonials." */
+export function decisionMessage(action: TestimonialAction, n: number): string {
+  return `${DONE[action]} ${n.toLocaleString("en-US")} ${n === 1 ? "testimonial" : "testimonials"}.`;
+}
+
 /** The owner's permission tick (dashboard add and import); unticked sends nothing. */
 export const permissionTick = z.literal("yes", ADD_TESTIMONIAL_ERRORS.permission);
 

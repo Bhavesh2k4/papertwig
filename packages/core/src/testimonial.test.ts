@@ -5,12 +5,16 @@ import {
   AddTestimonialFields,
   AVATAR_MAX_BYTES,
   addTestimonialProblems,
+  DECISION_ERRORS,
+  decisionMessage,
   initialsOf,
+  LISTED_TESTIMONIALS,
   prepareAvatar,
   SubmitTestimonialFields,
   TESTIMONIAL_ERRORS,
   TESTIMONIAL_PATHS,
   TESTIMONIAL_TEXT_MAX,
+  TestimonialsDecision,
   testimonialProblems,
   testimonialsFullMessage,
 } from "./testimonial.ts";
@@ -120,6 +124,39 @@ describe("testimonialsFullMessage", () => {
     expect(testimonialsFullMessage(15, 0)).toBe(
       "Your plan holds 15 testimonials and they are all used. Upgrade to add more.",
     );
+  });
+});
+
+describe("TestimonialsDecision (the approval queue)", () => {
+  const decision = { projectId: KEY, action: "approve", ids: [KEY] };
+
+  it("takes approve, reject or delete for one to a tab's worth of testimonials", () => {
+    for (const action of ["approve", "reject", "delete"]) {
+      expect(TestimonialsDecision.safeParse({ ...decision, action }).success, action).toBe(true);
+    }
+    const tab = Array.from({ length: LISTED_TESTIMONIALS }, () => KEY);
+    expect(TestimonialsDecision.safeParse({ ...decision, ids: tab }).success).toBe(true);
+  });
+
+  it("refuses another action, no ids, too many, and ids that are not ids", () => {
+    const bad = [
+      { ...decision, action: "publish" },
+      { ...decision, action: "pending" },
+      { ...decision, ids: [] },
+      { ...decision, ids: Array.from({ length: LISTED_TESTIMONIALS + 1 }, () => KEY) },
+      { ...decision, ids: ["../x"] },
+      { ...decision, projectId: "nope" },
+    ];
+    for (const b of bad)
+      expect(TestimonialsDecision.safeParse(b).success, JSON.stringify(b).slice(0, 60)).toBe(false);
+    const none = TestimonialsDecision.safeParse({ ...decision, ids: [] });
+    expect(none.success ? "" : none.error.issues[0]?.message).toBe(DECISION_ERRORS.invalid);
+  });
+
+  it("says what was done and to how many", () => {
+    expect(decisionMessage("approve", 3)).toBe("Approved 3 testimonials.");
+    expect(decisionMessage("reject", 1)).toBe("Rejected 1 testimonial.");
+    expect(decisionMessage("delete", 1000)).toBe("Deleted 1,000 testimonials.");
   });
 });
 

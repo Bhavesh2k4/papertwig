@@ -1,10 +1,12 @@
 import { can, isLocked } from "@papertwig/core";
 import { PLANS } from "@papertwig/core/plans";
-import type {
-  Avatar,
-  TestimonialContent,
-  TestimonialSource,
-  TestimonialStatus,
+import {
+  type Avatar,
+  LISTED_TESTIMONIALS,
+  TESTIMONIAL_STATUSES,
+  type TestimonialContent,
+  type TestimonialSource,
+  type TestimonialStatus,
 } from "@papertwig/core/testimonial";
 import { and, count, desc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
 import { type Db, insertOutbox, type Tx } from "./outbox.ts";
@@ -15,12 +17,9 @@ import { testimonial } from "./schema/testimonial.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { workspacePlan } from "./workspace.ts";
 
-// Tenant repository for Dandelion Testimonials (Phase 8 slices 1 and 2): what the dashboard
-// does. Every function takes the workspace id first; a project or testimonial of another
+// Tenant repository for Dandelion Testimonials (Phase 8 slices 1 to 3): what the dashboard
+// does (approving, rejecting and deleting are in testimonial-decide.ts). Every function takes the workspace id first; a project or testimonial of another
 // workspace reads as not found. Visitors' testimonials go through public-testimonial.ts.
-
-/** The dashboard lists the newest this many (slice 4 adds search and filters). */
-export const LISTED_TESTIMONIALS = 100;
 
 export type OwnerTestimonial = {
   id: string;
@@ -37,16 +36,22 @@ export type OwnerTestimonial = {
 export type TestimonialOverview = {
   /** The collection form takes testimonials. */
   open: boolean;
+  /** Every status together. */
   total: number;
-  /** The newest LISTED_TESTIMONIALS. */
+  counts: Record<TestimonialStatus, number>;
+  /** The newest LISTED_TESTIMONIALS of the status shown. */
   testimonials: OwnerTestimonial[];
 };
 
-/** The project's collection switch and its testimonials, newest first; null: no project. */
+/**
+ * The project's collection switch, how many testimonials it has of each status, and the
+ * newest of one status (the approval queue's tab), newest first; null: no project.
+ */
 export async function testimonialOverview(
   workspaceId: WorkspaceId,
   db: Db,
   projectId: string,
+  show: TestimonialStatus = "pending",
 ): Promise<TestimonialOverview | null> {
   const [found] = await db
     .select({ open: project.testimonialsOpen })
@@ -54,7 +59,16 @@ export async function testimonialOverview(
     .where(and(eq(project.workspaceId, workspaceId), eq(project.id, projectId)));
   if (!found) return null;
   const where = and(eq(testimonial.workspaceId, workspaceId), eq(testimonial.projectId, projectId));
-  const [total] = await db.select({ n: count() }).from(testimonial).where(where);
+  const byStatus = await db
+    .select({ status: testimonial.status, n: count() })
+    .from(testimonial)
+    .where(where)
+    .groupBy(testimonial.status);
+  const counts = Object.fromEntries(TESTIMONIAL_STATUSES.map((s) => [s, 0])) as Record<
+    TestimonialStatus,
+    number
+  >;
+  for (const r of byStatus) counts[r.status] = r.n;
   const rows = await db
     .select({
       id: testimonial.id,
@@ -68,12 +82,13 @@ export async function testimonialOverview(
       createdAt: testimonial.createdAt,
     })
     .from(testimonial)
-    .where(where)
+    .where(and(where, eq(testimonial.status, show)))
     .orderBy(desc(testimonial.createdAt), desc(testimonial.id))
     .limit(LISTED_TESTIMONIALS);
   return {
     open: found.open,
-    total: total?.n ?? 0,
+    total: byStatus.reduce((sum, r) => sum + r.n, 0),
+    counts,
     testimonials: rows.map(({ avatarType, ...r }) => ({ ...r, hasAvatar: avatarType !== null })),
   };
 }

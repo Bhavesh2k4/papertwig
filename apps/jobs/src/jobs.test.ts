@@ -665,6 +665,25 @@ describe("files.delete handler", () => {
     expect(keys.size).toBe(5);
   });
 
+  it("deletes single avatars by their exact keys under the job's own workspace (slice 3)", async () => {
+    const { keys, at } = setup();
+    const t1 = "0190a000-0000-7000-8000-0000000000a1";
+    const t2 = "0190a000-0000-7000-8000-0000000000a2";
+    keys.add(`w/${ws}/t/${f1}/${t1}`);
+    keys.add(`w/${ws}/t/${f1}/${t2}`);
+    keys.add(`w/other/t/${f1}/${t1}`);
+    const avatars = [{ projectId: f1, testimonialId: t1 }];
+    await at({ avatars });
+    await at({ avatars });
+    expect(keys.has(`w/${ws}/t/${f1}/${t1}`)).toBe(false);
+    expect(keys.has(`w/${ws}/t/${f1}/${t2}`)).toBe(true);
+    expect(keys.has(`w/other/t/${f1}/${t1}`)).toBe(true);
+    expect(keys.has(`w/${ws}/t/${f1}/e`)).toBe(true);
+    await expect(
+      at({ avatars: [{ projectId: f1, testimonialId: "../e" }] }),
+    ).rejects.toBeInstanceOf(PermanentError);
+  });
+
   it("refuses a malformed payload and a job with no workspace", async () => {
     const { keys, at } = setup();
     await expect(at({ formIds: ["../x"] })).rejects.toBeInstanceOf(PermanentError);
