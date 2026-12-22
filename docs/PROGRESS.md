@@ -5,7 +5,12 @@ Keep this short. Replace old detail with the current state.
 **Current phase:** 08-testimonials: slices 1 to 3 merged (PRs #98 to #100, with Phase 7's
 exit gate); slice 4 (organise) done on `phase8-4-organise`, not yet pushed. Next:
 slice 5 (from a form response), plan first. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
-reach preview and production with the next deploy; the jobs Worker needs `VOTER_KEY` and `PAGES_URL` set with cf there. Production still needs a deploy before about 28 December
+reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
+Worker lacked `VOTER_KEY` and `PAGES_URL`, so nothing deployed after #92, though each run
+migrated); both set on `papertwig-jobs-preview` with cf on 22 December (owner approved) and
+the #100 deploy re-run passed, smoke check included. Production's jobs Worker still lacks
+them, plus `ALERT_EMAIL`, the two `CUSTOM_HOSTNAMES_` values and the `DODO_` values: set
+them with cf before the next production deploy, or `cf deploy` fails the same way. Production still needs a deploy before about 28 December
 for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
 adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
 merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77); still open
