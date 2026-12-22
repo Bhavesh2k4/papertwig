@@ -60,6 +60,7 @@ const GLOBAL_MODULES = new Set([
   "feedback-webhook.ts", // pages, app and jobs: the row the event changed, or the outbox row
   "public-comment.ts", // pages and jobs: the host's project, or the outbox row's board
   "board-build.ts", // jobs and pages: the outbox row's board, or the host's project
+  "wall-build.ts", // jobs, pages, billing: the outbox row's wall, the host's project, the caller's workspace
   "public-board.ts", // pages, jobs and billing: the host's project, the outbox row's board, the account
   "public-form.ts", // public pages and jobs: the workspace comes from the host's project
   "public-submission.ts", // public pages: the workspace comes from the host's project

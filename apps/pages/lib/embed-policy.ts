@@ -1,5 +1,6 @@
 import { frameAncestors } from "@papertwig/core/embed-sites";
 import { LAUNCHER_PATH } from "@papertwig/core/launcher";
+import { type WallSnapshot, wallAncestors } from "@papertwig/core/testimonial-wall";
 
 // Which sites may frame `/embed/<form>` (Phase 5 slice 1): the live version's allowed
 // sites (core embed-sites.ts), read by proxy.ts because only it sets response headers.
@@ -45,6 +46,32 @@ export async function embedAncestors(
     // Published versions passed the full schema; this read path does not re-run it.
     if (!Array.isArray(sites) || !sites.every((s) => typeof s === "string")) return "'none'";
     return frameAncestors(sites);
+  } catch (err) {
+    onError(err);
+    return "'none'";
+  }
+}
+
+// A testimonial wall's embed (Phase 8 slice 7): `/embed/testimonials/<wall>`, framed by the
+// sites its owner lists (any when none), read from the wall's copy (lib/wall.ts). No wall,
+// a locked one or a failed read: no site.
+
+const WALL_PREFIX = "/embed/testimonials/";
+
+/** The wall slug a wall embed path names; null for any other path. */
+export function wallEmbedSlug(pathname: string): string | null {
+  if (!pathname.startsWith(WALL_PREFIX)) return null;
+  const rest = pathname.slice(WALL_PREFIX.length);
+  return rest === "" || rest.includes("/") ? null : rest;
+}
+
+export async function wallEmbedAncestors(
+  load: () => Promise<{ snapshot: Pick<WallSnapshot, "sites" | "state"> } | null>,
+  onError: (err: unknown) => void,
+): Promise<string> {
+  try {
+    const wall = await load();
+    return wall ? wallAncestors(wall.snapshot) : "'none'";
   } catch (err) {
     onError(err);
     return "'none'";

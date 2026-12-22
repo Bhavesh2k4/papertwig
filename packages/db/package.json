@@ -25,6 +25,8 @@
     "./outbox": "./src/outbox.ts",
     "./project": "./src/project.ts",
     "./board-build": "./src/board-build.ts",
+    "./wall-build": "./src/wall-build.ts",
+    "./testimonial-wall": "./src/testimonial-wall.ts",
     "./public-board": "./src/public-board.ts",
     "./public-vote": "./src/public-vote.ts",
     "./public-comment": "./src/public-comment.ts",

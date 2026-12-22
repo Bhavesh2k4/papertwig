@@ -122,7 +122,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `changelog_post_idea` | Slice 7: workspace_id, post_id and idea_id (both within the workspace, cascade); primary key (post_id, idea_id); at most 20 a post (core); only the post's board's public ideas are saved |
 | `changelog_notice` | Slice 7: workspace_id, post_id and voter_id (both within the workspace, cascade), sent_at; primary key (post_id, voter_id): a voter is emailed once per post |
 | `testimonial` | Phase 8 slice 1: workspace_id, project_id (within the workspace, cascade), rating (1 to 5), text (1 to 2,000 characters), author_name (1 to 80), author_role (optional, up to 100), avatar_type (PNG, JPEG or WebP) and avatar_size (both or neither; up to 1 MB; not counted in file storage), status (pending, approved, rejected; only approved ones are ever public, slice 7; slice 3's queue sets the last two, either way), consent_at (required, a check), submit_key (unique per project: a retried submit is stored once); avatar in R2 at `w/<workspace>/t/<project>/<id>`; every row counts toward the plan's testimonials. Slice 2: source (form, manual, import), consent_by (the user who ticked the owner's permission box; set exactly when the source is not the form, a check; no foreign key, so it outlives the member). Slice 4: tags (text array, at most 10, a check; cleaned and checked by core `testimonial-organise.ts`; never public). Slice 5b: source `response` (a form response the person gave permission in; consent_by null like the form's, consent_at the response's time, submit_key the response's id). Slice 6: source `social` (a post added by hand): rating null exactly for these (a check), platform (x, linkedin, reddit, bluesky, threads, producthunt), post_url (on that platform's own host, up to 500 characters, unique per project), posted_on (a date) and author_handle (optional, up to 60), all set only for a post (checks) |
-| `wall` | workspace_id, project_id, slug, layout, filters |
+| `testimonial_wall` | Phase 8 slice 7: workspace_id, project_id (within the workspace, cascade), name (1 to 60), slug (unique per project; lower-case letters, numbers and hyphens, up to 40), layout (masonry, carousel, single), pick (all, filter, hand), tags (any of these, at most 10) and min_rating (1 to 5) for `filter`, picked (testimonial ids, at most 100) for `hand`, theme (plain or a form theme's preset), sites (who may frame its embed, at most 20; none means any site), snapshot_queued_at (a rebuild waiting, as the board's), created_at, updated_at; at most 20 a project (core `WALLS_PER_PROJECT`, counted under the project's lock); no plan limit |
 | `webhook_endpoint` | workspace_id, url, secret (sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the endpoint id), active, events (text[], at least one of core `WEBHOOK_EVENTS`; new endpoints all five, those made before Phase 7 slice 10 `form.response.created` only) |
 | `webhook_delivery` | workspace_id, endpoint_id (cascade), event, submission_id and submission_created_at for a response, or subject_id and subject_at (the idea, comment or post, and when the event happened) and detail (a status change's from and to) for a feedback event, one pair or the other (check `webhook_delivery_subject`; no foreign keys: a deleted row leaves its log line), status (pending, delivered, failed, gone, skipped), attempts, next_attempt_at (set only while pending), last_status_code, last_error (a short code), delivered_at; unique (endpoint_id, submission_id, event) and (endpoint_id, event, subject_id, subject_at); its id is the `webhook-id` header |
 | `outbox` | workspace_id, topic, payload, attempts, processed_at |
@@ -776,7 +776,7 @@ rows among the ids (up to 100), in the session's workspace, whose status differs
 count says how many changed. Delete (the owner's, `canManageWorkspace`) locks those rows,
 adds one `files.delete` job naming the photos (`avatars`: project and testimonial ids) in
 the same transaction, and deletes them; the jobs Worker removes those exact keys under the
-outbox row's workspace. Photos stay private (the five-minute link) until slice 7.
+outbox row's workspace. An approved one's photo is public from slice 7 (Walls, below).
 
 **Organising testimonials** (Phase 8 slice 4; core `testimonial-organise.ts`, db
 `testimonialOverview`, `setTestimonialTags` and `addTestimonialTag`). The queue's tab and
@@ -812,6 +812,36 @@ One transaction: the project in the workspace and not locked, the account's
 the project (refused), core `can`, and one insert as `pending` with no rating and the
 owner's `consent_by`. The marks are `@papertwig/ui/platform-mark` (Simple Icons paths,
 CC0; colours in tokens.css; none for LinkedIn).
+
+**Walls** (Phase 8 slice 7; core `testimonial-wall.ts`, db `testimonial-wall.ts` and
+`wall-build.ts`, pages `app/testimonials/`, `lib/wall.ts` and `lib/wall-source.ts`, the
+dashboard's `testimonials/walls/`). A wall is a named set of a project's approved
+testimonials in one layout: all of them, those with any of its tags and at least its
+rating (a post has no rating, so a rating leaves posts out), or up to 100 picked by hand;
+newest first, at most 100 cards, one for `single`. It is read as the board is: a copy in
+the SNAPSHOTS KV at `wall/<project slug>/<wall slug>` (state open or locked, the project's
+name, the wall's name, layout, theme, badge and sites, and each card's words, rating, name,
+role, handle, whether it has a photo and a post's platform, link and date; never tags,
+emails, consent or the source), the pages Worker falling back to Postgres once and
+queueing a rebuild when there is none. `wall.snapshot` (one waiting per wall, the same
+10-minute lost mark) is added by the owner's changes to the wall (at once) and by an
+approved testimonial changing: approved or unapproved, deleted, or its tags changed (every
+wall of the project; db `testimonial-decide.ts` adds the jobs in the same transaction).
+`wall.delete` removes the old key when a wall's slug changes or it is deleted, and every
+key under `wall/<project>/` when a project or workspace goes. What locks a project or
+changes the badge rebuilds every wall of the account, as for boards. A project rename
+does not rebuild its walls (nor its board): the name shows at the next rebuild.
+The hosted wall is `/testimonials/<wall>` on the project's host, with one `Product`
+JSON-LD script (core `wallReviews`: the project's name, the rated cards as `Review`s and
+their `AggregateRating`; none when no card is rated; `<` escaped). `/testimonials` alone
+is a reserved form slug and is not found. `/embed/testimonials/<wall>` is the same view
+without the script, `noindex`, framed by the wall's sites (`frame-ancestors`, from the
+copy, read by the proxy and again by the page). The loader `w.js` turns
+`<div data-papertwig-wall="<wall>">` into a lazy iframe sized by its messages. A card's
+photo is `/files/testimonial/<id>` on the pages host (db `findPublicAvatar`: approved, in
+that host's project, with a photo), cached for an hour; a photo stays up to an hour in
+caches after its testimonial is unapproved. Wall views are not counted (Phase 9, as the
+board's).
 
 **Jobs schedule** (DECISIONS 2026-12-18). Neon's free plan counts every hour the database
 is awake (100 a month a project), and it sleeps after 5 minutes without a query. So the
@@ -888,12 +918,14 @@ pages. Rules and reasons: `DECISIONS.md` (slice 6).
 - App and pages forbid framing. Only `/embed/<form>` on pages allows it: the form's
   allowed sites, or any site when the owner lists none (`frame-ancestors`, set by the
   pages proxy). Any site may frame the read-only launcher drawer `/embed/feedback`
-  (`feedback` is a reserved form slug). `/api/challenge` (Turnstile for a custom domain) may be framed only by the
+  (`feedback` is a reserved form slug). A wall's `/embed/testimonials/<wall>` is framed
+  by its listed sites, or any site when none (`'none'` while locked). `/api/challenge` (Turnstile for a custom domain) may be framed only by the
   project's own listed custom domain, plus the embed's sites when embedded.
 - Sanitise rendered markdown; no raw HTML. No SVG uploads.
 - Uploads: type checked on the bytes, size and storage limits, served only from the
   pages domain as attachments, never from the app domain. Testimonial avatars (Phase 8):
-  images only, metadata removed, served inline only from the pages domain.
+  images only, metadata removed, served inline only from the pages domain; an approved
+  one's photo is public there (slice 7), others only by a five-minute link.
 - `postMessage` checks origin and message shape on both sides.
 - Escape CSV cells starting with `= + - @`, tab or carriage return.
 - Hash IP identifiers with a rotating secret; do not store raw IPs. Voter

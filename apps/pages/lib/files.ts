@@ -124,6 +124,42 @@ export async function handleAvatar(
   });
 }
 
+export type PublicAvatarDeps = Pick<AvatarDeps, "site" | "get"> & {
+  /** Only an approved testimonial of the host's project (db findPublicAvatar). */
+  find: AvatarDeps["find"];
+};
+
+/** An hour: rejecting a testimonial stops new loads; a copy already cached lasts this long. */
+export const PUBLIC_AVATAR_MAX_AGE = 3600;
+
+/**
+ * An approved testimonial's photo on a wall (Phase 8 slice 7): public, with no link to
+ * check, since the wall shows it to anyone. Any other status, or a testimonial of another
+ * project, is not found. Cached publicly for an hour; framed by no page (its own policy).
+ */
+export async function handlePublicAvatar(
+  request: Request,
+  testimonialId: string,
+  deps: PublicAvatarDeps,
+): Promise<Response> {
+  const host = request.headers.get("host");
+  const projectSlug = host ? await projectOfHost(deps.site, host) : null;
+  if (!projectSlug || !UUID.test(testimonialId)) return text(404, "File not found.");
+  const avatar = await deps.find(projectSlug, testimonialId);
+  if (!avatar) return text(404, "File not found.");
+  const stored = await deps.get(avatar);
+  if (!stored) return text(404, "File not found.");
+  return new Response(stored.body, {
+    headers: {
+      ...SAFE_FILE_HEADERS,
+      "content-type": avatar.contentType,
+      "content-length": String(stored.size),
+      "cross-origin-resource-policy": "cross-origin",
+      "cache-control": `public, max-age=${PUBLIC_AVATAR_MAX_AGE}`,
+    },
+  });
+}
+
 /** RFC 6266 with an ASCII fallback and the full name in RFC 5987 encoding. */
 export function contentDisposition(type: "inline" | "attachment", name: string): string {
   const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");

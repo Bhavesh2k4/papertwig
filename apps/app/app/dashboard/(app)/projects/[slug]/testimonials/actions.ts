@@ -28,12 +28,17 @@ import type { FormState } from "../../../../form-state.ts";
 // action authorises itself through the session's workspace (withWorkspace); a project of
 // another workspace is "not found". Open to members as well as the owner, as the feedback
 // board's switches are: collecting, approving and tagging testimonials is everyday work.
-// Deleting is the owner's (core canManageWorkspace), as for responses.
+// Deleting is the owner's (core canManageWorkspace), as for responses. Slice 7: a change
+// that can alter a wall queues its rebuild (the jobs are enqueued here).
 
 const Input = z.object({ projectId: z.uuid(), open: z.enum(["on", "off"]) });
 const NOT_FOUND = "That project no longer exists. Reload the page.";
 const idsOf = (formData: FormData) => formData.getAll("ids").filter((v) => typeof v === "string");
 const firstMessage = (error: z.ZodError) => error.issues[0]?.message ?? DECISION_ERRORS.invalid;
+
+async function enqueueAll(jobIds: readonly string[]): Promise<void> {
+  for (const id of jobIds) await enqueue(id);
+}
 
 /** Switches the project's collection form on or off. */
 export async function setCollectionAction(
@@ -73,7 +78,7 @@ export async function decideTestimonialsAction(
       if (!canManageWorkspace(workspace.role)) {
         return { status: "error", message: WORKSPACE_ERRORS.notAllowed };
       }
-      const { deleted, jobId } = await deleteTestimonials(
+      const { deleted, jobIds } = await deleteTestimonials(
         workspace.id,
         db,
         await outboxKey(),
@@ -81,14 +86,22 @@ export async function decideTestimonialsAction(
         ids,
       );
       if (deleted === 0) return { status: "error", message: DECISION_ERRORS.notFound };
-      await enqueue(jobId);
+      await enqueueAll(jobIds);
       log.info("testimonials.deleted", { projectId, count: deleted });
       return { status: "done", message: decisionMessage(action, deleted) };
     }
     const status = action === "approve" ? "approved" : "rejected";
-    const n = await setTestimonialStatus(workspace.id, db, projectId, ids, status);
-    if (n === 0) return { status: "error", message: DECISION_ERRORS.notFound };
-    return { status: "done", message: decisionMessage(action, n) };
+    const { changed, jobIds } = await setTestimonialStatus(
+      workspace.id,
+      db,
+      await outboxKey(),
+      projectId,
+      ids,
+      status,
+    );
+    if (changed === 0) return { status: "error", message: DECISION_ERRORS.notFound };
+    await enqueueAll(jobIds);
+    return { status: "done", message: decisionMessage(action, changed) };
   });
   if (result.status === "done") revalidatePath("/dashboard", "layout");
   return result;
@@ -106,9 +119,18 @@ export async function tagTestimonialAction(
   });
   if (!input.success) return { status: "error", message: firstMessage(input.error) };
   const { projectId, id, tags } = input.data;
-  const saved = await withWorkspace(({ db, workspace }) =>
-    setTestimonialTags(workspace.id, db, projectId, id, tags),
-  );
+  const saved = await withWorkspace(async ({ db, workspace }) => {
+    const result = await setTestimonialTags(
+      workspace.id,
+      db,
+      await outboxKey(),
+      projectId,
+      id,
+      tags,
+    );
+    await enqueueAll(result.jobIds);
+    return result.saved;
+  });
   if (!saved) return { status: "error", message: DECISION_ERRORS.notFound };
   revalidatePath("/dashboard", "layout");
   return { status: "done" };
@@ -123,9 +145,18 @@ export async function addTagAction(_prev: FormState, formData: FormData): Promis
   });
   if (!input.success) return { status: "error", message: firstMessage(input.error) };
   const { projectId, tag, ids: chosen } = input.data;
-  const result = await withWorkspace(({ db, workspace }) =>
-    addTestimonialTag(workspace.id, db, projectId, chosen, tag),
-  );
+  const result = await withWorkspace(async ({ db, workspace }) => {
+    const added = await addTestimonialTag(
+      workspace.id,
+      db,
+      await outboxKey(),
+      projectId,
+      chosen,
+      tag,
+    );
+    await enqueueAll(added.jobIds);
+    return added;
+  });
   if (result.found === 0) return { status: "error", message: DECISION_ERRORS.notFound };
   if (result.tagged > 0) revalidatePath("/dashboard", "layout");
   const message = addTagMessage(tag, result.tagged, result.full);

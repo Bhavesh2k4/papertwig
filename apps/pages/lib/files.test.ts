@@ -8,6 +8,8 @@ import {
   type FileDeps,
   handleAvatar,
   handleFile,
+  handlePublicAvatar,
+  PUBLIC_AVATAR_MAX_AGE,
 } from "./files.ts";
 
 const parsed = parsePagesUrl("https://{project}.papertwig.link");
@@ -174,5 +176,53 @@ describe("handleAvatar", () => {
     expect(
       (await handleAvatar(get(`/files/avatar/${ID}?expires=1&sig=x`), ID, missing)).status,
     ).toBe(404);
+  });
+});
+
+describe("handlePublicAvatar (slice 7)", () => {
+  const avatar: ServedAvatar = {
+    id: ID,
+    workspaceId: "ws",
+    projectId: "p",
+    contentType: "image/png",
+    size: 5,
+  };
+  const publicDeps = (found: ServedAvatar | null) => ({
+    site,
+    find: vi.fn(async () => found),
+    get: vi.fn(async () => ({ body: new Blob(["hello"]).stream(), size: 5 })),
+  });
+
+  it("serves an approved testimonial's photo with no link, cached publicly for an hour", async () => {
+    const d = publicDeps(avatar);
+    const res = await handlePublicAvatar(get(`/files/testimonial/${ID}`), ID, d);
+    expect(res.status).toBe(200);
+    expect(d.find).toHaveBeenCalledWith("acme", ID);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(res.headers.get("cache-control")).toBe(`public, max-age=${PUBLIC_AVATAR_MAX_AGE}`);
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("content-security-policy")).toContain("sandbox");
+  });
+
+  it("is not found for one not approved (the finder says none), a bad id or another host", async () => {
+    expect(
+      (await handlePublicAvatar(get(`/files/testimonial/${ID}`), ID, publicDeps(null))).status,
+    ).toBe(404);
+    expect(
+      (await handlePublicAvatar(get("/files/testimonial/x"), "x", publicDeps(avatar))).status,
+    ).toBe(404);
+    expect(
+      (
+        await handlePublicAvatar(
+          get(`/files/testimonial/${ID}`, "papertwig.link"),
+          ID,
+          publicDeps(avatar),
+        )
+      ).status,
+    ).toBe(404);
+    const missing = { ...publicDeps(avatar), get: vi.fn(async () => null) };
+    expect((await handlePublicAvatar(get(`/files/testimonial/${ID}`), ID, missing)).status).toBe(
+      404,
+    );
   });
 });

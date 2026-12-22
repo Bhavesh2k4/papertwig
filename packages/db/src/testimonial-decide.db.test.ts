@@ -95,10 +95,10 @@ describe("setTestimonialStatus", () => {
     const ws = await person();
     const p = await project(ws);
     const [a, b, c] = [await sent(p), await sent(p), await sent(p)];
-    expect(await setTestimonialStatus(ws, db, p.id, [a, b], "approved")).toBe(2);
-    expect(await setTestimonialStatus(ws, db, p.id, [a, b], "approved")).toBe(0);
-    expect(await setTestimonialStatus(ws, db, p.id, [b, c], "rejected")).toBe(2);
-    expect(await setTestimonialStatus(ws, db, p.id, [c], "approved")).toBe(1);
+    expect((await setTestimonialStatus(ws, db, key, p.id, [a, b], "approved")).changed).toBe(2);
+    expect((await setTestimonialStatus(ws, db, key, p.id, [a, b], "approved")).changed).toBe(0);
+    expect((await setTestimonialStatus(ws, db, key, p.id, [b, c], "rejected")).changed).toBe(2);
+    expect((await setTestimonialStatus(ws, db, key, p.id, [c], "approved")).changed).toBe(1);
     expect([await statusOf(a), await statusOf(b), await statusOf(c)]).toEqual([
       "approved",
       "rejected",
@@ -124,7 +124,9 @@ describe("setTestimonialStatus", () => {
       authorName: "Grace",
       consentAt: new Date(),
     });
-    expect(await setTestimonialStatus(ws, db, p.id, [theirs, uuidv7()], "approved")).toBe(0);
+    expect(
+      (await setTestimonialStatus(ws, db, key, p.id, [theirs, uuidv7()], "approved")).changed,
+    ).toBe(0);
     expect(await statusOf(theirs)).toBe("pending");
   });
 });
@@ -134,8 +136,8 @@ describe("the queue's tabs", () => {
     const ws = await person();
     const p = await project(ws);
     const [a, b, c] = [await sent(p), await sent(p), await sent(p)];
-    await setTestimonialStatus(ws, db, p.id, [a, c], "approved");
-    await setTestimonialStatus(ws, db, p.id, [b], "rejected");
+    await setTestimonialStatus(ws, db, key, p.id, [a, c], "approved");
+    await setTestimonialStatus(ws, db, key, p.id, [b], "rejected");
     const approved = await testimonialOverview(ws, db, p.id, { show: "approved", q: "" });
     expect(approved?.counts).toEqual({ pending: 0, approved: 2, rejected: 1 });
     expect(approved?.total).toBe(3);
@@ -150,11 +152,11 @@ describe("deleteTestimonials", () => {
     const p = await project(ws);
     const ids: string[] = [];
     for (let i = 0; i < 15; i++) ids.push(await sent(p)); // Free's 15
-    await setTestimonialStatus(ws, db, p.id, ids.slice(0, 2), "approved");
+    await setTestimonialStatus(ws, db, key, p.id, ids.slice(0, 2), "approved");
     await expect(sent(p)).rejects.toThrow("full");
     expect(await deleteTestimonials(ws, db, key, p.id, ids.slice(0, 3))).toEqual({
       deleted: 3,
-      jobId: null,
+      jobIds: [],
     });
     expect((await testimonialOverview(ws, db, p.id))?.total).toBe(12);
     await sent(p);
@@ -166,7 +168,7 @@ describe("deleteTestimonials", () => {
     const [withPhoto, without, another] = [await sent(p, true), await sent(p), await sent(p, true)];
     const r = await deleteTestimonials(ws, db, key, p.id, [withPhoto, without, another]);
     expect(r.deleted).toBe(3);
-    expect(r.jobId).not.toBeNull();
+    expect(r.jobIds).toHaveLength(1);
     const jobs = await filesJobs(ws);
     expect(jobs).toHaveLength(1);
     expect(jobs[0]?.avatars.map((x) => x.testimonialId).sort()).toEqual(
@@ -176,7 +178,7 @@ describe("deleteTestimonials", () => {
     // Nothing left to delete: no job, none deleted.
     expect(await deleteTestimonials(ws, db, key, p.id, [withPhoto])).toEqual({
       deleted: 0,
-      jobId: null,
+      jobIds: [],
     });
     expect(await filesJobs(ws)).toHaveLength(1);
   });
@@ -188,10 +190,10 @@ describe("deleteTestimonials", () => {
     const [a, b] = [await connect(), await connect()];
     const [deleted, approved] = await Promise.all([
       deleteTestimonials(ws, a, key, p.id, [id]),
-      setTestimonialStatus(ws, b, p.id, [id], "approved"),
+      setTestimonialStatus(ws, b, key, p.id, [id], "approved"),
     ]);
     expect(deleted.deleted).toBe(1);
-    expect(approved).toBeLessThanOrEqual(1);
+    expect(approved.changed).toBeLessThanOrEqual(1);
     expect(await statusOf(id)).toBeUndefined();
   });
 });
@@ -202,9 +204,9 @@ describe("workspace A cannot decide B's testimonials", () => {
     const b = await person();
     const pa = await project(a);
     const id = await sent(pa, true);
-    expect(await setTestimonialStatus(b, db, pa.id, [id], "approved")).toBe(0);
-    expect(await setTestimonialStatus(b, db, pa.id, [id], "rejected")).toBe(0);
-    expect(await deleteTestimonials(b, db, key, pa.id, [id])).toEqual({ deleted: 0, jobId: null });
+    expect((await setTestimonialStatus(b, db, key, pa.id, [id], "approved")).changed).toBe(0);
+    expect((await setTestimonialStatus(b, db, key, pa.id, [id], "rejected")).changed).toBe(0);
+    expect(await deleteTestimonials(b, db, key, pa.id, [id])).toEqual({ deleted: 0, jobIds: [] });
     expect(await statusOf(id)).toBe("pending");
     expect(await filesJobs(b)).toEqual([]);
     expect(await testimonialOverview(b, db, pa.id, { show: "approved", q: "" })).toBeNull();

@@ -10,9 +10,11 @@ import { board } from "./schema/feedback.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { outbox } from "./schema/outbox.ts";
 import { project } from "./schema/project.ts";
+import { testimonialWall } from "./schema/testimonial.ts";
 import { usageCounter } from "./schema/usage.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { queueAvatarsDelete } from "./testimonial.ts";
+import { projectsWithWalls, queueAccountWalls, queueWallsDelete } from "./wall-build.ts";
 
 // Tenant repository for a workspace's own settings (Phase 2 slice 5): rename, export and
 // delete. Callers check the role (core canManageWorkspace); these scope every statement
@@ -149,6 +151,10 @@ export async function deleteWorkspace(
       await boardSlugs(tx, eq(board.workspaceId, workspaceId)),
     );
     if (boardJob) jobIds.push(boardJob);
+    const wallsJob = await queueWallsDelete(tx, key, workspaceId, {
+      projectSlugs: await projectsWithWalls(tx, eq(testimonialWall.workspaceId, workspaceId)),
+    });
+    if (wallsJob) jobIds.push(wallsJob);
     // Read before the memberships go with the workspace.
     const [owner] = await tx
       .select({ userId: member.userId })
@@ -160,7 +166,10 @@ export async function deleteWorkspace(
       .returning({ id: organization.id });
     if (rows.length === 0) return { ok: false, error: "not_found" };
     // Fewer projects in the account can unlock one in another of its workspaces.
-    if (owner) jobIds.push(...(await queueAccountBoards(tx, key, { userId: owner.userId })));
+    if (owner) {
+      jobIds.push(...(await queueAccountBoards(tx, key, { userId: owner.userId })));
+      jobIds.push(...(await queueAccountWalls(tx, key, { userId: owner.userId })));
+    }
     return { ok: true, jobIds };
   });
 }

@@ -2,17 +2,25 @@ import { log } from "@papertwig/platform/log";
 import { REQUEST_ID_HEADER, requestId } from "@papertwig/platform/request-id";
 import { type NextRequest, NextResponse } from "next/server";
 import { CHALLENGE_PATH, challengeParent } from "@/lib/challenge.ts";
-import { ancestorsFor, embedAncestors, embedSlug } from "@/lib/embed-policy.ts";
+import {
+  ancestorsFor,
+  embedAncestors,
+  embedSlug,
+  wallEmbedAncestors,
+  wallEmbedSlug,
+} from "@/lib/embed-policy.ts";
 import { loadPublishedForm } from "@/lib/published-form.ts";
 import { securityHeaders } from "@/lib/security-headers.ts";
 import { pagesSite, withPagesDb } from "@/lib/server.ts";
+import { loadWallAt } from "@/lib/wall-source.ts";
 
 // Gives every request an ID (cf-ray on Cloudflare, else a UUID). It is passed on as a
 // request header, so server code and onRequestError can log it, and returned to the
 // client, so a person reporting a problem can quote it. A client's own value is replaced.
 // Then the security headers, per path (lib/security-headers.ts); an embedded form's
 // allowed sites are looked up here, since a page cannot set its own headers. Any site may
-// frame the feedback launcher's drawer (`/embed/feedback`).
+// frame the feedback launcher's drawer (`/embed/feedback`); a testimonial wall's embed
+// (`/embed/testimonials/<wall>`, Phase 8 slice 7) takes its sites from the wall's copy.
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const id = requestId(request.headers);
   const headers = new Headers(request.headers);
@@ -29,12 +37,15 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const formAncestors = (slug: string) =>
     embedAncestors(() => withPagesDb((db) => loadPublishedForm(db, host, slug)), onError);
   const slug = embedSlug(path);
+  const wallSlug = wallEmbedSlug(path);
   const ancestors =
     path === CHALLENGE_PATH
       ? await challengeAncestors(request.nextUrl.searchParams, host, formAncestors, onError)
-      : slug === null
-        ? undefined
-        : await ancestorsFor(slug, formAncestors);
+      : wallSlug !== null
+        ? await wallEmbedAncestors(() => loadWallAt(host, wallSlug), onError)
+        : slug === null
+          ? undefined
+          : await ancestorsFor(slug, formAncestors);
   for (const [name, value] of Object.entries(securityHeaders(path, ancestors))) {
     response.headers.set(name, value);
   }

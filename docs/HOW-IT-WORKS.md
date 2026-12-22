@@ -160,7 +160,7 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
   selected** or **Delete selected**. Approved and rejected switch either way; nothing
   goes back to Waiting. Delete asks first, removes the words and photo for good, and frees
   a place under the plan's testimonials. Owner and members approve and reject; only the
-  owner deletes. Nothing is public yet (walls are slice 7).
+  owner deletes. Only approved ones can be shown, on a wall.
 - **Organising:** above the list, a search box (the words, the name and the role), a
   rating menu (**5 stars**, **4+ stars** and so on) and a tag menu, then **Filter**;
   **Clear** drops them. The tabs keep them and count only what matches; so does the address
@@ -191,11 +191,30 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
   forms. Then "Thank you! Your testimonial is in."
 - **The photo:** its type is decided by its bytes (an SVG named `.png` is refused), and its
   location, camera details and other metadata are removed before it is stored. The owner
-  sees it through a five-minute link on the pages host.
+  sees it through a five-minute link on the pages host; once approved, a wall shows it
+  (public on the pages host, cached for up to an hour).
 - **Limits:** every testimonial counts (Free 15, Starter 1,000, Pro 10,000, across the
   owner's workspaces); at the limit the form says it isn't taking testimonials right now.
   An import must fit whole: past the limit it says how many more fit. A project locked
   after a downgrade shows the page but takes none, by form, hand or import.
+
+- **Walls** (the **Walls** tab beside **Testimonials**; owner and members): a wall
+  shows approved testimonials on a page of their own and on the owner's site. **New
+  wall**: a name, its address (`<project>.papertwig.link/testimonials/<address>`, made
+  from the name until typed), a layout (**Wall**: columns of cards; **Carousel**: one row
+  moved with **Previous** and **Next**, never by itself; **Single testimonial**: the
+  newest that fits), a look (plain or a form theme), which testimonials (**All approved
+  testimonials**; **By tag or rating**: any of the chosen tags, at least the chosen
+  stars, which leaves posts out; **Picked by hand**: up to 100 of the approved ones) and
+  the sites that may embed it (none listed: any site). Up to 20 walls a project, on every
+  plan. Its page shows **Open the wall** and **Put it on your site** (the snippet to
+  paste, with **Copy**); **Delete wall…** asks first. Changes show within a minute.
+  Changing the address moves the wall; the old address stops working.
+- **A wall's page** (a visitor): each card has the words, stars (not for a post), photo
+  or initials, name and role or handle, and a post's platform mark, date and **View on
+  X ↗**. The hosted page tells search engines about the ratings (review markup); the
+  embedded one doesn't. A project locked after a downgrade shows "This wall isn't
+  available right now."; a wall with nothing to show says "No testimonials to show yet."
 
 ## Webhooks (Settings › Webhooks)
 

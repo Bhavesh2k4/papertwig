@@ -2,9 +2,10 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08-testimonials: slices 1 to 5b merged (PRs #98 to #103, with
-Phase 7's exit gate); slice 6 (social posts) in PR #104 (`phase8-6-social-posts`).
-Next: slice 7 (walls and widgets). 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
+**Current phase:** 08-testimonials: slices 1 to 6 merged (PRs #98 to #104, with
+Phase 7's exit gate); slice 7 (walls and widgets) in PR #105 (`phase8-7-walls`).
+Next: slice 8 (YouTube or Loom link). Migrations 0044 to 0046 reach preview and production
+with the next deploy. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
 Worker lacked `VOTER_KEY` and `PAGES_URL`, so nothing deployed after #92, though each run
 migrated); both set on `papertwig-jobs-preview` with cf on 22 December (owner approved) and
@@ -23,6 +24,46 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8 slice 7: walls and widgets, 2026-12-23
+
+- Project › Testimonials › **Walls**: up to 20 a project. Each has a name, an address
+  (`/testimonials/<wall>` on the project's host), a layout (Wall, Carousel, Single
+  testimonial), a look (plain or a form theme), which testimonials (all approved, by tag
+  or rating, or up to 100 picked by hand) and the sites that may embed it. Its page has
+  **Open the wall**, the embed snippet and the link with copy buttons, and **Delete
+  wall…**.
+- Visitors: the hosted wall with one `Product` JSON-LD (rated cards only), the embed
+  `/embed/testimonials/<wall>` framed by the wall's sites, `w.js` reading
+  `data-papertwig-wall`. Cards: stars, words, photo (`/files/testimonial/<id>`, approved
+  only, cached an hour) or initials, name, role or handle, a post's mark, date and "View
+  on X ↗". Carousel: Previous and Next, keys and touch, no autoplay. Locked and empty
+  states. Views not counted (Phase 9).
+- A KV copy per wall (`wall/<project>/<wall>`), rebuilt as the board's (`wall.snapshot`,
+  `wall.delete`). Approving, unapproving, deleting or retagging an approved testimonial
+  rebuilds the project's walls, so the decide functions now take the seal key and run in
+  one transaction.
+- Core `testimonial-wall.ts`, db `testimonial-wall.ts` and `wall-build.ts`, platform
+  `readWall`/`writeWall`/`deleteWalls`, jobs handlers, pages `app/testimonials/`,
+  `app/embed/testimonials/`, `app/files/testimonial/`, `lib/wall*.ts`, app
+  `testimonials/walls/` and `testimonials-nav.tsx`, ui `themeStyleOf`. Migration 0046
+  (`testimonial_wall`), applied locally only. No new variables, secrets, bindings or
+  dependencies. Loader 2.3 KB gzipped.
+- Tested: unit 2,189 (`testimonial-wall.test.ts`: the settings, filter and hand rules,
+  looks, frame ancestors, the snippet, review markup rated only and escaped; pages
+  `wall.test.ts`, `embed-policy.test.ts`, `files.test.ts`: the public photo; jobs; nav),
+  db 587 (`testimonial-wall.db.test.ts`: create, slug taken, the 21st wall even two at
+  once, moves and deletes removing copies, the table's checks, approved only with no
+  private fields, filter, hand, single, locked, rebuild triggers and their absence,
+  project, workspace and account changes, the public photo, A/B isolation), full e2e
+  188 (186 in the full run; `changelog.spec.ts`'s unsubscribe and `shell.spec.ts`'s focus
+  order failed and passed on a re-run: the first is an old 1-in-64 flake, its "bad" token
+  is the real one when that starts with `x`) (`testimonial-wall.spec.ts`: a wall made,
+  hosted with JSON-LD, filtered, listed and deleted, no request to x.com; a carousel framed on another origin by keyboard with no
+  autoplay, `frame-ancestors` from `*` to one site, a bad site refused; a single wall;
+  hand picks; a taken address), build (the known vinext warnings), screenshots at 390 and
+  1440px (each layout and look, the embed, the dashboard's list, new and edit pages; no
+  sideways scroll). Not tested: preview.
 
 ## Phase 8 slice 6: social posts, 2026-12-22
 
