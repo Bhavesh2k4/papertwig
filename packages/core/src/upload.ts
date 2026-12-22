@@ -165,6 +165,47 @@ export async function readCapped(
   return out;
 }
 
+/**
+ * A multipart body of at most `max` bytes (whatever was declared): "too_big" past it, null
+ * when it is not multipart or cannot be read. For a file sent with a few text fields (a
+ * testimonial and its avatar, Phase 8; a CSV import).
+ */
+export async function readMultipart(
+  request: Request,
+  max: number,
+): Promise<FormData | "too_big" | null> {
+  const type = request.headers.get("content-type") ?? "";
+  if (!type.toLowerCase().startsWith("multipart/form-data")) return null;
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (declared > max) return "too_big";
+  const bytes = await readCapped(request.body, max);
+  if (bytes === "too_big") return bytes;
+  try {
+    return await new Request("https://form.invalid/", {
+      method: "POST",
+      headers: { "content-type": type },
+      body: bytes,
+    }).formData();
+  } catch {
+    return null;
+  }
+}
+
+/** A form's text parts by name (the last of a repeated one); files are left out. */
+export function textFields(form: FormData): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [name, value] of form.entries()) {
+    if (typeof value === "string") out[name] = value;
+  }
+  return out;
+}
+
+/** A file part with bytes; an empty file input still sends a part, with none. */
+export async function filePart(form: FormData, name: string): Promise<Uint8Array | null> {
+  const file = form.get(name);
+  return file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+}
+
 // The browser sends the name URI-encoded (headers carry only Latin-1); a broken one is no name.
 function safeDecode(value: string): string {
   try {

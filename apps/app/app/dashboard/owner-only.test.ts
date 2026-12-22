@@ -107,6 +107,9 @@ const OPEN: Record<string, string[]> = {
   "dashboard/files/[uploadId]/route.ts": ["GET"],
   "dashboard/(builder)/forms/[formId]/open/route.ts": ["GET"],
   "api/forms/[formId]/images/route.ts": ["POST"],
+  // Adding and importing testimonials (Phase 8 slice 2; owner, 2026-12-22), as collecting.
+  "api/projects/[projectId]/testimonials/route.ts": ["POST"],
+  "api/projects/[projectId]/testimonials/import/route.ts": ["POST"],
 };
 
 /**

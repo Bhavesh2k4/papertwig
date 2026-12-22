@@ -2,6 +2,45 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 8 slice 2 (manual add and CSV import)
+
+- Owner (as proposed, 2026-12-22):
+  - **Added and imported ones wait as `pending`**, so the approval queue (slice 3) is the
+    only way anything becomes public.
+  - **A rating is required in a CSV**, exactly `1` to `5`: we never invent one, and the
+    table keeps `rating` not null.
+  - **Members may add and import**, as they may switch the collection form.
+- Consent is recorded as `source` (form, manual, import) and `consent_by`, the user who
+  ticked "I have their permission to publish", at `consent_at`. A check keeps `consent_by`
+  set exactly when the source is not the form. No foreign key, so the record stays when
+  the member leaves. Slice 6's social posts can record their permission tick the same way.
+- Also decided while building, for the owner to check:
+  - **Route handlers, not Server Actions**, because actions are capped at 1 MB (a photo
+    with its fields; a CSV of up to 2 MB). They check the origin, as the builder's image
+    upload does.
+  - **An import is all or nothing**, both for bad rows (each named by its spreadsheet row,
+    the first 20 shown) and for the plan's cap: a file larger than the room left is
+    refused, and the message says how many fit.
+  - **The CSV's caps: 2 MB and 1,000 rows** per import. They bound one request; the plan's
+    cap still comes from `plans.ts`.
+  - **Strict UTF-8**: a file in a legacy code page is refused with "save it as CSV UTF-8"
+    rather than stored with broken letters.
+  - **No photos or links from a CSV**: nothing in the file is fetched. Each shows initials.
+  - **Retries are stored once**: the page makes a key per add or import, and row `i` gets
+    `md5(<key>:<i>)` in the existing `submit_key` column (unique per project). A repeat is
+    answered as stored.
+  - **Not into a locked project**, as the form; the dashboard's other owner tools do not
+    check the lock, but these add to the plan's count.
+  - **Two `<details>` panels** ("Add a testimonial by hand", "Import from a CSV file"),
+    as the feedback board's "Add an idea for a customer", rather than the dialogs I planned:
+    less code, same pattern. Each form remounts after a success, so the permission box is
+    ticked again for the next one.
+  - Shared from slice 1 rather than copied: core `readMultipart`, `textFields` and
+    `filePart` (moved from the pages handler), the field rules (`testimonialShape`), and
+    the account's count under its lock (`testimonialsUsed`).
+- Change if: owners need ratings to be optional (most tools' exports have them), photos
+  from a CSV (as uploads, never URLs we fetch), or larger imports (then a queued job).
+
 ## 2026-12-22: Phase 8 slice 1 (testimonial collection form)
 
 - Owner (as proposed, 2026-12-22):

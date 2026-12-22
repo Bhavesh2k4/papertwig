@@ -1,4 +1,8 @@
-import { AVATAR_TYPES, TESTIMONIAL_STATUSES } from "@papertwig/core/testimonial";
+import {
+  AVATAR_TYPES,
+  TESTIMONIAL_SOURCES,
+  TESTIMONIAL_STATUSES,
+} from "@papertwig/core/testimonial";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -18,6 +22,12 @@ import { project } from "./project.ts";
 // Dandelion Testimonials (Phase 8; ARCHITECTURE.md, Testimonials). Slice 1: what a visitor
 // sent through the project's collection form. Every row has the person's consent to publish
 // (`consent_at`, a check); only approved ones are ever public (slice 3).
+//
+// Slice 2: `source` says where it came from. One added by hand or imported carries the
+// owner's tick that they have the person's permission: `consent_by` is the user who ticked
+// it, at `consent_at` (a check: set exactly when the source is not the form). It is no
+// foreign key, so the record stays when that member leaves or deletes their account. An
+// import's rows get keys made from the import's key and their place, so it is stored once.
 //
 // The avatar, when there is one, is in R2 at `w/<workspace>/t/<project>/<id>` (platform
 // avatarKey), its type found from its bytes and its metadata removed (core
@@ -40,7 +50,9 @@ export const testimonial = pgTable(
     avatarType: text("avatar_type", { enum: AVATAR_TYPES }),
     avatarSize: integer("avatar_size"),
     status: text("status", { enum: TESTIMONIAL_STATUSES }).notNull().default("pending"),
+    source: text("source", { enum: TESTIMONIAL_SOURCES }).notNull().default("form"),
     consentAt: timestamp("consent_at", { withTimezone: true }).notNull(),
+    consentBy: text("consent_by"),
     submitKey: uuid("submit_key"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -68,6 +80,11 @@ export const testimonial = pgTable(
       "testimonial_avatar",
       sql`(${t.avatarType} is null) = (${t.avatarSize} is null) and (${t.avatarType} is null or ${t.avatarType} in (${sql.raw(AVATAR_TYPES.map((s) => `'${s}'`).join(", "))}))`,
     ),
+    check(
+      "testimonial_source",
+      sql`${t.source} in (${sql.raw(TESTIMONIAL_SOURCES.map((s) => `'${s}'`).join(", "))})`,
+    ),
+    check("testimonial_consent_by", sql`(${t.source} = 'form') = (${t.consentBy} is null)`),
     check("testimonial_avatar_size", sql`${t.avatarSize} between 1 and 1048576`),
   ],
 );

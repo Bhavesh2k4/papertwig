@@ -12,12 +12,19 @@ import { outbox } from "./schema/outbox.ts";
 import { testimonial } from "./schema/testimonial.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { createTestDatabase } from "./test-database.ts";
-import { findAvatarForLink, setTestimonialsOpen, testimonialOverview } from "./testimonial.ts";
+import {
+  addTestimonials,
+  findAvatarForLink,
+  type NewTestimonial,
+  setTestimonialsOpen,
+  testimonialOverview,
+} from "./testimonial.ts";
 import { ensureWorkspace } from "./workspace.ts";
 import { deleteWorkspace } from "./workspace-data.ts";
 
 // Dandelion Testimonials, slice 1: the collection form's store, the dashboard's reads and
 // switch, the plan's cap across an account, A/B isolation and avatar cleanup on delete.
+// Slice 2: the owner's add and CSV import, with their permission recorded.
 
 const key = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(5))));
 
@@ -216,6 +223,125 @@ describe("saveTestimonial", () => {
   });
 });
 
+const added = (text = "Saved us hours", avatar: NewTestimonial["avatar"] = null) => ({
+  id: uuidv7(),
+  rating: 4,
+  text,
+  name: "Grace Hopper",
+  role: "",
+  avatar,
+});
+const manual = (userId: string, key = uuidv7()) => ({ source: "manual" as const, key, userId });
+const imported = (userId: string, key = uuidv7()) => ({ source: "import" as const, key, userId });
+const many = (n: number) => Array.from({ length: n }, (_, i) => added(`Row ${i}`));
+
+async function rowsOf(projectId: string) {
+  return db.select().from(testimonial).where(eq(testimonial.projectId, projectId));
+}
+
+describe("addTestimonials", () => {
+  it("stores one added by hand as pending, with who gave permission and when", async () => {
+    const { userId, ws } = await person();
+    const p = await project(ws, false); // the collection form need not be on
+    const one = { ...added("Great", PNG), role: "CTO" };
+    expect(await addTestimonials(ws, db, p.id, [one], manual(userId))).toEqual({
+      ok: true,
+      stored: 1,
+    });
+    const [row] = await rowsOf(p.id);
+    expect(row).toMatchObject({
+      id: one.id,
+      status: "pending",
+      source: "manual",
+      consentBy: userId,
+      authorName: "Grace Hopper",
+      authorRole: "CTO",
+      avatarType: "image/png",
+      avatarSize: 120,
+    });
+    expect(row?.consentAt).toBeInstanceOf(Date);
+    expect((await testimonialOverview(ws, db, p.id))?.testimonials[0]?.source).toBe("manual");
+  });
+
+  it("stores the same add or import once", async () => {
+    const { userId, ws } = await person();
+    const p = await project(ws);
+    const by = manual(userId);
+    expect((await addTestimonials(ws, db, p.id, [added()], by)).ok).toBe(true);
+    expect(await addTestimonials(ws, db, p.id, [added()], by)).toEqual({ ok: true, stored: 0 });
+    const file = imported(userId);
+    expect(await addTestimonials(ws, db, p.id, many(3), file)).toEqual({ ok: true, stored: 3 });
+    expect(await addTestimonials(ws, db, p.id, many(3), file)).toEqual({ ok: true, stored: 0 });
+    // A repeat is answered as stored even once the plan is full.
+    await addTestimonials(ws, db, p.id, many(11), imported(userId));
+    expect(await addTestimonials(ws, db, p.id, many(3), file)).toEqual({ ok: true, stored: 0 });
+    const rows = await rowsOf(p.id);
+    expect(rows).toHaveLength(15);
+    expect(rows.filter((r) => r.source === "import")).toHaveLength(14);
+  });
+
+  it("imports all or none within the plan's testimonials, saying how many fit", async () => {
+    const { userId, ws } = await person();
+    const p = await project(ws);
+    for (let i = 0; i < 6; i++) await saveTestimonial(db, p.slug, uuidv7(), input(), null);
+    expect(await addTestimonials(ws, db, p.id, many(10), imported(userId))).toEqual({
+      ok: false,
+      error: "full",
+      limit: 15,
+      room: 9,
+    });
+    expect(await rowsOf(p.id)).toHaveLength(6);
+    expect(await addTestimonials(ws, db, p.id, many(9), imported(userId))).toEqual({
+      ok: true,
+      stored: 9,
+    });
+    expect(await addTestimonials(ws, db, p.id, [added()], manual(userId))).toEqual({
+      ok: false,
+      error: "full",
+      limit: 15,
+      room: 0,
+    });
+  });
+
+  it("lets only one of an import and a visitor's testimonial take the last place", async () => {
+    const { userId, ws } = await person();
+    const p = await project(ws);
+    await addTestimonials(ws, db, p.id, many(14), imported(userId));
+    const [a, b] = [(await connect()).db, (await connect()).db];
+    const [byOwner, byVisitor] = await Promise.all([
+      addTestimonials(ws, a, p.id, [added()], manual(userId)),
+      saveTestimonial(b, p.slug, uuidv7(), input(), null),
+    ]);
+    expect([byOwner.ok, byVisitor.ok].filter(Boolean)).toHaveLength(1);
+    expect(await rowsOf(p.id)).toHaveLength(15);
+  });
+
+  it("takes nothing for a locked project", async () => {
+    const { userId, ws } = await person();
+    await project(ws);
+    const second = await project(ws);
+    expect(await addTestimonials(ws, db, second.id, [added()], manual(userId))).toEqual({
+      ok: false,
+      error: "locked",
+    });
+    expect(await rowsOf(second.id)).toEqual([]);
+  });
+
+  it("answers not found for a project deleted while it waits, and stores nothing", async () => {
+    const { userId, ws } = await person();
+    const p = await project(ws);
+    const { client: holder } = await connect();
+    await holder.query("begin");
+    await holder.query("select id from project where id = $1 for update", [p.id]);
+    const adding = addTestimonials(ws, (await connect()).db, p.id, many(2), imported(userId));
+    await new Promise((r) => setTimeout(r, 200));
+    await holder.query("delete from project where id = $1", [p.id]);
+    await holder.query("commit");
+    expect(await adding).toEqual({ ok: false, error: "not_found" });
+    expect(await db.select().from(testimonial).where(eq(testimonial.workspaceId, ws))).toEqual([]);
+  });
+});
+
 describe("the database's own checks", () => {
   it("refuses a row without consent, a half avatar, a bad rating or status", async () => {
     const { ws } = await person();
@@ -227,6 +353,11 @@ describe("the database's own checks", () => {
       sql`insert into testimonial (id, workspace_id, project_id, rating, text, author_name, consent_at, avatar_type, avatar_size) values (${uuidv7()}, ${ws}, ${p.id}, 4, 'x', 'y', now(), 'image/svg+xml', 10)`,
       sql`insert into testimonial (id, workspace_id, project_id, rating, text, author_name, consent_at) values (${uuidv7()}, ${ws}, ${p.id}, 6, 'x', 'y', now())`,
       sql`insert into testimonial (id, workspace_id, project_id, rating, text, author_name, consent_at, status) values (${uuidv7()}, ${ws}, ${p.id}, 4, 'x', 'y', now(), 'public')`,
+      // Slice 2: one added by hand or imported names who gave permission; the form's never do.
+      sql`insert into testimonial (id, workspace_id, project_id, rating, text, author_name, consent_at, source) values (${uuidv7()}, ${ws}, ${p.id}, 4, 'x', 'y', now(), 'manual')`,
+      sql`insert into testimonial (id, workspace_id, project_id, rating, text, author_name, consent_at, source) values (${uuidv7()}, ${ws}, ${p.id}, 4, 'x', 'y', now(), 'import')`,
+      sql`insert into testimonial (id, workspace_id, project_id, rating, text, author_name, consent_at, consent_by) values (${uuidv7()}, ${ws}, ${p.id}, 4, 'x', 'y', now(), 'u1')`,
+      sql`insert into testimonial (id, workspace_id, project_id, rating, text, author_name, consent_at, source, consent_by) values (${uuidv7()}, ${ws}, ${p.id}, 4, 'x', 'y', now(), 'scraped', 'u1')`,
     ];
     for (const q of bad) await expect(db.execute(q)).rejects.toThrow();
   });
@@ -259,6 +390,17 @@ describe("workspace A cannot reach B's testimonials", () => {
       workspaceId: a.ws,
       size: 120,
     });
+    // B cannot add to or import into A's project.
+    const before = (await testimonialOverview(a.ws, db, pa.id))?.total;
+    expect(await addTestimonials(b.ws, db, pa.id, [added()], manual(b.userId))).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    expect(await addTestimonials(b.ws, db, pa.id, many(2), imported(b.userId))).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    expect((await testimonialOverview(a.ws, db, pa.id))?.total).toBe(before);
     // B's own testimonials never show in A's list.
     await saveTestimonial(db, pb.slug, uuidv7(), input("B's"), null);
     expect((await testimonialOverview(a.ws, db, pa.id))?.total).toBe(1);

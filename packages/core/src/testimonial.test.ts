@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { RESERVED_FORM_SLUGS } from "./form-meta.ts";
 import {
+  ADD_TESTIMONIAL_ERRORS,
+  AddTestimonialFields,
   AVATAR_MAX_BYTES,
+  addTestimonialProblems,
   initialsOf,
   prepareAvatar,
   SubmitTestimonialFields,
@@ -9,6 +12,7 @@ import {
   TESTIMONIAL_PATHS,
   TESTIMONIAL_TEXT_MAX,
   testimonialProblems,
+  testimonialsFullMessage,
 } from "./testimonial.ts";
 
 const enc = new TextEncoder();
@@ -74,6 +78,51 @@ describe("SubmitTestimonialFields", () => {
   });
 });
 
+describe("AddTestimonialFields (the dashboard's add)", () => {
+  const added = {
+    rating: "4",
+    text: "Saved us hours",
+    name: "Grace",
+    permission: "yes",
+    submitKey: KEY,
+  };
+
+  it("takes the same fields as the form, with the owner's permission tick", () => {
+    expect(AddTestimonialFields.parse({ ...added, role: " CTO " })).toMatchObject({
+      rating: 4,
+      text: "Saved us hours",
+      role: "CTO",
+    });
+  });
+
+  it("needs the permission tick, and speaks to the owner", () => {
+    const { permission: _, ...rest } = added;
+    const result = AddTestimonialFields.safeParse({ ...rest, name: "" });
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(addTestimonialProblems(result.error.issues)).toEqual({
+      permission: ADD_TESTIMONIAL_ERRORS.permission,
+      name: ADD_TESTIMONIAL_ERRORS.name,
+    });
+    expect(AddTestimonialFields.safeParse({ ...added, permission: "on" }).success).toBe(false);
+  });
+
+  it("refuses the same bad ratings as the form", () => {
+    for (const rating of ["0", "6", "4.5", "", "five"]) {
+      expect(AddTestimonialFields.safeParse({ ...added, rating }).success, rating).toBe(false);
+    }
+  });
+});
+
+describe("testimonialsFullMessage", () => {
+  it("says how many still fit, or that none do", () => {
+    expect(testimonialsFullMessage(1000, 3)).toContain("room for 3 more");
+    expect(testimonialsFullMessage(15, 0)).toBe(
+      "Your plan holds 15 testimonials and they are all used. Upgrade to add more.",
+    );
+  });
+});
+
 describe("prepareAvatar", () => {
   it("takes a PNG by its bytes and strips its metadata", () => {
     const result = prepareAvatar(PNG);
@@ -94,6 +143,7 @@ describe("prepareAvatar", () => {
     for (const f of files) {
       expect(prepareAvatar(enc.encode(f)), f).toEqual({
         ok: false,
+        problem: "avatarType",
         message: TESTIMONIAL_ERRORS.avatarType,
       });
     }
@@ -102,11 +152,16 @@ describe("prepareAvatar", () => {
   it("refuses a broken image and one over 1 MB", () => {
     expect(prepareAvatar(PNG.subarray(0, 20))).toEqual({
       ok: false,
+      problem: "avatarType",
       message: TESTIMONIAL_ERRORS.avatarType,
     });
     const big = new Uint8Array(AVATAR_MAX_BYTES + 1);
     big.set(PNG);
-    expect(prepareAvatar(big)).toEqual({ ok: false, message: TESTIMONIAL_ERRORS.avatarSize });
+    expect(prepareAvatar(big)).toEqual({
+      ok: false,
+      problem: "avatarSize",
+      message: TESTIMONIAL_ERRORS.avatarSize,
+    });
   });
 });
 

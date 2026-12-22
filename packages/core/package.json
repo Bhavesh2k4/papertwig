@@ -55,6 +55,7 @@
     "./self-visit": "./src/self-visit.ts",
     "./submit": "./src/submit.ts",
     "./testimonial": "./src/testimonial.ts",
+    "./testimonial-import": "./src/testimonial-import.ts",
     "./turnstile": "./src/turnstile.ts",
     "./upload": "./src/upload.ts",
     "./vote": "./src/vote.ts",
