@@ -46,8 +46,10 @@ Testimonials, the MCP server, then UI and checks, templates and a pricing check;
 
 **Question types:** short text, long text, email, phone, number, date, address,
 contact information (name, email, phone), single choice, multiple choice, dropdown,
-picture choice, rating, opinion scale, NPS, slider, ranking, matrix, file upload and
-signature (a drawn signature; not a legally binding e-signature).
+picture choice, rating, opinion scale, NPS, slider, ranking, matrix, file upload,
+signature (a drawn signature; not a legally binding e-signature) and testimonial
+permission (a box the visitor ticks so the owner may publish their answers as a
+testimonial; owner, 2026-12-22).
 
 **Layouts:** single page, one question per step, or sections (pages of questions).
 

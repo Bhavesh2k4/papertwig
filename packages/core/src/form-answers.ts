@@ -198,5 +198,7 @@ function answerSchema(q: Question): z.ZodType {
         .refine((ids) => new Set(ids).size === ids.length, "Each file once.");
     case "signature":
       return z.uuid("Sign again.");
+    case "testimonial_consent":
+      return z.literal(true, "Tick the box, or leave it.");
   }
 }

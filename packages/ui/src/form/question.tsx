@@ -5,7 +5,13 @@ import { Skeleton } from "@papertwig/ui/components/skeleton";
 import { cn } from "@papertwig/ui/lib/utils";
 import { ArrowRightIcon } from "lucide-react";
 import { lazy, Suspense } from "react";
-import { Dropdown, MultipleChoice, PictureChoice, SingleChoice } from "./choice-questions";
+import {
+  Dropdown,
+  MultipleChoice,
+  PictureChoice,
+  SingleChoice,
+  TestimonialConsent,
+} from "./choice-questions";
 import { Matrix, Ranking } from "./grid-questions";
 import { InlineText } from "./inline-text";
 import { Address, Contact } from "./parts-questions";
@@ -73,6 +79,8 @@ function Control({ question: q, ...p }: QuestionProps) {
       return <SignatureQuestion {...p} question={q} />;
     case "file_upload":
       return <FileQuestion {...p} question={q} />;
+    case "testimonial_consent":
+      return <TestimonialConsent {...p} question={q} />;
   }
 }
 

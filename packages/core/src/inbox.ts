@@ -165,6 +165,8 @@ export function answerView(q: Question, value: unknown): AnswerView {
       return typeof value === "string"
         ? { kind: "files", ids: [value] }
         : { kind: "text", text: raw(value) };
+    case "testimonial_consent":
+      return { kind: "text", text: value === true ? "Ticked" : raw(value) };
     default:
       return { kind: "text", text: raw(value) };
   }

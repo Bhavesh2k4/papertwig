@@ -218,6 +218,8 @@ function checkAnswer(q: Question, v: unknown): Checked {
       return new Set(v).size === v.length ? ok(v) : no("Each file once.");
     case "signature":
       return uuid(v) ? ok(v) : no("Sign again.");
+    case "testimonial_consent":
+      return v === true ? ok(true) : no("Tick the box, or leave it.");
   }
 }
 

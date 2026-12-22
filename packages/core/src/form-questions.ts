@@ -285,6 +285,12 @@ export const FileUpload = z
 
 export const Signature = z.strictObject({ ...base, type: z.literal("signature") });
 
+/** A box to tick, its label the statement agreed to; ticked is `true`, unticked no answer. */
+export const TestimonialConsent = z.strictObject({
+  ...base,
+  type: z.literal("testimonial_consent"),
+});
+
 export const Question = z.discriminatedUnion("type", [
   ShortText,
   LongText,
@@ -306,5 +312,6 @@ export const Question = z.discriminatedUnion("type", [
   Matrix,
   FileUpload,
   Signature,
+  TestimonialConsent,
 ]);
 export type Question = z.infer<typeof Question>;
