@@ -11,6 +11,7 @@
     "./custom-domain-check": "./src/custom-domain-check.ts",
     "./feedback": "./src/feedback.ts",
     "./form": "./src/form.ts",
+    "./comment-owner": "./src/comment-owner.ts",
     "./idea-owner": "./src/idea-owner.ts",
     "./form-password": "./src/form-password.ts",
     "./form-qr": "./src/form-qr.ts",

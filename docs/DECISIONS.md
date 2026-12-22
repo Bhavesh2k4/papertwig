@@ -2,6 +2,32 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 7 slice 4b (the owner's comment tools)
+
+- Owner (as proposed in slice 4's plan, 2026-12-22): the dashboard's idea page lists its
+  comments with Hide / Show and Delete (asks first); a hidden comment leaves the board
+  within about a minute (owner changes rebuild at once); each comment on the board has a
+  Report link, and the owner sees "Reported (N)" and decides.
+- Also decided while building, for the owner to check:
+  - **Members can hide and delete comments too**, like the other moderation. Deleting
+    ideas stays planned as the owner's alone; a comment is smaller, and removing spam is
+    everyday work.
+  - **Report needs no email or Turnstile**: it only adds to a count the owner sees and
+    changes nothing public (no rebuild, no KV write). It shares the submit limit (10 a
+    minute per address, keyed apart). A browser remembers what it reported, so the button
+    stays "Reported"; a count raised by a determined person only asks the owner to look.
+    It answers the same for a comment that doesn't show, so nothing is learnt from it.
+  - **The dashboard's list says "N comments reported"** on an idea while those comments
+    show, linking to its comments; hiding or deleting them clears it. No email to the
+    owner: a report digest could come with slice 8's emails if wanted.
+  - **A waiting comment can only be deleted**, not hidden: it shows nowhere yet.
+  - The dashboard lists the newest 500 comments of an idea, as for voters.
+  - `packages/db/src/feedback.ts` (331 lines) and the dashboard's feedback page (379) were
+    over 300 before this slice and grew by a few lines; `comment-thread.tsx` is 310. Left
+    as they are rather than split mid-slice.
+- Change if: reports are abused to bother owners (then: one per voter, needing the
+  cookie), or owners want an email when a comment is reported.
+
 ## 2026-12-22: Phase 7 slice 4a (idea pages and comments)
 
 - Owner (as proposed, 2026-12-22):

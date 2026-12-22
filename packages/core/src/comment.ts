@@ -88,3 +88,15 @@ export const IdeaComments = z.object({
   builtAt: z.string(),
 });
 export type IdeaComments = z.infer<typeof IdeaComments>;
+
+/** A comment's id, from the owner's forms or a visitor's report. */
+export const CommentId = z.uuid();
+
+/** A visitor's report of a comment (slice 4b): counted for the owner, nothing public. */
+export const CommentReportBody = z.object({ commentId: CommentId });
+export type CommentReportResponse = { ok: true } | { ok: false; message: string };
+
+export const REPORT_ERRORS = {
+  failed: "That didn't work. Please reload the page and try again.",
+  tooMany: "Too many reports at once. Please wait a minute and try again.",
+} as const;

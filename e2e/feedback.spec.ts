@@ -18,6 +18,7 @@ import { app, sealedLinkFor, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 // Slice 2: sort, search, similar ideas while writing one, duplicates in the queue.
 // Slice 3: the owner's reply, a vote added for a customer, and merging duplicates.
 // Slice 4: each idea's page, comments confirmed by email, a merged idea's link going on.
+// Slice 4b: a visitor reports a comment; the owner hides, shows and deletes it.
 // No jobs Worker runs here, so the board has no KV copy and the pages Worker reads it from
 // Postgres each time (lib/board.ts), as on a first view.
 
@@ -494,4 +495,77 @@ test("an idea's page: a comment waits for its emailed link, then that browser po
   await visitor.goto(`${board}/${ids["Night theme"]}`);
   await expect(visitor).toHaveURL(`${board}/${ids["Dark mode"]}`);
   expect((await visitor.goto(`${board}/${crypto.randomUUID()}`))?.status()).toBe(404);
+});
+
+test("a reported comment reaches the owner, who hides, shows and deletes it", async ({
+  page,
+  browser,
+}) => {
+  test.slow();
+  await signIn(page);
+  const slug = await newProject(page);
+  const feedback = `${app}/dashboard/projects/${slug}/feedback`;
+  const board = `http://${slug}.localhost:4302/feedback`;
+  await page.goto(feedback, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Open feedback board" }).click();
+  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  const [made] = await query<{ id: string }>(
+    `insert into idea (id, workspace_id, board_id, title, status)
+     select gen_random_uuid(), b.workspace_id, b.id, 'Dark mode', 'open'
+     from board b join project p on p.id = b.project_id where p.slug = $1 returning id`,
+    [slug],
+  );
+  const ideaId = made?.id ?? "";
+  const email = uniqueEmail("rude");
+  await query(
+    `with v as (
+       insert into voter (id, workspace_id, project_id, email_normalised, email_canonical, name, confirmed_at)
+       select gen_random_uuid(), b.workspace_id, b.project_id, $2, $2, 'Ana', now()
+       from board b join project p on p.id = b.project_id where p.slug = $1
+       returning id, workspace_id)
+     insert into comment (id, workspace_id, idea_id, voter_id, body, confirmed_at)
+     select gen_random_uuid(), v.workspace_id, $3, v.id, 'Buy cheap pills here', now() from v`,
+    [slug, email, ideaId],
+  );
+
+  // A visitor reports it: thanked, and this browser remembers.
+  const stranger = await browser.newContext();
+  const visitor = await visitBoard(stranger, `${board}/${ideaId}`);
+  const list = visitor.getByTestId("comment-list");
+  await expect(list).toContainText("Buy cheap pills here");
+  await visitor.getByRole("button", { name: "Report comment from Ana" }).click();
+  await expect(visitor.getByRole("status").filter({ hasText: "Reported. Thanks." })).toBeVisible();
+  await visitor.reload({ waitUntil: "networkidle" });
+  await expect(visitor.getByText("Reported. Thanks.")).toBeVisible();
+
+  // The owner sees it on the list and the idea's page, with the address; hides it.
+  await page.goto(`${feedback}?show=public`, { waitUntil: "networkidle" });
+  await page.getByTestId("idea-reported").click();
+  const owned = page.getByTestId("owner-comment");
+  await expect(owned).toContainText("Buy cheap pills here");
+  await expect(owned).toContainText(email);
+  await expect(owned.getByTestId("comment-reports")).toHaveText("Reported (1)");
+  await owned.getByRole("button", { name: "Hide" }).click();
+  await expect(owned).toContainText("Hidden from the board");
+  await visitor.reload({ waitUntil: "networkidle" });
+  await expect(visitor.getByText("No comments yet.")).toBeVisible();
+
+  // Shown again, then deleted for good after a second ask.
+  await owned.getByRole("button", { name: "Show" }).click();
+  await expect(owned).toContainText("Shown");
+  await visitor.reload({ waitUntil: "networkidle" });
+  await expect(list).toContainText("Buy cheap pills here");
+  await owned.getByRole("button", { name: "Delete…" }).click();
+  await page
+    .getByRole("form", { name: "Confirm the delete" })
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(page.getByText("No comments yet.")).toBeVisible();
+  await page.goto(`${feedback}?show=public`, { waitUntil: "networkidle" });
+  await expect(page.getByTestId("idea-reported")).toHaveCount(0);
+  await visitor.reload({ waitUntil: "networkidle" });
+  await expect(visitor.getByText("No comments yet.")).toBeVisible();
+  const width = await visitor.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(PHONE.width);
+  await stranger.close();
 });

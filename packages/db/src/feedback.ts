@@ -4,7 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { uuidv7 } from "uuidv7";
 import type { Db, Tx } from "./outbox.ts";
 import { queueBoardSnapshots } from "./public-board.ts";
-import { board, idea, ideaCategory, vote, voter } from "./schema/feedback.ts";
+import { board, comment, idea, ideaCategory, vote, voter } from "./schema/feedback.ts";
 import { project } from "./schema/project.ts";
 import type { WorkspaceId } from "./tenant.ts";
 
@@ -35,6 +35,8 @@ export type OwnerIdea = {
   votes: number;
   /** The idea this one was merged into (slice 3), declined since. */
   mergedInto: { id: string; title: string } | null;
+  /** Comments still shown that visitors reported (slice 4b), for the owner to look at. */
+  reported: number;
 };
 
 export type BoardChange =
@@ -253,6 +255,10 @@ function ownerIdeaColumns(workspaceId: WorkspaceId) {
       ),
     // Drizzle makes this null when the left join found no idea.
     mergedInto: { id: mergedInto.id, title: mergedInto.title },
+    reported:
+      sql<number>`(select count(*) from ${comment} where ${comment.workspaceId} = ${workspaceId} and ${comment.ideaId} = ${idea.id} and ${comment.reportCount} > 0 and ${comment.hiddenAt} is null)`.mapWith(
+        Number,
+      ),
   };
 }
 
