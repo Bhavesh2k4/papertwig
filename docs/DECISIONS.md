@@ -2,6 +2,31 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 8 slice 5b (a response made into a testimonial)
+
+- Owner (as proposed, 2026-12-22):
+  - **On the response's page**, a Testimonial card when the version answered has a
+    Testimonial permission question: **Make a testimonial** if it was ticked, "They did not
+    give permission…" if not. Nothing is offered for a response marked as spam, and the
+    server refuses one (moved back to the Inbox, it can).
+  - **The owner picks the answers** for the words, name, optional role and rating, each
+    used exactly as given (trimmed, never edited). Only clear guesses are chosen already:
+    the one long text, the one contact's name or a short text titled with "name" (not a
+    company's or product's), a short text titled role, job, title, position or company,
+    and the one 5-star rating. The rating comes only from a 5-star rating question.
+  - **Once per response**: the response's id is the testimonial's `submit_key`, so a
+    repeat, or two at once, makes one.
+- Also decided while building, for the owner to check:
+  - **A source of its own, `response`**, with `consent_by` empty like a visitor's: the
+    person gave permission themselves. `consent_at` is when the response was sent.
+    Migration 0044 changes the two checks.
+  - It **counts toward the plan's testimonials** and waits for approval like any other; a
+    locked project takes none. Owner and members, like adding one by hand.
+  - An answer longer than a testimonial's field is refused, naming the question, rather
+    than cut.
+- Change if: owners want to edit the words (a typo) before approving; that would need the
+  person's words kept separately.
+
 ## 2026-12-22: Phase 8 slice 5a (the testimonial permission question)
 
 - Owner (as proposed, 2026-12-22):

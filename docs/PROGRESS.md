@@ -2,10 +2,9 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08-testimonials: slices 1 to 4 merged (PRs #98 to #101, with Phase 7's
-exit gate); slice 5a (the testimonial permission question) in PR #102
-(`phase8-5a-consent-question`). Next: slice 5b (a response made into a
-testimonial), as planned. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
+**Current phase:** 08-testimonials: slices 1 to 4 and 5a merged (PRs #98 to #102, with
+Phase 7's exit gate); slice 5b (a response made into a testimonial) on
+`phase8-5b-from-response`, PR to open. Next: slice 6 (from social posts). 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
 Worker lacked `VOTER_KEY` and `PAGES_URL`, so nothing deployed after #92, though each run
 migrated); both set on `papertwig-jobs-preview` with cf on 22 December (owner approved) and
@@ -24,6 +23,32 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8 slice 5b: a response made into a testimonial, 2026-12-22
+
+- A response's page has a **Testimonial** card when the version answered has a Testimonial
+  permission question (not for spam): **Make a testimonial** if ticked, "They did not give
+  permission…" if not, "This response is already a testimonial." with **Open
+  Testimonials** once made. The dialog picks the words, name, optional role and rating
+  from its answers, each shown as it will be used; clear guesses are chosen already. It
+  waits in the queue, marked "From a form response", and counts toward the plan.
+- Core `testimonial-from-response.ts`, db `testimonial-from-response.ts`, app
+  `make-testimonial.tsx` and `testimonial-actions.ts` (`makeTestimonialAction`, OPEN).
+- Migration 0044: source `response`; `consent_by` empty for the form's and a response's.
+  Applied locally only; reaches preview and production with the next deploy. No new
+  variables, secrets, bindings or dependencies.
+- Tested: unit 2,133 (`testimonial-from-response.test.ts`: permission asked and ticked,
+  the answers that fit each field, trimmed, guesses only when clear, the rating only from
+  5 stars, picks not among the answers or too long refused), db 563
+  (`testimonial-from-response.db.test.ts`: made once and once of two at once, the row's
+  source, `consent_at` the response's time and `consent_by` empty, refused without the
+  tick, for spam and hidden ones, beyond Free's 15, for a locked project, for another
+  form or workspace; the table's check), full e2e 184 with one flake
+  (`feedback.spec.ts`'s comment test clicked before the page hydrated; passed three times
+  on its own), `testimonial-from-response.spec.ts` (built in the builder, a visitor on a
+  phone ticks or leaves it, the guesses, the disabled button, the stored row, the queue),
+  build, screenshots at 390 and 1440px (card, dialog, made, queue; no sideways scroll).
+  Not tested: preview.
 
 ## Phase 8 slice 5a: the testimonial permission question, 2026-12-22
 

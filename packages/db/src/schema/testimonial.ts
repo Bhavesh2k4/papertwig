@@ -37,6 +37,10 @@ import { project } from "./project.ts";
 // them. `submit_key` is made once per page load, so a retried submit is stored once.
 // Rows go with their project (cascade); the project's delete job removes the avatars.
 //
+// Slice 5b: `source` response, from a Pitcher Forms response whose Testimonial permission
+// was ticked: `consent_at` is when it was sent, `consent_by` null (the person consented),
+// `submit_key` the response's id, so one response makes one testimonial.
+//
 // Slice 4: `tags`, the owner's own (never on a wall), cleaned and checked by core
 // testimonial-organise.ts; at most TAGS_MAX (a check). An array, not a table: slice 7
 // chooses a wall's testimonials with `tags && ...`.
@@ -90,7 +94,11 @@ export const testimonial = pgTable(
       "testimonial_source",
       sql`${t.source} in (${sql.raw(TESTIMONIAL_SOURCES.map((s) => `'${s}'`).join(", "))})`,
     ),
-    check("testimonial_consent_by", sql`(${t.source} = 'form') = (${t.consentBy} is null)`),
+    // The person's own consent (the form, or a response's permission) has no owner tick.
+    check(
+      "testimonial_consent_by",
+      sql`(${t.source} in ('form', 'response')) = (${t.consentBy} is null)`,
+    ),
     check("testimonial_avatar_size", sql`${t.avatarSize} between 1 and 1048576`),
     check("testimonial_tags", sql`cardinality(${t.tags}) <= ${sql.raw(String(TAGS_MAX))}`),
   ],

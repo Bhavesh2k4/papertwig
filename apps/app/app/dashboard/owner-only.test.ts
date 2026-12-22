@@ -70,6 +70,8 @@ const OPEN: Record<string, string[]> = {
     "starProjectAction",
   ],
   "dashboard/(builder)/forms/[formId]/actions.ts": ["setPasswordAction", "saveQrStyleAction"],
+  // A response made into a testimonial (Phase 8 slice 5b), as adding one is.
+  "dashboard/(builder)/forms/[formId]/responses/testimonial-actions.ts": ["makeTestimonialAction"],
   // Moderating ideas is everyday work (owner, 2026-12-18); deleting ideas will be the owner's.
   "dashboard/(app)/projects/[slug]/feedback/actions.ts": [
     "openBoardAction",

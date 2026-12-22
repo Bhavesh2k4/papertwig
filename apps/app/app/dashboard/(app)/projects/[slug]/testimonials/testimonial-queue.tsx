@@ -36,7 +36,12 @@ const EMPTY: Record<TestimonialStatus, string> = {
 };
 
 const BULK = "testimonials-bulk";
-const SOURCE_LABEL = { form: null, manual: "Added by hand", import: "Imported" } as const;
+const SOURCE_LABEL = {
+  form: null,
+  manual: "Added by hand",
+  import: "Imported",
+  response: "From a form response",
+} as const;
 const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const tabClass =
   "inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-[0.8125rem] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-10";

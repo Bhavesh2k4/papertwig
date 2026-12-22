@@ -112,8 +112,9 @@ unconfirmed; nothing is refused.
 - **Testimonial permission:** the question's title is the statement (it starts as "You may
   publish what I wrote here as a testimonial, with my name."), with one "I agree" box.
   Ticked reads "Ticked" in the response; left, there is no answer. Optional unless the
-  owner makes it required. Slice 5b of Dandelion Testimonials makes a testimonial from a
-  ticked response.
+  owner makes it required. A ticked response's page offers **Make a testimonial**: the owner
+  picks which answers are the words, name, role and rating (a 5-star rating question), and
+  it waits for approval in Testimonials, once per response.
 - **Files and signatures:** stored privately; the owner opens them by links that work for
   5 minutes. Uploads never attached to a response are deleted after 24 hours.
 - **Over the month's response limit:** the response is kept, hidden and counted; the visitor
