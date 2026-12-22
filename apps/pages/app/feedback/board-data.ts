@@ -1,19 +1,22 @@
 import { pagesHost } from "@papertwig/core/pages-url";
 import { readBoardOfSlug } from "@papertwig/db/board-build";
+import { queueChangelogRebuild, readChangelogOfSlug } from "@papertwig/db/changelog-copy";
 import { queueBoardRebuild } from "@papertwig/db/public-board";
 import { queueCommentsRebuild, readIdeaCommentsOfSlug } from "@papertwig/db/public-comment";
 import { log } from "@papertwig/platform/log";
-import { readBoard, readIdeaComments } from "@papertwig/platform/snapshots";
+import { readBoard, readChangelog, readIdeaComments } from "@papertwig/platform/snapshots";
 import { headers } from "next/headers";
 import { cache } from "react";
 import { loadBoard } from "@/lib/board.ts";
 import { challengeUrl } from "@/lib/challenge.ts";
+import { loadChangelog } from "@/lib/changelog.ts";
 import { isCustomHost } from "@/lib/host.ts";
 import { loadIdeaComments } from "@/lib/idea-comments.ts";
 import { enqueue, outboxKey, pagesSite, snapshots, withPagesDb } from "@/lib/server.ts";
 
 // The board's pages' data (Phase 7): the board for this request's host from its KV copy
-// (lib/board.ts), once per request, and an idea's comments (slice 4, lib/idea-comments.ts).
+// (lib/board.ts), once per request, an idea's comments (slice 4, lib/idea-comments.ts) and
+// the changelog (slice 6, lib/changelog.ts).
 // A failed rebuild is logged and the page still shows; the next view tries again.
 
 async function enqueueAll(ids: string[]): Promise<void> {
@@ -72,6 +75,22 @@ export function loadComments(
     },
   });
 }
+
+/** The board's published changelog posts, newest first, once per request. */
+export const loadRequestChangelog = cache((projectSlug: string) =>
+  loadChangelog(projectSlug, {
+    readFromKv: (slug) => readChangelog(snapshots(), slug),
+    readFromDb: (slug) => withPagesDb((db) => readChangelogOfSlug(db, slug)),
+    rebuild: async (found) => {
+      try {
+        const key = await outboxKey();
+        await enqueueAll(await withPagesDb((db) => queueChangelogRebuild(db, key, found)));
+      } catch (err) {
+        warn("changelog.rebuild", err);
+      }
+    },
+  }),
+);
 
 /** Dates on the board's pages, formatted on the server in UTC. */
 export const boardDate = new Intl.DateTimeFormat("en-GB", {

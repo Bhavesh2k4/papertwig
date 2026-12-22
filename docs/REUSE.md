@@ -34,8 +34,8 @@ Run each command from the app that needs it and follow its current docs.
 | Logic map (builder only) | Our own HTML and SVG (`@xyflow/react` removed 2026-12-12, DECISIONS) | |
 | Form fonts, self-hosted | `@fontsource-variable/*` (fonts under OFL; dm-sans, space-grotesk, nunito, lora, playfair-display 5.3.1 and fraunces 5.3.2 installed in `packages/ui` 2026-12-14, `form-fonts.css`) | OFL-1.1 |
 | URL state | `nuqs` | MIT |
-| Markdown editor | `@mdxeditor/editor` | MIT |
-| Markdown display | `react-markdown`, `remark-gfm`, `rehype-sanitize` | MIT |
+| Markdown editor | A plain textarea with a Preview tab (Phase 7 slice 6, owner 2026-12-22); `@mdxeditor/editor` not used: a large client bundle for a few posts a month | |
+| Markdown display | `unified`, `remark-parse`, `remark-gfm`, `remark-rehype`, `rehype-sanitize`, `rehype-stringify` (installed in `packages/core` 2026-12-22, core `markdown.ts`: rendered once to HTML when the changelog copy is built, so not `react-markdown`, which renders per view) | MIT |
 | Carousel | shadcn carousel (`embla-carousel-react`) | MIT |
 | Masonry wall | CSS columns, no library | |
 | Bot check | `@marsidev/react-turnstile` | MIT |
@@ -43,7 +43,7 @@ Run each command from the app that needs it and follow its current docs.
 | Webhook signing and checking | `standardwebhooks` (1.3.0 installed in `packages/core` 2026-12-14) | MIT |
 | CSV | `papaparse` plus our formula escaping (installed in `packages/core` 2026-12-13; `csv.ts` since Phase 5 slice 3) | MIT |
 | QR codes | `qrcode` (1.5.4 installed in `packages/core` 2026-12-14, encoder only; `@types/qrcode` dev); `jsqr` (Apache-2.0, 1.4.0, root dev, decodes in e2e) | MIT |
-| RSS | `feed` | MIT |
+| RSS | `feed` (6.0.0 installed in `apps/pages` 2026-12-22, the changelog's feed) | MIT |
 | Searching ideas in the browser | `minisearch` (7.2.0 installed in `packages/core` 2026-12-18; core `idea-search.ts`: search box, similar ideas, the approval queue's duplicates) | MIT |
 | IDs | `uuidv7`, `nanoid` | Apache-2.0, MIT |
 | Default avatars | `@dicebear/core` (lite) and `@dicebear/styles` (Thumbs), drawn on the server | MIT, artwork CC0-1.0 |

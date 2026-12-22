@@ -2,6 +2,40 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-22: Phase 7 slice 6 (changelog)
+
+- Owner (as proposed, 2026-12-22):
+  - **A Changelog tab in Project › Feedback**, beside Ideas and Settings; owner and
+    members write and publish.
+  - **Markdown in a plain textarea with a Preview tab**, not `@mdxeditor/editor` (a large
+    client bundle for a few posts a month). Images by https address only; no uploads.
+  - **Three fixed tags**: New, Improved, Fixed; up to all three on a post.
+  - **The address is suggested from the title**, editable while a draft, fixed once first
+    published so links keep working. Editing a published post updates it in place; its
+    date stays the first publish, also through unpublishing.
+  - **Public pages**: `/changelog` (20 a page, tag filters), `/changelog/<slug>`, and RSS
+    (newest 20).
+  - **Rendered once, when the copy is built**, through an allow-list; never raw HTML.
+  - **KV copy `changelog/<project>`**, the newest 200 posts; older ones stay in the
+    dashboard only. Written only when a published post changes.
+  - **`changelog_post.board_id`**, not `project_id` as ARCHITECTURE first had: posts live on
+    the board, like ideas. No plan limit on posts.
+  - **Nothing is emailed or sent on publishing yet** (slices 7 and 10).
+- Also decided while building, for the owner to check:
+  - **An image whose address is not https shows its description as text**, rather than an
+    empty image.
+  - **Headings in a post move down a level** (`#` becomes a second-level heading), since
+    the page has the title.
+  - **The Preview tab asks the server** (the same renderer as the public page, so what
+    you see is what's published); it needs only a signed-in person and reads nothing.
+  - **A locked board shows "isn't open"** on the changelog, and its post pages and feed are
+    not found, as for the Ideas tab.
+  - **The feed may be cached for 5 minutes** (`cache-control: public, max-age=300`).
+  - **One shared `PostBody`** in `packages/ui` styles the text on the board and in the
+    preview, with theme tokens; no typography plugin.
+- Change if: owners want uploads in posts, their own tags, scheduled posts, or more than
+  200 posts on the public page.
+
 ## 2026-12-22: Phase 7 slice 5 (roadmap)
 
 - Owner (as proposed, 2026-12-22):

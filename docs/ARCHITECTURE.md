@@ -107,13 +107,13 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `submission_key` | workspace_id; primary key (form_id, idempotency_key); points at its submission; stops duplicates, survives later partitioning |
 | `waitlist_entry` | workspace_id; unique (form_id, email_normalised: trimmed, lower case); form_id and the submission it came from (foreign keys within the workspace, cascade); verified_at; verify_token_hash (SHA-256 of the emailed token, unique; kept after confirming, as the status link) and verify_sent_at (the link's start, cleared on confirming). Referrals (slice 3): ref_code (unique), referred_by (an entry of the same form; cleared if it goes), email_canonical (the inbox, for counting), referral_counted_at (unique per form and email_canonical while set). Positions (slice 4): join_seq (unique per form, from its `waitlist` row, which must exist), position (confirmed entries only) |
 | `waitlist` | one per waitlist form (made by its first join; cascades with the form); workspace_id, form_id (primary key), next_seq (the last join_seq given out), referral_boost (0 to 100, default 5), positions_version and positions_queued_version, positions_queued_at |
-| `board` | Acorn Feedback (Phase 7): one per project, made when the owner opens it; workspace_id, project_id (unique; cascade), enabled (off: its page is not found), allow_new_ideas, snapshot_queued_at (a rebuild waiting, so bursts make one); digests_on comes with slice 8 |
+| `board` | Acorn Feedback (Phase 7): one per project, made when the owner opens it; workspace_id, project_id (unique; cascade), enabled (off: its page is not found), allow_new_ideas, snapshot_queued_at (a rebuild waiting, so bursts make one); changelog_due (slice 6: the changelog's KV copy needs writing); digests_on comes with slice 8 |
 | `idea_category` | workspace_id, board_id (cascade), name (unique per board, whatever the case), position; at most 20 a board |
 | `voter` | workspace_id, project_id (cascade), email_normalised, email_canonical (unique per project: one voter per inbox), name (optional, shown publicly; the last one given), confirmed_at; from slice 1b: token_hash and sent_at (the emailed link, as the waitlist's), unsubscribed_at (slice 8). A voter the owner added for a customer (slice 3) is an unconfirmed voter like any other: nothing emails them, so no column marks them |
 | `idea` | workspace_id, board_id (cascade), category_id (set null, that column only), author_voter_id (set null, that column only), title, details, status (pending, open, planned, in_progress, shipped, declined); from slice 3: merged_into_id (an idea of the same workspace, set null when it goes; only on a declined idea, a check; its page's link redirects there, slice 4), official_reply and replied_at (both or neither, a check); from slice 4: comments_due (its comments' KV copy needs writing); from slice 5: status_changed_at (when the owner last set its status, null before; its created_at stands in); no vote or comment counter (counts come from `vote` and `comment`) |
 | `comment` | Slice 4: workspace_id, idea_id and voter_id (both within the workspace, cascade), body (plain text, at most 1,000 characters), confirmed_at (shown once set: at once from a remembered browser, else when the emailed link is opened), hidden_at and report_count (the owner's tools, slice 4b), created_at, updated_at |
 | `vote` | workspace_id, idea_id and voter_id (both cascade); primary key (idea_id, voter_id); confirmed_at (counted once set: at once from a remembered browser, else when that request's emailed link is opened), created_at |
-| `changelog_post` | workspace_id, project_id, slug, title, body_md, status, published_at |
+| `changelog_post` | Slice 6: workspace_id, board_id (within the workspace, cascade), slug (unique per board; fixed once first published), title, body_md (Markdown, at most 20,000 characters), tags (any of new, improved, fixed), status (draft, published), published_at (the first publish, kept through unpublishing; set whenever published, a check), created_at, updated_at; no plan limit |
 | `testimonial` | workspace_id, project_id, author fields, rating, text, status, consent_at |
 | `wall` | workspace_id, project_id, slug, layout, filters |
 | `webhook_endpoint` | workspace_id, url, secret (sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the endpoint id), active; no events column while there is one event |
@@ -568,7 +568,7 @@ This is how it would go, so a change is a new adapter and a move of customers, n
      still arrive), remove the Dodo adapter, route and variables.
   Rollback: send new checkouts back to Dodo; the moved customers stay where they are.
 
-**Feedback board** (Phase 7; slices 1a to 5 built). Built to keep Neon's compute hours low:
+**Feedback board** (Phase 7; slices 1a to 6 built). Built to keep Neon's compute hours low:
 reading the board, an idea, the roadmap, the changelog or its feed reads the project's
 snapshot in KV, not Postgres (unlike a form view, which asks Postgres for the live
 version). Only when there is no snapshot (never built, or KV not caught up) does the pages
@@ -653,6 +653,20 @@ shipped first (core `roadmap()`, from each shipped idea's `shippedAt`), so it ne
 query and no KV write of its own. Shipped ideas leave the Ideas tab but stay in the
 snapshot, so similar ideas still find them; they take no votes (`votableIdea` with
 `VOTABLE_IDEA_STATUSES`) and keep taking comments.
+The changelog (slice 6, `packages/db/src/changelog.ts`, owner and members): posts written
+in Markdown in the dashboard (a plain textarea, with a Preview tab that renders on the
+server), saved as drafts and published; a draft is never public. Markdown is rendered to
+HTML once, when the copy is built (core `markdown.ts`: unified with GFM, raw HTML dropped,
+then an allow-list sanitizer; links get `rel="nofollow noopener noreferrer"`, images only
+from https, headings moved down a level), never per view. The copy is a third KV key per
+board (`changelog/<project slug>`: the newest 200 published posts, rendered), written only
+when the owner publishes, edits a published post, unpublishes or deletes one: those mark
+the board `changelog_due` and queue its rebuild at once, and the `board.snapshot` job
+clears the mark and writes the copy, so a vote's rebuild never rewrites it. `/changelog`
+(20 posts a page, filtered by tag), `/changelog/<slug>` and `/changelog/rss.xml` (the
+newest 20, `feed`, links on the host asked) read that copy; a missing one is read from
+Postgres once and marks the board due (`apps/pages/lib/changelog.ts`). Older posts stay in
+the dashboard only. Nothing is emailed or sent on publishing yet (slices 7 and 10).
 
 **Jobs schedule** (DECISIONS 2026-12-18). Neon's free plan counts every hour the database
 is awake (100 a month a project), and it sleeps after 5 minutes without a query. So the

@@ -67,6 +67,7 @@ export async function writeBoard(
 export async function deleteBoards(kv: SnapshotStore, projectSlugs: string[]): Promise<void> {
   for (const slug of projectSlugs) {
     await kv.delete(boardKey(slug));
+    await kv.delete(changelogKey(slug));
     let cursor: string | undefined;
     do {
       const page = await kv.list({
@@ -108,4 +109,21 @@ export async function writeIdeaComments(
   const key = ideaCommentsKey(projectSlug, ideaId);
   if (comments === null) await kv.delete(key);
   else await kv.put(key, JSON.stringify(comments));
+}
+
+/** A board's changelog (Phase 7 slice 6): its published posts, rendered. */
+export function changelogKey(projectSlug: string): string {
+  return `changelog/${projectSlug}`;
+}
+
+export async function readChangelog(kv: SnapshotStore, projectSlug: string): Promise<unknown> {
+  return (await kv.get(changelogKey(projectSlug), "json")) ?? null;
+}
+
+export async function writeChangelog(
+  kv: SnapshotStore,
+  projectSlug: string,
+  changelog: unknown,
+): Promise<void> {
+  await kv.put(changelogKey(projectSlug), JSON.stringify(changelog));
 }

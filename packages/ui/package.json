@@ -15,7 +15,8 @@
     "./not-found": "./src/not-found-page.tsx",
     "./form": "./src/form/form-renderer.tsx",
     "./form-theme": "./src/form/theme-style.ts",
-    "./form-fonts.css": "./form-fonts.css"
+    "./form-fonts.css": "./form-fonts.css",
+    "./post-body": "./src/post-body.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

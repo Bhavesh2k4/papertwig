@@ -1,6 +1,7 @@
 import { pagesHost } from "@papertwig/core";
 import { STATUS_LABELS } from "@papertwig/core/feedback";
 import { ideaIndex, similarIdeas } from "@papertwig/core/idea-search";
+import { listPosts } from "@papertwig/db/changelog";
 import { getBoard, ideaCounts, listIdeas, type OwnerIdea } from "@papertwig/db/feedback";
 import { Badge } from "@papertwig/ui/components/badge";
 import { buttonVariants } from "@papertwig/ui/components/button";
@@ -14,6 +15,7 @@ import { CopyButton } from "../../../../copy-button";
 import { projectHref } from "../../../../nav";
 import { PageFrame } from "../../../../page-frame";
 import { withProject } from "../../../../project-context";
+import { ChangelogList } from "./changelog-list";
 import { CustomerIdeaForm } from "./customer-forms";
 import {
   AddCategoryForm,
@@ -31,7 +33,14 @@ export const dynamic = "force-dynamic";
 // empty state that opens it; then Ideas (the approval queue, the board, declined) and
 // Settings (open or closed, new ideas, categories). Owner and members alike. Slice 3: each
 // idea opens its own page ([ideaId]); an idea can be added for a customer, and a waiting one
-// merged into a likely duplicate.
+// merged into a likely duplicate. Slice 6: a Changelog tab lists the posts.
+
+const TABS = [
+  { key: "ideas", label: "Ideas" },
+  { key: "changelog", label: "Changelog" },
+  { key: "settings", label: "Settings" },
+] as const;
+type Tab = (typeof TABS)[number]["key"];
 
 const GROUPS = [
   { key: "pending", label: "Waiting" },
@@ -53,9 +62,9 @@ export default async function FeedbackPage({
 }) {
   const { slug } = await route;
   const params = await searchParams;
-  const tab = params.tab === "settings" ? "settings" : "ideas";
+  const tab: Tab = TABS.find((t) => t.key === params.tab)?.key ?? "ideas";
   const group: Group = GROUPS.find((g) => g.key === params.show)?.key ?? "pending";
-  const { project, board, ideas, counts, onBoard } = await withProject(
+  const { project, board, ideas, counts, onBoard, posts } = await withProject(
     slug,
     async ({ db, workspace, project }) => {
       const board = await getBoard(workspace.id, db, project.id);
@@ -70,6 +79,7 @@ export default async function FeedbackPage({
           show && group === "pending"
             ? await listIdeas(workspace.id, db, project.id, "public")
             : [],
+        posts: board && tab === "changelog" ? await listPosts(workspace.id, db, project.id) : [],
       };
     },
   );
@@ -117,20 +127,16 @@ export default async function FeedbackPage({
           aria-label="Feedback sections"
           className="flex gap-0.5 justify-self-start rounded-[9px] border border-border bg-card p-[3px]"
         >
-          <Link
-            href={base}
-            aria-current={tab === "ideas" ? "page" : undefined}
-            className={cn(tabClass, tab === "ideas" && "bg-muted font-semibold text-foreground")}
-          >
-            Ideas
-          </Link>
-          <Link
-            href={`${base}?tab=settings`}
-            aria-current={tab === "settings" ? "page" : undefined}
-            className={cn(tabClass, tab === "settings" && "bg-muted font-semibold text-foreground")}
-          >
-            Settings
-          </Link>
+          {TABS.map((t) => (
+            <Link
+              key={t.key}
+              href={t.key === "ideas" ? base : `${base}?tab=${t.key}`}
+              aria-current={tab === t.key ? "page" : undefined}
+              className={cn(tabClass, tab === t.key && "bg-muted font-semibold text-foreground")}
+            >
+              {t.label}
+            </Link>
+          ))}
         </nav>
 
         {!board.enabled ? (
@@ -144,6 +150,12 @@ export default async function FeedbackPage({
 
         {tab === "settings" ? (
           <Settings projectId={project.id} board={board} boardUrl={boardUrl} />
+        ) : tab === "changelog" ? (
+          <ChangelogList
+            base={base}
+            posts={posts}
+            changelogUrl={`${site.protocol}//${host}/changelog`}
+          />
         ) : (
           <section aria-label="Ideas" className="grid gap-4">
             <nav

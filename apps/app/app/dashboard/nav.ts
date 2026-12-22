@@ -41,11 +41,11 @@ const clean = (pathname: string) => (pathname.length > 1 ? pathname.replace(/\/+
 /** The project address and page a path is on, or null off project pages. */
 export function projectRoute(
   pathname: string,
-): { slug: string; page: ProjectPage; below: boolean } | null {
+): { slug: string; page: ProjectPage; below: string | null } | null {
   const m = /^\/dashboard\/projects\/([a-z0-9-]+)(\/[a-z]+)?(\/.*)?$/.exec(clean(pathname));
   if (!m?.[1]) return null;
   const page = projectPages.find((p) => p.path === (m[2] ?? ""));
-  return page ? { slug: m[1], page, below: Boolean(m[3]) } : null;
+  return page ? { slug: m[1], page, below: m[3] ?? null } : null;
 }
 
 /** Every other item also matches the pages below it. */
@@ -66,12 +66,15 @@ export function crumbsFor(pathname: string, projects: { slug: string; name: stri
     const project = projects.find((p) => p.slug === route.slug);
     if (!project) return [];
     const { title, tool, path } = route.page;
-    // One idea's page (Feedback slice 3): its board's page is a step back.
+    // One idea's page (Feedback slice 3) or changelog post (slice 6): its board's page,
+    // or its Changelog tab, is a step back.
     if (route.below && path === "/feedback") {
+      const post = route.below.startsWith("/changelog/");
+      const back = projectHref(project.slug, path);
       return [
         { label: project.name, href: projectHref(project.slug) },
-        { label: title, href: projectHref(project.slug, path), tool },
-        { label: "Idea" },
+        { label: title, href: post ? `${back}?tab=changelog` : back, tool },
+        { label: post ? "Changelog post" : "Idea" },
       ];
     }
     return [
