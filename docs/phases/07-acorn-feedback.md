@@ -69,11 +69,16 @@ No new frequent cron touches the database.
    merges moving comments; others see a comment within about 5 minutes. 4b: the owner's
    hide, show and delete, a per-comment report to the owner, the dashboard list. The
    Papertwig-wide report-abuse link waits for the launch checks (an abuse inbox).
+   4b built 2026-12-22 (DECISIONS): Hide / Show and Delete (asks first) on the dashboard's
+   idea page, with each commenter's address; Report beside each comment, counted for the
+   owner ("Reported (2)", and "1 comment reported" on the list).
    - [x] A comment from an unverified person is never shown.
          (`public-comment.db.test.ts`: unconfirmed, not in the copy or the count;
          `e2e/feedback.spec.ts`: another browser sees none until the link is opened)
    - [ ] A hidden comment is gone from the page, the launcher and webhooks (from the next
-         snapshot, within about a minute).
+         snapshot, within about a minute). The page: done (`comment-owner.db.test.ts`:
+         gone from the copy and the count at the forced rebuild; `e2e/feedback.spec.ts`).
+         The launcher (slice 9) and webhooks (slice 10) are ticked there.
 5. **Roadmap.** Statuses (open, planned, in progress, shipped, declined) and the roadmap
    view (planned, in progress, shipped).
 6. **Changelog tab.** Editor, draft, publish, tags; sanitised rendering; hosted page and RSS.

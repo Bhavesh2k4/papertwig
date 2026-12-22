@@ -1,4 +1,5 @@
 import { IdeaId, type IdeaStatus, PUBLIC_IDEA_STATUSES } from "@papertwig/core/feedback";
+import { IDEA_COMMENTS_LIMIT, listIdeaComments } from "@papertwig/db/comment-owner";
 import { getBoard, listIdeas } from "@papertwig/db/feedback";
 import { getIdea, IDEA_VOTERS_LIMIT, type OwnerIdeaPage } from "@papertwig/db/idea-owner";
 import { Badge } from "@papertwig/ui/components/badge";
@@ -9,6 +10,7 @@ import { notFound } from "next/navigation";
 import { projectHref } from "../../../../../nav";
 import { PageFrame } from "../../../../../page-frame";
 import { withProject } from "../../../../../project-context";
+import { CommentList } from "../comment-forms";
 import { CustomerVoteForm } from "../customer-forms";
 import { IdeaDecision } from "../feedback-forms";
 import { MergeForm, ReplyForm } from "../idea-forms";
@@ -17,8 +19,9 @@ export const metadata: Metadata = { title: "Idea · Acorn Feedback" };
 export const dynamic = "force-dynamic";
 
 // One idea in the dashboard (Phase 7 slice 3): its status and votes, who voted (names and
-// addresses, which only the owner and members see), the official reply, a vote added for a
-// customer, and merging it into another idea. A merged idea shows where it went, and no tools.
+// addresses, which only the owner and members see), the official reply, its comments with
+// Hide and Delete (slice 4b), a vote added for a customer, and merging it into another idea.
+// A merged idea shows where it went, and no tools (its comments moved with it).
 
 const STATUS: Record<IdeaStatus, string> = {
   pending: "Waiting for approval",
@@ -39,16 +42,21 @@ export default async function IdeaPage({
   const { slug, ideaId: rawId } = await route;
   const ideaId = IdeaId.safeParse(rawId);
   if (!ideaId.success) notFound();
-  const { project, idea, onBoard } = await withProject(slug, async ({ db, workspace, project }) => {
-    const board = await getBoard(workspace.id, db, project.id);
-    const idea = board ? await getIdea(workspace.id, db, project.id, ideaId.data) : null;
-    if (!idea) notFound();
-    return {
-      project,
-      idea,
-      onBoard: idea.mergedInto ? [] : await listIdeas(workspace.id, db, project.id, "public"),
-    };
-  });
+  const { project, idea, onBoard, comments } = await withProject(
+    slug,
+    async ({ db, workspace, project }) => {
+      const board = await getBoard(workspace.id, db, project.id);
+      const idea = board ? await getIdea(workspace.id, db, project.id, ideaId.data) : null;
+      if (!idea) notFound();
+      if (idea.mergedInto) return { project, idea, onBoard: [], comments: [] };
+      return {
+        project,
+        idea,
+        onBoard: await listIdeas(workspace.id, db, project.id, "public"),
+        comments: await listIdeaComments(workspace.id, db, project.id, idea.id),
+      };
+    },
+  );
   const base = projectHref(project.slug, "/feedback");
   const back =
     idea.status === "pending"
@@ -132,6 +140,22 @@ export default async function IdeaPage({
                   Last saved{" "}
                   <time dateTime={idea.reply.at.toISOString()}>{date.format(idea.reply.at)}</time>.
                   {isPublic ? "" : " It shows once the idea is on the board."}
+                </p>
+              ) : null}
+            </Card>
+
+            <Card heading={`Comments (${comments.length})`} id="comments-heading">
+              <CommentList
+                projectId={project.id}
+                comments={comments.map((c) => ({
+                  ...c,
+                  date: date.format(c.createdAt),
+                  createdAt: c.createdAt.toISOString(),
+                }))}
+              />
+              {comments.length >= IDEA_COMMENTS_LIMIT ? (
+                <p className="text-xs text-muted-foreground">
+                  Showing the newest {IDEA_COMMENTS_LIMIT} comments.
                 </p>
               ) : null}
             </Card>

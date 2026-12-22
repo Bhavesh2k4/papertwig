@@ -2,7 +2,7 @@ import type { IdeaComments } from "@papertwig/core/comment";
 import { PUBLIC_IDEA_STATUSES } from "@papertwig/core/feedback";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
-import { buildIdeaComments, markCommentsDue } from "./comment-copy.ts";
+import { buildIdeaComments, markCommentsDue, shownComments } from "./comment-copy.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { boardOfSlug, queueBoardSnapshots } from "./public-board.ts";
 import { emailVoter, type VoteError, votableIdea } from "./public-vote.ts";
@@ -156,5 +156,34 @@ export async function queueCommentsRebuild(
   return db.transaction(async (tx) => {
     await markCommentsDue(tx, found.workspaceId, [ideaId]);
     return queueBoardSnapshots(tx, key, eq(board.id, found.boardId));
+  });
+}
+
+/**
+ * A visitor's report of a comment shown on the board at `projectSlug` (slice 4b): adds one
+ * to its count for the owner, and changes nothing public. False when no such comment shows
+ * there (hidden, waiting, another project's, or the board closed).
+ */
+export async function reportComment(
+  db: Db,
+  projectSlug: string,
+  commentId: string,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const found = await boardOfSlug(tx, projectSlug);
+    if (!found?.open) return false;
+    const ws = found.workspaceId;
+    const rows = await tx
+      .update(comment)
+      .set({ reportCount: sql`${comment.reportCount} + 1` })
+      .where(
+        and(
+          shownComments(ws),
+          eq(comment.id, commentId),
+          sql`${comment.ideaId} in (select ${idea.id} from ${idea} where ${idea.workspaceId} = ${ws} and ${idea.boardId} = ${found.boardId} and ${inArray(idea.status, [...PUBLIC_IDEA_STATUSES])})`,
+        ),
+      )
+      .returning({ id: comment.id });
+    return rows.length > 0;
   });
 }

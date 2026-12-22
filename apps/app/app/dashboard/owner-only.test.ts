@@ -84,6 +84,11 @@ const OPEN: Record<string, string[]> = {
     "addCustomerVoteAction",
     "addCustomerIdeaAction",
   ],
+  // Hiding and deleting comments (slice 4b): removing spam is everyday moderation too.
+  "dashboard/(app)/projects/[slug]/feedback/comment-actions.ts": [
+    "setCommentHiddenAction",
+    "deleteCommentAction",
+  ],
   "dashboard/(app)/route.ts": ["GET"],
   "dashboard/(app)/forms/route.ts": ["GET"],
   "dashboard/(app)/testimonials/route.ts": ["GET"],

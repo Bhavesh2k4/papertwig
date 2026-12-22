@@ -270,6 +270,15 @@ function IdeaList({
                   {i.votes} {i.votes === 1 ? "vote" : "votes"}
                 </span>
               ) : null}
+              {i.reported > 0 ? (
+                <Link
+                  href={`${base}/${i.id}#comments-heading`}
+                  data-testid="idea-reported"
+                  className="rounded-sm font-medium text-destructive underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {i.reported} {i.reported === 1 ? "comment" : "comments"} reported
+                </Link>
+              ) : null}
             </p>
             <Duplicates projectId={projectId} ideaId={i.id} ideas={duplicates.get(i.id) ?? []} />
           </div>

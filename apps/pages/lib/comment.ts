@@ -74,7 +74,7 @@ export async function handleComment(request: Request, deps: CommentDeps): Promis
   const ip = request.headers.get("cf-connecting-ip");
   if (!(await deps.allow(`comment:${ip ?? "local"}`))) return refuse(429, COMMENT_ERRORS.tooMany);
 
-  const raw = await readBody(request);
+  const raw = await readCommentBody(request);
   if (raw === null) return refuse(400, COMMENT_ERRORS.badRequest);
   const input = CommentBody.safeParse(raw);
   if (!input.success) {
@@ -126,7 +126,7 @@ export async function handleComment(request: Request, deps: CommentDeps): Promis
 }
 
 /** The JSON body within COMMENT_BODY_BYTES; anything unreadable or too big is null (a 400). */
-async function readBody(request: Request): Promise<unknown> {
+export async function readCommentBody(request: Request): Promise<unknown> {
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (declared > COMMENT_BODY_BYTES) return null;
   const bytes = await readCapped(request.body, COMMENT_BODY_BYTES);

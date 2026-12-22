@@ -568,7 +568,7 @@ This is how it would go, so a change is a new adapter and a move of customers, n
      still arrive), remove the Dodo adapter, route and variables.
   Rollback: send new checkouts back to Dodo; the moved customers stay where they are.
 
-**Feedback board** (Phase 7; slices 1a to 4a built). Built to keep Neon's compute hours low:
+**Feedback board** (Phase 7; slices 1a to 4b built). Built to keep Neon's compute hours low:
 reading the board, an idea, the roadmap, the changelog or its feed reads the project's
 snapshot in KV, not Postgres (unlike a form view, which asks Postgres for the live
 version). Only when there is no snapshot (never built, or KV not caught up) does the pages
@@ -639,6 +639,13 @@ address is the idea and vote one. Others see a comment from the next rebuild (ab
 minutes); this browser shows its own at once from localStorage. A merge moves the
 source's comments to the target. The hourly check deletes comments still waiting after
 30 days, keeping voters who have one.
+The owner's comment tools (slice 4b, `packages/db/src/comment-owner.ts`, owner and members)
+list an idea's comments with each address, and hide, show or delete one; each marks the
+idea's copy due and queues the board's rebuild at once, so a hidden comment leaves the page
+within about a minute. A visitor's Report (`/feedback/comment/report`, no email, the submit
+limit keyed apart) adds one to `report_count` on a comment the board shows, and changes
+nothing public, so it queues nothing; the dashboard's list shows "N comments reported" on
+each idea until those comments are hidden or deleted.
 
 **Jobs schedule** (DECISIONS 2026-12-18). Neon's free plan counts every hour the database
 is awake (100 a month a project), and it sleeps after 5 minutes without a query. So the

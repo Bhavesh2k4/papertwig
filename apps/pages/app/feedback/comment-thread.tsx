@@ -9,6 +9,7 @@ import { Textarea } from "@papertwig/ui/components/textarea";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Turnstile, TurnstileFrame } from "../[formSlug]/turnstile";
 import { type OwnComment, ownComments, promoteOwnComments, saveOwnComment } from "./comment-marks";
+import { ReportButton } from "./report-button";
 
 // An idea's comments and the box to add one (Phase 7 slice 4). Posts to /feedback/comment
 // (lib/comment.ts). A browser the host remembers posts at once; any other is asked for an
@@ -73,6 +74,7 @@ export function CommentThread({
               <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">{c.author}</span>
                 <time dateTime={c.createdAt}>{c.date}</time>
+                <ReportButton commentId={c.id} author={c.author} />
               </p>
               <p className="text-sm whitespace-pre-line break-words">{c.body}</p>
             </li>
