@@ -3,7 +3,7 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 08-testimonials: slices 1 to 6 merged (PRs #98 to #104, with
-Phase 7's exit gate); slice 7 (walls and widgets) on `phase8-7-walls`, not yet in a PR.
+Phase 7's exit gate); slice 7 (walls and widgets) in PR #105 (`phase8-7-walls`).
 Next: slice 8 (YouTube or Loom link). Migrations 0044 to 0046 reach preview and production
 with the next deploy. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
