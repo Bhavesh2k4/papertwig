@@ -121,7 +121,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `changelog_post` | Slice 6: workspace_id, board_id (within the workspace, cascade), slug (unique per board; fixed once first published), title, body_md (Markdown, at most 20,000 characters), tags (any of new, improved, fixed), status (draft, published), published_at (the first publish, kept through unpublishing; set whenever published, a check), created_at, updated_at; no plan limit; from slice 7: notify_after (no email before it: 10 minutes after going from draft to published), notice_stopped_at (the month's emails ran out while sending) and unique (workspace_id, id) for the two tables below |
 | `changelog_post_idea` | Slice 7: workspace_id, post_id and idea_id (both within the workspace, cascade); primary key (post_id, idea_id); at most 20 a post (core); only the post's board's public ideas are saved |
 | `changelog_notice` | Slice 7: workspace_id, post_id and voter_id (both within the workspace, cascade), sent_at; primary key (post_id, voter_id): a voter is emailed once per post |
-| `testimonial` | Phase 8 slice 1: workspace_id, project_id (within the workspace, cascade), rating (1 to 5), text (1 to 2,000 characters), author_name (1 to 80), author_role (optional, up to 100), avatar_type (PNG, JPEG or WebP) and avatar_size (both or neither; up to 1 MB; not counted in file storage), status (pending, approved, rejected; only approved ones are ever public, slice 7; slice 3's queue sets the last two, either way), consent_at (required, a check), submit_key (unique per project: a retried submit is stored once); avatar in R2 at `w/<workspace>/t/<project>/<id>`; every row counts toward the plan's testimonials. Slice 2: source (form, manual, import), consent_by (the user who ticked the owner's permission box; set exactly when the source is not the form, a check; no foreign key, so it outlives the member). Slice 4: tags (text array, at most 10, a check; cleaned and checked by core `testimonial-organise.ts`; never public). Slice 5b: source `response` (a form response the person gave permission in; consent_by null like the form's, consent_at the response's time, submit_key the response's id). Slice 6: source `social` (a post added by hand): rating null exactly for these (a check), platform (x, linkedin, reddit, bluesky, threads, producthunt), post_url (on that platform's own host, up to 500 characters, unique per project), posted_on (a date) and author_handle (optional, up to 60), all set only for a post (checks) |
+| `testimonial` | Phase 8 slice 1: workspace_id, project_id (within the workspace, cascade), rating (1 to 5), text (1 to 2,000 characters), author_name (1 to 80), author_role (optional, up to 100), avatar_type (PNG, JPEG or WebP) and avatar_size (both or neither; up to 1 MB; not counted in file storage), status (pending, approved, rejected; only approved ones are ever public, slice 7; slice 3's queue sets the last two, either way), consent_at (required, a check), submit_key (unique per project: a retried submit is stored once); avatar in R2 at `w/<workspace>/t/<project>/<id>`; every row counts toward the plan's testimonials. Slice 2: source (form, manual, import), consent_by (the user who ticked the owner's permission box; set exactly when the source is not the form, a check; no foreign key, so it outlives the member). Slice 4: tags (text array, at most 10, a check; cleaned and checked by core `testimonial-organise.ts`; never public). Slice 5b: source `response` (a form response the person gave permission in; consent_by null like the form's, consent_at the response's time, submit_key the response's id). Slice 6: source `social` (a post added by hand): rating null exactly for these (a check), platform (x, linkedin, reddit, bluesky, threads, producthunt), post_url (on that platform's own host, up to 500 characters, unique per project), posted_on (a date) and author_handle (optional, up to 60), all set only for a post (checks). Slice 8: video_provider (youtube, loom) and video_id (11 of `A–Z a–z 0–9 _ -` for YouTube, 32 lower-case hex for Loom), both or neither (checks); never the link given |
 | `testimonial_wall` | Phase 8 slice 7: workspace_id, project_id (within the workspace, cascade), name (1 to 60), slug (unique per project; lower-case letters, numbers and hyphens, up to 40), layout (masonry, carousel, single), pick (all, filter, hand), tags (any of these, at most 10) and min_rating (1 to 5) for `filter`, picked (testimonial ids, at most 100) for `hand`, theme (plain or a form theme's preset), sites (who may frame its embed, at most 20; none means any site), snapshot_queued_at (a rebuild waiting, as the board's), created_at, updated_at; at most 20 a project (core `WALLS_PER_PROJECT`, counted under the project's lock); no plan limit |
 | `webhook_endpoint` | workspace_id, url, secret (sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the endpoint id), active, events (text[], at least one of core `WEBHOOK_EVENTS`; new endpoints all five, those made before Phase 7 slice 10 `form.response.created` only) |
 | `webhook_delivery` | workspace_id, endpoint_id (cascade), event, submission_id and submission_created_at for a response, or subject_id and subject_at (the idea, comment or post, and when the event happened) and detail (a status change's from and to) for a feedback event, one pair or the other (check `webhook_delivery_subject`; no foreign keys: a deleted row leaves its log line), status (pending, delivered, failed, gone, skipped), attempts, next_attempt_at (set only while pending), last_status_code, last_error (a short code), delivered_at; unique (endpoint_id, submission_id, event) and (endpoint_id, event, subject_id, subject_at); its id is the `webhook-id` header |
@@ -821,7 +821,8 @@ rating (a post has no rating, so a rating leaves posts out), or up to 100 picked
 newest first, at most 100 cards, one for `single`. It is read as the board is: a copy in
 the SNAPSHOTS KV at `wall/<project slug>/<wall slug>` (state open or locked, the project's
 name, the wall's name, layout, theme, badge and sites, and each card's words, rating, name,
-role, handle, whether it has a photo and a post's platform, link and date; never tags,
+role, handle, whether it has a photo, a post's platform, link and date, and a video's
+provider and id; never tags,
 emails, consent or the source), the pages Worker falling back to Postgres once and
 queueing a rebuild when there is none. `wall.snapshot` (one waiting per wall, the same
 10-minute lost mark) is added by the owner's changes to the wall (at once) and by an
@@ -842,6 +843,21 @@ photo is `/files/testimonial/<id>` on the pages host (db `findPublicAvatar`: app
 that host's project, with a photo), cached for an hour; a photo stays up to an hour in
 caches after its testimonial is unapproved. Wall views are not counted (Phase 9, as the
 board's).
+
+**A testimonial's video** (Phase 8 slice 8; core `testimonial-video.ts`, pages
+`app/testimonials/wall-video.tsx`). The collection form and the owner's add take an
+optional link; core `videoLink` only parses it (https, no user, password or port, a
+single video on YouTube's own hosts, `youtu.be` included, or Loom's share and embed pages)
+and keeps the provider and id. Every address is built from those: the video's page
+(`youtube.com/watch?v=`, `loom.com/share/`) for the owner's queue link and the wall's
+"Watch on" link, and the player (`www.youtube-nocookie.com/embed/<id>?autoplay=1`,
+`www.loom.com/embed/<id>?autoplay=1`). A wall card shows a panel of ours; nothing is
+requested from either provider until the visitor presses play, which puts the player in
+its place: an iframe with `sandbox` (scripts, same origin, presentation and popups only,
+so it cannot navigate the wall), `allow` autoplay, encrypted media, full screen and
+picture-in-picture, and `referrerpolicy` strict-origin-when-cross-origin (YouTube refuses
+embeds that send no referrer). The loader's wall frame passes those features down. No
+thumbnail: it would be a request to Google on every view.
 
 **Jobs schedule** (DECISIONS 2026-12-18). Neon's free plan counts every hour the database
 is awake (100 a month a project), and it sleeps after 5 minutes without a query. So the
@@ -926,6 +942,8 @@ pages. Rules and reasons: `DECISIONS.md` (slice 6).
   pages domain as attachments, never from the app domain. Testimonial avatars (Phase 8):
   images only, metadata removed, served inline only from the pages domain; an approved
   one's photo is public there (slice 7), others only by a five-minute link.
+- Testimonial videos (Phase 8 slice 8): only a YouTube or Loom id is stored, every address
+  built from it; the player is framed only after a click, sandboxed.
 - `postMessage` checks origin and message shape on both sides.
 - Escape CSV cells starting with `= + - @`, tab or carriage return.
 - Hash IP identifiers with a rotating secret; do not store raw IPs. Voter

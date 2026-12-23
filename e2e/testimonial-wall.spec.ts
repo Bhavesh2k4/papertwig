@@ -222,6 +222,11 @@ test("a carousel embedded on another site works by keyboard; a single wall shows
   await expect(next).toBeFocused();
   // The frame grows to its content.
   const iframe = site.locator('iframe[title="Testimonials"]');
+  // Slice 8: a video's player may start and go full screen inside the wall's frame.
+  await expect(iframe).toHaveAttribute(
+    "allow",
+    "autoplay; encrypted-media; fullscreen; picture-in-picture",
+  );
   await expect.poll(() => iframe.evaluate((f) => f.getBoundingClientRect().height)).not.toBe(480);
 
   // Listing a site lets only that site frame it.

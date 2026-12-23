@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { sniffFile } from "./file-sniff.ts";
 import { stripImageMetadata } from "./image-metadata.ts";
+import { type Video, videoField } from "./testimonial-video.ts";
 
 // Dandelion Testimonials (Phase 8; ARCHITECTURE.md, Testimonials). Slice 1: the collection
 // form on the project's pages host at `/testimonial`, open once the owner switches it on.
@@ -40,6 +41,7 @@ export const TESTIMONIAL_ERRORS = {
   text: `Write a few words, up to ${TESTIMONIAL_TEXT_MAX} characters.`,
   name: `Enter your name, up to ${TESTIMONIAL_NAME_MAX} characters.`,
   role: `Keep your role to ${TESTIMONIAL_ROLE_MAX} characters.`,
+  video: "Paste a YouTube or Loom link to your video, or leave it empty.",
   consent: "Tick the box to agree to your testimonial being published.",
   avatarType: "Your photo must be a PNG, JPEG or WebP image.",
   avatarSize: "Your photo can be up to 1 MB.",
@@ -56,6 +58,7 @@ export const ADD_TESTIMONIAL_ERRORS = {
   text: `Enter their words, up to ${TESTIMONIAL_TEXT_MAX} characters.`,
   name: `Enter their name, up to ${TESTIMONIAL_NAME_MAX} characters.`,
   role: `Keep their role to ${TESTIMONIAL_ROLE_MAX} characters.`,
+  video: "Paste a YouTube or Loom link to their video, or leave it empty.",
   permission: "Tick the box to confirm you have their permission to publish it.",
   avatarType: "The photo must be a PNG, JPEG or WebP image.",
   avatarSize: "The photo can be up to 1 MB.",
@@ -83,9 +86,14 @@ export const testimonialShape = (errors: FieldErrors) => ({
 /** What any testimonial holds: a role of "" is none. */
 export type TestimonialContent = { rating: number; text: string; name: string; role: string };
 
+/** A testimonial with its optional video (slice 8): the form's and the owner's add. */
+export type TestimonialWithVideo = TestimonialContent & { video?: Video | null };
+
 /** The text fields a visitor sends to `POST /testimonial/submit` (multipart form data). */
 export const SubmitTestimonialFields = z.object({
   ...testimonialShape(TESTIMONIAL_ERRORS),
+  /** Slice 8: an optional YouTube or Loom link (testimonial-video.ts). */
+  video: videoField(TESTIMONIAL_ERRORS.video),
   /** The consent box; an unticked checkbox sends nothing. */
   consent: z.literal("yes", TESTIMONIAL_ERRORS.consent),
   /** Made once per page load, so a retry of the same testimonial is stored once. */
@@ -160,6 +168,7 @@ export const permissionTick = z.literal("yes", ADD_TESTIMONIAL_ERRORS.permission
 /** The text fields of the dashboard's "Add testimonial" (multipart, with an optional photo). */
 export const AddTestimonialFields = z.object({
   ...testimonialShape(ADD_TESTIMONIAL_ERRORS),
+  video: videoField(ADD_TESTIMONIAL_ERRORS.video),
   permission: permissionTick,
   /** Made once per add, so a retry is stored once. */
   submitKey: z.uuid(ADD_TESTIMONIAL_ERRORS.badRequest),

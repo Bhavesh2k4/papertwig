@@ -170,7 +170,8 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
   selected** gives one tag to those ticked. A tag on a row shows only those with it.
   Tags are for the owner and members, never shown on a wall.
 - **Add your own** (both states; owner and members): **Add a testimonial by hand** (their
-  words, name, rating, optional role and photo) and **Import from a CSV file**. Each needs
+  words, name, rating, optional role, photo and video link) and **Import from a CSV
+  file**. Each needs
   the tick "I have their permission to publish…" (for a file, from each person in it);
   who ticked it and when is kept. Both wait for approval like the form's.
 - **Add a social post:** the post's link (X, LinkedIn, Reddit, Bluesky, Threads or Product
@@ -186,9 +187,14 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
   (each shows initials); nothing in the file is fetched. The same file sent twice from
   one open page is stored once.
 - **The form** (a visitor): rating 1 to 5 stars, the testimonial (up to 2,000 characters),
-  name, optional role or company, optional photo (PNG, JPEG or WebP, up to 1 MB) and a box
-  to agree to it being published, which must be ticked. Turnstile and a honeypot as on
+  name, optional role or company, optional photo (PNG, JPEG or WebP, up to 1 MB), an
+  optional video link and a box to agree to it being published, which must be ticked. Turnstile and a honeypot as on
   forms. Then "Thank you! Your testimonial is in."
+- **The video:** a YouTube link (`youtube.com/watch`, `youtu.be`, a Short or a live video)
+  or a Loom share link; any other site, a playlist or a channel is refused. Only which
+  video it is is kept (not a start time or tracking); nothing is uploaded, and Papertwig
+  never opens the link. In the queue it shows as **Video on YouTube ↗**, to watch before
+  approving.
 - **The photo:** its type is decided by its bytes (an SVG named `.png` is refused), and its
   location, camera details and other metadata are removed before it is stored. The owner
   sees it through a five-minute link on the pages host; once approved, a wall shows it
@@ -212,7 +218,9 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
   Changing the address moves the wall; the old address stops working.
 - **A wall's page** (a visitor): each card has the words, stars (not for a post), photo
   or initials, name and role or handle, and a post's platform mark, date and **View on
-  X ↗**. The hosted page tells search engines about the ratings (review markup); the
+  X ↗**. A video shows first as a panel with **Play video on YouTube**; YouTube or Loom
+  hear nothing of the visit until it is pressed, then their player plays it there, with
+  **Watch on YouTube ↗** below. The hosted page tells search engines about the ratings (review markup); the
   embedded one doesn't. A project locked after a downgrade shows "This wall isn't
   available right now."; a wall with nothing to show says "No testimonials to show yet."
 

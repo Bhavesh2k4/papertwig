@@ -54,6 +54,16 @@ product reference (ideas only; no text or code copied).
    - [x] Workspace A cannot read or write B's walls. (db `testimonial-wall.db.test.ts`)
    - [x] The carousel works by keyboard and never moves by itself. (the e2e)
 8. Optional YouTube or Loom link, allow-listed hosts only.
+   Owner (2026-12-23): click to play on walls (a panel of ours, no thumbnail); on the
+   collection form and the owner's add by hand; no switch for the form's field.
+   - [x] Only YouTube and Loom videos are accepted, on their own hosts; only the provider
+         and id are kept. (core `testimonial-video.test.ts`, the table's checks in db
+         `testimonial-video.db.test.ts`, `e2e/testimonial-video.spec.ts`: Vimeo and a
+         lookalike host refused)
+   - [x] Nothing is requested from YouTube or Loom until a visitor presses play; then the
+         privacy-enhanced, sandboxed player. (`e2e/testimonial-video.spec.ts`)
+   - [x] A video is public only once its testimonial is approved. (db
+         `testimonial-video.db.test.ts`)
 
 **Not now:** video hosting or recording in the browser, importing from other platforms (no
 scraping), social share images. The `/testimonials` landing page and our own wall are in

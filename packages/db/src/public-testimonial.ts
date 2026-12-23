@@ -1,6 +1,7 @@
 import { can, isLocked } from "@papertwig/core";
 import { PLANS, type PlanKey } from "@papertwig/core/plans";
 import type { Avatar, SubmitTestimonialFields } from "@papertwig/core/testimonial";
+import type { Video } from "@papertwig/core/testimonial-video";
 import { and, count, eq, isNotNull } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { inAccountOf, lockAccount } from "./account.ts";
@@ -81,7 +82,9 @@ export async function saveTestimonial(
   db: Db,
   projectSlug: string,
   id: string,
-  input: Omit<SubmitTestimonialFields, "turnstileToken" | "website" | "consent">,
+  input: Omit<SubmitTestimonialFields, "turnstileToken" | "website" | "consent" | "video"> & {
+    video?: Video | null;
+  },
   avatar: (Pick<Avatar, "contentType"> & { size: number }) | null,
 ): Promise<SaveTestimonialResult> {
   try {
@@ -102,6 +105,8 @@ export async function saveTestimonial(
           text: input.text,
           authorName: input.name,
           authorRole: input.role === "" ? null : input.role,
+          videoProvider: input.video?.provider ?? null,
+          videoId: input.video?.id ?? null,
           avatarType: avatar?.contentType ?? null,
           avatarSize: avatar?.size ?? null,
           consentAt: new Date(),

@@ -330,6 +330,13 @@
       "when": 1797966377887,
       "tag": "0046_testimonial_wall",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797969765249,
+      "tag": "0047_testimonial_video",
+      "breakpoints": true
     }
   ]
 }

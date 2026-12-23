@@ -211,11 +211,30 @@ export function AddTestimonialForm({ projectId }: { projectId: string }) {
           </p>
           {error("avatar")}
         </div>
+        <div className="grid content-start gap-2 sm:col-span-2">
+          <Label htmlFor={fieldId("video")}>Video link {optional}</Label>
+          <Input
+            id={fieldId("video")}
+            name="video"
+            inputMode="url"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="https://www.loom.com/share/…"
+            aria-invalid={problems.video ? true : undefined}
+            aria-describedby={
+              problems.video ? `${fieldId("video")}-error` : `${fieldId("video")}-hint`
+            }
+          />
+          <p id={`${fieldId("video")}-hint`} className="text-xs text-muted-foreground">
+            A YouTube or Loom link to their video.
+          </p>
+          {error("video")}
+        </div>
       </div>
       <Permission
         id={id}
         error={problems.permission}
-        text="I have their permission to publish this testimonial with their name, role and photo."
+        text="I have their permission to publish this testimonial with their name, role, photo and video."
       />
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={sending} aria-busy={sending}>

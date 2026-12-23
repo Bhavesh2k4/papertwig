@@ -14,7 +14,7 @@ import { buttonVariants } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
 import { StarIcon } from "lucide-react";
 import Link from "next/link";
-import { PostSource } from "./post-source";
+import { PostSource, VideoSource } from "./post-source";
 import { SelectAll, TestimonialActions } from "./testimonial-actions";
 import { TestimonialFiltersBar } from "./testimonial-filters";
 import { AddTag, EditTags } from "./testimonial-tags";
@@ -200,6 +200,7 @@ function Row({
         </p>
         {t.rating === null ? null : <Stars rating={t.rating} />}
         {t.post ? <PostSource post={t.post} /> : null}
+        {t.video ? <VideoSource video={t.video} /> : null}
         <p className="text-sm whitespace-pre-line break-words">{t.text}</p>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-subtle-foreground">
           {t.status === "pending" ? <Badge variant="tool">Waiting for approval</Badge> : null}

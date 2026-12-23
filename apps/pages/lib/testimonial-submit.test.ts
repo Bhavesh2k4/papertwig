@@ -96,8 +96,27 @@ describe("a visitor's testimonial", () => {
     });
     expect(d.allow).toHaveBeenCalledWith("testimonial:203.0.113.9");
     expect(d.verify).toHaveBeenCalledWith("tok", "203.0.113.9", HOST);
-    expect(d.save).toHaveBeenCalledWith("acme", "t-1", { ...fields, rating: 4 }, null);
+    expect(d.save).toHaveBeenCalledWith("acme", "t-1", { ...fields, rating: 4, video: null }, null);
     expect(d.putAvatar).not.toHaveBeenCalled();
+  });
+
+  it("keeps a YouTube or Loom video as its provider and id only, and refuses another site", async () => {
+    const d = deps();
+    const video = "https://youtu.be/dQw4w9WgXcQ?si=tracking&t=12";
+    expect((await handleTestimonialSubmit(post(body({ ...fields, video })), d)).status).toBe(201);
+    expect(d.save).toHaveBeenCalledWith(
+      "acme",
+      "t-1",
+      { ...fields, rating: 4, video: { provider: "youtube", id: "dQw4w9WgXcQ" } },
+      null,
+    );
+    const bad = deps();
+    const res = await json(
+      await handleTestimonialSubmit(post(body({ ...fields, video: "https://vimeo.com/1" })), bad),
+    );
+    expect(res.status).toBe(400);
+    expect(res.body.problems).toEqual({ video: TESTIMONIAL_ERRORS.video });
+    expect(bad.save).not.toHaveBeenCalled();
   });
 
   it("stores the avatar without its metadata, under the testimonial's id", async () => {

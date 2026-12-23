@@ -233,7 +233,9 @@ lands in that tool after sign-in.
   platform's small mark, the date and "View on X ↗", never the platform's colours or
   layout. Wall: CSS columns (one, two at 640px, three at 1024px). Carousel: a snapping
   row that scrolls by touch, keys or Previous and Next, never by itself, no motion with
-  reduced motion. Single: one centred card.
+  reduced motion. Single: one centred card. A video (slice 8) comes first: a 16:9 muted
+  panel with a round primary play button, "Play video" and "on YouTube", the player in
+  its place once pressed, and a quiet "Watch on YouTube ↗" below. No thumbnail.
 
 ## Customer docs (docs.papertwig.com)
 

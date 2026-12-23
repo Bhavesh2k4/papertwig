@@ -2,10 +2,10 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08-testimonials: slices 1 to 6 merged (PRs #98 to #104, with
-Phase 7's exit gate); slice 7 (walls and widgets) in PR #105 (`phase8-7-walls`).
-Next: slice 8 (YouTube or Loom link). Migrations 0044 to 0046 reach preview and production
-with the next deploy. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
+**Current phase:** 08-testimonials: slices 1 to 7 merged (PRs #98 to #105, with
+Phase 7's exit gate); slice 8 (a YouTube or Loom video) in PR #106
+(`phase8-8-video`). Next: Phase 8's exit gate, then 8b. Migrations 0044 to 0047 reach preview and
+production with the next deploy. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
 Worker lacked `VOTER_KEY` and `PAGES_URL`, so nothing deployed after #92, though each run
 migrated); both set on `papertwig-jobs-preview` with cf on 22 December (owner approved) and
@@ -24,6 +24,35 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8 slice 8: a YouTube or Loom video, 2026-12-23
+
+- The collection form and the owner's **Add a testimonial by hand** take an optional
+  **Video link**: YouTube (watch, `youtu.be`, Shorts, live, embed) or Loom (share, embed).
+  Another site, a lookalike host, a playlist or a channel is refused beside the field.
+  Only the provider and id are kept. The consent wording names the video.
+- The queue shows **Video on YouTube ↗** to watch before approving. A wall card shows a
+  panel, **Play video on YouTube**; pressing it frames the player (YouTube's
+  privacy-enhanced host or Loom's embed, sandboxed, started and focused), with **Watch on
+  YouTube ↗** below. Nothing is asked of YouTube or Loom before the press. The loader's
+  wall frame passes autoplay and full screen down.
+- Core `testimonial-video.ts`, pages `wall-video.tsx`, app `VideoSource`. Migration 0047
+  (`video_provider`, `video_id` and their checks), applied locally only. No new
+  variables, secrets, bindings or dependencies. Loader 2.3 KB gzipped.
+- Tested: unit 2,199 (`testimonial-video.test.ts`: every link form, lookalikes, http,
+  credentials, ports, playlists, channels, bad ids, the addresses built, the field;
+  the submit and add routes keep the id alone and refuse another site), db 591
+  (`testimonial-video.db.test.ts`: stored from the form and the add, in the queue, on a
+  wall only once approved, the table's checks), full e2e 190 (189 in the full run;
+  `shell.spec.ts`'s focus walk failed again, as in slice 7's run: its 20 presses ran out
+  when focus started partway down the page, so it now allows 60, and passes)
+  (`testimonial-video.spec.ts`: Vimeo refused, a `youtu.be` link with tracking kept as
+  the id, the queue's link, approved onto a wall, no request to YouTube or Loom until
+  play by keyboard, then the nocookie player sandboxed and focused; a Loom link by hand,
+  a lookalike refused; `testimonial-wall.spec.ts`: the frame's `allow`), build,
+  screenshots at 390 and 1440px (form, add, queue, wall before play; both real players
+  playing on a hosted wall, by hand with the network on). Not tested: preview, real
+  playback inside an embedded wall.
 
 ## Phase 8 slice 7: walls and widgets, 2026-12-23
 

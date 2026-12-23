@@ -304,7 +304,8 @@ test.describe("dashboard shell (signed in)", () => {
     await signIn(page);
     await newProject(page, "Keys");
     const seen: string[] = [];
-    for (let i = 0; i < 20 && seen.length < 5; i++) {
+    // Focus starts wherever creating the project left it, so allow a lap of the whole page.
+    for (let i = 0; i < 60 && seen.length < 5; i++) {
       await page.keyboard.press("Tab");
       const info = await page.evaluate(() => {
         const el = document.activeElement;

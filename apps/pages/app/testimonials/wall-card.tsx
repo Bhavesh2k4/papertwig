@@ -3,11 +3,13 @@ import { PLATFORM_NAMES } from "@papertwig/core/testimonial-post";
 import type { WallCard as Card } from "@papertwig/core/testimonial-wall";
 import { PlatformMark } from "@papertwig/ui/platform-mark";
 import { ArrowUpRightIcon, StarIcon } from "./icons";
+import { WallVideo } from "./wall-video";
 
 // One testimonial on a wall (Phase 8 slice 7): the words, the stars (none for a social
 // post), the person's photo or initials, name and role or handle. A post adds its
 // platform's mark (none for LinkedIn) and "View on <platform>", a link that opens the post;
 // the wall never requests it. Plain text only: nothing in a testimonial is read as markup.
+// Slice 8: a video comes first, as a panel that loads its player only when played.
 
 const day = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -23,6 +25,7 @@ export function WallCard({ card, className = "" }: { card: Card; className?: str
       className={`grid content-start gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground ${className}`}
       data-testid="wall-card"
     >
+      {card.video ? <WallVideo video={card.video} name={card.name} /> : null}
       {card.rating !== null ? <Stars rating={card.rating} /> : null}
       <blockquote className="text-[0.9375rem] leading-relaxed break-words whitespace-pre-line">
         {card.text}

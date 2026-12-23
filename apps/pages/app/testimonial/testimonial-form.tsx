@@ -212,6 +212,25 @@ export function TestimonialForm({
         {error("avatar")}
       </div>
       <div className="grid gap-2">
+        <Label htmlFor={fieldId("video")}>Video link {optional}</Label>
+        <Input
+          id={fieldId("video")}
+          name="video"
+          inputMode="url"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="https://youtu.be/…"
+          aria-describedby={
+            problems.video ? `${fieldId("video")}-error` : `${fieldId("video")}-hint`
+          }
+          aria-invalid={problems.video ? true : undefined}
+        />
+        <p id={`${fieldId("video")}-hint`} className="text-xs text-muted-foreground">
+          A YouTube or Loom link to a video of you. It plays only when someone presses play.
+        </p>
+        {error("video")}
+      </div>
+      <div className="grid gap-2">
         <label className="flex items-start gap-3 text-sm">
           <input
             type="checkbox"
@@ -222,7 +241,7 @@ export function TestimonialForm({
             {...invalid("consent")}
           />
           <span>
-            I agree to {projectName} publishing my testimonial with my name, role and photo.
+            I agree to {projectName} publishing my testimonial with my name, role, photo and video.
           </span>
         </label>
         {error("consent")}
