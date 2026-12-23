@@ -4,8 +4,8 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 08b-mcp: slice 5 (the publish tools) is on `phase8b-5-publish-tools`; slices 0
 to 4 merged (PRs #108 to #112). `papertwig-mcp-preview` is deployed with its `APP_URL`,
-`MCP_URL` and `MCP_SWITCH`; it needs `OUTBOX_KEY` (cf, same value as the other preview
-Workers) before this slice merges, or the preview deploy fails. Production's MCP stays off (`MCP_SWITCH` unset) until slice 6
+`MCP_URL`, `MCP_SWITCH` and (cf, 23 December, owner approved) `OUTBOX_KEY`, the same value
+as the other preview Workers. Production's MCP stays off (`MCP_SWITCH` unset) until slice 6
 (the audit) merges. `MCP_URL` is set on `papertwig-app-preview` (cf, 23
 December, owner asked). Production's app Worker needs `MCP_URL`, and production's new
 `papertwig-mcp` its `APP_URL`, `MCP_URL`, `MCP_SWITCH` and `OUTBOX_KEY`, before the next production deploy.
