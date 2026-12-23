@@ -3,8 +3,9 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 08b-mcp: slice 1 (authorization) is in PR #109 (`phase8b-1-auth`);
-slice 0 merged (PR #108). Next: slice 2. Before preview deploys it, set `MCP_URL` on
-`papertwig-app-preview` with cf (a declared secret; the deploy fails without it).
+slice 0 merged (PR #108). Next: slice 2. `MCP_URL` is set on `papertwig-app-preview` (cf, 23
+December, owner asked): `https://papertwig-mcp-preview.bhavesh-oct2k4.workers.dev`, where
+the slice 2 Worker will be. Production's app Worker needs it before its next deploy.
 Migration 0049 reaches preview and production with the next deploy. 08-testimonials is done: slices 1 to 8 and the exit gate merged (PRs #98 to
 #107, with Phase 7's exit gate).
 Migrations 0044 to 0048 reach preview and production with the next deploy. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)

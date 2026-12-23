@@ -29,8 +29,9 @@ Local values (never reused anywhere else):
   `pnpm dev` always uses `http://localhost:5173` (set in the app's config).
 - `MCP_URL=http://localhost:5177`: the MCP server's origin (Phase 8b), whose `/mcp`
   endpoint is the only audience of AI apps' tokens. App Worker only; `pnpm dev` uses the
-  same value (set in the app's config). Not a secret; deployed values come with the MCP
-  Worker (Phase 8b slice 2), and every deployed app Worker needs one set with cf.
+  same value (set in the app's config). Not a secret; set with cf on every deployed app
+  Worker: preview `https://papertwig-mcp-preview.bhavesh-oct2k4.workers.dev` (the slice 2
+  Worker's address), production `https://mcp.papertwig.com` (not set yet).
 - `PAGES_URL=http://{project}.localhost:4302`: where the local build serves published
   forms (app and pages read it). `pnpm dev` uses `http://{project}.localhost:5174`. Not a
   secret; deployed values: `https://{project}--preview.papertwig.link` (preview) and
@@ -187,7 +188,7 @@ an unknown path there.
   `cf workers secrets update <name> --worker <worker> --type secret_text` (`--type` is
   required without a terminal; see its `--help`). Never in a file. App Worker: `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`,
   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `PAGES_URL`,
-  `FILE_LINK_KEY`, `SELF_VISIT_KEY`, and in production `SIGNUP_EMAILS` (comma-separated addresses that may create an
+  `FILE_LINK_KEY`, `SELF_VISIT_KEY`, `MCP_URL`, and in production `SIGNUP_EMAILS` (comma-separated addresses that may create an
   account; blank in `secrets/.env`, where the local build asks for the name). Billing:
   `cf deploy` fails while any declared secret is unset, so a deployed app Worker needs every
   `DODO_*` value below (eleven; ten on preview, whose mode is fixed). Both have them; billing
