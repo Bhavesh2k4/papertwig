@@ -56,7 +56,7 @@ export function Builder({
   problems: FormProblem[];
   plan: PlanKey;
   hasPassword: boolean;
-  /** The Share tab's QR code design (the plain code unless the plan allows another). */
+  /** The Share tab's QR code design (the plain code until one is saved). */
   qrStyle: QrStyle;
   /** The workspace's webhooks and whether each receives this form (Settings tab). */
   webhooks: FormWebhooks;
@@ -185,7 +185,6 @@ export function Builder({
               live={live !== null}
               status={<LiveStatus url={url} openHref={`/dashboard/forms/${id}/open`} live={live} />}
               embedSites={settingsOf(doc.draft).embedSites}
-              plan={plan}
               qrStyle={qrStyle}
             />
           )}

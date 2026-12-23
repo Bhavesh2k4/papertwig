@@ -3,7 +3,6 @@
 import { DOCS_LINKS } from "@papertwig/core/docs-links";
 import { embedSnippets } from "@papertwig/core/embed-snippet";
 import { shareLinks } from "@papertwig/core/form-access";
-import type { PlanKey } from "@papertwig/core/plans";
 import type { QrStyle } from "@papertwig/core/qr-rules";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import { ExternalLinkIcon } from "lucide-react";
@@ -21,7 +20,6 @@ export function ShareTab({
   live,
   status,
   embedSites,
-  plan,
   qrStyle,
 }: {
   url: string;
@@ -33,7 +31,6 @@ export function ShareTab({
   embedSites: readonly string[];
   /** Live or draft, the version, and whether the draft has unpublished changes. */
   status: ReactNode;
-  plan: PlanKey;
   qrStyle: QrStyle;
 }) {
   const address = url.replace(/^https?:\/\//, "");
@@ -87,7 +84,7 @@ export function ShareTab({
       </Group>
       <Group title="QR code">
         {live ? (
-          <QrCode url={url} plan={plan} saved={qrStyle} />
+          <QrCode url={url} saved={qrStyle} />
         ) : (
           <p className="text-sm text-muted-foreground">
             Publish the form to get a QR code for its link.

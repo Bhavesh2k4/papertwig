@@ -1,8 +1,8 @@
-// A form's password (builder refresh, paid plans; DECISIONS 2026-12-12). The owner sets it
-// in the builder; visitors type it on the form's page to see the form. Hashed with PBKDF2
-// through WebCrypto, which Workers support (at most 100,000 iterations there). The unlock
-// cookie is an HMAC of the form id keyed by the stored hash, so changing or removing the
-// password ends every unlock. Server side: it builds Zod schemas.
+// A form's password (builder refresh; DECISIONS 2026-12-12; on every plan since 2026-12-23).
+// The owner sets it in the builder; visitors type it on the form's page to see the form.
+// Hashed with PBKDF2 through WebCrypto, which Workers support (at most 100,000 iterations
+// there). The unlock cookie is an HMAC of the form id keyed by the stored hash, so changing
+// or removing the password ends every unlock. Server side: it builds Zod schemas.
 
 import { z } from "zod";
 import { FORM_LIMITS } from "./form-rules.ts";
@@ -24,7 +24,6 @@ export const SetFormPasswordInput = z.object({
 
 export const PASSWORD_ERRORS = {
   wrong: "That password is not right.",
-  plan: "A password needs the Starter plan or above.",
 } as const;
 
 const enc = new TextEncoder();

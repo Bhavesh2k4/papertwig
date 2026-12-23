@@ -68,9 +68,10 @@ test("pricing shows every plan's monthly and yearly price", async ({ page }) => 
   await page.goto(`${app}/pricing`);
   const card = (name: string) => page.getByRole("region", { name, exact: true });
   await expect(card("Free")).toContainText("$0");
-  await expect(card("Starter")).toContainText("$9");
-  await expect(card("Starter")).toContainText("or $84 a year ($7 a month, billed yearly)");
-  await expect(card("Pro")).toContainText("or $180 a year");
+  await expect(card("Starter").getByText("$12", { exact: true })).toBeVisible();
+  await expect(card("Starter")).toContainText("or $120 a year ($10 a month, billed yearly)");
+  await expect(card("Pro").getByText("$29", { exact: true })).toBeVisible();
+  await expect(card("Pro")).toContainText("or $290 a year ($24.17 a month, billed yearly)");
   await expect(page.getByRole("link", { name: "Start free" })).toHaveAttribute("href", "/sign-in");
 });
 

@@ -12,10 +12,10 @@ import { PlanTag, SelectField, SettingsCard, SwitchField, TextField } from "./co
 type ThankYou = ReturnType<typeof settingsOf>["thankYou"];
 
 // Settings › Emails (Phase 6 slice 4b): an email to the owners on every response, and a
-// thank-you to the address the responder typed in an Email question. Both need a paid plan,
-// take one email of the month each and stop past 100 responses to the form in an hour.
-// Waitlists send their own confirmation, so they have no thank-you. What is set stays after
-// a downgrade, unused. Takes effect when the form is published.
+// thank-you to the address the responder typed in an Email question (paid plans; what is set
+// stays after a downgrade, unused). Both take one email of the month each and stop past 100
+// responses to the form in an hour. Waitlists send their own confirmation, so they have no
+// thank-you. Takes effect when the form is published.
 export function EmailSettings({
   draft,
   edit,
@@ -28,7 +28,6 @@ export function EmailSettings({
   kind: FormKind;
 }) {
   const s = settingsOf(draft);
-  const notifyOn = hasFeature(plan, "instantEmails");
   const thanksOn = hasFeature(plan, "thankYouEmail");
   const setThanks = (patch: Partial<ThankYou>) =>
     edit((d) => {
@@ -40,15 +39,9 @@ export function EmailSettings({
     <SettingsCard title="Emails">
       <SwitchField
         label="Email me on every response"
-        tag={notifyOn ? undefined : <PlanTag feature="instantEmails" />}
-        checked={notifyOn && s.notify}
-        disabled={!notifyOn}
+        checked={s.notify}
         onChange={(on) => edit((d) => setSettings(d, { notify: on || undefined }))}
-        hint={
-          notifyOn
-            ? "Each owner gets an email with a link to the response. Each counts against your monthly emails; the daily summary does not."
-            : "Upgrade to get an email on every response. The daily summary is free."
-        }
+        hint="Each owner gets an email with a link to the response. Each counts against your monthly emails; the daily summary does not."
       />
       {kind === "waitlist" ? (
         <p className="flex items-center text-[0.8125rem] text-muted-foreground">

@@ -266,14 +266,14 @@ describe("extra seats (Phase 6b slice 4)", () => {
     extraDomains: 0,
   };
 
-  it("monthly, more: Dodo's charge for the rest of the month now, then $10 a month", async () => {
+  it("monthly, more: Dodo's charge for the rest of the month now, then $3 a month", async () => {
     const d = deps(STARTER);
     expect(await previewExtras(d, "seats", 2)).toEqual({
       ok: true,
       kind: "now",
       more: 2,
       amount: "$19.18",
-      price: "$10.00 a month",
+      price: "$3.00 a month",
       period: "month",
     });
     expect(d.provider?.previewExtras).toHaveBeenCalledWith("sub_1", "seats", 2);
@@ -282,13 +282,13 @@ describe("extra seats (Phase 6b slice 4)", () => {
     expect(set.provider?.setExtras).toHaveBeenCalledWith("sub_1", "seats", 2, "now");
   });
 
-  it("sells $100 a year on yearly, and at most 20", async () => {
+  it("sells $25 a year on yearly, and at most 20", async () => {
     const yearly = {
       ...STARTER,
       current: { plan: "starter" as const, interval: "yearly" as const },
     };
     expect(await previewExtras(deps(yearly), "seats", 1)).toMatchObject({
-      price: "$100.00 a year",
+      price: "$25.00 a year",
       period: "year",
     });
     const d = deps(STARTER);

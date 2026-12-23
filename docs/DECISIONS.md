@@ -2,6 +2,35 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-23: Phase 9, new prices and limits, and email on Amazon SES
+
+- **Owner approved the prices and limits** in `plans.ts` and PRODUCT.md "Plans" (reasons and
+  what a "no" would cost: `docs/research/microeconomics.md` sections 8 to 10): Starter $12,
+  Pro $29, a year at ten months' price, an extra person $3 ($25 a year). Free's emails 250
+  (500 was proposed: too much, owner), Pro's 10,000 and its views 1,000,000. Pro invites 10.
+- **Free has one webhook, Starter three** (owner: Free's too, now). Its rules, signing and
+  retries are the paid plans'. A delivery no longer checks the plan before it is sent: queuing
+  already picks only the account's oldest active endpoints within the limit, so after a
+  downgrade nothing extra goes out.
+- **Form passwords, QR code design and an email on every response are on every plan.** They
+  cost us nothing (the emails use the allowance) and rivals give them free. Their locks were
+  taken out of the code, not set to "every plan", so nothing is left to check.
+- **The pricing and Plan pages now list** workspaces, people and what one more costs, and the
+  three features every plan has.
+- **Prices change on the same Dodo products, never on new ones** (owner edits them). Dodo's
+  docs: a new price is for new customers, and an existing subscription keeps its price until
+  its plan is changed. Nobody is subscribed in live mode, so nobody is affected now. If we
+  raise a price later: our Plan page would show old subscribers the new one, and switching
+  plan (perhaps also adding an extra, which goes through the same Dodo call) may move them to
+  it. Try both in test mode first, and keep to the Terms' 30 days' notice.
+- **Email moves to Amazon SES** (owner; as on 2026-12-03, instead of this morning's proposal,
+  Cloudflare's): the owner has $100 of AWS credits, it has no monthly fee, and its **tenants**
+  pause one customer's email without stopping everyone's. Resend stays until AWS approves the
+  account (Phase 9 slices 4 and 7), then as the way back.
+- **Workers Paid and Neon's paid plan start at launch** (owner; Phase 12).
+- What would change it: real usage once there are customers; few people choosing Starter at
+  $12; AWS refusing twice (then Cloudflare's email, else Resend at $20).
+
 ## 2026-12-23: Phase order: pricing next, then a full UI revamp
 
 - Owner: after Phase 8b, the order is **pricing check, UI, templates, launch**, and the

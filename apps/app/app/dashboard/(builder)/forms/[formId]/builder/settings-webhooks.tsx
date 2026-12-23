@@ -22,8 +22,6 @@ export type FormWebhooks = {
   endpoints: FormWebhook[];
   /** Only the workspace owner changes webhooks. */
   canManage: boolean;
-  /** The plan includes webhooks. */
-  planHasWebhooks: boolean;
 };
 
 const MANAGE = "/dashboard/settings/webhooks";
@@ -94,7 +92,7 @@ function WebhookRow({
 // whether it receives this form. Adding, secrets and the delivery log stay on the
 // workspace's Webhooks page, where the plan's limit is counted.
 export function WebhookSettings({ formId, webhooks }: { formId: string; webhooks: FormWebhooks }) {
-  const { endpoints, canManage, planHasWebhooks } = webhooks;
+  const { endpoints, canManage } = webhooks;
   return (
     <SettingsCard
       title="Webhooks"
@@ -109,9 +107,7 @@ export function WebhookSettings({ formId, webhooks }: { formId: string; webhooks
     >
       {endpoints.length === 0 ? (
         <p className="flex items-center text-sm text-muted-foreground">
-          {planHasWebhooks
-            ? "No webhooks yet. Add one on the Webhooks page to send each new response to your server."
-            : "Webhooks come with Starter and Pro. They send each new response to your server."}
+          No webhooks yet. Add one on the Webhooks page to send each new response to your server.
         </p>
       ) : (
         endpoints.map((w) => (

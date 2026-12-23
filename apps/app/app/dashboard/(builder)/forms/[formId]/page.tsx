@@ -39,7 +39,7 @@ export default async function FormBuilderPage({
   const found = await withWorkspace(async ({ db, workspace }) => {
     const form = await getForm(workspace.id, db, parsed.data);
     if (!form) return null;
-    const qrStyle = effectiveQrStyle(workspace.plan, await getQrStyle(workspace.id, db, form.id));
+    const qrStyle = effectiveQrStyle(await getQrStyle(workspace.id, db, form.id));
     const endpoints = await listWebhookEndpoints(workspace.id, db);
     const choices = await listWebhookForms(workspace.id, db);
     const limit = PLANS[workspace.plan].limits.webhooks;
@@ -63,7 +63,6 @@ export default async function FormBuilderPage({
           };
         }),
       canManage: canManageWorkspace(workspace.role),
-      planHasWebhooks: limit > 0,
     };
     return { form, plan: workspace.plan, qrStyle, webhooks };
   });

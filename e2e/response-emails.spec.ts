@@ -14,11 +14,12 @@ import {
   visit,
 } from "./form-helpers";
 
-// Phase 6 slice 4b: Settings › Emails. On Free both switches are locked; on Starter the
-// owner turns on the email on every response and a thank-you to the Email question's
-// answer, with their own message; a response then queues both jobs. The jobs Worker is not
-// running here, so nothing is sent: its handlers have unit and database tests.
-test("paid plans turn on response and thank-you emails; a response queues both", async ({
+// Phase 6 slice 4b: Settings › Emails. On Free the owner turns on the email on every
+// response (owner, 2026-12-23) while the thank-you is locked; on Starter they turn on a
+// thank-you to the Email question's answer too, with their own message; a response then
+// queues both jobs. The jobs Worker is not running here, so nothing is sent: its handlers
+// have unit and database tests.
+test("response emails on Free, thank-you emails on a paid plan; a response queues both", async ({
   page,
   context,
 }) => {
@@ -33,8 +34,10 @@ test("paid plans turn on response and thank-you emails; a response queues both",
     .click();
   const notify = page.getByRole("switch", { name: "Email me on every response" });
   const thanks = page.getByRole("switch", { name: "Thank-you email to the responder" });
-  await expect(notify).toBeDisabled();
   await expect(thanks).toBeDisabled();
+  await notify.click();
+  await expect(notify).toBeChecked();
+  await saved(page);
 
   await subscribe(page, "starter");
   await page.reload();
@@ -43,7 +46,6 @@ test("paid plans turn on response and thank-you emails; a response queues both",
     .getByRole("navigation", { name: "Settings" })
     .getByRole("button", { name: "Emails" })
     .click();
-  await notify.click();
   await thanks.click();
   await expect(notify).toBeChecked();
   await expect(thanks).toBeChecked();

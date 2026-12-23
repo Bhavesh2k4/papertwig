@@ -1,4 +1,5 @@
 import { type FormDefinition, importSealKey, unseal } from "@papertwig/core";
+import { PLANS, type PlanKey } from "@papertwig/core/plans";
 import { webhookSecretAad } from "@papertwig/core/webhook";
 import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -140,22 +141,15 @@ afterAll(async () => {
 });
 
 describe("endpoints", () => {
-  it("are refused on Free, one on Starter, five on Pro", async () => {
+  it("are one on Free, three on Starter and five on Pro", async () => {
     const ws = await workspace();
-    expect(await createWebhookEndpoint(ws, db, hookKey, "free", URL_A)).toEqual({
-      ok: false,
-      error: "limit_reached",
-      limit: 0,
-    });
-    expect((await createWebhookEndpoint(ws, db, hookKey, "starter", URL_A)).ok).toBe(true);
-    expect(await createWebhookEndpoint(ws, db, hookKey, "starter", URL_A)).toMatchObject({
-      ok: false,
-      limit: 1,
-    });
-    for (let i = 0; i < 4; i++) {
-      expect((await createWebhookEndpoint(ws, db, hookKey, "pro", URL_A)).ok).toBe(true);
+    const add = (plan: PlanKey) => createWebhookEndpoint(ws, db, hookKey, plan, URL_A);
+    let used = 0;
+    for (const plan of ["free", "starter", "pro"] as const) {
+      const limit = PLANS[plan].limits.webhooks;
+      for (; used < limit; used++) expect((await add(plan)).ok).toBe(true);
+      expect(await add(plan)).toEqual({ ok: false, error: "limit_reached", limit });
     }
-    expect((await createWebhookEndpoint(ws, db, hookKey, "pro", URL_A)).ok).toBe(false);
     expect(await listWebhookEndpoints(ws, db)).toHaveLength(5);
   });
 
@@ -165,8 +159,8 @@ describe("endpoints", () => {
     await other.connect();
     try {
       const results = await Promise.all([
-        createWebhookEndpoint(ws, db, hookKey, "starter", URL_A),
-        createWebhookEndpoint(ws, drizzle(other), hookKey, "starter", URL_A),
+        createWebhookEndpoint(ws, db, hookKey, "free", URL_A),
+        createWebhookEndpoint(ws, drizzle(other), hookKey, "free", URL_A),
       ]);
       expect(results.filter((r) => r.ok)).toHaveLength(1);
     } finally {
@@ -249,12 +243,12 @@ describe("a new response", () => {
       .from(outbox)
       .where(and(eq(outbox.workspaceId, ws), eq(outbox.topic, "webhook.fanout")));
 
-  it("writes a fanout job only when the plan allows and an endpoint is on", async () => {
+  it("writes a fanout job only when asked for and an endpoint is on", async () => {
     const ws = await workspace();
     const f = await liveForm(ws);
     expect((await respond(f)).webhookJobId).toBeNull(); // no endpoint
     const a = await endpoint(ws);
-    expect((await respond(f, { webhooks: undefined })).webhookJobId).toBeNull(); // plan
+    expect((await respond(f, { webhooks: undefined })).webhookJobId).toBeNull(); // not asked for
     expect((await respond(f, { spam: true })).webhookJobId).toBeNull();
     expect((await respond(f, { responsesLimit: 0 })).webhookJobId).toBeNull(); // over_quota
     const sent = await respond(f);

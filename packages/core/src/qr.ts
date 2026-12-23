@@ -2,14 +2,12 @@
 // Zod schemas. Drawing and the Zod-free rules are in qr-rules.ts.
 
 import { z } from "zod";
-import { hasFeature, type PlanKey } from "./plans.ts";
 import {
   colourProblem,
   PLAIN_QR,
   QR_CAPTION_MAX,
   QR_CORNERS,
   QR_DOTS,
-  QR_ERRORS,
   type QrStyle as QrStyleShape,
 } from "./qr-rules.ts";
 
@@ -52,27 +50,17 @@ export type QrSaveCheck =
   | { ok: true; id: string; style: QrStyle | null }
   | { ok: false; message: string };
 
-/**
- * The Server Action's checks before it stores anything: the input's shape, then the plan.
- * A style needs `qrStyle`; going back to the plain code (null) never does, so a downgraded
- * workspace can still clear it.
- */
-export function checkQrSave(plan: PlanKey, input: unknown): QrSaveCheck {
+/** The Server Action's check before it stores anything. A null style is the plain code. */
+export function checkQrSave(input: unknown): QrSaveCheck {
   const parsed = SaveQrStyleInput.safeParse(input);
   if (!parsed.success) {
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Something is not right." };
   }
-  const { id, style } = parsed.data;
-  if (style !== null && !hasFeature(plan, "qrStyle")) return { ok: false, message: QR_ERRORS.plan };
-  return { ok: true, id, style };
+  return { ok: true, ...parsed.data };
 }
 
-/**
- * The style to draw: the saved one only while the plan allows it and it is still valid,
- * otherwise the plain code. A workspace that drops to Free keeps its saved style for later.
- */
-export function effectiveQrStyle(plan: PlanKey, saved: unknown): QrStyle {
-  if (saved == null || !hasFeature(plan, "qrStyle")) return PLAIN_QR;
+/** The style to draw: the saved one while it is still valid, otherwise the plain code. */
+export function effectiveQrStyle(saved: unknown): QrStyle {
   const parsed = QrStyle.safeParse(saved);
   return parsed.success ? parsed.data : PLAIN_QR;
 }

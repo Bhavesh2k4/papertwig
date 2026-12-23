@@ -377,12 +377,13 @@ test("endings: add one, edit it in place, make it the default; settings and shar
   await nav.getByRole("button", { name: "Access" }).click();
   await page.getByRole("switch", { name: "Accept responses" }).click();
   await saved(page);
-  // A password needs Starter; a new workspace is on Free (Phase 6).
-  await expect(page.getByText("Upgrade to add a password.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add password" })).toHaveCount(0);
-  await nav.getByRole("button", { name: "Emails" }).click();
-  // Response emails need Starter (Phase 6 slice 4b).
-  await expect(page.getByRole("switch", { name: "Email me on every response" })).toBeDisabled();
+  // A new workspace is on Free, which has passwords too (owner, 2026-12-23).
+  await page.getByRole("button", { name: "Add password" }).click();
+  await page.getByLabel("Password", { exact: true }).fill("open sesame");
+  await page.getByRole("button", { name: "Save password" }).click();
+  await expect(page.getByText("Password saved.")).toBeVisible();
+  await page.getByRole("button", { name: "Remove password" }).click();
+  await expect(page.getByText("Password removed.")).toBeVisible();
 
   await openTab(page, "Share");
   await expect(page.getByText("The link works once you publish.")).toBeVisible();

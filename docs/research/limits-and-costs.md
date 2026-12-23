@@ -1,5 +1,7 @@
 # Plan limits and running costs
 
+**Newer figures:** `docs/research/microeconomics.md` (2026-12-23). Where the two differ, use that one.
+
 Research for Phase 2 slice 4 (entitlements), 2026-12-07. Prices are unchanged
 (PRODUCT.md): Free $0, Starter $9/mo or $84/yr, Pro $19/mo or $180/yr. This file proposes
 the **event limits** (responses, views, emails) and checks that the business does not lose

@@ -113,25 +113,13 @@ describe("QrStyle", () => {
 describe("checkQrSave", () => {
   const ink = QR_PRESETS[1]?.style;
 
-  it("lets Starter and Pro save a style", () => {
-    expect(checkQrSave("starter", { id: LOGO_ID, style: ink })).toEqual({
+  it("saves a style, and null goes back to the plain code", () => {
+    expect(checkQrSave({ id: LOGO_ID, style: ink })).toEqual({
       ok: true,
       id: LOGO_ID,
       style: ink,
     });
-    expect(checkQrSave("pro", { id: LOGO_ID, style: ink }).ok).toBe(true);
-  });
-
-  it("refuses a style on Free, but lets Free go back to the plain code", () => {
-    expect(checkQrSave("free", { id: LOGO_ID, style: ink })).toEqual({
-      ok: false,
-      message: QR_ERRORS.plan,
-    });
-    expect(checkQrSave("free", { id: LOGO_ID, style: PLAIN_QR })).toEqual({
-      ok: false,
-      message: QR_ERRORS.plan,
-    });
-    expect(checkQrSave("free", { id: LOGO_ID, style: null })).toEqual({
+    expect(checkQrSave({ id: LOGO_ID, style: null })).toEqual({
       ok: true,
       id: LOGO_ID,
       style: null,
@@ -139,31 +127,27 @@ describe("checkQrSave", () => {
   });
 
   it("refuses bad input with the first problem's message", () => {
-    expect(checkQrSave("pro", null).ok).toBe(false);
-    expect(checkQrSave("pro", { id: "not-a-uuid", style: null }).ok).toBe(false);
-    expect(
-      checkQrSave("pro", { id: LOGO_ID, style: { ...PLAIN_QR, dotColor: "#ffffff" } }),
-    ).toEqual({ ok: false, message: QR_ERRORS.inverted });
+    expect(checkQrSave(null).ok).toBe(false);
+    expect(checkQrSave({ id: "not-a-uuid", style: null }).ok).toBe(false);
+    expect(checkQrSave({ id: LOGO_ID, style: { ...PLAIN_QR, dotColor: "#ffffff" } })).toEqual({
+      ok: false,
+      message: QR_ERRORS.inverted,
+    });
   });
 });
 
 describe("effectiveQrStyle", () => {
   const ink = QR_PRESETS[1]?.style;
 
-  it("gives Free the plain code, even with a saved style", () => {
-    expect(effectiveQrStyle("free", ink)).toEqual(PLAIN_QR);
-  });
-
-  it("gives Starter and Pro their saved style", () => {
-    expect(effectiveQrStyle("starter", ink)).toEqual(ink);
-    expect(effectiveQrStyle("pro", ink)).toEqual(ink);
+  it("gives the saved style", () => {
+    expect(effectiveQrStyle(ink)).toEqual(ink);
   });
 
   it("falls back to the plain code when nothing or something invalid is saved", () => {
-    expect(effectiveQrStyle("pro", null)).toEqual(PLAIN_QR);
-    expect(effectiveQrStyle("pro", undefined)).toEqual(PLAIN_QR);
-    expect(effectiveQrStyle("pro", { ...PLAIN_QR, dotColor: "#ffffff" })).toEqual(PLAIN_QR);
-    expect(effectiveQrStyle("pro", "nonsense")).toEqual(PLAIN_QR);
+    expect(effectiveQrStyle(null)).toEqual(PLAIN_QR);
+    expect(effectiveQrStyle(undefined)).toEqual(PLAIN_QR);
+    expect(effectiveQrStyle({ ...PLAIN_QR, dotColor: "#ffffff" })).toEqual(PLAIN_QR);
+    expect(effectiveQrStyle("nonsense")).toEqual(PLAIN_QR);
   });
 });
 

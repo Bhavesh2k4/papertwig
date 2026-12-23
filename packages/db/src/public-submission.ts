@@ -135,8 +135,8 @@ export type NewSubmission = {
   /** A waitlist's email and confirmation link (Phase 4 slice 2); not for spam. */
   waitlist?: WaitlistJoin;
   /**
-   * Set when the plan has webhooks (Phase 5 slice 4): an accepted response then writes a
-   * webhook.fanout job, sealed with `key`, if the workspace has an endpoint turned on.
+   * With it, an accepted response writes a webhook.fanout job (Phase 5 slice 4), sealed
+   * with `key`, if the workspace has an endpoint turned on.
    */
   webhooks?: { key: CryptoKey };
   /**

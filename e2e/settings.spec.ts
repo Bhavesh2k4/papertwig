@@ -132,9 +132,9 @@ test("the tabs: Plan and usage shows the plan, what is used and the plans to com
   await expect(card("Free").getByText("Current plan")).toBeVisible();
   await expect(main.getByText("Current plan", { exact: true })).toHaveCount(1);
   await expect(page.getByRole("radio", { name: "Annual" })).toBeChecked();
-  await expect(card("Starter")).toContainText("$84");
-  await expect(card("Starter")).toContainText("$7 a month, billed yearly");
-  await expect(card("Pro")).toContainText("$180");
+  await expect(card("Starter").getByText("$120", { exact: true })).toBeVisible();
+  await expect(card("Starter")).toContainText("$10 a month, billed yearly");
+  await expect(card("Pro").getByText("$290", { exact: true })).toBeVisible();
   await expect(card("Free").getByRole("button")).toHaveCount(0);
   await expect(card("Starter").getByRole("button", { name: "Upgrade to Starter" })).toBeVisible();
   await expect(card("Pro").getByRole("button", { name: "Upgrade to Pro" })).toBeVisible();
@@ -154,8 +154,8 @@ test("the tabs: Plan and usage shows the plan, what is used and the plans to com
   await page.getByRole("radio", { name: "Annual" }).focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("radio", { name: "Monthly" })).toBeChecked();
-  await expect(card("Starter")).toContainText("$9");
-  await expect(card("Pro")).toContainText("$19");
+  await expect(card("Starter").getByText("$12", { exact: true })).toBeVisible();
+  await expect(card("Pro").getByText("$29", { exact: true })).toBeVisible();
   await expect(card("Starter")).not.toContainText("billed yearly");
 
   // On a phone the plans stack, with nothing wider than the screen.

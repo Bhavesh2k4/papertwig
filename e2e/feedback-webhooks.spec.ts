@@ -8,16 +8,15 @@ import {
   projectName,
   query,
   signIn,
-  subscribe,
 } from "./form-helpers";
 import { app, uniqueIp } from "./sign-in-helpers";
 
-// Phase 7 slice 10: Acorn Feedback's webhooks. A new webhook takes every event; the owner
-// picks some in "Choose events". A visitor's idea and the owner's approval each write a
-// `webhook.feedback` job; an event the webhook doesn't take writes none, and form webhooks
-// keep their forms. No jobs Worker runs here, so the deliveries and sends are covered by the
-// database and unit tests (feedback-webhook.db.test.ts, apps/jobs webhook-send.test.ts);
-// the log's lines for feedback events are set up through SQL.
+// Phase 7 slice 10: Acorn Feedback's webhooks, on Free's one webhook. A new webhook takes
+// every event; the owner picks some in "Choose events". A visitor's idea and the owner's
+// approval each write a `webhook.feedback` job; an event the webhook doesn't take writes
+// none, and form webhooks keep their forms. No jobs Worker runs here, so the deliveries and
+// sends are covered by the database and unit tests (feedback-webhook.db.test.ts, apps/jobs
+// webhook-send.test.ts); the log's lines for feedback events are set up through SQL.
 
 const HOOK = "https://hooks.example.com/feedback";
 const WEBHOOKS = `${app}/dashboard/settings/webhooks`;
@@ -80,7 +79,6 @@ test("feedback webhooks: chosen events, a job per idea and approval, the log's l
   await signIn(page);
   const { slug, ws } = await newBoard(page);
   const board = `http://${slug}.localhost:4302/feedback`;
-  await subscribe(page, "starter");
 
   // A new webhook takes every event.
   await page.goto(WEBHOOKS, { waitUntil: "networkidle" });

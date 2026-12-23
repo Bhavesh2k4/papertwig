@@ -24,8 +24,6 @@ export type SendDeps = {
   claim: () => Promise<ClaimedDelivery[]>;
   read: (d: ClaimedDelivery) => Promise<DeliveryTarget>;
   finish: (d: ClaimedDelivery, outcome: DeliveryOutcome) => Promise<void>;
-  /** False when the workspace's plan has no webhooks (any more). */
-  planAllows: (workspaceId: string) => Promise<boolean>;
   fetch: typeof fetch;
   now: () => Date;
 };
@@ -124,10 +122,6 @@ export async function sendDueWebhooks(
   const claimed = await deps.claim();
   const plans: { d: ClaimedDelivery; outcome?: DeliveryOutcome; send?: Promise<TryResult> }[] = [];
   for (const d of claimed) {
-    if (!(await deps.planAllows(d.workspaceId))) {
-      plans.push({ d, outcome: { status: "skipped", statusCode: null, error: "plan" } });
-      continue;
-    }
     let target: DeliveryTarget;
     try {
       target = await deps.read(d);

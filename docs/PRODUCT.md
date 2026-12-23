@@ -68,7 +68,7 @@ removal on paid plans.
 responses.
 
 **Responses:** table, detail view, search, CSV export, delete, email alert on new
-response, one signed webhook (Starter and above). Uploaded files and signatures are kept
+response and signed webhooks (both on every plan). Uploaded files and signatures are kept
 in R2 and opened from the dashboard by short-lived links.
 
 **Form analytics:** views, starts, completions, completion rate and drop-off per
@@ -88,8 +88,8 @@ disposable email domains.
 **Acceptance examples**
 
 - Given a published form, when a visitor submits valid answers, then the owner
-  sees the response and it is in the next daily summary email (instantly on paid plans,
-  Phase 6).
+  sees the response and it is in the next daily summary email (and in an email of its own
+  if the owner switched that on for the form).
 - Given a double click or retry, then only one response is stored.
 - Given a Free workspace over its cap, then the response is stored, hidden and
   counted, and the owner is asked to upgrade. The visitor sees success.
@@ -148,29 +148,33 @@ disposable email domains.
 
 ## Plans
 
-Prices from the audit; to change them, change only `plans.ts`. Limits set by the owner on
-2026-12-07 from `docs/research/limits-and-costs.md` (costs, competitors, a 1,000-user
-model). Responses, views and testimonials cost us close to nothing, so their caps are
-generous and exist to limit abuse and to nudge upgrades. Email is the cost that grows
-with use, so it has its own allowance.
+Prices and limits set by the owner on 2026-12-23 (Phase 9) from
+`docs/research/microeconomics.md`: 29 rivals' prices, what each event costs us, and 1 to
+10,000 users. To change one, change `plans.ts` and this table; a price also changes on its
+product in Dodo, and people already paying keep the price they bought at (DECISIONS
+2026-12-23). Email is the cost that grows with use, so it has its own allowance. Most other
+caps cost us little and exist to limit abuse and to nudge upgrades.
 
 | | Free | Starter | Pro |
 |---|---|---|---|
-| Price | $0 | $9/mo or $84/yr | $19/mo or $180/yr |
+| Price | $0 | $12/mo or $120/yr | $29/mo or $290/yr |
 | Workspaces | 1 | 3 | 5 |
-| Invites (people, across all workspaces) | none | 3 | 5 |
-| Extra seats (more invites) | none | $10/mo or $100/yr each, up to 20 | $10/mo or $100/yr each, up to 20 |
+| Invites (people, across all workspaces) | none | 3 | 10 |
+| Extra seats (more invites) | none | $3/mo or $25/yr each, up to 20 | $3/mo or $25/yr each, up to 20 |
 | Projects | 1 | 3 | 20 |
 | Responses per month (waitlist signups included) | 1,000 | 10,000 | 100,000 |
-| Page and widget views per month | 50,000 | 250,000 | 2,000,000 |
-| Emails per month | 100 (verification only) | 5,000 | 20,000 |
-| Extra emails | none | $5 per 5,000/mo | $5 per 5,000/mo |
+| Page and widget views per month | 50,000 | 250,000 | 1,000,000 |
+| Emails per month | 250 | 5,000 | 10,000 |
+| Extra emails (not on sale yet: Phase 9 slice 6) | none | $10 per 5,000/mo | $10 per 5,000/mo |
 | Testimonials | 15 | 1,000 | 10,000 |
 | Custom domains | 0 | 1 | 5, then $3/mo or $25/yr each, up to 20 (one per project) |
-| Webhooks | 0 | 1 | 5 |
+| Webhooks | 1 | 3 | 5 |
 | File storage (uploads and signatures) | 1 GB | 10 GB | 100 GB |
 | Largest file | 10 MB | 25 MB | 25 MB |
 | Files per submission, in total | 25 MB | 100 MB | 100 MB |
+| Password on a form, QR code design, an email on every response | yes | yes | yes |
+| Redirect after submitting, share image, favicon | no | yes | yes |
+| Thank-you, shipped-idea and weekly voter emails | no | yes | yes |
 | Badge | yes | removable | removable |
 | Connect your own AI (MCP server) | no | yes | yes |
 
@@ -181,29 +185,30 @@ workspace). Invites are people in total across those workspaces (members and inv
 waiting), called seats on screen. Extra seats follow the plan's interval; more are charged
 for the rest of the period now, fewer apply at the renewal, and nobody is removed.
 
-**Emails.** Every plan gets a daily digest of new responses instead of an email per
-response; those summaries and sign-in links do not count against the allowance (the
-boards' weekly emails to voters do, below). Free's 100 are
-for waitlist and voter verification only. Paid plans can also switch on instant
-response emails, which count, and a thank-you email to the person who responded (forms
-with an Email question, not waitlists), which counts too, and email the voters of ideas a
+**Emails.** Every plan gets a daily digest of new responses; those summaries and sign-in
+links do not count against the allowance (the boards' weekly emails to voters do, below).
+Waitlist and voter confirmations count. Every plan can also switch on an email for every
+response, per form and off at first, which counts too: a waitlist with it on uses two
+emails a signup. Paid plans can also send a thank-you email to the person who responded
+(forms with an Email question, not waitlists), and email the voters of ideas a
 changelog post shipped (Phase 7 slice 7) and the boards' weekly emails to the people who
-follow their ideas (slice 8), which count too. Later (not in Phase 7 slice 1b, owner
+follow their ideas (slice 8), which all count. Later (not in Phase 7 slice 1b, owner
 2026-12-18): Acorn Feedback does not send a voter a second verification if the same browser
 already confirmed that email on the same project's waitlist (the email alone is not proof:
 anyone could type it). Over the allowance, new
 signups are saved but stay unverified until the next month, an upgrade or an email pack;
-nothing is refused and there is no surprise bill (owner confirmed). Email packs and extra domains are
-billing add-ons (Phase 6); until then paid workspaces stop at their allowance.
+nothing is refused and there is no surprise bill (owner confirmed). Not built yet: sending
+those held confirmations by itself (Phase 9 slice 5; until then one goes out only if the
+person joins again once there are emails left) and the email pack (slice 6; until then paid
+accounts stop at their allowance too).
 
 **Views.** One load of a public page (form, waitlist, board, changelog, wall) or of an
 embedded widget's content. Not counted: the owner's dashboard, previews, known bots,
 quick reloads. Proposed for Phase 5: a widget counts when its content is shown (drawer
 opened, wall on screen), not when only its launcher button loads. Counts are approximate.
 
-Months are calendar months in UTC (owner confirmed). Pro's five webhooks is
-still a placeholder. Going over a view cap prompts an upgrade; it never takes a
-customer's page offline without notice. No lifetime deal at launch.
+Months are calendar months in UTC (owner confirmed). Going over a view cap prompts an
+upgrade; it never takes a customer's page offline without notice. No lifetime deal at launch.
 
 ## Not in V1
 

@@ -214,11 +214,11 @@ describe("response emails (slice 4b)", () => {
     expect(thankYouQuestion(withMail(["m1"], { on: true, questionId: "q1" }))).toBeNull();
   });
 
-  it("stop on Free and come back on a paid plan, without refusing publish", () => {
+  it("on Free the thank-you stops, the owner's email stays, and both are back on a paid plan", () => {
     const def = withMail(["m1"], { on: true, message: "Thanks!" });
     expect(withPlan(def, "starter")).toBe(def);
     const free = withPlan(def, "free");
-    expect(settingsOf(free)).toMatchObject({ notify: false, thankYou: {} });
+    expect(settingsOf(free)).toMatchObject({ notify: true, thankYou: {} });
     expect(thankYouQuestion(free)).toBeNull();
     expect(publishProblems(def, "form", "free")).toEqual([]);
   });

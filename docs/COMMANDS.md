@@ -33,7 +33,7 @@ Local values (never reused anywhere else):
   `pnpm e2e` serves. App and MCP Workers; `pnpm dev` uses `http://localhost:5177` (set in
   both configs). Not a secret; set with cf on every deployed app and MCP Worker: preview
   `https://papertwig-mcp-preview.bhavesh-oct2k4.workers.dev`, production
-  `https://mcp.papertwig.com` (not set yet).
+  `https://mcp.papertwig.com`.
 - `MCP_SWITCH=on`: the MCP Worker's off switch. `on` serves AI apps; any other value
   answers 503 to every request (the app and forms are untouched). `pnpm dev` sets `on`.
   Deployed MCP Workers get it with cf; to stop MCP at once:
@@ -82,8 +82,8 @@ Local values (never reused anywhere else):
   both or neither): the test-mode ids (`adn_...`) of Pro's extra custom domain add-ons,
   $3 a month and $25 a year, each attached to the Pro product of its interval. Blank,
   extra domains aren't on sale. `DODO_ADDON_SEAT_MONTHLY` and `DODO_ADDON_SEAT_YEARLY`
-  (optional, both or neither): the test-mode ids of the extra seat add-ons, $10 a month
-  and $100 a year, each attached to the Starter and Pro products of its interval. Blank,
+  (optional, both or neither): the test-mode ids of the extra seat add-ons, $3 a month
+  and $25 a year, each attached to the Starter and Pro products of its interval. Blank,
   extra seats aren't on sale (and the e2e test of their counter fails).
 - Custom domains: leave `CUSTOM_HOSTNAMES_TOKEN` and `CUSTOM_HOSTNAMES_ZONE_ID` blank. Cloudflare
   cannot reach this machine, so a domain added locally stays "Waiting for DNS".
@@ -226,7 +226,13 @@ an unknown path there.
   value as the jobs Worker's; it issues the tokens), `MCP_URL` (the same value as that
   environment's app Worker), `MCP_SWITCH` (`on`) and `OUTBOX_KEY` (the same value as that
   environment's app, pages and jobs Workers: the publish tools write outbox rows). Every
-  declared secret must be set before `cf deploy`.
+  declared secret must be set before `cf deploy` (it checks that each exists, not its value,
+  so an optional one may be blank).
+- A Worker's first upload: `cf` can't set secrets on a Worker that doesn't exist yet, and the
+  deploy workflow sends none, so upload it once by hand from an up-to-date `main` with its
+  values in a temporary JSON file (`cf build --mode <mode>`, then `cf deploy --prebuilt --mode
+  <mode> --secrets-file <file>`), and delete the file. JSON, not dotenv: there, a value already
+  in the shell's environment wins over the file's.
 - Custom domains (Cloudflare for SaaS; why and how in `docs/CUSTOM-DOMAINS.md`), once per
   environment on its own zone:
   `papertwig.link` for production, `papertwigstg.page` for preview (registered at name.com

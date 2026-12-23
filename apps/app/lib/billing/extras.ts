@@ -22,12 +22,12 @@ import {
 } from "./manage.ts";
 
 // Extras sold per unit on the subscription, following the plan's interval: custom domains
-// on Pro ($3 a month or $25 a year; Phase 6 slice 6) and seats on Starter and Pro ($10 a
-// month or $100 a year; Phase 6b slice 4). The person picks how many they want (owner,
-// 2026-12-17). More now: the rest of the period is charged and they count once paid;
-// extra domains on monthly are free until the renewal instead. Fewer waits for the
-// renewal, so every one paid for keeps working until then. The person and subscription
-// come from the session; the form sends only the kind and the number wanted.
+// on Pro (Phase 6 slice 6) and seats on Starter and Pro (Phase 6b slice 4), at the prices in
+// plans.ts. The person picks how many they want (owner, 2026-12-17). More now: the rest of
+// the period is charged and they count once paid; extra domains on monthly are free until
+// the renewal instead. Fewer waits for the renewal, so every one paid for keeps working
+// until then. The person and subscription come from the session; the form sends only the
+// kind and the number wanted.
 
 export type ExtrasDeps = ManageDeps & { sellsExtras: boolean };
 
