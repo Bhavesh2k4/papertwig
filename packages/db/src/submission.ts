@@ -178,6 +178,31 @@ export async function getSubmission(
   };
 }
 
+/**
+ * The names of the files these responses of the workspace's form carry, by upload id
+ * (Phase 8b list_responses: an AI app sees file names, never the files).
+ */
+export async function responseFileNames(
+  workspaceId: WorkspaceId,
+  db: Db,
+  formId: string,
+  submissionIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (submissionIds.length === 0) return new Map();
+  const rows = await db
+    .select({ id: upload.id, name: upload.name })
+    .from(upload)
+    .where(
+      and(
+        eq(upload.workspaceId, workspaceId),
+        eq(upload.formId, formId),
+        isNotNull(upload.submissionId),
+        inArray(upload.submissionId, [...submissionIds]),
+      ),
+    );
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
 const visible = (workspaceId: WorkspaceId, formId: string, ids: string[]) =>
   and(
     eq(submission.workspaceId, workspaceId),

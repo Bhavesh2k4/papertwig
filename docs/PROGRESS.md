@@ -2,9 +2,9 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08b-mcp: slice 2 (the MCP Worker) is on `phase8b-2-mcp-worker`, and
-`papertwig-mcp-preview` is deployed with its `APP_URL`, `MCP_URL` and `MCP_SWITCH`;
-slices 0 and 1 merged (PRs #108, #109). `MCP_URL` is set on `papertwig-app-preview` (cf, 23
+**Current phase:** 08b-mcp: slice 3 (the read tools) is on `phase8b-3-read-tools`; slices 0
+to 2 merged (PRs #108 to #110). `papertwig-mcp-preview` is deployed (slice 2's code) with its
+`APP_URL`, `MCP_URL` and `MCP_SWITCH`. `MCP_URL` is set on `papertwig-app-preview` (cf, 23
 December, owner asked). Production's app Worker needs `MCP_URL`, and production's new
 `papertwig-mcp` its `APP_URL`, `MCP_URL` and `MCP_SWITCH`, before the next production deploy.
 Migrations 0049 and 0050 reach preview and production with the next deploy. 08-testimonials is done: slices 1 to 8 and the exit gate merged (PRs #98 to
@@ -28,6 +28,27 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8b slice 3: the read tools, 2026-12-23
+
+- `apps/mcp/src/tools/` (forms.ts, boards.ts): `list_projects`, `list_forms`, `get_form`,
+  `get_form_stats`, `list_responses` and `list_waitlist_members` (both `responses`),
+  `get_waitlist_summary`, `list_ideas`, `get_idea` (new in the plan), `get_roadmap`,
+  `list_changelog_posts`, `list_testimonials`. Each reads through the existing repository
+  functions with the resolved workspace; `shape.ts` wraps visitors' words as visitor content
+  and leaves out personal data without `responses`. New repository function:
+  `responseFileNames` (db `submission.ts`).
+- No migration, no new dependency, no new variable.
+- Tested: `pnpm test` (`shape.test.ts`), `pnpm test:db` (`apps/mcp/src/tools.db.test.ts`,
+  now in `vitest.db.config.ts`: every tool through the whole Worker on a real database with
+  only the token check stood in; with `read` alone no visitor email or name and no visitor
+  text outside the envelope; the two `responses` tools answer 403 asking for it; authors,
+  voters and pending testimonial authors only with `responses`; paging, search, the
+  changelog cap, the roadmap; every tool refuses an unticked workspace and finds nothing of
+  workspace B from A; `responseFileNames`), and `e2e/mcp-connect.spec.ts` calls
+  `list_projects` with a real token (full `pnpm e2e`: 195 passed).
+- Not tested: a real Claude or ChatGPT calling the tools (preview still runs slice 2's
+  code).
 
 ## Phase 8b slice 2: the MCP Worker, 2026-12-23
 

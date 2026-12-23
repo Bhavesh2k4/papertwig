@@ -28,6 +28,7 @@ import {
   getSubmission,
   listSubmissions,
   markSubmissionsSpam,
+  responseFileNames,
   restoreSubmissions,
 } from "./submission.ts";
 import type { WorkspaceId } from "./tenant.ts";
@@ -500,3 +501,17 @@ async function createEmptyDatabase(): Promise<{ url: string; drop: () => Promise
     },
   };
 }
+
+describe("responseFileNames (Phase 8b list_responses)", () => {
+  it("names the files of these responses, only in the workspace's own form", async () => {
+    const f = await liveForm(wsA);
+    const cv = await file(f);
+    const r = await store(f, { answers: { cv: [cv] }, uploads: [{ questionId: "cv", ids: [cv] }] });
+    const plain = await store(f);
+    expect(await responseFileNames(wsA, db, f.id, [r.id, plain.id])).toEqual(
+      new Map([[cv, "cv.pdf"]]),
+    );
+    expect(await responseFileNames(wsB, db, f.id, [r.id])).toEqual(new Map());
+    expect(await responseFileNames(wsA, db, f.id, [])).toEqual(new Map());
+  });
+});

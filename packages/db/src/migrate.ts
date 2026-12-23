@@ -4,7 +4,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client } from "pg";
 import { assertLocalDatabaseUrl } from "./local.ts";
 
-const migrationsFolder = fileURLToPath(new URL("../drizzle", import.meta.url));
+const migrationsFolder = fileURLToPath(new URL("../drizzle", import.meta.url).href);
 
 // Applies pending migrations from packages/db/drizzle. Already applied ones are skipped
 // (drizzle records them in drizzle.__drizzle_migrations). Callers check the target first.

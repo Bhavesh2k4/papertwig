@@ -4,7 +4,8 @@ import type { ConnectionWorkspace } from "@papertwig/db/workspace";
 import type { McpCaller } from "@papertwig/platform/mcp-token";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Meters } from "./calls.ts";
-import { buildServer, type ServerFactory, workspaceTool } from "./server.ts";
+import { buildServer, type ServerFactory } from "./server.ts";
+import { workspaceTool } from "./tool.ts";
 import { type Authenticate, handle, type WorkerDeps } from "./worker.ts";
 
 // The MCP Worker end to end through the real SDK, with a stand-in for the token check
@@ -76,6 +77,10 @@ function setup(s: Setup = {}) {
       ticked: async () => ticked,
     }),
     meters,
+    // stub_read never reads the database (tools.db.test.ts covers the real tools).
+    db: async () => {
+      throw new Error("no database in this test");
+    },
     server,
     now: () => new Date("2026-12-23T12:00:00Z"),
   };

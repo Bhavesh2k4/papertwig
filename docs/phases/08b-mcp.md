@@ -137,9 +137,10 @@ Read (`read` scope unless marked):
 | `list_responses` (`responses`) | Answers, paged, newest first, at most 100 a call; files as names only |
 | `get_waitlist_summary` | Signups, confirmed, over time |
 | `list_waitlist_members` (`responses`) | Emails and status, paged |
-| `list_ideas`, `get_roadmap` | Ideas with votes, statuses, official replies; comments as visitor content |
+| `list_ideas`, `get_roadmap` | Ideas with votes and statuses; the roadmap by status |
+| `get_idea` | One idea with its official reply and comments; voters with `responses` |
 | `list_changelog_posts` | Posts, drafts included |
-| `list_testimonials` (`responses` for contact details) | Text, rating, tags, status; search and filters |
+| `list_testimonials` (`responses` for a pending or rejected one's author) | Text, rating, tags, status; search and filters |
 
 Write (`write` scope, drafts and private data only):
 
@@ -189,13 +190,16 @@ billing, workspaces and invites, file downloads.
    - Protected-resource metadata; the 401 asks for `read offline_access`.
    - Done 2026-12-23 (PROGRESS, DECISIONS): `apps/mcp`. The checks below run against
      `list_workspaces` and a stub workspace tool; each tool in slices 3 to 5 adds itself to
-     the same test table (`apps/mcp/src/worker.test.ts`).
+     a test table (`apps/mcp/src/worker.test.ts`; from slice 3, the real tools in
+     `apps/mcp/src/tools.db.test.ts`).
    - [x] A connection never reads or changes a workspace that is not ticked, that the
          person left, or whose owner is on Free (each tool).
    - [x] Over the limit answers 429 and changes nothing.
 3. **Read tools.**
-   - [ ] Personal data only with the `responses` scope.
-   - [ ] An answer containing instructions comes back only inside the visitor-content
+   - Done 2026-12-23 (PROGRESS, DECISIONS): the twelve read tools above (`get_idea` added in
+     the approved plan), tested through the whole Worker on a real database.
+   - [x] Personal data only with the `responses` scope.
+   - [x] An answer containing instructions comes back only inside the visitor-content
          field.
 4. **Draft tools.**
    - [ ] A draft from MCP passes the same validation as the builder; plan limits apply.

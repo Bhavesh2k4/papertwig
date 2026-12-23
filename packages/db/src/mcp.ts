@@ -31,12 +31,13 @@ export type WorkspaceChoice = {
 
 export async function workspaceChoices(db: Db | Tx, userId: string): Promise<WorkspaceChoice[]> {
   const memberships = await listWorkspaces(db, userId);
-  return Promise.all(
-    memberships.map(async (m) => {
-      const plan = await workspacePlan(db, m.id);
-      return { ...m, plan, allowed: hasFeature(plan, "mcp") };
-    }),
-  );
+  // One query at a time: a connection runs one, and pg 9 refuses a second meanwhile.
+  const choices: WorkspaceChoice[] = [];
+  for (const m of memberships) {
+    const plan = await workspacePlan(db, m.id);
+    choices.push({ ...m, plan, allowed: hasFeature(plan, "mcp") });
+  }
+  return choices;
 }
 
 export type SetWorkspacesResult = { ok: true } | { ok: false; error: "none" | "not_allowed" };
@@ -190,9 +191,11 @@ export async function tickedWorkspaces(
     )
     .where(and(eq(tick.userId, userId), eq(tick.clientId, clientId)))
     .orderBy(asc(organization.name), asc(organization.id));
-  return Promise.all(
-    rows.map(async (r) => ({ ...r, usable: hasFeature(await workspacePlan(db, r.id), "mcp") })),
-  );
+  const ticked: TickedWorkspace[] = [];
+  for (const r of rows) {
+    ticked.push({ ...r, usable: hasFeature(await workspacePlan(db, r.id), "mcp") });
+  }
+  return ticked;
 }
 
 /**
