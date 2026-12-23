@@ -1,4 +1,5 @@
 import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
+import type { WallCard, WallSnapshot } from "@papertwig/core/testimonial-wall";
 import type { ServedAvatar } from "@papertwig/db/public-testimonial";
 import type { ServedFile } from "@papertwig/db/public-upload";
 import { describe, expect, it, vi } from "vitest";
@@ -8,8 +9,9 @@ import {
   type FileDeps,
   handleAvatar,
   handleFile,
-  handlePublicAvatar,
-  PUBLIC_AVATAR_MAX_AGE,
+  handleWallPhoto,
+  WALL_PHOTO_MAX_AGE,
+  type WallPhotoDeps,
 } from "./files.ts";
 
 const parsed = parsePagesUrl("https://{project}.papertwig.link");
@@ -179,50 +181,74 @@ describe("handleAvatar", () => {
   });
 });
 
-describe("handlePublicAvatar (slice 7)", () => {
-  const avatar: ServedAvatar = {
+describe("handleWallPhoto (exit gate)", () => {
+  const card: WallCard = {
     id: ID,
+    text: "Lovely.",
+    rating: 5,
+    name: "Ada",
+    role: null,
+    handle: null,
+    avatar: "image/png",
+    post: null,
+    video: null,
+  };
+  const wall: WallSnapshot = {
+    v: 2,
+    wallId: "w",
     workspaceId: "ws",
     projectId: "p",
-    contentType: "image/png",
-    size: 5,
+    state: "open",
+    projectName: "Acme",
+    name: "Home page",
+    layout: "masonry",
+    theme: "plain",
+    badge: true,
+    sites: [],
+    cards: [card],
   };
-  const publicDeps = (found: ServedAvatar | null) => ({
-    site,
-    find: vi.fn(async () => found),
-    get: vi.fn(async () => ({ body: new Blob(["hello"]).stream(), size: 5 })),
-  });
+  const photoDeps = (found: WallSnapshot | null) =>
+    ({
+      wall: vi.fn(async () => found),
+      get: vi.fn(async () => ({ body: new Blob(["hello"]).stream(), size: 5 })),
+    }) satisfies WallPhotoDeps;
+  const url = `/files/testimonial/home/${ID}`;
 
-  it("serves an approved testimonial's photo with no link, cached publicly for an hour", async () => {
-    const d = publicDeps(avatar);
-    const res = await handlePublicAvatar(get(`/files/testimonial/${ID}`), ID, d);
+  it("serves a photo on the open wall's copy with no link, cached publicly for 5 minutes", async () => {
+    const d = photoDeps(wall);
+    const res = await handleWallPhoto(get(url), "home", ID, d);
     expect(res.status).toBe(200);
-    expect(d.find).toHaveBeenCalledWith("acme", ID);
-    expect(res.headers.get("content-type")).toBe("image/png");
-    expect(res.headers.get("cache-control")).toBe(`public, max-age=${PUBLIC_AVATAR_MAX_AGE}`);
-    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(res.headers.get("content-security-policy")).toContain("sandbox");
+    expect(d.wall).toHaveBeenCalledWith("acme.papertwig.link", "home");
+    expect(d.get).toHaveBeenCalledWith("ws", "p", ID);
+    expect(Object.fromEntries(res.headers)).toMatchObject({
+      "content-type": "image/png",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; frame-ancestors 'none'; sandbox",
+      "cross-origin-resource-policy": "cross-origin",
+      "cache-control": `public, max-age=${WALL_PHOTO_MAX_AGE}`,
+    });
+    expect(WALL_PHOTO_MAX_AGE).toBe(300);
+    expect(await res.text()).toBe("hello");
   });
 
-  it("is not found for one not approved (the finder says none), a bad id or another host", async () => {
-    expect(
-      (await handlePublicAvatar(get(`/files/testimonial/${ID}`), ID, publicDeps(null))).status,
-    ).toBe(404);
-    expect(
-      (await handlePublicAvatar(get("/files/testimonial/x"), "x", publicDeps(avatar))).status,
-    ).toBe(404);
-    expect(
-      (
-        await handlePublicAvatar(
-          get(`/files/testimonial/${ID}`, "papertwig.link"),
-          ID,
-          publicDeps(avatar),
-        )
-      ).status,
-    ).toBe(404);
-    const missing = { ...publicDeps(avatar), get: vi.fn(async () => null) };
-    expect((await handlePublicAvatar(get(`/files/testimonial/${ID}`), ID, missing)).status).toBe(
+  it("is not found off the wall, on a locked or missing wall, for initials or a bad id", async () => {
+    const off = { ...wall, cards: [] };
+    const locked: WallSnapshot = { ...wall, state: "locked" };
+    const initials = { ...wall, cards: [{ ...card, avatar: null }] };
+    for (const found of [off, locked, initials, null]) {
+      const d = photoDeps(found);
+      expect((await handleWallPhoto(get(url), "home", ID, d)).status).toBe(404);
+      expect(d.get).not.toHaveBeenCalled();
+    }
+    const bad = photoDeps(wall);
+    expect((await handleWallPhoto(get("/files/testimonial/home/x"), "home", "x", bad)).status).toBe(
       404,
     );
+    expect(bad.wall).not.toHaveBeenCalled();
+  });
+
+  it("is not found when the stored file is missing", async () => {
+    const missing = { ...photoDeps(wall), get: vi.fn(async () => null) };
+    expect((await handleWallPhoto(get(url), "home", ID, missing)).status).toBe(404);
   });
 });

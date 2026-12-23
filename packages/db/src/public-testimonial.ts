@@ -14,9 +14,9 @@ import { workspacePlan } from "./workspace.ts";
 // Testimonials seen from outside a signed-in workspace (Phase 8 slice 1; ARCHITECTURE.md,
 // Testimonials): the collection form on the pages Worker, and the avatar file it serves.
 // Not a tenant repository: the workspace comes from the host's project (its globally unique
-// slug), never from request input (AGENTS.md); every later read is scoped by it. Slice 7:
-// an approved testimonial's photo, public on its walls. Also the
-// cap's count and the deleted-project check, shared with the dashboard's add (testimonial.ts).
+// slug), never from request input (AGENTS.md); every later read is scoped by it. (A wall's
+// photos are served from the wall's KV copy, pages lib/files.ts, since the exit gate.) Also
+// the cap's count and the deleted-project check, shared with the dashboard's add (testimonial.ts).
 
 /** A new testimonial's id, made before its avatar is stored under it. */
 export function newTestimonialId(): string {
@@ -151,40 +151,6 @@ export async function findServedAvatar(
     )
     .where(
       and(eq(testimonial.id, id), eq(project.slug, projectSlug), isNotNull(testimonial.avatarType)),
-    );
-  if (!row?.contentType || row.size === null) return null;
-  return { ...row, contentType: row.contentType, size: row.size };
-}
-
-/**
- * The photo of testimonial `id` for a wall (slice 7): only when it is approved, belongs to
- * the host's project and has one. Rejecting or deleting it stops new loads.
- */
-export async function findPublicAvatar(
-  db: Db,
-  projectSlug: string,
-  id: string,
-): Promise<ServedAvatar | null> {
-  const [row] = await db
-    .select({
-      id: testimonial.id,
-      workspaceId: testimonial.workspaceId,
-      projectId: testimonial.projectId,
-      contentType: testimonial.avatarType,
-      size: testimonial.avatarSize,
-    })
-    .from(testimonial)
-    .innerJoin(
-      project,
-      and(eq(project.workspaceId, testimonial.workspaceId), eq(project.id, testimonial.projectId)),
-    )
-    .where(
-      and(
-        eq(testimonial.id, id),
-        eq(project.slug, projectSlug),
-        eq(testimonial.status, "approved"),
-        isNotNull(testimonial.avatarType),
-      ),
     );
   if (!row?.contentType || row.size === null) return null;
   return { ...row, contentType: row.contentType, size: row.size };

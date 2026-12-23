@@ -1,6 +1,6 @@
 import { initialsOf } from "@papertwig/core/testimonial";
 import { PLATFORM_NAMES } from "@papertwig/core/testimonial-post";
-import type { WallCard as Card } from "@papertwig/core/testimonial-wall";
+import { type WallCard as Card, wallPhotoPath } from "@papertwig/core/testimonial-wall";
 import { PlatformMark } from "@papertwig/ui/platform-mark";
 import { ArrowUpRightIcon, StarIcon } from "./icons";
 import { WallVideo } from "./wall-video";
@@ -18,7 +18,15 @@ const day = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-export function WallCard({ card, className = "" }: { card: Card; className?: string }) {
+export function WallCard({
+  card,
+  wallSlug,
+  className = "",
+}: {
+  card: Card;
+  wallSlug: string;
+  className?: string;
+}) {
   const by = card.role ?? (card.handle ? `@${card.handle}` : null);
   return (
     <figure
@@ -33,7 +41,7 @@ export function WallCard({ card, className = "" }: { card: Card; className?: str
       <figcaption className="flex min-w-0 items-center gap-3">
         {card.avatar ? (
           <img
-            src={`/files/testimonial/${card.id}`}
+            src={wallPhotoPath(wallSlug, card.id)}
             alt=""
             width={40}
             height={40}

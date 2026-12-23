@@ -268,7 +268,9 @@ test("closing the loop: a post ships ideas, queues their voters' emails, and uns
 
   // The email's link asks first; a wrong token is refused.
   const token = await unsubscribeToken(voterId);
-  await visitor.goto(`${site}/feedback/unsubscribe?v=${voterId}&t=x${token.slice(1)}`);
+  // A first character the real token doesn't have ("x" alone matched 1 in 64 tokens).
+  const wrong = `${token.startsWith("x") ? "y" : "x"}${token.slice(1)}`;
+  await visitor.goto(`${site}/feedback/unsubscribe?v=${voterId}&t=${wrong}`);
   await expect(visitor.getByRole("heading", { name: "This link isn't valid" })).toBeVisible();
   await visitor.goto(`${site}/feedback/unsubscribe?v=${voterId}&t=${token}`);
   await expect(visitor.getByRole("heading", { name: "Stop emails from Acme?" })).toBeVisible();

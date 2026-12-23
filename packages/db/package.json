@@ -26,6 +26,7 @@
     "./project": "./src/project.ts",
     "./board-build": "./src/board-build.ts",
     "./wall-build": "./src/wall-build.ts",
+    "./wall-stats": "./src/wall-stats.ts",
     "./testimonial-wall": "./src/testimonial-wall.ts",
     "./public-board": "./src/public-board.ts",
     "./public-vote": "./src/public-vote.ts",

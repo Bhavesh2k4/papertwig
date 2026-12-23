@@ -1,12 +1,11 @@
-import { pagesHost } from "@papertwig/core";
 import { LAYOUT_NAMES, WALLS_PER_PROJECT, wallPath } from "@papertwig/core/testimonial-wall";
 import { listWalls } from "@papertwig/db/testimonial-wall";
+import { wallViews } from "@papertwig/db/wall-stats";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import { PlantMark, plantOfTool } from "@papertwig/ui/marks";
 import { ExternalLinkIcon, PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { pagesSite } from "@/lib/server.ts";
 import { projectHref } from "../../../../../nav";
 import { PageFrame } from "../../../../../page-frame";
 import { withProject } from "../../../../../project-context";
@@ -17,6 +16,10 @@ export const dynamic = "force-dynamic";
 
 // A project's testimonial walls (Phase 8 slice 7): each with its layout and public address,
 // and New wall while the project has fewer than WALLS_PER_PROJECT. Owner and members alike.
+// Each shows its views over the last 30 days (Phase 8 exit gate; db wall-stats.ts).
+
+const number = new Intl.NumberFormat("en-GB");
+const viewsOf = (n: number) => `${number.format(n)} ${n === 1 ? "view" : "views"} in 30 days`;
 
 export default async function WallsPage({
   params,
@@ -27,13 +30,13 @@ export default async function WallsPage({
 }) {
   const { slug } = await params;
   const deleted = (await searchParams).deleted === "1";
-  const { project, walls } = await withProject(slug, async ({ db, workspace, project }) => ({
-    project,
-    walls: await listWalls(workspace.id, db, project.id),
-  }));
+  const { project, walls, views } = await withProject(slug, async ({ db, workspace, project }) => {
+    const walls = await listWalls(workspace.id, db, project.id);
+    const today = new Date().toISOString().slice(0, 10);
+    const ids = walls.map((w) => w.id);
+    return { project, walls, views: await wallViews(workspace.id, db, ids, today) };
+  });
   const base = projectHref(project.slug, "/testimonials");
-  const site = pagesSite();
-  const origin = `${site.protocol}//${pagesHost(site, project.slug)}`;
   const full = walls.length >= WALLS_PER_PROJECT;
   const newWall = full ? null : (
     <Link href={`${base}/walls/new`} className={buttonVariants({ size: "sm" })}>
@@ -74,7 +77,6 @@ export default async function WallsPage({
             </div>
             <ul className="grid divide-y divide-divider rounded-xl border border-border bg-card">
               {walls.map((w) => {
-                const url = `${origin}${wallPath(w.slug)}`;
                 return (
                   <li
                     key={w.id}
@@ -90,9 +92,12 @@ export default async function WallsPage({
                       <span className="truncate font-mono text-[0.8125rem] text-muted-foreground">
                         {LAYOUT_NAMES[w.layout]} · {wallPath(w.slug)}
                       </span>
+                      <span className="text-[0.8125rem] text-muted-foreground">
+                        {viewsOf(views[w.id]?.month ?? 0)}
+                      </span>
                     </div>
                     <a
-                      href={url}
+                      href={`${base}/walls/${w.id}/open`}
                       target="_blank"
                       rel="noopener"
                       className="inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"

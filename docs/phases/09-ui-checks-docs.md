@@ -44,7 +44,13 @@ written in PROGRESS. A failure becomes a fix in this phase.
       a failing receiver gets the retries (1 min, 5 min, 30 min, 2 h, 8 h); Send again.
 - [ ] Turnstile with real keys (not test keys) on a live form.
 - [ ] Analytics Engine: a live form's views, starts and completions show in Analytics
-      after the hourly roll-up; the owner's own visits do not count.
+      after the hourly roll-up; the owner's own visits do not count. The same for a
+      testimonial wall's views, hosted and embedded, on its page and the walls list
+      (Phase 8 exit gate).
+- [ ] Production's jobs Worker has `VOTER_KEY`, `PAGES_URL`, `ALERT_EMAIL`, the two
+      `CUSTOM_HOSTNAMES_` values and the `DODO_` values (set with cf, owner approving)
+      before its next deploy, or `cf deploy` fails as preview's did from #93 to #100
+      (Phase 8 exit gate; PROGRESS).
 - [ ] Waitlist positions filled in by the jobs Worker on preview.
 - [ ] Large CSV and JSON exports on Workers (Free plan limits; may need Workers Paid).
 - [ ] Rate limits on preview: sign-in links (5 a minute), submits.
@@ -68,9 +74,10 @@ written in PROGRESS. A failure becomes a fix in this phase.
 - [ ] Phase 5 slice 4: private and local webhook addresses are blocked, including via
       redirects (the code blocks them and never follows redirects; check on preview).
 - [ ] Phase 5 slice 6: text contrast at least 4.5:1 for every theme and colour choice.
-- [ ] Phase 7: board pages and the feedback launcher's drawer count no views yet, though
-      PRODUCT "Views" counts them (slice 9, DECISIONS 2026-12-22). Count them, or change
-      PRODUCT.
+- [ ] Phase 7: board pages, the changelog and the feedback launcher's drawer count no
+      views yet, though PRODUCT "Views" counts them (slice 9, DECISIONS 2026-12-22). Count
+      them, or change PRODUCT. Walls are counted since Phase 8's exit gate: a board would
+      add a resource type beside `form` and `wall` (the data point's fifth blob).
 
 **Plans and limits** (needs billing from Phase 6)
 

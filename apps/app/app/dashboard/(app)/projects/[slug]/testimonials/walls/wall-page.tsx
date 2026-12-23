@@ -6,6 +6,7 @@ import {
   wallSnippet,
 } from "@papertwig/core/testimonial-wall";
 import { approvedTags, getWall, listWalls, wallChoices } from "@papertwig/db/testimonial-wall";
+import { viewsOfWall } from "@papertwig/db/wall-stats";
 import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -19,7 +20,11 @@ import { DeleteWall } from "./wall-parts";
 
 // A testimonial wall's settings page (Phase 8 slice 7), new or existing: walls/new and
 // walls/[wallId] both render this. Another workspace's wall is not found. An existing wall
-// adds its address, its embed snippet (the loader, apps/widget) and Delete.
+// adds its address, its embed snippet (the loader, apps/widget), its views over the last 7
+// and 30 days (Phase 8 exit gate) and Delete. "Open the wall" goes through the signed open
+// route ([wallId]/open), so the owner's own visit is not counted.
+
+const number = new Intl.NumberFormat("en-GB");
 
 export async function WallEditorPage({
   slug,
@@ -30,7 +35,7 @@ export async function WallEditorPage({
   wallId: string | null;
   justSaved: boolean;
 }) {
-  const { project, wall, choices, tags, full } = await withProject(
+  const { project, wall, choices, tags, full, views } = await withProject(
     slug,
     async ({ db, workspace, project }) => {
       const wall = wallId ? await getWall(workspace.id, db, project.id, wallId) : null;
@@ -42,6 +47,7 @@ export async function WallEditorPage({
         choices: await wallChoices(workspace.id, db, project.id, wall?.picked ?? []),
         tags: await approvedTags(workspace.id, db, project.id),
         full: walls.length >= WALLS_PER_PROJECT,
+        views: wall ? await viewsOfWall(workspace.id, db, wall.id) : null,
       };
     },
   );
@@ -69,9 +75,9 @@ export async function WallEditorPage({
             <h2 id="wall-heading" className="text-lg font-semibold">
               {wall ? "Edit wall" : "New wall"}
             </h2>
-            {wallUrl ? (
+            {wall ? (
               <a
-                href={wallUrl}
+                href={`${base}/walls/${wall.id}/open`}
                 target="_blank"
                 rel="noopener"
                 className="inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
@@ -120,6 +126,33 @@ export async function WallEditorPage({
             <p className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
               <span className="min-w-0 truncate font-mono text-[0.8125rem]">{wallUrl}</span>
               <CopyButton value={wallUrl} label="Copy the wall's link" />
+            </p>
+          </section>
+        ) : null}
+
+        {views ? (
+          <section
+            aria-labelledby="views-heading"
+            className="grid gap-3 rounded-xl border border-border bg-card p-[18px]"
+          >
+            <h2 id="views-heading" className="font-semibold">
+              Views
+            </h2>
+            <dl className="grid grid-cols-2 gap-3 sm:max-w-sm">
+              <div className="grid gap-0.5">
+                <dt className="text-sm text-muted-foreground">Last 7 days</dt>
+                <dd className="text-2xl font-semibold tabular-nums">{number.format(views.week)}</dd>
+              </div>
+              <div className="grid gap-0.5">
+                <dt className="text-sm text-muted-foreground">Last 30 days</dt>
+                <dd className="text-2xl font-semibold tabular-nums">
+                  {number.format(views.month)}
+                </dd>
+              </div>
+            </dl>
+            <p className="text-sm text-muted-foreground">
+              Its page and its embed alike. Updated about once an hour; days run in UTC. Figures are
+              approximate, and your own visits from Open the wall are not counted.
             </p>
           </section>
         ) : null}

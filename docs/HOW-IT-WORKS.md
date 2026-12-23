@@ -198,7 +198,8 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
 - **The photo:** its type is decided by its bytes (an SVG named `.png` is refused), and its
   location, camera details and other metadata are removed before it is stored. The owner
   sees it through a five-minute link on the pages host; once approved, a wall shows it
-  (public on the pages host, cached for up to an hour).
+  (public on the pages host while it is on the wall, cached for up to five minutes, so an
+  unapproved or deleted one goes within about six).
 - **Limits:** every testimonial counts (Free 15, Starter 1,000, Pro 10,000, across the
   owner's workspaces); at the limit the form says it isn't taking testimonials right now.
   An import must fit whole: past the limit it says how many more fit. A project locked
@@ -213,9 +214,15 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
   testimonials**; **By tag or rating**: any of the chosen tags, at least the chosen
   stars, which leaves posts out; **Picked by hand**: up to 100 of the approved ones) and
   the sites that may embed it (none listed: any site). Up to 20 walls a project, on every
-  plan. Its page shows **Open the wall** and **Put it on your site** (the snippet to
-  paste, with **Copy**); **Delete wall…** asks first. Changes show within a minute.
-  Changing the address moves the wall; the old address stops working.
+  plan. Its page shows **Open the wall**, **Put it on your site** (the snippet to
+  paste, with **Copy**) and **Views** for the last 7 and 30 days; the list shows each
+  wall's last 30 days. **Delete wall…** asks first. Changes show within a minute.
+  Changing the address moves the wall; the old address stops working. Renaming the
+  project renames it on its walls and board within a minute.
+- **Wall views:** each load of a wall's page, hosted or embedded, counts once, toward the
+  plan's views a month too. **Open the wall** marks that browser as the owner's, so the
+  owner's own visits do not count. Rolled up once an hour, in UTC days; approximate. A
+  locked wall counts nothing.
 - **A wall's page** (a visitor): each card has the words, stars (not for a post), photo
   or initials, name and role or handle, and a post's platform mark, date and **View on
   X ↗**. A video shows first as a panel with **Play video on YouTube**; YouTube or Loom

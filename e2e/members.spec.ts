@@ -185,3 +185,76 @@ test("a member's links reach only his own workspace, and nothing once removed", 
   await sam.goto(`${app}/dashboard/projects`);
   await expect(menuButton(sam)).toContainText("My workspace");
 });
+
+// Phase 8 exit gate: the same for testimonials and walls. Sam reaches Priya's queue, walls
+// and a wall's open link; another owner's are "not found", photo and open link included.
+test("a member reaches his workspace's testimonials and walls, never another's", async ({
+  page,
+  browser,
+}) => {
+  test.slow(); // three people, two walls and a dozen page loads
+  const { sam, slug } = await team(page, browser);
+
+  // A wall and a waiting testimonial with a photo, in Priya's project and in Ola's.
+  const setUp = async (owner: Page, project: string, name: string) => {
+    const [p] = await query<{ id: string; ws: string }>(
+      "select id, workspace_id as ws from project where slug = $1",
+      [project],
+    );
+    const testimonialId = crypto.randomUUID();
+    await query(
+      `insert into testimonial (id, workspace_id, project_id, rating, text, author_name, status,
+         source, consent_at, consent_by, avatar_type, avatar_size)
+       values ($1, $2, $3, 5, $4, $5, 'pending', 'manual', now(), 'e2e', 'image/png', 10)`,
+      [testimonialId, p?.ws, p?.id, `${name} says it is lovely.`, name],
+    );
+    await owner.goto(`${app}/dashboard/projects/${project}/testimonials/walls/new`, {
+      waitUntil: "networkidle",
+    });
+    await owner.getByLabel("Name", { exact: true }).fill(`${name} wall`);
+    await owner.getByRole("button", { name: "Create wall" }).click();
+    await expect(owner.getByText("Saved. The wall updates within a minute.")).toBeVisible();
+    const wall = owner.url().split("?")[0] ?? "";
+    return { testimonialId, wall, projectId: p?.id ?? "" };
+  };
+  const priya = await setUp(page, slug, "Priya");
+
+  const ola = await (await browser.newContext()).newPage();
+  await signIn(ola);
+  const olaSlug = `e2e-${crypto.randomUUID().slice(0, 8)}`;
+  await openNewProject(ola);
+  await projectName(ola).fill("Ola Co site");
+  await projectAddress(ola).fill(olaSlug);
+  await ola.getByRole("button", { name: "Create project" }).click();
+  await expect(ola).toHaveURL(`${app}/dashboard/projects/${olaSlug}`);
+  const olas = await setUp(ola, olaSlug, "Ola");
+
+  // Priya's: the queue, the walls, the wall and its signed open link, the photo's link.
+  const base = (project: string) => `${app}/dashboard/projects/${project}/testimonials`;
+  expect((await sam.goto(base(slug)))?.status()).toBe(200);
+  await expect(sam.getByText("Priya says it is lovely.")).toBeVisible();
+  expect((await sam.goto(`${base(slug)}/walls`))?.status()).toBe(200);
+  await expect(sam.getByRole("link", { name: "Priya wall", exact: true })).toBeVisible();
+  expect((await sam.goto(priya.wall))?.status()).toBe(200);
+  for (const path of [`${priya.wall}/open`, `${app}/dashboard/avatars/${priya.testimonialId}`]) {
+    const res = await sam.request.get(path, { maxRedirects: 0 });
+    expect(res.status(), path).toBe(303);
+    expect(res.headers().location, path).toContain(`${slug}.localhost:4302/`);
+  }
+
+  // Ola's: every page and link is "not found", and shows none of it.
+  for (const url of [base(olaSlug), `${base(olaSlug)}/walls`, olas.wall]) {
+    expect((await sam.goto(url))?.status(), url).toBe(404);
+    await expect(sam.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
+    await expect(sam.getByText(/Ola (says|wall)/)).toHaveCount(0);
+  }
+  for (const path of [
+    `${olas.wall}/open`,
+    `${app}/dashboard/avatars/${olas.testimonialId}`,
+    // Priya's project's address with Ola's wall: the wall must be the project's too.
+    `${base(slug)}/walls/${olas.wall.split("/").at(-1)}/open`,
+  ]) {
+    const res = await sam.request.get(path, { maxRedirects: 0 });
+    expect(res.status(), path).toBe(404);
+  }
+});

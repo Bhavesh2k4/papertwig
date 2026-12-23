@@ -22,3 +22,16 @@ export function loadWallAt(host: string | null, wallSlug: string): Promise<Loade
     },
   });
 }
+
+/**
+ * The open wall at this host and slug for counting a view or the owner's link (Phase 8
+ * exit gate; lib/events.ts): its ids from the copy, null when missing or locked.
+ */
+export async function findOpenWall(
+  host: string,
+  wallSlug: string,
+): Promise<{ workspaceId: string; wallId: string } | null> {
+  const wall = await loadWallAt(host, wallSlug);
+  if (wall?.snapshot.state !== "open") return null;
+  return { workspaceId: wall.snapshot.workspaceId, wallId: wall.snapshot.wallId };
+}

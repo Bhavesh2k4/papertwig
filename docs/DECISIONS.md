@@ -2,6 +2,57 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-23: Phase 8 exit gate
+
+- Owner (2026-12-23):
+  - **The gate**, as proposed (the phase file had none): a security review of what
+    visitors reach, member coverage in the tenant tests for `testimonial` and
+    `testimonial_wall`, existing embeds unchanged (a form, a wall and the launcher on one
+    page), and a green full e2e run with the changelog test's wrong-token flaw fixed.
+  - **Three gaps fixed now**, not moved on: a project rename rebuilds its walls and board;
+    an unapproved photo leaves caches within minutes; wall views are counted.
+  - **Moved to Phase 9:** board and changelog views; production's jobs Worker secrets and
+    deploy.
+- Also decided while building, as planned and approved:
+  - **A wall's photo is served from its copy**, at `/files/testimonial/<wall>/<id>`: only
+    while the wall is open and the card is on it with a photo. The copy (version 2) gains
+    the wall's, workspace's and project's ids and each card's photo type, so the route
+    reads R2 with no Postgres query. `public, max-age=300` (was an hour, from Postgres on
+    every request). The old `/files/testimonial/<id>` and db `findPublicAvatar` are gone;
+    they only reached preview. Cost: one KV read per photo request. Change if: KV reads
+    cost more than the database did.
+  - **Wall views use the forms' dataset**, with a fifth blob for the resource type (`form`
+    or `wall`; older points have none and read as forms). The pages Worker finds the open
+    wall from the host and its copy, never the body, and never queries Postgres. Rows are
+    `stats_daily` type `wall` (migration 0048 widens the check), views only, written only
+    for a wall that exists in that workspace, and deleted with the wall, its project or
+    its workspace. They count in the plan's month (PRODUCT "Views": wall loads count).
+  - **"Open the wall" is a signed self-visit link**, as "Open the form": a member's or the
+    owner's own visits are not counted. Open to members, as the form's.
+  - **The dashboard shows** each wall's last 30 days on the list, and 7 and 30 days on its
+    page, marked approximate. No chart: Testimonials has no Analytics tab. Change if:
+    owners want one.
+- The security review (each rule with a test): the collection form's submit (host, same
+  origin, rate limit, body cap, Turnstile, honeypot, consent, photo type from its bytes and
+  metadata removed: pages `testimonial-submit.test.ts`); the owner's photo link (five
+  minutes, never cached: `files.test.ts`); a wall's photo (above: `files.test.ts`, the
+  e2e); the wall copy (approved only, no tags, emails, consent or source:
+  `testimonial-wall.db.test.ts`); words shown as text only (no raw HTML on wall pages or
+  in the loader); review markup escaped (`testimonial-wall.test.ts`); embedding by the
+  wall's sites (`embed-policy.test.ts`); post and video links on their platforms' own
+  hosts, only the video's id kept, `nofollow noopener noreferrer ugc` on every outbound
+  link, the player sandboxed (`testimonial-post.test.ts`, `testimonial-video.test.ts`,
+  their e2e); the dashboard's actions and routes each authorise inside, delete
+  owner-only (`owner-only.test.ts`, the new open route named); `/api/events` and
+  `/api/self` for walls (same origin, rate limit, body cap, strict body, a redirect to a
+  path on this host only: `events.test.ts`). Known, as for forms: a script that fakes the
+  Origin header can add views, within the per-address rate limit; views never block a page.
+  An address with no copy (a wall that doesn't exist, or one not yet built) is looked up in
+  Postgres on each request, for the photo route as for the page (slice 7's fallback, as
+  the board's); the old photo route queried Postgres on every request.
+- vinext's security advisories, checked 2026-12-23: two, both fixed in versions we are past
+  (vinext 1.4.7, `@vinext/cloudflare` 1.5.0, `@vitejs/plugin-rsc` 0.5.41).
+
 ## 2026-12-23: Phase 8 slice 8 (a YouTube or Loom video)
 
 - Owner (as proposed, 2026-12-23):
@@ -43,7 +94,7 @@ Newest first. Format: date, decision, why, what would make us change it.
   - **One PR** for the masonry wall, carousel and single embed, hosted and embedded.
   - **Each wall at `/testimonials/<wall>`** on the project's host; the embed at
     `/embed/testimonials/<wall>`.
-  - **View counts deferred** to Phase 9, as the board's.
+  - **View counts deferred** to Phase 9, as the board's. (Counted at the exit gate, owner.)
   - **20 walls a project** on every plan, a core constant (`WALLS_PER_PROJECT`), not a
     plan limit.
   - **Review markup my choice**: one `Product` JSON-LD on the hosted wall (the project's
@@ -63,10 +114,12 @@ Newest first. Format: date, decision, why, what would make us change it.
     and `addTestimonialTag` now take the seal key and run in one transaction, returning the
     job ids to enqueue.
   - **A project rename doesn't rebuild its walls** (boards have the same gap); the new
-    name shows at the next rebuild. Change if: owners notice.
+    name shows at the next rebuild. Change if: owners notice. (Changed at the exit gate:
+    a rename rebuilds both.)
   - **Approved photos are public** at `/files/testimonial/<id>` on the pages host, cached
     for an hour, so one may linger in caches up to an hour after being unapproved; others
-    stay behind the five-minute link.
+    stay behind the five-minute link. (Changed at the exit gate: served from the wall's
+    copy at `/files/testimonial/<wall>/<id>`, five minutes.)
   - **Sites to embed**: the form's rules (none listed: any site; up to 20). The proxy reads
     the wall's copy for `frame-ancestors`, and the page reads it again (two KV reads a
     view). Change if: KV reads cost.

@@ -40,7 +40,7 @@ product reference (ideas only; no text or code copied).
    and embedded. Several of each, each showing a chosen set (by tag, rating or by hand).
    Review markup on the hosted wall for search engines.
    Owner (2026-12-23): one PR; each wall at `/testimonials/<wall>`; view counts deferred
-   (Phase 9, as the board's); 20 walls a project; review markup my choice (a `Product`
+   (Phase 9, as the board's; counted at the exit gate instead); 20 walls a project; review markup my choice (a `Product`
    with the rated testimonials); no autoplay.
    - [x] Only approved testimonials are public, without tags, emails or consent. (db
          `testimonial-wall.db.test.ts`: approved only, no private fields;
@@ -64,6 +64,37 @@ product reference (ideas only; no text or code copied).
          privacy-enhanced, sandboxed player. (`e2e/testimonial-video.spec.ts`)
    - [x] A video is public only once its testimonial is approved. (db
          `testimonial-video.db.test.ts`)
+
+## Exit gate
+
+Set by the owner on 2026-12-23 (the phase file had none; DECISIONS "Phase 8 exit gate").
+
+- [x] A security review of what visitors reach finds no open issue. (2026-12-23: the
+      collection form's submit, photos, walls and their embed policy, post and video
+      links, the dashboard's actions and the new photo, events and open routes, each
+      rule with a test; DECISIONS lists them)
+- [x] Tenant tests cover members as well as owners for `testimonial` and
+      `testimonial_wall`. (db A/B tests in `testimonial.db.test.ts`,
+      `testimonial-wall.db.test.ts` and `wall-stats.db.test.ts`; `e2e/members.spec.ts` "a
+      member reaches his workspace's testimonials and walls, never another's": the queue,
+      walls, a wall, its open link and a photo's link are 404 in another workspace)
+- [x] Existing embeds unchanged and tested. (`e2e/embed.spec.ts`: a form, a wall and the
+      launcher on one customer page from one loader, each working, the wall counting one
+      view; the other embed tests pass unchanged)
+- [x] The full e2e run passes, with `changelog.spec.ts`'s 1-in-64 wrong-token flaw fixed.
+- [x] Gaps fixed (owner, 2026-12-23):
+  - [x] A project rename rebuilds its walls and board at once. (db
+        `testimonial-wall.db.test.ts`: both queued, the copies carry the new name)
+  - [x] An unapproved photo leaves caches within about six minutes: served from the
+        wall's copy at `/files/testimonial/<wall>/<id>`, `max-age=300`. (pages
+        `files.test.ts`, `e2e/testimonial-wall.spec.ts`: rejected, it is gone; the old
+        address is not found)
+  - [x] Wall views are counted, as forms': one per load, hosted or embedded, never the
+        owner's, none for a locked wall; in the plan's month; shown on the walls list and a
+        wall's page. (core `form-events.test.ts`, pages `events.test.ts`, jobs
+        `stats-rollup.test.ts`, db `wall-stats.db.test.ts`, `e2e/testimonial-wall.spec.ts`)
+- Moved to Phase 9 with the owner's agreement: board and changelog views; production's
+  jobs Worker secrets and deploy.
 
 **Not now:** video hosting or recording in the browser, importing from other platforms (no
 scraping), social share images. The `/testimonials` landing page and our own wall are in

@@ -5,6 +5,7 @@ import {
   type EventDataPoint,
   eventDataPoints,
   FormEventBody,
+  wallViewPoint,
 } from "@papertwig/core/form-events";
 import { FORM_SLUG_MAX, SLUG_PATTERN } from "@papertwig/core/project-rules";
 import {
@@ -13,6 +14,7 @@ import {
   SELF_COOKIE,
   selfCookieValue,
 } from "@papertwig/core/self-visit";
+import { WALL_SLUG_MAX, wallPath } from "@papertwig/core/testimonial-wall";
 import { readCapped } from "@papertwig/core/upload";
 import { type HostSite, projectOfHost } from "./host.ts";
 
@@ -25,17 +27,25 @@ import { type HostSite, projectOfHost } from "./host.ts";
 // question id the live version does not have is dropped. The reply is always an empty 204,
 // so a refused event looks like a counted one and the page never waits on it.
 //
+// A wall's page (Phase 8 exit gate) reports a view only. The wall comes from the host and
+// its KV copy (no database), and a locked wall counts nothing.
+//
 // GET /api/self: the app's signed "open the live page" link. A valid link sets a cookie on
-// this host for the form's workspace, and events from that browser are not counted. Valid
-// or not, it then sends the browser to the form, so the signature leaves the address bar.
+// this host for the form's (or wall's) workspace, and events from that browser are not
+// counted. Valid or not, it then sends the browser to the page, so the signature leaves the
+// address bar.
 
 export type LiveTarget = { workspaceId: string; formId: string; definition: FormDefinition };
+
+/** An open wall at this host, from its copy; null when missing or locked. */
+export type WallTarget = { workspaceId: string; wallId: string };
 
 export type EventsDeps = {
   site: HostSite;
   /** False when this visitor has sent too many events in the last minute. */
   allow: (key: string) => Promise<boolean>;
   findLive: (projectSlug: string, formSlug: string) => Promise<LiveTarget | null>;
+  findWall: (host: string, wallSlug: string) => Promise<WallTarget | null>;
   /** The key for the owner's cookie, or null when it is not set (every visit counts). */
   key: () => Promise<CryptoKey | null>;
   /** Never throws (lib/server.ts writeEvents). */
@@ -55,6 +65,12 @@ export async function handleEvents(request: Request, deps: EventsDeps): Promise<
   const input = FormEventBody.safeParse(await readJson(request));
   if (!input.success) return counted();
 
+  if ("wall" in input.data) {
+    const wall = await deps.findWall(host, input.data.wall);
+    if (!wall || (await isOwnVisit(request, wall.workspaceId, deps))) return counted();
+    deps.write([wallViewPoint(wall.workspaceId, wall.wallId)]);
+    return counted();
+  }
   const target = await deps.findLive(projectSlug, input.data.form);
   if (!target) return counted();
   if (await isOwnVisit(request, target.workspaceId, deps)) return counted();
@@ -81,26 +97,32 @@ export async function isOwnVisit(
   return key ? isSelfCookie(key, workspaceId, value) : false;
 }
 
-export type SelfDeps = Pick<EventsDeps, "site" | "findLive" | "key"> & { now: () => Date };
+export type SelfDeps = Pick<EventsDeps, "site" | "findLive" | "findWall" | "key"> & {
+  now: () => Date;
+};
 
 export async function handleSelf(request: Request, deps: SelfDeps): Promise<Response> {
   const host = request.headers.get("host");
   const projectSlug = host ? await projectOfHost(deps.site, host) : null;
   const url = new URL(request.url);
-  const form = url.searchParams.get("form") ?? "";
-  if (!projectSlug || form.length > FORM_SLUG_MAX || !SLUG_PATTERN.test(form)) {
+  const form = url.searchParams.get("form");
+  const wall = url.searchParams.get("wall");
+  const slug = form ?? wall ?? "";
+  const max = form === null ? WALL_SLUG_MAX : FORM_SLUG_MAX;
+  if (!host || !projectSlug || slug.length > max || !SLUG_PATTERN.test(slug)) {
     return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
   }
   // A path on this host only: never a redirect to anywhere the query names.
   const reply = new Response(null, {
     status: 303,
     headers: {
-      location: `/${form}`,
+      location: form === null ? wallPath(slug) : `/${slug}`,
       "cache-control": "no-store",
       "referrer-policy": "no-referrer",
     },
   });
-  const [target, key] = await Promise.all([deps.findLive(projectSlug, form), deps.key()]);
+  const find = form === null ? deps.findWall(host, slug) : deps.findLive(projectSlug, slug);
+  const [target, key] = await Promise.all([find, deps.key()]);
   if (!target || !key) return reply;
   const query = { expires: url.searchParams.get("expires"), sig: url.searchParams.get("sig") };
   if (!(await checkSelfLink(key, target.workspaceId, query, deps.now()))) return reply;

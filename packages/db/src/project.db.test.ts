@@ -85,7 +85,7 @@ describe("project repository", () => {
   it("renames, and updated_at moves", async () => {
     const p = await make(wsA);
     const before = await raw(p.id);
-    expect(await renameProject(wsA, db, p.id, "Renamed")).toEqual({ ok: true });
+    expect(await renameProject(wsA, db, key, p.id, "Renamed")).toEqual({ ok: true, jobIds: [] });
     const after = await raw(p.id);
     expect(after?.name).toBe("Renamed");
     expect(after?.slug).toBe(p.slug);
@@ -97,7 +97,7 @@ describe("project repository", () => {
     expect(await deleteProject(wsA, db, key, p.id)).toEqual({ ok: true, jobIds: [] });
     expect(await getProject(wsA, db, p.id)).toBeNull();
     expect(await deleteProject(wsA, db, key, p.id)).toEqual({ ok: false, error: "not_found" });
-    expect(await renameProject(wsA, db, p.id, "x")).toEqual({ ok: false, error: "not_found" });
+    expect(await renameProject(wsA, db, key, p.id, "x")).toEqual({ ok: false, error: "not_found" });
   });
 
   it("returns slug_taken for a slug used in any workspace", async () => {
@@ -160,7 +160,7 @@ describe("project isolation between workspaces", () => {
     const theirs = await make(wsB, "B's own");
     const before = await raw(theirs.id);
     expect(await getProject(wsA, db, theirs.id)).toBeNull();
-    expect(await renameProject(wsA, db, theirs.id, "Taken over")).toEqual({
+    expect(await renameProject(wsA, db, key, theirs.id, "Taken over")).toEqual({
       ok: false,
       error: "not_found",
     });

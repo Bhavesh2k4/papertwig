@@ -131,7 +131,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `billing_event` | primary key (provider, event_id: the `webhook-id` of a delivery), type, created_at; one row per webhook event handled, no body (it names the customer) |
 | `usage_counter` | primary key (workspace_id, metric, period); metric responses, views or emails; period `YYYY-MM` (UTC) |
 | `account_usage` | primary key (user_id, metric, period); the owner's months across all their workspaces (Phase 6b): metric responses or emails, added beside `usage_counter`; plan limits compare with it; kept when a workspace is deleted |
-| `stats_daily` | unique (workspace_id, resource_type, resource_id, day) |
+| `stats_daily` | unique (workspace_id, resource_type, resource_id, day); resource_type `form` (views, starts, completions, questions) or `wall` (views only; Phase 8 exit gate) |
 | `abuse_report` | target, reason, reporter, status |
 
 Every index on a tenant table starts with `workspace_id`, except uniqueness rules
@@ -338,13 +338,19 @@ new tab with no opener or referrer. Papertwig's own privacy policy is the app's 
 
 **Views and form funnel** (Phase 5 slice 7). Write one Analytics Engine data point per
 view, form start, question seen, question passed and completion (core `form-events.ts`;
-IDs only). The page sends the first four to the pages host's `POST /api/events`; the
+IDs only). A testimonial wall's page sends a view too (Phase 8 exit gate; `{ wall, kind:
+"view" }`): the pages Worker finds the open wall from the host and its KV copy, never from
+the body and never in Postgres. Blobs are workspace, form or wall, kind, question and,
+fifth, the resource type (`form` or `wall`; empty in older points, read as `form`); the
+rollup writes a wall's views as `stats_daily` rows of type `wall`, only for a wall that
+exists in that workspace. The page sends the first four to the pages host's `POST /api/events`; the
 submit route writes the completion. The jobs Worker's minute task, at minute 7 of each
 hour (the check runs' minute), reads yesterday and today through the `analyticsSql` binding and replaces those
 days' rows in `stats_daily`. The builder's preview sends nothing, and a browser holding
-the pages host's `pt_self` cookie (set from the dashboard's "Open the form" link, signed
-with `SELF_VISIT_KEY`) is not counted. Form › Analytics shows 7, 30 or 90 days. Counts are
-approximate. Monthly views for the plan's allowance are the sum of the month's rows (no
+the pages host's `pt_self` cookie (set from the dashboard's "Open the form" or "Open the
+wall" link, signed with `SELF_VISIT_KEY`) is not counted. Form › Analytics shows 7, 30 or 90 days. Counts are
+approximate. Monthly views for the plan's allowance are the sum of the month's rows, walls
+included (no
 second count in `usage_counter`; DECISIONS 2026-12-17), and never block a page: past 80%
 and 100% the dashboard shows a banner and the owners get one email each month.
 
@@ -819,10 +825,11 @@ dashboard's `testimonials/walls/`). A wall is a named set of a project's approve
 testimonials in one layout: all of them, those with any of its tags and at least its
 rating (a post has no rating, so a rating leaves posts out), or up to 100 picked by hand;
 newest first, at most 100 cards, one for `single`. It is read as the board is: a copy in
-the SNAPSHOTS KV at `wall/<project slug>/<wall slug>` (state open or locked, the project's
-name, the wall's name, layout, theme, badge and sites, and each card's words, rating, name,
-role, handle, whether it has a photo, a post's platform, link and date, and a video's
-provider and id; never tags,
+the SNAPSHOTS KV at `wall/<project slug>/<wall slug>` (version 2 since the exit gate: the
+wall's, workspace's and project's ids, state open or locked, the project's name, the
+wall's name, layout, theme, badge and sites, and each card's id, words, rating, name, role,
+handle, its photo's type or none, a post's platform, link and date, and a video's provider
+and id; never tags,
 emails, consent or the source), the pages Worker falling back to Postgres once and
 queueing a rebuild when there is none. `wall.snapshot` (one waiting per wall, the same
 10-minute lost mark) is added by the owner's changes to the wall (at once) and by an
@@ -831,7 +838,9 @@ wall of the project; db `testimonial-decide.ts` adds the jobs in the same transa
 `wall.delete` removes the old key when a wall's slug changes or it is deleted, and every
 key under `wall/<project>/` when a project or workspace goes. What locks a project or
 changes the badge rebuilds every wall of the account, as for boards. A project rename
-does not rebuild its walls (nor its board): the name shows at the next rebuild.
+rebuilds its walls and its board at once, in its transaction (db `renameProject`; the
+board's copy also names the changelog feed). A copy of another version reads as missing,
+so a version 1 copy is rebuilt on its next view.
 The hosted wall is `/testimonials/<wall>` on the project's host, with one `Product`
 JSON-LD script (core `wallReviews`: the project's name, the rated cards as `Review`s and
 their `AggregateRating`; none when no card is rated; `<` escaped). `/testimonials` alone
@@ -839,10 +848,15 @@ is a reserved form slug and is not found. `/embed/testimonials/<wall>` is the sa
 without the script, `noindex`, framed by the wall's sites (`frame-ancestors`, from the
 copy, read by the proxy and again by the page). The loader `w.js` turns
 `<div data-papertwig-wall="<wall>">` into a lazy iframe sized by its messages. A card's
-photo is `/files/testimonial/<id>` on the pages host (db `findPublicAvatar`: approved, in
-that host's project, with a photo), cached for an hour; a photo stays up to an hour in
-caches after its testimonial is unapproved. Wall views are not counted (Phase 9, as the
-board's).
+photo is `/files/testimonial/<wall>/<id>` on the pages host (pages `handleWallPhoto`):
+served only while that wall's copy is open and has the card with a photo, read from R2
+with the copy's ids, so no Postgres query; `public, max-age=300`. An unapproved or deleted
+testimonial leaves the copy at its rebuild, so its photo goes from caches within about six
+minutes. A wall's page (hosted or embedded) counts one view (Views and form funnel, above);
+the walls list shows each wall's last 30 days and its page the last 7 and 30 (db
+`wall-stats.ts`). Its "Open the wall" is a signed self-visit link (`walls/[wallId]/open`),
+as for forms. A wall's views go with it, its project or its workspace. Board and changelog
+views are not counted (Phase 9).
 
 **A testimonial's video** (Phase 8 slice 8; core `testimonial-video.ts`, pages
 `app/testimonials/wall-video.tsx`). The collection form and the owner's add take an

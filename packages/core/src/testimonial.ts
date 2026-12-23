@@ -26,6 +26,7 @@ export const TESTIMONIAL_STATUSES = ["pending", "approved", "rejected"] as const
 export type TestimonialStatus = (typeof TESTIMONIAL_STATUSES)[number];
 
 export const AVATAR_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
+export type AvatarType = (typeof AVATAR_TYPES)[number];
 
 /**
  * Where a testimonial came from: the collection form (the person's own consent box), the

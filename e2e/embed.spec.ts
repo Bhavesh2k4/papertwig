@@ -151,8 +151,9 @@ test("an inline embed fits its form, ignores forged messages and submits", async
 });
 
 // Phase 7's exit gate: the loader now also carries the feedback launcher (slice 9). A page
-// with both gets both, and the launcher changes nothing about the form's frame.
-test("a form and the feedback launcher on one page, from one loader, each work", async ({
+// with both gets both, and the launcher changes nothing about the form's frame. Phase 8's
+// exit gate adds a testimonial wall (slice 7) to the same page: all three work.
+test("a form, a wall and the feedback launcher on one page, from one loader, each work", async ({
   page,
   context,
 }) => {
@@ -162,16 +163,41 @@ test("a form and the feedback launcher on one page, from one loader, each work",
   await page.goto(`${app}/dashboard/projects/${slug}/feedback`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Open feedback board" }).click();
   await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await query(
+    `insert into testimonial (id, workspace_id, project_id, rating, text, author_name, status,
+       source, consent_at, consent_by)
+     select $1, workspace_id, id, 5, 'Ada says it is lovely.', 'Ada', 'approved', 'manual',
+       now(), 'e2e' from project where slug = $2`,
+    [crypto.randomUUID(), slug],
+  );
+  await page.goto(`${app}/dashboard/projects/${slug}/testimonials/walls/new`, {
+    waitUntil: "networkidle",
+  });
+  await page.getByLabel("Name", { exact: true }).fill("Home page");
+  await page.getByRole("button", { name: "Create wall" }).click();
+  await expect(page.getByText("Saved. The wall updates within a minute.")).toBeVisible();
 
+  const views: unknown[] = [];
   const { page: site, errors } = await customerPage(
     context,
     host,
-    `${inline}\n<div data-papertwig-feedback></div>`,
+    `${inline}\n<div data-papertwig-wall="home-page"></div>\n<div data-papertwig-feedback></div>`,
+    async (p) => {
+      p.on("request", (r) => {
+        const body = r.url() === `${host}/api/events` ? r.postDataJSON() : null;
+        if (body?.wall) views.push(body);
+      });
+    },
   );
   await expect(site.locator(`script[src="${host}/w.js"]`)).toHaveCount(1);
   const form = site.frameLocator('iframe[title="Form"]');
   await expect(form.getByLabel("Your name")).toBeVisible();
   await expectFitted(site, form, "Form");
+  const wall = site.frameLocator('iframe[title="Testimonials"]');
+  await expect(wall.getByTestId("wall-card")).toContainText("Ada says it is lovely.");
+  await expectFitted(site, wall, "Testimonials");
+  // The embedded wall counts its view as the hosted one does (exit gate).
+  await expect.poll(() => views).toEqual([{ wall: "home-page", kind: "view" }]);
 
   // The launcher opens and closes; the form's frame still fits its own form (Turnstile may
   // still change the form's real height, so no fixed number).
@@ -183,6 +209,7 @@ test("a form and the feedback launcher on one page, from one loader, each work",
   const frame = site.frameLocator('iframe[title="What\'s new"]');
   await expect(frame.getByRole("heading", { name: "What's new", level: 1 })).toBeVisible();
   await expectFitted(site, form, "Form");
+  await expectFitted(site, wall, "Testimonials");
   await site.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
 

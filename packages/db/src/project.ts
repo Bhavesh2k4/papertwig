@@ -5,7 +5,12 @@ import { inAccountOf, lockAccount } from "./account.ts";
 import { queueDomainCleanup } from "./custom-domain.ts";
 import { lockForms, queueFormCleanup } from "./form.ts";
 import type { Db } from "./outbox.ts";
-import { boardSlugs, queueAccountBoards, queueBoardDelete } from "./public-board.ts";
+import {
+  boardSlugs,
+  queueAccountBoards,
+  queueBoardDelete,
+  queueBoardSnapshots,
+} from "./public-board.ts";
 import { customDomain } from "./schema/custom-domain.ts";
 import { board } from "./schema/feedback.ts";
 import { form } from "./schema/form.ts";
@@ -13,7 +18,13 @@ import { project, projectStar } from "./schema/project.ts";
 import { testimonialWall } from "./schema/testimonial.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { queueAvatarsDelete } from "./testimonial.ts";
-import { projectsWithWalls, queueAccountWalls, queueWallsDelete } from "./wall-build.ts";
+import {
+  projectsWithWalls,
+  queueAccountWalls,
+  queueProjectWalls,
+  queueWallsDelete,
+} from "./wall-build.ts";
+import { deleteWallStats } from "./wall-stats.ts";
 
 // Tenant repository for projects. Every function takes the workspace id first and scopes
 // every statement by it, so a project id from another workspace reads as not found and
@@ -27,6 +38,10 @@ export type CreateProjectResult =
   | { ok: false; error: "slug_taken" }
   | { ok: false; error: "limit_reached"; limit: number };
 export type ChangeProjectResult = { ok: true } | { ok: false; error: "not_found" };
+/** `jobIds`: the board's and walls' rebuilds to enqueue; none when it has neither. */
+export type RenameProjectResult =
+  | { ok: true; jobIds: string[] }
+  | { ok: false; error: "not_found" };
 /** `jobIds`: outbox rows to enqueue (KV copies and stored files to remove); often none. */
 export type DeleteProjectResult =
   | { ok: true; jobIds: string[] }
@@ -172,18 +187,34 @@ export async function createProject(
   }
 }
 
+/**
+ * Renames a project. Its board's and walls' public copies show the name (and the
+ * changelog feed's title comes from the board's), so the same transaction queues their
+ * rebuilds at once (`jobIds`, to enqueue); a project with neither queues nothing.
+ */
 export async function renameProject(
   workspaceId: WorkspaceId,
   db: Db,
+  key: CryptoKey,
   id: string,
   name: string,
-): Promise<ChangeProjectResult> {
-  const rows = await db
-    .update(project)
-    .set({ name })
-    .where(and(eq(project.workspaceId, workspaceId), eq(project.id, id)))
-    .returning({ id: project.id });
-  return rows.length > 0 ? { ok: true } : { ok: false, error: "not_found" };
+): Promise<RenameProjectResult> {
+  return db.transaction(async (tx): Promise<RenameProjectResult> => {
+    const rows = await tx
+      .update(project)
+      .set({ name })
+      .where(and(eq(project.workspaceId, workspaceId), eq(project.id, id)))
+      .returning({ id: project.id });
+    if (rows.length === 0) return { ok: false, error: "not_found" };
+    const boards = await queueBoardSnapshots(
+      tx,
+      key,
+      and(eq(board.workspaceId, workspaceId), eq(board.projectId, id)) ?? sql`false`,
+      { force: true },
+    );
+    const walls = await queueProjectWalls(tx, key, workspaceId, id);
+    return { ok: true, jobIds: [...boards, ...walls] };
+  });
 }
 
 // Deleting a project cascades to its forms, their versions and uploads, and its board. Their
@@ -216,6 +247,15 @@ export async function deleteProject(
       ),
     });
     if (wallsJob) jobIds.push(wallsJob);
+    const walls = await tx
+      .select({ id: testimonialWall.id })
+      .from(testimonialWall)
+      .where(and(eq(testimonialWall.workspaceId, workspaceId), eq(testimonialWall.projectId, id)));
+    await deleteWallStats(
+      workspaceId,
+      tx,
+      walls.map((w) => w.id),
+    );
     const rows = await tx
       .delete(project)
       .where(and(eq(project.workspaceId, workspaceId), eq(project.id, id)))

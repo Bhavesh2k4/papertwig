@@ -288,3 +288,101 @@ test("a wall picked by hand shows only those ticked, and a taken address is refu
   // What was typed stays.
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Picked");
 });
+
+// Phase 8 exit gate: a wall's photo is served from its copy at /files/testimonial/<wall>/<id>,
+// cached for five minutes, and goes once its testimonial leaves the wall; a wall's page
+// counts one view; the owner's "Open the wall" marks the browser as the owner's (the server
+// then drops its views: pages lib/events.test.ts); the dashboard shows the counts.
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+test("a wall's photo comes from its copy; its page counts one view, never the owner's", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const slug = await newProject(page);
+  const host = `http://${slug}.localhost:4302`;
+  await page.goto(`${app}/dashboard/projects/${slug}/testimonials`, { waitUntil: "networkidle" });
+  await page.getByText("Add a testimonial by hand").click();
+  const add = page.getByRole("form", { name: "Add a testimonial" });
+  await add.getByLabel("Their words", { exact: true }).fill("Ada says it is lovely.");
+  await add.getByLabel("Their name", { exact: true }).fill("Ada");
+  await add.getByLabel("Rating").selectOption("5");
+  await add
+    .getByLabel(/^Their photo/)
+    .setInputFiles({ name: "ada.png", mimeType: "image/png", buffer: PNG });
+  await add.getByRole("checkbox", { name: /^I have their permission/ }).check();
+  await add.getByRole("button", { name: "Add testimonial" }).click();
+  await expect(add.getByText("Added. It waits for your approval with the others.")).toBeVisible();
+  const [row] = await query<{ id: string }>(
+    "update testimonial set status = 'approved' where project_id = (select id from project where slug = $1) returning id",
+    [slug],
+  );
+  await newWall(page, slug, "Home page");
+  const wallPage = page.url().split("?")[0] ?? "";
+
+  // A visitor (no owner's cookie): one view, answered 204, and the photo from the wall.
+  const visitor = await (await browser.newContext()).newPage();
+  const sent: unknown[] = [];
+  const statuses: number[] = [];
+  visitor.on("request", (r) => {
+    if (r.url() === `${host}/api/events`) sent.push(r.postDataJSON());
+  });
+  visitor.on("response", (r) => {
+    if (r.url() === `${host}/api/events`) statuses.push(r.status());
+  });
+  await visitor.goto(`${host}/testimonials/home-page`);
+  const photo = visitor.getByTestId("wall-card").locator("img");
+  await expect(photo).toHaveAttribute("src", `/files/testimonial/home-page/${row?.id}`);
+  await expect.poll(() => photo.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1);
+  await expect.poll(() => statuses).toEqual([204]);
+  expect(sent).toEqual([{ wall: "home-page", kind: "view" }]);
+  const served = await visitor.request.get(`${host}/files/testimonial/home-page/${row?.id}`);
+  expect(served.status()).toBe(200);
+  expect(served.headers()["cache-control"]).toBe("public, max-age=300");
+  expect(served.headers()["content-type"]).toBe("image/png");
+  // The old address is gone, and another wall's address does not serve it.
+  expect((await visitor.request.get(`${host}/files/testimonial/${row?.id}`)).status()).toBe(404);
+  expect((await visitor.request.get(`${host}/files/testimonial/nope/${row?.id}`)).status()).toBe(
+    404,
+  );
+
+  // Rejected: off the wall, so its photo is no longer served.
+  await query("update testimonial set status = 'rejected' where id = $1", [row?.id]);
+  expect(
+    (await visitor.request.get(`${host}/files/testimonial/home-page/${row?.id}`)).status(),
+  ).toBe(404);
+
+  // The owner's "Open the wall" goes through the signed link and marks this browser.
+  await page.goto(wallPage);
+  const [opened] = await Promise.all([
+    page.context().waitForEvent("page"),
+    page.getByRole("link", { name: /^Open the wall/ }).click(),
+  ]);
+  await expect(opened).toHaveURL(`${host}/testimonials/home-page`);
+  const self = (await page.context().cookies(host)).find((c) => c.name === "pt_self");
+  expect(self).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/" });
+
+  // The counts, from stats_daily rows as the hourly rollup writes them.
+  const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  for (const [n, views] of [
+    [0, 3],
+    [10, 40],
+    [40, 500],
+  ] as const) {
+    await query(
+      `insert into stats_daily (workspace_id, resource_type, resource_id, day, views)
+       select workspace_id, 'wall', id, $2, $3 from testimonial_wall where id = $1`,
+      [wallPage.split("/").at(-1), day(n), views],
+    );
+  }
+  await page.reload();
+  const views = page.getByRole("region", { name: "Views" });
+  await expect(views.locator("dd")).toHaveText(["3", "43"]);
+  await expect(views).toContainText("approximate");
+  await page.goto(wallsPage(slug));
+  await expect(page.getByText("43 views in 30 days")).toBeVisible();
+});
