@@ -2,8 +2,9 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08-testimonials: slices 1 to 8 merged (PRs #98 to #106, with
-Phase 7's exit gate); the exit gate in PR #107 (`phase8-exit-gate`). Next: 8b.
+**Current phase:** 08b-mcp: slice 0 (the spike) done locally, not yet committed. Next:
+slice 1. 08-testimonials is done: slices 1 to 8 and the exit gate merged (PRs #98 to
+#107, with Phase 7's exit gate).
 Migrations 0044 to 0048 reach preview and production with the next deploy. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
 Worker lacked `VOTER_KEY` and `PAGES_URL`, so nothing deployed after #92, though each run
@@ -23,6 +24,29 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8b slice 0: the MCP spike, 2026-12-23
+
+- `spikes/04-mcp` (README has the evidence; DECISIONS "Phase 8b slice 0"): Better Auth
+  `mcp()` and `cimd()` with our client host allowlist, and the MCP SDK v2 stateless, both
+  run on Workers. No fallback needed. vinext advisories checked: none new.
+- Claude (claude.ai) connected for real through a local tunnel: CIMD, workspace picker,
+  consent, a tool call, protocol 2026-07-28.
+- ChatGPT not connected: chatgpt.com refuses the local Workers runtime's fetch of its
+  client document (403). A Worker deployed once to workers.dev (owner approved; deleted
+  the same day) got it, so ChatGPT is tested on preview in slice 1 or 2.
+- For slices 1 and 2 (README "Findings"): revoking must also revoke refresh tokens;
+  announce `read offline_access` in the 401 (ChatGPT asked for `read` only); Better
+  Auth's background resource seeding outlives a per-request pool; Claude opens
+  `subscriptions/listen`; Better Auth 1.7.31 is out (app on 1.7.29).
+- New spike-only variables (`secrets/.env`, names in `.env.example`; remove at the phase's
+  exit gate): `SPIKE_MCP_DATABASE_URL` (auth and MCP spike Workers),
+  `SPIKE_MCP_AUTH_SECRET` (auth spike Worker), `SPIKE_MCP_AUTH_URL` and
+  `SPIKE_MCP_SERVER_URL` (both). Nothing set with cf. No dependencies added to the repo
+  (spike installs only). `cloudflared` installed with Homebrew (owner approved).
+- Tested: spike typecheck and build; `smoke.mjs` 34 checks and `--slow` expiry, all
+  passed; Claude by hand. Not tested: ChatGPT and Cursor connecting; a token for another
+  audience (could not obtain one); the SDK without `nodejs_compat`.
 
 ## Phase 8 exit gate, 2026-12-23
 

@@ -159,6 +159,9 @@ billing, workspaces and invites, file downloads.
 0. **Spike.** SDK v2 and `@better-auth/mcp` plus CIMD on Workers with a stateless server, the
    client host allowlist, and a real connection from Claude and from ChatGPT to a local
    tunnel. Throwaway code in `spikes/`.
+   - Done 2026-12-23 (`spikes/04-mcp`, DECISIONS): the stack works on Workers; Claude
+     connected. ChatGPT only on preview: chatgpt.com refuses the local runtime's fetch of
+     its client document.
 1. **Authorization.**
    - Better Auth MCP and CIMD with the JWT plugin (route and header off), and their
      migrations.

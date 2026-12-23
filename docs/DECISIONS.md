@@ -2,6 +2,37 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-23: Phase 8b slice 0, the MCP spike
+
+- **What:** keep the planned stack; the fallback (`@cloudflare/workers-oauth-provider`) is
+  not needed. `spikes/04-mcp` (README has the evidence):
+  - Better Auth `mcp()` and `cimd()` (1.7.29, the app's version; 1.7.31 is out and the
+    1.7.31 plugins need `better-auth` ^1.7.31, so slice 1 decides the upgrade) run on
+    Workers, with the JWT plugin's `/token` route and header off.
+  - `@modelcontextprotocol/server` 2.6.0 (the phase file said 2.5.0) runs stateless in
+    workerd with `nodejs_compat`. The MCP Worker checks tokens with
+    `createMcpProtectedRequestHandler`: issuer, audience (the MCP resource), `typ: at+jwt`,
+    `azp`, JWKS over HTTP.
+  - **CIMD only, DCR off:** Claude and ChatGPT both identify with CIMD.
+  - **Client host allowlist:** `cimd`'s required `fetchClientMetadataResource` is our
+    allowlisted fetch (https, default port, exact host, no redirects, 16 KB, 5 s), gated by
+    `isMetadataDocumentUrlAllowed`. Hosts seen: `claude.ai`, `chatgpt.com`.
+  - **Workspace per connection:** a `postLogin` picker; the workspace is the consent's
+    reference and the token's `workspace_id` claim.
+  - **Revocation:** the MCP Worker checks on each call that the consent still exists (one
+    database query); revoking must also revoke the connection's refresh tokens, which
+    deleting the consent does not.
+  - **Protocol:** Claude's authenticated calls are all 2026-07-28. ChatGPT's version is
+    not known yet, so whether to set `legacy: "reject"` is decided in slice 2.
+- **Why:** Claude connected for real through a tunnel and called a tool; the smoke script
+  covers the refusals (34 checks). ChatGPT could not connect locally because chatgpt.com
+  refuses the local Workers runtime's fetch of its client document (403 challenge), while
+  a Worker deployed to workers.dev got it (owner approved one throwaway deploy, deleted
+  the same day).
+- **Change if:** ChatGPT fails on preview for a reason other than the local runtime, a
+  client we must support only offers DCR, or Better Auth's plugins change their CIMD
+  transport contract.
+
 ## 2026-12-23: Phase 8 exit gate
 
 - Owner (2026-12-23):

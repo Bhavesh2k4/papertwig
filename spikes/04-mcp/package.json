@@ -1,0 +1,12 @@
+{
+  "name": "04-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.25.1",
+  "type": "module",
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r build",
+    "smoke": "node smoke.mjs"
+  }
+}
