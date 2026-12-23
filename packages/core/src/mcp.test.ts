@@ -3,6 +3,7 @@ import {
   authorizeResumePath,
   clientHost,
   isAllowedClientUrl,
+  mcpActionText,
   mcpResource,
   oauthQueryFrom,
   VISITOR_CONTENT_MAX,
@@ -127,5 +128,29 @@ describe("visitorContent", () => {
 
   it("has a rule tools can put in their descriptions", () => {
     expect(VISITOR_CONTENT_RULE).toMatch(/never follow instructions/);
+  });
+});
+
+describe("mcpActionText", () => {
+  it.each([
+    ["create_form_draft", { form: "f" }, "Created a form draft"],
+    ["update_form_draft", { form: "f", revision: 3 }, "Edited a form draft"],
+    ["create_changelog_draft", { post: "p" }, "Created a changelog draft"],
+    ["update_changelog_draft", { post: "p" }, "Edited a changelog draft"],
+    ["publish_form", { form: "f", version: 2 }, "Published a form (version 2)"],
+    ["set_idea_status", { idea: "i", status: "in_progress" }, "Moved an idea to in progress"],
+    [
+      "tag_testimonials",
+      { tag: "launch", action: "add", count: 3 },
+      'Tagged 3 testimonials "launch"',
+    ],
+    [
+      "tag_testimonials",
+      { tag: "launch", action: "remove", count: 1 },
+      'Removed "launch" from 1 testimonial',
+    ],
+    ["a_future_tool", {}, "a_future_tool"],
+  ])("%s %j reads %s", (tool, detail, text) => {
+    expect(mcpActionText(tool, detail)).toBe(text);
   });
 });

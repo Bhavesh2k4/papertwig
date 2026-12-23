@@ -1,8 +1,9 @@
 import { hasFeature, type PlanKey } from "@papertwig/core/plans";
-import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { Db, Tx } from "./outbox.ts";
 import { member, organization } from "./schema/auth.ts";
 import {
+  mcpAction,
   oauthAccessToken,
   oauthClient,
   oauthConsent,
@@ -133,6 +134,42 @@ export async function listConnections(db: Db | Tx, userId: string): Promise<Conn
       .filter((t) => t.clientId === c.clientId)
       .map(({ id, name }) => ({ id, name })),
   }));
+}
+
+/** One change an AI app made, for the person's list in Account. */
+export type McpActionRow = {
+  tool: string;
+  detail: Record<string, string | number>;
+  workspace: string;
+  at: Date;
+};
+
+/**
+ * The last changes this AI app made for this person, newest first (Phase 8b slice 6), in
+ * the workspaces they are still a member of: one they left drops out of the list.
+ */
+export async function recentMcpActions(
+  db: Db | Tx,
+  userId: string,
+  clientId: string,
+  limit = 10,
+): Promise<McpActionRow[]> {
+  return db
+    .select({
+      tool: mcpAction.tool,
+      detail: mcpAction.detail,
+      workspace: organization.name,
+      at: mcpAction.createdAt,
+    })
+    .from(mcpAction)
+    .innerJoin(
+      member,
+      and(eq(member.organizationId, mcpAction.workspaceId), eq(member.userId, userId)),
+    )
+    .innerJoin(organization, eq(organization.id, mcpAction.workspaceId))
+    .where(and(eq(mcpAction.userId, userId), eq(mcpAction.clientId, clientId)))
+    .orderBy(desc(mcpAction.createdAt), desc(mcpAction.id))
+    .limit(limit);
 }
 
 /** Whether the person still has this AI app connected (their consent is there). */

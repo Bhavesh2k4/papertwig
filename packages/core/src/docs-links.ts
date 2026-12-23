@@ -7,4 +7,5 @@ export const DOCS_URL = "https://docs.papertwig.com";
 export const DOCS_LINKS = {
   embed: `${DOCS_URL}/forms/embed/`,
   verifyWebhooks: `${DOCS_URL}/webhooks/verify/`,
+  aiApps: `${DOCS_URL}/ai-apps/`,
 } as const;

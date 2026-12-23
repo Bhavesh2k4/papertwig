@@ -5,7 +5,7 @@ import Link from "next/link";
 // PROGRESS.md and DECISIONS.md record; the pages themselves show only the date.
 
 /** Bump when a policy's wording changes. */
-export const UPDATED = "16 December 2026";
+export const UPDATED = "23 December 2026";
 
 /** Who sells and whose law applies. The owner fills in a legal name and city here. */
 export const SELLER = {

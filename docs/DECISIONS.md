@@ -2,6 +2,34 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-23: Phase 8b slice 6, the audit, docs and policies
+
+- Owner (2026-12-23, approved plan):
+  - **A change is recorded after it succeeds, not in its transaction.** Recording inside
+    would mean every repository the tools call taking a transaction. If the record fails,
+    the change stands, the failure is logged (`mcp.audit`, ids and the request id), and
+    the tool still answers.
+- Also decided while building:
+  - **What's recorded**: the person, the AI app, the workspace, the tool and ids, numbers,
+    a status or a tag (`detail`); never answers, titles or anything a visitor wrote.
+    Previews, refusals and reads record nothing. Kept 90 days: a workspace's older rows go
+    when it records a new one (no cron), and the privacy policy says 90 days.
+  - **The list reads by person and app, in `mcp.ts`, not per workspace** (a change from the
+    plan, which said one workspace-scoped read per workspace). Reading per workspace needs a
+    `WorkspaceId` for every membership, which only `workspace.ts` makes and deliberately
+    doesn't for listed workspaces. `mcp.ts` already reads a person's connection data across
+    workspaces (`tenant.test.ts` names it), so the list lives there, joined to membership:
+    a workspace the person left drops out. Recording stays a tenant function
+    (`recordMcpAction`, `WorkspaceId` first); the list's index is named in
+    `tenant.test.ts` like the ticks' one.
+  - **The consent screen's wording follows slice 5**: `write` is drafts only and tagging is
+    under `publish`, which had not been updated when tagging moved.
+  - **The docs page covers Claude, ChatGPT and Cursor**, from each one's official page on
+    23 December. Cursor's MCP docs URL now redirects to a page titled Grok Build that still
+    configures `~/.cursor/mcp.json`; Cursor stays untested until the exit gate.
+  - **The legal pages' shared date moves to 23 December 2026** (legal.tsx `UPDATED`, bumped
+    whenever a policy's wording changes).
+
 ## 2026-12-23: Phase 8b slice 5, the publish tools
 
 - Owner (2026-12-23, approved plan):

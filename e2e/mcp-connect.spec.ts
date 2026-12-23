@@ -1,8 +1,15 @@
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
-import { PHONE, query, subscribe } from "./form-helpers";
+import {
+  openNewProject,
+  PHONE,
+  projectAddress,
+  projectName,
+  query,
+  subscribe,
+} from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
-// Phase 8b slices 1 and 2: an AI app connects through our sign-in and consent screen,
+// Phase 8b slices 1, 2 and 6: an AI app connects through our sign-in and consent screen,
 // calls the MCP Worker with its token, and the person changes or removes it in Account. The app here is a client row the test writes
 // itself (as @better-auth/cimd would after fetching a metadata document), so production
 // code has no test-only way in. Its redirect URI goes nowhere: the test catches the
@@ -45,12 +52,12 @@ async function pkce() {
   return { verifier, challenge: b64url(new Uint8Array(digest)) };
 }
 
-function authorizeUrl(clientId: string, challenge: string): string {
+function authorizeUrl(clientId: string, challenge: string, scope = "read offline_access"): string {
   const params = new URLSearchParams({
     response_type: "code",
     client_id: clientId,
     redirect_uri: REDIRECT,
-    scope: "read offline_access",
+    scope,
     state: "e2e-state",
     code_challenge: challenge,
     code_challenge_method: "S256",
@@ -77,7 +84,12 @@ async function token(request: APIRequestContext, form: Record<string, string>) {
 }
 
 /** One MCP request to the Worker, as a 2025-era client sends it; the answer's JSON. */
-async function mcp(request: APIRequestContext, accessToken: string | null, tool?: string) {
+async function mcp(
+  request: APIRequestContext,
+  accessToken: string | null,
+  tool?: string,
+  args: Record<string, unknown> = {},
+) {
   const res = await request.post(RESOURCE, {
     headers: {
       accept: "application/json, text/event-stream",
@@ -85,7 +97,7 @@ async function mcp(request: APIRequestContext, accessToken: string | null, tool?
       ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
     },
     data: tool
-      ? { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: {} } }
+      ? { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: args } }
       : { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
   });
   const text = await res.text();
@@ -240,4 +252,49 @@ test("a changed or stale request shows the expired page, not the consent screen"
 }) => {
   await page.goto(`${app}/connect?client_id=x&sig=forged&ba_param=client_id&ba_param=ba_param`);
   await expect(page.getByRole("heading", { name: "This request has expired" })).toBeVisible();
+});
+
+test("a draft an AI app saves shows in Account under that app", async ({ page, request }) => {
+  test.slow();
+  const email = await starterAccount(page);
+  const clientId = await newApp();
+  const { verifier, challenge } = await pkce();
+  await page.goto(authorizeUrl(clientId, challenge, "read write offline_access"));
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+  await page.goto(await magicLinkFor(email));
+  await expect(page.getByText("Create and edit drafts of forms and changelog posts")).toBeVisible();
+  const redirect = caughtRedirect(page);
+  await page.getByRole("button", { name: "Allow" }).click();
+  const issued = await token(request, {
+    grant_type: "authorization_code",
+    code: (await redirect).get("code") ?? "",
+    redirect_uri: REDIRECT,
+    client_id: clientId,
+    code_verifier: verifier,
+  });
+  const { access_token } = (await issued.json()) as { access_token: string };
+
+  // Before any change: Account says so.
+  await page.goto(`${app}/dashboard/account`, { waitUntil: "networkidle" });
+  const apps = page.getByRole("region", { name: "Connected AI apps" });
+  const changes = apps.getByRole("region", { name: `Recent changes by ${clientId}` });
+  await expect(changes.getByText(/^None yet\./)).toBeVisible();
+
+  // A project made in the dashboard, then a form draft saved through the MCP Worker.
+  await page.goto(`${app}/dashboard/projects`);
+  await openNewProject(page);
+  await projectName(page).fill("Site");
+  await projectAddress(page).fill(`e2e-${crypto.randomUUID().slice(0, 8)}`);
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/projects\/e2e-/);
+  const listed = await mcp(request, access_token, "list_projects");
+  const project = JSON.parse(listed.body.result.content[0].text).projects[0].id;
+  const made = await mcp(request, access_token, "create_form_draft", { project, name: "Beta" });
+  expect(made.body.result.isError ?? false).toBe(false);
+
+  await page.goto(`${app}/dashboard/account`, { waitUntil: "networkidle" });
+  await expect(changes.getByText("Created a form draft")).toBeVisible();
+  await expect(changes.getByText(/· My workspace · just now/)).toBeVisible();
 });

@@ -45,8 +45,9 @@ export type McpScope = (typeof MCP_SCOPES)[number];
 export const MCP_SCOPE_TEXT: Readonly<Record<McpScope, string>> = {
   read: "See your projects, forms, statistics, ideas, roadmap and testimonials",
   responses: "See answers, waitlist emails and other contact details people gave you",
-  write: "Create and edit drafts (forms and changelog posts) and tag testimonials",
-  publish: "Publish changes the public sees, each one after you confirm it",
+  write: "Create and edit drafts of forms and changelog posts",
+  publish:
+    "Publish forms, move ideas on the roadmap and tag testimonials, each one after you confirm it",
   offline_access: "Stay connected without asking you to sign in again",
 };
 
@@ -112,6 +113,38 @@ export const MCP_SCOPE_LABEL: Readonly<Record<McpScope, string | null>> = {
   publish: "publish after you confirm",
   offline_access: null,
 };
+
+/**
+ * One change an AI app made, as Account › Connected AI apps lists it (Phase 8b slice 6),
+ * from the tool and the ids and numbers recorded with it.
+ */
+export function mcpActionText(tool: string, detail: Readonly<Record<string, unknown>>): string {
+  const n = typeof detail.count === "number" ? detail.count : 0;
+  const some = `${n} testimonial${n === 1 ? "" : "s"}`;
+  const tag = typeof detail.tag === "string" ? `"${detail.tag}"` : "a tag";
+  switch (tool) {
+    case "create_form_draft":
+      return "Created a form draft";
+    case "update_form_draft":
+      return "Edited a form draft";
+    case "create_changelog_draft":
+      return "Created a changelog draft";
+    case "update_changelog_draft":
+      return "Edited a changelog draft";
+    case "publish_form":
+      return typeof detail.version === "number"
+        ? `Published a form (version ${detail.version})`
+        : "Published a form";
+    case "set_idea_status":
+      return typeof detail.status === "string"
+        ? `Moved an idea to ${detail.status.replaceAll("_", " ")}`
+        : "Moved an idea";
+    case "tag_testimonials":
+      return detail.action === "remove" ? `Removed ${tag} from ${some}` : `Tagged ${some} ${tag}`;
+    default:
+      return tool;
+  }
+}
 
 /**
  * The most characters of one piece of visitor content a tool returns (Phase 8b). Longer

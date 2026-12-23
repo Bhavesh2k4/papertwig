@@ -52,6 +52,7 @@ const GLOBAL_INDEXES = new Set([
   "voter_unconfirmed_idx", // the jobs Worker's hourly cleanup of voters never confirmed, all workspaces
   "comment_pending_idx", // the jobs Worker's hourly cleanup of comments never confirmed, all workspaces
   "mcp_connection_workspace_user_client_idx", // a person's ticks for an AI app, across workspaces
+  "mcp_action_user_client_created_idx", // what an AI app changed for a person, across workspaces
 ]);
 
 // Modules in packages/db/src that are not tenant repositories.

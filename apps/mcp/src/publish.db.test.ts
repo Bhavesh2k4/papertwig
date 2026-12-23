@@ -393,3 +393,46 @@ describe("workspace isolation", () => {
     expect((await getIdea(h.wsB, h.db, ids.otherProject, ids.otherIdea))?.status).toBe("open");
   });
 });
+
+describe("the audit (slice 6)", () => {
+  const actions = async () =>
+    (await h.db.select().from(schema.mcpAction))
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
+      .map((a) => ({ workspaceId: a.workspaceId, tool: a.tool, detail: a.detail }));
+
+  it("records each change once; previews, refusals and bad codes record nothing", async () => {
+    await h.db.delete(schema.mcpAction);
+    const id = await form(h.wsA, ids.project);
+    const { confirm } = await preview("publish_form", { form: id, revision: 0 });
+    await h.call("publish_form", { form: id, revision: 0, confirm: "y".repeat(43) }, PUBLISH);
+    await h.call("publish_form", { form: ids.otherForm, revision: 0 }, PUBLISH);
+    expect(await actions()).toEqual([]);
+
+    await h.call("publish_form", { form: id, revision: 0, confirm }, PUBLISH);
+    const moved = await idea(h.wsA, { id: ids.project, slug: ids.projectSlug }, "open");
+    await confirmed("set_idea_status", { project: ids.project, idea: moved, status: "shipped" });
+    const tag = { project: ids.project, testimonials: ids.approved, tag: "audit" };
+    await confirmed("tag_testimonials", { ...tag, action: "add" });
+    await confirmed("tag_testimonials", { ...tag, action: "remove" });
+
+    const ws = { workspaceId: h.wsA };
+    expect(await actions()).toEqual([
+      { ...ws, tool: "publish_form", detail: { form: id, version: 1 } },
+      {
+        ...ws,
+        tool: "set_idea_status",
+        detail: { project: ids.project, idea: moved, status: "shipped" },
+      },
+      {
+        ...ws,
+        tool: "tag_testimonials",
+        detail: { project: ids.project, tag: "audit", action: "add", count: 2 },
+      },
+      {
+        ...ws,
+        tool: "tag_testimonials",
+        detail: { project: ids.project, tag: "audit", action: "remove", count: 2 },
+      },
+    ]);
+  });
+});

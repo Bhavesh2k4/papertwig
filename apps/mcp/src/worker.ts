@@ -5,6 +5,7 @@ import type { Db } from "@papertwig/db/outbox";
 import { type LogFields, log } from "@papertwig/platform/log";
 import type { McpCaller } from "@papertwig/platform/mcp-token";
 import { resourceMetadataUrl } from "@papertwig/platform/mcp-token";
+import { recorder } from "./audit.ts";
 import { charge, type Lookups, type Meters, resolveTarget, retryAfter } from "./calls.ts";
 import type { McpConfig } from "./config.ts";
 import { MAX_BODY_BYTES, readBody } from "./request.ts";
@@ -80,21 +81,24 @@ async function serve(request: Request, caller: McpCaller, deps: WorkerDeps): Pro
   const body = await readBody(request);
   if (!body.ok) return rpcError(body.status, body.message, null);
   const lookups = deps.lookups(caller);
-  const ctx: ToolContext = {
-    target: null,
-    ticked: lookups.ticked,
-    db: deps.db,
-    scopes: caller.scopes,
-    caller: { userId: caller.userId, clientId: caller.clientId },
-    now: deps.now ?? (() => new Date()),
-    outboxKey: deps.outboxKey,
-    enqueue: deps.enqueue,
-  };
   const fields: LogFields = {
     requestId: deps.requestId,
     userId: caller.userId,
     clientId: caller.clientId,
     tool: body.call?.tool,
+  };
+  const who = { userId: caller.userId, clientId: caller.clientId };
+  const now = deps.now ?? (() => new Date());
+  const ctx: ToolContext = {
+    target: null,
+    ticked: lookups.ticked,
+    db: deps.db,
+    scopes: caller.scopes,
+    caller: who,
+    now,
+    outboxKey: deps.outboxKey,
+    enqueue: deps.enqueue,
+    record: recorder({ db: deps.db, caller: who, now, fields }),
   };
   if (body.call) {
     ctx.target = await resolveTarget(body.call, lookups);

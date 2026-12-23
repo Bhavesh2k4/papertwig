@@ -10,7 +10,8 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "Papertwig docs",
-      description: "How to embed Pitcher Forms on your site and receive its webhooks.",
+      description:
+        "How to embed Pitcher Forms on your site, receive its webhooks and connect your AI app.",
       // The wordmark is decorative: the link is named by the hidden site title.
       logo: { src: "./src/assets/wordmark.svg", alt: "", replacesTitle: true },
       favicon: "/favicon.svg",
@@ -23,6 +24,7 @@ export default defineConfig({
       expressiveCode: { themes: ["github-light"], defaultProps: { wrap: true } },
       sidebar: [
         { label: "Getting started", items: ["index"] },
+        { label: "AI apps", items: ["ai-apps"] },
         {
           label: "Forms",
           items: [
