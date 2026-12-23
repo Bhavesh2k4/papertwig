@@ -2,8 +2,8 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08b-mcp: slice 1 (authorization) is on `phase8b-1-auth`, not yet in a
-PR; slice 0 merged (PR #108). Before preview deploys it, set `MCP_URL` on
+**Current phase:** 08b-mcp: slice 1 (authorization) is in PR #109 (`phase8b-1-auth`);
+slice 0 merged (PR #108). Next: slice 2. Before preview deploys it, set `MCP_URL` on
 `papertwig-app-preview` with cf (a declared secret; the deploy fails without it).
 Migration 0049 reaches preview and production with the next deploy. 08-testimonials is done: slices 1 to 8 and the exit gate merged (PRs #98 to
 #107, with Phase 7's exit gate).
