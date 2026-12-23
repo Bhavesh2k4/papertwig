@@ -2,8 +2,9 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08b-mcp: slice 6 (the audit, docs and policies) is on `phase8b-6-audit`;
-slices 0 to 5 merged (PRs #108 to #113). `papertwig-mcp-preview` is deployed with its
+**Current phase:** 08b-mcp: the exit gate is on `phase8b-exit-gate` (the security fix and
+the app log; the real Claude and ChatGPT runs and the off switch follow on preview once it
+merges); slices 0 to 6 merged (PRs #108 to #114). `papertwig-mcp-preview` is deployed with its
 `APP_URL`, `MCP_URL`, `MCP_SWITCH` and (cf, 23 December, owner approved) `OUTBOX_KEY`, the
 same value as the other preview Workers. Production's MCP stays off (`MCP_SWITCH` unset): once
 slice 6 (the audit) merges it may be turned on, with the owner's OK, its secrets and a
@@ -31,6 +32,24 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8b exit gate, part 1: the security review, 2026-12-23
+
+- Reviewed the whole phase by hand (DECISIONS "Phase 8b exit gate"). One gap fixed: a
+  token's scopes count only as far as the connection grants them now (platform
+  `protectMcp`, db `connectionScopes`). The rest recorded there.
+- Each MCP request's log line names the AI app, its protocol and whether it declares
+  elicitation (`apps/mcp/src/request.ts`).
+- Preview was current (#114 deployed, migration 0052, smoke check). vinext advisories:
+  none new.
+- No migration, no new variable, no new dependency.
+- Tested: `pnpm test` 2,327 (`mcp-token.test.ts`: an old token gets only the connection's
+  scopes now, and is refused without the required one; `worker.test.ts`: the app's name,
+  version, protocol and elicitation from `initialize` and from `_meta`, capped and plain,
+  nothing for a call without them), `pnpm test:db` 718 (`connectionScopes`), full
+  `pnpm e2e` 196, all passed.
+- Next, on preview once this merges: a real Claude and a real ChatGPT (draft, publish
+  after the confirm, read responses), the off switch.
 
 ## Phase 8b slice 6: the audit, docs and policies, 2026-12-23
 

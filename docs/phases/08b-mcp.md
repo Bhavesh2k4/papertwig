@@ -223,7 +223,9 @@ billing, workspaces and invites, file downloads.
 
 ## Exit gate
 
-- [ ] `/security-review` of the whole phase; every finding fixed or recorded.
+- [x] `/security-review` of the whole phase; every finding fixed or recorded. (2026-12-23:
+      reviewed by hand, as the skill diffs only a branch's own changes; DECISIONS "Phase 8b
+      exit gate".)
 - [ ] A real Claude and a real ChatGPT connect on preview, build a form draft, publish it
       after the confirm, and read its responses.
 - [ ] The off switch stops MCP and nothing else.

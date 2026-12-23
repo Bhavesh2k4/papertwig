@@ -40,7 +40,10 @@ async function sign(
 }
 
 // Each test gets its own issuer, so the verifier's JWKS cache never carries over.
-function setup(connected = true, challengeScopes?: readonly string[]) {
+function setup(
+  connected: readonly string[] | null = ["read", "offline_access", "write"],
+  challengeScopes?: readonly string[],
+) {
   n += 1;
   const issuer = `https://app${n}.example.test/api/auth`;
   vi.stubGlobal(
@@ -129,7 +132,7 @@ describe("protectMcp", () => {
   });
 
   it("refuses a revoked connection with 401", async () => {
-    const { claims, header, call, seen } = setup(false);
+    const { claims, header, call, seen } = setup(null);
     const res = await call(await sign(header, claims));
     expect(res.status).toBe(401);
     expect(seen).toEqual([]);
@@ -137,9 +140,9 @@ describe("protectMcp", () => {
 
   it("asks for the challenge scopes both without a token and once disconnected", async () => {
     const scope = 'scope="read offline_access"';
-    const signedOut = setup(true, ["read", "offline_access"]);
+    const signedOut = setup(undefined, ["read", "offline_access"]);
     expect((await signedOut.call(null)).headers.get("www-authenticate")).toContain(scope);
-    const gone = setup(false, ["read", "offline_access"]);
+    const gone = setup(null, ["read", "offline_access"]);
     const res = await gone.call(await sign(gone.header, gone.claims));
     expect(res.status).toBe(401);
     expect(res.headers.get("www-authenticate")).toContain(scope);
@@ -151,6 +154,21 @@ describe("protectMcp", () => {
     expect((await call(null, `/mcp?access_token=${token}`)).status).toBe(401);
     // Not even alongside a valid header.
     expect((await call(token, `/mcp?access_token=${token}`)).status).toBe(401);
+    expect(seen).toEqual([]);
+  });
+
+  it("counts a token's scopes only as far as the connection grants them now", async () => {
+    // Granted publish, disconnected, then reconnected with read only: the old token
+    // (still unexpired) gets read alone.
+    const { claims, header, call, seen } = setup(["read"]);
+    const res = await call(await sign(header, { ...claims, scope: "read write publish" }));
+    expect(res.status).toBe(200);
+    expect(seen.map((c) => c.scopes)).toEqual([["read"]]);
+  });
+
+  it("refuses a token whose required scope the connection no longer grants", async () => {
+    const { claims, header, call, seen } = setup(["write"]);
+    expect((await call(await sign(header, claims))).status).toBe(401);
     expect(seen).toEqual([]);
   });
 

@@ -5,7 +5,9 @@ import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
 // Authorization header, signed by the app's keys, for this issuer and audience, unexpired,
 // typed `at+jwt` (a session JWT is not), naming its user and app, and only while the
 // connection exists (the person has not disconnected the app). Anything else is a 401
-// with an RFC 9728 challenge, so the AI app knows where to sign in again.
+// with an RFC 9728 challenge, so the AI app knows where to sign in again. A token's scopes
+// count only as far as the connection still grants them (exit gate): a token from before a
+// disconnect and a narrower reconnect gets no more than the reconnect gave.
 
 export type McpTokenOptions = {
   /** The app's Better Auth issuer: `${BETTER_AUTH_URL}/api/auth`. */
@@ -23,7 +25,8 @@ export type McpCaller = { userId: string; clientId: string; scopes: readonly str
 
 export function protectMcp(
   options: McpTokenOptions,
-  isConnected: (caller: McpCaller) => Promise<boolean>,
+  /** The scopes the connection grants now (its consent's), or null when there is none. */
+  granted: (caller: McpCaller) => Promise<readonly string[] | null>,
   handler: (request: Request, caller: McpCaller) => Promise<Response>,
 ): (request: Request) => Promise<Response> {
   const challenge = options.challengeScopes ?? options.requiredScopes ?? [];
@@ -39,8 +42,11 @@ export function protectMcp(
     },
     async (request, claims) => {
       const caller = callerOf(claims);
-      if (!caller || !(await isConnected(caller))) return refuse();
-      return handler(request, caller);
+      const now = caller ? await granted(caller) : null;
+      if (!caller || !now) return refuse();
+      const scopes = caller.scopes.filter((s) => now.includes(s));
+      if (!(options.requiredScopes ?? []).every((s) => scopes.includes(s))) return refuse();
+      return handler(request, { ...caller, scopes });
     },
   );
   return (request) => {

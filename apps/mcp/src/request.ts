@@ -13,8 +13,20 @@ export type ToolCall = {
   workspace: string | undefined;
 };
 
+/**
+ * What the AI app says about itself (exit gate): its name and version, the protocol, and
+ * whether it declares elicitation (asking the person itself). From `initialize` (2025-era
+ * clients) or each request's `_meta` (2026-07-28). Logged, never acted on.
+ */
+export type ClientHello = {
+  client: string;
+  clientVersion: string;
+  protocol: string;
+  elicitation: boolean;
+};
+
 export type ReadBody =
-  | { ok: true; text: string; call: ToolCall | null }
+  | { ok: true; text: string; call: ToolCall | null; hello: ClientHello | null }
   | { ok: false; status: 400 | 413; message: string };
 
 export async function readBody(request: Request): Promise<ReadBody> {
@@ -27,14 +39,38 @@ export async function readBody(request: Request): Promise<ReadBody> {
     body = JSON.parse(text);
   } catch {
     // Not JSON: the SDK answers with its parse error. Nothing runs, so nothing is counted.
-    return { ok: true, text, call: null };
+    return { ok: true, text, call: null, hello: null };
   }
   // JSON-RPC batches left MCP in 2025-06-18; refusing them keeps one call per request, so
   // no call can slip past the limits inside a batch.
   if (Array.isArray(body)) {
     return { ok: false, status: 400, message: "Batches are not supported: send one request." };
   }
-  return { ok: true, text, call: toolCall(body) };
+  return { ok: true, text, call: toolCall(body), hello: clientHello(body) };
+}
+
+const META = "io.modelcontextprotocol/";
+
+function clientHello(body: unknown): ClientHello | null {
+  if (!isObject(body) || !isObject(body.params)) return null;
+  const params = body.params;
+  const meta = isObject(params._meta) ? params._meta : {};
+  const initialize = body.method === "initialize";
+  const info = initialize ? params.clientInfo : meta[`${META}clientInfo`];
+  const capabilities = initialize ? params.capabilities : meta[`${META}clientCapabilities`];
+  const protocol = initialize ? params.protocolVersion : meta[`${META}protocolVersion`];
+  if (!isObject(info) && !isObject(capabilities)) return null;
+  return {
+    client: short(isObject(info) ? info.name : undefined),
+    clientVersion: short(isObject(info) ? info.version : undefined),
+    protocol: short(protocol),
+    elicitation: isObject(capabilities) && isObject(capabilities.elicitation),
+  };
+}
+
+// An app's own words, for a log line: plain, and short.
+function short(value: unknown): string {
+  return typeof value === "string" ? value.replace(/[^\x20-\x7e]/g, "").slice(0, 64) : "";
 }
 
 // Every `tools/call` counts, however malformed its params: the SDK refuses a bad one, but it

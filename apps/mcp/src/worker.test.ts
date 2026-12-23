@@ -327,6 +327,44 @@ describe("logs", () => {
   });
 });
 
+describe("what the AI app says about itself (exit gate)", () => {
+  const logged = async (req: Request) => {
+    const lines: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
+    const { deps } = setup({ allowed: [ws("a")] });
+    await handle(req, deps);
+    return lines.find((l) => l.includes('"mcp.request"')) ?? "";
+  };
+
+  it("logs a 2025-era app's name, version, protocol and elicitation from initialize", async () => {
+    const line = await logged(
+      rpc("initialize", {
+        protocolVersion: "2025-06-18",
+        clientInfo: { name: "claude-ai\u0007", version: "0.1.0", title: "secret@example.com" },
+        capabilities: { elicitation: {}, roots: {} },
+      }),
+    );
+    expect(line).toContain('"client":"claude-ai"');
+    expect(line).toContain('"clientVersion":"0.1.0"');
+    expect(line).toContain('"protocol":"2025-06-18"');
+    expect(line).toContain('"elicitation":true');
+    expect(line).not.toContain("secret@example.com");
+  });
+
+  it("reads a 2026-07-28 request's _meta, and says no elicitation when not declared", async () => {
+    const req = modern("tools/list");
+    const line = await logged(req);
+    expect(line).toContain('"protocol":"2026-07-28"');
+    expect(line).toContain('"elicitation":false');
+  });
+
+  it("adds nothing for a 2025-era call after initialize", async () => {
+    const line = await logged(callTool("stub_read", { workspace: "a" }));
+    expect(line).not.toContain('"client"');
+    expect(line).not.toContain('"elicitation"');
+  });
+});
+
 // The 2026-07-28 protocol: each request carries its version and the client's capabilities
 // in params._meta, and names its method (and tool) in headers.
 function modern(method: string, params: Record<string, unknown> = {}, name?: string) {
