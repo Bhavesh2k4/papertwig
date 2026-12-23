@@ -2,6 +2,51 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-23: Phase 8b slice 2, the MCP Worker
+
+- Owner (2026-12-23, approved plan):
+  - **`@modelcontextprotocol/server` 2.6.0** (Apache-2.0), the official SDK the spike used,
+    in a new Worker `papertwig-mcp` (`apps/mcp`): stateless, built per request.
+  - **Whose limits a call counts against:** a tool call that resolves to a workspace counts
+    against that workspace owner's account, its plan's calls a minute (a Workers rate-limit
+    binding per paid plan) and a day (`mcp_call_daily`, migration 0050, one atomic upsert).
+    Any other call (`list_workspaces`, or a workspace the app can't reach) counts against
+    the caller's own minute at Starter's rate and never against a day. Why: the account
+    pays, so its connections share one budget, and a call that reads no workspace has no
+    owner to charge but still must not be free of limits. Over a limit: HTTP 429 with
+    `Retry-After`, before any tool runs. Only `tools/call` is counted.
+  - **The off switch** is a secret, `MCP_SWITCH`: anything but `on` answers 503 to every
+    request, the metadata included. A secret so cf changes it at once, without a deploy;
+    it fails closed.
+- Also decided while building, as planned:
+  - **`subscriptions/listen` is refused** (`maxSubscriptions: 0`, the SDK's in-band
+    error): our tool list never changes. Spike finding 5; Claude's reaction is checked on
+    preview.
+  - **2025-era clients are served** (`legacy: "stateless"`) until ChatGPT's protocol
+    version is known.
+  - **The workspace is resolved once, before the SDK**, from the body the Worker reads
+    itself (64 KB at most, no batches), because the limits depend on it; workspace tools
+    (`workspaceTool`) get that result and refuse if their own argument names another.
+  - **Answers are read to the end before the response**, so the database connection (opened
+    only when needed, `withLazyDb`) closes after the tool ran, even for a streamed answer.
+  - **`global_fetch_strictly_public`** on the MCP Worker: found on preview. Without it the
+    token check's fetch of the app's keys was refused (Cloudflare error 1042, another Worker
+    on the same zone) and every call with a token answered 500; with it, a forged token
+    gets its 401. Production's `papertwig.com` and `mcp.papertwig.com` share a zone too.
+  - **The first preview deploy was made from the branch** (owner, 2026-12-23), with its
+    three values uploaded in the same step (`cf deploy --secrets-file`, a temporary file
+    deleted at once): cf can't set secrets on a Worker that doesn't exist yet, and
+    `cf deploy` fails while any is unset.
+  - **The 401 for a disconnected app** carries the same `scope="read offline_access"` as
+    Better Auth's, so an AI app signs in again the same way.
+  - **Visitor content** is `{ kind: "visitor_content", text, truncated }` (core `mcp.ts`):
+    control and format characters removed (newlines and tabs kept), 4,000 characters.
+  - **Variables:** `APP_URL`, `MCP_URL` and `MCP_SWITCH`, MCP Worker only; `MCP_URL` in
+    `secrets/.env` moves to the e2e build's :4303 (`pnpm dev` keeps :5177).
+- **Change if:** a client needs `subscriptions/listen`, or the minute limits prove too
+  tight or loose once measured (plans.ts and the Worker's config change together; a test
+  keeps them equal).
+
 ## 2026-12-23: Phase 8b slice 1, AI app sign-in and the workspace ticks
 
 - Owner (2026-12-23):

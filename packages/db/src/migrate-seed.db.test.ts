@@ -73,6 +73,7 @@ describe("migrations and seed on local Postgres", () => {
       "idea_category",
       "invitation",
       "jwks",
+      "mcp_call_daily",
       "mcp_connection_workspace",
       "member",
       "oauth_access_token",

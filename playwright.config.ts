@@ -35,6 +35,13 @@ export default defineConfig({
       timeout: 180_000,
     },
     {
+      // The MCP Worker (Phase 8b): AI apps' calls, with tokens from the app build on :4301.
+      command: "pnpm --filter @papertwig/mcp build && pnpm --filter @papertwig/mcp start",
+      url: "http://localhost:4303/.well-known/oauth-protected-resource/mcp",
+      reuseExistingServer: !process.env.CI,
+      timeout: 180_000,
+    },
+    {
       command: "pnpm --filter @papertwig/app dev",
       // Wait on a dev route, not /: the dev server compiles a route on its first request,
       // and a cold compile inside a test's 30 s budget made the first renderer test flaky.

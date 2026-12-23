@@ -26,6 +26,8 @@ export function protectMcp(
   isConnected: (caller: McpCaller) => Promise<boolean>,
   handler: (request: Request, caller: McpCaller) => Promise<Response>,
 ): (request: Request) => Promise<Response> {
+  const challenge = options.challengeScopes ?? options.requiredScopes ?? [];
+  const refuse = () => unauthorized(options.resource, challenge);
   const verified = createMcpProtectedRequestHandler(
     {
       issuer: options.issuer,
@@ -37,14 +39,14 @@ export function protectMcp(
     },
     async (request, claims) => {
       const caller = callerOf(claims);
-      if (!caller || !(await isConnected(caller))) return unauthorized(options.resource);
+      if (!caller || !(await isConnected(caller))) return refuse();
       return handler(request, caller);
     },
   );
   return (request) => {
     // Tokens are never read from the query string (MCP authorization spec).
     if (new URL(request.url).searchParams.has("access_token")) {
-      return Promise.resolve(unauthorized(options.resource));
+      return Promise.resolve(refuse());
     }
     return verified(request);
   };
@@ -63,14 +65,17 @@ export function resourceMetadataUrl(resource: string): string {
   return `${url.origin}/.well-known/oauth-protected-resource${url.pathname === "/" ? "" : url.pathname}`;
 }
 
-function unauthorized(resource: string): Response {
+// The same challenge Better Auth sends for a missing or bad token, so an AI app reacts to a
+// disconnected connection the same way: sign in again, asking for these scopes.
+function unauthorized(resource: string, scopes: readonly string[]): Response {
+  const scope = scopes.length > 0 ? `, scope="${scopes.join(" ")}"` : "";
   return new Response(
     JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "Unauthorized" }, id: null }),
     {
       status: 401,
       headers: {
         "content-type": "application/json",
-        "www-authenticate": `Bearer error="invalid_token", resource_metadata="${resourceMetadataUrl(resource)}"`,
+        "www-authenticate": `Bearer error="invalid_token", resource_metadata="${resourceMetadataUrl(resource)}"${scope}`,
       },
     },
   );

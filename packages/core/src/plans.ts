@@ -28,6 +28,13 @@ export type Limits = {
   fileBytes: number;
   /** Bytes, all files in one submission together. */
   submissionFileBytes: number;
+  /**
+   * MCP tool calls (Phase 8b), per owning account, shared by all its connections. Per
+   * minute: counted at the edge (apps/mcp cloudflare.config.ts repeats these numbers, and
+   * its test keeps them equal). Per day: UTC, counted in Postgres.
+   */
+  mcpCallsPerMinute: number;
+  mcpCallsPerDay: number;
 };
 
 /**
@@ -129,6 +136,8 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
       storageBytes: 1 * GB,
       fileBytes: 10 * MB,
       submissionFileBytes: 25 * MB,
+      mcpCallsPerMinute: 0,
+      mcpCallsPerDay: 0,
     },
     badgeRemovable: false,
     features: [],
@@ -153,6 +162,9 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
       storageBytes: 10 * GB,
       fileBytes: 25 * MB,
       submissionFileBytes: 100 * MB,
+      // Starting points, to measure during Phase 8b (phase file).
+      mcpCallsPerMinute: 30,
+      mcpCallsPerDay: 1_000,
     },
     badgeRemovable: true,
     features: PAID_FEATURES,
@@ -177,6 +189,8 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
       storageBytes: 100 * GB,
       fileBytes: 25 * MB,
       submissionFileBytes: 100 * MB,
+      mcpCallsPerMinute: 60,
+      mcpCallsPerDay: 5_000,
     },
     badgeRemovable: true,
     features: PAID_FEATURES,

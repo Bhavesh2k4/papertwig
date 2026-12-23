@@ -1,16 +1,17 @@
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
-import { protectMcp } from "../packages/platform/src/mcp-token.ts";
 import { PHONE, query, subscribe } from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
-// Phase 8b slice 1: an AI app connects through our sign-in and consent screen, and the
-// person changes or removes it in Account. The app here is a client row the test writes
+// Phase 8b slices 1 and 2: an AI app connects through our sign-in and consent screen,
+// calls the MCP Worker with its token, and the person changes or removes it in Account. The app here is a client row the test writes
 // itself (as @better-auth/cimd would after fetching a metadata document), so production
 // code has no test-only way in. Its redirect URI goes nowhere: the test catches the
 // browser there and takes the code, as the app would. Runs in Chromium because Better
 // Auth answers the authorize step with a redirect only to a real navigation.
 
-const RESOURCE = "http://localhost:5177/mcp";
+// The MCP Worker's local build (playwright.config.ts); secrets/.env MCP_URL names it.
+const MCP = "http://localhost:4303";
+const RESOURCE = `${MCP}/mcp`;
 const ISSUER = `${app}/api/auth`;
 const REDIRECT = "http://127.0.0.1:8976/callback";
 
@@ -75,23 +76,23 @@ async function token(request: APIRequestContext, form: Record<string, string>) {
   return request.post(`${ISSUER}/oauth2/token`, { form: { ...form, resource: RESOURCE } });
 }
 
-/** What the MCP Worker will do with a token (slice 2): verify it, then check the consent. */
-async function mcpStatus(accessToken: string): Promise<number> {
-  const check = protectMcp(
-    { issuer: ISSUER, resource: RESOURCE, requiredScopes: ["read"] },
-    async (caller) =>
-      (
-        await query("select 1 from oauth_consent where user_id = $1 and client_id = $2", [
-          caller.userId,
-          caller.clientId,
-        ])
-      ).length > 0,
-    async () => new Response("ok"),
-  );
-  const res = await check(
-    new Request(RESOURCE, { method: "POST", headers: { authorization: `Bearer ${accessToken}` } }),
-  );
-  return res.status;
+/** One MCP request to the Worker, as a 2025-era client sends it; the answer's JSON. */
+async function mcp(request: APIRequestContext, accessToken: string | null, tool?: string) {
+  const res = await request.post(RESOURCE, {
+    headers: {
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": "2025-06-18",
+      ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
+    },
+    data: tool
+      ? { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: {} } }
+      : { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
+  });
+  const text = await res.text();
+  const data = text.startsWith("{")
+    ? text
+    : (text.split("\n").find((l) => l.startsWith("data: ")) ?? "").slice(6);
+  return { status: res.status(), headers: res.headers(), body: data ? JSON.parse(data) : null };
 }
 
 /** A person with a workspace on Starter, signed out again, and their address. */
@@ -148,7 +149,24 @@ test("an AI app connects by magic link, then is changed and disconnected in Acco
   expect(issued.status()).toBe(200);
   const tokens = (await issued.json()) as { access_token: string; refresh_token: string };
   expect(tokens.refresh_token).toBeTruthy();
-  expect(await mcpStatus(tokens.access_token)).toBe(200);
+
+  // The MCP Worker: without a token it says where to sign in and what to ask for.
+  const signedOut = await mcp(request, null);
+  expect(signedOut.status).toBe(401);
+  expect(signedOut.headers["www-authenticate"]).toContain(
+    `resource_metadata="${MCP}/.well-known/oauth-protected-resource/mcp"`,
+  );
+  expect(signedOut.headers["www-authenticate"]).toContain('scope="read offline_access"');
+  const metadata = await request.get(`${MCP}/.well-known/oauth-protected-resource/mcp`);
+  expect(await metadata.json()).toMatchObject({
+    resource: RESOURCE,
+    authorization_servers: [ISSUER],
+  });
+  // With it, list_workspaces names the ticked workspace.
+  const listed = await mcp(request, tokens.access_token, "list_workspaces");
+  expect(listed.status).toBe(200);
+  const workspaces = JSON.parse(listed.body.result.content[0].text).workspaces;
+  expect(workspaces).toEqual([{ id: expect.any(String), name: "My workspace", role: "owner" }]);
 
   // Account lists it with its workspace; unticking the last one is refused.
   await page.goto(`${app}/dashboard/account`, { waitUntil: "networkidle" });
@@ -176,7 +194,7 @@ test("an AI app connects by magic link, then is changed and disconnected in Acco
     client_id: clientId,
   });
   expect(refreshed.status()).toBeGreaterThanOrEqual(400);
-  expect(await mcpStatus(tokens.access_token)).toBe(401);
+  expect((await mcp(request, tokens.access_token, "list_workspaces")).status).toBe(401);
   const left = await query(
     `select (select count(*) from oauth_refresh_token where client_id = $1)::int as refresh,
             (select count(*) from mcp_connection_workspace where client_id = $1)::int as ticks`,

@@ -69,6 +69,14 @@ export function eventsRateLimitNamespace(mode: string | undefined): string {
   return mode === "preview" ? "3606" : "3605";
 }
 
+// MCP tool calls per minute on the MCP Worker (Phase 8b slice 2), one namespace per paid
+// plan because a namespace has one limit (plans.ts mcpCallsPerMinute).
+export function mcpRateLimitNamespace(mode: string | undefined, plan: "starter" | "pro"): string {
+  workerName("check", mode);
+  if (plan === "starter") return mode === "preview" ? "3608" : "3607";
+  return mode === "preview" ? "3610" : "3609";
+}
+
 // The Analytics Engine dataset for form analytics (Phase 5 slice 7): the pages Worker
 // writes, the jobs Worker reads it through the Analytics SQL binding. A dataset is made on
 // its first write; nothing is created by hand. Local dev and local builds write nowhere

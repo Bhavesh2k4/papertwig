@@ -41,6 +41,8 @@ describe("plans", () => {
         storageBytes: 1 * GB,
         fileBytes: 10 * MB,
         submissionFileBytes: 25 * MB,
+        mcpCallsPerMinute: 0,
+        mcpCallsPerDay: 0,
       },
       starter: {
         workspaces: 3,
@@ -55,6 +57,9 @@ describe("plans", () => {
         storageBytes: 10 * GB,
         fileBytes: 25 * MB,
         submissionFileBytes: 100 * MB,
+        // Phase 8b's starting points (phase file), to measure during the phase.
+        mcpCallsPerMinute: 30,
+        mcpCallsPerDay: 1_000,
       },
       pro: {
         workspaces: 5,
@@ -69,6 +74,8 @@ describe("plans", () => {
         storageBytes: 100 * GB,
         fileBytes: 25 * MB,
         submissionFileBytes: 100 * MB,
+        mcpCallsPerMinute: 60,
+        mcpCallsPerDay: 5_000,
       },
     });
     expect(plans.map((k) => PLANS[k].price)).toEqual([

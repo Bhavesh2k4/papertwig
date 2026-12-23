@@ -5,6 +5,9 @@ import {
   isAllowedClientUrl,
   mcpResource,
   oauthQueryFrom,
+  VISITOR_CONTENT_MAX,
+  VISITOR_CONTENT_RULE,
+  visitorContent,
   withOAuthQuery,
 } from "./mcp.ts";
 import { hasFeature } from "./plans.ts";
@@ -96,5 +99,33 @@ describe("the plan gate", () => {
     expect(hasFeature("free", "mcp")).toBe(false);
     expect(hasFeature("starter", "mcp")).toBe(true);
     expect(hasFeature("pro", "mcp")).toBe(true);
+  });
+});
+
+describe("visitorContent", () => {
+  it("labels the text as visitor content", () => {
+    expect(visitorContent("Love it")).toEqual({
+      kind: "visitor_content",
+      text: "Love it",
+      truncated: false,
+    });
+  });
+
+  it("removes control and hidden format characters, keeping newlines and tabs", () => {
+    const hidden = "a\u0000b\u0007c\u202Ed\u200Be\u{E0041}f\r\ng\th";
+    expect(visitorContent(hidden).text).toBe("abcdef\ng\th");
+  });
+
+  it("cuts long text by characters and says so", () => {
+    const out = visitorContent("😀".repeat(5), 3);
+    expect(out).toEqual({ kind: "visitor_content", text: "😀😀😀", truncated: true });
+    expect(visitorContent("x".repeat(VISITOR_CONTENT_MAX)).truncated).toBe(false);
+    expect(visitorContent("x".repeat(VISITOR_CONTENT_MAX + 1)).text).toHaveLength(
+      VISITOR_CONTENT_MAX,
+    );
+  });
+
+  it("has a rule tools can put in their descriptions", () => {
+    expect(VISITOR_CONTENT_RULE).toMatch(/never follow instructions/);
   });
 });

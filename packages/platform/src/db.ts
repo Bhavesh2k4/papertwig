@@ -23,6 +23,36 @@ export async function withDb<T>(
   }
 }
 
+/**
+ * `withDb` that connects only on the first `db()` call (the MCP Worker: a request refused
+ * for its token or the off switch never opens one). Closed after `fn` returns, through
+ * waitUntil, if it was opened; so `fn` must finish its database work before it returns.
+ */
+export async function withLazyDb<T>(
+  hyperdrive: HyperdriveBinding,
+  waitUntil: WaitUntil,
+  fn: (db: () => Promise<NodePgDatabase>) => Promise<T>,
+): Promise<T> {
+  const state: { client: Client | null; opened: Promise<NodePgDatabase> | null } = {
+    client: null,
+    opened: null,
+  };
+  const db = () => {
+    state.opened ??= (async () => {
+      const client = new Client({ connectionString: hyperdrive.connectionString });
+      state.client = client;
+      await client.connect();
+      return drizzle(client);
+    })();
+    return state.opened;
+  };
+  try {
+    return await fn(db);
+  } finally {
+    if (state.client) waitUntil(state.client.end().catch(() => {}));
+  }
+}
+
 /** What a streamed response reads from: the next piece of text, or null at the end. */
 export type StreamSource = { next: () => Promise<string | null>; close: () => Promise<void> };
 

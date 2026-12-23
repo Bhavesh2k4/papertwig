@@ -2,11 +2,12 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08b-mcp: slice 1 (authorization) is in PR #109 (`phase8b-1-auth`);
-slice 0 merged (PR #108). Next: slice 2. `MCP_URL` is set on `papertwig-app-preview` (cf, 23
-December, owner asked): `https://papertwig-mcp-preview.bhavesh-oct2k4.workers.dev`, where
-the slice 2 Worker will be. Production's app Worker needs it before its next deploy.
-Migration 0049 reaches preview and production with the next deploy. 08-testimonials is done: slices 1 to 8 and the exit gate merged (PRs #98 to
+**Current phase:** 08b-mcp: slice 2 (the MCP Worker) is on `phase8b-2-mcp-worker`, and
+`papertwig-mcp-preview` is deployed with its `APP_URL`, `MCP_URL` and `MCP_SWITCH`;
+slices 0 and 1 merged (PRs #108, #109). `MCP_URL` is set on `papertwig-app-preview` (cf, 23
+December, owner asked). Production's app Worker needs `MCP_URL`, and production's new
+`papertwig-mcp` its `APP_URL`, `MCP_URL` and `MCP_SWITCH`, before the next production deploy.
+Migrations 0049 and 0050 reach preview and production with the next deploy. 08-testimonials is done: slices 1 to 8 and the exit gate merged (PRs #98 to
 #107, with Phase 7's exit gate).
 Migrations 0044 to 0048 reach preview and production with the next deploy. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
@@ -27,6 +28,33 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8b slice 2: the MCP Worker, 2026-12-23
+
+- `apps/mcp` (`papertwig-mcp`, :5177 in dev, :4303 for e2e): protected-resource metadata,
+  the off switch, the token and connection check, then per tool call the workspace and the
+  limits, then the SDK. `list_workspaces`; `workspaceTool` for the tools slices 3 to 5 add.
+- Limits: `mcpCallsPerMinute` and `mcpCallsPerDay` in `plans.ts` (Starter 30 and 1,000, Pro
+  60 and 5,000); minute at the edge per plan, day in `mcp_call_daily` (migration 0050).
+- Visitor-content envelope in core `mcp.ts`; `withLazyDb` in platform.
+- New variables, MCP Worker only: `APP_URL`, `MCP_URL`, `MCP_SWITCH` (`pnpm dev` sets all
+  three; `secrets/.env` and CI for the local build; cf for deployed Workers). `MCP_URL` in
+  `secrets/.env` is now `http://localhost:4303`.
+- Tested: `pnpm test` (the Worker through the real SDK in both protocol eras: metadata,
+  off switch, 405 and 404, `list_workspaces`, the scope challenge, the acceptance table for
+  a workspace tool (not ticked, left, owner on Free, several ticked), 429 per minute and per
+  day with nothing run, batches, 413, logs without arguments or tokens, `listen` refused;
+  limits and config; the envelope), `pnpm test:db` (`takeDailyCall` at its limit, per day,
+  and 10 calls at once with a limit of 5; the owner id; `tickedWorkspaces`), and
+  `e2e/mcp-connect.spec.ts` against the built Worker (401 with the metadata and scopes,
+  `list_workspaces` with a real token, 401 after Disconnect).
+- On preview (`papertwig-mcp-preview`, deployed from the branch with its three values,
+  owner approved): metadata 200, no token and a forged token 401 with the challenge, GET
+  405. The forged token first answered 500: the key fetch hit Cloudflare's same-zone block
+  (1042), fixed with `global_fetch_strictly_public`.
+- Not tested: the rate-limit bindings at Cloudflare's edge (stand-ins in unit tests), a
+  real Claude or ChatGPT with a real token (next: connect them to the preview Worker),
+  production's zone.
 
 ## Phase 8b slice 1: AI app sign-in and the workspace ticks, 2026-12-23
 
