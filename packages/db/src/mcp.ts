@@ -1,0 +1,167 @@
+import { hasFeature, type PlanKey } from "@papertwig/core/plans";
+import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
+import type { Db, Tx } from "./outbox.ts";
+import { organization } from "./schema/auth.ts";
+import {
+  oauthAccessToken,
+  oauthClient,
+  oauthConsent,
+  oauthRefreshToken,
+  mcpConnectionWorkspace as tick,
+} from "./schema/oauth.ts";
+import { listWorkspaces, workspacePlan } from "./workspace.ts";
+
+// AI app connections (Phase 8b; DECISIONS 2026-12-23, the checkbox design). A connection is
+// one person's consent to one AI app (Better Auth's oauth_consent row). The workspaces it
+// reaches are the ones the person ticked, kept here and read on every call, so a change
+// applies on the next one. These look up by user, like listWorkspaces: a connection is the
+// person's, not a workspace's. The per-call check that turns a tool's workspace into a
+// WorkspaceId is workspace.ts connectionWorkspace.
+
+/** A workspace the person can tick: theirs or one they are a member of. */
+export type WorkspaceChoice = {
+  id: string;
+  name: string;
+  role: string;
+  plan: PlanKey;
+  /** The owner's plan includes MCP (Starter and Pro). */
+  allowed: boolean;
+};
+
+export async function workspaceChoices(db: Db | Tx, userId: string): Promise<WorkspaceChoice[]> {
+  const memberships = await listWorkspaces(db, userId);
+  return Promise.all(
+    memberships.map(async (m) => {
+      const plan = await workspacePlan(db, m.id);
+      return { ...m, plan, allowed: hasFeature(plan, "mcp") };
+    }),
+  );
+}
+
+export type SetWorkspacesResult = { ok: true } | { ok: false; error: "none" | "not_allowed" };
+
+/**
+ * Replaces the workspaces an AI app reaches for this person. Every one must be a workspace
+ * they belong to whose owner's plan includes MCP; at least one (disconnecting is how to
+ * reach none). Nothing changes when any is refused.
+ */
+export async function setConnectionWorkspaces(
+  db: Db,
+  userId: string,
+  clientId: string,
+  workspaceIds: readonly string[],
+): Promise<SetWorkspacesResult> {
+  const wanted = [...new Set(workspaceIds)];
+  if (wanted.length === 0) return { ok: false, error: "none" };
+  return db.transaction(async (tx) => {
+    const allowed = new Set(
+      (await workspaceChoices(tx, userId)).filter((c) => c.allowed).map((c) => c.id),
+    );
+    if (!wanted.every((id) => allowed.has(id))) return { ok: false, error: "not_allowed" };
+    await tx
+      .delete(tick)
+      .where(
+        and(
+          eq(tick.userId, userId),
+          eq(tick.clientId, clientId),
+          notInArray(tick.workspaceId, wanted),
+        ),
+      );
+    await tx
+      .insert(tick)
+      .values(wanted.map((workspaceId) => ({ workspaceId, userId, clientId })))
+      .onConflictDoNothing();
+    return { ok: true };
+  });
+}
+
+/** The workspace ids an AI app reaches for this person (ticked, whatever their plan now). */
+export async function connectionWorkspaceIds(
+  db: Db | Tx,
+  userId: string,
+  clientId: string,
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: tick.workspaceId })
+    .from(tick)
+    .where(and(eq(tick.userId, userId), eq(tick.clientId, clientId)));
+  return rows.map((r) => r.id);
+}
+
+export type Connection = {
+  clientId: string;
+  /** The name the app gives in its metadata document; shown next to its host. */
+  name: string | null;
+  scopes: string[];
+  connectedAt: Date;
+  workspaces: { id: string; name: string }[];
+};
+
+/** The person's connected AI apps, newest first, with the workspaces each reaches. */
+export async function listConnections(db: Db | Tx, userId: string): Promise<Connection[]> {
+  const consents = await db
+    .select({
+      clientId: oauthConsent.clientId,
+      name: oauthClient.name,
+      scopes: oauthConsent.scopes,
+      connectedAt: oauthConsent.createdAt,
+    })
+    .from(oauthConsent)
+    .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
+    .where(eq(oauthConsent.userId, userId))
+    .orderBy(asc(oauthConsent.createdAt));
+  if (consents.length === 0) return [];
+  const ticks = await db
+    .select({ clientId: tick.clientId, id: organization.id, name: organization.name })
+    .from(tick)
+    .innerJoin(organization, eq(organization.id, tick.workspaceId))
+    .where(
+      and(
+        eq(tick.userId, userId),
+        inArray(
+          tick.clientId,
+          consents.map((c) => c.clientId),
+        ),
+      ),
+    )
+    .orderBy(asc(organization.name));
+  return consents.reverse().map((c) => ({
+    ...c,
+    workspaces: ticks
+      .filter((t) => t.clientId === c.clientId)
+      .map(({ id, name }) => ({ id, name })),
+  }));
+}
+
+/** Whether the person still has this AI app connected (their consent is there). */
+export async function isConnected(db: Db | Tx, userId: string, clientId: string) {
+  const rows = await db
+    .select({ id: oauthConsent.id })
+    .from(oauthConsent)
+    .where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/**
+ * Disconnects an AI app for this person, in one transaction: their consent, their refresh
+ * and stored access tokens for it, and their ticks. The app's next refresh fails and its
+ * next call is refused (its access token is a JWT that lives at most its few minutes, and
+ * the MCP server checks the consent on every call). False when nothing was connected.
+ */
+export async function disconnect(db: Db, userId: string, clientId: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const gone = await tx
+      .delete(oauthConsent)
+      .where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)))
+      .returning({ id: oauthConsent.id });
+    await tx
+      .delete(oauthAccessToken)
+      .where(and(eq(oauthAccessToken.userId, userId), eq(oauthAccessToken.clientId, clientId)));
+    await tx
+      .delete(oauthRefreshToken)
+      .where(and(eq(oauthRefreshToken.userId, userId), eq(oauthRefreshToken.clientId, clientId)));
+    await tx.delete(tick).where(and(eq(tick.userId, userId), eq(tick.clientId, clientId)));
+    return gone.length > 0;
+  });
+}

@@ -3,6 +3,7 @@ export * from "./billing.ts";
 export * from "./custom-domain.ts";
 export * from "./feedback.ts";
 export * from "./form.ts";
+export * from "./oauth.ts";
 export * from "./outbox.ts";
 export * from "./project.ts";
 export * from "./stats.ts";

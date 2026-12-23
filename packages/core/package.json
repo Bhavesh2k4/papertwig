@@ -12,6 +12,7 @@
     "./feedback-digest": "./src/feedback-digest.ts",
     "./feedback-webhook": "./src/feedback-webhook.ts",
     "./launcher": "./src/launcher.ts",
+    "./mcp": "./src/mcp.ts",
     "./contrast": "./src/contrast.ts",
     "./csv": "./src/csv.ts",
     "./custom-domain": "./src/custom-domain.ts",

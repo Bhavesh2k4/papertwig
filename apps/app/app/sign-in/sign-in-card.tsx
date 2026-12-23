@@ -2,6 +2,7 @@
 
 import { type SignupSource, withSignupSource } from "@papertwig/core/badge";
 import { EMAIL_PROBLEMS, emailProblem, suggestEmail } from "@papertwig/core/email-hint";
+import { withOAuthQuery } from "@papertwig/core/mcp";
 import { cn } from "@papertwig/ui/lib/utils";
 import { LoaderCircleIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -24,6 +25,7 @@ export type SendError = "email" | "rate" | "send";
 // shows "Check your inbox" with the address, which never goes into a URL.
 export function SignInCard({
   source,
+  oauthQuery,
   initialSent,
   initialError,
   alert,
@@ -31,6 +33,8 @@ export function SignInCard({
   minutes,
 }: {
   source: SignupSource | null;
+  /** An AI app's signed sign-in request (Phase 8b), sent with both forms so it continues. */
+  oauthQuery: string | null;
   initialSent: boolean;
   initialError: string | null;
   alert: string | null;
@@ -56,7 +60,7 @@ export function SignInCard({
   // longer inert (after React renders it), not on a page that opens already sent.
   const moveFocus = useRef(false);
 
-  const signInPath = withSignupSource("/sign-in", source);
+  const signInPath = withOAuthQuery(withSignupSource("/sign-in", source), oauthQuery);
   const error = problem ? EMAIL_PROBLEMS[problem] : serverError;
   const valid = emailProblem(email) === null;
   const busy = phase === "sending" || phase === "done";
@@ -114,6 +118,7 @@ export function SignInCard({
       const body = new FormData();
       body.set("email", address);
       if (source) body.set("from", source);
+      if (oauthQuery) body.set("oauth_query", oauthQuery);
       try {
         const res = await fetch("/sign-in/email", {
           method: "POST",
@@ -131,7 +136,7 @@ export function SignInCard({
         return "send";
       }
     },
-    [source],
+    [source, oauthQuery],
   );
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -241,6 +246,7 @@ export function SignInCard({
               onSubmit={onSubmit}
             >
               {source ? <input type="hidden" name="from" value={source} /> : null}
+              {oauthQuery ? <input type="hidden" name="oauth_query" value={oauthQuery} /> : null}
               <EmailField
                 email={email}
                 error={error}
@@ -284,6 +290,7 @@ export function SignInCard({
           <Rise delay={500}>
             <form method="post" action="/sign-in/google" onSubmit={() => setGoogle(true)}>
               {source ? <input type="hidden" name="from" value={source} /> : null}
+              {oauthQuery ? <input type="hidden" name="oauth_query" value={oauthQuery} /> : null}
               <button
                 type="submit"
                 disabled={google}

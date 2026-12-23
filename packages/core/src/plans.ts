@@ -47,6 +47,7 @@ export const PAID_FEATURES = [
   "thankYouEmail",
   "shippedEmails",
   "feedbackDigest",
+  "mcp",
 ] as const;
 export type PaidFeature = (typeof PAID_FEATURES)[number];
 
@@ -60,6 +61,7 @@ export const FEATURE_NAMES: Readonly<Record<PaidFeature, string>> = {
   thankYouEmail: "Thank-you email to responders",
   shippedEmails: "Email voters when their idea ships",
   feedbackDigest: "Weekly email to voters",
+  mcp: "Connect your own AI (MCP)",
 };
 
 export type Plan = {

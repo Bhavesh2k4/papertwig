@@ -1,0 +1,114 @@
+// Customers' own AI apps connecting to Papertwig over MCP (Phase 8b; DECISIONS 2026-12-23).
+
+/**
+ * Hosts whose client metadata documents (CIMD) we fetch. Workers' fetch cannot resolve a
+ * host once and pin its address, which @better-auth/cimd asks of the transport, so we
+ * fetch only from apps we know (Phase 8b slice 0). An app on any other host cannot connect.
+ */
+export const MCP_CLIENT_HOSTS: ReadonlySet<string> = new Set([
+  "claude.ai",
+  "chatgpt.com",
+  "cursor.com",
+]);
+
+/** Whether a client_id URL may be fetched: https, default port, no credentials, a known host. */
+export function isAllowedClientUrl(raw: string, hosts: ReadonlySet<string> = MCP_CLIENT_HOSTS) {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  return (
+    url.protocol === "https:" &&
+    url.username === "" &&
+    url.password === "" &&
+    url.port === "" &&
+    hosts.has(url.hostname)
+  );
+}
+
+/** The host to show on the consent screen and in Account, against phishing. */
+export function clientHost(clientId: string): string | null {
+  try {
+    return new URL(clientId).hostname;
+  } catch {
+    return null;
+  }
+}
+
+// The phase file's scopes; `offline_access` lets the app stay signed in (refresh tokens).
+export const MCP_SCOPES = ["read", "responses", "write", "publish", "offline_access"] as const;
+export type McpScope = (typeof MCP_SCOPES)[number];
+
+/** What each scope lets the app do, in plain words, for the consent screen. */
+export const MCP_SCOPE_TEXT: Readonly<Record<McpScope, string>> = {
+  read: "See your projects, forms, statistics, ideas, roadmap and testimonials",
+  responses: "See answers, waitlist emails and other contact details people gave you",
+  write: "Create and edit drafts (forms and changelog posts) and tag testimonials",
+  publish: "Publish changes the public sees, each one after you confirm it",
+  offline_access: "Stay connected without asking you to sign in again",
+};
+
+export function isMcpScope(value: string): value is McpScope {
+  return (MCP_SCOPES as readonly string[]).includes(value);
+}
+
+/** The MCP endpoint, which is the OAuth resource tokens are issued for. */
+export function mcpResource(mcpUrl: string): string {
+  return new URL("/mcp", mcpUrl).toString();
+}
+
+/**
+ * The signed authorize query Better Auth hands our sign-in and consent pages, rebuilt from a
+ * page's search params; null when there is none. Like Better Auth's own reader, it keeps
+ * only `sig` and the parameters `ba_param` lists as signed, so the page's own parameters
+ * (`sent`, `error`) can ride along. It is checked (verifyOAuthQueryParams) wherever it is used.
+ */
+export function oauthQueryFrom(
+  params: Readonly<Record<string, string | string[] | undefined>>,
+): string | null {
+  const all = (key: string): string[] => {
+    const value = params[key];
+    return Array.isArray(value) ? value : value === undefined ? [] : [value];
+  };
+  const signed = new Set(all("ba_param"));
+  if (all("sig").length !== 1 || !signed.has("client_id")) return null;
+  const query = new URLSearchParams();
+  for (const key of Object.keys(params)) {
+    if (key !== "sig" && key !== "ba_param" && !signed.has(key)) continue;
+    for (const v of all(key)) query.append(key, v);
+  }
+  return query.toString();
+}
+
+/**
+ * Where a magic link resumes an AI app's sign-in: the authorize request again, without the
+ * signature's own fields and without `prompt=login` (the person just signed in). Better Auth
+ * checks the client, redirect URI and PKCE again there, as for any authorize request.
+ */
+export function authorizeResumePath(oauthQuery: string): string {
+  const query = new URLSearchParams(oauthQuery);
+  for (const key of [...query.keys()]) {
+    if (key === "sig" || key === "exp" || key.startsWith("ba_")) query.delete(key);
+  }
+  const prompts = (query.get("prompt") ?? "").split(" ").filter((p) => p && p !== "login");
+  if (prompts.length > 0) query.set("prompt", prompts.join(" "));
+  else query.delete("prompt");
+  return `/api/auth/oauth2/authorize?${query.toString()}`;
+}
+
+/** A sign-in page's address with an AI app's signed request kept, so a retry continues it. */
+export function withOAuthQuery(path: string, oauthQuery: string | null): string {
+  if (!oauthQuery) return path;
+  return `${path}${path.includes("?") ? "&" : "?"}${oauthQuery}`;
+}
+
+/** A scope in a few words, for the list of connected apps; null for one not worth naming. */
+export const MCP_SCOPE_LABEL: Readonly<Record<McpScope, string | null>> = {
+  read: "read",
+  responses: "see answers and contact details",
+  write: "edit drafts",
+  publish: "publish after you confirm",
+  offline_access: null,
+};

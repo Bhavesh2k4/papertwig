@@ -46,6 +46,10 @@ export default defineConfig({
         mode === "development"
           ? bindings.text("http://{project}.localhost:5174")
           : bindings.secret(),
+      // The MCP server's origin (Phase 8b): AI apps' access tokens are issued for its /mcp
+      // endpoint and nothing else. Set like BETTER_AUTH_URL: `vite dev` uses the MCP
+      // Worker's :5177; secrets/.env locally, cf for deployed Workers.
+      MCP_URL: mode === "development" ? bindings.text("http://localhost:5177") : bindings.secret(),
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       OUTBOX_KEY: bindings.secret(),

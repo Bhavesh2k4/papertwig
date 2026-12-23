@@ -1,5 +1,6 @@
 import { MAGIC_LINK_MINUTES, SIGN_IN_ERRORS, signInErrorMessage } from "@papertwig/core";
 import { readSignupSource } from "@papertwig/core/badge";
+import { oauthQueryFrom } from "@papertwig/core/mcp";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/server.ts";
@@ -23,14 +24,17 @@ const isSendError = (code: string | undefined): code is SendError =>
 // HTML posts without JavaScript (the email route then redirects back with ?sent=1 or
 // ?error=). `?from=badge` (Phase 5 slice 2) rides along, so a new account records where it
 // came from. Errors from sending show under the field; a failed link or Google sign-in
-// shows above the form.
+// shows above the form. An AI app sends people here with its signed request (Phase 8b);
+// the card keeps it in both forms so signing in continues to the consent screen.
 export default async function SignInPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (await getSession()) redirect("/dashboard");
   const params = await searchParams;
+  const oauthQuery = oauthQueryFrom(params);
+  // An AI app sends a signed-in person here only to sign in again (prompt=login).
+  if (!oauthQuery && (await getSession())) redirect("/dashboard");
   const error = typeof params.error === "string" ? params.error : undefined;
   const via = typeof params.via === "string" ? params.via : undefined;
   const fieldError = isSendError(error) && via === undefined ? SEND_ERRORS[error] : null;
@@ -40,6 +44,7 @@ export default async function SignInPage({
     <AuthShell>
       <SignInCard
         source={readSignupSource(params.from)}
+        oauthQuery={oauthQuery}
         initialSent={params.sent === "1" && !error}
         initialError={fieldError}
         alert={alert}

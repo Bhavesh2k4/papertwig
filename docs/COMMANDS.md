@@ -27,6 +27,10 @@ Local values (never reused anywhere else):
   password; not a secret).
 - `BETTER_AUTH_URL=http://localhost:4301`: the local build that `pnpm e2e` serves.
   `pnpm dev` always uses `http://localhost:5173` (set in the app's config).
+- `MCP_URL=http://localhost:5177`: the MCP server's origin (Phase 8b), whose `/mcp`
+  endpoint is the only audience of AI apps' tokens. App Worker only; `pnpm dev` uses the
+  same value (set in the app's config). Not a secret; deployed values come with the MCP
+  Worker (Phase 8b slice 2), and every deployed app Worker needs one set with cf.
 - `PAGES_URL=http://{project}.localhost:4302`: where the local build serves published
   forms (app and pages read it). `pnpm dev` uses `http://{project}.localhost:5174`. Not a
   secret; deployed values: `https://{project}--preview.papertwig.link` (preview) and

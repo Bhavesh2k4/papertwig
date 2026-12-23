@@ -8,6 +8,8 @@
     "./custom-hostnames": "./src/custom-hostnames.ts",
     "./db": "./src/db.ts",
     "./log": "./src/log.ts",
+    "./mcp-fetch": "./src/mcp-fetch.ts",
+    "./mcp-token": "./src/mcp-token.ts",
     "./request-error": "./src/request-error.ts",
     "./request-id": "./src/request-id.ts",
     "./resources": "./src/resources.ts",
@@ -25,6 +27,8 @@
     "typescript": "6.0.3"
   },
   "dependencies": {
+    "@better-auth/mcp": "1.7.31",
+    "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1",
     "zod": "4.6.7"
