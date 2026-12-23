@@ -27,6 +27,17 @@ const GLOBAL_TABLES = new Set([
   "subscription", // the account's plan, read for each workspace it owns (workspace.ts)
   "billing_event", // ids of the provider's webhook events handled; no person's data
   "account_usage", // the account's monthly counts (Phase 6b), by owner, beside usage_counter
+  // Better Auth's OAuth provider (Phase 8b): AI apps, their tokens and consents are the
+  // person's, not a workspace's; the workspaces a connection reaches are
+  // mcp_connection_workspace, a tenant table.
+  "jwks",
+  "oauth_client",
+  "oauth_resource",
+  "oauth_client_resource",
+  "oauth_refresh_token",
+  "oauth_access_token",
+  "oauth_consent",
+  "oauth_client_assertion",
 ]);
 
 // Non-unique indexes on tenant tables that are global lookups, not led by workspace_id.
@@ -39,6 +50,7 @@ const GLOBAL_INDEXES = new Set([
   "vote_pending_idx", // the jobs Worker's hourly cleanup of votes never confirmed, all workspaces
   "voter_unconfirmed_idx", // the jobs Worker's hourly cleanup of voters never confirmed, all workspaces
   "comment_pending_idx", // the jobs Worker's hourly cleanup of comments never confirmed, all workspaces
+  "mcp_connection_workspace_user_client_idx", // a person's ticks for an AI app, across workspaces
 ]);
 
 // Modules in packages/db/src that are not tenant repositories.
@@ -51,6 +63,7 @@ const GLOBAL_MODULES = new Set([
   "invite-accept.ts", // the invite link: the workspace comes from the token's invitation row
   "like.ts", // the ILIKE escape for search boxes; no queries
   "local.ts",
+  "mcp.ts", // a person's AI app connections, which span workspaces; found from the session
   "migrate.ts",
   "outbox.ts", // system functions; insertOutbox still takes WorkspaceId | null first
   "changelog-copy.ts", // jobs and pages: the board being rebuilt, or the host's project

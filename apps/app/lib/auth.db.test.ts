@@ -35,6 +35,7 @@ function testAuth(database: NodePgDatabase, signupEmails: ReadonlySet<string> | 
   return createAuth(database, {
     baseURL: BASE,
     secret: "test-secret-that-is-at-least-32-characters-long",
+    mcpUrl: "http://localhost:5177",
     google: { clientId: "test-client-id", clientSecret: "test-client-secret" },
     signupEmails,
     sendMagicLink: async (data) => {

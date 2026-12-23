@@ -2,8 +2,11 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08b-mcp: slice 0 (the spike) is in PR #108 (`phase8b-0-spike`). Next:
-slice 1. 08-testimonials is done: slices 1 to 8 and the exit gate merged (PRs #98 to
+**Current phase:** 08b-mcp: slice 1 (authorization) is in PR #109 (`phase8b-1-auth`);
+slice 0 merged (PR #108). Next: slice 2. `MCP_URL` is set on `papertwig-app-preview` (cf, 23
+December, owner asked): `https://papertwig-mcp-preview.bhavesh-oct2k4.workers.dev`, where
+the slice 2 Worker will be. Production's app Worker needs it before its next deploy.
+Migration 0049 reaches preview and production with the next deploy. 08-testimonials is done: slices 1 to 8 and the exit gate merged (PRs #98 to
 #107, with Phase 7's exit gate).
 Migrations 0044 to 0048 reach preview and production with the next deploy. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
@@ -24,6 +27,26 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8b slice 1: AI app sign-in and the workspace ticks, 2026-12-23
+
+- Better Auth 1.7.31 with `jwt()`, `mcp()` and `cimd()` in the app; their tables and
+  `mcp_connection_workspace` in migration 0049; `mcp` is a Starter and Pro feature.
+- An AI app's request goes through our sign-in (email link or Google) to `/connect`: the
+  app's host large, what it may do, workspace ticks (Free-owned ones off). Account ›
+  Connected AI apps lists each app, changes its ticks and disconnects it.
+- New variable: `MCP_URL`, app Worker only (`pnpm dev` sets it; `secrets/.env` for the
+  local build; cf for deployed Workers).
+- Tested: `pnpm test` (core allowlist and query helpers, the allowlisted fetch, the token
+  check's 401s and 403), `pnpm test:db` (`mcp.db.test.ts`: ticks, workspace A never
+  reaching B, leaving or Free stopping it, disconnect; `auth-mcp.db.test.ts`: an
+  off-allowlist host is never fetched or registered, a redirect is not followed), and
+  `e2e/mcp-connect.spec.ts` in Chromium (magic link to consent to code to tokens, Account
+  changes, disconnect kills the refresh token and the access token; Free and Deny; a
+  forged request).
+- Not tested: Google continuing the request (needs Google; the form carries it and Better
+  Auth keeps it, untested end to end); a real Claude or ChatGPT against this app (needs
+  the slice 2 Worker on preview).
 
 ## Phase 8b slice 0: the MCP spike, 2026-12-23
 

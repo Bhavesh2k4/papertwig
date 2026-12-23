@@ -62,6 +62,10 @@ const BILLING: Record<string, string[]> = {
 const OPEN: Record<string, string[]> = {
   "dashboard/workspace-actions.ts": ["createWorkspaceAction", "openWorkspaceAction"],
   "dashboard/(app)/settings/actions.ts": ["updateProfileAction"],
+  // A person's own AI app connections (Phase 8b slice 1), found by their user id; the
+  // workspaces they tick are checked as theirs, on a plan with MCP (db mcp.ts).
+  "dashboard/(app)/account/actions.ts": ["saveConnectionWorkspacesAction", "disconnectAppAction"],
+  "connect/actions.ts": ["consentAction"],
   "dashboard/(app)/settings/people/actions.ts": ["leaveWorkspaceAction"],
   "dashboard/(app)/forms/actions.ts": ["createFormAction", "saveDraftAction", "publishFormAction"],
   "dashboard/(app)/projects/actions.ts": [
@@ -134,6 +138,7 @@ const OPEN: Record<string, string[]> = {
  * invite link, where the token finds the workspace and only the invited address may join.
  */
 const PUBLIC: Record<string, string[]> = {
+  ".well-known/oauth-authorization-server/api/auth/route.ts": ["GET"], // OAuth metadata (Phase 8b)
   "api/billing/dodo/route.ts": ["POST"],
   "api/health/route.ts": ["GET"],
   "invite/[token]/actions.ts": ["acceptInviteAction"],
@@ -151,7 +156,8 @@ function files(dir: string): string[] {
 // Exported functions of "use server" files and route handlers, by file.
 function handlers(): Record<string, string[]> {
   const found: Record<string, string[]> = {};
-  for (const path of ["dashboard", "api", "invite"].flatMap((d) => files(join(APP, d)))) {
+  const dirs = ["dashboard", "api", "invite", "connect", ".well-known"];
+  for (const path of dirs.flatMap((d) => files(join(APP, d)))) {
     const text = readFileSync(path, "utf8");
     const isAction = text.startsWith('"use server"');
     const isRoute = path.endsWith("route.ts");

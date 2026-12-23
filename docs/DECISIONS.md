@@ -2,6 +2,44 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-23: Phase 8b slice 1, AI app sign-in and the workspace ticks
+
+- Owner (2026-12-23):
+  - **Workspaces are ticked, not bound** (replaces slice 0's workspace per connection). A
+    connection is one person's consent to one AI app; the token names only the person and
+    the app. The person ticks the workspaces it may reach on the consent screen and can
+    change them at any time; we keep the ticks (`mcp_connection_workspace`) and the MCP
+    Worker reads them on every call with membership and the owner's plan
+    (`connectionAllows`). Tools take a workspace, allowed only while ticked. Why: switching
+    meant disconnecting and reconnecting, and we could not confirm that Claude or ChatGPT
+    let the same server be added twice. Cost: one more indexed query per call, and a
+    stolen connection reaches every ticked workspace, not one. Change if: a client offers
+    per-connection workspace choice itself.
+  - **Connected AI apps live in Account**, not Settings: a connection is the person's and
+    spans workspaces, while Settings tabs belong to one workspace.
+  - **Better Auth 1.7.31** (from 1.7.29), with `@better-auth/mcp`, `@better-auth/cimd` and
+    `@better-auth/oauth-provider` 1.7.31 (MIT): the plugins need it; two bug-fix releases.
+- Also decided while building, as planned:
+  - **Better Auth's OAuth tables in Drizzle** (`schema/oauth.ts`, migration 0049): its own
+    migrator's columns, snake_case, timestamps with a time zone, native `text[]` arrays.
+  - **`resourceSeedScope: "process"`:** Better Auth is built per request, so the MCP
+    resource row is seeded once per isolate (its documented Workers setting), which also
+    answers slice 0's finding that the background seed outlived the request's pool.
+  - **Disconnect** deletes the consent, the person's refresh and stored access tokens for
+    that app, and the ticks, in one transaction (slice 0: deleting the consent alone left
+    refresh working). Access tokens are JWTs; the per-call consent check refuses them at once.
+  - **Sign-in continues the app's request:** the sign-in forms carry Better Auth's signed
+    query. Google takes it to Better Auth (`oauth_query`), which keeps it through the
+    callback. A magic link cannot (its verify step has no `oauth_query`), so its
+    callback is the authorize request again, rebuilt without the signature's fields;
+    authorize checks the client, redirect URI and PKCE again.
+  - **The token check is shared:** `packages/platform` `mcp-token` (issuer, audience,
+    `at+jwt`, `sub`, `azp`, expiry, header only, then a connection callback), so slice 1's
+    401 checks run against what the slice 2 Worker uses.
+  - **`MCP_URL`** (app Worker): the MCP server's origin; `/mcp` is the only audience.
+- **Change if:** Better Auth's magic link gains `oauth_query`, which would replace the
+  rebuilt callback.
+
 ## 2026-12-23: Phase 8b slice 0, the MCP spike
 
 - **What:** keep the planned stack; the fallback (`@cloudflare/workers-oauth-provider`) is

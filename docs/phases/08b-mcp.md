@@ -78,14 +78,19 @@ proposed from the research above, to confirm when this phase is planned in detai
   minute and 1,000 a day, Pro 60 a minute and 5,000 a day. Every existing limit
   (projects, forms, responses) still applies inside the tools. After a downgrade to Free
   the connection stays listed but every call is refused with an upgrade message.
-- **Sign-in:** OAuth only, no API keys. One connection is bound to one workspace, chosen on
-  the consent screen; the workspace comes from the token, never from a tool's input.
+- **Sign-in:** OAuth only, no API keys. A connection is one person's consent to one AI app.
+  The token names only the person and the app (owner, 2026-12-23; DECISIONS).
 - **Account or workspace:**
   - *Whether MCP is allowed* follows the plan of the account that owns the workspace (the
     account pays; PRODUCT "Who pays").
-  - *What a connection reaches* is one workspace. Someone with three workspaces connects
-    three times, or reconnects to switch. A stolen or misled connection is then limited
-    to one workspace.
+  - *What a connection reaches* is the workspaces the person ticks: on the consent screen,
+    and at any time after in Account › Connected AI apps. The ticks are kept on our side
+    and read on every call, so a change applies on the next one. A tool names the
+    workspace; the server allows it only if it is ticked right now, the person is still a
+    member, and its owner's plan includes MCP. With one workspace ticked, no name is
+    needed. (Owner, 2026-12-23: the earlier one-workspace-per-connection rule made
+    switching a reconnect, and we could not confirm that Claude or ChatGPT let the same
+    server be added twice.)
   - *The call limits* are per owning account, shared by all its connections, like every
     other allowance.
   - A member invited into a workspace (Phase 6b) can connect to it; the calls count
@@ -115,8 +120,9 @@ proposed from the research above, to confirm when this phase is planned in detai
   - The app's session cookies never reach it.
   - Logs carry ids and tool names only, never answers, emails or tokens.
 - **Audit:** every write and publish is recorded (who, which client, which tool, which
-  ids). The last actions show in Settings › Connected AI apps, where any connection can be
-  revoked at once. Revocation is checked on every call, not only when the token expires.
+  ids). The last actions show in Account › Connected AI apps, where any connection can be
+  revoked at once (Account, not Settings: a connection is the person's and can span
+  workspaces; owner, 2026-12-23). Revocation is checked on every call, not only when the token expires.
 
 ## Tools (first version)
 
@@ -124,7 +130,8 @@ Read (`read` scope unless marked):
 
 | Tool | Returns |
 |---|---|
-| `list_projects` | Projects in the connected workspace |
+| `list_workspaces` | The workspaces this connection may reach now |
+| `list_projects` | Projects in a ticked workspace |
 | `list_forms`, `get_form` | Forms with status; one form's questions and settings |
 | `get_form_stats` | Views, starts, completions, drop-off (Analytics tab data) |
 | `list_responses` (`responses`) | Answers, paged, newest first, at most 100 a call; files as names only |
@@ -165,16 +172,22 @@ billing, workspaces and invites, file downloads.
 1. **Authorization.**
    - Better Auth MCP and CIMD with the JWT plugin (route and header off), and their
      migrations.
-   - Consent screen: client name and host, workspace picker, scopes.
-   - Settings › Connected AI apps: list, last used, revoke.
-   - The plan gate.
-   - [ ] A token for another audience, an expired or revoked token, a session JWT and a
+   - Consent screen: client name and host, scopes, workspace ticks.
+   - Account › Connected AI apps: list, change the ticks, disconnect (consent, tokens and
+     ticks in one go). "Last used" comes with slice 2, which records calls.
+   - The plan gate (`mcp` in `plans.ts`).
+   - Done 2026-12-23 (PROGRESS): the checks below run against a token check
+     (`packages/platform` `mcp-token`) that the slice 2 Worker uses.
+   - [x] A token for another audience, an expired or revoked token, a session JWT and a
          token in the query string are all refused with 401.
-   - [ ] A client host off the allowlist cannot register; no redirect is followed.
+   - [x] A client host off the allowlist cannot register; no redirect is followed.
 2. **The MCP Worker.**
    - Stateless server, token and connection check on every call, plan and scope checks.
+   - `list_workspaces`; every other tool's workspace checked against the ticks.
    - Rate limits, the off switch, PII-free logs, and the visitor-content envelope.
-   - [ ] Workspace A's connection never reads or changes workspace B (each tool).
+   - Protected-resource metadata; the 401 asks for `read offline_access`.
+   - [ ] A connection never reads or changes a workspace that is not ticked, that the
+         person left, or whose owner is on Free (each tool).
    - [ ] Over the limit answers 429 and changes nothing.
 3. **Read tools.**
    - [ ] Personal data only with the `responses` scope.
@@ -186,7 +199,7 @@ billing, workspaces and invites, file downloads.
    - [ ] Nothing changes without the handle; a handle works once, for its user,
          connection and arguments, for 10 minutes.
 6. **Audit, docs and policies.**
-   - The audit list.
+   - The audit list (Account › Connected AI apps).
    - Customer docs: connecting Claude, ChatGPT and Cursor; what it can and cannot do.
    - The privacy policy line: answers go to the AI the customer connects.
 

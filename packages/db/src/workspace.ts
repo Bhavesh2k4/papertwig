@@ -1,5 +1,6 @@
 import { can, type Decision, type PlanKey } from "@papertwig/core";
 import { planOf } from "@papertwig/core/billing";
+import { hasFeature } from "@papertwig/core/plans";
 import { and, asc, eq, exists, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { uuidv7 } from "uuidv7";
@@ -7,6 +8,7 @@ import { type EntitlementRow, entitlementColumns, entitlementOf } from "./billin
 import type { Db } from "./outbox.ts";
 import { member, organization, session } from "./schema/auth.ts";
 import { subscription } from "./schema/billing.ts";
+import { mcpConnectionWorkspace, oauthConsent } from "./schema/oauth.ts";
 import type { WorkspaceId } from "./tenant.ts";
 
 // Our workspace is Better Auth's `organization`; membership is its `member` table. We write
@@ -221,4 +223,40 @@ export async function setOpenWorkspace(
     )
     .returning({ id: session.id });
   return rows.length > 0;
+}
+
+/**
+ * The workspace an AI app may act in for this person right now (Phase 8b; DECISIONS
+ * 2026-12-23): the app is still connected (its consent is there), the person ticked this
+ * workspace for it, is still a member, and the owner's plan includes MCP. Where a tool's
+ * workspace argument becomes a WorkspaceId; null otherwise.
+ */
+export async function connectionWorkspace(
+  db: Db | Tx,
+  userId: string,
+  clientId: string,
+  workspaceId: string,
+): Promise<Workspace | null> {
+  const tick = mcpConnectionWorkspace;
+  const [row] = await db
+    .select({ id: organization.id, name: organization.name, role: member.role })
+    .from(tick)
+    .innerJoin(organization, eq(organization.id, tick.workspaceId))
+    .innerJoin(
+      member,
+      and(eq(member.organizationId, tick.workspaceId), eq(member.userId, tick.userId)),
+    )
+    .innerJoin(
+      oauthConsent,
+      and(eq(oauthConsent.userId, tick.userId), eq(oauthConsent.clientId, tick.clientId)),
+    )
+    .where(
+      and(eq(tick.workspaceId, workspaceId), eq(tick.userId, userId), eq(tick.clientId, clientId)),
+    )
+    .limit(1);
+  if (!row) return null;
+  const plan = await workspacePlan(db, row.id);
+  if (!hasFeature(plan, "mcp")) return null;
+  // Where a ticked membership becomes a WorkspaceId (see tenant.ts).
+  return { id: row.id as WorkspaceId, name: row.name, role: row.role, plan };
 }

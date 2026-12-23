@@ -344,6 +344,13 @@
       "when": 1797995889112,
       "tag": "0048_stats_wall",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798008495163,
+      "tag": "0049_mcp_auth",
+      "breakpoints": true
     }
   ]
 }

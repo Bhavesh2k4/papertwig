@@ -1,3 +1,5 @@
+import { cimd } from "@better-auth/cimd";
+import { mcp } from "@better-auth/mcp";
 import {
   isProfileImage,
   MAGIC_LINK_MINUTES,
@@ -5,11 +7,14 @@ import {
   newAccountName,
   UpdateProfileInput,
 } from "@papertwig/core";
+import { clientHost, isAllowedClientUrl, MCP_SCOPES, mcpResource } from "@papertwig/core/mcp";
 import { schema } from "@papertwig/db";
 import { log } from "@papertwig/platform/log";
+import { allowlistedFetch } from "@papertwig/platform/mcp-fetch";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
+import { jwt } from "better-auth/plugins/jwt";
 import { magicLink } from "better-auth/plugins/magic-link";
 import { eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -18,6 +23,8 @@ import { uuidv7 } from "uuidv7";
 export type AuthConfig = {
   baseURL: string;
   secret: string;
+  /** The MCP server's origin (MCP_URL); its /mcp endpoint is the audience of AI apps' tokens. */
+  mcpUrl: string;
   google: { clientId: string; clientSecret: string };
   /** Who may create an account (core parseSignupEmails); null for anyone. */
   signupEmails: ReadonlySet<string> | null;
@@ -95,6 +102,9 @@ export function createAuth(db: NodePgDatabase, config: AuthConfig) {
     trustedOrigins: [config.baseURL],
     database: drizzleAdapter(db, { provider: "pg", schema }),
     telemetry: { enabled: false },
+    // Better Auth's session JWT route: AI apps get their tokens from the OAuth provider
+    // (Phase 8b), and nothing else needs a JWT of the session.
+    disabledPaths: ["/token"],
     // On in every environment (Better Auth's default is production only), stored in
     // Postgres because per-isolate memory does not hold across Workers isolates.
     rateLimit: { enabled: true, storage: "database" },
@@ -177,6 +187,30 @@ export function createAuth(db: NodePgDatabase, config: AuthConfig) {
             return;
           }
           await config.sendMagicLink({ email, url });
+        },
+      }),
+      // AI apps connecting over MCP (Phase 8b slice 1; DECISIONS 2026-12-23). The JWT plugin
+      // signs their access tokens; its session header is off. mcp() is the OAuth provider:
+      // tokens are for the MCP endpoint alone. Sign-in is ours (/sign-in); /connect is the
+      // consent screen with the workspace ticks. Apps identify themselves with a client
+      // metadata document (cimd), fetched only from known hosts (core MCP_CLIENT_HOSTS);
+      // dynamic registration stays off.
+      jwt({ disableSettingJwtHeader: true }),
+      mcp({
+        loginPage: "/sign-in",
+        consentPage: "/connect",
+        resource: mcpResource(config.mcpUrl),
+        scopes: [...MCP_SCOPES],
+        // Better Auth is built per request here: seed the resource row once per isolate,
+        // not once per request (its documented setting for Workers).
+        resourceSeedScope: "process",
+      }),
+      cimd({
+        fetchClientMetadataResource: allowlistedFetch((url) => isAllowedClientUrl(url)),
+        isMetadataDocumentUrlAllowed: (url) => isAllowedClientUrl(url),
+        metadataProfile: "mcp-2026-07-28",
+        onClientCreated: ({ client }) => {
+          log.info("mcp.client_registered", { host: clientHost(client.clientId) ?? "" });
         },
       }),
     ],
