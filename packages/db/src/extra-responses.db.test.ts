@@ -6,8 +6,8 @@ import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addAccountUsage } from "./account.ts";
+import { extraResponses } from "./extra-responses.ts";
 import { createForm, publishForm } from "./form.ts";
-import { lockedResponses } from "./locked.ts";
 import type { Db } from "./outbox.ts";
 import { createProject } from "./project.ts";
 import { storeSubmission } from "./public-submission.ts";
@@ -21,11 +21,13 @@ import { createTestDatabase } from "./test-database.ts";
 import { accountMonth } from "./usage.ts";
 import { ensureWorkspace } from "./workspace.ts";
 
-// Phase 9 slice 5: at the plan's most locked responses every form of the account stops, and
-// only that account's; an upgrade opens them again. And the owners' emails about it.
+// Phase 9 slice 5: at the most extra responses the plan takes, every form of the account
+// stops, and only that account's: locked ones until an upgrade, or on Pro, which locks none,
+// the month's until the next. And the owners' emails about it.
 
 const key = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(7))));
-const FREE = PLANS.free.limits; // 1,000 responses, 5,000 locked
+const FREE = PLANS.free.limits; // 1,000 responses, 5,000 more locked
+const PRO = PLANS.pro.limits; // 25,000 responses, 50,000 more shown
 const NOW = new Date("2026-12-27T12:00:00Z");
 const NEXT = new Date("2027-01-05T12:00:00Z");
 const def: FormDefinition = {
@@ -108,7 +110,7 @@ async function lock(f: Live, n: number) {
   await addAccountUsage(db, f.ws, "responses", "2026-12", FREE.responses + n);
 }
 
-const respond = (f: Live, lockedLimit: number, on: Db = db) =>
+const respond = (f: Live, locked: number, on: Db = db) =>
   storeSubmission(on, f.ws, {
     formId: f.id,
     versionId: f.versionId,
@@ -118,7 +120,7 @@ const respond = (f: Live, lockedLimit: number, on: Db = db) =>
     spam: false,
     uploads: [],
     responsesLimit: FREE.responses,
-    lockedLimit,
+    most: { locked },
     submissionFileBytes: 1000,
     now: NOW,
   });
@@ -146,7 +148,7 @@ describe("at the plan's most locked responses", () => {
     });
     await lock(await liveForm(mine.ws), 5);
     expect(await respond(await liveForm(theirs.ws), 5)).toMatchObject({ status: "accepted" });
-    expect(await lockedResponses(db, theirs.ws, "free")).toEqual({ locked: 0, stopped: false });
+    expect(await extraResponses(db, theirs.ws, "free")).toEqual({ extra: 0, stopped: false });
   });
 
   it("takes only the last one when several come at once", async () => {
@@ -162,14 +164,55 @@ describe("at the plan's most locked responses", () => {
   it("is 5,000 on Free; Starter keeps more, so an upgrade opens the forms at once", async () => {
     const { userId, ws } = await person();
     const f = await liveForm(ws);
-    await lock(f, FREE.lockedResponses - 1);
-    expect(await lockedResponses(db, ws, "free")).toEqual({ locked: 4_999, stopped: false });
+    await lock(f, FREE.extraResponses - 1);
+    expect(await extraResponses(db, ws, "free")).toEqual({ extra: 4_999, stopped: false });
     await lock(f, 1);
-    expect(await lockedResponses(db, ws, "free")).toEqual({ locked: 5_000, stopped: true });
-    expect(await lockedResponses(db, ws, "starter")).toEqual({ locked: 5_000, stopped: false });
+    expect(await extraResponses(db, ws, "free")).toEqual({ extra: 5_000, stopped: true });
+    expect(await extraResponses(db, ws, "starter")).toEqual({ extra: 5_000, stopped: false });
     await subscribe(userId, "starter");
     expect((await releaseResponses(db, userId, NOW))?.shown).toBe(100);
-    expect(await lockedResponses(db, ws, "starter")).toEqual({ locked: 4_900, stopped: false });
+    expect(await extraResponses(db, ws, "starter")).toEqual({ extra: 4_900, stopped: false });
+  });
+});
+
+describe("on Pro, which locks none", () => {
+  const month = (ws: WorkspaceId, n: number) => addAccountUsage(db, ws, "responses", "2026-12", n);
+  const send = (f: Live, over: { spam?: boolean; now?: Date } = {}, on: Db = db) =>
+    storeSubmission(on, f.ws, {
+      formId: f.id,
+      versionId: f.versionId,
+      idempotencyKey: uuidv7(),
+      answers: { name: "Ann" },
+      hidden: {},
+      spam: false,
+      uploads: [],
+      responsesLimit: null,
+      most: { month: PRO.responses + PRO.extraResponses },
+      submissionFileBytes: 1000,
+      now: NOW,
+      ...over,
+    });
+
+  it("extra ones show, up to 50,000 in a month; then the forms close until the next", async () => {
+    const { userId, ws } = await person();
+    await subscribe(userId, "pro");
+    const f = await liveForm(ws);
+    await month(ws, PRO.responses);
+    expect(await extraResponses(db, ws, "pro", NOW)).toEqual({ extra: 0, stopped: false });
+    expect(await send(f)).toMatchObject({ ok: true, status: "accepted" });
+    expect(await extraResponses(db, ws, "pro", NOW)).toEqual({ extra: 1, stopped: false });
+
+    await month(ws, PRO.extraResponses - 2);
+    const conns = await Promise.all(Array.from({ length: 4 }, connect));
+    const out = await Promise.all(conns.map((c) => send(f, {}, c)));
+    expect(out.filter((r) => r.ok)).toHaveLength(1); // the 75,000th
+    expect(out.filter((r) => !r.ok && r.error === "stopped")).toHaveLength(3);
+    expect(await send(f, { spam: true })).toEqual({ ok: false, error: "stopped" });
+    expect(await accountMonth(ws, db, "responses", "2026-12")).toBe(75_000);
+    expect(await extraResponses(db, ws, "pro", NOW)).toEqual({ extra: 50_000, stopped: true });
+
+    expect(await extraResponses(db, ws, "pro", NEXT)).toEqual({ extra: 0, stopped: false });
+    expect(await send(f, { now: NEXT })).toMatchObject({ ok: true, status: "accepted" });
   });
 });
 
@@ -191,7 +234,7 @@ describe("the owners' emails", () => {
     await use(799);
     expect(await queued(ws)).toEqual([]);
     await use(1);
-    expect(await queued(ws)).toEqual([{ level: 80, used: 800, limit: 1_000, locked: 0 }]);
+    expect(await queued(ws)).toEqual([{ level: 80, used: 800, limit: 1_000, extra: 0 }]);
     expect(await queued(ws)).toEqual([]);
     await use(300);
     expect(await queued(ws)).toMatchObject([{ level: 100, used: 1_100 }]);
@@ -207,17 +250,32 @@ describe("the owners' emails", () => {
     await subscribe(userId, "starter");
     expect(await queued(ws)).toEqual([]);
     await addAccountUsage(db, ws, "responses", "2026-12", 7_000);
-    expect(await queued(ws)).toEqual([{ level: 80, used: 8_000, limit: 10_000, locked: 0 }]);
+    expect(await queued(ws)).toEqual([{ level: 80, used: 8_000, limit: 10_000, extra: 0 }]);
   });
 
   it("say once that the forms stopped, however many months they stay so", async () => {
     const { userId, ws } = await person();
     // The locked ones are in the second workspace; the email goes to the account's first.
-    await lock(await liveForm(await secondWorkspace(userId)), FREE.lockedResponses);
+    await lock(await liveForm(await secondWorkspace(userId)), FREE.extraResponses);
     expect(await queued(ws)).toEqual([
-      { level: "stopped", used: 6_000, limit: 1_000, locked: 5_000 },
+      { level: "stopped", used: 6_000, limit: 1_000, extra: 5_000 },
     ]);
     expect(await queued(ws)).toEqual([]);
     expect(await queued(ws, NEXT)).toEqual([]);
+  });
+
+  it("on Pro say how far over the month is, and once a month that the forms closed", async () => {
+    const { userId, ws } = await person();
+    await subscribe(userId, "pro");
+    await addAccountUsage(db, ws, "responses", "2026-12", 27_000);
+    expect(await queued(ws)).toEqual([{ level: 100, used: 27_000, limit: 25_000, extra: 2_000 }]);
+    await addAccountUsage(db, ws, "responses", "2026-12", 48_000);
+    expect(await queued(ws)).toEqual([
+      { level: "stopped", used: 75_000, limit: 25_000, extra: 50_000 },
+    ]);
+    expect(await queued(ws)).toEqual([]);
+    expect(await queued(ws, NEXT)).toEqual([]);
+    await addAccountUsage(db, ws, "responses", "2027-01", 75_000);
+    expect(await queued(ws, NEXT)).toMatchObject([{ level: "stopped" }]);
   });
 });

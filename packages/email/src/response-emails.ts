@@ -10,8 +10,7 @@ import { oneLine } from "./response-digest.ts";
 /** "Email me on every response": to each of the workspace's owners. */
 export function responseNotifyEmail(input: { formName: string; url: string }): EmailContent {
   const name = oneLine(input.formName, 80) || "Untitled form";
-  const footer =
-    "You get this because “Email me on every response” is on for this form. Each counts against your monthly emails; the daily summary does not.";
+  const footer = "You get this because “Email me on every response” is on for this form.";
   return {
     subject: `New response to ${name}`,
     text: [`Someone answered ${name}.`, "", `See the response: ${input.url}`, "", footer].join(

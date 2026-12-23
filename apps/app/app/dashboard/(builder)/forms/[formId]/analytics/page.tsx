@@ -7,9 +7,9 @@ import {
   formFunnel,
   rangeStart,
 } from "@papertwig/core/form-events";
+import { extraResponses } from "@papertwig/db/extra-responses";
 import { getForm } from "@papertwig/db/form";
 import { readFormStats, readLiveQuestions } from "@papertwig/db/form-stats";
-import { lockedResponses } from "@papertwig/db/locked";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import { EmptyState } from "@papertwig/ui/components/empty-state";
 import {
@@ -52,7 +52,7 @@ export default async function AnalyticsPage({
     const [questions, stats, held] = await Promise.all([
       readLiveQuestions(workspace.id, db, form.id),
       readFormStats(workspace.id, db, form.id, rangeStart(new Date(), days)),
-      lockedResponses(db, workspace.id, workspace.plan),
+      extraResponses(db, workspace.id, workspace.plan),
     ]);
     return { form, questions, stats, stopped: held.stopped };
   });

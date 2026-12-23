@@ -43,10 +43,8 @@ function setup(batch: DigestBatch, over: Partial<FeedbackDigestDeps> = {}) {
   const base = {
     from: "Papertwig <hi@mail.papertwig.com>",
     plan: vi.fn(async (): Promise<PlanKey> => "starter"),
-    takeEmail: vi.fn(async () => true),
     digestBatch: vi.fn(async () => batch),
     advanceDigest: vi.fn(async () => {}),
-    stopDigest: vi.fn(async () => {}),
     queueDigest: vi.fn(async () => "0190a000-0000-7000-8000-0000000000ef"),
     sendBatch: vi.fn(async (_m: BatchMessage[], _k: string) => ({ ok: true as const })),
     voterKey,
@@ -100,22 +98,6 @@ describe("board.digest", () => {
     await run();
     expect(deps.queueDigest).toHaveBeenCalledWith(tx, WS, { boardId: BOARD, week: WEEK });
     expect(deps.later).toHaveBeenCalledWith({ id: "0190a000-0000-7000-8000-0000000000ef" }, 0);
-  });
-
-  it("stops when the month's emails run out: sends those taken, marks the board", async () => {
-    let left = 1;
-    const { deps, run } = setup(sending(3), { takeEmail: vi.fn(async () => left-- > 0) });
-    await run();
-    expect(deps.sendBatch.mock.calls[0]?.[0]).toHaveLength(1);
-    expect(deps.advanceDigest).toHaveBeenCalledWith(tx, WS, BOARD, voterId(1), 1);
-    expect(deps.stopDigest).toHaveBeenCalledWith(tx, WS, BOARD);
-    expect(deps.queueDigest).not.toHaveBeenCalled();
-
-    const none = setup(sending(2), { takeEmail: vi.fn(async () => false) });
-    await none.run();
-    expect(none.deps.sendBatch).not.toHaveBeenCalled();
-    expect(none.deps.advanceDigest).not.toHaveBeenCalled();
-    expect(none.deps.stopDigest).toHaveBeenCalled();
   });
 
   it("retries a failed send without moving on; a refused request fails for good", async () => {

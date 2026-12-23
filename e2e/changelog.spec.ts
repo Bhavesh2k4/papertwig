@@ -240,7 +240,7 @@ test("closing the loop: a post ships ideas, queues their voters' emails, and uns
   await expect(ideas.getByText("1 of 20")).toBeVisible();
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page).toHaveURL(/\/feedback\/changelog\/[0-9a-f-]{36}\?saved=1$/);
-  await expect(notice).toContainText("The saved ideas have 1 voter;");
+  await expect(notice).toContainText("The saved ideas have 1 voter.");
   await expect(ideas.getByRole("checkbox", { name: /Dark mode/ })).toBeChecked();
 
   // Published: the idea is Shipped, and the email waits 10 minutes.

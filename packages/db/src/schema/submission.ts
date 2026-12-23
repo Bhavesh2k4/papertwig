@@ -20,7 +20,7 @@ import { form, formVersion } from "./form.ts";
 // versions never change, so a response always matches its questions.
 //
 // status: `accepted`; `over_quota` (stored, counted and hidden past the plan's monthly
-// responses, PRODUCT.md, until an upgrade makes room, or on Pro a new month: release.ts); `spam`
+// responses, PRODUCT.md, until an upgrade makes room: release.ts); `spam`
 // (the honeypot was filled; not counted). `email` stays null until the waitlist (Phase 4)
 // fills it. `join_ref`: for a waitlist signup stored hidden, the friend's `?ref=` code it
 // came with, so the referral still counts once it is released (Phase 9 slice 5). `counted`:

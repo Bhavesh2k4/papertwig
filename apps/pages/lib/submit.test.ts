@@ -176,7 +176,7 @@ describe("handleSubmit", () => {
       spam: false,
       uploads: [{ questionId: "cv", ids: [FILE] }],
       responsesLimit: PLANS.free.limits.responses,
-      lockedLimit: PLANS.free.limits.lockedResponses,
+      most: { locked: PLANS.free.limits.extraResponses },
       submissionFileBytes: PLANS.free.limits.submissionFileBytes,
       webhooks: { key: expect.any(CryptoKey) },
       now: NOW,
@@ -414,11 +414,8 @@ describe("handleSubmit's response emails (slice 4b)", () => {
     expect((await run(form({}), { mail: "ada@example.com" })).emails).toBeUndefined();
   });
 
-  it("asks for the owners' email but no thank-you on Free, and for nothing for spam", async () => {
-    expect((await run(form(both), { mail: "ada@example.com" }, "free")).emails).toMatchObject({
-      notify: true,
-      thankYou: false,
-    });
+  it("asks for neither on Free, where both are paid, nor for spam", async () => {
+    expect((await run(form(both), { mail: "ada@example.com" }, "free")).emails).toBeUndefined();
     const spam = await run(
       form(both),
       { mail: "ada@example.com" },
@@ -520,13 +517,22 @@ describe("handleSubmit with access settings", () => {
     );
   });
 
-  it("says the form stopped when the account's locked responses are at the plan's most", async () => {
+  it("says the form stopped when the account's extra responses are at the plan's most", async () => {
     const d = deps({ store: vi.fn(async () => ({ ok: false, error: "stopped" }) as const) });
     expect(await json(await handleSubmit(request(valid), d))).toEqual({
       status: 403,
       body: { ok: false, message: "This form stopped accepting responses." },
     });
     expect(d.completed).not.toHaveBeenCalled();
+  });
+
+  it("on Pro locks nothing, and takes 75,000 responses a month in all", async () => {
+    const d = deps({ plan: vi.fn(async () => "pro" as const) });
+    await handleSubmit(request(valid), d);
+    expect(d.store).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ responsesLimit: null, most: { month: 75_000 } }),
+    );
   });
 
   it("sets the answered cookie for a one-per-person form, and refuses a second response", async () => {

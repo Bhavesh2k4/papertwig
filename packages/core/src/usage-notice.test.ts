@@ -45,7 +45,7 @@ describe("views notices (slice 4b)", () => {
     expect(ViewsNoticePayload.safeParse(ok).success).toBe(true);
     expect(ViewsNoticePayload.safeParse({ ...ok, level: 90 }).success).toBe(false);
     expect(ViewsNoticePayload.safeParse({ ...ok, period: "12/2026" }).success).toBe(false);
-    const responses = { level: "stopped", used: 1, limit: 2, locked: 3 };
+    const responses = { level: "stopped", used: 1, limit: 2, extra: 3 };
     expect(ResponsesNoticePayload.parse(responses)).toEqual(responses);
     expect(ResponsesNoticePayload.safeParse({ ...responses, level: "full" }).success).toBe(false);
     const { level: _, ...alert } = ok;

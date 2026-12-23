@@ -6,7 +6,7 @@ import {
   inboxColumns,
   SEARCH_MAX,
 } from "@papertwig/core/inbox";
-import { lockedResponses } from "@papertwig/db/locked";
+import { extraResponses } from "@papertwig/db/extra-responses";
 import { listSubmissions } from "@papertwig/db/submission";
 import { Button, buttonVariants } from "@papertwig/ui/components/button";
 import { Card, CardContent } from "@papertwig/ui/components/card";
@@ -23,6 +23,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { heldOf } from "@/lib/held-notice.ts";
 import { withWorkspace } from "@/lib/server.ts";
 import { HeldNotice } from "../../../../held-notice";
 import { formState } from "../../../../status-dot";
@@ -53,13 +54,13 @@ export default async function ResponsesPage({
   const parsed = FormId.safeParse((await params).formId);
   if (!parsed.success) notFound();
   const query = InboxQuery.parse(await searchParams);
-  const { page, stopped, plan, owner } = await withWorkspace(async ({ db, workspace }) => ({
+  const { page, extra, stopped, plan, owner } = await withWorkspace(async ({ db, workspace }) => ({
     page: await listSubmissions(workspace.id, db, {
       formId: parsed.data,
       ...query,
       limit: INBOX_PAGE_SIZE,
     }),
-    stopped: (await lockedResponses(db, workspace.id, workspace.plan)).stopped,
+    ...(await extraResponses(db, workspace.id, workspace.plan)),
     plan: workspace.plan,
     // Export and Delete are the owner's (core canManageWorkspace); both check again.
     owner: canManageWorkspace(workspace.role),
@@ -100,7 +101,12 @@ export default async function ResponsesPage({
           ) : null}
         </div>
 
-        <HeldNotice held={{ responses: page.hidden }} stopped={stopped} plan={plan} owner={owner} />
+        <HeldNotice
+          held={{ over: heldOf(extra, plan).over, responses: page.hidden }}
+          stopped={stopped}
+          plan={plan}
+          owner={owner}
+        />
 
         <div className="flex flex-wrap items-end justify-between gap-3">
           <nav

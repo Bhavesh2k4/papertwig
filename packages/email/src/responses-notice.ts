@@ -1,4 +1,4 @@
-import { type EmailContent, escapeHtml } from "./magic-link.ts";
+import { type EmailContent, escapeHtml, SUPPORT_EMAIL } from "./magic-link.ts";
 
 // The owner's emails about their month's responses (Phase 9 slice 5): at 80%, at 100%, and
 // when their forms stopped accepting more. Plain HTML and text like the views notice; only
@@ -10,10 +10,10 @@ export function responsesNoticeEmail(input: {
   level: 80 | 100 | "stopped";
   used: number;
   limit: number;
-  /** Kept back past a month's limit, over all months. */
-  locked: number;
+  /** Past the limit: locked over all months, or on the largest plan this month's, shown. */
+  extra: number;
   planName: string;
-  /** The plan above theirs; null on the largest, where a new month unlocks them. */
+  /** The plan above theirs, which unlocks them; null on the largest, which locks none. */
   upgradeTo: string | null;
   /** The app's Plan page. */
   planUrl: string;
@@ -37,27 +37,30 @@ export function responsesNoticeEmail(input: {
 
 function wording(input: Parameters<typeof responsesNoticeEmail>[0]) {
   const { level, planName, upgradeTo } = input;
-  const [used, limit, locked] = [input.used, input.limit, input.locked].map((n) =>
-    number.format(n),
-  );
+  const [used, limit, extra] = [input.used, input.limit, input.extra].map((n) => number.format(n));
+  const contact = `Need this many every month? Write to ${SUPPORT_EMAIL} for custom pricing.`;
   if (level === "stopped") {
     return {
       subject: "Your forms stopped accepting responses",
-      lines: [
-        `You have ${locked} locked responses, the most ${planName} keeps. Your forms and waitlists are closed to new ones.`,
-        upgradeTo
-          ? `Nothing is lost. Upgrade to ${upgradeTo} to unlock them and open your forms again.`
-          : "Nothing is lost. Next month unlocks some of them and opens your forms again.",
-      ],
+      lines: upgradeTo
+        ? [
+            `You have ${extra} locked responses, the most ${planName} keeps. Your forms and waitlists are closed to new ones.`,
+            `Nothing is lost. Upgrade to ${upgradeTo} to unlock them and open your forms again.`,
+          ]
+        : [
+            `You’ve had ${used} responses this month, the most ${planName} takes. Your forms and waitlists are closed to new ones until next month.`,
+            `Nothing is lost, and you can see every response. ${contact}`,
+          ],
     };
   }
-  const later = upgradeTo ? `until you upgrade to ${upgradeTo}` : "until next month";
   if (level === 100) {
     return {
       subject: "You’ve reached this month’s responses",
       lines: [
         `You’ve had ${used} responses this month; ${planName} includes ${limit}.`,
-        `Your forms stay open and we keep every new response, but those past ${limit} are locked ${later}.`,
+        upgradeTo
+          ? `Your forms stay open and we keep every new response, but those past ${limit} are locked until you upgrade to ${upgradeTo}.`
+          : `Your forms stay open and you see every new response as usual. ${contact}`,
       ],
     };
   }
@@ -65,7 +68,9 @@ function wording(input: Parameters<typeof responsesNoticeEmail>[0]) {
     subject: "You’ve used 80% of this month’s responses",
     lines: [
       `You’ve had ${used} of the ${limit} responses ${planName} includes this month.`,
-      `Past ${limit}, your forms stay open and we keep every new response, but they are locked ${later}.`,
+      upgradeTo
+        ? `Past ${limit}, your forms stay open and we keep every new response, but they are locked until you upgrade to ${upgradeTo}.`
+        : `Past ${limit}, your forms stay open and you see every new response as usual. ${contact}`,
     ],
   };
 }

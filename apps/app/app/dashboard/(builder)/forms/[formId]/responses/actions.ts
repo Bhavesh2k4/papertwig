@@ -2,7 +2,7 @@
 
 import { canManageWorkspace, WORKSPACE_ERRORS } from "@papertwig/core";
 import { actionMessage, RESPONSE_ERRORS, ResponsesInput } from "@papertwig/core/inbox";
-import { PLANS } from "@papertwig/core/plans";
+import { lockedPast } from "@papertwig/core/plans";
 import {
   deleteSubmissions,
   markSubmissionsSpam,
@@ -56,7 +56,7 @@ export async function responsesAction(
       return { status: "done", message: actionMessage(action, n) };
     }
     const r = await restoreSubmissions(workspace.id, db, formId, ids, {
-      responsesLimit: PLANS[workspace.plan].limits.responses,
+      responsesLimit: lockedPast(workspace.plan),
       now: new Date(),
     });
     if (r.restored === 0) return { status: "error", message: RESPONSE_ERRORS.notFound };
@@ -64,7 +64,7 @@ export async function responsesAction(
     const hidden =
       r.overQuota === 0
         ? ""
-        : ` ${r.overQuota === 1 ? "1 is" : `${r.overQuota} are`} hidden: this month's responses are used up.`;
+        : ` ${r.overQuota === 1 ? "1 is" : `${r.overQuota} are`} locked: this month's responses are used up.`;
     return { status: "done", message: `${actionMessage(action, r.restored)}${hidden}` };
   });
 

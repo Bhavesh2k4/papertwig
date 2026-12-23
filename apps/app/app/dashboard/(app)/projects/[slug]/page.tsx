@@ -1,8 +1,8 @@
 import { canManageWorkspace, isLocked, PLANS, pagesHost } from "@papertwig/core";
 import { parseHomeRange, rangeStart, timeAgo } from "@papertwig/core/dashboard";
 import { countResponsesSince, formResponseStats, latestResponses } from "@papertwig/db/activity";
+import { extraResponses } from "@papertwig/db/extra-responses";
 import { listForms } from "@papertwig/db/form";
-import { lockedResponses } from "@papertwig/db/locked";
 import { listProjects } from "@papertwig/db/project";
 import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Button, buttonVariants } from "@papertwig/ui/components/button";
@@ -44,7 +44,7 @@ export default async function ProjectOverview({
       formResponseStats(workspace.id, db),
       latestResponses(workspace.id, db, 6, project.id),
       countResponsesSince(workspace.id, db, rangeStart(range, now), project.id),
-      lockedResponses(db, workspace.id, workspace.plan),
+      extraResponses(db, workspace.id, workspace.plan),
     ]);
     // The account's older projects (the pages Worker's rule).
     const limit = PLANS[workspace.plan].limits.projects;

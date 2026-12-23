@@ -18,11 +18,9 @@ function people(n: number): string {
 
 /** How the last week went, or null before any was sent. */
 function lastLine(digest: BoardSettings["digest"]): string | null {
-  if (!digest.week || (digest.sent === 0 && !digest.stoppedAt)) return null;
+  if (!digest.week || digest.sent === 0) return null;
   const sent = day.format(new Date(`${digest.week}T08:00:00Z`));
-  return digest.stoppedAt
-    ? `Sent ${sent} to ${people(digest.sent)}, then this month's emails ran out.`
-    : `Last sent ${sent} to ${people(digest.sent)}.`;
+  return `Last sent ${sent} to ${people(digest.sent)}.`;
 }
 
 export function DigestSettings({
@@ -54,7 +52,7 @@ export function DigestSettings({
         </p>
       )}
       {last ? <p>{last}</p> : null}
-      <p>Each email counts toward your monthly emails. People can unsubscribe in one click.</p>
+      <p>People can unsubscribe in one click.</p>
     </div>
   );
   return (

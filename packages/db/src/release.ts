@@ -1,15 +1,10 @@
-import { currentPeriod, nextPlan, PLANS, type PlanKey } from "@papertwig/core/plans";
-import {
-  type HiddenMonth,
-  type HiddenResponses,
-  nextRelease,
-  type ReleaseStep,
-} from "@papertwig/core/release";
+import { currentPeriod, lockedPast, PLANS } from "@papertwig/core/plans";
+import { type LockedMonth, nextRelease, type ReleaseStep } from "@papertwig/core/release";
 import { periodDays } from "@papertwig/core/usage-notice";
 import { canonicalEmail, newRefCode } from "@papertwig/core/waitlist-referral";
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
-import { ownerOf, returnedIn, workspacesOf } from "./account.ts";
+import { ownerOf, workspacesOf } from "./account.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { form } from "./schema/form.ts";
 import { submission } from "./schema/submission.ts";
@@ -19,8 +14,8 @@ import { fanOutResponses } from "./webhook-delivery.ts";
 import { userPlan, userPlans } from "./workspace.ts";
 
 // Unlocks the responses a plan's monthly limit hid (submission `over_quota`), once an upgrade
-// has room for them, or on the largest plan a new month (Phase 9 slice 5; ARCHITECTURE.md,
-// "What a limit held back"), for the jobs Worker. How many, and which month pays: core release.ts nextRelease.
+// has room for them (Phase 9 slice 5; ARCHITECTURE.md, "What a limit held back"), for the jobs
+// Worker. How many: core release.ts nextRelease.
 //
 // Not a tenant repository: the limit is the account's, so this goes by owner, over all their
 // workspaces. The owners come from the stored responses, never from input, and every
@@ -29,63 +24,39 @@ import { userPlan, userPlans } from "./workspace.ts";
 /** Responses shown in one transaction; an account with more takes several. */
 const STEP_ROWS = 100;
 
-type Hidden = Omit<HiddenResponses, "limit" | "monthly">;
-
-const rulesOf = (plan: PlanKey) => ({
-  limit: PLANS[plan].limits.responses,
-  monthly: nextPlan(plan) === null,
-});
-
-/** Every account's hidden responses by month, with its counts; or one account's. */
-async function readHidden(
-  db: Db | Tx,
-  period: string,
-  userId?: string,
-): Promise<Map<string, Hidden>> {
+/** Every account's locked responses by month, with that month's count; or one account's. */
+async function readLocked(db: Db | Tx, userId?: string): Promise<Map<string, LockedMonth[]>> {
   const only =
     userId === undefined ? sql`` : sql`and ${submission.workspaceId} in ${workspacesOf(userId)}`;
-  const result = await db.execute<{
-    user_id: string;
-    period: string;
-    hidden: number;
-    counted: number;
-    used: number;
-    returned: number;
-  }>(sql`
+  const result = await db.execute<LockedMonth & { user_id: string }>(sql`
     with held as (
       select workspace_id, to_char(created_at at time zone 'UTC', 'YYYY-MM') as period,
-        count(*) as hidden
+        count(*) as locked
       from ${submission} where status = 'over_quota' ${only}
       group by 1, 2
     ), account as (
-      select ${ownerOf(sql`held.workspace_id`)} as user_id, period, sum(hidden)::int as hidden
+      select ${ownerOf(sql`held.workspace_id`)} as user_id, period, sum(locked)::int as locked
       from held group by 1, 2
     )
-    select account.user_id, account.period, account.hidden,
-      coalesce(came.count, 0) as counted, coalesce(month.count, 0) as used,
-      ${returnedIn(sql`account.user_id`, period)} as returned
+    select account.user_id, account.period, account.locked, coalesce(came.count, 0) as used
     from account
     left join ${accountUsage} as came on came.user_id = account.user_id
       and came.metric = 'responses' and came.period = account.period
-    left join ${accountUsage} as month on month.user_id = account.user_id
-      and month.metric = 'responses' and month.period = ${period}
     where account.user_id is not null`);
-  const accounts = new Map<string, Hidden & { months: HiddenMonth[] }>();
-  for (const { user_id, used, returned, ...row } of result.rows) {
-    const account = accounts.get(user_id) ?? { period, used, returned, months: [] };
-    account.months.push({ period: row.period, used: row.counted, hidden: row.hidden });
-    accounts.set(user_id, account);
+  const accounts = new Map<string, LockedMonth[]>();
+  for (const { user_id, ...month } of result.rows) {
+    accounts.set(user_id, [...(accounts.get(user_id) ?? []), month]);
   }
   return accounts;
 }
 
 /** The accounts, as their owners' ids, with hidden responses there is now room for. */
-export async function accountsToRelease(db: Db, now: Date): Promise<string[]> {
-  const accounts = await readHidden(db, currentPeriod(now));
+export async function accountsToRelease(db: Db): Promise<string[]> {
+  const accounts = await readLocked(db);
   const plans = await userPlans(db, [...accounts.keys()]);
-  return [...accounts].flatMap(([userId, hidden]) => {
-    return nextRelease({ ...hidden, ...rulesOf(plans.get(userId) ?? "free") }) ? [userId] : [];
-  });
+  return [...accounts].flatMap(([userId, months]) =>
+    nextRelease(lockedPast(plans.get(userId) ?? "free"), months) ? [userId] : [],
+  );
 }
 
 /** `signups`: people added to a waitlist; `deliveries`: webhook deliveries to send. */
@@ -126,9 +97,9 @@ export async function releaseResponses(
         target: [accountUsage.userId, accountUsage.metric, accountUsage.period],
         set: { updatedAt: now },
       });
-    const account = (await readHidden(tx, period, userId)).get(userId);
+    const months = (await readLocked(tx, userId)).get(userId);
     const plan = await userPlan(tx, userId);
-    const step = account && nextRelease({ ...account, ...rulesOf(plan) });
+    const step = months && nextRelease(lockedPast(plan), months);
     if (!step) return null;
     const formIds = forms.map((f) => f.id);
     const rows = await showOldest(tx, userId, formIds, step);
@@ -165,8 +136,8 @@ type Shown = {
 };
 
 /**
- * The step's oldest responses on `formIds` (the locked forms), now accepted. Those from
- * earlier months are added to this month's count; a month's own were counted as they came.
+ * The step's oldest responses on `formIds` (the locked forms), now accepted. Their own month
+ * counted them as they came, so nothing is counted here.
  */
 async function showOldest(
   tx: Tx,
@@ -191,9 +162,8 @@ async function showOldest(
       and(
         hiddenOf(userId),
         inArray(submission.formId, formIds),
-        step.kind === "own"
-          ? and(gte(submission.createdAt, from), lt(submission.createdAt, until))
-          : lt(submission.createdAt, from),
+        gte(submission.createdAt, from),
+        lt(submission.createdAt, until),
       ),
     )
     .orderBy(asc(submission.createdAt), asc(submission.id))
@@ -205,18 +175,6 @@ async function showOldest(
     .update(submission)
     .set({ status: "accepted", alertedAt: null, joinRef: null })
     .where(and(hiddenOf(userId), inArray(submission.id, ids)));
-  if (step.kind === "returned") {
-    await tx
-      .update(accountUsage)
-      .set({ count: sql`${accountUsage.count} + ${rows.length}` })
-      .where(
-        and(
-          eq(accountUsage.userId, userId),
-          eq(accountUsage.metric, "responses"),
-          eq(accountUsage.period, step.period),
-        ),
-      );
-  }
   return rows;
 }
 

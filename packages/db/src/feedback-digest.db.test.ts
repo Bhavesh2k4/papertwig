@@ -6,12 +6,7 @@ import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getBoard, openBoard, saveBoardSettings, setBoardDigests } from "./feedback.ts";
-import {
-  advanceDigest,
-  queueBoardDigests,
-  stopDigest,
-  takeDigestBatch,
-} from "./feedback-digest.ts";
+import { advanceDigest, queueBoardDigests, takeDigestBatch } from "./feedback-digest.ts";
 import type { Db } from "./outbox.ts";
 import { createProject, type Project } from "./project.ts";
 import { user } from "./schema/auth.ts";
@@ -22,8 +17,8 @@ import { createTestDatabase } from "./test-database.ts";
 import { ensureWorkspace } from "./workspace.ts";
 
 // Acorn Feedback, slice 8: the board's weekly email. Who follows its ideas, what each
-// person's week holds, one job per board per week, picking up after the last person
-// emailed, and stopping when the month's emails run out.
+// person's week holds, one job per board per week, and picking up after the last person
+// emailed.
 
 const key = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(10))));
 // The week of Monday 21 December up to Monday 28 December 2026 (UTC).
@@ -186,7 +181,6 @@ describe("the Monday run", () => {
     expect((await getBoard(on.ws, db, on.p.id))?.digest).toMatchObject({
       week: "2027-01-04",
       sent: 0,
-      stoppedAt: null,
     });
   });
 });
@@ -269,7 +263,7 @@ describe("a week's batch", () => {
     expect(await batch(s)).toEqual({ state: "empty" });
   });
 
-  it("picks up after the last person emailed, and stops for good when emails run out", async () => {
+  it("picks up after the last person emailed", async () => {
     const s = await setup();
     const people = [await addVoter(s), await addVoter(s), await addVoter(s)].sort();
     const moved = await addIdea(s, "Export", { status: "shipped", at: IN_WEEK });
@@ -284,10 +278,6 @@ describe("a week's batch", () => {
     const second = await batch(s, 2);
     expect(second.state === "send" && second.recipients.map((r) => r.voterId)).toEqual([people[2]]);
     expect((await getBoard(s.ws, db, s.p.id))?.digest).toMatchObject({ week: WEEK, sent: 2 });
-
-    await db.transaction((tx) => stopDigest(tx, s.ws, s.boardId));
-    expect(await batch(s)).toEqual({ state: "gone" });
-    expect((await getBoard(s.ws, db, s.p.id))?.digest.stoppedAt).toBeInstanceOf(Date);
   });
 
   it("sends nothing once switched off, closed, or for another week", async () => {
@@ -325,8 +315,7 @@ describe("workspace isolation", () => {
       state: "gone",
     });
     await db.transaction((tx) => advanceDigest(tx, b.ws, a.boardId, v, 5));
-    await db.transaction((tx) => stopDigest(tx, b.ws, a.boardId));
-    expect((await getBoard(a.ws, db, a.p.id))?.digest).toMatchObject({ sent: 0, stoppedAt: null });
+    expect((await getBoard(a.ws, db, a.p.id))?.digest).toMatchObject({ sent: 0 });
     // B's followers count only B's people.
     expect((await getBoard(b.ws, db, b.p.id))?.digest.followers).toBe(0);
   });

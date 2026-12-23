@@ -1,4 +1,4 @@
-export { type Action, can, type Decision, isLocked } from "./entitlements.ts";
+export { type Action, can, canCreateWorkspace, type Decision, isLocked } from "./entitlements.ts";
 export {
   checkFileLink,
   FILE_LINK_SECONDS,
@@ -126,6 +126,9 @@ export {
 export {
   currentPeriod,
   type Limits,
+  lockedPast,
+  locksExtra,
+  MAX_WORKSPACES,
   nextPlan,
   PERIOD_PATTERN,
   PLANS,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canUpgrade, heldLines, lockedBanner } from "./held-notice.ts";
+import { canUpgrade, extraBanner, heldLines, heldOf } from "./held-notice.ts";
 
 describe("heldLines", () => {
   it("says nothing when nothing is held back", () => {
@@ -13,7 +13,7 @@ describe("heldLines", () => {
     ]);
     expect(heldLines({ signups: 300, emails: 12 }, "starter")).toEqual([
       "300 locked signups. Upgrade to Pro to unlock them and add them to the list.",
-      "12 people are waiting for their confirmation email, because the plan’s emails for the month were used up. They go out a few at a time after an upgrade or from next month on.",
+      "12 unlocked signups are waiting for their confirmation email. They go out a few at a time.",
     ]);
     expect(heldLines({ testimonials: 3 }, "free")).toEqual([
       "3 testimonials are hidden: the plan’s testimonials are all in use. They’re kept, and show after an upgrade or as others are deleted, oldest first.",
@@ -24,7 +24,9 @@ describe("heldLines", () => {
     const one = heldLines({ responses: 1, signups: 1, emails: 1, testimonials: 1 }, "free");
     expect(one).toHaveLength(4);
     for (const line of one) {
-      expect(line).toMatch(/^1 (locked response\.|locked signup\.|person is|testimonial is) /);
+      expect(line).toMatch(
+        /^1 (locked response\.|locked signup\.|unlocked signup is|testimonial is) /,
+      );
       expect(line).not.toMatch(/oldest first|They’re|a few/);
     }
   });
@@ -38,24 +40,35 @@ describe("heldLines", () => {
     const lines = heldLines({ responses: 5, signups: 5, emails: 5, testimonials: 5 }, "pro");
     expect(lines).toHaveLength(4);
     for (const line of lines) expect(line).not.toMatch(/upgrade/i);
-    expect(lines[0]).toBe("5 locked responses. They unlock from next month on, oldest first.");
+    // Locked on the plan before, until the job that unlocks them has run.
+    expect(lines[0]).toBe("5 locked responses. They are being unlocked now.");
+  });
+
+  it("on the largest plan says how far over the month is, and that they show", () => {
+    expect(heldOf(5, "starter")).toEqual({ responses: 5 });
+    expect(heldLines(heldOf(2_000, "pro"), "pro")).toEqual([
+      "2,000 responses more than Pro’s 25,000 this month. You see them all as usual.",
+    ]);
+    expect(heldLines(heldOf(1, "pro"), "pro")).toEqual([
+      "1 response more than Pro’s 25,000 this month. You see it as usual.",
+    ]);
   });
 });
 
-describe("lockedBanner", () => {
+describe("extraBanner", () => {
   it("says nothing with none locked", () => {
-    expect(lockedBanner(0, false, "free")).toBeNull();
+    expect(extraBanner(0, false, "free")).toBeNull();
   });
 
   it("counts them, and at the plan's most says the forms are closed and what opens them", () => {
-    expect(lockedBanner(2_000, false, "free")).toBe(
+    expect(extraBanner(2_000, false, "free")).toBe(
       "2,000 locked responses. Upgrade to Starter to unlock them.",
     );
-    expect(lockedBanner(5_000, true, "free")).toBe(
+    expect(extraBanner(5_000, true, "free")).toBe(
       "5,000 locked responses. Upgrade to Starter to unlock them. Your forms are closed until you upgrade to Starter: Free keeps no more than 5,000 locked responses.",
     );
-    expect(lockedBanner(150_000, true, "pro")).toContain(
-      "Your forms are closed until next month: Pro keeps no more than 150,000 locked responses.",
+    expect(extraBanner(50_000, true, "pro")).toBe(
+      "50,000 responses more than Pro’s 25,000 this month. You see them all as usual. Your forms are closed until next month: Pro takes no more than 75,000 responses a month.",
     );
   });
 });

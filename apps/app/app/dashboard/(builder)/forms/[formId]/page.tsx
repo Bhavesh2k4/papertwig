@@ -8,9 +8,9 @@ import {
 } from "@papertwig/core";
 import { effectiveQrStyle } from "@papertwig/core/qr";
 import { WEBHOOK_EVENT } from "@papertwig/core/webhook-rules";
+import { extraResponses } from "@papertwig/db/extra-responses";
 import { getForm } from "@papertwig/db/form";
 import { getQrStyle } from "@papertwig/db/form-qr";
-import { lockedResponses } from "@papertwig/db/locked";
 import { listWebhookEndpoints } from "@papertwig/db/webhook";
 import { listWebhookForms } from "@papertwig/db/webhook-forms";
 import type { Metadata } from "next";
@@ -65,7 +65,7 @@ export default async function FormBuilderPage({
         }),
       canManage: canManageWorkspace(workspace.role),
     };
-    const { stopped } = await lockedResponses(db, workspace.id, workspace.plan);
+    const { stopped } = await extraResponses(db, workspace.id, workspace.plan);
     return { form, plan: workspace.plan, qrStyle, webhooks, stopped };
   });
   if (!found) notFound();

@@ -91,16 +91,14 @@ test("join a waitlist, confirm by opening the emailed link, and join again unnot
   await reader.goto(link.replace("?token=", "?t="));
   await expect(reader.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
 
-  // Without JavaScript the page says so and waits; its button confirms, by keyboard.
+  // Without JavaScript the page waits; its button confirms, by keyboard.
   const other = uniqueEmail("wl-plain");
   await join(other);
   const plain = await browser.newContext({ javaScriptEnabled: false });
   const still = await plain.newPage();
   await still.goto(await sealedLinkFor("waitlist.verify_email", other));
-  await expect(still.getByRole("heading", { name: "Confirm your email" })).toBeVisible();
-  await expect(
-    still.getByText("Confirming your spot on Launch… If nothing happens, press the button."),
-  ).toBeVisible();
+  await expect(still.getByRole("heading", { name: "Confirming your email…" })).toBeVisible();
+  await expect(still.getByRole("link", { name: "Remove this email" })).toBeVisible();
   expect((await entries()).find((e) => e.email === other.toLowerCase())?.verified).toBe(false);
   await still.getByRole("button", { name: "Confirm my email" }).focus();
   await still.keyboard.press("Enter");

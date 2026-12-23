@@ -93,13 +93,13 @@ export async function releaseHidden(deps: ReleaseDeps): Promise<void> {
 }
 
 export type HeldEmailDeps = {
-  /** Accounts with an email held back and room for it, and one email for one (db held-email.ts). */
+  /** Accounts with an unlocked signup not emailed yet, and one email for one (db held-email.ts). */
   emailsDue: () => Promise<string[]>;
   sendHeldEmail: (account: string) => Promise<string | null>;
   later: Later;
 };
 
-/** Queues up to `most` of the confirmation emails held back, shared among the accounts. */
+/** Queues up to `most` of the unlocked signups' confirmation emails, shared among the accounts. */
 export async function sendHeldEmails(deps: HeldEmailDeps, most: number): Promise<void> {
   let queued = 0;
   if (most > 0) {

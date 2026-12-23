@@ -14,7 +14,7 @@ import { hiddenFromLink } from "@papertwig/core/form-recall";
 import { formUrl, pagesHost } from "@papertwig/core/pages-url";
 import { PLANS } from "@papertwig/core/plans";
 import { readRefCode } from "@papertwig/core/waitlist-referral";
-import { lockedResponses } from "@papertwig/db/locked";
+import { extraResponses } from "@papertwig/db/extra-responses";
 import { countResponses } from "@papertwig/db/public-submission";
 import { workspacePlan } from "@papertwig/db/workspace";
 import { MadeWith } from "@papertwig/ui/form";
@@ -49,8 +49,8 @@ export const loadForm = cache(async (formSlug: string) => {
     const locked = isLocked(form.olderProjects, PLANS[plan].limits.projects);
     const cap = settingsOf(definition).maxResponses;
     const responses = cap && !locked ? await countResponses(db, form.workspaceId, form.formId) : 0;
-    // As many locked responses as the plan keeps: every form of the account stops (slice 5).
-    const { stopped } = await lockedResponses(db, form.workspaceId, plan);
+    // As many extra responses as the plan takes: every form of the account stops (slice 5).
+    const { stopped } = await extraResponses(db, form.workspaceId, plan);
     return { ...form, definition, responses, locked, stopped };
   });
 });

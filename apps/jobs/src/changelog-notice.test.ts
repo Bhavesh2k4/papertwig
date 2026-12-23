@@ -39,10 +39,8 @@ function setup(batch: NoticeBatch, over: Partial<ChangelogNoticeDeps> = {}) {
   const base = {
     from: "Papertwig <hi@mail.papertwig.com>",
     plan: vi.fn(async (): Promise<PlanKey> => "starter"),
-    takeEmail: vi.fn(async () => true),
     noticeBatch: vi.fn(async () => batch),
     recordNotices: vi.fn(async () => {}),
-    stopNotices: vi.fn(async () => {}),
     queueNotice: vi.fn(async () => "0190a000-0000-7000-8000-0000000000ee"),
     sendBatch: vi.fn(async (_m: BatchMessage[], _k: string) => ({ ok: true as const })),
     voterKey,
@@ -76,7 +74,6 @@ describe("changelog.notify", () => {
         stop.searchParams.get("t"),
       ),
     ).toBe(voterId(0));
-    expect(t.deps.takeEmail).toHaveBeenCalledTimes(2);
     expect(t.deps.recordNotices).toHaveBeenCalledWith(tx, WS, POST, [voterId(0), voterId(1)]);
     expect(t.deps.queueNotice).not.toHaveBeenCalled();
   });
@@ -89,7 +86,6 @@ describe("changelog.notify", () => {
       const t = setup(batch);
       await t.run();
       expect(t.deps.sendBatch).not.toHaveBeenCalled();
-      expect(t.deps.takeEmail).not.toHaveBeenCalled();
       expect(t.deps.queueNotice).not.toHaveBeenCalled();
     }
   });
@@ -107,20 +103,6 @@ describe("changelog.notify", () => {
     await t.run();
     expect(t.deps.sendBatch.mock.calls[0]?.[0]).toHaveLength(NOTICE_BATCH);
     expect(t.deps.later).toHaveBeenCalledWith({ id: "0190a000-0000-7000-8000-0000000000ee" }, 0);
-  });
-
-  it("stops when the month's emails run out: sends those taken, marks the post", async () => {
-    const takeEmail = vi.fn(async () => takeEmail.mock.calls.length <= 1);
-    const t = setup(sending(NOTICE_BATCH), { takeEmail });
-    await t.run();
-    expect(t.deps.sendBatch.mock.calls[0]?.[0]).toHaveLength(1);
-    expect(t.deps.recordNotices).toHaveBeenCalledWith(tx, WS, POST, [voterId(0)]);
-    expect(t.deps.stopNotices).toHaveBeenCalledWith(tx, WS, POST);
-    expect(t.deps.queueNotice).not.toHaveBeenCalled();
-    const none = setup(sending(3), { takeEmail: vi.fn(async () => false) });
-    await none.run();
-    expect(none.deps.sendBatch).not.toHaveBeenCalled();
-    expect(none.deps.stopNotices).toHaveBeenCalled();
   });
 
   it("retries a failed send without recording anyone; a refused request fails for good", async () => {

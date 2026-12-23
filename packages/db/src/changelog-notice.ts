@@ -142,7 +142,7 @@ export async function takeNoticeBatch(
   };
 }
 
-/** These voters were emailed about the post; the stop note goes, as emails went out. */
+/** These voters were emailed about the post. */
 export async function recordNotices(
   tx: Tx,
   workspaceId: string,
@@ -154,18 +154,6 @@ export async function recordNotices(
     .insert(changelogNotice)
     .values(voterIds.map((voterId) => ({ workspaceId, postId, voterId })))
     .onConflictDoNothing();
-  await tx
-    .update(changelogPost)
-    .set({ noticeStoppedAt: null })
-    .where(and(eq(changelogPost.workspaceId, workspaceId), eq(changelogPost.id, postId)));
-}
-
-/** The month's emails ran out: the owner sees it on the post. */
-export async function stopNotices(tx: Tx, workspaceId: string, postId: string): Promise<void> {
-  await tx
-    .update(changelogPost)
-    .set({ noticeStoppedAt: sql`now()` })
-    .where(and(eq(changelogPost.workspaceId, workspaceId), eq(changelogPost.id, postId)));
 }
 
 /**

@@ -67,8 +67,8 @@ removal on paid plans.
 **Publishing:** draft and published versions; editing a live form never breaks old
 responses.
 
-**Responses:** table, detail view, search, CSV export, delete, email alert on new
-response and signed webhooks (both on every plan). Uploaded files and signatures are kept
+**Responses:** table, detail view, search, CSV export, delete, signed webhooks
+(every plan) and an email alert on every response (paid plans). Uploaded files and signatures are kept
 in R2 and opened from the dashboard by short-lived links.
 
 **Form analytics:** views, starts, completions, completion rate and drop-off per
@@ -88,8 +88,8 @@ disposable email domains.
 **Acceptance examples**
 
 - Given a published form, when a visitor submits valid answers, then the owner
-  sees the response and it is in the next daily summary email (and in an email of its own
-  if the owner switched that on for the form).
+  sees the response and it is in the next daily summary email (on a paid plan also in an
+  email of its own, if the owner switched that on for the form).
 - Given a double click or retry, then only one response is stored.
 - Given a Free workspace over its cap, then the response is stored, locked and
   counted, and the owner is asked to upgrade. The visitor sees success.
@@ -117,11 +117,11 @@ disposable email domains.
 - Statuses: open, planned, in progress, shipped, declined; roadmap view by status.
 - A changelog post links the ideas it shipped (up to 20); publishing marks them shipped and,
   on paid plans, emails their verified voters and authors once per post, 10 minutes later
-  (counts against the email allowance; one-click unsubscribe per project).
+  (one-click unsubscribe per project).
 - Comments from verified people; the owner hides or deletes them.
 - Email digests, off until the owner switches them on per board (paid plans): weekly on
   Mondays, to verified voters, commenters and authors, with the week's new posts and the
-  ideas they follow that moved; counted against the email allowance, one-click
+  ideas they follow that moved; one-click
   unsubscribe (the same as the shipped emails').
 - Webhook on new post, new idea, new comment and status change.
 
@@ -152,77 +152,92 @@ disposable email domains.
 
 ## Plans
 
-Prices and limits set by the owner on 2026-12-23 (Phase 9) from
+Prices set by the owner on 2026-12-23, limits on 2026-12-24 (Phase 9; DECISIONS), from
 `docs/research/microeconomics.md`: 29 rivals' prices, what each event costs us, and 1 to
 10,000 users. To change one, change `plans.ts` and this table; a price also changes on its
 product in Dodo, and people already paying keep the price they bought at (DECISIONS
-2026-12-23). Email is the cost that grows with use, so it has its own allowance. Most other
-caps cost us little and exist to limit abuse and to nudge upgrades.
+2026-12-23).
+
+What the plan cards show, on `/pricing` and Settings › Plan and usage:
 
 | | Free | Starter | Pro |
 |---|---|---|---|
 | Price | $0 | $12/mo or $120/yr | $29/mo or $290/yr |
-| Workspaces | 1 | 3 | 5 |
-| Invites (people, across all workspaces) | none | 3 | 10 |
-| Extra seats (more invites) | none | $3/mo or $25/yr each, up to 20 | $3/mo or $25/yr each, up to 20 |
 | Projects | 1 | 3 | 20 |
-| Responses per month (waitlist signups included) | 1,000 | 10,000 | 100,000 |
-| Locked responses kept, past the month's | 5,000 | 25,000 | 150,000 |
-| Page and widget views per month | 50,000 | 250,000 | 1,000,000 |
-| Emails per month | 250 | 5,000 | 10,000 |
-| Extra emails (not on sale yet: Phase 9 slice 6) | none | $10 per 5,000/mo | $10 per 5,000/mo |
+| Responses a month (waitlist signups included) | 1,000 | 10,000 | 25,000 |
 | Testimonials | 15 | 1,000 | 10,000 |
-| Custom domains | 0 | 1 | 5, then $3/mo or $25/yr each, up to 20 (one per project) |
-| Webhooks | 1 | 3 | 5 |
 | File storage (uploads and signatures) | 1 GB | 10 GB | 100 GB |
 | Largest file | 10 MB | 25 MB | 25 MB |
-| Files per submission, in total | 25 MB | 100 MB | 100 MB |
-| Password on a form, QR code design, an email on every response | yes | yes | yes |
-| Redirect after submitting, share image, favicon | no | yes | yes |
-| Thank-you, shipped-idea and weekly voter emails | no | yes | yes |
-| Badge | yes | removable | removable |
-| Connect your own AI (MCP server) | no | yes | yes |
+| Teammates (people invited, across all workspaces) | none | 3 | 10 |
+| Custom domains | none | 1 | 5 |
+| Webhooks | 1 | 3 | 5 |
+| Remove badge, own branding (redirect, share image, favicon), MCP | no | yes | yes |
+
+One line under the cards: another teammate is $3 a month or $25 a year (Starter and Pro, up
+to 20); another custom domain is $3 a month or $25 a year (Pro only, up to 20, one per
+project).
+
+**Fair use.** On the `/fair-use` page, linked from both, not on the cards:
+
+| | Free | Starter | Pro |
+|---|---|---|---|
+| Page and widget views a month | 50,000 | 250,000 | 1,000,000 |
+| Responses taken past the month's | 5,000, locked | 25,000, locked | 50,000 a month, shown |
+| Files in one response, in total | 25 MB | 100 MB | 100 MB |
+| AI (MCP) calls a minute | none | 30 | 60 |
+| AI (MCP) calls a day | none | 1,000 | 5,000 |
+
+Workspaces aren't a plan limit: an account may own 20 on any plan (`MAX_WORKSPACES`), to
+limit abuse.
 
 **Who pays** (owner, 2026-12-16). The account (the person) pays, not the workspace. Their
 plan covers every workspace they own, and every limit in the table counts all of their
-workspaces together (one allowance of responses, emails, storage and so on, not one per
+workspaces together (one allowance of responses, storage and so on, not one per
 workspace). Invites are people in total across those workspaces (members and invites still
 waiting), called seats on screen. Extra seats follow the plan's interval; more are charged
 for the rest of the period now, fewer apply at the renewal, and nobody is removed.
 
-**Emails.** Every plan gets a daily digest of new responses; those summaries and sign-in
-links do not count against the allowance (the boards' weekly emails to voters do, below).
-Waitlist and voter confirmations count. Every plan can also switch on an email for every
-response, per form and off at first, which counts too: a waitlist with it on uses two
-emails a signup. Paid plans can also send a thank-you email to the person who responded
-(forms with an Email question, not waitlists), and email the voters of ideas a
-changelog post shipped (Phase 7 slice 7) and the boards' weekly emails to the people who
-follow their ideas (slice 8), which all count. Later (not in Phase 7 slice 1b, owner
-2026-12-18): Acorn Feedback does not send a voter a second verification if the same browser
-already confirmed that email on the same project's waitlist (the email alone is not proof:
-anyone could type it). Over the allowance, new
-signups, votes and comments are saved and their confirmations wait (below), and there is no
-surprise bill (owner confirmed). Not built yet: the email pack
-(Phase 9 slice 6; until then paid accounts stop at their allowance too).
+**Emails** (owner, 2026-12-24). No plan has a monthly limit on emails, and none waits because
+of one. What differs is who gets which:
+
+| | Free | Starter | Pro |
+|---|---|---|---|
+| The person: confirmation of a signup, vote or comment | yes | yes | yes |
+| The owner: daily summary | yes | yes | yes |
+| The owner: an email on every response (per form, off at first) | no | yes | yes |
+| The person: thank-you (forms with an Email question, not waitlists) | no | yes | yes |
+| Voters: their idea shipped, and the board's weekly update | no | yes | yes |
+
+What stops spam instead: the bot check and tries per minute on every form; a new
+confirmation link at most every 10 minutes per address; no email on every response, and no
+thank-you, past 100 responses to a form in an hour; one thank-you a day per address. Later
+(owner 2026-12-18): Acorn Feedback does not send a voter a second verification if the same
+browser already confirmed that email on the same project's waitlist (the email alone is not
+proof: anyone could type it).
+
+**Confirming** (owner, 2026-12-24). Opening the emailed link is all: the page confirms by
+itself, with no button and no second email. (Without JavaScript, or after too many tries,
+there is a button.) The link can be opened again for 7 days.
 
 **Past a limit** (Phase 9 slice 5; owner, 2026-12-24). What people send is kept, up to a
-point, and comes back by itself. The dashboard says how much waits.
+point, and visitors see no difference until then. The dashboard says how many are extra.
 
-| | Past the limit | Comes back |
+| | Past the limit | Then |
 |---|---|---|
-| Responses, waitlist signups included | kept, locked; the form stays open. At 5,000 locked (Starter 25,000, Pro 150,000) all the account's forms close | on an upgrade, within minutes, oldest first; closed forms open again at once. Each new month starts from zero but unlocks nothing, except on Pro, which has no plan above it. They go to webhooks and into the next daily summary; signups join the end of the line |
-| Confirmation emails (waitlists, votes, comments) | the person is saved, the email waits | after an upgrade or in the new month, with a fresh 7-day link; about 50 a day for all customers together until our email plan grows, and never more than 60 days after they signed up |
+| Responses on Free and Starter, signups included | saved but locked; the form stays open. At 5,000 locked (Starter 25,000) all the account's forms close | an upgrade unlocks them within minutes, oldest first, and opens closed forms at once. A new month starts from zero but unlocks nothing |
+| Responses on Pro | shown as usual, with a warning and "Contact us for custom pricing". At 50,000 past the month's (75,000 in all) all the account's forms close | forms open again next month. We don't build a bigger plan |
 | Testimonials from visitors | kept, hidden, up to 1,000 an account; then the form says it is full | oldest first: after an upgrade, or as others are deleted |
 
 An upgrade counts nothing twice: 3,000 responses in a month on Free show as 3,000 of 10,000 on
-Starter, and earlier months' don't count again. A month's own total still can't pass the new
-plan's limit: of 12,000 in a month, Starter shows 10,000. What a new month gives back (emails
-on every plan, responses on Pro) uses at most half of it, so new ones have the other half.
+Starter. A month's own total still can't pass Starter's limit: of 12,000 in a month, it shows
+10,000; Pro shows them all. Unlocked responses go to webhooks and into the next daily summary.
+Unlocked signups join the end of the line and then get their confirmation email, a few an hour
+for all customers together until Phase 9 slice 7, and none more than 60 days after they signed
+up.
 
 The owner gets an email at 80% and at 100% of the month's responses, and when the forms close
-(each up to an hour late, and not counted as one of their emails). Spam that passes the bot
-check counts too, so it could close someone's forms. Other emails over the allowance (thank-yous, an email for every response, shipped
-ideas, the weekly one) are not sent later.
+(each up to an hour late). Spam that passes the bot check counts too, so it could close
+someone's forms.
 
 **Views.** One load of a public page (form, waitlist, board, changelog, wall) or of an
 embedded widget's content. Not counted: the owner's dashboard, previews, known bots,

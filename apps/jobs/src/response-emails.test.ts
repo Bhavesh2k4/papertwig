@@ -44,7 +44,6 @@ function setup({
   const send = vi.fn(
     async (_m: { to: string; subject: string }, _k: string): Promise<SendResult> => ({ ok: true }),
   );
-  const takeEmail = vi.fn(async () => true);
   const reads: unknown[][] = [];
   const deps: ResponseEmailDeps = {
     send,
@@ -55,7 +54,6 @@ function setup({
       { userId: "u2", email: "other@example.test" },
     ],
     plan: async () => planKey,
-    takeEmail,
     readResponse: async (...args) => {
       reads.push(args.slice(1));
       return found;
@@ -64,11 +62,11 @@ function setup({
     addressAnsweredBetween: async () => false,
     ...over,
   };
-  return { handlers: responseEmailHandlers(deps), send, takeEmail, reads };
+  return { handlers: responseEmailHandlers(deps), send, reads };
 }
 
 describe("response.notify handler (slice 4b)", () => {
-  it("emails each owner a link, one email of the month each, keyed by job and owner", async () => {
+  it("emails each owner a link, keyed by job and owner", async () => {
     const t = setup();
     await t.handlers["response.notify"](job("response.notify"), tx);
     expect(t.reads).toEqual([
@@ -84,29 +82,21 @@ describe("response.notify handler (slice 4b)", () => {
       }),
       "response-notify/0190a000-0000-7000-8000-000000000001/u2",
     );
-    expect(t.takeEmail).toHaveBeenCalledTimes(2);
   });
 
-  it("emails on Free too, from the month's emails (owner, 2026-12-23)", async () => {
-    const t = setup({ planKey: "free" });
-    await t.handlers["response.notify"](job("response.notify"), tx);
-    expect(t.send).toHaveBeenCalledTimes(2);
-    expect(t.takeEmail).toHaveBeenCalledTimes(2);
-  });
-
-  it("sends nothing when gone, not accepted or switched off", async () => {
+  it("sends nothing on Free, when gone, not accepted or switched off", async () => {
     for (const t of [
+      setup({ planKey: "free" }), // a paid feature (owner, 2026-12-24)
       setup({ found: null }),
       setup({ found: response({ status: "spam" }) }),
       setup({ found: response({ schema: definition({}) }) }),
     ]) {
       await t.handlers["response.notify"](job("response.notify"), tx);
       expect(t.send).not.toHaveBeenCalled();
-      expect(t.takeEmail).not.toHaveBeenCalled();
     }
   });
 
-  it("stops past the hourly cap and when the month's emails run out", async () => {
+  it("stops past the hourly cap", async () => {
     const capped = setup({ acceptedBetween: async () => RESPONSE_EMAILS_PER_HOUR });
     await capped.handlers["response.notify"](job("response.notify"), tx);
     expect(capped.send).not.toHaveBeenCalled();
@@ -114,11 +104,6 @@ describe("response.notify handler (slice 4b)", () => {
     const under = setup({ acceptedBetween: async () => RESPONSE_EMAILS_PER_HOUR - 1 });
     await under.handlers["response.notify"](job("response.notify"), tx);
     expect(under.send).toHaveBeenCalledTimes(2);
-
-    const once = vi.fn(async () => once.mock.calls.length === 1);
-    const short = setup({ takeEmail: once });
-    await short.handlers["response.notify"](job("response.notify"), tx);
-    expect(short.send).toHaveBeenCalledTimes(1);
   });
 
   it("refuses a bad payload or a row without a workspace", async () => {
@@ -145,10 +130,9 @@ describe("response.thank_you handler (slice 4b)", () => {
       }),
       "response-thanks/0190a000-0000-7000-8000-000000000001",
     );
-    expect(t.takeEmail).toHaveBeenCalledOnce();
   });
 
-  it("checks the same address that day, before taking an email", async () => {
+  it("sends one a day to the same address", async () => {
     const asked = vi.fn(async () => true);
     const t = setup({ addressAnsweredBetween: asked });
     await t.handlers["response.thank_you"](job("response.thank_you"), tx);
@@ -161,17 +145,15 @@ describe("response.thank_you handler (slice 4b)", () => {
       before: new Date(at),
     });
     expect(t.send).not.toHaveBeenCalled();
-    expect(t.takeEmail).not.toHaveBeenCalled();
   });
 
-  it("skips waitlists, Free, no or a bad address, and an empty allowance", async () => {
+  it("skips waitlists, Free, and no or a bad address", async () => {
     for (const t of [
       setup({ found: response({ kind: "waitlist" }) }),
       setup({ planKey: "free" }),
       setup({ found: response({ answers: {} }) }),
       setup({ found: response({ answers: { mail: "not an address" } }) }),
       setup({ found: response({ schema: definition({ thankYou: { message: "Hi" } }) }) }),
-      setup({ takeEmail: vi.fn(async () => false) }),
     ]) {
       await t.handlers["response.thank_you"](job("response.thank_you"), tx);
       expect(t.send).not.toHaveBeenCalled();

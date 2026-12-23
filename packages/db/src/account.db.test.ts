@@ -11,7 +11,6 @@ import type { Db } from "./outbox.ts";
 import { accountProjectCount, createProject, listProjects } from "./project.ts";
 import { storeSubmission } from "./public-submission.ts";
 import { insertUpload } from "./public-upload.ts";
-import { takeEmail } from "./public-waitlist.ts";
 import { member, organization, user } from "./schema/auth.ts";
 import { subscription } from "./schema/billing.ts";
 import { outbox } from "./schema/outbox.ts";
@@ -213,21 +212,6 @@ describe("responses", () => {
     const deleted = await deleteWorkspace(b, db, key);
     expect(deleted.ok).toBe(true);
     expect(await accountMonth(a.ws, db, "responses", PERIOD)).toBe(2);
-  });
-});
-
-describe("emails", () => {
-  it("take from one allowance across the owner's workspaces", async () => {
-    const a = await person();
-    const b = await secondWorkspace(a.userId);
-    const other = await person();
-    const take = (ws: string) => db.transaction((tx) => takeEmail(tx, ws, PERIOD, 2));
-    expect(await take(a.ws)).toBe(true);
-    expect(await take(b)).toBe(true);
-    expect(await take(a.ws)).toBe(false);
-    expect(await take(other.ws)).toBe(true);
-    expect(await accountMonth(a.ws, db, "emails", PERIOD)).toBe(2);
-    expect(await getUsage(b, db, "emails", PERIOD)).toBe(1);
   });
 });
 

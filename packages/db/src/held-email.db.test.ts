@@ -1,32 +1,24 @@
-import { currentPeriod, importSealKey, unseal } from "@papertwig/core";
+import { importSealKey, unseal } from "@papertwig/core";
 import { isDisposableEmail } from "@papertwig/core/disposable-email";
 import { templateForm } from "@papertwig/core/form-templates";
 import type { PagesSite } from "@papertwig/core/pages-url";
-import { PLANS } from "@papertwig/core/plans";
 import { HELD_EMAIL_DAYS } from "@papertwig/core/release";
-import { voteLink } from "@papertwig/core/vote";
-import { hashVerifyToken, newVerifyToken, VERIFY_RESEND_AFTER_MS } from "@papertwig/core/waitlist";
+import { hashVerifyToken, newVerifyToken } from "@papertwig/core/waitlist";
 import { linkToken, statusLink } from "@papertwig/core/waitlist-status";
 import { and, asc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addAccountUsage } from "./account.ts";
-import { openBoard, setIdeaStatus } from "./feedback.ts";
 import { createForm, publishForm } from "./form.ts";
-import { accountsWithHeldEmails, holdEntry, holdVoter, sendHeldEmail } from "./held-email.ts";
+import { accountsWithHeldEmails, sendHeldEmail } from "./held-email.ts";
 import type { Db } from "./outbox.ts";
 import { createProject } from "./project.ts";
-import { submitIdea } from "./public-board.ts";
-import { commentByEmail } from "./public-comment.ts";
 import { storeSubmission } from "./public-submission.ts";
-import { confirmVoter, voteByEmail } from "./public-vote.ts";
 import { verifyEntry } from "./public-waitlist.ts";
 import { releaseResponses } from "./release.ts";
 import { member, organization, user } from "./schema/auth.ts";
 import { subscription } from "./schema/billing.ts";
-import { comment, vote, voter } from "./schema/feedback.ts";
 import { outbox } from "./schema/outbox.ts";
 import { submission } from "./schema/submission.ts";
 import { waitlistEntry } from "./schema/waitlist.ts";
@@ -35,9 +27,8 @@ import { createTestDatabase } from "./test-database.ts";
 import { readWaitlistPage } from "./waitlist-owner.ts";
 import { ensureWorkspace } from "./workspace.ts";
 
-// Phase 9 slice 5: a confirmation email the month had no room for goes out later, once,
-// with a fresh link; and a waitlist signup that was hidden joins the list, and gets its
-// first link the same way.
+// Phase 9 slice 5: a waitlist signup that was locked joins the list when an upgrade unlocks
+// it, and then gets its confirmation email, once.
 
 const key = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(7))));
 const SITE: PagesSite = { protocol: "https:", hostSuffix: ".pages.test" };
@@ -45,7 +36,6 @@ const NOW = new Date();
 const HOUR = 60 * 60 * 1000;
 const ago = (ms: number) => new Date(NOW.getTime() - ms);
 const daysAgo = (days: number) => ago(days * 24 * HOUR);
-const FREE = PLANS.free.limits; // 250 emails a month
 
 let drop: () => Promise<void>;
 let url: string;
@@ -146,8 +136,13 @@ async function join(
   return { token, url: link, ...out };
 }
 
-/** The jobs Worker found no email left for this link. */
-const noEmailLeft = (ws: string, link: string) => db.transaction((tx) => holdEntry(tx, ws, link));
+/** Locked signups, longest ago first, that the month then has room for. */
+async function unlocked(f: Live, userId: string, ...emails: string[]) {
+  for (const [i, email] of emails.entries()) {
+    await join(f, email, { hidden: true, now: ago((emails.length - i) * HOUR) });
+  }
+  expect((await releaseResponses(db, userId, NOW))?.signups).toBe(emails.length);
+}
 
 async function entryOf(f: Live, email: string) {
   const [row] = await db
@@ -169,8 +164,6 @@ const listed = async (f: Live) =>
 const confirm = async (f: Live, token: string | null) =>
   verifyEntry(db, f.slug, await hashVerifyToken(token ?? ""), NOW, isDisposableEmail);
 
-const emailsUsed = (ws: string, n: number) =>
-  addAccountUsage(db, ws, "emails", currentPeriod(NOW), n);
 const due = async (userId: string) => (await accountsWithHeldEmails(db, NOW)).includes(userId);
 const send = (userId: string, on: Db = db) => sendHeldEmail(on, key, SITE, userId, NOW);
 
@@ -185,18 +178,14 @@ async function jobOf(id: string | null) {
   return { topic: row.topic, workspaceId: row.workspaceId, data, token: linkToken(data.url) };
 }
 
-describe("a signup whose email the month had no room for", () => {
-  it("gets one fresh link once there are emails again, and it confirms them", async () => {
+describe("an unlocked signup's email", () => {
+  it("carries one link, which confirms it, and the owner sees it wait until then", async () => {
     const { userId, ws } = await person();
     const f = await liveWaitlist(ws);
-    const { token, url: first } = await join(f, "ada@example.test");
-    await emailsUsed(ws, FREE.emails);
-    await noEmailLeft(ws, first);
-    expect((await entryOf(f, "ada@example.test")).verifyHeldAt).toBeInstanceOf(Date);
-    expect(await due(userId)).toBe(false);
-    expect((await readWaitlistPage(ws, db, { formId: f.id, limit: 10, leaders: 5 }))?.held).toBe(1);
-
-    await upgrade(userId);
+    const held = async () =>
+      (await readWaitlistPage(ws, db, { formId: f.id, limit: 10, leaders: 5 }))?.held;
+    await unlocked(f, userId, "ada@example.test");
+    expect(await held()).toBe(1);
     expect(await due(userId)).toBe(true);
     const job = await jobOf(await send(userId));
     expect(job).toMatchObject({
@@ -205,50 +194,26 @@ describe("a signup whose email the month had no room for", () => {
       data: { email: "ada@example.test", formName: "Launch" },
     });
     expect(new URL(job.data.url).origin).toBe(`https://${f.slug}.pages.test`);
-    // Nobody is sent two: the mark is off, and the link never sent works no more.
-    expect(await send(userId)).toBeNull();
+    // Nobody is sent two: the mark is off.
+    expect(await held()).toBe(0);
     expect(await due(userId)).toBe(false);
-    expect(await confirm(f, token)).toBeNull();
+    expect(await send(userId)).toBeNull();
     expect(await confirm(f, job.token)).toEqual({ formName: "Launch" });
-    expect((await readWaitlistPage(ws, db, { formId: f.id, limit: 10, leaders: 5 }))?.held).toBe(0);
   });
 
-  it("waits again when the month's emails run out before it goes", async () => {
+  it("isn't sent when they join again first: that sent them a link", async () => {
     const { userId, ws } = await person();
     const f = await liveWaitlist(ws);
-    await noEmailLeft(ws, (await join(f, "bo@example.test")).url);
-    const { data } = await jobOf(await send(userId));
-    await noEmailLeft(ws, data.url);
-    expect((await jobOf(await send(userId))).data.email).toBe("bo@example.test");
-  });
-
-  it("is not marked by an older link's job, nor sent to after joining again", async () => {
-    const { userId, ws } = await person();
-    const f = await liveWaitlist(ws);
-    const { url: first } = await join(f, "cy@example.test", { now: ago(VERIFY_RESEND_AFTER_MS) });
-    await noEmailLeft(ws, first);
-    // They join again: that makes a new link and its own job, so the held one is over.
-    const again = await join(f, "cy@example.test");
-    expect(again.jobId).not.toBeNull();
+    await unlocked(f, userId, "cy@example.test");
+    expect((await join(f, "cy@example.test")).jobId).not.toBeNull();
     expect((await entryOf(f, "cy@example.test")).verifyHeldAt).toBeNull();
-    await noEmailLeft(ws, first);
     expect(await send(userId)).toBeNull();
   });
 
-  it("goes only while the account has used under half of the month's emails", async () => {
+  it(`never goes more than ${HELD_EMAIL_DAYS} days after signing up`, async () => {
     const { userId, ws } = await person();
     const f = await liveWaitlist(ws);
-    await noEmailLeft(ws, (await join(f, "di@example.test")).url);
-    await emailsUsed(ws, FREE.emails / 2 - 1);
-    expect(await due(userId)).toBe(true);
-    await emailsUsed(ws, 1);
-    expect(await due(userId)).toBe(false);
-  });
-
-  it(`gets none more than ${HELD_EMAIL_DAYS} days after signing up`, async () => {
-    const { userId, ws } = await person();
-    const f = await liveWaitlist(ws);
-    await noEmailLeft(ws, (await join(f, "ed@example.test")).url);
+    await unlocked(f, userId, "ed@example.test");
     const joinedAt = (at: Date) =>
       db.update(waitlistEntry).set({ createdAt: at }).where(eq(waitlistEntry.formId, f.id));
     await joinedAt(daysAgo(HELD_EMAIL_DAYS - 1));
@@ -257,87 +222,6 @@ describe("a signup whose email the month had no room for", () => {
     expect(await due(userId)).toBe(false);
     expect(await send(userId)).toBeNull();
     expect((await readWaitlistPage(ws, db, { formId: f.id, limit: 10, leaders: 5 }))?.held).toBe(0);
-  });
-});
-
-/** An open board with one idea on it, and a vote or comment by email on it. */
-async function liveBoard(ws: WorkspaceId) {
-  const p = await newProject(ws);
-  const opened = await openBoard(ws, db, key, p.id);
-  if (!opened.ok) throw new Error(opened.error);
-  const idea = await submitIdea(db, key, p.slug, {
-    title: "Dark mode",
-    details: "",
-    categoryId: null,
-    name: "",
-    email: "author@example.test",
-  });
-  if (!idea.ok) throw new Error(idea.error);
-  await setIdeaStatus(ws, db, key, p.id, idea.ideaId, "open");
-  const by = async (email: string) => {
-    const token = newVerifyToken();
-    return {
-      projectSlug: p.slug,
-      ideaId: idea.ideaId,
-      email,
-      tokenHash: await hashVerifyToken(token),
-      url: voteLink("https://x.test", token),
-      now: NOW,
-    };
-  };
-  const held = (link: string) => db.transaction((tx) => holdVoter(tx, ws, link));
-  return {
-    ws,
-    slug: p.slug,
-    projectId: p.id,
-    /** A vote whose email there was no room for. */
-    vote: async (email: string) => {
-      const input = await by(email);
-      expect((await voteByEmail(db, key, input)).ok).toBe(true);
-      await held(input.url);
-    },
-    comment: async (email: string) => {
-      const input = await by(email);
-      const stored = await commentByEmail(db, key, { ...input, body: "Me too", name: "" });
-      expect(stored.ok).toBe(true);
-      await held(input.url);
-    },
-  };
-}
-
-describe("a vote or comment whose email the month had no room for", () => {
-  it("gets a fresh link that confirms it", async () => {
-    const { userId, ws } = await person();
-    const b = await liveBoard(ws);
-    await b.vote("fi@example.test");
-    const job = await jobOf(await send(userId));
-    expect(job).toMatchObject({
-      topic: "board.verify_email",
-      workspaceId: ws,
-      data: { email: "fi@example.test", projectName: "Site", kind: "vote" },
-    });
-    expect(new URL(job.data.url).origin).toBe(`https://${b.slug}.pages.test`);
-    expect(await send(userId)).toBeNull();
-    const tokenHash = await hashVerifyToken(job.token ?? "");
-    expect(await confirmVoter(db, key, { projectSlug: b.slug, tokenHash, now: NOW })).toMatchObject(
-      { voterId: expect.any(String) },
-    );
-    const votes = await db.select().from(vote).where(eq(vote.workspaceId, ws));
-    expect(votes.map((v) => v.confirmedAt !== null)).toEqual([true]);
-  });
-
-  it("says which it is, and nothing is sent for one that is gone", async () => {
-    const { userId, ws } = await person();
-    const b = await liveBoard(ws);
-    await b.comment("gu@example.test");
-    expect((await jobOf(await send(userId))).data).toMatchObject({ kind: "comment" });
-    await b.vote("ha@example.test");
-    await db.delete(vote).where(eq(vote.workspaceId, ws));
-    expect(await due(userId)).toBe(false);
-    expect(await send(userId)).toBeNull();
-    await b.comment("io@example.test");
-    await db.update(comment).set({ createdAt: daysAgo(HELD_EMAIL_DAYS + 1) });
-    expect(await send(userId)).toBeNull();
   });
 });
 
@@ -352,40 +236,30 @@ describe("the account's queue", () => {
       await liveWaitlist(second),
       await liveWaitlist(theirs.ws),
     ];
-    const board = await liveBoard(mine.ws);
-    const heldAt = async (w: Live, email: string, at: Date) => {
-      await noEmailLeft(w.ws, (await join(w, email)).url);
+    const heldAt = async (w: Live, userId: string, email: string, at: Date) => {
+      await unlocked(w, userId, email);
       await db
         .update(waitlistEntry)
         .set({ verifyHeldAt: at })
         .where(and(eq(waitlistEntry.formId, w.id), eq(waitlistEntry.emailNormalised, email)));
     };
-    await heldAt(f, "third@example.test", ago(1 * HOUR));
-    await heldAt(g, "first@example.test", ago(3 * HOUR));
-    await heldAt(other, "theirs@example.test", ago(9 * HOUR));
-    await board.vote("second@example.test");
-    await db
-      .update(voter)
-      .set({ heldAt: ago(2 * HOUR) })
-      .where(eq(voter.emailCanonical, "second@example.test"));
+    await heldAt(f, mine.userId, "second@example.test", ago(1 * HOUR));
+    await heldAt(g, mine.userId, "first@example.test", ago(3 * HOUR));
+    await heldAt(other, theirs.userId, "theirs@example.test", ago(9 * HOUR));
 
     const sent: string[] = [];
     for (let id = await send(mine.userId); id; id = await send(mine.userId)) {
       sent.push((await jobOf(id)).data.email);
     }
-    expect(sent).toEqual(["first@example.test", "second@example.test", "third@example.test"]);
+    expect(sent).toEqual(["first@example.test", "second@example.test"]);
     expect((await entryOf(other, "theirs@example.test")).verifyHeldAt).not.toBeNull();
-    // A link from one workspace marks nobody in another.
-    const { url: link } = await join(other, "jo@example.test");
-    await noEmailLeft(mine.ws, link);
-    expect((await entryOf(other, "jo@example.test")).verifyHeldAt).toBeNull();
   });
 
   it("two runs at once send to two people, or once to one", async () => {
     const { userId, ws } = await person();
     const f = await liveWaitlist(ws);
     const three = ["ka@example.test", "lu@example.test", "mo@example.test"];
-    for (const email of three) await noEmailLeft(ws, (await join(f, email)).url);
+    await unlocked(f, userId, ...three);
     const [a, b] = [await connect(), await connect()];
     const both = async () =>
       (await Promise.all([send(userId, a), send(userId, b)])).filter(Boolean);

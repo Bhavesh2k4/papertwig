@@ -35,7 +35,7 @@ export async function createWorkspaceAction(
       }
       const made = await createWorkspace(db, userId, parsed.data.name);
       if (!made.ok) {
-        return { status: "error", message: workspaceLimitMessage(made.limit, made.used), values };
+        return { status: "error", message: workspaceLimitMessage(made.limit), values };
       }
       await setOpenWorkspace(db, userId, sessionId, made.id);
       log.info("workspace.created", { workspaceId: made.id });

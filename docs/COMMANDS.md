@@ -265,9 +265,9 @@ The jobs Worker's regular checks run every `CHECK_EVERY_MINUTES`, set in
 hour. Once paying Neon for more time is worth it, lower it (10 brings back the old
 10-minute billing check), commit and deploy; a value not in that list is logged as an
 error and read as 60. Nothing in `secrets/` changes. In the same file,
-`HELD_EMAILS_PER_HOUR` (`bindings.text("2")`, 0 to 1000) is how many confirmation emails held
-back by a customer's limit go out an hour, for all customers together: 2 is about 50 a day,
-half of Resend's free 100. Raise it when our email plan allows more. To try a run locally with
+`HELD_EMAILS_PER_HOUR` (`bindings.text("2")`, 0 to 1000) is how many unlocked signups'
+confirmation emails go out an hour, for all customers together: 2 is about 50 a day, half of
+Resend's free 100. Raise it when our email plan allows more. To try a run locally with
 `pnpm --filter @papertwig/jobs dev`, post to the Local Explorer:
 
 ```sh

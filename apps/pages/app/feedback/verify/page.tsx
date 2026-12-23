@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
 // The page a vote's confirmation email links to (Phase 7 slice 1b). As the waitlist's
 // (app/verify/page.tsx), it posts its form by itself once it runs in a browser, so opening
 // the link confirms; fetching it without running the page, as mail scanners do, changes
-// nothing, and without JavaScript the button does it. It tries once. It reads no database:
-// whether the link still works is found when it posts. The token is in the address, so the
+// nothing. No button (owner, 2026-12-24) unless there is no JavaScript or too many tries. It
+// reads no database: whether the link still works is found when it posts. The token is in the address, so the
 // page is never indexed and sends only its origin as referrer.
 export const metadata: Metadata = {
   title: "Confirm your vote",
@@ -32,34 +32,45 @@ export default async function VoteVerifyPage({ searchParams }: Search) {
     return (
       <Frame title="This link no longer works">
         <p className="text-lg text-muted-foreground">
-          It may have been used already, expired or been replaced by a newer one. Vote again on the
-          board to get a new link.
+          It may have expired or been replaced by a newer one. Vote again on the board to get a new
+          link.
         </p>
         <BoardLink />
       </Frame>
     );
   }
-  const auto = status === null;
+  if (status === null) {
+    return (
+      <Frame title="Confirming your vote…">
+        <form method="post" action={VOTE_CONFIRM_PATH} className="grid gap-3">
+          <input type="hidden" name={LINK_TOKEN_PARAM} value={token} />
+          <AutoConfirm />
+          <noscript>
+            <ConfirmButton />
+          </noscript>
+        </form>
+      </Frame>
+    );
+  }
   return (
     <Frame title="Confirm your vote">
-      <p className="text-lg text-muted-foreground">
-        {auto
-          ? "Confirming your vote… If nothing happens, press the button."
-          : "Press the button to count your vote."}
-      </p>
+      <p className="text-lg text-muted-foreground">Press the button to count your vote.</p>
       <form method="post" action={VOTE_CONFIRM_PATH} className="grid gap-3">
         <input type="hidden" name={LINK_TOKEN_PARAM} value={token} />
-        {auto ? <AutoConfirm /> : null}
-        {status === "busy" ? (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            Too many tries. Wait a minute, then try again.
-          </p>
-        ) : null}
-        <Button type="submit" size="lg" className="justify-self-start">
-          Confirm my vote
-        </Button>
+        <p role="alert" className="text-sm font-medium text-destructive">
+          Too many tries. Wait a minute, then try again.
+        </p>
+        <ConfirmButton />
       </form>
     </Frame>
+  );
+}
+
+function ConfirmButton() {
+  return (
+    <Button type="submit" size="lg" className="justify-self-start">
+      Confirm my vote
+    </Button>
   );
 }
 

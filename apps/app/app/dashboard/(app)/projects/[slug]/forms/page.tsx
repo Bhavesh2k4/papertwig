@@ -1,8 +1,8 @@
 import { canManageWorkspace, formUrl, pagesHost } from "@papertwig/core";
 import { timeAgo } from "@papertwig/core/dashboard";
 import { formResponseStats } from "@papertwig/db/activity";
+import { extraResponses } from "@papertwig/db/extra-responses";
 import { listForms } from "@papertwig/db/form";
-import { lockedResponses } from "@papertwig/db/locked";
 import { Badge } from "@papertwig/ui/components/badge";
 import { Button } from "@papertwig/ui/components/button";
 import {
@@ -53,8 +53,8 @@ export default async function FormsPage({
       forms: (await listForms(workspace.id, db)).filter((f) => f.projectId === project.id),
       project,
       stats: await formResponseStats(workspace.id, db),
-      // Too many locked responses close every published form at once, so Closed takes Live's place.
-      stopped: (await lockedResponses(db, workspace.id, workspace.plan)).stopped,
+      // Too many extra responses close every published form at once, so Closed takes Live's place.
+      stopped: (await extraResponses(db, workspace.id, workspace.plan)).stopped,
     }),
   );
   const filters: readonly Filter[] = ["all", stopped ? "closed" : "live", "draft"];

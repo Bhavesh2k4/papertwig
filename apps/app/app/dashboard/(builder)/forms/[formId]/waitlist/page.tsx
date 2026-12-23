@@ -4,7 +4,7 @@ import {
   WAITLIST_PAGE_SIZE,
   WaitlistQuery,
 } from "@papertwig/core/waitlist-owner";
-import { lockedResponses } from "@papertwig/db/locked";
+import { extraResponses } from "@papertwig/db/extra-responses";
 import { readWaitlistPage } from "@papertwig/db/waitlist-owner";
 import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Badge } from "@papertwig/ui/components/badge";
@@ -22,6 +22,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { heldOf } from "@/lib/held-notice.ts";
 import { withWorkspace } from "@/lib/server.ts";
 import { HeldNotice } from "../../../../held-notice";
 import { formState } from "../../../../status-dot";
@@ -55,14 +56,14 @@ export default async function WaitlistPage({
   if (!parsed.success) notFound();
   const search = await searchParams;
   const { after } = WaitlistQuery.parse(search);
-  const { page, stopped, plan, owner } = await withWorkspace(async ({ db, workspace }) => ({
+  const { page, extra, stopped, plan, owner } = await withWorkspace(async ({ db, workspace }) => ({
     page: await readWaitlistPage(workspace.id, db, {
       formId: parsed.data,
       after,
       limit: WAITLIST_PAGE_SIZE,
       leaders: LEADERBOARD_SIZE,
     }),
-    stopped: (await lockedResponses(db, workspace.id, workspace.plan)).stopped,
+    ...(await extraResponses(db, workspace.id, workspace.plan)),
     plan: workspace.plan,
     // Export and Remove are the owner's (core canManageWorkspace); the routes check again.
     owner: canManageWorkspace(workspace.role),
@@ -101,7 +102,7 @@ export default async function WaitlistPage({
         ) : null}
 
         <HeldNotice
-          held={{ signups: page.hidden, emails: page.held }}
+          held={{ over: heldOf(extra, plan).over, signups: page.hidden, emails: page.held }}
           stopped={stopped}
           plan={plan}
           owner={owner}

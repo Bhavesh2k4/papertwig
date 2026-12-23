@@ -81,9 +81,8 @@ export type FilesDeletePayload = z.infer<typeof FilesDeletePayload>;
 export const ResponseDigestPayload = z.object({ day: z.iso.date() });
 export type ResponseDigestPayload = z.infer<typeof ResponseDigestPayload>;
 // Payload of `waitlist.verify_email` (Phase 4 slice 2): the link that confirms a waitlist
-// signup's email. Sealed in the row (it holds a live link and the address). The row's
-// workspace pays for the email (the monthly allowance, plans.ts); `formName` names the
-// waitlist in the email.
+// signup's email. Sealed in the row (it holds a live link and the address). `formName`
+// names the waitlist in the email.
 export const WaitlistVerifyPayload = z.object({
   email: z.email(),
   url: z.url(),
@@ -129,7 +128,6 @@ export type WallDeletePayload = z.infer<typeof WallDeletePayload>;
 
 // Payload of `board.verify_email` (Phase 7 slice 1b): the link that confirms a voter's
 // email and this browser's waiting votes. Sealed in the row (a live link and the address).
-// The row's workspace pays for the email (the month's allowance, plans.ts).
 export const BoardVerifyPayload = z.object({
   email: z.email(),
   url: z.url(),
@@ -150,7 +148,8 @@ export const POSITIONS_NUDGE_DELAY_S = 60;
 
 // Shows what a plan's limit held back and now has room for (Phase 9 slice 5; core
 // release.ts): sent every hour, and as soon as a plan changes. `emails` also sends some of
-// the confirmation emails held back; only the hourly one does, so they keep their pace.
+// the confirmation emails that unlocked signups wait for; only the hourly one does, so they
+// keep their pace.
 export const ReleaseTask = z.object({ task: z.literal("limits.release"), emails: z.boolean() });
 export type ReleaseTask = z.infer<typeof ReleaseTask>;
 export const RELEASE_NOW: ReleaseTask = { task: "limits.release", emails: false };

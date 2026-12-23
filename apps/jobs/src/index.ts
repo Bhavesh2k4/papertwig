@@ -23,31 +23,20 @@ import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
 import { importVoterKey } from "@papertwig/core/vote";
 import { customersToCheck, markChecked, subscriptionsToCheck } from "@papertwig/db/billing";
 import { takeBoardForSnapshot } from "@papertwig/db/board-build";
-import { recordNotices, stopNotices, takeNoticeBatch } from "@papertwig/db/changelog-notice";
+import { recordNotices, takeNoticeBatch } from "@papertwig/db/changelog-notice";
 import {
   checkDomain,
   type DomainServices,
   domainsToCheck,
 } from "@papertwig/db/custom-domain-check";
-import {
-  advanceDigest,
-  queueBoardDigests,
-  stopDigest,
-  takeDigestBatch,
-} from "@papertwig/db/feedback-digest";
+import { advanceDigest, queueBoardDigests, takeDigestBatch } from "@papertwig/db/feedback-digest";
 import { fanOutFeedbackWebhooks } from "@papertwig/db/feedback-webhook";
-import {
-  accountsWithHeldEmails,
-  holdEntry,
-  holdVoter,
-  sendHeldEmail,
-} from "@papertwig/db/held-email";
+import { accountsWithHeldEmails, sendHeldEmail } from "@papertwig/db/held-email";
 import type { Db } from "@papertwig/db/outbox";
 import { findStaleOutbox, insertResolvedOutbox, processOutboxMessage } from "@papertwig/db/outbox";
 import { readSnapshotSource } from "@papertwig/db/public-form";
 import { sweepUnattachedUploads } from "@papertwig/db/public-upload";
 import { deletePendingVotes } from "@papertwig/db/public-vote";
-import { takeEmail } from "@papertwig/db/public-waitlist";
 import { accountsToRelease, releaseResponses } from "@papertwig/db/release";
 import {
   claimResponseDigest,
@@ -210,15 +199,6 @@ export default {
       readResponse: readResponseForEmail,
       acceptedBetween,
       addressAnsweredBetween,
-      takeEmail: async (tx, workspaceId) =>
-        takeEmail(
-          tx,
-          workspaceId,
-          currentPeriod(new Date()),
-          PLANS[await workspacePlan(tx, workspaceId)].limits.emails,
-        ),
-      holdEntry,
-      holdVoter,
       alert: sendAlert,
       recalculatePositions,
       checkDomain: async (tx, workspaceId, domainId) => {
@@ -254,7 +234,6 @@ export default {
       appUrl: APP_URL,
       noticeBatch: takeNoticeBatch,
       recordNotices,
-      stopNotices,
       queueNotice: async (tx, workspaceId, payload) =>
         (await insertResolvedOutbox(workspaceId, tx, key, "changelog.notify", payload)).id,
       sendBatch: (messages, idempotencyKey) =>
@@ -263,7 +242,6 @@ export default {
       voterKey: () => importVoterKey(env.VOTER_KEY ?? ""),
       digestBatch: takeDigestBatch,
       advanceDigest,
-      stopDigest,
       queueDigest: async (tx, workspaceId, payload) =>
         (await insertResolvedOutbox(workspaceId, tx, key, "board.digest", payload)).id,
       pagesSite,
@@ -423,7 +401,7 @@ function heldEmailsPerHour(): number {
 function releaseHeldBack(db: Db, later: Later): Promise<void> {
   const now = new Date();
   return releaseHidden({
-    responsesDue: () => accountsToRelease(db, now),
+    responsesDue: () => accountsToRelease(db),
     releaseResponses: (userId) => releaseResponses(db, userId, now),
     testimonialsDue: () => accountsToReleaseTestimonials(db),
     releaseTestimonials: (ws) => db.transaction((tx) => releaseTestimonials(tx, ws)),
@@ -431,8 +409,8 @@ function releaseHeldBack(db: Db, later: Later): Promise<void> {
   });
 }
 
-// Confirmation emails held back: HELD_EMAILS_PER_HOUR of them, so they never crowd out the
-// day's other emails, sign-in links included.
+// Unlocked signups' confirmation emails: HELD_EMAILS_PER_HOUR of them, so they never crowd out
+// the day's other emails, sign-in links included.
 function queueHeldEmails(db: Db, key: CryptoKey, later: Later): Promise<void> {
   const now = new Date();
   return sendHeldEmails(

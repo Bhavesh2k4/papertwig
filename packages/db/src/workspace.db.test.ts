@@ -1,3 +1,4 @@
+import { MAX_WORKSPACES } from "@papertwig/core/plans";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
@@ -67,6 +68,25 @@ async function made(userId: string, name: string) {
   return result.id;
 }
 
+/** Workspaces the user owns, added directly until there are `count`. */
+async function owning(userId: string, count: number) {
+  await ensureWorkspace(db, userId);
+  const ids = Array.from({ length: count - 1 }, () => uuidv7());
+  const now = new Date();
+  await db
+    .insert(organization)
+    .values(ids.map((id) => ({ id, name: "Extra", slug: id, createdAt: now })));
+  await db.insert(member).values(
+    ids.map((id) => ({
+      id: uuidv7(),
+      organizationId: id,
+      userId,
+      role: "owner",
+      createdAt: now,
+    })),
+  );
+}
+
 beforeAll(async () => {
   ({ url, drop } = await createTestDatabase());
   db = await connect();
@@ -127,39 +147,34 @@ describe("ensureWorkspace", () => {
 });
 
 describe("createWorkspace", () => {
-  it("refuses past the plan's limit: Free 1, Starter 3", async () => {
-    const userId = await newUser();
-    await ensureWorkspace(db, userId);
-    expect(await createWorkspace(db, userId, "Two")).toEqual({
-      ok: false,
-      reason: "limit_reached",
-      limit: 1,
-      used: 1,
-    });
-    await subscribe(userId, "starter");
-    await made(userId, "Two");
-    await made(userId, "Three");
-    expect(await createWorkspace(db, userId, "Four")).toMatchObject({ ok: false, limit: 3 });
-    expect((await listWorkspaces(db, userId)).map((w) => w.name)).toEqual([
-      "My workspace",
-      "Two",
-      "Three",
-    ]);
+  it("refuses the 21st, on every plan", async () => {
+    for (const plan of ["free", "starter", "pro"] as const) {
+      const userId = await newUser();
+      if (plan !== "free") await subscribe(userId, plan);
+      await owning(userId, MAX_WORKSPACES - 1);
+      await made(userId, "Twenty");
+      expect(await createWorkspace(db, userId, "Twenty-one")).toEqual({
+        ok: false,
+        reason: "limit_reached",
+        limit: 20,
+        used: 20,
+      });
+      expect(await ownedWorkspaceCount(db, userId)).toBe(20);
+    }
   });
 
   it("makes one when two arrive together with room for one", async () => {
     const userId = await newUser();
-    await subscribe(userId, "starter");
-    await ensureWorkspace(db, userId);
-    await made(userId, "Two");
+    await owning(userId, MAX_WORKSPACES - 1);
     const conns = await Promise.all([connect(), connect()]);
     const results = await Promise.all(conns.map((c, i) => createWorkspace(c, userId, `R${i}`)));
     expect(results.filter((r) => r.ok)).toHaveLength(1);
-    expect(await ownedWorkspaceCount(db, userId)).toBe(3);
+    expect(await ownedWorkspaceCount(db, userId)).toBe(MAX_WORKSPACES);
   });
 
   it("counts only the workspaces the user owns", async () => {
     const userId = await newUser();
+    await owning(userId, MAX_WORKSPACES - 1);
     const other = await ensureWorkspace(db, await newUser());
     await db.insert(member).values({
       id: uuidv7(),
@@ -168,23 +183,10 @@ describe("createWorkspace", () => {
       role: "member",
       createdAt: new Date(),
     });
-    expect(await ownedWorkspaceCount(db, userId)).toBe(0);
+    expect(await ownedWorkspaceCount(db, userId)).toBe(MAX_WORKSPACES - 1);
     await made(userId, "Mine");
-    expect(await createWorkspace(db, userId, "Another")).toMatchObject({ ok: false, limit: 1 });
-    expect(await listWorkspaces(db, userId)).toMatchObject([
-      { id: other.id, role: "member" },
-      { name: "Mine", role: "owner" },
-    ]);
-  });
-
-  it("keeps the extra workspaces after a downgrade", async () => {
-    const userId = await newUser();
-    await subscribe(userId, "pro");
-    await ensureWorkspace(db, userId);
-    await made(userId, "Two");
-    await db.delete(subscription).where(eq(subscription.userId, userId));
-    expect(await ownedWorkspaceCount(db, userId)).toBe(2);
-    expect(await createWorkspace(db, userId, "Three")).toMatchObject({ ok: false, used: 2 });
+    expect(await createWorkspace(db, userId, "Another")).toMatchObject({ ok: false, used: 20 });
+    expect(await listWorkspaces(db, userId)).toHaveLength(MAX_WORKSPACES + 1);
   });
 });
 

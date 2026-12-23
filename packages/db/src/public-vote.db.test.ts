@@ -225,11 +225,30 @@ describe("the emailed link", () => {
     expect(await shownVotes(p.slug, ideaId)).toBe(1);
     expect(await shownVotes(p.slug, other)).toBe(1);
     expect((await listIdeas(ws, db, p.id, "public")).map((i) => i.votes)).toEqual([1, 1]);
+  });
 
-    // Used: it works no more.
-    expect(
-      await confirmVoter(db, key, { projectSlug: p.slug, tokenHash: hash, now: now() }),
-    ).toBeNull();
+  it("works again until it expires: a second press, a second browser, a later vote", async () => {
+    const { ws, p, boardId, idea: ideaId } = await board1();
+    const other = await approved(ws, p, "Exports");
+    const hash = tokenHash();
+    const open = () => confirmVoter(db, key, { projectSlug: p.slug, tokenHash: hash, now: now() });
+    await byEmail(p.slug, ideaId, "twice@example.test", hash);
+    await taken(boardId);
+    // The page posting by itself and a press of its button, at once.
+    const [a, b] = await Promise.all([open(), open()]);
+    expect(a?.voterId).toBeDefined();
+    expect(b?.voterId).toBe(a?.voterId);
+    // It counted once, so one of them rebuilds the board.
+    expect([a?.jobIds.length, b?.jobIds.length].sort()).toEqual([0, 1]);
+    expect(await shownVotes(p.slug, ideaId)).toBe(1);
+
+    // Voting from a browser not remembered: no second email, and the same link confirms it.
+    expect(await byEmail(p.slug, other, "twice@example.test")).toMatchObject({
+      state: "sent_already",
+    });
+    expect((await votesOf(other))[0]?.confirmedAt).toBeNull();
+    expect((await open())?.voterId).toBe(a?.voterId);
+    expect((await votesOf(other))[0]?.confirmedAt).not.toBeNull();
   });
 
   it("stops working after 7 days, or once a newer link replaced it", async () => {
@@ -419,23 +438,19 @@ describe("the hourly cleanup", () => {
     expect(rows.map((r) => r.voterId)).toEqual([keptVoter]);
   });
 
-  it("keeps an old vote while its voter's latest link works, or their email is held back", async () => {
+  it("keeps an old vote while its voter's latest link works", async () => {
     const { p, idea: ideaId } = await board1();
-    for (const who of ["linked", "held", "neither"]) {
+    for (const who of ["linked", "neither"]) {
       await byEmail(p.slug, ideaId, `${who}@example.test`);
     }
     await aged(p.id, ideaId, 31);
     const of = (email: string) => and(eq(voter.projectId, p.id), eq(voter.emailCanonical, email));
     const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 60 * 60_000);
-    // Sent a fresh link six days ago (held-email.ts, or a second vote): it works for a week.
+    // Sent a fresh link six days ago, by a second vote: it works for a week.
     await db
       .update(voter)
       .set({ sentAt: daysAgo(6) })
       .where(of("linked@example.test"));
-    await db
-      .update(voter)
-      .set({ heldAt: daysAgo(31) })
-      .where(of("held@example.test"));
     const waiting = async () => {
       const rows = await db
         .select({ email: voter.emailCanonical })
@@ -445,22 +460,16 @@ describe("the hourly cleanup", () => {
       return rows.map((r) => r.email).sort();
     };
     await deletePendingVotes(db, now());
-    expect(await waiting()).toEqual(["held@example.test", "linked@example.test"]);
+    expect(await waiting()).toEqual(["linked@example.test"]);
 
-    // The link ran out unused; and a held one goes too once it is too old for a late email.
+    // The link ran out unused.
     await db
       .update(voter)
       .set({ sentAt: daysAgo(8) })
       .where(of("linked@example.test"));
     await deletePendingVotes(db, now());
-    expect(await waiting()).toEqual(["held@example.test"]);
-    await db
-      .update(vote)
-      .set({ createdAt: daysAgo(61) })
-      .where(eq(vote.ideaId, ideaId));
-    await deletePendingVotes(db, now());
     expect(await waiting()).toEqual([]);
-    expect(await db.select().from(voter).where(of("held@example.test"))).toEqual([]);
+    expect(await db.select().from(voter).where(of("linked@example.test"))).toEqual([]);
   });
 });
 

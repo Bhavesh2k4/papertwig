@@ -110,15 +110,15 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `submission` | primary key (workspace_id, created_at, id); form_id, version_id (the version the visitor answered), answers and hidden (jsonb), email (null until the waitlist), status (accepted, over_quota, spam), counted (added to the monthly usage; only spam may be false), alerted_at (taken by the owners' daily summary; set at insert for spam and over_quota, cleared when a hidden one is shown), join_ref (only while hidden: the friend's code a waitlist signup came with) |
 | `upload` | workspace_id, form_id, purpose (answer, picture), question_id (answers only), name, size, content type (from the bytes), submission_id and submission_created_at (null until submitted; together a foreign key to `submission`'s key, no cascade); R2 key `w/<workspace>/f/<form>/<id>`; storage used is the sum of `size` |
 | `submission_key` | workspace_id; primary key (form_id, idempotency_key); points at its submission; stops duplicates, survives later partitioning |
-| `waitlist_entry` | workspace_id; unique (form_id, email_normalised: trimmed, lower case); form_id and the submission it came from (foreign keys within the workspace, cascade); verified_at; verify_token_hash (SHA-256 of the emailed token, unique; kept after confirming, as the status link) and verify_sent_at (the link's start, cleared on confirming); verify_held_at (its email waits for the account's emails; What a limit held back). Referrals (slice 3): ref_code (unique), referred_by (an entry of the same form; cleared if it goes), email_canonical (the inbox, for counting), referral_counted_at (unique per form and email_canonical while set). Positions (slice 4): join_seq (unique per form, from its `waitlist` row, which must exist), position (confirmed entries only) |
+| `waitlist_entry` | workspace_id; unique (form_id, email_normalised: trimmed, lower case); form_id and the submission it came from (foreign keys within the workspace, cascade); verified_at; verify_token_hash (SHA-256 of the emailed token, unique; kept after confirming, as the status link) and verify_sent_at (the link's start, cleared on confirming); verify_held_at (an unlocked signup whose email hasn't gone yet; What a limit held back). Referrals (slice 3): ref_code (unique), referred_by (an entry of the same form; cleared if it goes), email_canonical (the inbox, for counting), referral_counted_at (unique per form and email_canonical while set). Positions (slice 4): join_seq (unique per form, from its `waitlist` row, which must exist), position (confirmed entries only) |
 | `waitlist` | one per waitlist form (made by its first join; cascades with the form); workspace_id, form_id (primary key), next_seq (the last join_seq given out), referral_boost (0 to 100, default 5), positions_version and positions_queued_version, positions_queued_at |
-| `board` | Acorn Feedback (Phase 7): one per project, made when the owner opens it; workspace_id, project_id (unique; cascade), enabled (off: its page is not found), allow_new_ideas, snapshot_queued_at (a rebuild waiting, so bursts make one); changelog_due (slice 6: the changelog's KV copy needs writing); from slice 8: digests_on (the weekly email; paid plans), digest_week (the Monday of the week last queued), digest_cursor (the last person emailed that week), digest_sent and digest_stopped_at (the month's emails ran out) |
+| `board` | Acorn Feedback (Phase 7): one per project, made when the owner opens it; workspace_id, project_id (unique; cascade), enabled (off: its page is not found), allow_new_ideas, snapshot_queued_at (a rebuild waiting, so bursts make one); changelog_due (slice 6: the changelog's KV copy needs writing); from slice 8: digests_on (the weekly email; paid plans), digest_week (the Monday of the week last queued), digest_cursor (the last person emailed that week), digest_sent; digest_stopped_at (unused since 2026-12-24, to drop) |
 | `idea_category` | workspace_id, board_id (cascade), name (unique per board, whatever the case), position; at most 20 a board |
-| `voter` | workspace_id, project_id (cascade), email_normalised, email_canonical (unique per project: one voter per inbox), name (optional, shown publicly; the last one given), confirmed_at; from slice 1b: token_hash and sent_at (the emailed link, as the waitlist's), unsubscribed_at (slice 7: set by the unsubscribe link; no more update emails from that project, verification emails still go); held_at (as a waitlist entry's verify_held_at). A voter the owner added for a customer (slice 3) is an unconfirmed voter like any other: nothing emails them, so no column marks them |
+| `voter` | workspace_id, project_id (cascade), email_normalised, email_canonical (unique per project: one voter per inbox), name (optional, shown publicly; the last one given), confirmed_at; from slice 1b: token_hash and sent_at (the emailed link, as the waitlist's), unsubscribed_at (slice 7: set by the unsubscribe link; no more update emails from that project, verification emails still go). A voter the owner added for a customer (slice 3) is an unconfirmed voter like any other: nothing emails them, so no column marks them |
 | `idea` | workspace_id, board_id (cascade), category_id (set null, that column only), author_voter_id (set null, that column only), title, details, status (pending, open, planned, in_progress, shipped, declined); from slice 3: merged_into_id (an idea of the same workspace, set null when it goes; only on a declined idea, a check; its page's link redirects there, slice 4), official_reply and replied_at (both or neither, a check); from slice 4: comments_due (its comments' KV copy needs writing); from slice 5: status_changed_at (when the owner last set its status, null before; its created_at stands in); no vote or comment counter (counts come from `vote` and `comment`) |
 | `comment` | Slice 4: workspace_id, idea_id and voter_id (both within the workspace, cascade), body (plain text, at most 1,000 characters), confirmed_at (shown once set: at once from a remembered browser, else when the emailed link is opened), hidden_at and report_count (the owner's tools, slice 4b), created_at, updated_at |
 | `vote` | workspace_id, idea_id and voter_id (both cascade); primary key (idea_id, voter_id); confirmed_at (counted once set: at once from a remembered browser, else when that request's emailed link is opened), created_at |
-| `changelog_post` | Slice 6: workspace_id, board_id (within the workspace, cascade), slug (unique per board; fixed once first published), title, body_md (Markdown, at most 20,000 characters), tags (any of new, improved, fixed), status (draft, published), published_at (the first publish, kept through unpublishing; set whenever published, a check), created_at, updated_at; no plan limit; from slice 7: notify_after (no email before it: 10 minutes after going from draft to published), notice_stopped_at (the month's emails ran out while sending) and unique (workspace_id, id) for the two tables below |
+| `changelog_post` | Slice 6: workspace_id, board_id (within the workspace, cascade), slug (unique per board; fixed once first published), title, body_md (Markdown, at most 20,000 characters), tags (any of new, improved, fixed), status (draft, published), published_at (the first publish, kept through unpublishing; set whenever published, a check), created_at, updated_at; no plan limit; from slice 7: notify_after (no email before it: 10 minutes after going from draft to published), notice_stopped_at (unused since 2026-12-24, to drop) and unique (workspace_id, id) for the two tables below |
 | `changelog_post_idea` | Slice 7: workspace_id, post_id and idea_id (both within the workspace, cascade); primary key (post_id, idea_id); at most 20 a post (core); only the post's board's public ideas are saved |
 | `changelog_notice` | Slice 7: workspace_id, post_id and voter_id (both within the workspace, cascade), sent_at; primary key (post_id, voter_id): a voter is emailed once per post |
 | `testimonial` | Phase 8 slice 1: workspace_id, project_id (within the workspace, cascade), rating (1 to 5), text (1 to 2,000 characters), author_name (1 to 80), author_role (optional, up to 100), avatar_type (PNG, JPEG or WebP) and avatar_size (both or neither; up to 1 MB; not counted in file storage), status (pending, approved, rejected, or over_quota: a visitor's, hidden past the plan's until there is room; only approved ones are ever public, slice 7; slice 3's queue sets approved and rejected, either way), consent_at (required, a check), submit_key (unique per project: a retried submit is stored once); avatar in R2 at `w/<workspace>/t/<project>/<id>`; every row counts toward the plan's testimonials. Slice 2: source (form, manual, import), consent_by (the user who ticked the owner's permission box; set exactly when the source is not the form, a check; no foreign key, so it outlives the member). Slice 4: tags (text array, at most 10, a check; cleaned and checked by core `testimonial-organise.ts`; never public). Slice 5b: source `response` (a form response the person gave permission in; consent_by null like the form's, consent_at the response's time, submit_key the response's id). Slice 6: source `social` (a post added by hand): rating null exactly for these (a check), platform (x, linkedin, reddit, bluesky, threads, producthunt), post_url (on that platform's own host, up to 500 characters, unique per project), posted_on (a date) and author_handle (optional, up to 60), all set only for a post (checks). Slice 8: video_provider (youtube, loom) and video_id (11 of `A–Z a–z 0–9 _ -` for YouTube, 32 lower-case hex for Loom), both or neither (checks); never the link given |
@@ -129,8 +129,8 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `billing_customer` | user_id (primary key; the account pays, not the workspace), provider, provider_customer_id (unique per provider), checked_at (the billing check's last look for its subscription); made just before the person's first checkout, so the portal can open |
 | `subscription` | user_id (primary key), provider, provider_customer_id, provider_subscription_id (unique per provider), plan_key (starter, pro), status (pending, active, past_due, on_hold, paused, cancelled, failed, expired), interval (monthly, yearly), current_period_end, cancel_at_period_end, scheduled_plan_key, scheduled_interval and scheduled_at (a switch waiting for the period's end: all three or none), status_since, payment_failed_at (first failure since last paid), pending_plan_key, pending_interval, pending_payment_id and pending_since (an upgrade waiting for its payment: all four or none), upgrade_failed_plan_key and upgrade_failed_at, checked_at (the billing check's last comparison with the provider), extra_domains (Pro's extra custom domains paid for, 0 to 1000) and scheduled_extra_domains (what a waiting change leaves; set exactly when scheduled_plan_key is); a workspace's plan is decided by core `planOf` from these and the time now (see Billing) |
 | `billing_event` | primary key (provider, event_id: the `webhook-id` of a delivery), type, created_at; one row per webhook event handled, no body (it names the customer) |
-| `usage_counter` | primary key (workspace_id, metric, period); metric responses, views or emails; period `YYYY-MM` (UTC) |
-| `account_usage` | primary key (user_id, metric, period); the owner's months across all their workspaces (Phase 6b): metric responses or emails, added beside `usage_counter`; plan limits compare with it; kept when a workspace is deleted. Locked responses an earlier month left are added here only, when this month shows them (Pro) |
+| `usage_counter` | primary key (workspace_id, metric, period); metric responses or views (older rows: emails); period `YYYY-MM` (UTC) |
+| `account_usage` | primary key (user_id, metric, period); the owner's months across all their workspaces (Phase 6b): metric responses (older rows: emails), added beside `usage_counter`; plan limits compare with it; kept when a workspace is deleted |
 | `stats_daily` | unique (workspace_id, resource_type, resource_id, day); resource_type `form` (views, starts, completions, questions) or `wall` (views only; Phase 8 exit gate) |
 | `abuse_report` | target, reason, reporter, status |
 
@@ -204,8 +204,8 @@ writes one `workspace.response_digest` outbox row per workspace with waiting res
 enqueues them; each job takes that workspace's waiting responses (marking `alerted_at`,
 inside a savepoint) and emails its verified owners once. A failed email puts the responses
 back for the retry or the next day. A form can also email its owners on every response
-(every plan, off by default) and thank the responder (paid plans): `response.notify` and
-`response.thank_you` outbox rows, each email taken from the month's allowance.
+and thank the responder (both paid plans, off by default): `response.notify` and
+`response.thank_you` outbox rows.
 
 **Logic.** A form's logic is part of its versioned schema: rules with conditions,
 forward jumps, variables and calculations, scores and endings. Jumps only point
@@ -247,15 +247,13 @@ first submission, and queues a new link only when the entry is unconfirmed and t
 was sent 10 minutes ago or more. Both answer 201 alike, so the reply never says whether
 an email was listed. Two joins at once with one email: the unique index refuses the
 second, which reruns as a repeat. Spam gets no entry; a hidden (`over_quota`) signup gets
-one when it is shown. The jobs Worker takes one email from the account's monthly allowance
-(`account_usage`, metric `emails`, never past the plan's limit; `usage_counter` counts the
-workspace's too) in the job's transaction and sends with the job ID as idempotency key; over
-the allowance nothing is sent and the entry is marked, so a fresh link goes out later (What a
-limit held back). The link goes to `/verify?token=<token>` on the project's own pages host
+one when it is shown. The jobs Worker sends the email with the job ID as idempotency key; no
+plan limits how many. The link goes to `/verify?token=<token>` on the project's own pages host
 (the name `token`, so Cloudflare's invocation logs blank it) and confirms for 7 days. Opening it in
 a browser confirms: the page posts its own form to `/verify/confirm` once its script runs
 (owner, 2026-12-13); a fetch that does not run the page, as most mail scanners make,
-confirms nothing, and without JavaScript its "Confirm my email" button does it. The route
+confirms nothing. It shows no button (owner, 2026-12-24) except without JavaScript or after a
+failed or refused try. The route
 (same Origin, rate limited) confirms an unconfirmed entry of that host's project with that
 hash; a failed try comes back marked `failed`, so the page waits for the button. The token stays: from then on the same link
 is the person's status page (below). Expired, replaced and unknown links read the same.
@@ -637,14 +635,15 @@ sends the state wanted (vote or not), never a toggle. A browser this host rememb
 `pt_voter` cookie: the voter's id signed with `VOTER_KEY`, host-only, HttpOnly, a year;
 the route still checks the voter is confirmed and of this project) votes and takes back in
 one click. Any other browser gives an email (Turnstile, honeypot): the vote waits, and a
-link (the waitlist's token helpers; at most one every 10 minutes, live 7 days, works once)
-is emailed through the outbox (`board.verify_email`, from the allowance). Opening it posts
+link (the waitlist's token helpers; at most one every 10 minutes, live 7 days, and good as
+often as it is opened until then or until a newer one replaces it; owner, 2026-12-24)
+is emailed through the outbox (`board.verify_email`). Opening it posts
 from the page (`/feedback/verify`, as the waitlist's), confirms the voter and all their
 waiting votes, sets the cookie and returns to the board. Each request from a browser not
 remembered waits for a new link, even for an address confirmed before (anyone could type
 it). Which ideas this browser voted for is kept in its localStorage, so the page makes no
-query. The jobs Worker's hourly check run deletes votes still waiting after 30 days (up to
-60 while their email is held back, then as long as its link works), and voters never
+query. The jobs Worker's hourly check run deletes votes still waiting after 30 days (later
+while their voter's latest link works), and voters never
 confirmed in that time with no idea and no vote left. Rotating `VOTER_KEY`
 only forgets browsers and breaks unsubscribe links already sent (slice 7): votes are rows,
 not derived from it; it must change on the pages and jobs Workers together. Sorting (top, new, trending) is done by the
@@ -715,10 +714,9 @@ outbox row with the post and the project's pages origin (built from `PAGES_URL` 
 post's own project). The jobs Worker's handler locks the post's row, does nothing while it
 is a draft again (unpublished in the wait) and requeues itself until `notify_after`; then
 takes up to 100 voters who are confirmed, not unsubscribed, have no `changelog_notice` row
-for the post, and confirmed a vote on (or wrote) a linked idea, takes one email each from
-the account's allowance, sends them in one Resend batch call (idempotency key from the job
-id), records them, and requeues itself while a batch was full. When the allowance runs out
-it stops and notes it on the post (`notice_stopped_at`); the rest are not sent later. Each
+for the post, and confirmed a vote on (or wrote) a linked idea, sends them in one Resend
+batch call (idempotency key from the job
+id), records them, and requeues itself while a batch was full. Each
 email links the post and a page that asks before unsubscribing (`/feedback/unsubscribe`,
 GET changes nothing, so mail scanners can't unsubscribe anyone); its button and mail
 clients' one-click (`List-Unsubscribe` and `List-Unsubscribe-Post`, RFC 8058) post to
@@ -733,15 +731,14 @@ Settings. On Mondays the 08:00 UTC trigger that queues the owners' response summ
 calls `queueBoardDigests`: each switched-on, open board not yet queued for that week gets
 its week set (cursor and count reset) and one `board.digest` outbox row, so a second run
 writes nothing. The job locks the board's row, does nothing if it was switched off,
-closed, stopped or queued for a later week, and reads the seven days before that Monday
+closed or queued for a later week, and reads the seven days before that Monday
 (00:00 UTC): posts first published then, and the board's ideas moved to Planned, In
 progress or Shipped then. With neither, nobody is emailed. Otherwise it takes up to 100
 people after `digest_cursor` (in id order) who are confirmed, not unsubscribed, and follow
 one of the board's public ideas (wrote it, or confirmed a vote or a comment on it); with
-no new post, only those following a moved idea. Each takes one email from the account's
-allowance; one Resend batch (idempotency key from the job id) sends them, the cursor moves
-past them and the count goes up, and a full batch queues the next job. When the allowance
-runs out the week stops (`digest_stopped_at`), the rest skipped. Links come from the jobs
+no new post, only those following a moved idea. One Resend batch (idempotency key from
+the job id) sends them, the cursor moves
+past them and the count goes up, and a full batch queues the next job. Links come from the jobs
 Worker's `PAGES_URL` and the board's project; the unsubscribe link is slice 7's, which
 stops both kinds of update email.
 The launcher (slice 9; core `launcher.ts`, widget `launcher.ts`, pages `embed/feedback`):
@@ -883,62 +880,56 @@ embeds that send no referrer). The loader's wall frame passes those features dow
 thumbnail: it would be a request to Google on every view.
 
 **What a limit held back** (Phase 9 slice 5; core and db `release.ts`, db `held-email.ts` and
-`testimonial-release.ts`, jobs `release.ts`). An upgrade gives back what the
-plan's limits held back: responses, confirmation emails and visitors' testimonials. A new
-month does so for the emails, and for responses only on the largest plan. A
-`limits.release` queue message starts it: one in each check run, so within an hour of a new
-month, and one as soon as a changed plan is saved. The message names nobody; the job reads
-from Postgres what fits now, under locks, so two at once or a repeat change nothing more.
-The limits are the account's, so it goes by owner, each statement within that owner's
-workspaces.
+`testimonial-release.ts`, jobs `release.ts`). An upgrade gives back what the plan's limits
+held back: responses and visitors' testimonials. A `limits.release` queue message starts it:
+one in each check run, and one as soon as a changed plan is saved. The message names nobody;
+the job reads from Postgres what fits now, under locks, so two at once or a repeat change
+nothing more. The limits are the account's, so it goes by owner, each statement within that
+owner's workspaces.
 
-- **Locked responses** (`submission.status` `over_quota`): oldest first, up to 100 a transaction,
-  each transaction under the lock on the account's month that a submit takes too. Core
-  `nextRelease` decides. After an upgrade a month's own responses fill the room its count has
-  under the new limit; they were counted when they came. They wait
-  for that upgrade however many months pass. Only on Pro, which has no plan above it (core
-  `nextPlan`), does a new month unlock earlier ones: they are
-  added to this month's `account_usage` (not to `usage_counter`, so the difference is what
-  came back: db `returnedIn`), and take at most half its limit (`RETURNED_SHARE`), so new
-  ones always have the other half. Each one shown is `accepted`, goes to the webhooks that
-  take its form and waits for the next daily summary; its per-response email and thank-you
-  are not sent late. A waitlist signup joins the line at that moment, in the order they came,
-  behind everyone already on it, with the friend's code it came with if that friend is still
-  on the list; an address already there is not added twice.
-- **At the most a plan keeps locked** (`lockedResponses`: 5,000, 25,000 and 150,000) every
-  form and waitlist of the account stops. Nothing stores that: db `locked.ts` counts the
-  account's locked responses, no further than that number, on each form page view, dashboard
-  page and submit (there under the lock on the account's month, so two at once can't both
-  take the last place). So forms open again by themselves once an upgrade raises the number
-  or unlocks some. Visitors read "This form stopped accepting responses."; the dashboard
-  shows published forms as Closed, and why.
+- **Locked responses** (`submission.status` `over_quota`), on a plan with a larger one above
+  it (core `locksExtra`): oldest first, up to 100 a transaction, each transaction under the
+  lock on the account's month that a submit takes too. Core `nextRelease` decides: a month's
+  own responses fill the room its count has under the new limit (on Pro, all of them); they
+  were counted when they came. They wait for that upgrade however many months pass. Each one
+  shown is `accepted`, goes to the webhooks that take its form and waits for the next daily
+  summary; its per-response email and thank-you are not sent late. A waitlist signup joins the
+  line at that moment, in the order they came, behind everyone already on it, with the friend's
+  code it came with if that friend is still on the list; an address already there is not added
+  twice.
+- **On Pro nothing is locked** (core `lockedPast` is null): the extra ones are stored as
+  `accepted`, and the dashboard warns that the month is over, with a link to write to us.
+- **At the most a plan takes past its limit** (`extraResponses`) every form and waitlist of the
+  account stops: 5,000 locked on Free and 25,000 on Starter, over all months; 50,000 in the
+  month on Pro. Nothing stores that: db `extra-responses.ts` counts the locked ones, no further
+  than that number, or on Pro reads the month's count, on each form page view, dashboard page
+  and submit (there under the lock on the account's month, so two at once can't both take the
+  last place). So forms open again by themselves once an upgrade raises the number or unlocks
+  some, or on Pro in a new month. Visitors read "This form stopped accepting responses."; the
+  dashboard shows published forms as Closed, and why.
 - **Emails to the owners** (topic `usage.responses_notice`, db `responses-notice.ts`), looked
   for at minute 7 of each hour: at 80% and at 100% of the month's responses, once a month
   each, and once when the forms stop. Their outbox ids are fixed by account, plan, level and
-  month (for "stopped", the month of the newest locked response), so none goes twice. They
-  don't count toward the plan's emails.
-- **Confirmation emails.** With no email left in the month, the `waitlist.verify_email` and
-  `board.verify_email` jobs mark the entry (`verify_held_at`) or the voter (`held_at`)
-  instead of sending; a signup just shown is marked too. The run at minute 7 of each hour
-  sends the longest-held first, taking turns between accounts, up to `HELD_EMAILS_PER_HOUR`
-  for all customers together (2, about 50 a day: Resend's free plan allows 100 a day in all),
-  and only for an account that has used less than half its emails this month. Each gets a
-  fresh 7-day link, and the mark comes off in the same transaction, so nobody gets two; the
-  usual job then sends it and counts it. Joining or voting again meanwhile takes the mark off
-  and queues a link at once, as always (it waits again if there is still no email left).
-  Nothing goes more than 60 days after the signup, vote or comment (`HELD_EMAIL_DAYS`).
+  month (for "stopped", the month of the newest locked response, or on Pro this month), so none
+  goes twice.
+- **An unlocked signup's confirmation email.** Unlocking marks the entry (`verify_held_at`).
+  The run at minute 7 of each hour sends the longest-marked first, taking turns between
+  accounts, up to `HELD_EMAILS_PER_HOUR` for all customers together (2, about 50 a day:
+  Resend's free plan allows 100 a day in all; slice 7 raises it). Each gets a fresh 7-day link,
+  and the mark comes off in the same transaction, so nobody gets two. Joining again meanwhile
+  takes the mark off and queues a link at once. None goes more than 60 days after the signup
+  (`HELD_EMAIL_DAYS`): the person stays on the list, unconfirmed.
 - **Testimonials** (`testimonial.status` `over_quota`): the oldest become `pending` as soon
   as the plan has room, under the account's testimonials lock: after an upgrade, or in the
   transaction in which the owner deletes others. The owner's own adds are refused past the
   limit, as before.
 
 The Responses, Waitlist and Testimonials pages say how many wait (`held-notice.tsx`), a banner
-on the other dashboard pages how many responses the account has locked, and the Plan page both
-that and its limit. A run shows at most 300
+on the other dashboard pages how many responses the account has past its limit, and the Plan
+page both that and the most it takes. A run shows at most 300
 responses, then queues the next. CPU measured locally (2026-12-24): 1.5 ms per 100 responses,
 7 ms per 100 waitlist signups and 1.2 ms a held email, so hundreds of locked signups at once
-need Workers Paid (Free allows 10 ms a run). Known edge: `returnedIn` also counts what a
-workspace deleted this month had, so less comes back until the next.
+need Workers Paid (Free allows 10 ms a run).
 
 **Jobs schedule** (DECISIONS 2026-12-18). Neon's free plan counts every hour the database
 is awake (100 a month a project), and it sleeps after 5 minutes without a query. So the
@@ -950,7 +941,7 @@ minutes that divides an hour), always including minute 7, the analytics rollup's
 billing and domain checks and a look at what the plans' limits held back (above), and sends
 webhook deliveries left waiting; once an hour it also checks the billing endpoint, prunes old
 deliveries, queues the owners' emails about their responses and sends a few of the
-confirmation emails held back. Work people wait for
+unlocked signups' confirmation emails. Work people wait for
 doesn't wait for a check run: outbox jobs are enqueued when written, webhook sends and positions start
 from queue messages (above), and a new custom domain is followed for an hour. With no
 traffic the database wakes about once an hour (about 15 to 20 compute hours a month);

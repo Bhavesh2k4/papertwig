@@ -48,7 +48,7 @@ export async function noticeJobId(
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** 80% and 100% of the month's responses, and forms closed by too many locked ones. */
+/** 80% and 100% of the month's responses, and forms closed by too many extra ones. */
 export type ResponsesNoticeLevel = NoticeLevel | "stopped";
 
 // Payload of `usage.responses_notice` (Phase 9 slice 5): the numbers when it was queued.
@@ -56,7 +56,8 @@ export const ResponsesNoticePayload = z.object({
   level: z.union([z.literal(80), z.literal(100), z.literal("stopped")]),
   used: z.int().min(0),
   limit: z.int().min(1),
-  locked: z.int().min(0),
+  /** Past the limit: locked, over all months; on the largest plan this month's, not locked. */
+  extra: z.int().min(0),
 });
 export type ResponsesNoticePayload = z.infer<typeof ResponsesNoticePayload>;
 

@@ -76,7 +76,7 @@ describe("confirming a vote's link", () => {
     expect(res.headers.get("set-cookie")).toMatch(/pt_voter=/);
   });
 
-  it("a used or dead link goes back to its page, with no cookie", async () => {
+  it("an expired or replaced link goes back to its page, with no cookie", async () => {
     const d = deps({ confirm: vi.fn(async () => null) });
     const res = await handleVoterConfirm(post(TOKEN), d);
     expect(res.headers.get("location")).toBe(`/feedback/verify?token=${TOKEN}&status=failed`);

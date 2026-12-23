@@ -22,7 +22,7 @@ import {
   storeSubmission,
   submissionExists,
 } from "./public-submission.ts";
-import { takeEmail, verifyEntry, type WaitlistJoin } from "./public-waitlist.ts";
+import { verifyEntry, type WaitlistJoin } from "./public-waitlist.ts";
 import { findEntryLink } from "./public-waitlist-status.ts";
 import { user } from "./schema/auth.ts";
 import { outbox } from "./schema/outbox.ts";
@@ -34,8 +34,7 @@ import { getUsage } from "./usage.ts";
 import { ensureWorkspace } from "./workspace.ts";
 
 // Phase 4 slice 2: one entry per email on a waitlist, a second join that looks like the
-// first and stores nothing, one-time links that work only on their own project's host,
-// and the monthly email allowance.
+// first and stores nothing, and one-time links that work only on their own project's host.
 
 const key = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(7))));
 const NOW = new Date();
@@ -342,30 +341,6 @@ describe("cascades and checks", () => {
       db.update(waitlistEntry).set(values).where(eq(waitlistEntry.submissionId, out.id));
     await expect(set({ emailNormalised: "Lu@example.test" })).rejects.toThrow();
     await expect(set({ verifyTokenHash: "abc" })).rejects.toThrow();
-  });
-});
-
-describe("email allowance", () => {
-  it("takes emails up to the limit, never past it, even at once", async () => {
-    const ws = await workspace();
-    const conns = await Promise.all(Array.from({ length: 6 }, () => connect()));
-    const taken = await Promise.all(
-      conns.map((c) => c.transaction((tx) => takeEmail(tx, ws, PERIOD, 4))),
-    );
-    expect(taken.filter(Boolean)).toHaveLength(4);
-    expect(await getUsage(ws, db, "emails", PERIOD)).toBe(4);
-    expect(await db.transaction((tx) => takeEmail(tx, ws, PERIOD, 0))).toBe(false);
-  });
-
-  it("gives the email back when the job's transaction rolls back", async () => {
-    const ws = await workspace();
-    await db
-      .transaction(async (tx) => {
-        expect(await takeEmail(tx, ws, PERIOD, 10)).toBe(true);
-        throw new Error("send failed");
-      })
-      .catch(() => {});
-    expect(await getUsage(ws, db, "emails", PERIOD)).toBe(0);
   });
 });
 

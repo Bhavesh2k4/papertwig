@@ -13,21 +13,19 @@ has `project.papertwig.link` for its live forms. Locally: app `localhost:5173`, 
 Every email is sent by the jobs Worker through Resend, from the outbox, so a retry never
 sends twice.
 
-| Email | Subject | Sent when | To | Counts against the monthly email allowance |
+| Email | Subject | Sent when | To | Plans |
 |---|---|---|---|---|
-| Sign-in link | Sign in to Papertwig | Someone asks for a link on the sign-in page | That address | No |
-| Waitlist confirmation | Confirm your email for *waitlist name* | Someone joins a waitlist | The person who joined | Yes |
-| Daily summary | Your daily summary: *n* responses | 08:00 UTC, if the workspace had new responses since the last one | The workspace's owners (verified addresses) | No |
-| Email on every response | New response to *form name* | Each response, if **Email me on every response** is on for the form (every plan; off at first) | The workspace's owners | Yes |
-| Thank-you | Thanks for your response to *form name* | Each response, if it is on for the form (Starter and Pro; not waitlists), at most once a day per address | The address typed in the form's Email question | Yes |
-| Responses at 80% or 100% | You’ve used 80% of this month’s responses, or You’ve reached this month’s responses | Once a month each, checked hourly | The workspace's owners | No |
-| Forms closed | Your forms stopped accepting responses | Once, when the account has as many locked responses as its plan keeps, checked hourly | The workspace's owners | No |
+| Sign-in link | Sign in to Papertwig | Someone asks for a link on the sign-in page | That address | Every |
+| Waitlist confirmation | Confirm your email for *waitlist name* | Someone joins a waitlist | The person who joined | Every |
+| Daily summary | Your daily summary: *n* responses | 08:00 UTC, if the workspace had new responses since the last one | The workspace's owners (verified addresses) | Every |
+| Email on every response | New response to *form name* | Each response, if **Email me on every response** is on for the form (off at first), up to 100 responses to it in an hour | The workspace's owners | Starter, Pro |
+| Thank-you | Thanks for your response to *form name* | Each response, if it is on for the form (not waitlists), at most once a day per address | The address typed in the form's Email question | Starter, Pro |
+| Responses at 80% or 100% | You’ve used 80% of this month’s responses, or You’ve reached this month’s responses | Once a month each, checked hourly | The workspace's owners | Every |
+| Forms closed | Your forms stopped accepting responses | Once, when the account has as many extra responses as its plan takes, checked hourly | The workspace's owners | Every |
 
 The feedback boards' own emails are not in this table yet (Phase 12's docs check).
 
-Allowances per month (UTC calendar month): Free 250, Starter 5,000, Pro 10,000. Over the
-allowance a new waitlist member, vote or comment is saved and its confirmation waits. After an upgrade or in the new month it goes out by itself with a fresh link, a
-few an hour. The other emails that count are not sent later.
+No plan limits how many emails go out in a month.
 
 ## Signing in
 
@@ -120,13 +118,16 @@ few an hour. The other emails that count are not sent later.
   it waits for approval in Testimonials, once per response.
 - **Files and signatures:** stored privately; the owner opens them by links that work for
   5 minutes. Uploads never attached to a response are deleted after 24 hours.
-- **Over the month's response limit:** the response is kept, locked and counted; the visitor
-  still sees success; the owner sees the meter red, how many are locked, and is asked to
-  upgrade. They unlock by themselves within minutes of an upgrade, oldest first. A new month
-  unlocks none, except on Pro, where they take at most half of it.
-- **Too many locked** (Free 5,000, Starter 25,000, Pro 150,000, over the whole account): every
-  form and waitlist says "This form stopped accepting responses." The dashboard shows them as
-  Closed, says why and offers the upgrade, which opens them again at once.
+- **Over the month's response limit, on Free and Starter:** the response is kept, locked and
+  counted; the visitor still sees success; the owner sees the meter red, how many are locked,
+  and is asked to upgrade. They unlock by themselves within minutes of an upgrade, oldest
+  first. A new month unlocks none.
+- **On Pro:** the owner sees every response as usual, with a warning on each dashboard page and
+  a link to write to us for custom pricing.
+- **Too many extra ones** (Free 5,000 locked, Starter 25,000 locked, Pro 50,000 past the
+  month's, over the whole account): every form and waitlist says "This form stopped accepting
+  responses." The dashboard shows them as Closed and says why. An upgrade opens them again at
+  once; on Pro, the next month does.
 - **Closed form** (by date, count or switch): shows the closed message in the form's look.
 - **Password:** the page asks for it first.
 
@@ -141,8 +142,8 @@ few an hour. The other emails that count are not sent later.
 A waitlist is a form of kind waitlist: an email question first, then any others.
 
 1. A person joins on the waitlist's page. They see the thank-you screen, and the
-   confirmation email goes out (it counts against the allowance).
-2. **Confirmation link:** works for **7 days**. Opening it in a browser confirms; mail
+   confirmation email goes out.
+2. **Confirmation link:** works for **7 days**. Opening it in a browser confirms, with no button to press; mail
    scanners that only fetch it confirm nothing. Joining again with the same email sends a
    new link at most every 10 minutes and looks the same as a first join.
 3. After confirming, the same link becomes their **status page** for good: their place in
@@ -300,7 +301,7 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
 | Analytics roll-up | Once an hour |
 | Locked responses and hidden testimonials that fit again | Right after a plan change, about 300 responses every few seconds; otherwise once an hour |
 | The owner's emails about their responses | Once an hour |
-| Confirmation emails held back | Two an hour, for all customers together |
+| Unlocked signups' confirmation emails | Two an hour, for all customers together |
 | Deleting unattached uploads | Every few minutes, for uploads older than 24 hours |
 | Deleting old webhook deliveries | Once an hour, older than 30 days |
 | Daily summary | 08:00 UTC |

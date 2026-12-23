@@ -379,6 +379,13 @@
       "when": 1798053841575,
       "tag": "0053_release_held",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798059426159,
+      "tag": "0054_voter_held_dropped",
+      "breakpoints": true
     }
   ]
 }

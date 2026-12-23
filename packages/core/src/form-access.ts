@@ -56,7 +56,7 @@ export const AVAILABILITY_MESSAGES: Readonly<Record<Exclude<Availability, "open"
  * Whether a visitor may answer now. `responses` counts the form's stored responses, spam
  * left out; `answeredBefore` is the one-response cookie (null when it was not read).
  * `locked`: its project is beyond the workspace's plan after a downgrade (core isLocked).
- * `stopped`: the account has as many locked responses as its plan keeps (db locked.ts).
+ * `stopped`: the account has as many extra responses as its plan takes (db extra-responses.ts).
  */
 export function availability(
   def: FormDefinition,
@@ -136,15 +136,17 @@ export function withPlan(def: FormDefinition, plan: PlanKey): FormDefinition {
   const image = hasFeature(plan, "previewImage");
   const favicon = hasFeature(plan, "favicon");
   const badge = PLANS[plan].badgeRemovable;
+  const notify = hasFeature(plan, "responseAlert");
   const thankYou = hasFeature(plan, "thankYouEmail");
-  if (redirect && image && favicon && badge && thankYou) return def;
+  if (redirect && image && favicon && badge && notify && thankYou) return def;
   const endings = def.endings?.map(({ redirect: r, ...e }) =>
     redirect && r ? { ...e, redirect: r } : e,
   );
   const settings = def.settings && {
     ...def.settings,
     badge: badge ? def.settings.badge : undefined,
-    // The thank-you stops on a plan without it; what was set is kept for an upgrade.
+    // These emails stop on a plan without them; what was set is kept for an upgrade.
+    notify: notify ? def.settings.notify : undefined,
     thankYou: thankYou ? def.settings.thankYou : undefined,
     preview: def.settings.preview && {
       ...def.settings.preview,

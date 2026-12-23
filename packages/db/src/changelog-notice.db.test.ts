@@ -9,12 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { takeBoardForSnapshot } from "./board-build.ts";
 import { createPost, setPostPublished, updatePost } from "./changelog.ts";
 import { noticeStatus, postIdeaIds } from "./changelog-ideas.ts";
-import {
-  recordNotices,
-  stopNotices,
-  takeNoticeBatch,
-  unsubscribeVoter,
-} from "./changelog-notice.ts";
+import { recordNotices, takeNoticeBatch, unsubscribeVoter } from "./changelog-notice.ts";
 import { getBoard, openBoard } from "./feedback.ts";
 import type { Db } from "./outbox.ts";
 import { createProject, type Project } from "./project.ts";
@@ -316,19 +311,6 @@ describe("the emails", () => {
     expect(await batch(s, post.id)).toEqual({ state: "gone" });
     expect(await batch(s, uuidv7())).toEqual({ state: "gone" });
   });
-
-  it("notes when the month's emails ran out, cleared when more go", async () => {
-    const s = await setup();
-    const v = await addVoter(s);
-    const a = await addIdea(s, "Dark mode");
-    await addVote(s, a, v);
-    const post = await draft(s, [a]);
-    await setPostPublished(s.ws, db, key, s.p.id, post.id, true, notify);
-    await db.transaction((tx) => stopNotices(tx, s.ws, post.id));
-    expect((await noticeStatus(s.ws, db, post.id)).stoppedAt).toBeInstanceOf(Date);
-    await db.transaction((tx) => recordNotices(tx, s.ws, post.id, [v]));
-    expect(await noticeStatus(s.ws, db, post.id)).toMatchObject({ sent: 1, stoppedAt: null });
-  });
 });
 
 describe("unsubscribing", () => {
@@ -363,7 +345,6 @@ describe("workspace isolation", () => {
       sent: 0,
       waiting: 0,
       notifyAfter: null,
-      stoppedAt: null,
     });
     // B's own post can't link A's idea.
     const postB = await draft(b, [ideaA]);
@@ -377,8 +358,7 @@ describe("workspace isolation", () => {
     await expect(
       db.transaction((tx) => recordNotices(tx, b.ws, post.id, [fresh])),
     ).rejects.toThrow();
-    await db.transaction((tx) => stopNotices(tx, b.ws, post.id));
-    expect(await noticeStatus(a.ws, db, post.id)).toMatchObject({ sent: 1, stoppedAt: null });
+    expect(await noticeStatus(a.ws, db, post.id)).toMatchObject({ sent: 1 });
     // Rows that mix the workspaces are refused by the database.
     await expect(
       db.insert(changelogPostIdea).values({ workspaceId: b.ws, postId: post.id, ideaId: ideaA }),

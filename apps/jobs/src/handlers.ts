@@ -107,12 +107,6 @@ type ClaimDigest = (tx: Tx, workspaceId: string) => Promise<ResponseDigest | nul
 /** The workspace's owners with a verified address (db response-digest.ts). */
 type Owners = (tx: Tx, workspaceId: string) => Promise<{ userId: string; email: string }[]>;
 
-/** Takes one email from the workspace's monthly allowance in `tx`; false when none is left. */
-type TakeEmail = (tx: Tx, workspaceId: string) => Promise<boolean>;
-
-/** Marks the signup or voter whose link `url` is: its email waits (db held-email.ts). */
-type Hold = (tx: Tx, workspaceId: string, url: string) => Promise<void>;
-
 /** Emails us, not a customer; one with the same key is sent once (index.ts). */
 type Alert = (alert: { subject: string; lines: string[] }, idempotencyKey: string) => Promise<void>;
 
@@ -165,9 +159,6 @@ export function createHandlers(deps: {
   claimDigest: ClaimDigest;
   owners: Owners;
   plan: (tx: Tx, workspaceId: string) => Promise<PlanKey>;
-  takeEmail: TakeEmail;
-  holdEntry: Hold;
-  holdVoter: Hold;
   alert: Alert;
   recalculatePositions: Recalculate;
   fanOutWebhooks: FanOut;
@@ -183,13 +174,11 @@ export function createHandlers(deps: {
   addressAnsweredBetween: ResponseEmailDeps["addressAnsweredBetween"];
   noticeBatch: ChangelogNoticeDeps["noticeBatch"];
   recordNotices: ChangelogNoticeDeps["recordNotices"];
-  stopNotices: ChangelogNoticeDeps["stopNotices"];
   queueNotice: ChangelogNoticeDeps["queueNotice"];
   sendBatch: ChangelogNoticeDeps["sendBatch"];
   voterKey: ChangelogNoticeDeps["voterKey"];
   digestBatch: FeedbackDigestDeps["digestBatch"];
   advanceDigest: FeedbackDigestDeps["advanceDigest"];
-  stopDigest: FeedbackDigestDeps["stopDigest"];
   queueDigest: FeedbackDigestDeps["queueDigest"];
   pagesSite: FeedbackDigestDeps["pagesSite"];
 }): OutboxHandlers {
@@ -271,17 +260,10 @@ export function createHandlers(deps: {
       if (!parsed.success) throw new PermanentError("invalid_payload");
       await deleteWalls(deps.kv, parsed.data.walls, parsed.data.projectSlugs);
     },
-    // A vote's confirmation link (Phase 7 slice 1b), as for a waitlist signup: from the
-    // account's email allowance; over it, the vote waits and the voter is marked, so a fresh
-    // link goes out once there are emails again (Phase 9 slice 5).
-    "board.verify_email": async (job, tx) => {
+    // A vote's confirmation link (Phase 7 slice 1b), as for a waitlist signup.
+    "board.verify_email": async (job) => {
       const parsed = BoardVerifyPayload.safeParse(job.data);
       if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
-      if (!(await deps.takeEmail(tx, job.workspaceId))) {
-        await deps.holdVoter(tx, job.workspaceId, parsed.data.url);
-        log.info("board.verify_email.over_allowance", { jobId: job.id });
-        return;
-      }
       const { email, url, projectName, kind } = parsed.data;
       const result = await deps.send(
         { from: deps.from, to: email, ...boardVerifyEmail({ projectName, url, kind }) },
@@ -348,8 +330,8 @@ export function createHandlers(deps: {
       });
     },
     // Views past 80% or 100% of the month's (Phase 6 slice 4b), to the row's workspace's
-    // owners, once each (key: job and owner). Like the summary, it costs no email of the
-    // month. The plan's name is today's; the numbers are those it was queued with.
+    // owners, once each (key: job and owner). The plan's name is today's; the numbers are
+    // those it was queued with.
     "usage.views_notice": async (job, tx) => {
       const parsed = ViewsNoticePayload.safeParse(job.data);
       const workspaceId = job.workspaceId;
@@ -361,8 +343,8 @@ export function createHandlers(deps: {
       });
       await emailOwners(job.id, tx, workspaceId, content, "views-notice");
     },
-    // The month's responses at 80% or 100%, or forms stopped by too many locked ones (Phase 9
-    // slice 5; db responses-notice.ts). Ours, so not from the customer's emails.
+    // The month's responses at 80% or 100%, or forms stopped by too many past the limit
+    // (Phase 9 slice 5; db responses-notice.ts).
     "usage.responses_notice": async (job, tx) => {
       const parsed = ResponsesNoticePayload.safeParse(job.data);
       const workspaceId = job.workspaceId;
@@ -396,19 +378,11 @@ export function createHandlers(deps: {
         `views-alert/${job.id}`,
       );
     },
-    // A waitlist signup's confirmation link (Phase 4 slice 2). It costs one email of the
-    // workspace's month (the row's workspace, never the payload's); with none left it is
-    // not sent and the entry is marked, so a fresh link goes out once there are emails again
-    // (Phase 9 slice 5). A failed send rolls the count back with the job's transaction; a
-    // retry is not sent twice (key: job).
-    "waitlist.verify_email": async (job, tx) => {
+    // A waitlist signup's confirmation link (Phase 4 slice 2). A retry is not sent twice (key:
+    // job).
+    "waitlist.verify_email": async (job) => {
       const parsed = WaitlistVerifyPayload.safeParse(job.data);
       if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
-      if (!(await deps.takeEmail(tx, job.workspaceId))) {
-        await deps.holdEntry(tx, job.workspaceId, parsed.data.url);
-        log.info("waitlist.verify_email.over_allowance", { jobId: job.id });
-        return;
-      }
       const { email, url, formName } = parsed.data;
       const result = await deps.send(
         { from: deps.from, to: email, ...waitlistVerifyEmail({ formName, url }) },
@@ -478,8 +452,8 @@ export function createHandlers(deps: {
       if (!(await deps.removeDomains(parsed.data.domains))) throw new Error("domains off");
       log.info("domain.remove", { jobId: job.id, domains: parsed.data.domains.length });
     },
-    // An invite to a workspace (Phase 6b slice 3b). Not counted against the month's emails:
-    // invites have their own daily cap, taken when the owner sent them.
+    // An invite to a workspace (Phase 6b slice 3b). Invites have their own daily cap, taken
+    // when the owner sent them.
     "workspace.invite": async (job) => {
       const parsed = InvitePayload.safeParse(job.data);
       if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");

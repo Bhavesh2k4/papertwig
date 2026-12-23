@@ -3,7 +3,7 @@ import { fromBase64Url, toBase64Url } from "./file-link.ts";
 
 // Closing the loop (Phase 7 slice 7; DECISIONS 2026-12-22): a published changelog post
 // emails the confirmed voters (and confirmed authors) of the ideas it shipped, once per
-// voter per post, from the account's email allowance, on paid plans. Each email has a
+// voter per post, on paid plans. Each email has a
 // one-click unsubscribe for that project's updates (not its confirmation links), signed with
 // VOTER_KEY under a purpose of its own.
 

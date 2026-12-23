@@ -2,7 +2,38 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-24: Simpler limits, and no limit on emails (Phase 9 slice 5)
+
+The owner's brief: the cards listed 23 rows, Free took 1,000 signups but sent 250 emails, and
+every limit behaved differently. Replaces parts of the entry below and of 2026-12-23.
+
+- **Owner: no email limit on any plan.** Confirmations, alerts, thank-yous, shipped ideas and
+  weekly emails just go. The counting, the "Emails this month" meter, the waiting confirmations
+  and the $10 email pack (slice 6) are gone. The bot check, tries per minute, 100 responses an
+  hour and one thank-you a day per address stay. Accepted: heavy accounts cost us more. At
+  Cloudflare's $0.35 per 1,000, a Pro account's 75,000 signups cost about $26 of its $29. Until
+  slice 7 Resend sends 100 a day for all customers together, so **slice 7 comes before launch**.
+- **Owner: the email on every response is paid again** (it was on every plan for a day).
+- **Owner: Pro includes 25,000 responses, not 100,000,** and locks nothing: extra ones show with a
+  warning and "Contact us for custom pricing". Forms close at 50,000 extra in a month and open
+  the next. No bigger plan. The "half of a new month" rule goes with it.
+- **Owner: workspaces are not a plan limit.** 20 an account on every plan, to limit abuse.
+  Projects and responses still count over the whole account.
+- **Owner: nine rows on a plan card;** the rest is on a fair use page, linked from both.
+- **Owner: opening the emailed link confirms, with no button.** The page still confirms by its
+  script, never when only fetched, so mail scanners confirm nobody.
+- **A vote's link works until it expires** instead of once. It was the likely cause of people
+  being asked for a second email: opening it again, or pressing the button while the page was
+  confirming, said the link no longer worked. Risk accepted: someone holding that email can vote
+  as that person for up to 7 days.
+- **Left in the database:** `board.digest_stopped_at` and `changelog_post.notice_stopped_at`,
+  unused. The Workers running during a deploy still read them; a later migration drops them.
+  `voter.held_at` goes now (0054): it was added on this branch and never released.
+- What would change it: one account's emails costing more than it pays; confirmation spam.
+
 ## 2026-12-24: What a limit held back comes back (Phase 9 slice 5)
+
+Partly replaced the same day (above): Pro, the waiting emails.
 
 - **Owner: locked responses wait for an upgrade.** Past the month's limit the form stays live
   and the extra responses are kept locked. A new month starts from zero and unlocks nothing. An

@@ -57,7 +57,7 @@ export type WaitlistPage = {
   form: WaitlistForm;
   joined: number;
   confirmed: number;
-  /** People whose confirmation email waits for the plan's emails (held-email.ts). */
+  /** Unlocked signups whose confirmation email hasn't gone out yet (held-email.ts). */
   held: number;
   /** Signups past the plan's responses, not on the list until they show (release.ts). */
   hidden: number;

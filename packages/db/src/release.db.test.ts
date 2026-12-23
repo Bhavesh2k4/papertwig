@@ -18,19 +18,18 @@ import { submission } from "./schema/submission.ts";
 import { webhookDelivery } from "./schema/webhook.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { createTestDatabase } from "./test-database.ts";
-import { accountMonth, accountReturned, addUsage, getUsage } from "./usage.ts";
+import { accountMonth, addUsage } from "./usage.ts";
 import { createWebhookEndpoint } from "./webhook.ts";
 import { setWebhookForms } from "./webhook-forms.ts";
 import { ensureWorkspace } from "./workspace.ts";
-import { deleteWorkspace } from "./workspace-data.ts";
 
-// Phase 9 slice 5: the responses a plan's month locked come back after an upgrade, or on Pro
-// in a new month, oldest first, within the account's limit, once each, and only the account's own.
+// Phase 9 slice 5: the responses a plan's month locked come back after an upgrade, oldest
+// first, within the account's limit, once each, and only the account's own.
 // How a waitlist's join the list: held-email.db.test.ts.
 
 const key = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(7))));
 const FREE = PLANS.free.limits.responses; // 1,000
-const PRO = PLANS.pro.limits.responses; // 100,000
+const STARTER = PLANS.starter.limits.responses; // 10,000
 const [NOV, DEC, JAN] = ["2026-11", "2026-12", "2027-01"] as const;
 /** When the checks first run in a month, and a day late in it. */
 const start = (month: string) => new Date(`${month}-01T00:07:00Z`);
@@ -91,14 +90,7 @@ async function subscribe(userId: string, planKey: "starter" | "pro") {
   });
 }
 
-/** On the largest plan, the only one where a new month unlocks earlier ones'. */
-async function proAccount() {
-  const p = await person();
-  await subscribe(p.userId, "pro");
-  return p;
-}
-
-/** Counts `n` responses in a month without storing them: Pro's 100,000 are too many to. */
+/** Counts `n` responses in a month without storing them: Starter's 10,000 are too many to. */
 async function count(ws: WorkspaceId, month: string, n: number) {
   await addUsage(ws, db, "responses", month, n);
   await addAccountUsage(db, ws, "responses", month, n);
@@ -163,8 +155,7 @@ async function releaseAll(userId: string, now: Date): Promise<number> {
   throw new Error("never ends");
 }
 
-const due = async (userId: string, now: Date) =>
-  (await accountsToRelease(db, now)).includes(userId);
+const due = async (userId: string) => (await accountsToRelease(db)).includes(userId);
 
 /** How many of the form's responses show and hide, and that no hidden one is older. */
 async function state(...forms: Live[]) {
@@ -186,11 +177,11 @@ describe("after an upgrade", () => {
     const { userId, ws } = await person();
     const f = await liveForm(ws);
     await cameIn(f, DEC, FREE, 300);
-    expect(await due(userId, late(DEC))).toBe(false);
+    expect(await due(userId)).toBe(false);
     expect(await releaseResponses(db, userId, late(DEC))).toBeNull();
 
     await subscribe(userId, "starter");
-    expect(await due(userId, late(DEC))).toBe(true);
+    expect(await due(userId)).toBe(true);
     expect(await releaseResponses(db, userId, late(DEC))).toEqual({
       shown: 100,
       signups: 0,
@@ -200,9 +191,8 @@ describe("after an upgrade", () => {
     expect(await releaseAll(userId, late(DEC))).toBe(200);
     expect(await state(f)).toEqual({ shown: 1_300, hidden: 0, inOrder: null });
     expect(await accountMonth(ws, db, "responses", DEC)).toBe(1_300);
-    expect(await accountReturned(ws, db, DEC)).toBe(0);
 
-    expect(await due(userId, late(DEC))).toBe(false);
+    expect(await due(userId)).toBe(false);
     expect(await releaseResponses(db, userId, late(DEC))).toBeNull();
   });
 
@@ -217,9 +207,8 @@ describe("after an upgrade", () => {
     // November to 10,000 and December's 50. November's other 200 wait for the next upgrade.
     expect(await releaseAll(userId, late(DEC))).toBe(100 + 50);
     expect(await state(f)).toMatchObject({ hidden: 200 });
-    expect(await due(userId, start(JAN))).toBe(false);
+    expect(await due(userId)).toBe(false);
     expect(await accountMonth(ws, db, "responses", DEC)).toBe(1_050);
-    expect(await accountReturned(ws, db, DEC)).toBe(0);
   });
 });
 
@@ -228,7 +217,7 @@ describe("in a new month", () => {
     const { userId, ws } = await person();
     const f = await liveForm(ws);
     await cameIn(f, NOV, FREE, 300);
-    expect(await due(userId, start(DEC))).toBe(false);
+    expect(await due(userId)).toBe(false);
     expect(await releaseResponses(db, userId, start(DEC))).toBeNull();
     await cameIn(f, DEC, FREE - 1);
     expect(await respond(f, late(DEC))).toBe("accepted");
@@ -239,32 +228,6 @@ describe("in a new month", () => {
     await count(ws, NOV, 20_000);
     expect(await releaseAll(userId, start(JAN))).toBe(1); // December's own; November is full
     expect(await state(f)).toMatchObject({ hidden: 300 });
-  });
-
-  it("they come back on Pro, which has no plan above it, and use the account's month", async () => {
-    const { userId, ws } = await proAccount();
-    const f = await liveForm(ws);
-    await cameIn(f, NOV, 0, 300);
-    await count(ws, NOV, PRO);
-    expect(await due(userId, late(NOV))).toBe(false);
-    expect(await due(userId, start(DEC))).toBe(true);
-    expect(await releaseAll(userId, start(DEC))).toBe(300);
-    expect(await state(f)).toMatchObject({ shown: 300, hidden: 0 });
-    // The account's month pays; the workspace's own count is of what came in.
-    expect(await accountMonth(ws, db, "responses", DEC)).toBe(300);
-    expect(await getUsage(ws, db, "responses", DEC)).toBe(0);
-    expect(await accountReturned(ws, db, DEC)).toBe(300);
-  });
-
-  it("on Pro, only what the month still has room for", async () => {
-    const { userId, ws } = await proAccount();
-    const f = await liveForm(ws);
-    await cameIn(f, NOV, 0, 300);
-    await count(ws, NOV, PRO);
-    await count(ws, DEC, PRO - 10);
-    expect(await releaseAll(userId, late(DEC))).toBe(10);
-    expect(await accountMonth(ws, db, "responses", DEC)).toBe(PRO);
-    expect(await respond(f, late(DEC), PRO)).toBe("over_quota");
   });
 
   it("deleting shown responses frees no room: the limit counts what came in", async () => {
@@ -279,20 +242,33 @@ describe("in a new month", () => {
   });
 });
 
+describe("on Pro, which locks none", () => {
+  it("an upgrade shows them all, whatever the month they came in counted", async () => {
+    const { userId, ws } = await person();
+    const f = await liveForm(ws);
+    await count(ws, NOV, 30_000);
+    await cameIn(f, NOV, 0, 150);
+    await count(ws, DEC, 30_000);
+    await cameIn(f, DEC, 0, 40);
+    await subscribe(userId, "pro");
+    expect(await releaseAll(userId, late(DEC))).toBe(190);
+    expect(await state(f)).toMatchObject({ hidden: 0 });
+    expect(await accountMonth(ws, db, "responses", DEC)).toBe(30_040);
+  });
+});
+
 describe("the account", () => {
   it("shares the room across the owner's workspaces, oldest first over both", async () => {
-    const { userId, ws } = await proAccount();
+    const { userId, ws } = await person();
+    await subscribe(userId, "starter");
     const second = await secondWorkspace(userId);
     const [a, b] = [await liveForm(ws), await liveForm(second)];
-    await count(ws, NOV, PRO);
+    await count(second, NOV, STARTER - 6);
     await cameIn(b, NOV, 0, 4, 10);
     await cameIn(a, NOV, 0, 4, 20);
-    await count(second, DEC, PRO - 6);
     expect(await releaseAll(userId, late(DEC))).toBe(6);
     expect(await state(b)).toMatchObject({ hidden: 0 });
     expect(await state(a)).toEqual({ shown: 2, hidden: 2, inOrder: true });
-    expect(await accountReturned(ws, db, DEC)).toBe(6);
-    expect(await accountReturned(second, db, DEC)).toBe(6);
   });
 
   it("never reaches another owner's responses, even as a member of their workspace", async () => {
@@ -310,48 +286,34 @@ describe("the account", () => {
     await cameIn(f, DEC, 0, 3);
     await cameIn(g, DEC, FREE, 3);
     // Their plan has no room: my Pro doesn't lend them any.
-    expect(await due(theirs.userId, late(DEC))).toBe(false);
+    expect(await due(theirs.userId)).toBe(false);
     expect(await releaseAll(mine.userId, late(DEC))).toBe(3);
     expect(await state(f)).toMatchObject({ hidden: 0 });
     expect(await state(g)).toEqual({ shown: FREE, hidden: 3, inOrder: true });
     expect(await accountMonth(theirs.ws, db, "responses", DEC)).toBe(FREE + 3);
   });
-
-  it("a workspace deleted this month still counts, so less comes back until the next", async () => {
-    const { userId, ws } = await proAccount();
-    const second = await secondWorkspace(userId);
-    const a = await liveForm(ws);
-    await cameIn(a, NOV, 0, 100);
-    await count(ws, NOV, PRO);
-    // Its 49,950 look given back already, so 50 are left of the half that may be.
-    await count(second, DEC, PRO / 2 - 50);
-    expect((await deleteWorkspace(second, db, key)).ok).toBe(true);
-    expect(await releaseAll(userId, late(DEC))).toBe(50);
-    expect(await releaseAll(userId, start(JAN))).toBe(50);
-  });
 });
 
 describe("at the same time", () => {
   it("two runs and new responses never pass the limit, and none shows twice", async () => {
-    const { userId, ws } = await proAccount();
+    const { userId, ws } = await person();
+    await subscribe(userId, "starter");
     const f = await liveForm(ws);
-    await cameIn(f, NOV, 0, 300);
-    await count(ws, NOV, PRO);
-    await count(ws, DEC, PRO - 50);
+    // 30 locked while the plan was smaller; the month has room for 20 more in all.
+    await count(ws, DEC, STARTER - 50);
+    await cameIn(f, DEC, 0, 30);
     const conns = await Promise.all(Array.from({ length: 7 }, connect));
     const [one, two, ...senders] = conns as [Db, Db, ...Db[]];
     const [first, second, ...arrived] = await Promise.all([
       releaseResponses(one, userId, late(DEC)),
       releaseResponses(two, userId, late(DEC)),
-      ...senders.map((c) => respond(f, late(DEC), PRO, c)),
+      ...senders.map((c) => respond(f, late(DEC), STARTER, c)),
     ]);
-    const returned = (first?.shown ?? 0) + (second?.shown ?? 0);
-    const accepted = arrived.filter((s) => s === "accepted").length;
-    // The month's 50 places, whoever took them.
-    expect(returned + accepted).toBe(50);
-    expect(await accountReturned(ws, db, DEC)).toBe(returned);
-    expect(await accountMonth(ws, db, "responses", DEC)).toBe(PRO - 50 + 5 + returned);
-    expect(await state(f)).toMatchObject({ shown: 50, hidden: 300 - returned + 5 - accepted });
+    // Counted when they came, so the new ones always had their own places.
+    expect((first?.shown ?? 0) + (second?.shown ?? 0)).toBe(30);
+    expect(arrived).toEqual(Array(5).fill("accepted"));
+    expect(await accountMonth(ws, db, "responses", DEC)).toBe(STARTER - 15);
+    expect(await state(f)).toMatchObject({ shown: 35, hidden: 0 });
     expect(await releaseResponses(db, userId, late(DEC))).toBeNull();
   });
 });

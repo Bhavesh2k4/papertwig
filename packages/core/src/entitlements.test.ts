@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type Action, can, isLocked } from "./entitlements.ts";
+import { type Action, can, canCreateWorkspace, isLocked } from "./entitlements.ts";
 import {
   currentPeriod,
   type Limits,
+  locksExtra,
+  MAX_WORKSPACES,
   nextPlan,
   PAID_FEATURES,
   PERIOD_PATTERN,
@@ -18,30 +20,28 @@ const actions: [Action, keyof Limits][] = [
   ["project.create", "projects"],
   ["response.accept", "responses"],
   ["view.count", "views"],
-  ["email.send", "emails"],
   ["testimonial.create", "testimonials"],
   ["domain.add", "customDomains"],
   ["webhook.create", "webhooks"],
-  ["workspace.create", "workspaces"],
 ];
 
 describe("plans", () => {
   it("offer the next one up as the upgrade, and none past the largest", () => {
     expect(plans.map((k) => nextPlan(k)?.name ?? null)).toEqual(["Starter", "Pro", null]);
+    // So past its month's responses only the largest shows the extra ones.
+    expect(plans.map((k) => locksExtra(k))).toEqual([true, true, false]);
   });
 
-  // The owner's numbers (PRODUCT.md, 2026-12-23; MB = 2^20 bytes). A change here should be deliberate.
+  // The owner's numbers (PRODUCT.md, 2026-12-24; MB = 2^20 bytes). A change here should be deliberate.
   it("match PRODUCT.md", () => {
     const table = Object.fromEntries(plans.map((k) => [k, PLANS[k].limits]));
     expect(table).toEqual({
       free: {
-        workspaces: 1,
         invites: 0,
         projects: 1,
         responses: 1_000,
-        lockedResponses: 5_000,
+        extraResponses: 5_000,
         views: 50_000,
-        emails: 250,
         testimonials: 15,
         customDomains: 0,
         webhooks: 1,
@@ -52,13 +52,11 @@ describe("plans", () => {
         mcpCallsPerDay: 0,
       },
       starter: {
-        workspaces: 3,
         invites: 3,
         projects: 3,
         responses: 10_000,
-        lockedResponses: 25_000,
+        extraResponses: 25_000,
         views: 250_000,
-        emails: 5_000,
         testimonials: 1_000,
         customDomains: 1,
         webhooks: 3,
@@ -70,13 +68,11 @@ describe("plans", () => {
         mcpCallsPerDay: 1_000,
       },
       pro: {
-        workspaces: 5,
         invites: 10,
         projects: 20,
-        responses: 100_000,
-        lockedResponses: 150_000,
+        responses: 25_000,
+        extraResponses: 50_000,
         views: 1_000_000,
-        emails: 10_000,
         testimonials: 10_000,
         customDomains: 5,
         webhooks: 5,
@@ -93,21 +89,19 @@ describe("plans", () => {
       { monthly: 2_900, yearly: 29_000 },
     ]);
     expect(plans.map((k) => PLANS[k].badgeRemovable)).toEqual([false, true, true]);
-    expect(PLANS.free.emailPack).toBeNull();
-    expect(PLANS.starter.emailPack).toEqual({ emails: 5_000, price: 1_000 });
-    expect(PLANS.pro.emailPack).toEqual({ emails: 5_000, price: 1_000 });
     const extra = { monthly: 300, yearly: 2_500 };
     expect(plans.map((k) => PLANS[k].extraDomainPrice)).toEqual([null, null, extra]);
     expect(plans.map((k) => PLANS[k].extraSeatPrice)).toEqual([null, extra, extra]);
   });
 
   it("Free has none of the paid features, Starter and Pro all of them", () => {
-    // Form passwords, QR designs and an email on every response are on every plan, so they
-    // are not in this list (owner, 2026-12-23).
+    // Form passwords and QR designs are on every plan, so they are not in this list (owner,
+    // 2026-12-23); an email on every response is paid again (owner, 2026-12-24).
     expect(PAID_FEATURES).toEqual([
       "redirect",
       "previewImage",
       "favicon",
+      "responseAlert",
       "thankYouEmail",
       "shippedEmails",
       "feedbackDigest",
@@ -154,6 +148,22 @@ describe("can", () => {
   it("refuses a count that is not a count", () => {
     for (const used of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(() => can("pro", "project.create", used)).toThrow(RangeError);
+    }
+  });
+});
+
+describe("canCreateWorkspace", () => {
+  it("allows 20 for one account, whatever the plan", () => {
+    expect(MAX_WORKSPACES).toBe(20);
+    expect(canCreateWorkspace(0)).toEqual({ ok: true });
+    expect(canCreateWorkspace(19)).toEqual({ ok: true });
+    for (const used of [20, 25]) {
+      expect(canCreateWorkspace(used)).toEqual({
+        ok: false,
+        reason: "limit_reached",
+        limit: 20,
+        used,
+      });
     }
   });
 });

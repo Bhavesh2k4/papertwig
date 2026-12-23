@@ -1,4 +1,4 @@
-import { currentPeriod, PLANS } from "@papertwig/core/plans";
+import { currentPeriod, locksExtra, PLANS } from "@papertwig/core/plans";
 import {
   noticeJobId,
   noticeLevel,
@@ -13,14 +13,14 @@ import { accountUsage } from "./schema/usage.ts";
 import { userPlans } from "./workspace.ts";
 
 // The owners' emails about their responses (Phase 9 slice 5; owner, 2026-12-24): at 80% and
-// 100% of the month's, and when so many are locked that their forms stopped accepting more.
+// 100% of the month's, and when so many are past it that their forms stopped accepting more.
 // For the jobs Worker's hourly check. Not a tenant repository: it looks at every account, and
 // each notice's workspace comes from the owner's own memberships, never from input.
 
 const plans = Object.values(PLANS);
 /** Below these nobody is near any plan's limit, so no plan is looked up. */
 const NEAREST = Math.min(...plans.map((p) => p.limits.responses)) * 0.8;
-const NEAREST_LOCKED = Math.min(...plans.map((p) => p.limits.lockedResponses));
+const NEAREST_LOCKED = Math.min(...plans.map((p) => p.limits.extraResponses));
 
 type Account = {
   user_id: string;
@@ -34,7 +34,8 @@ type Account = {
  * One `usage.responses_notice` row per account, plan and level reached, sealed with `key`, on
  * the account's first workspace. Row ids are fixed, so each email goes once: 80% and 100%
  * once a month, and "stopped" once for as long as the forms stay stopped (its month is the
- * newest locked response's, and none can arrive meanwhile). Returns the new rows' ids.
+ * newest locked response's, and none can arrive meanwhile; on the largest plan, which counts
+ * the month's own extra ones, this one). Returns the new rows' ids.
  */
 export async function queueResponsesNotices(db: Db, key: CryptoKey, now: Date): Promise<string[]> {
   const period = currentPeriod(now);
@@ -66,18 +67,21 @@ export async function queueResponsesNotices(db: Db, key: CryptoKey, now: Date): 
   const ids: string[] = [];
   for (const { user_id, workspace_id, used, locked, last_locked } of accounts.rows) {
     const plan = planOf.get(user_id) ?? "free";
-    const { responses: limit, lockedResponses } = PLANS[plan].limits;
-    const stopped = last_locked !== null && locked >= lockedResponses;
+    const { responses: limit, extraResponses } = PLANS[plan].limits;
+    const locks = locksExtra(plan);
+    const extra = locks ? locked : Math.max(0, used - limit);
+    const stopped = extra >= extraResponses;
     const level: ResponsesNoticeLevel | null = stopped ? "stopped" : noticeLevel(used, limit);
     if (!level) continue;
-    const payload: ResponsesNoticePayload = { level, used, limit, locked };
+    const payload: ResponsesNoticePayload = { level, used, limit, extra };
+    const month = stopped && locks ? (last_locked ?? period) : period;
     const id = await insertOutboxOnce(
       workspace_id,
       db,
       key,
       "usage.responses_notice",
       payload,
-      await noticeJobId(workspace_id, stopped ? last_locked : period, `responses/${plan}/${level}`),
+      await noticeJobId(workspace_id, month, `responses/${plan}/${level}`),
     );
     if (id) ids.push(id);
   }

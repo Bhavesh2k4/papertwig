@@ -32,8 +32,6 @@ export type BoardSettings = {
     /** The Monday of the last week queued; null before the first. */
     week: string | null;
     sent: number;
-    /** The month's emails ran out during that week. */
-    stoppedAt: Date | null;
     /** Who follows the board's ideas and can be emailed now. */
     followers: number;
   };
@@ -78,19 +76,18 @@ export async function getBoard(
       on: board.digestsOn,
       week: board.digestWeek,
       sent: board.digestSent,
-      stoppedAt: board.digestStoppedAt,
       followers: sql<number>`(${digestFollowers(workspaceId, sql`${board.id}`, projectId)})`,
     })
     .from(board)
     .where(and(eq(board.workspaceId, workspaceId), eq(board.projectId, projectId)));
   if (!found) return null;
-  const { on, week, sent, stoppedAt, followers, ...row } = found;
+  const { on, week, sent, followers, ...row } = found;
   const categories = await db
     .select({ id: ideaCategory.id, name: ideaCategory.name })
     .from(ideaCategory)
     .where(and(eq(ideaCategory.workspaceId, workspaceId), eq(ideaCategory.boardId, row.id)))
     .orderBy(asc(ideaCategory.position), asc(ideaCategory.name));
-  return { ...row, categories, digest: { on, week, sent, stoppedAt, followers } };
+  return { ...row, categories, digest: { on, week, sent, followers } };
 }
 
 /**

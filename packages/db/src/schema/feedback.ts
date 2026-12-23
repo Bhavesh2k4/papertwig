@@ -39,7 +39,8 @@ export const board = pgTable(
     changelogDue: boolean("changelog_due").notNull().default(false),
     // Slice 8: the weekly email to the people who follow its ideas (paid plans). The week
     // being sent (its Monday), the last person emailed (ids ascending, so a job picks up
-    // after them), how many went and when the month's emails ran out (db feedback-digest.ts).
+    // after them) and how many went (db feedback-digest.ts). `digest_stopped_at` is unused
+    // since plans stopped limiting emails (2026-12-24).
     digestsOn: boolean("digests_on").notNull().default(false),
     digestWeek: date("digest_week", { mode: "string" }),
     digestCursor: uuid("digest_cursor"),
@@ -109,13 +110,10 @@ export const voter = pgTable(
     name: text("name"),
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
     // The latest emailed link (slice 1b): its token's SHA-256 (the token is never stored) and
-    // when it was made, which dates its expiry and the resend wait (core waitlist.ts's).
-    // Both are cleared once the link is used, so it works once.
+    // when it was made, which dates its expiry and the resend wait (core waitlist.ts's). Both
+    // stay once it is used, so it can be opened again until it expires.
     tokenHash: text("token_hash"),
     sentAt: timestamp("sent_at", { withTimezone: true }),
-    // Phase 9 slice 5: the link's email is held back since then, as the month had no emails
-    // left; the jobs Worker sends it with a fresh link once there are some (held-email.ts).
-    heldAt: timestamp("held_at", { withTimezone: true }),
     // Slice 7: they opened an email's unsubscribe link, so the project's updates (a post
     // shipping their idea, later digests) skip them; confirmation links still go.
     unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
@@ -136,8 +134,6 @@ export const voter = pgTable(
     unique("voter_token_unique").on(t.tokenHash),
     // The jobs Worker's cleanup of voters never confirmed, all workspaces (db public-board.ts).
     index("voter_unconfirmed_idx").on(t.createdAt).where(sql`${t.confirmedAt} is null`),
-    // Voters whose confirmation email waits, longest first (held-email.ts).
-    index("voter_held_idx").on(t.workspaceId, t.heldAt).where(sql`${t.heldAt} is not null`),
   ],
 );
 
@@ -310,8 +306,7 @@ export const changelogPost = pgTable(
     // Slice 7: no voter is emailed before this (10 minutes after each publish); the
     // changelog.notify job waits for it. Null: never published.
     notifyAfter: timestamp("notify_after", { withTimezone: true }),
-    // Slice 7: the emails stopped because the month's allowance ran out; cleared when more
-    // are sent. Shown to the owner.
+    // Unused since plans stopped limiting emails (2026-12-24).
     noticeStoppedAt: timestamp("notice_stopped_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })

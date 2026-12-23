@@ -23,7 +23,7 @@ export function parseCheckEvery(raw: string | undefined): number | null {
 }
 
 /**
- * HELD_EMAILS_PER_HOUR (the Worker's setting): how many of the confirmation emails held back
+ * HELD_EMAILS_PER_HOUR (the Worker's setting): how many unlocked signups' confirmation emails
  * go out an hour, for all customers together; null when it isn't a whole number up to 1000.
  */
 export function parseHeldEmails(raw: string | undefined): number | null {

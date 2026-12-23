@@ -80,7 +80,7 @@ export async function queueBoardDigests(db: Db, key: CryptoKey, week: string): P
   return db.transaction(async (tx) => {
     const boards = await tx
       .update(board)
-      .set({ digestWeek: week, digestCursor: null, digestSent: 0, digestStoppedAt: null })
+      .set({ digestWeek: week, digestCursor: null, digestSent: 0 })
       .where(
         and(
           eq(board.digestsOn, true),
@@ -102,7 +102,7 @@ export type DigestIdea = { id: string; title: string; status: DigestStatus };
 export type DigestRecipient = { voterId: string; email: string; ideas: DigestIdea[] };
 
 export type DigestBatch =
-  /** Switched off, closed, stopped, or another week queued since: nothing to send. */
+  /** Switched off, closed, or another week queued since: nothing to send. */
   | { state: "gone" }
   /** No post and no idea moved that week: nobody is emailed. */
   | { state: "empty" }
@@ -133,7 +133,6 @@ export async function takeDigestBatch(
       enabled: board.enabled,
       week: board.digestWeek,
       cursor: board.digestCursor,
-      stoppedAt: board.digestStoppedAt,
       projectId: board.projectId,
       projectName: project.name,
       projectSlug: project.slug,
@@ -145,7 +144,7 @@ export async function takeDigestBatch(
     )
     .where(and(eq(board.workspaceId, workspaceId), eq(board.id, boardId)))
     .for("update", { of: board });
-  if (!row?.on || !row.enabled || row.week !== week || row.stoppedAt) return { state: "gone" };
+  if (!row?.on || !row.enabled || row.week !== week) return { state: "gone" };
 
   const { from, to } = digestWindow(week);
   const posts = await tx
@@ -234,13 +233,5 @@ export async function advanceDigest(
   await tx
     .update(board)
     .set({ digestCursor: lastVoterId, digestSent: sql`${board.digestSent} + ${sent}` })
-    .where(and(eq(board.workspaceId, workspaceId), eq(board.id, boardId)));
-}
-
-/** The month's emails ran out: the week stops here, and the owner sees it. */
-export async function stopDigest(tx: Tx, workspaceId: string, boardId: string): Promise<void> {
-  await tx
-    .update(board)
-    .set({ digestStoppedAt: sql`now()` })
     .where(and(eq(board.workspaceId, workspaceId), eq(board.id, boardId)));
 }

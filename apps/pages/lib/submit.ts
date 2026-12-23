@@ -13,7 +13,7 @@ import {
 } from "@papertwig/core/form-access";
 import { checkUnlock } from "@papertwig/core/form-password";
 import { pagesHost } from "@papertwig/core/pages-url";
-import { PLANS, type PlanKey } from "@papertwig/core/plans";
+import { lockedPast, locksExtra, PLANS, type PlanKey } from "@papertwig/core/plans";
 import {
   answerUploads,
   isHoneypotFilled,
@@ -55,7 +55,7 @@ import { type HostSite, projectOfHost } from "./host.ts";
 // Builder refresh (DECISIONS 2026-12-12): a form with a password needs this browser's
 // unlock cookie before anything else is read. A closed form, or a second response with
 // "one response per person" on, is refused after the idempotency check (so a retry of a
-// stored response still succeeds); the cap on responses, and the plan's on locked ones, are
+// stored response still succeeds); the cap on responses, and the plan's on extra ones, are
 // checked inside the store's transaction. A stored response to a one-per-person form sets the answered cookie.
 //
 // Waitlists (Phase 4 slice 2): a join that is not spam carries the email, normalised, and a
@@ -170,8 +170,10 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
     hidden: checked.data.hidden,
     spam,
     uploads: answerUploads(definition, answers),
-    responsesLimit: limits.responses,
-    lockedLimit: limits.lockedResponses,
+    responsesLimit: lockedPast(plan),
+    most: locksExtra(plan)
+      ? { locked: limits.extraResponses }
+      : { month: limits.responses + limits.extraResponses },
     submissionFileBytes: limits.submissionFileBytes,
     maxResponses: settings.maxResponses,
     waitlist: spam
@@ -205,7 +207,7 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
  * The emails this response asks for (Phase 6 slice 4b), as the published form has them on
  * this plan (withPlan drops what the plan lacks): the owners' instant email, and a thank-you
  * when it has its Email question answered (never on a waitlist, which sends its own
- * confirmation). The job checks the caps and the month's emails.
+ * confirmation). The job checks the hourly cap.
  */
 async function responseEmails(
   target: SubmitTarget,

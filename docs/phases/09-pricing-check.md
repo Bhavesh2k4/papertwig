@@ -15,8 +15,8 @@ ChatGPT runs wait for the owner.
    its table the same day.
 
 3. **New prices and limits.** Built 2026-12-23 (DECISIONS): `plans.ts`, the pricing page, the
-   Plan page and PRODUCT.md "Plans". Form passwords, QR code design and an email on every
-   response are on every plan; Free has one webhook.
+   Plan page and PRODUCT.md "Plans". Form passwords and QR code design are on every plan; Free
+   has one webhook. (An email on every response was too, until 2026-12-24.)
    - [x] The pricing page, the Plan page and PRODUCT.md show the approved numbers.
    - [x] On Free: a form password, a designed QR code, an email on every response and one
          webhook work, and a second webhook is refused.
@@ -53,37 +53,36 @@ ChatGPT runs wait for the owner.
    ARCHITECTURE "What a limit held back", DECISIONS). Before slice 6: extra emails are only
    worth buying if the held ones then go out.
    - [x] After an upgrade, responses locked over the limit show, oldest first, as far as the
-         new limit reaches. A new month unlocks them only on Pro (owner, 2026-12-24).
-   - [x] At 5,000 locked (Starter 25,000, Pro 150,000) the account's forms close: visitors read
+         new limit reaches. A new month unlocks none. Pro locks nothing (below).
+   - [x] At 5,000 locked (Starter 25,000) the account's forms close: visitors read
          "This form stopped accepting responses.", the owner sees Closed and the upgrade, and
          upgrading opens them again.
    - [x] The owner gets an email at 80%, at 100%, and when the forms close, once each.
-   - [x] Waitlist signups held over the email limit get their confirmation, with a fresh link
-         (theirs last 7 days), and so their place. Nobody gets two.
+   - [x] An unlocked signup gets its confirmation, with a fresh 7-day link, and so its place.
+         Nobody gets two; none goes more than 60 days after the signup; a few an hour until
+         slice 7.
    - [x] Past the testimonial limit the form stays open; the extra ones are kept, hidden, and
          show after an upgrade.
    - [x] An account several times over its views raises one alert a month to `ALERT_EMAIL`.
          Its pages stay up.
    - [x] The Webhooks page counts the whole account's webhooks, as the limit does.
    - [x] Running a release twice changes nothing; workspace A's never touches B's.
-   - Owner, 2026-12-24: held emails that go in a new month use that month's; held votes and
-     comments get their confirmation too; held emails go slowly (about 50 a day in all); none
-     more than 60 days after the signup.
    - [ ] On preview, after a test payment: locked responses show within a minute of the
          upgrade (Phase 12's test-mode run).
 
-6. **The email pack goes on sale.** 5,000 more emails a month for $10, on Starter and Pro,
-   bought on the Plan page the way extra people are.
-   - [ ] More now is charged for the rest of the period; fewer applies at the renewal; a
-         switch of plan or interval carries it, a drop to Free ends it.
-   - [ ] The allowance rises once paid, and held confirmations go out (slice 5).
-   - [ ] A new add-on in Dodo, test and live, and its variables on the app and jobs Workers,
-         in `secrets/.env.example`, COMMANDS.md and `ci.yml`'s e2e step.
-   - [ ] The pricing and Plan pages show it.
-   - To decide in its plan: the price on a yearly plan (`plans.ts` has only $10 a month) and
-     the most packs one account may buy.
+   Limits simplified the same day (owner, 2026-12-24; DECISIONS), in the same pull request:
+   - [x] The plan cards show nine rows, from `plans.ts`; the rest is on `/fair-use`.
+   - [x] No plan limits emails. The email on every response is paid; confirmations and the daily
+         summary are on every plan.
+   - [x] Pro includes 25,000 responses. Extra ones show, with a warning and a way to write to
+         us; at 50,000 extra in a month the forms close until the next.
+   - [x] 20 workspaces an account, on every plan.
+   - [x] Opening an emailed link confirms, with no button, and works again for 7 days.
 
-7. **Send through Cloudflare**, before launch. All sending already goes through
+6. **The email pack.** Dropped (owner, 2026-12-24): emails have no limit to buy more of.
+
+7. **Send through Cloudflare**. Must be done before launch: Resend's free plan sends 100 a day
+   for all customers together, and no plan limits emails now. All sending already goes through
    `packages/email/src/send.ts`. It can be built and tried before slice 4: on the free plan
    Cloudflare sends to addresses verified in our account.
    - [ ] The jobs Worker sends through a `send_email` binding, so there is no API key to keep.
@@ -116,7 +115,7 @@ ChatGPT runs wait for the owner.
 - [x] The owner approves the prices and limits (2026-12-23).
 - [x] The Plan page, the pricing page and Dodo, test and live, show the same prices
       (2026-12-24; production's own pages follow with its next deploy).
-- [ ] Slices 5 and 6 are done. Slices 4 and 7 may finish during later phases, before launch:
-      slice 4 waits for Workers Paid.
+- [ ] Slice 5 is merged (slice 6 was dropped). Slices 4 and 7 may finish during later phases,
+      but must be done before launch; slice 4 waits for Workers Paid.
 
 **Next:** Phase 10, UI (`10-ui.md`).

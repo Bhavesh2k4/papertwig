@@ -23,9 +23,8 @@ export const CreateWorkspaceInput = z.object({ name: Name });
 
 // Shown when the account owns as many workspaces as its plan allows, or more after a
 // downgrade (Phase 6b slice 2).
-export function workspaceLimitMessage(limit: number, owned: number): string {
-  const plural = (n: number) => `${n} workspace${n === 1 ? "" : "s"}`;
-  return `Your plan allows ${plural(limit)} and you own ${owned}. Delete one, or change your plan, to make another.`;
+export function workspaceLimitMessage(limit: number): string {
+  return `You can own up to ${limit} workspaces. Delete one to make another.`;
 }
 export const UpdateProfileInput = z.object({ name: Name });
 

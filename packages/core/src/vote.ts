@@ -18,10 +18,7 @@ export function voteLink(origin: string, token: string): string {
   return `${origin}${VOTE_VERIFY_PATH}?${new URLSearchParams({ [LINK_TOKEN_PARAM]: token })}`;
 }
 
-/**
- * Unconfirmed voters and their waiting votes are deleted after this (owner, 2026-12-18);
- * later when their email was held back (core release.ts HELD_EMAIL_DAYS).
- */
+/** Unconfirmed voters and their waiting votes are deleted after this (owner, 2026-12-18). */
 export const PENDING_VOTE_DAYS = 30;
 
 /** A vote's rebuild waits this long unless VOTE_REBUILD_SECONDS says otherwise. */

@@ -1,5 +1,4 @@
 import { type IdeaStatus, VOTABLE_IDEA_STATUSES } from "@papertwig/core/feedback";
-import { HELD_EMAIL_DAYS } from "@papertwig/core/release";
 import { PENDING_VOTE_DAYS } from "@papertwig/core/vote";
 import {
   normaliseEmail,
@@ -205,7 +204,7 @@ export async function emailVoter(
   if (!resend) return { voterId: row.id, state: "sent_already" };
   await tx
     .update(voter)
-    .set({ tokenHash: input.tokenHash, sentAt: input.now, heldAt: null })
+    .set({ tokenHash: input.tokenHash, sentAt: input.now })
     .where(and(eq(voter.workspaceId, ws), eq(voter.id, row.id)));
   const job = await insertResolvedOutbox(ws, tx, key, "board.verify_email", {
     email: row.email,
@@ -218,11 +217,12 @@ export async function emailVoter(
 
 /**
  * The emailed link: confirms the voter whose live link (made within VERIFY_LINK_TTL_MS) this
- * is, on this host's project, and their waiting votes and comments (slice 4); the link then
- * works no more. The voter's id for the browser's cookie, the rebuild to enqueue when
- * something now shows, and the idea of the newest comment confirmed, to go back to. Null
- * when the link isn't live here. `webhookJobIds`: the comments' webhooks (slice 10), to
- * enqueue now.
+ * is, on this host's project, and their waiting votes and comments (slice 4). The link keeps
+ * working until it expires or a newer one replaces it, so opening it twice, or in another
+ * browser, never asks for a new email (owner, 2026-12-24). The voter's id for the browser's
+ * cookie, the rebuild to enqueue when something now shows, and the idea of the newest comment
+ * confirmed, to go back to. Null when the link isn't live here. `webhookJobIds`: the comments'
+ * webhooks (slice 10), to enqueue now.
  */
 export async function confirmVoter(
   db: Db,
@@ -254,12 +254,7 @@ export async function confirmVoter(
     const ws = row.workspaceId;
     await tx
       .update(voter)
-      .set({
-        confirmedAt: sql`coalesce(${voter.confirmedAt}, now())`,
-        tokenHash: null,
-        sentAt: null,
-        heldAt: null,
-      })
+      .set({ confirmedAt: sql`coalesce(${voter.confirmedAt}, now())` })
       .where(and(eq(voter.workspaceId, ws), eq(voter.id, row.id)));
     const counted = await tx
       .update(vote)
@@ -305,18 +300,16 @@ export async function confirmVoter(
  * waiting after PENDING_VOTE_DAYS, then voters never confirmed in that time who wrote no
  * idea and have no vote or comment left. Nothing public changes: waiting ones never showed.
  *
- * One waits longer while its voter's email is held back (held-email.ts; HELD_EMAIL_DAYS at
- * most) or their latest link still works, so a link sent late has something to confirm.
+ * One waits longer while its voter's latest link still works.
  */
 export async function deletePendingVotes(
   db: Db,
   now: Date,
 ): Promise<{ votes: number; comments: number; voters: number }> {
-  const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
-  const before = daysAgo(PENDING_VOTE_DAYS);
+  const before = new Date(now.getTime() - PENDING_VOTE_DAYS * 24 * 60 * 60 * 1000);
   const liveSince = new Date(now.getTime() - VERIFY_LINK_TTL_MS);
   const notSoon = (row: typeof vote | typeof comment) =>
-    sql`not exists (select 1 from ${voter} where ${voter.workspaceId} = ${row.workspaceId} and ${voter.id} = ${row.voterId} and (${voter.sentAt} > ${liveSince} or (${voter.heldAt} is not null and ${row.createdAt} > ${daysAgo(HELD_EMAIL_DAYS)})))`;
+    sql`not exists (select 1 from ${voter} where ${voter.workspaceId} = ${row.workspaceId} and ${voter.id} = ${row.voterId} and ${voter.sentAt} > ${liveSince})`;
   const votes = await db
     .delete(vote)
     .where(and(isNull(vote.confirmedAt), lt(vote.createdAt, before), notSoon(vote)))

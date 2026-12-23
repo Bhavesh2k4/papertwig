@@ -61,11 +61,11 @@ const GLOBAL_MODULES = new Set([
   "billing.ts", // the signed-in person's own billing rows (user is global), found from the session
   "custom-domain-check.ts", // jobs: domains due a check, all workspaces; each one's from its row
   "custom-domain-rules.ts", // a workspace's domain slots, for tenant and job code alike
+  "extra-responses.ts", // pages and app: an account's responses past its plan's, from a resolved workspace
   "index.ts",
   "invite-accept.ts", // the invite link: the workspace comes from the token's invitation row
   "like.ts", // the ILIKE escape for search boxes; no queries
   "local.ts",
-  "locked.ts", // pages and app: an account's locked responses, counted from a resolved workspace
   "mcp.ts", // a person's AI app connections, which span workspaces; found from the session
   "migrate.ts",
   "outbox.ts", // system functions; insertOutbox still takes WorkspaceId | null first
@@ -74,7 +74,7 @@ const GLOBAL_MODULES = new Set([
   "comment-copy.ts", // jobs and pages: the board being rebuilt, or the host's project
   "feedback-digest.ts", // jobs: the board being queued, then the outbox row's board
   "feedback-webhook.ts", // pages, app and jobs: the row the event changed, or the outbox row
-  "held-email.ts", // jobs: accounts by owner, from the marked rows; or the outbox row's workspace
+  "held-email.ts", // jobs: accounts by owner, from the marked rows
   "public-comment.ts", // pages and jobs: the host's project, or the outbox row's board
   "board-build.ts", // jobs and pages: the outbox row's board, or the host's project
   "wall-build.ts", // jobs, pages, billing: the outbox row's wall, the host's project, the caller's workspace

@@ -79,17 +79,15 @@ test("the weekly email: paid plans switch it on, and see when it goes", async ({
   ]);
   expect(row?.on).toBe(true);
 
-  // After a week that ran out of emails, it says so.
+  // After a week, it says how many it reached.
   await query(
-    `update board set digest_week = '2026-12-28', digest_sent = 120, digest_stopped_at = now()
+    `update board set digest_week = '2026-12-28', digest_sent = 120
      where id = $1`,
     [b.board],
   );
   await page.setViewportSize(PHONE);
   await page.reload({ waitUntil: "networkidle" });
-  await expect(section.getByTestId("digest-note")).toContainText(
-    "Sent 28 Dec to 120 people, then this month's emails ran out.",
-  );
+  await expect(section.getByTestId("digest-note")).toContainText("Last sent 28 Dec to 120 people.");
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(PHONE.width);
 
