@@ -59,6 +59,7 @@
     "./invite": "./src/invite.ts",
     "./invite-accept": "./src/invite-accept.ts",
     "./mcp": "./src/mcp.ts",
+    "./mcp-confirm": "./src/mcp-confirm.ts",
     "./members": "./src/members.ts",
     "./workspace": "./src/workspace.ts",
     "./workspace-data": "./src/workspace-data.ts",

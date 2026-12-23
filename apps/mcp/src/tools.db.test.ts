@@ -126,7 +126,7 @@ async function idea(projectSlug: string, title: string, email: string) {
 
 beforeAll(async () => {
   const owner = await mcpTestDatabase();
-  h = { ...owner, ...workerCaller(owner) };
+  h = { ...owner, ...(await workerCaller(owner)) };
   ({ db, wsA, wsB, wsC, call } = h);
 
   // Workspace A: a project with a form and its responses, a waitlist, a board, a changelog
@@ -422,6 +422,13 @@ const ALL_CALLS: [string, () => Record<string, unknown>][] = [
   ["update_form_draft", () => ({ form: ids.form, revision: 0, draft: {} })],
   ["create_changelog_draft", () => ({ project: ids.project, title: "X", body: "" })],
   ["update_changelog_draft", () => ({ project: ids.project, post: ids.project })],
+  // Slice 5's publish tools (publish.db.test.ts).
+  ["publish_form", () => ({ form: ids.form, revision: 0 })],
+  ["set_idea_status", () => ({ project: ids.project, idea: ids.publicIdea, status: "shipped" })],
+  [
+    "tag_testimonials",
+    () => ({ project: ids.project, testimonials: [ids.project], tag: "x", action: "add" }),
+  ],
 ];
 
 describe("workspace isolation", () => {
@@ -431,7 +438,12 @@ describe("workspace isolation", () => {
   });
 
   it.each(ALL_CALLS)("%s refuses a workspace that is not ticked", async (name, args) => {
-    const r = await call(name, { ...args(), workspace: wsC }, ["read", "responses", "write"]);
+    const r = await call(name, { ...args(), workspace: wsC }, [
+      "read",
+      "responses",
+      "write",
+      "publish",
+    ]);
     expect(r.isError).toBe(true);
     expect(r.text).toMatch(/^This app can't reach that workspace\./);
   });

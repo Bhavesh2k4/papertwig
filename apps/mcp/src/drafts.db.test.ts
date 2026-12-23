@@ -53,7 +53,7 @@ const outboxRows = () => h.db.$count(schema.outbox);
 
 beforeAll(async () => {
   const owner = await mcpTestDatabase();
-  h = { ...owner, ...workerCaller(owner) };
+  h = { ...owner, ...(await workerCaller(owner)) };
   ids.board = await project(h.wsA, true);
   ids.noBoard = await project(h.wsA, false);
   ids.otherProject = await project(h.wsB, true);

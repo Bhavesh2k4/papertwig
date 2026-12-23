@@ -13,7 +13,11 @@ import { testimonial } from "./schema/testimonial.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { createTestDatabase } from "./test-database.ts";
 import { testimonialOverview } from "./testimonial.ts";
-import { addTestimonialTag, setTestimonialTags } from "./testimonial-decide.ts";
+import {
+  addTestimonialTag,
+  removeTestimonialTag,
+  setTestimonialTags,
+} from "./testimonial-decide.ts";
 import { ensureWorkspace } from "./workspace.ts";
 
 // Dandelion Testimonials, slice 4: search, the filters by rating and tag, the project's
@@ -253,6 +257,28 @@ describe("addTestimonialTag", () => {
   });
 });
 
+describe("removeTestimonialTag (Phase 8b, the MCP tag tool)", () => {
+  it("takes the tag off those that have it, of this project only", async () => {
+    const ws = await person();
+    const p = await project(ws);
+    const other = await project(ws);
+    const has = await row(ws, p, { tags: ["launch", "pricing"] });
+    const lacks = await row(ws, p, { tags: ["pricing"] });
+    const theirs = await row(ws, other, { tags: ["launch"] });
+    expect(await removeTestimonialTag(ws, db, key, p.id, [has, lacks, theirs], "launch")).toEqual({
+      untagged: 1,
+      jobIds: [],
+    });
+    expect(await tagsOf(has)).toEqual(["pricing"]);
+    expect(await tagsOf(lacks)).toEqual(["pricing"]);
+    expect(await tagsOf(theirs)).toEqual(["launch"]);
+    expect(await removeTestimonialTag(ws, db, key, p.id, [], "launch")).toEqual({
+      untagged: 0,
+      jobIds: [],
+    });
+  });
+});
+
 describe("workspace A cannot organise B's testimonials", () => {
   it("tags nothing of another workspace's, and its filtered overview is not found", async () => {
     const a = await person();
@@ -264,6 +290,10 @@ describe("workspace A cannot organise B's testimonials", () => {
       tagged: 0,
       full: 0,
       found: 0,
+      jobIds: [],
+    });
+    expect(await removeTestimonialTag(b, db, key, pa.id, [id], "mine")).toEqual({
+      untagged: 0,
       jobIds: [],
     });
     expect(await tagsOf(id)).toEqual(["mine"]);

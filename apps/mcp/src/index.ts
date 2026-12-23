@@ -1,4 +1,5 @@
 import { env, waitUntil } from "cloudflare:workers";
+import { importSealKey, type OutboxMessage } from "@papertwig/core";
 import {
   connectionWorkspaceIds,
   isConnected,
@@ -37,6 +38,22 @@ export default {
           config,
           requestId: id,
           db,
+          // Read on first use: a missing or bad OUTBOX_KEY fails only the publish tools.
+          outboxKey: () => importSealKey(env.OUTBOX_KEY ?? ""),
+          enqueue: async (jobIds) => {
+            if (jobIds.length === 0) return;
+            try {
+              await env.QUEUE.sendBatch(
+                jobIds.map((jobId) => ({ body: { id: jobId } satisfies OutboxMessage })),
+              );
+            } catch (error) {
+              // The rows are committed: the jobs Worker's sweep sends them later.
+              log.warn("outbox.enqueue", {
+                requestId: id,
+                error: error instanceof Error ? error.name : "unknown",
+              });
+            }
+          },
           authenticate: (req, serve) =>
             protectMcp(
               {

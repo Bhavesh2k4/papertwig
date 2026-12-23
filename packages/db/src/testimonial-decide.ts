@@ -173,3 +173,64 @@ export async function addTestimonialTag(
     return { tagged: tagged.length, full: after?.full ?? 0, found: after?.found ?? 0, jobIds };
   });
 }
+
+/**
+ * How many of `ids` are the project's testimonials, and how many of those are approved (a
+ * tag change on those can change a wall): the MCP tag tool's preview (Phase 8b slice 5).
+ */
+export async function chosenTestimonials(
+  workspaceId: WorkspaceId,
+  db: Db,
+  projectId: string,
+  ids: readonly string[],
+): Promise<{ found: number; approved: number }> {
+  if (ids.length === 0) return { found: 0, approved: 0 };
+  const [row] = await db
+    .select({
+      found: count(),
+      approved: sql<number>`(count(*) filter (where ${testimonial.status} = 'approved'))::int`,
+    })
+    .from(testimonial)
+    .where(
+      and(
+        eq(testimonial.workspaceId, workspaceId),
+        eq(testimonial.projectId, projectId),
+        inArray(testimonial.id, [...ids]),
+      ),
+    );
+  return { found: row?.found ?? 0, approved: row?.approved ?? 0 };
+}
+
+/**
+ * Takes one tag off the project's testimonials among `ids` that have it (Phase 8b slice 5,
+ * the MCP `tag_testimonials` tool). If an approved one lost it, the project's walls are
+ * rebuilt, since walls choose testimonials by tag.
+ */
+export async function removeTestimonialTag(
+  workspaceId: WorkspaceId,
+  db: Db,
+  key: CryptoKey,
+  projectId: string,
+  ids: readonly string[],
+  tag: string,
+): Promise<{ untagged: number; jobIds: string[] }> {
+  if (ids.length === 0) return { untagged: 0, jobIds: [] };
+  return db.transaction(async (tx) => {
+    const untagged = await tx
+      .update(testimonial)
+      .set({ tags: sql`array_remove(${testimonial.tags}, ${tag}::text)` })
+      .where(
+        and(
+          eq(testimonial.workspaceId, workspaceId),
+          eq(testimonial.projectId, projectId),
+          inArray(testimonial.id, [...ids]),
+          arrayContains(testimonial.tags, [tag]),
+        ),
+      )
+      .returning({ status: testimonial.status });
+    const jobIds = untagged.some((r) => r.status === "approved")
+      ? await queueProjectWalls(tx, key, workspaceId, projectId)
+      : [];
+    return { untagged: untagged.length, jobIds };
+  });
+}

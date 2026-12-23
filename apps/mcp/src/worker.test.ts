@@ -81,6 +81,10 @@ function setup(s: Setup = {}) {
     db: async () => {
       throw new Error("no database in this test");
     },
+    outboxKey: async () => {
+      throw new Error("no outbox in this test");
+    },
+    enqueue: async () => {},
     server,
     now: () => new Date("2026-12-23T12:00:00Z"),
   };

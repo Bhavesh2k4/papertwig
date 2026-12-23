@@ -2,13 +2,14 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08b-mcp: slice 4 (the draft tools) is on `phase8b-4-draft-tools`; slices 0
-to 3 merged (PRs #108 to #111). `papertwig-mcp-preview` is deployed with its `APP_URL`,
-`MCP_URL` and `MCP_SWITCH`. Production's MCP stays off (`MCP_SWITCH` unset) until slice 6
+**Current phase:** 08b-mcp: slice 5 (the publish tools) is on `phase8b-5-publish-tools`; slices 0
+to 4 merged (PRs #108 to #112). `papertwig-mcp-preview` is deployed with its `APP_URL`,
+`MCP_URL` and `MCP_SWITCH`; it needs `OUTBOX_KEY` (cf, same value as the other preview
+Workers) before this slice merges, or the preview deploy fails. Production's MCP stays off (`MCP_SWITCH` unset) until slice 6
 (the audit) merges. `MCP_URL` is set on `papertwig-app-preview` (cf, 23
 December, owner asked). Production's app Worker needs `MCP_URL`, and production's new
-`papertwig-mcp` its `APP_URL`, `MCP_URL` and `MCP_SWITCH`, before the next production deploy.
-Migrations 0049 and 0050 reach preview and production with the next deploy. 08-testimonials is done: slices 1 to 8 and the exit gate merged (PRs #98 to
+`papertwig-mcp` its `APP_URL`, `MCP_URL`, `MCP_SWITCH` and `OUTBOX_KEY`, before the next production deploy.
+Migrations 0049 to 0051 reach preview and production with the next deploy. 08-testimonials is done: slices 1 to 8 and the exit gate merged (PRs #98 to
 #107, with Phase 7's exit gate).
 Migrations 0044 to 0048 reach preview and production with the next deploy. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
@@ -29,6 +30,30 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8b slice 5: the publish tools, 2026-12-23
+
+- `apps/mcp/src/tools/publish.ts` (`publish` scope): `publish_form` (by revision; a draft
+  that can't be published lists its problems and gets no code), `set_idea_status` (ideas
+  on the board only), `tag_testimonials` (add or remove, up to 100). Each answers first
+  with a preview and a code (`apps/mcp/src/confirm.ts`); the same arguments with the code
+  make the change, through the dashboard's repositories, and queue its outbox jobs.
+- db: table `mcp_confirmation` (migration 0051) and `@papertwig/db/mcp-confirm`;
+  `removeTestimonialTag` and `chosenTestimonials` in `testimonial-decide.ts`.
+- MCP Worker: `OUTBOX_KEY` secret and the outbox `QUEUE` producer binding. No new
+  variable: `OUTBOX_KEY` is already in `secrets/.env` and CI (same value as the other
+  Workers). No new dependency.
+- Tested: `pnpm test` (`canonical`), `pnpm test:db` (`mcp-confirm.db.test.ts`: once only;
+  refused for another person, app, tool, arguments, a wrong or expired code, none of which
+  spends it; only the hash kept; cleanup; isolation. `removeTestimonialTag`.
+  `publish.db.test.ts` through the Worker: the `publish` 403; a preview changes nothing; a
+  used code, another tool's, one for other arguments, a made-up one, and one from A in B
+  refused; publishing makes version 1 and queues its job; an unpublishable draft gets no
+  code; a stale revision; ideas waiting or declined refused; tags added and removed, the
+  10-tag cap; B's form, idea and project not found from A; `tools.db.test.ts` covers the
+  three new tools against an unticked workspace). Full `pnpm e2e`: 195 passed.
+- Not tested: a real Claude or ChatGPT showing the preview and confirming (exit gate); no
+  e2e for the publish tools (the e2e consent grants `read` only).
 
 ## Phase 8b slice 4: the draft tools, 2026-12-23
 

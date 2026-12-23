@@ -2,6 +2,35 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-23: Phase 8b slice 5, the publish tools
+
+- Owner (2026-12-23, approved plan):
+  - **The confirmation is a code only, no elicitation.** The first call returns a preview
+    and a code; the same arguments with the code make the change. MCP's elicitation (the
+    client asks the person itself) would be stronger, but whether Claude and ChatGPT
+    declare it is unknown: the exit gate checks, and a follow-up may add it for clients
+    that do. The server can't tell whether a person agreed; the descriptions ask the AI app
+    to show the preview and ask, and slice 6's audit records what was done.
+  - **`set_idea_status` moves only ideas already on the board** (open, planned, in
+    progress, shipped). Approving a waiting idea and declining one stay in the app: an
+    idea is visitor content, and an injection could push it onto the board.
+- Also decided while building, as planned:
+  - **The code**: 32 random bytes, base64url; only its SHA-256 is stored (`mcp_confirmation`,
+    migration 0051), bound to the person, the AI app (client), the workspace, the tool and
+    a hash of the arguments (sorted-key JSON, without `confirm`), for 10 minutes, once.
+    Spending it is one conditional update, so two calls with one code can't both win. A
+    wrong code spends nothing. Codes expired over a day are deleted when that workspace
+    gets a new one, so the table stays small without a cron.
+  - **Each tool checks what it can before giving a code, and again after it**: a form that
+    can't be published lists its problems and gets no code; a stale revision, a form
+    already up to date, an idea off the board or already at that status, and testimonials
+    not in the project are refused first. The change itself is the dashboard's own
+    repository call (`publishForm`, `setIdeaStatus`, `addTestimonialTag`, and the new
+    `removeTestimonialTag`), which checks again inside its transaction.
+  - **The MCP Worker gets `OUTBOX_KEY` and the outbox `QUEUE` producer**, as the app Worker
+    has, and enqueues the jobs the change wrote. A failed send is logged and left to the
+    jobs Worker's sweep, as in the app.
+
 ## 2026-12-23: Phase 8b slice 4, the draft tools
 
 - Owner (2026-12-23, approved plan):

@@ -1,3 +1,4 @@
+import { importSealKey } from "@papertwig/core";
 import { connectionWorkspaceIds, tickedWorkspaces } from "@papertwig/db/mcp";
 import type { Db } from "@papertwig/db/outbox";
 import { type ConnectionWorkspace, connectionWorkspace } from "@papertwig/db/workspace";
@@ -24,12 +25,18 @@ export type Caller = {
   call: (name: string, args: Record<string, unknown>, scopes?: string[]) => Promise<ToolAnswer>;
   /** The names tools/list gives. */
   toolNames: () => Promise<string[]>;
+  /** Every outbox job id the tools queued, in order (a stand-in for the queue binding). */
+  queued: string[];
+  /** The key the tools seal outbox rows with. */
+  key: CryptoKey;
 };
 
 type Owner = { db: Db; userId: string; clientId: string; wsA: WorkspaceId };
 
 /** A tool caller through the whole Worker, for the owner `mcpTestDatabase` made. */
-export function workerCaller(owner: Owner): Caller {
+export async function workerCaller(owner: Owner): Promise<Caller> {
+  const key = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(3))));
+  const queued: string[] = [];
   const { db, userId, clientId: CLIENT, wsA } = owner;
   const deps = (scopes: string[]): WorkerDeps => {
     const authenticate: Authenticate = (request, serve) =>
@@ -49,6 +56,10 @@ export function workerCaller(owner: Owner): Caller {
       }),
       meters: { minute: async () => true, day: async () => true },
       db: async () => db,
+      outboxKey: async () => key,
+      enqueue: async (jobIds) => {
+        queued.push(...jobIds);
+      },
     };
   };
 
@@ -98,5 +109,5 @@ export function workerCaller(owner: Owner): Caller {
     return (body.result?.tools ?? []).map((t) => t.name);
   };
 
-  return { call, toolNames };
+  return { call, toolNames, queued, key };
 }
