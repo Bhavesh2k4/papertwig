@@ -50,7 +50,7 @@ jobs:
 
       - name: Build (mode ${{ env.MODE }})
         run: |
-          for app in jobs pages app; do
+          for app in jobs pages mcp app; do
             pnpm --filter "@papertwig/$app" exec cf build --mode "$MODE"
           done
           # The docs are plain static pages (apps/docs): Astro builds them, cf uploads dist.
@@ -62,10 +62,10 @@ jobs:
           MIGRATE_TARGET: ${{ env.MODE }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
-      - name: Deploy jobs, pages, app, docs
+      - name: Deploy jobs, pages, mcp, app, docs
         run: |
           commit=$(git rev-parse --short HEAD)
-          for app in jobs pages app; do
+          for app in jobs pages mcp app; do
             pnpm --filter "@papertwig/$app" exec cf deploy --prebuilt --mode "$MODE" \
               --message "$commit run $GITHUB_RUN_ID"
           done

@@ -9,6 +9,8 @@ import {
   isConnected,
   listConnections,
   setConnectionWorkspaces,
+  takeDailyCall,
+  tickedWorkspaces,
   workspaceChoices,
 } from "./mcp.ts";
 import { removeMember } from "./members.ts";
@@ -22,6 +24,7 @@ import {
   oauthConsent,
   oauthRefreshToken,
 } from "./schema/oauth.ts";
+import { mcpCallDaily } from "./schema/usage.ts";
 import { createTestDatabase } from "./test-database.ts";
 import { connectionWorkspace, ensureWorkspace } from "./workspace.ts";
 
@@ -29,12 +32,14 @@ const connectionAllows = async (workspaceId: string, _db: Db, userId: string, cl
   (await connectionWorkspace(db, userId, clientId, workspaceId))?.id === workspaceId;
 
 let drop: () => Promise<void>;
+let url: string;
 let client: Client;
 let db: Db;
 
 beforeAll(async () => {
   const made = await createTestDatabase();
   drop = made.drop;
+  url = made.url;
   client = new Client({ connectionString: made.url });
   await client.connect();
   db = drizzle(client);
@@ -266,5 +271,95 @@ describe("listing and disconnecting", () => {
       .from(mcpConnectionWorkspace)
       .where(eq(mcpConnectionWorkspace.workspaceId, a.ws));
     expect(rows).toEqual([]);
+  });
+});
+
+describe("connectionWorkspace's owner (whose limits a call counts against)", () => {
+  it("is the workspace's owner, not the member calling", async () => {
+    const owner = await newUser("pro");
+    const sam = await newUser();
+    await join(owner.ws, sam.id);
+    const app = await newClient();
+    await consent(sam.id, app);
+    await setConnectionWorkspaces(db, sam.id, app, [owner.ws]);
+    expect(await connectionWorkspace(db, sam.id, app, owner.ws)).toMatchObject({
+      id: owner.ws,
+      plan: "pro",
+      role: "member",
+      ownerId: owner.id,
+    });
+  });
+});
+
+describe("tickedWorkspaces (list_workspaces)", () => {
+  it("lists this person's ticks for this app, marks a Free owner's, drops one they left", async () => {
+    const owner = await newUser();
+    const sam = await newUser();
+    const other = await newUser();
+    const membership = await join(owner.ws, sam.id);
+    const app = await newClient();
+    await consent(sam.id, app);
+    await consent(other.id, app);
+    await setConnectionWorkspaces(db, sam.id, app, [owner.ws, sam.ws]);
+    await setConnectionWorkspaces(db, other.id, app, [other.ws]);
+    const ids = async () => (await tickedWorkspaces(db, sam.id, app)).map((w) => w.id).sort();
+    expect(await ids()).toEqual([owner.ws, sam.ws].sort());
+
+    await db.delete(subscription).where(eq(subscription.userId, owner.id));
+    const owners = (await tickedWorkspaces(db, sam.id, app)).find((w) => w.id === owner.ws);
+    expect(owners?.usable).toBe(false);
+
+    await removeMember(owner.ws, db, membership);
+    expect(await ids()).toEqual([sam.ws]);
+    expect(await tickedWorkspaces(db, sam.id, await newClient())).toEqual([]);
+  });
+});
+
+// One connection each, so the calls really run at the same time.
+async function createParallelClients(n: number) {
+  const clients = Array.from({ length: n }, () => new Client({ connectionString: url }));
+  await Promise.all(clients.map((c) => c.connect()));
+  return {
+    dbs: clients.map((c) => drizzle(c)),
+    close: () => Promise.all(clients.map((c) => c.end())),
+  };
+}
+
+describe("takeDailyCall", () => {
+  const countOf = async (userId: string, day: string) =>
+    (
+      await db
+        .select({ count: mcpCallDaily.count })
+        .from(mcpCallDaily)
+        .where(and(eq(mcpCallDaily.userId, userId), eq(mcpCallDaily.day, day)))
+    )[0]?.count;
+
+  it("counts up to the limit, then refuses and changes nothing", async () => {
+    const { id } = await newUser();
+    for (let i = 0; i < 3; i++) expect(await takeDailyCall(db, id, "2026-12-23", 3)).toBe(true);
+    expect(await takeDailyCall(db, id, "2026-12-23", 3)).toBe(false);
+    expect(await countOf(id, "2026-12-23")).toBe(3);
+    // A new UTC day starts again; another account has its own count.
+    expect(await takeDailyCall(db, id, "2026-12-24", 3)).toBe(true);
+    const other = await newUser();
+    expect(await takeDailyCall(db, other.id, "2026-12-23", 3)).toBe(true);
+  });
+
+  it("refuses everything at a limit of 0 and writes nothing", async () => {
+    const { id } = await newUser();
+    expect(await takeDailyCall(db, id, "2026-12-23", 0)).toBe(false);
+    expect(await countOf(id, "2026-12-23")).toBeUndefined();
+  });
+
+  it("lets exactly the limit through when calls arrive at once", async () => {
+    const { id } = await newUser();
+    const made = await createParallelClients(10);
+    try {
+      const results = await Promise.all(made.dbs.map((d) => takeDailyCall(d, id, "2026-12-23", 5)));
+      expect(results.filter(Boolean)).toHaveLength(5);
+      expect(await countOf(id, "2026-12-23")).toBe(5);
+    } finally {
+      await made.close();
+    }
   });
 });

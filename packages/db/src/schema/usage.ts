@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { check, date, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 import { organization, user } from "./auth.ts";
 
 // Monthly usage per workspace (plans.ts USAGE_METRICS), one row per metric and month.
@@ -53,5 +53,23 @@ export const accountUsage = pgTable(
     check("account_usage_metric", sql`${t.metric} in ('responses', 'emails')`),
     check("account_usage_period", sql`${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
     check("account_usage_count", sql`${t.count} >= 0`),
+  ],
+);
+
+// MCP tool calls per owning account and UTC day (Phase 8b slice 2): the daily limit in
+// plans.ts, shared by every connection that reaches the account's workspaces. The minute
+// limit is counted at the edge instead (apps/mcp). Not a tenant table: keyed by person.
+export const mcpCallDaily = pgTable(
+  "mcp_call_daily",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.day] }),
+    check("mcp_call_daily_count", sql`${t.count} >= 0`),
   ],
 );

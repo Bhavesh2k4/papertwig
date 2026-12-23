@@ -225,21 +225,30 @@ export async function setOpenWorkspace(
   return rows.length > 0;
 }
 
+/** A workspace an AI app may act in, and whose account its calls count against. */
+export type ConnectionWorkspace = Workspace & { ownerId: string };
+
 /**
  * The workspace an AI app may act in for this person right now (Phase 8b; DECISIONS
  * 2026-12-23): the app is still connected (its consent is there), the person ticked this
  * workspace for it, is still a member, and the owner's plan includes MCP. Where a tool's
- * workspace argument becomes a WorkspaceId; null otherwise.
+ * workspace argument becomes a WorkspaceId; null otherwise. `ownerId` is the account the
+ * call limits count against (plans.ts mcpCallsPerMinute, mcpCallsPerDay).
  */
 export async function connectionWorkspace(
   db: Db | Tx,
   userId: string,
   clientId: string,
   workspaceId: string,
-): Promise<Workspace | null> {
+): Promise<ConnectionWorkspace | null> {
   const tick = mcpConnectionWorkspace;
   const [row] = await db
-    .select({ id: organization.id, name: organization.name, role: member.role })
+    .select({
+      id: organization.id,
+      name: organization.name,
+      role: member.role,
+      ownerId: owner.userId,
+    })
     .from(tick)
     .innerJoin(organization, eq(organization.id, tick.workspaceId))
     .innerJoin(
@@ -250,13 +259,15 @@ export async function connectionWorkspace(
       oauthConsent,
       and(eq(oauthConsent.userId, tick.userId), eq(oauthConsent.clientId, tick.clientId)),
     )
+    .innerJoin(owner, and(eq(owner.organizationId, tick.workspaceId), eq(owner.role, "owner")))
     .where(
       and(eq(tick.workspaceId, workspaceId), eq(tick.userId, userId), eq(tick.clientId, clientId)),
     )
+    .orderBy(asc(owner.createdAt), asc(owner.id))
     .limit(1);
   if (!row) return null;
   const plan = await workspacePlan(db, row.id);
   if (!hasFeature(plan, "mcp")) return null;
   // Where a ticked membership becomes a WorkspaceId (see tenant.ts).
-  return { id: row.id as WorkspaceId, name: row.name, role: row.role, plan };
+  return { id: row.id as WorkspaceId, name: row.name, role: row.role, plan, ownerId: row.ownerId };
 }

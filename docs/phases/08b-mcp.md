@@ -174,7 +174,8 @@ billing, workspaces and invites, file downloads.
      migrations.
    - Consent screen: client name and host, scopes, workspace ticks.
    - Account › Connected AI apps: list, change the ticks, disconnect (consent, tokens and
-     ticks in one go). "Last used" comes with slice 2, which records calls.
+     ticks in one go). "Last used" comes with slice 6's audit list (moved from slice 2 in
+     its approved plan).
    - The plan gate (`mcp` in `plans.ts`).
    - Done 2026-12-23 (PROGRESS): the checks below run against a token check
      (`packages/platform` `mcp-token`) that the slice 2 Worker uses.
@@ -186,9 +187,12 @@ billing, workspaces and invites, file downloads.
    - `list_workspaces`; every other tool's workspace checked against the ticks.
    - Rate limits, the off switch, PII-free logs, and the visitor-content envelope.
    - Protected-resource metadata; the 401 asks for `read offline_access`.
-   - [ ] A connection never reads or changes a workspace that is not ticked, that the
+   - Done 2026-12-23 (PROGRESS, DECISIONS): `apps/mcp`. The checks below run against
+     `list_workspaces` and a stub workspace tool; each tool in slices 3 to 5 adds itself to
+     the same test table (`apps/mcp/src/worker.test.ts`).
+   - [x] A connection never reads or changes a workspace that is not ticked, that the
          person left, or whose owner is on Free (each tool).
-   - [ ] Over the limit answers 429 and changes nothing.
+   - [x] Over the limit answers 429 and changes nothing.
 3. **Read tools.**
    - [ ] Personal data only with the `responses` scope.
    - [ ] An answer containing instructions comes back only inside the visitor-content

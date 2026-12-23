@@ -5,6 +5,7 @@ import {
   eventsRateLimitNamespace,
   formEventsDataset,
   hyperdriveId,
+  mcpRateLimitNamespace,
   outboxQueue,
   snapshotsKvId,
   submitRateLimitNamespace,
@@ -95,5 +96,23 @@ describe("customHostnamesZone", () => {
     expect(customDomainTarget("production")).toBe("customers.papertwig.link");
     expect(customDomainTarget("preview")).toBe("customers.papertwigstg.page");
     expect(() => customHostnamesZone("prod")).toThrow(/Unknown build mode/);
+  });
+});
+
+describe("mcpRateLimitNamespace", () => {
+  it("gives each plan and mode its own namespace, apart from every other limit", () => {
+    const modes = ["preview", "production"];
+    const mcp = modes.flatMap((m) => [
+      mcpRateLimitNamespace(m, "starter"),
+      mcpRateLimitNamespace(m, "pro"),
+    ]);
+    const others = modes.flatMap((m) => [
+      uploadRateLimitNamespace(m),
+      submitRateLimitNamespace(m),
+      eventsRateLimitNamespace(m),
+    ]);
+    expect(new Set(mcp).size).toBe(4);
+    for (const id of mcp) expect(others).not.toContain(id);
+    expect(() => mcpRateLimitNamespace("prod", "pro")).toThrow(/Unknown build mode/);
   });
 });

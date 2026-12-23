@@ -351,6 +351,13 @@
       "when": 1798008495163,
       "tag": "0049_mcp_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798013250989,
+      "tag": "0050_mcp_call_daily",
+      "breakpoints": true
     }
   ]
 }

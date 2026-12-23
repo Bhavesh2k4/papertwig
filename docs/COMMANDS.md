@@ -19,7 +19,8 @@ app's Vite `envDir` and the database scripts read it. A Worker gets only the sec
 `FILE_LINK_KEY`, `SELF_VISIT_KEY`, `OUTBOX_KEY`, `VOTER_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`, and the jobs Worker only
 `OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `RESEND_API_KEY`, `VOTER_KEY`, `PAGES_URL`, `APP_URL` (`pnpm dev` sets `APP_URL` and `PAGES_URL` itself), the six `DODO_*`
 billing values and the four `DODO_ADDON_*` ids (not the webhook key), `ALERT_EMAIL`,
-`CUSTOM_HOSTNAMES_TOKEN` and `CUSTOM_HOSTNAMES_ZONE_ID`. The app Worker gets every `DODO_*` value. Deployed Workers never read it.
+`CUSTOM_HOSTNAMES_TOKEN` and `CUSTOM_HOSTNAMES_ZONE_ID`, and the MCP Worker only `APP_URL`,
+`MCP_URL` and `MCP_SWITCH`. The app Worker gets every `DODO_*` value. Deployed Workers never read it.
 
 Local values (never reused anywhere else):
 
@@ -27,11 +28,16 @@ Local values (never reused anywhere else):
   password; not a secret).
 - `BETTER_AUTH_URL=http://localhost:4301`: the local build that `pnpm e2e` serves.
   `pnpm dev` always uses `http://localhost:5173` (set in the app's config).
-- `MCP_URL=http://localhost:5177`: the MCP server's origin (Phase 8b), whose `/mcp`
-  endpoint is the only audience of AI apps' tokens. App Worker only; `pnpm dev` uses the
-  same value (set in the app's config). Not a secret; set with cf on every deployed app
-  Worker: preview `https://papertwig-mcp-preview.bhavesh-oct2k4.workers.dev` (the slice 2
-  Worker's address), production `https://mcp.papertwig.com` (not set yet).
+- `MCP_URL=http://localhost:4303`: the MCP server's origin (Phase 8b), whose `/mcp`
+  endpoint is the only audience of AI apps' tokens: the MCP Worker's local build that
+  `pnpm e2e` serves. App and MCP Workers; `pnpm dev` uses `http://localhost:5177` (set in
+  both configs). Not a secret; set with cf on every deployed app and MCP Worker: preview
+  `https://papertwig-mcp-preview.bhavesh-oct2k4.workers.dev`, production
+  `https://mcp.papertwig.com` (not set yet).
+- `MCP_SWITCH=on`: the MCP Worker's off switch. `on` serves AI apps; any other value
+  answers 503 to every request (the app and forms are untouched). `pnpm dev` sets `on`.
+  Deployed MCP Workers get it with cf; to stop MCP at once:
+  `cf workers secrets update MCP_SWITCH --worker papertwig-mcp --type secret_text --text off`.
 - `PAGES_URL=http://{project}.localhost:4302`: where the local build serves published
   forms (app and pages read it). `pnpm dev` uses `http://{project}.localhost:5174`. Not a
   secret; deployed values: `https://{project}--preview.papertwig.link` (preview) and
@@ -104,13 +110,13 @@ dev server itself (no jobs Worker), so nothing else needs to run.
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Runs all apps: app on :5173, pages on :5174, jobs on :5175, docs on :5176 |
+| `pnpm dev` | Runs all apps: app on :5173, pages on :5174, jobs on :5175, docs on :5176, MCP on :5177 |
 | `pnpm check` | Biome lint and format check |
 | `pnpm exec biome check --write .` | Fixes what Biome can fix |
 | `pnpm typecheck` | Generates Worker and route types, then runs `tsc` in every package |
 | `pnpm test` | Vitest unit tests (`*.test.ts`); no Docker needed |
 | `pnpm test:db` | Database tests (`*.db.test.ts`) on a throwaway database; needs `pnpm db:up` |
-| `pnpm e2e` | Stop `pnpm dev` first (above). Builds app and pages, serves them on :4301 and :4302, also starts the app dev server on :5173 for dev-only routes, runs Playwright |
+| `pnpm e2e` | Stop `pnpm dev` first (above). Builds app, pages and MCP, serves them on :4301, :4302 and :4303, also starts the app dev server on :5173 for dev-only routes, runs Playwright |
 | `pnpm e2e:quick <spec files>` | Like `pnpm e2e`, but runs only `smoke.spec.ts` and `exit-gate.spec.ts` (each app's home page and 404; sign up, create, publish, submit on a phone, read) plus the spec files named |
 | `pnpm build` | Builds every app |
 
@@ -164,7 +170,7 @@ requires a pull request and all three checks, so a red run blocks the merge.
 
 | | Preview | Production |
 |---|---|---|
-| Workers | `papertwig-app-preview`, `-pages-preview`, `-jobs-preview`, `-docs-preview` | `papertwig-app`, `-pages`, `-jobs`, `-docs` |
+| Workers | `papertwig-app-preview`, `-pages-preview`, `-jobs-preview`, `-mcp-preview`, `-docs-preview` | `papertwig-app`, `-pages`, `-jobs`, `-mcp`, `-docs` |
 | Database | Neon Frankfurt, endpoint `ep-jolly-darkness-bgkt7d7l` | Neon Frankfurt, endpoint `ep-restless-sunset-bhfp72yh` |
 | Secrets | GitHub environment `preview` | GitHub environment `production` |
 | Deploys | automatically, after CI passes on a push to `main` | by hand, after the owner approves |
@@ -216,8 +222,10 @@ an unknown path there.
   seven on preview) for the billing check, `ALERT_EMAIL` (who gets its alerts: the
   owner's address), and for custom domains `CUSTOM_HOSTNAMES_TOKEN` (an API token with
   Zone › SSL and Certificates › Edit on that environment's custom hostnames zone only) and
-  `CUSTOM_HOSTNAMES_ZONE_ID` (that zone's id). Every declared secret must be set before
-  `cf deploy`.
+  `CUSTOM_HOSTNAMES_ZONE_ID` (that zone's id). MCP Worker (Phase 8b): `APP_URL` (the same
+  value as the jobs Worker's; it issues the tokens), `MCP_URL` (the same value as that
+  environment's app Worker) and `MCP_SWITCH` (`on`). Every declared secret must be set
+  before `cf deploy`.
 - Custom domains (Cloudflare for SaaS; why and how in `docs/CUSTOM-DOMAINS.md`), once per
   environment on its own zone:
   `papertwig.link` for production, `papertwigstg.page` for preview (registered at name.com

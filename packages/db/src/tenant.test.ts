@@ -27,6 +27,7 @@ const GLOBAL_TABLES = new Set([
   "subscription", // the account's plan, read for each workspace it owns (workspace.ts)
   "billing_event", // ids of the provider's webhook events handled; no person's data
   "account_usage", // the account's monthly counts (Phase 6b), by owner, beside usage_counter
+  "mcp_call_daily", // MCP tool calls per owning account and day (Phase 8b), like account_usage
   // Better Auth's OAuth provider (Phase 8b): AI apps, their tokens and consents are the
   // person's, not a workspace's; the workspaces a connection reaches are
   // mcp_connection_workspace, a tenant table.

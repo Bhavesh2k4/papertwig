@@ -1,7 +1,7 @@
 import { hasFeature, type PlanKey } from "@papertwig/core/plans";
-import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
+import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { Db, Tx } from "./outbox.ts";
-import { organization } from "./schema/auth.ts";
+import { member, organization } from "./schema/auth.ts";
 import {
   oauthAccessToken,
   oauthClient,
@@ -9,6 +9,7 @@ import {
   oauthRefreshToken,
   mcpConnectionWorkspace as tick,
 } from "./schema/oauth.ts";
+import { mcpCallDaily } from "./schema/usage.ts";
 import { listWorkspaces, workspacePlan } from "./workspace.ts";
 
 // AI app connections (Phase 8b; DECISIONS 2026-12-23, the checkbox design). A connection is
@@ -164,4 +165,56 @@ export async function disconnect(db: Db, userId: string, clientId: string): Prom
     await tx.delete(tick).where(and(eq(tick.userId, userId), eq(tick.clientId, clientId)));
     return gone.length > 0;
   });
+}
+
+/** A ticked workspace as list_workspaces shows it: usable unless its owner is on Free. */
+export type TickedWorkspace = { id: string; name: string; role: string; usable: boolean };
+
+/**
+ * The workspaces an AI app reaches for this person, by name, for the list_workspaces tool:
+ * ticked, and still theirs or one they are a member of. Whether a call may act in one is
+ * still decided per call by workspace.ts connectionWorkspace.
+ */
+export async function tickedWorkspaces(
+  db: Db | Tx,
+  userId: string,
+  clientId: string,
+): Promise<TickedWorkspace[]> {
+  const rows = await db
+    .select({ id: organization.id, name: organization.name, role: member.role })
+    .from(tick)
+    .innerJoin(organization, eq(organization.id, tick.workspaceId))
+    .innerJoin(
+      member,
+      and(eq(member.organizationId, tick.workspaceId), eq(member.userId, tick.userId)),
+    )
+    .where(and(eq(tick.userId, userId), eq(tick.clientId, clientId)))
+    .orderBy(asc(organization.name), asc(organization.id));
+  return Promise.all(
+    rows.map(async (r) => ({ ...r, usable: hasFeature(await workspacePlan(db, r.id), "mcp") })),
+  );
+}
+
+/**
+ * Counts one MCP tool call against an account's day (UTC, `YYYY-MM-DD`), unless the day
+ * already has `limit` calls: then nothing changes and the answer is false. One statement,
+ * so calls made at the same moment can't both take the last one.
+ */
+export async function takeDailyCall(
+  db: Db | Tx,
+  ownerId: string,
+  day: string,
+  limit: number,
+): Promise<boolean> {
+  if (limit <= 0) return false;
+  const rows = await db
+    .insert(mcpCallDaily)
+    .values({ userId: ownerId, day, count: 1 })
+    .onConflictDoUpdate({
+      target: [mcpCallDaily.userId, mcpCallDaily.day],
+      set: { count: sql`${mcpCallDaily.count} + 1` },
+      setWhere: sql`${mcpCallDaily.count} < ${limit}`,
+    })
+    .returning({ count: mcpCallDaily.count });
+  return rows.length > 0;
 }

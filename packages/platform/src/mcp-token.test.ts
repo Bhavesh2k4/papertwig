@@ -40,7 +40,7 @@ async function sign(
 }
 
 // Each test gets its own issuer, so the verifier's JWKS cache never carries over.
-function setup(connected = true) {
+function setup(connected = true, challengeScopes?: readonly string[]) {
   n += 1;
   const issuer = `https://app${n}.example.test/api/auth`;
   vi.stubGlobal(
@@ -55,7 +55,7 @@ function setup(connected = true) {
   );
   const seen: McpCaller[] = [];
   const handler = protectMcp(
-    { issuer, resource: RESOURCE, requiredScopes: ["read"] },
+    { issuer, resource: RESOURCE, requiredScopes: ["read"], challengeScopes },
     async () => connected,
     async (_request, caller) => {
       seen.push(caller);
@@ -133,6 +133,16 @@ describe("protectMcp", () => {
     const res = await call(await sign(header, claims));
     expect(res.status).toBe(401);
     expect(seen).toEqual([]);
+  });
+
+  it("asks for the challenge scopes both without a token and once disconnected", async () => {
+    const scope = 'scope="read offline_access"';
+    const signedOut = setup(true, ["read", "offline_access"]);
+    expect((await signedOut.call(null)).headers.get("www-authenticate")).toContain(scope);
+    const gone = setup(false, ["read", "offline_access"]);
+    const res = await gone.call(await sign(gone.header, gone.claims));
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toContain(scope);
   });
 
   it("never reads a token from the query string", async () => {
