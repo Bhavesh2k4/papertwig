@@ -196,8 +196,8 @@ The worst case needs every free user to max out at once. Levers, cheapest first:
 - [x] Calendar month in UTC for monthly counts (owner).
 - [ ] What counts as a widget view (Phase 5): proposed, when its content is shown, not
       when only the launcher button loads.
-- [ ] Email sender: stay on Resend, or move to Cloudflare Email Service (public beta) or
-      Amazon SES. Decide in Phase 3; needs owner approval (Resend was approved in Phase 0).
+- [x] Email sender: Cloudflare Email Service (owner, 2026-12-23; Phase 9 slices 4 and 7).
+      Resend until then.
 - [ ] Re-measure CPU time and bytes per response and per view in Phase 3, then update
       this file.
 

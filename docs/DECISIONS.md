@@ -2,6 +2,22 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-23: Email on Cloudflare (replaces "email on Amazon SES")
+
+- **Owner: Cloudflare's email service**, because it is simpler, even at a slightly higher
+  price: the same as SES at 100 users (under $1 a month), about $18 against $9 at 1,000.
+- **Simpler because** there is no AWS account to secure, no approval to wait for and no keys to
+  keep. The domain and the Worker that sends are already at Cloudflare.
+- **What we give up: SES's tenants**, which pause one customer's email without touching the
+  others. Cloudflare counts bounces and complaints over our whole account and can pause all of
+  it, so the app must pause a customer first (Phase 9 slice 7).
+- **It needs Workers Paid:** on the free plan it sends only to addresses verified in our
+  account. Resend's free plan (100 a day) stays until then, and then as the way back for a month.
+- **Still open:** the daily limit (it starts low and isn't published), whether the weekly email
+  to voters is allowed (its terms: no marketing), and that it is a beta.
+- What would change it: no daily limit of about 1,000 by launch (then Resend at $20), or
+  Cloudflare pausing our account.
+
 ## 2026-12-23: Phase 9, new prices and limits, and email on Amazon SES
 
 - **Owner approved the prices and limits** in `plans.ts` and PRODUCT.md "Plans" (reasons and
@@ -23,10 +39,11 @@ Newest first. Format: date, decision, why, what would make us change it.
   raise a price later: our Plan page would show old subscribers the new one, and switching
   plan (perhaps also adding an extra, which goes through the same Dodo call) may move them to
   it. Try both in test mode first, and keep to the Terms' 30 days' notice.
-- **Email moves to Amazon SES** (owner; as on 2026-12-03, instead of this morning's proposal,
-  Cloudflare's): the owner has $100 of AWS credits, it has no monthly fee, and its **tenants**
-  pause one customer's email without stopping everyone's. Resend stays until AWS approves the
-  account (Phase 9 slices 4 and 7), then as the way back.
+- **Email moves to Amazon SES** (owner; replaced later that day, see above. It was SES on
+  2026-12-03 too, and this morning's proposal was Cloudflare's): the owner has $100 of AWS
+  credits, it has no monthly fee, and its **tenants** pause one customer's email without
+  stopping everyone's. Resend stays until AWS approves the account (Phase 9 slices 4 and 7),
+  then as the way back.
 - **Workers Paid and Neon's paid plan start at launch** (owner; Phase 12).
 - What would change it: real usage once there are customers; few people choosing Starter at
   $12; AWS refusing twice (then Cloudflare's email, else Resend at $20).

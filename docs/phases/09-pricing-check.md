@@ -20,61 +20,34 @@ ChatGPT runs wait for the owner.
    - [x] The pricing page, the Plan page and PRODUCT.md show the approved numbers.
    - [x] On Free: a form password, a designed QR code, an email on every response and one
          webhook work, and a second webhook is refused.
-   - [ ] Dodo charges the same prices (owner). Edit the prices of the products we have, so
-         their ids and our variables stay: in **test mode** once this slice is on preview, in
-         **live mode** together with the production deploy that carries it. People already
-         paying keep their old price.
+   - [x] Dodo charges the same prices, test and live (owner; read from Dodo on 2026-12-24):
+         both plans, an extra person and an extra domain, monthly and yearly.
+   - [x] The extra domain add-on is on the Pro products only (owner, 2026-12-24; seen in both
+         modes). The app never offers it on Starter and wouldn't count it.
+   - Edit prices on the products we have, so their ids and our variables stay. People already
+     paying keep their old price.
 
-     | In Dodo | Monthly | Yearly |
-     |---|---|---|
-     | Starter | $12 | $120 |
-     | Pro | $29 | $290 |
-     | Extra person (add-on, test mode; live ones don't exist yet) | $3 | $25 |
+     | In Dodo | Monthly | Yearly | Attached to |
+     |---|---|---|---|
+     | Starter | $12 | $120 | |
+     | Pro | $29 | $290 | |
+     | Extra person (add-on) | $3 | $25 | Starter and Pro |
+     | Extra domain (add-on) | $3 | $25 | Pro only |
 
-4. **Apply for Amazon SES** (owner; nothing to build). Start now: AWS answers within 96 hours,
-   longer if it asks questions. Approval costs nothing and changes nothing by itself: email
-   stays on Resend until slice 7.
-   - [ ] **Paid plan.** Open Billing and Cost Management › Upgrade plan › Upgrade account. It
-         has no monthly fee and the credits stay. A free-plan account closes by itself after
-         six months or when the credits run out.
-   - [ ] **Safety.** Turn on two-step sign-in (MFA) for the root user, and add a budget alert
-         (Billing › Budgets › Create budget › monthly cost budget) at $5.
-   - [ ] **Region.** Pick **Europe (Frankfurt) eu-central-1** at the top right and stay in it:
-         approval counts for one region only.
-   - [ ] **Domain.** Amazon SES › Identities › Create identity › Domain. Enter
-         `mail.papertwig.com`, tick "Use a custom MAIL FROM domain" and enter
-         `bounce.mail.papertwig.com`, leave the rest as it is.
-   - [ ] **DNS.** Copy the records SES shows into Cloudflare's DNS for `papertwig.com`: three
-         CNAME (set to "DNS only", not proxied), one MX and one TXT. Leave Resend's records;
-         they don't clash. Wait until the identity says **Verified**.
-   - [ ] **Bounces.** Amazon SES › Suppression list: account-level suppression is on for
-         bounces and complaints.
-   - [ ] **Test.** Add your own address as a second identity and open the link AWS sends. On
-         `mail.papertwig.com` choose Send test email, from `hello@mail.papertwig.com` to
-         yourself. It arrives, and not in spam.
-   - [ ] **Apply.** Amazon SES › Account dashboard › View Get set up page › Request production
-         access. Mail type **Transactional**; website `https://papertwig.com`; your own
-         address as the contact; English; tick the acknowledgement.
-   - [ ] **If AWS asks how we send**, answer with this (true of the app today, except the last
-         sentence, which is slice 7's plan):
-
-     > Papertwig is a web app for makers: forms and waitlists, feedback boards and
-     > testimonials. We send transactional email only, each caused by something a person
-     > did: sign-in links and workspace invites; a confirmation link when someone joins a
-     > waitlist, votes or comments; and to our customers, a daily summary of new responses, an
-     > email for each response if they switch it on, and a notice near a plan limit. A customer
-     > can also switch on a thank-you to the person who filled in their form (once a day per
-     > address, no links) and updates to people who confirmed their address and follow an idea,
-     > with one-click unsubscribe.
-     > Customers can't upload a list or write to one. We expect up to 5,000 emails a month
-     > at first and at most 1,000 on a busy day. Account-level suppression is on for
-     > bounces and complaints. Before we send through SES we will handle its bounce and
-     > complaint events, and give each customer a separate tenant, so one customer's
-     > problem pauses only that customer.
-   - [ ] **When approved**, write down the daily quota and the emails a second from the Account
-         dashboard: slice 7 needs them. Under 1,000 a day, ask for more in Service Quotas.
-   - If AWS refuses twice: Cloudflare's email service, else Resend at $20 a month
-     (microeconomics.md section 5). Make no access keys yet; slice 7 says which.
+4. **Turn on Cloudflare's email** (owner; nothing to build). Cloudflare, not Amazon SES (owner,
+   2026-12-23; DECISIONS). Email stays on Resend until slice 7.
+   - [ ] **Workers Paid**, $5 a month (Phase 12's list). Without it Cloudflare sends only to
+         addresses verified in our own account. Buy it two or three weeks before launch: the
+         daily limit starts low, Cloudflare doesn't say how low, and it grows with use.
+   - [ ] **Domain.** Compute › Email Service › Email Sending › Onboard Domain, and choose
+         `mail.papertwig.com`. Cloudflare adds the DNS records itself. Resend's stay: no names
+         clash (checked 2026-12-24).
+   - [ ] **Resend still passes.** One of those records tells inboxes to reject email that fails
+         its checks (DMARC). Send yourself a sign-in link afterwards: it arrives, and Gmail's
+         "Show original" says DMARC PASS.
+   - [ ] **Daily limit.** Manage account › Settings › Limits. Our busiest day at 100 users is
+         about 1,000 emails (microeconomics.md section 5). Below that, choose Request increase.
+   - If Cloudflare won't allow about 1,000 a day by launch: Resend at $20 a month.
 
 5. **Release what a limit held back.** Today an upgrade or a new month brings nothing back,
    though PRODUCT.md promises it. Before slice 6: extra emails are only worth buying if the
@@ -105,29 +78,38 @@ ChatGPT runs wait for the owner.
    - To decide in its plan: the price on a yearly plan (`plans.ts` has only $10 a month) and
      the most packs one account may buy.
 
-7. **Send through SES**, once AWS approves (slice 4) and before launch. All sending already
-   goes through `packages/email/src/send.ts`.
-   - [ ] **Tenants:** one for our own email (sign-in, invites, alerts) and one per customer
-         account, made at its first email. A customer whose email bounces or draws complaints
-         is paused alone; sign-in links and everyone else keep going (tried with SES's test
-         addresses). The owner hears about a pause.
-   - [ ] Bounces and complaints come back to us and are kept with the account.
-   - [ ] No email twice: SES has no protection against repeats (Resend has), so we keep our own.
-   - [ ] An outage longer than today's three minutes of retries loses no email.
-   - [ ] SPF, DKIM and DMARC pass in Gmail; the voters' emails keep one-click unsubscribe.
-   - [ ] One variable switches back to Resend, which stays until SES has run a month.
-   - [ ] The subprocessors page names Amazon Web Services.
-   - What tenants can't do: all customers still share our sending domain and AWS account, so a
-     very bad one hurts everybody a little. Our limits, confirmations and pauses are what
-     prevents that.
-   - To decide in its plan: `aws4fetch` for signing requests (MIT, no dependencies; ask
-     first), and whether Free accounts share a few tenants (each costs $0.005 a month).
+7. **Send through Cloudflare**, before launch. All sending already goes through
+   `packages/email/src/send.ts`. It can be built and tried before slice 4: on the free plan
+   Cloudflare sends to addresses verified in our account.
+   - [ ] The jobs Worker sends through a `send_email` binding, so there is no API key to keep.
+         One variable switches back to Resend, which stays until Cloudflare has run a month.
+   - [ ] **One customer's bad email stays that customer's problem.** Cloudflare has no separate
+         senders per customer (SES has: tenants). It counts bounces and spam complaints over our
+         whole account, wants under 2% and 0.1%, and can pause all our email. So we act first:
+         both come back to us through a queue, are kept with the customer's account, and too many
+         pause that account's email alone. Sign-in links and everyone else keep going, and the
+         owner hears about it.
+   - [ ] No email twice: Cloudflare has no protection against repeats (Resend has), so we keep
+         our own.
+   - [ ] Nothing is lost at the daily limit, or in an outage longer than today's three minutes
+         of retries: emails wait and go out later, sign-in links first.
+   - [ ] An address on Cloudflare's do-not-send list (it bounced or complained) isn't tried
+         again and again.
+   - [ ] The changelog's emails go one by one (Resend takes 100 in one call, Cloudflare one).
+   - [ ] SPF, DKIM and DMARC pass in Gmail, the sign-in email shows its pictures, and voters'
+         emails keep one-click unsubscribe.
+   - [ ] The subprocessors page drops Resend when it goes; Cloudflare is already on it.
+   - To decide in its plan: the weekly email to voters. Cloudflare's terms allow only email
+     about something the person did, no marketing. Sign-in links, confirmations, summaries and
+     "your idea shipped" should fit; a weekly round-up may not. Proposed: ask Cloudflare; if not
+     allowed, send that one through Resend's free plan or drop it.
 
 ## Exit gate
 
 - [x] The owner approves the prices and limits (2026-12-23).
-- [ ] The Plan page, the pricing page and Dodo, test and live, show the same prices.
+- [x] The Plan page, the pricing page and Dodo, test and live, show the same prices
+      (2026-12-24; production's own pages follow with its next deploy).
 - [ ] Slices 5 and 6 are done. Slices 4 and 7 may finish during later phases, before launch:
-      AWS decides when.
+      slice 4 waits for Workers Paid.
 
 **Next:** Phase 10, UI (`10-ui.md`).
