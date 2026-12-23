@@ -2,7 +2,7 @@
 
 **Goal:** ready-made starting points for every tool.
 
-**Starts after** Phase 9 (owner, 2026-12-16; was part of Phase 7b).
+**Starts after** Phase 9, the UI revamp (owner, 2026-12-23; was part of Phase 7b).
 
 **Owner provides:** waitlist site templates (Waitlister as the reference, ideas only) and
 the list of form templates.
@@ -20,3 +20,5 @@ the list of form templates.
 ## Exit gate
 
 - [ ] Every gallery is live and each template creates something that publishes as is.
+
+**Next:** Phase 12, launch (`12-launch.md`).

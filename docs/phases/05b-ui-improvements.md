@@ -41,7 +41,7 @@ empty, error and success states, keyboard and contrast, checked at 390 and 1440 
   form" is one Name field with the address it will get; no templates or waitlist in
   Forms. "New waitlist" stays on Overview, one per project. DECISIONS 2026-12-15.
   Branch `account-and-new-form`.
-- Moved to Phase 7b (owner, 2026-12-16; now Phase 9, `09-ui-checks-docs.md`): waitlist as the
+- Moved to Phase 7b (owner, 2026-12-16; now Phase 9, `09-ui.md`): waitlist as the
   project's site, pictures on any page of the form, the waitlist confirmation email in
   the same look.
 

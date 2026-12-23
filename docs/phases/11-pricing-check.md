@@ -2,7 +2,9 @@
 
 **Goal:** prices and limits we can defend, before launch.
 
-**Starts after** Phase 10 (owner, 2026-12-16).
+**Starts after** Phase 8b (owner, 2026-12-23: pricing next, before the UI revamp,
+templates and launch). Phase 8b's exit gate may finish alongside: its real Claude and
+ChatGPT runs wait for the owner.
 
 ## Slices
 
@@ -17,3 +19,5 @@
 ## Exit gate
 
 - [ ] The owner approves the prices and limits.
+
+**Next:** Phase 9, UI (`09-ui.md`).

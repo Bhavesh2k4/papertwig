@@ -856,7 +856,7 @@ minutes. A wall's page (hosted or embedded) counts one view (Views and form funn
 the walls list shows each wall's last 30 days and its page the last 7 and 30 (db
 `wall-stats.ts`). Its "Open the wall" is a signed self-visit link (`walls/[wallId]/open`),
 as for forms. A wall's views go with it, its project or its workspace. Board and changelog
-views are not counted (Phase 9).
+views are not counted (Phase 12's checks).
 
 **A testimonial's video** (Phase 8 slice 8; core `testimonial-video.ts`, pages
 `app/testimonials/wall-video.tsx`). The collection form and the owner's add take an

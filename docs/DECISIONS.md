@@ -2,6 +2,23 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-23: Phase order: pricing next, then a full UI revamp
+
+- Owner: after Phase 8b, the order is **11 pricing check, 9 UI, 10 templates, 12 launch**.
+- **Phase 9 is now only the UI** (`09-ui.md`, was `09-ui-checks-docs.md`): a full revamp,
+  every detail the owner names, one item at a time, each its own slice as in Phase 5b. It
+  has no fixed list and ends when the owner says it is done. `DESIGN.md` changes with it.
+- **Its checks and docs moved to Phase 12** (real emails and services, devices and
+  assistive tech, criteria left from Phases 4, 5 and 7, plans and limits, HOW-IT-WORKS and
+  the customer docs): checked once, on the finished UI, not before a revamp that would
+  undo them.
+- **The production deploy is not tied to a phase**: it is due before about 28 December
+  (the database sleep fix; PROGRESS), with production's missing Worker secrets set first,
+  each step with the owner's OK.
+- Phase 8b's exit gate stays open until the real Claude and ChatGPT runs (the owner, and
+  a friend invited into the owner's preview workspace); Phase 11 may start meanwhile.
+- What would change it: the owner reorders again.
+
 ## 2026-12-23: Phase 8b exit gate
 
 - **The security review was done by hand over the whole phase** (`git diff 614367f..main`,
