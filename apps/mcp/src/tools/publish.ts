@@ -84,6 +84,7 @@ export function registerPublishTools(server: McpServer, ctx: ToolContext): void 
       }
       if (!done.ok) return notFound("form");
       await ctx.enqueue([done.jobId]);
+      await ctx.record(workspace, "publish_form", { form: form.id, version: done.number });
       return result({ published: { form: form.id, version: done.number } });
     },
   );
@@ -135,6 +136,11 @@ export function registerPublishTools(server: McpServer, ctx: ToolContext): void 
       );
       if (!done.ok) return notFound("idea");
       await ctx.enqueue(done.jobIds);
+      await ctx.record(workspace, "set_idea_status", {
+        project: args.project,
+        idea: idea.id,
+        status: args.status,
+      });
       return result({ idea: { id: idea.id, status: args.status } });
     },
   );
@@ -187,6 +193,12 @@ export function registerPublishTools(server: McpServer, ctx: ToolContext): void 
           args.tag,
         );
         await ctx.enqueue(added.jobIds);
+        await ctx.record(workspace, "tag_testimonials", {
+          project: args.project,
+          tag: args.tag,
+          action: "add",
+          count: added.tagged,
+        });
         return result({ tagged: added.tagged, alreadyFull: added.full });
       }
       const removed = await removeTestimonialTag(
@@ -198,6 +210,12 @@ export function registerPublishTools(server: McpServer, ctx: ToolContext): void 
         args.tag,
       );
       await ctx.enqueue(removed.jobIds);
+      await ctx.record(workspace, "tag_testimonials", {
+        project: args.project,
+        tag: args.tag,
+        action: "remove",
+        count: removed.untagged,
+      });
       return result({ untagged: removed.untagged });
     },
   );

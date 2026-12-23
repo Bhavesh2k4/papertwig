@@ -78,6 +78,7 @@ export function registerDraftTools(server: McpServer, ctx: ToolContext): void {
         draft: parsed.data.draft,
       });
       if (!made.ok) return notFound("project");
+      await ctx.record(workspace, "create_form_draft", { form: made.id });
       return savedForm(workspace, db, made.id);
     },
   );
@@ -116,6 +117,10 @@ export function registerDraftTools(server: McpServer, ctx: ToolContext): void {
         );
       }
       if (!saved.ok) return notFound("form");
+      await ctx.record(workspace, "update_form_draft", {
+        form: current.id,
+        revision: saved.revision,
+      });
       return savedForm(workspace, db, current.id);
     },
   );
@@ -149,6 +154,10 @@ export function registerDraftTools(server: McpServer, ctx: ToolContext): void {
         );
       }
       if (!made.ok) return refusal("That post could not be saved. Try again.");
+      await ctx.record(workspace, "create_changelog_draft", {
+        project: args.project,
+        post: made.id,
+      });
       return result({ post: { id: made.id, slug: made.slug, status: "draft" } });
     },
   );
@@ -187,6 +196,10 @@ export function registerDraftTools(server: McpServer, ctx: ToolContext): void {
       const saved = await updatePostDraft(workspace.id, db, args.project, args.post, post.data);
       if (!saved.ok && saved.error === "published") return refusal(PUBLISHED);
       if (!saved.ok) return notFound("changelog post");
+      await ctx.record(workspace, "update_changelog_draft", {
+        project: args.project,
+        post: saved.id,
+      });
       return result({ post: { id: saved.id, status: "draft" } });
     },
   );

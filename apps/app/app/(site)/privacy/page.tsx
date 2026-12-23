@@ -40,6 +40,11 @@ export default function Privacy() {
             Your plan and its status, and the customer and subscription IDs Dodo Payments gives
             them. Card and bank details go to Dodo Payments and never reach us.
           </li>
+          <li>
+            If you connect an AI app: which app, what you allowed it to do, the workspaces you
+            ticked for it, and a record of what it changed (which drafts it saved and what it
+            published), without the content.
+          </li>
           <li>Emails you send us.</li>
         </List>
         <p>
@@ -81,6 +86,17 @@ export default function Privacy() {
         </p>
       </Section>
 
+      <Section title="AI apps you connect">
+        <p>
+          On Starter and Pro you can connect an AI app, such as Claude or ChatGPT, to your
+          workspaces. What it reads goes to the company behind that app: your projects and forms,
+          and if you allow it, answers and contact details people gave you. That company handles it
+          under your own agreement with them, not ours, so it isn't one of our subprocessors. You
+          choose what each app may do and which workspaces it reaches, and you can disconnect it at
+          any time in Account › Connected AI apps.
+        </p>
+      </Section>
+
       <Section title="Cookies">
         <p>
           papertwig.com sets one cookie, to keep you signed in. Forms on papertwig.link set a cookie
@@ -98,6 +114,7 @@ export default function Privacy() {
             Files a visitor uploads but never sends are deleted after a day.
           </li>
           <li>Records of webhook deliveries: 30 days.</li>
+          <li>Records of what a connected AI app changed: 90 days.</li>
           <li>Request logs, which include IP addresses: 7 days.</li>
           <li>Our waitlist: until you leave it, or until we close it after launch.</li>
           <li>Payment records: as long as tax law requires.</li>

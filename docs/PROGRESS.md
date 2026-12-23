@@ -2,14 +2,15 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08b-mcp: slice 5 (the publish tools) is on `phase8b-5-publish-tools`; slices 0
-to 4 merged (PRs #108 to #112). `papertwig-mcp-preview` is deployed with its `APP_URL`,
-`MCP_URL`, `MCP_SWITCH` and (cf, 23 December, owner approved) `OUTBOX_KEY`, the same value
-as the other preview Workers. Production's MCP stays off (`MCP_SWITCH` unset) until slice 6
-(the audit) merges. `MCP_URL` is set on `papertwig-app-preview` (cf, 23
+**Current phase:** 08b-mcp: slice 6 (the audit, docs and policies) is on `phase8b-6-audit`;
+slices 0 to 5 merged (PRs #108 to #113). `papertwig-mcp-preview` is deployed with its
+`APP_URL`, `MCP_URL`, `MCP_SWITCH` and (cf, 23 December, owner approved) `OUTBOX_KEY`, the
+same value as the other preview Workers. Production's MCP stays off (`MCP_SWITCH` unset): once
+slice 6 (the audit) merges it may be turned on, with the owner's OK, its secrets and a
+production deploy. `MCP_URL` is set on `papertwig-app-preview` (cf, 23
 December, owner asked). Production's app Worker needs `MCP_URL`, and production's new
 `papertwig-mcp` its `APP_URL`, `MCP_URL`, `MCP_SWITCH` and `OUTBOX_KEY`, before the next production deploy.
-Migrations 0049 to 0051 reach preview and production with the next deploy. 08-testimonials is done: slices 1 to 8 and the exit gate merged (PRs #98 to
+Migrations 0049 to 0052 reach preview and production with the next deploy. 08-testimonials is done: slices 1 to 8 and the exit gate merged (PRs #98 to
 #107, with Phase 7's exit gate).
 Migrations 0044 to 0048 reach preview and production with the next deploy. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
@@ -30,6 +31,30 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8b slice 6: the audit, docs and policies, 2026-12-23
+
+- Each change a write or publish tool makes is recorded once it succeeds
+  (`apps/mcp/src/audit.ts`, db `recordMcpAction`, table `mcp_action`, migration 0052): the
+  person, app, workspace, tool and ids or numbers only; kept 90 days. Account › Connected AI
+  apps shows each app's last 10 (db `mcp.ts` `recentMcpActions`, core `mcpActionText`).
+- Docs site: `ai-apps` (connecting Claude, ChatGPT and Cursor, the permissions, the
+  confirmation, what it can't do, the audit, your data), linked from the docs index and
+  Account's empty state (core `DOCS_LINKS.aiApps`).
+- Privacy policy: what we keep for a connected app, an "AI apps you connect" section, and
+  90 days under retention; the legal pages' date is now 23 December 2026.
+- The consent screen's `write` and `publish` wording now matches slice 5's tools.
+- No new variable, no new dependency.
+- Tested: `pnpm test` (`mcpActionText`; `recorder` logs a failed record with ids only and
+  doesn't throw), `pnpm test:db` (`mcp-action.db.test.ts`: the list by person and app, newest
+  first, the limit; the 90-day cleanup; a workspace the person left drops out; isolation.
+  The draft and publish tools each record one row with ids only; previews, refusals, bad
+  codes and reads record none), e2e (`mcp-connect.spec.ts`: an app with `write` saves a form
+  draft through the MCP Worker, and Account shows it under that app). Full `pnpm e2e`: 195
+  passed, 1 timed out (a feedback comment page, as in slice 4's run); `pnpm e2e:quick` of
+  `feedback`, `mcp-connect` and `legal`: 23 passed.
+- Not tested: connecting a real Cursor; the docs' Claude and ChatGPT steps against the real
+  apps (exit gate).
 
 ## Phase 8b slice 5: the publish tools, 2026-12-23
 

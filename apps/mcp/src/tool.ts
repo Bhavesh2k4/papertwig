@@ -5,6 +5,7 @@ import type { TickedWorkspace } from "@papertwig/db/mcp";
 import type { Db } from "@papertwig/db/outbox";
 import type { ConnectionWorkspace } from "@papertwig/db/workspace";
 import * as z from "zod";
+import type { RecordAction } from "./audit.ts";
 import type { Target } from "./calls.ts";
 
 // What every tool is built with, and workspaceTool, through which every tool that touches
@@ -27,6 +28,8 @@ export type ToolContext = {
   outboxKey: () => Promise<CryptoKey>;
   /** Wakes the jobs Worker for committed outbox rows; a failure is logged, not thrown. */
   enqueue: (jobIds: readonly string[]) => Promise<void>;
+  /** Records a change a write or publish tool made (audit.ts); a failure is logged. */
+  record: RecordAction;
 };
 
 /** Whether the caller may see personal data (names, emails, answers). */

@@ -24,6 +24,8 @@ export type AppView = {
   connected: string;
   scopes: string[];
   ticked: string[];
+  /** Its last changes, newest first (Phase 8b slice 6). */
+  actions: { key: string; text: string; workspace: string; when: string }[];
 };
 
 export type ChoiceView = { id: string; name: string; allowed: boolean };
@@ -47,6 +49,7 @@ export function ConnectedApp({ app, choices }: { app: AppView; choices: ChoiceVi
         </p>
       </div>
       <Disconnect app={app} />
+      <RecentChanges app={app} />
       <form action={action} className="grid w-full gap-2">
         <input type="hidden" name="clientId" value={app.clientId} />
         <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
@@ -82,6 +85,32 @@ export function ConnectedApp({ app, choices }: { app: AppView; choices: ChoiceVi
         </div>
       </form>
     </div>
+  );
+}
+
+// What it changed lately: reading isn't listed, only drafts and publishing.
+function RecentChanges({ app }: { app: AppView }) {
+  return (
+    <section className="grid w-full gap-1.5" aria-label={`Recent changes by ${app.host}`}>
+      <h3 className="text-[0.8125rem] text-muted-foreground">Recent changes</h3>
+      {app.actions.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          None yet. Drafts it saves and changes it publishes show here.
+        </p>
+      ) : (
+        <ul className="grid gap-1">
+          {app.actions.map((a) => (
+            <li key={a.key} className="text-sm break-words">
+              {a.text}
+              <span className="text-muted-foreground">
+                {" "}
+                · {a.workspace} · {a.when}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

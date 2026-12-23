@@ -266,3 +266,30 @@ export const mcpConfirmation = pgTable(
     index("mcp_confirmation_workspace_expires_idx").on(t.workspaceId, t.expiresAt),
   ],
 );
+
+// What AI apps changed (Phase 8b slice 6): one row for each change a write or publish tool
+// made, shown to the person in Account › Connected AI apps and kept 90 days. `detail` holds
+// ids, numbers and a tag (a form and its version, an idea and its status), never answers,
+// titles or anything a visitor wrote.
+export const mcpAction = pgTable(
+  "mcp_action",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => oauthClient.clientId, { onDelete: "cascade" }),
+    tool: text("tool").notNull(),
+    detail: jsonb("detail").$type<Record<string, string | number>>().notNull(),
+    createdAt: timestamp("created_at", tz).notNull().defaultNow(),
+  },
+  (t) => [
+    index("mcp_action_workspace_created_idx").on(t.workspaceId, t.createdAt),
+    index("mcp_action_user_client_created_idx").on(t.userId, t.clientId, t.createdAt),
+  ],
+);

@@ -298,3 +298,42 @@ describe("side effects", () => {
     expect(await outboxRows()).toBe(before);
   });
 });
+
+describe("the audit (slice 6)", () => {
+  const actions = async () =>
+    (await h.db.select().from(schema.mcpAction))
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))
+      .map((a) => ({
+        workspaceId: a.workspaceId,
+        userId: a.userId,
+        tool: a.tool,
+        detail: a.detail,
+      }));
+
+  it("records each draft change once, with ids only; a refused one records nothing", async () => {
+    await h.db.delete(schema.mcpAction);
+    const made = await h.call("create_form_draft", { project: ids.board, name: "Kept" }, WRITE);
+    const form = (made.data as { form: { id: string } }).form.id;
+    await h.call("update_form_draft", { form, revision: 0, draft: emailDraft }, WRITE);
+    // Refused: a stale revision, a draft the builder refuses, B's project.
+    await h.call("update_form_draft", { form, revision: 0, draft: emailDraft }, WRITE);
+    await h.call("update_form_draft", { form, revision: 1, draft: { layout: "x" } }, WRITE);
+    await h.call("create_form_draft", { project: ids.otherProject, name: "X" }, WRITE);
+    const created = await h.call(
+      "create_changelog_draft",
+      { project: ids.board, title: "Audited", body: "Body" },
+      WRITE,
+    );
+    const post = (created.data as { post: { id: string } }).post.id;
+    await h.call("update_changelog_draft", { project: ids.board, post, body: "New" }, WRITE);
+    await h.call("get_form", { form }, WRITE);
+
+    const who = { workspaceId: h.wsA, userId: h.userId };
+    expect(await actions()).toEqual([
+      { ...who, tool: "create_form_draft", detail: { form } },
+      { ...who, tool: "update_form_draft", detail: { form, revision: 1 } },
+      { ...who, tool: "create_changelog_draft", detail: { project: ids.board, post } },
+      { ...who, tool: "update_changelog_draft", detail: { project: ids.board, post } },
+    ]);
+  });
+});

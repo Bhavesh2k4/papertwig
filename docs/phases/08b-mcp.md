@@ -213,6 +213,8 @@ billing, workspaces and invites, file downloads.
    - [x] Nothing changes without the handle; a handle works once, for its user,
          connection and arguments, for 10 minutes.
 6. **Audit, docs and policies.**
+   - Done 2026-12-23 (PROGRESS, DECISIONS): table `mcp_action`, each app's recent changes
+     in Account, the docs page `ai-apps`, and the privacy policy's AI apps section.
    - Recording every write and publish, and the audit list (Account › Connected AI apps).
      Until this slice merges, production's MCP stays off (`MCP_SWITCH` unset; owner,
      2026-12-23).
