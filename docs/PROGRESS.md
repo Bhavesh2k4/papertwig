@@ -2,23 +2,27 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 9, the pricing check (`docs/phases/09-pricing-check.md`). Slices 1 and 2
-(research) are done and approved; slice 3 (new prices and limits) is built, and reaches
-production with its next deploy. Next: slice 4 (the owner applies for Amazon SES), then 5
-(release what a limit held back), 6 (the email pack) and 7 (send through SES).
+**Current phase:** 9, the pricing check (`docs/phases/09-pricing-check.md`). Slices 1 to 3
+(research, new prices and limits) are merged (#117) and on preview; production gets them with
+its next deploy. Next: slice 5 (release what a limit held back), 6 (the email pack) and 7 (send
+through Cloudflare, not Amazon SES: owner, 2026-12-23). Slice 4, the owner turning on
+Cloudflare's email, waits for Workers Paid.
 
 **Production needs a deploy before about 28 December** (the owner runs it). It still runs
 `132da23` from 16 December, whose jobs Worker never lets the database sleep (preview's Neon
 was at about 80 of its 100 hours on 22 December).
 
 - Secrets: set on the app, pages, jobs and mcp Workers on 23 December (owner asked), and
-  checked against each Worker's config. Blank on purpose, to fill in at launch (Phase 12): the
-  four `DODO_ADDON_*` ids (app, jobs) and the two `CUSTOM_HOSTNAMES_*` values (jobs).
+  checked against each Worker's config; the owner's four live `DODO_ADDON_*` ids (app, jobs) on
+  24 December. Blank on purpose until launch (Phase 12): the two `CUSTOM_HOSTNAMES_*` values
+  (jobs).
 - `papertwig-mcp` exists now, switched off, so the deploy no longer stops before the app: its
   first upload was by hand from `main` (`876cae0`) on 23 December (owner asked).
 - It applies migrations 0024 to 0052: read through, they only add or widen.
-- The Dodo keys (test and live) lack **Webhooks: Read**: after the deploy the billing check
-  emails `ALERT_EMAIL` once a day until the live key has it.
+- The Dodo keys can read webhooks (owner, 24 December), so the billing check has nothing to
+  email about: run by hand with each key, it finds our webhook on, with every event it needs.
+- Dodo matches the app in test and live (owner; read from Dodo on 24 December): both plans, the
+  extra person on both of them, the extra domain on Pro only, monthly and yearly.
 
 **Preview** deploys itself from `main` and is current (migration 0052).
 
@@ -57,8 +61,8 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
   its four values are set, and production's app, pricing page and docs still answer 200. (One
   metadata request got Cloudflare's error 1104 seconds after the upload; the next eight were
   right.)
-- Not tested: the prices in Dodo (the owner changes them; until then test mode still charges
-  the old ones), and a Free account's webhook reaching a real server (Phase 12).
+- Dodo charges the same prices, test and live (24 December).
+- Not tested: a Free account's webhook reaching a real server (Phase 12).
 - Seen, not fixed: the Webhooks page counts one workspace while the limit covers the account
   (slice 5); `builder/plan-badge.tsx` has been unused since before this slice; the bare
   `papertwig.link` has no DNS record, so it opens nothing (projects' addresses on it work).
@@ -71,7 +75,7 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
   feature classed as a hard cost, a value gate or friction. `limits-and-costs.md` points to it.
 - Approved (owner, 2026-12-23): Starter $12, Pro $29, an extra person $3, 250 emails on Free
   (not the 500 first proposed), and the rest of the table in its section 10.
-- Email service: Amazon SES (owner, 2026-12-23), once AWS approves the account (slices 4 and 7).
+- Email service: Cloudflare's (owner, 2026-12-23; earlier that day, Amazon SES). Slices 4 and 7.
 - Corrected the same day: Resend sells bigger plans ($35 for 100,000), so its cost above about
   66,000 emails a month was overstated.
 - Found (its section 9, "Needs code"): an upgrade doesn't bring back hidden responses or held

@@ -27,24 +27,26 @@ deploy needs.
 **Paid services and production settings** (owner, 2026-12-23: Workers Paid and Neon's paid
 plan at launch; prices in `docs/research/microeconomics.md` section 3)
 
-- [ ] **Cloudflare Workers Paid**, $5 a month (dashboard › Workers & Pages › Plans). Then set
-      `VOTE_REBUILD_SECONDS` to 60 (free KV allows 1,000 writes a day) and try a large export.
+- [ ] **Cloudflare Workers Paid**, $5 a month (dashboard › Workers & Pages › Plans). Two or
+      three weeks before launch: Cloudflare's email to customers needs it, and its daily limit
+      takes time to grow (Phase 9 slice 4). Then set `VOTE_REBUILD_SECONDS` to 60 (free KV
+      allows 1,000 writes a day) and try a large export.
 - [ ] **Neon's Launch plan**, no monthly fee, pay for use (console › the organization ›
       Billing › Change plan). On the same page: Spending limit › Set spending limit, with
       **Only send email alerts**; "Suspend projects" would take every form offline. Cap the
       compute's largest size, then restart it, or the new limits don't apply. Then
       `CHECK_EVERY_MINUTES` may go down to 10 (COMMANDS.md "Jobs schedule").
-- [ ] **Extra domains and extra people on sale in production:** create four live add-ons in
-      Dodo ($3 a month and $25 a year each; domains on Pro, people on Starter and Pro) and set
-      their ids on the app and jobs Workers (blank since 2026-12-23, so not on sale). The same
-      for the email pack (Phase 9 slice 6).
+- [x] **Extra domains and extra people on sale in production:** four live add-ons in Dodo
+      (owner), their ids on the app and jobs Workers (2026-12-24). On sale from the next
+      production deploy; nobody can pay before Dodo has verified the business.
+- [ ] The same for the email pack (Phase 9 slice 6).
 - [ ] **Customers' own domains in production:** set up the `papertwig.link` zone (COMMANDS.md
       "Custom domains") and the jobs Worker's two `CUSTOM_HOSTNAMES_` values (blank since
       2026-12-23, so a domain added there stays waiting).
 - [ ] **AI apps in production:** give the MCP Worker the domain `mcp.papertwig.com` in its
       `cloudflare.config.ts` and set `MCP_SWITCH` to `on` (it starts switched off).
 
-**Emails (real ones, through SES after Phase 9 slice 7, else Resend)**
+**Emails (real ones, through Cloudflare after Phase 9 slice 7, else Resend)**
 
 - [ ] Sign-in link: arrives, looks right in Gmail, Apple Mail and Outlook (images
       attached), opens and signs in; an expired link (over 10 minutes) says so.

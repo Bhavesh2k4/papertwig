@@ -31,9 +31,9 @@ How to read it:
   one person already costs as much as Pro. Proposed: $3.
 - **Free's 100 emails break the waitlist it advertises.** From the 101st signup nobody gets a
   confirmation. Now 250 (owner).
-- **Email moves to Amazon SES** (owner): under $1 a month at 100 users instead of Resend's
-  $20, no fixed fee, and the owner's $100 of credits pays for it until December 2027. AWS must
-  approve the account first; Cloudflare's email, then Resend, are the fallbacks (section 5).
+- **Email moves to Cloudflare** (owner, 2026-12-23): under $1 a month at 100 users instead of
+  Resend's $20, with no fee of its own. It needs Workers Paid, which launch needs anyway. If
+  its daily limit stays too low, Resend is the fallback (section 5).
 - **The first 100 users cost about $47 a month** ($28 on Cloudflare's email), nearly all of it
   fixed (database, email, hosting, domains). Three to five paying customers cover it.
 - **Two promises in our own docs don't work yet:** upgrading doesn't bring back what was held
@@ -210,9 +210,9 @@ Where the numbers come from:
 
 ## 5. Which email service
 
-The owner chose **Amazon SES** on 2026-12-23, after this comparison of the other two. The
-cost tables in this file still show Resend and Cloudflare. SES costs the same as Cloudflare's
-at 100 users and about half as much at 1,000 and more.
+The owner chose **Cloudflare** on 2026-12-23, because it is the simplest (earlier that day it
+was Amazon SES). The cost tables in this file show it next to Resend, which we use until then. SES
+would cost the same at 100 users and about half as much at 1,000 and more.
 
 | | Resend | [Cloudflare](https://developers.cloudflare.com/email-service/platform/pricing/) |
 |---|---|---|
@@ -231,9 +231,10 @@ at 100 users and about half as much at 1,000 and more.
 - **The risk is launch day.** At 100 users our busiest day is about 1,000 emails (assumed: five
   times the average), and Cloudflare may allow fewer. Refused emails are lost, sign-in links
   included: our jobs try six times in about 3 minutes, then give up.
-- **Decided:** stay on Resend's free plan until AWS approves SES (Phase 9 slices 4 and 7). If
-  it refuses, ask Cloudflare for a higher limit once Workers Paid is on; at 1,000 a day or
-  more, launch there. If that fails too, pay Resend's $20.
+- **Decided:** stay on Resend's free plan until Workers Paid is on, then move to Cloudflare and
+  ask for a higher limit (Phase 9 slices 4 and 7). At 1,000 a day or more, launch there; if
+  not, pay Resend's $20. Without Workers Paid it
+  [sends only to our own verified addresses](https://developers.cloudflare.com/email-service/platform/pricing/).
 - **On Resend's paid plan, switch on pay-as-you-go.** Without it,
   [sending stops at 50,000](https://resend.com/docs/knowledge-base/account-quotas-and-limits)
   until the next billing cycle.
@@ -245,6 +246,9 @@ at 100 users and about half as much at 1,000 and more.
 - **[SES tenants](https://docs.aws.amazon.com/ses/latest/dg/tenants.html)** keep a bounce and
   complaint record per customer, and pause only the customer with the problem. $0.005 a month
   each, plus $0.005 per 1,000 emails. All of them still share our domain and AWS account.
+  Cloudflare has nothing like them: it can pause our whole account
+  ([`E_ACCOUNT_SUSPENDED`](https://developers.cloudflare.com/email-service/api/send-emails/workers-api/)),
+  so the app has to pause a customer itself.
 - **Should limits differ by sender? Only Pro's.** 20,000 emails cost up to $18 of the $27 a $29
   Pro leaves us on Resend, and $7 on Cloudflare. Free's 250 ($0.23 / $0.09) and Starter's 5,000
   ($4.50 / $1.75) fit either way. Start Pro at 10,000 and raise it after a move: raising a
