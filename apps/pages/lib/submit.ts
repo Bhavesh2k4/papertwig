@@ -55,8 +55,8 @@ import { type HostSite, projectOfHost } from "./host.ts";
 // Builder refresh (DECISIONS 2026-12-12): a form with a password needs this browser's
 // unlock cookie before anything else is read. A closed form, or a second response with
 // "one response per person" on, is refused after the idempotency check (so a retry of a
-// stored response still succeeds); the cap on responses is checked inside the store's
-// transaction. A stored response to a one-per-person form sets the answered cookie.
+// stored response still succeeds); the cap on responses, and the plan's on locked ones, are
+// checked inside the store's transaction. A stored response to a one-per-person form sets the answered cookie.
 //
 // Waitlists (Phase 4 slice 2): a join that is not spam carries the email, normalised, and a
 // new confirmation link for this host. The store keeps one entry per email; a repeat join
@@ -171,6 +171,7 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
     spam,
     uploads: answerUploads(definition, answers),
     responsesLimit: limits.responses,
+    lockedLimit: limits.lockedResponses,
     submissionFileBytes: limits.submissionFileBytes,
     maxResponses: settings.maxResponses,
     waitlist: spam
@@ -192,7 +193,9 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
     }
     return reply;
   }
-  if (stored.error === "full") return refuse(403, AVAILABILITY_MESSAGES.full);
+  if (stored.error === "full" || stored.error === "stopped") {
+    return refuse(403, AVAILABILITY_MESSAGES[stored.error]);
+  }
   if (stored.error === "files") return refuse(409, SUBMIT_ERRORS.files);
   if (stored.error === "files_too_big") return refuse(413, SUBMIT_ERRORS.tooBig);
   return refuse(404, SUBMIT_ERRORS.notTaking);

@@ -10,9 +10,8 @@ import { pagesHost } from "@papertwig/core/pages-url";
 import { isHoneypotFilled } from "@papertwig/core/submit";
 import type { TurnstileResult } from "@papertwig/core/turnstile";
 import { readCapped } from "@papertwig/core/upload";
-import { readVoterCookie, VOTE_VERIFY_PATH, VOTER_COOKIE } from "@papertwig/core/vote";
+import { readVoterCookie, VOTER_COOKIE, voteLink } from "@papertwig/core/vote";
 import { hashVerifyToken, newVerifyToken } from "@papertwig/core/waitlist";
-import { LINK_TOKEN_PARAM } from "@papertwig/core/waitlist-status";
 import type { EmailCommentResult, KnownCommentResult } from "@papertwig/db/public-comment";
 import { type HostSite, projectOfHost } from "./host.ts";
 
@@ -119,7 +118,7 @@ export async function handleComment(request: Request, deps: CommentDeps): Promis
     name,
     email: input.data.email,
     tokenHash: await hashVerifyToken(token),
-    url: `${origin}${VOTE_VERIFY_PATH}?${new URLSearchParams({ [LINK_TOKEN_PARAM]: token })}`,
+    url: voteLink(origin, token),
   });
   if (!stored.ok) return refuse(stored.error === "closed" ? 403 : 404, COMMENT_ERRORS.closed);
   if (stored.state === "check_email") await deps.enqueue(stored.jobId);

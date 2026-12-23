@@ -71,6 +71,7 @@ export function linesOf(plan: Plan): Line[] {
       included: l.invites > 0,
     },
     { label: "Responses a month", value: count(l.responses), included: true },
+    { label: "Locked responses kept", value: count(l.lockedResponses), included: true },
     { label: "Page and widget views a month", value: count(l.views), included: true },
     { label: "Emails a month", value: count(l.emails), included: true },
     { label: "Testimonials", value: count(l.testimonials), included: true },

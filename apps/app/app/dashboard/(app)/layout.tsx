@@ -7,6 +7,7 @@ import {
 } from "@papertwig/core";
 import { noticeLevel } from "@papertwig/core/usage-notice";
 import { listForms } from "@papertwig/db/form";
+import { type LockedResponses, lockedResponses } from "@papertwig/db/locked";
 import { peopleCount } from "@papertwig/db/members";
 import { listProjects, listStarredProjectIds } from "@papertwig/db/project";
 import { accountMonth } from "@papertwig/db/usage";
@@ -21,7 +22,7 @@ import { AppSidebar, type ShellData } from "../app-sidebar";
 import { parseRecent, RECENT_COOKIE } from "../nav";
 import { type SearchItems, SearchProvider } from "../search-palette";
 import { TopBarProvider } from "../top-bar";
-import { UsageBanner } from "../usage-banner";
+import { LockedBanner, UsageBanner } from "../usage-banner";
 
 // App shell, for every dashboard page but the form builder. Signed-out visitors go to
 // /sign-in; a first visit creates the user's workspace. A layout may not re-render on
@@ -32,7 +33,7 @@ export default async function DashboardLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const store = await cookies();
   const recent = parseRecent(store.get(RECENT_COOKIE)?.value);
-  const { shell, search, views } = await withWorkspace(
+  const { shell, search, views, held } = await withWorkspace(
     async ({
       db,
       user,
@@ -41,9 +42,10 @@ export default async function DashboardLayout({
       shell: ShellData;
       search: SearchItems;
       views: { used: number; limit: number };
+      held: LockedResponses;
     }> => {
       const period = currentPeriod(new Date());
-      const [forms, projects, used, starred, viewed, memberships, owned, ownPlan, people] =
+      const [forms, projects, used, starred, viewed, memberships, owned, ownPlan, people, held] =
         await Promise.all([
           listForms(workspace.id, db),
           listProjects(workspace.id, db),
@@ -54,6 +56,7 @@ export default async function DashboardLayout({
           ownedWorkspaceCount(db, user.id),
           userPlan(db, user.id),
           peopleCount(workspace.id, db),
+          lockedResponses(db, workspace.id, workspace.plan),
         ]);
       // A new workspace is the user's own, so their own plan decides, not the open one's.
       const room = can(ownPlan, "workspace.create", owned);
@@ -97,6 +100,7 @@ export default async function DashboardLayout({
           recent,
         },
         views: { used: viewed, limit: plan.limits.views },
+        held,
       };
     },
   );
@@ -109,6 +113,7 @@ export default async function DashboardLayout({
       <SidebarProvider defaultOpen={defaultOpen}>
         <AppSidebar data={shell} />
         <SidebarInset>
+          <LockedBanner {...held} plan={shell.workspace.plan} owner={shell.workspace.owner} />
           {viewsLevel ? (
             <UsageBanner level={viewsLevel} {...views} owner={shell.workspace.owner} />
           ) : null}

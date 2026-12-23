@@ -1,7 +1,7 @@
 import {
   AVATAR_TYPES,
+  STORED_TESTIMONIAL_STATUSES,
   TESTIMONIAL_SOURCES,
-  TESTIMONIAL_STATUSES,
 } from "@papertwig/core/testimonial";
 import { TAGS_MAX } from "@papertwig/core/testimonial-organise";
 import { HANDLE_MAX, POST_URL_MAX, SOCIAL_PLATFORMS } from "@papertwig/core/testimonial-post";
@@ -66,6 +66,10 @@ import { project } from "./project.ts";
 // Slice 4: `tags`, the owner's own (never on a wall), cleaned and checked by core
 // testimonial-organise.ts; at most TAGS_MAX (a check). An array, not a table: slice 7
 // chooses a wall's testimonials with `tags && ...`.
+//
+// Phase 9 slice 5: `status` over_quota, a visitor's sent when the account's testimonials
+// were full: kept, hidden from the owner and every list, and made `pending` once there is
+// room (testimonial-release.ts).
 export const testimonial = pgTable(
   "testimonial",
   {
@@ -86,7 +90,7 @@ export const testimonial = pgTable(
     videoId: text("video_id"),
     avatarType: text("avatar_type", { enum: AVATAR_TYPES }),
     avatarSize: integer("avatar_size"),
-    status: text("status", { enum: TESTIMONIAL_STATUSES }).notNull().default("pending"),
+    status: text("status", { enum: STORED_TESTIMONIAL_STATUSES }).notNull().default("pending"),
     source: text("source", { enum: TESTIMONIAL_SOURCES }).notNull().default("form"),
     consentAt: timestamp("consent_at", { withTimezone: true }).notNull(),
     consentBy: text("consent_by"),
@@ -106,6 +110,10 @@ export const testimonial = pgTable(
     }).onDelete("cascade"),
     unique("testimonial_project_submit_key_unique").on(t.projectId, t.submitKey),
     index("testimonial_workspace_project_idx").on(t.workspaceId, t.projectId, t.createdAt),
+    // Hidden ones, for the release of the oldest first (testimonial-release.ts).
+    index("testimonial_over_quota_idx")
+      .on(t.workspaceId, t.createdAt, t.id)
+      .where(sql`${t.status} = 'over_quota'`),
     check("testimonial_rating", sql`${t.rating} between 1 and 5`),
     // Slice 6: a post has no rating; everything else has one.
     check("testimonial_rating_social", sql`(${t.rating} is null) = (${t.source} = 'social')`),
@@ -139,7 +147,7 @@ export const testimonial = pgTable(
     check("testimonial_author_role_length", sql`char_length(${t.authorRole}) <= 100`),
     check(
       "testimonial_status",
-      sql`${t.status} in (${sql.raw(TESTIMONIAL_STATUSES.map((s) => `'${s}'`).join(", "))})`,
+      sql`${t.status} in (${sql.raw(STORED_TESTIMONIAL_STATUSES.map((s) => `'${s}'`).join(", "))})`,
     ),
     check(
       "testimonial_avatar",

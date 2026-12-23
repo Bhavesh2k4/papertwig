@@ -37,7 +37,8 @@ How to read it:
 - **The first 100 users cost about $47 a month** ($28 on Cloudflare's email), nearly all of it
   fixed (database, email, hosting, domains). Three to five paying customers cover it.
 - **Two promises in our own docs don't work yet:** upgrading doesn't bring back what was held
-  over the limit, and the $5 email pack can't be bought (section 9).
+  over the limit (built since: Phase 9 slice 5), and the $5 email pack can't be bought
+  (section 9).
 
 What changed since `limits-and-costs.md`:
 

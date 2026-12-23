@@ -176,6 +176,7 @@ describe("handleSubmit", () => {
       spam: false,
       uploads: [{ questionId: "cv", ids: [FILE] }],
       responsesLimit: PLANS.free.limits.responses,
+      lockedLimit: PLANS.free.limits.lockedResponses,
       submissionFileBytes: PLANS.free.limits.submissionFileBytes,
       webhooks: { key: expect.any(CryptoKey) },
       now: NOW,
@@ -517,6 +518,15 @@ describe("handleSubmit with access settings", () => {
       expect.anything(),
       expect.objectContaining({ maxResponses: 3 }),
     );
+  });
+
+  it("says the form stopped when the account's locked responses are at the plan's most", async () => {
+    const d = deps({ store: vi.fn(async () => ({ ok: false, error: "stopped" }) as const) });
+    expect(await json(await handleSubmit(request(valid), d))).toEqual({
+      status: 403,
+      body: { ok: false, message: "This form stopped accepting responses." },
+    });
+    expect(d.completed).not.toHaveBeenCalled();
   });
 
   it("sets the answered cookie for a one-per-person form, and refuses a second response", async () => {

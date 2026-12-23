@@ -12,6 +12,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { pagesSite } from "@/lib/server.ts";
 import { CopyButton } from "../../../../copy-button";
+import { HeldNotice } from "../../../../held-notice";
 import { projectHref } from "../../../../nav";
 import { PageFrame } from "../../../../page-frame";
 import { withProject } from "../../../../project-context";
@@ -42,11 +43,12 @@ export default async function TestimonialsPage({
   const { slug } = await params;
   const query = await searchParams;
   const filters = parseTestimonialFilters(query);
-  const { project, overview, owner } = await withProject(
+  const { project, overview, plan, owner } = await withProject(
     slug,
     async ({ db, workspace, project }) => ({
       project,
       overview: await testimonialOverview(workspace.id, db, project.id, filters),
+      plan: workspace.plan,
       owner: canManageWorkspace(workspace.role),
     }),
   );
@@ -78,6 +80,7 @@ export default async function TestimonialsPage({
     <PageFrame actions={viewForm}>
       <div data-tool="testimonials" className="grid gap-6">
         <TestimonialsNav base={base} current="list" />
+        <HeldNotice held={{ testimonials: overview.hidden }} plan={plan} owner={owner} />
         {empty ? (
           <EmptyIntro projectId={project.id} host={host} />
         ) : (

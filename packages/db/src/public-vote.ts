@@ -1,4 +1,5 @@
 import { type IdeaStatus, VOTABLE_IDEA_STATUSES } from "@papertwig/core/feedback";
+import { HELD_EMAIL_DAYS } from "@papertwig/core/release";
 import { PENDING_VOTE_DAYS } from "@papertwig/core/vote";
 import {
   normaliseEmail,
@@ -204,7 +205,7 @@ export async function emailVoter(
   if (!resend) return { voterId: row.id, state: "sent_already" };
   await tx
     .update(voter)
-    .set({ tokenHash: input.tokenHash, sentAt: input.now })
+    .set({ tokenHash: input.tokenHash, sentAt: input.now, heldAt: null })
     .where(and(eq(voter.workspaceId, ws), eq(voter.id, row.id)));
   const job = await insertResolvedOutbox(ws, tx, key, "board.verify_email", {
     email: row.email,
@@ -257,6 +258,7 @@ export async function confirmVoter(
         confirmedAt: sql`coalesce(${voter.confirmedAt}, now())`,
         tokenHash: null,
         sentAt: null,
+        heldAt: null,
       })
       .where(and(eq(voter.workspaceId, ws), eq(voter.id, row.id)));
     const counted = await tx
@@ -302,19 +304,26 @@ export async function confirmVoter(
  * The jobs Worker's hourly cleanup, all workspaces: votes and comments (slice 4) still
  * waiting after PENDING_VOTE_DAYS, then voters never confirmed in that time who wrote no
  * idea and have no vote or comment left. Nothing public changes: waiting ones never showed.
+ *
+ * One waits longer while its voter's email is held back (held-email.ts; HELD_EMAIL_DAYS at
+ * most) or their latest link still works, so a link sent late has something to confirm.
  */
 export async function deletePendingVotes(
   db: Db,
   now: Date,
 ): Promise<{ votes: number; comments: number; voters: number }> {
-  const before = new Date(now.getTime() - PENDING_VOTE_DAYS * 24 * 60 * 60 * 1000);
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  const before = daysAgo(PENDING_VOTE_DAYS);
+  const liveSince = new Date(now.getTime() - VERIFY_LINK_TTL_MS);
+  const notSoon = (row: typeof vote | typeof comment) =>
+    sql`not exists (select 1 from ${voter} where ${voter.workspaceId} = ${row.workspaceId} and ${voter.id} = ${row.voterId} and (${voter.sentAt} > ${liveSince} or (${voter.heldAt} is not null and ${row.createdAt} > ${daysAgo(HELD_EMAIL_DAYS)})))`;
   const votes = await db
     .delete(vote)
-    .where(and(isNull(vote.confirmedAt), lt(vote.createdAt, before)))
+    .where(and(isNull(vote.confirmedAt), lt(vote.createdAt, before), notSoon(vote)))
     .returning({ ideaId: vote.ideaId });
   const comments = await db
     .delete(comment)
-    .where(and(isNull(comment.confirmedAt), lt(comment.createdAt, before)))
+    .where(and(isNull(comment.confirmedAt), lt(comment.createdAt, before), notSoon(comment)))
     .returning({ id: comment.id });
   const voters = await db
     .delete(voter)

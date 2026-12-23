@@ -12,6 +12,7 @@ import {
 } from "@papertwig/core/webhook-rules";
 import { listForms } from "@papertwig/db/form";
 import {
+  accountWebhookCount,
   listWebhookDeliveries,
   listWebhookEndpoints,
   type WebhookDeliveryLine,
@@ -157,9 +158,11 @@ function DeliveryLog({ lines }: { lines: WebhookDeliveryLine[] }) {
 }
 
 export default async function WebhooksPage() {
-  const { workspace, endpoints, logs, choices, forms } = await withWorkspace(
+  const { workspace, endpoints, used, logs, choices, forms } = await withWorkspace(
     async ({ db, workspace }) => {
       const endpoints = await listWebhookEndpoints(workspace.id, db);
+      // The plan counts all of the owner's workspaces together (Phase 6b slice 1).
+      const used = await accountWebhookCount(workspace.id, db);
       const logs = await listWebhookDeliveries(
         workspace.id,
         db,
@@ -169,13 +172,14 @@ export default async function WebhooksPage() {
       const forms: PickableForm[] = (await listForms(workspace.id, db))
         .map((f) => ({ id: f.id, name: f.name, projectName: f.projectName }))
         .sort((a, b) => a.name.localeCompare(b.name));
-      return { workspace, endpoints, logs, choices, forms };
+      return { workspace, endpoints, used, logs, choices, forms };
     },
   );
   // Webhooks send data out, so they are the owner's (Phase 6b slice 3a): a member goes to General.
   if (!canManageWorkspace(workspace.role)) redirect("/dashboard/settings");
   const plan = PLANS[workspace.plan];
   const limit = plan.limits.webhooks;
+  const elsewhere = used - endpoints.length;
   // The account's oldest active endpoints within the plan send; others wait (a downgrade).
   const sending = new Set(
     endpoints.filter((e) => e.active && e.olderActive < limit).map((e) => e.id),
@@ -186,13 +190,13 @@ export default async function WebhooksPage() {
       <Group>
         <Row
           title="Endpoints"
-          description="New responses and feedback go to your server as signed POST requests."
+          description={`New responses and feedback go to your server as signed POST requests.${elsewhere > 0 ? ` ${elsewhere === 1 ? "1 endpoint is" : `${elsewhere} endpoints are`} in your other workspaces.` : ""}`}
         >
           <span className="text-sm text-muted-foreground tabular-nums">
-            {endpoints.length} of {limit}
+            {used} of {limit}
           </span>
         </Row>
-        <AddWebhookForm full={endpoints.length >= limit} />
+        <AddWebhookForm full={used >= limit} />
       </Group>
 
       {endpoints.map((e) => {

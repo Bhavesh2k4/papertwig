@@ -39,6 +39,19 @@ export async function lockAccount(tx: Tx, workspaceId: string, what: string): Pr
   );
 }
 
+/** The workspaces the person owns (their account), as SQL to use after `in`. */
+export const workspacesOf = (userId: SQL | string): SQL =>
+  sql`(select owned.organization_id from member as owned where owned.role = 'owner' and owned.user_id = ${ref(userId)})`;
+
+/**
+ * Of the account's responses in `period`, those it gave back: hidden in an earlier month
+ * and shown in this one (release.ts), as SQL. They are added to the account's month only,
+ * not to a workspace's own (usage_counter), so they are what the first has above the
+ * second. A workspace deleted this month looks like more, so less comes back until the next.
+ */
+export const returnedIn = (userId: SQL, period: string): SQL =>
+  sql`greatest(0, coalesce((select total.count from account_usage as total where total.user_id = ${userId} and total.metric = 'responses' and total.period = ${period}), 0) - coalesce((select sum(own.count) from usage_counter as own where own.metric = 'responses' and own.period = ${period} and own.workspace_id in ${workspacesOf(userId)}), 0))::int`;
+
 type AccountMetric = "responses" | "emails";
 
 /**

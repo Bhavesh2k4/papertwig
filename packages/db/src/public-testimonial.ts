@@ -1,8 +1,9 @@
 import { can, isLocked } from "@papertwig/core";
 import { PLANS, type PlanKey } from "@papertwig/core/plans";
+import { HIDDEN_TESTIMONIALS_MAX } from "@papertwig/core/release";
 import type { Avatar, SubmitTestimonialFields } from "@papertwig/core/testimonial";
 import type { Video } from "@papertwig/core/testimonial-video";
-import { and, count, eq, isNotNull } from "drizzle-orm";
+import { and, count, eq, isNotNull, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { inAccountOf, lockAccount } from "./account.ts";
 import type { Db, Tx } from "./outbox.ts";
@@ -75,8 +76,10 @@ export type SaveTestimonialResult =
  * still takes them (on and not locked) and the owner's account is under the plan's
  * testimonials (core can; every row counts, waiting or not, across the account's
  * workspaces), under the account's lock so two at once cannot both take the last place.
- * A project deleted meanwhile fails its foreign key: "closed". On anything but a new row
- * the caller removes the avatar it stored.
+ * Past the plan's it is kept as `over_quota`, hidden until there is room
+ * (testimonial-release.ts), and refused only once HIDDEN_TESTIMONIALS_MAX of them wait; the
+ * visitor sees no difference. A project deleted meanwhile fails its foreign key: "closed".
+ * On anything but a new row the caller removes the avatar it stored.
  */
 export async function saveTestimonial(
   db: Db,
@@ -92,9 +95,9 @@ export async function saveTestimonial(
       const found = await collectionOfSlug(tx, projectSlug);
       if (found?.state !== "open") return { ok: false, error: "closed" };
       const ws = found.workspaceId;
-      if (!can(found.plan, "testimonial.create", await testimonialsUsed(tx, ws)).ok) {
-        return { ok: false, error: "full" };
-      }
+      const { used, hidden } = await countTestimonials(tx, ws);
+      const fits = can(found.plan, "testimonial.create", used).ok;
+      if (!fits && hidden >= HIDDEN_TESTIMONIALS_MAX) return { ok: false, error: "full" };
       const rows = await tx
         .insert(testimonial)
         .values({
@@ -109,6 +112,7 @@ export async function saveTestimonial(
           videoId: input.video?.id ?? null,
           avatarType: avatar?.contentType ?? null,
           avatarSize: avatar?.size ?? null,
+          status: fits ? "pending" : "over_quota",
           consentAt: new Date(),
           submitKey: input.submitKey,
         })
@@ -158,16 +162,28 @@ export async function findServedAvatar(
 
 /**
  * Takes the account's testimonials lock until the transaction ends, then counts them: every
- * row counts, waiting, approved or rejected, across the owner's workspaces (core can). Two
- * stores at once cannot both take the last place.
+ * row counts, waiting, approved, rejected or hidden, across the owner's workspaces (core
+ * can). Two stores at once cannot both take the last place. `hidden`: of `used`, those kept
+ * past the plan's (`over_quota`).
  */
-export async function testimonialsUsed(tx: Tx, workspaceId: string): Promise<number> {
+export async function countTestimonials(
+  tx: Tx,
+  workspaceId: string,
+): Promise<{ used: number; hidden: number }> {
   await lockAccount(tx, workspaceId, "testimonials");
-  const [used] = await tx
-    .select({ n: count() })
+  const [row] = await tx
+    .select({
+      used: count(),
+      hidden: sql<number>`(count(*) filter (where ${testimonial.status} = 'over_quota'))::int`,
+    })
     .from(testimonial)
     .where(inAccountOf(testimonial.workspaceId, workspaceId));
-  return used?.n ?? 0;
+  return row ?? { used: 0, hidden: 0 };
+}
+
+/** countTestimonials for the owner's own adds, which need only how many there are. */
+export async function testimonialsUsed(tx: Tx, workspaceId: string): Promise<number> {
+  return (await countTestimonials(tx, workspaceId)).used;
 }
 
 /** The project was deleted while a testimonial was being stored for it. */

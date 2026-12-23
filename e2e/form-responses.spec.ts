@@ -141,7 +141,7 @@ test("past the monthly cap, responses are counted but not shown", async ({ page,
   await answer(context, `${host}/survey`, "Comment", "Secret over the cap");
 
   await page.goto(`${formUrl}/responses`);
-  await expect(page.getByText("1 response is hidden")).toBeVisible();
+  await expect(page.getByText("1 locked response.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "No responses yet" })).toBeVisible();
   await expect(page.getByText("Secret over the cap")).toHaveCount(0);
   const [row] = await query<{ id: string }>("select id from submission where form_id = $1", [

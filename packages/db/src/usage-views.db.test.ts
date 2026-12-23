@@ -1,4 +1,4 @@
-import { importSealKey } from "@papertwig/core";
+import { importSealKey, unseal } from "@papertwig/core";
 import type { DailyStats } from "@papertwig/core/form-events";
 import { noticeJobId } from "@papertwig/core/usage-notice";
 import { eq } from "drizzle-orm";
@@ -133,6 +133,40 @@ describe("views notices", () => {
     await saveDailyStats(db, [day(free.ws, form, "2030-04-02", 40_000)]);
     expect(await queueViewsNotices(db, key, "2030-04")).toEqual([
       await noticeJobId(free.ws, "2030-04", 80),
+    ]);
+  });
+
+  it("at 3 times the plan's, one alert a month for us beside the owner's notice", async () => {
+    const [far, near] = [await workspace(), await workspace()];
+    const views = (w: typeof far, d: string, n: number) => day(w.ws, w.forms[0] ?? "", d, n);
+    await saveDailyStats(db, [
+      views(far, "2031-05-01", 149_999),
+      views(near, "2031-05-01", 60_000),
+    ]);
+    await queueViewsNotices(db, key, "2031-05");
+    const alertsOf = async (ws: string) =>
+      (await noticesOf(ws)).filter((r) => r.topic === "usage.views_alert");
+    expect(await alertsOf(far.ws)).toEqual([]);
+
+    await saveDailyStats(db, [views(far, "2031-05-01", 150_000)]);
+    const id = await noticeJobId(far.ws, "2031-05", "alert");
+    expect(await queueViewsNotices(db, key, "2031-05")).toEqual([id]);
+    const [alert] = await alertsOf(far.ws);
+    expect(alert).toMatchObject({ id, workspaceId: far.ws });
+    expect(await unseal(key, id, alert?.payload)).toEqual({
+      period: "2031-05",
+      used: 150_000,
+      limit: 50_000,
+    });
+    // More views the same month: no second one. Another account's month is its own.
+    await saveDailyStats(db, [views(far, "2031-05-02", 900_000)]);
+    expect(await queueViewsNotices(db, key, "2031-05")).toEqual([]);
+    expect(await alertsOf(near.ws)).toEqual([]);
+
+    await saveDailyStats(db, [views(far, "2031-06-01", 400_000)]);
+    expect(await queueViewsNotices(db, key, "2031-06")).toEqual([
+      await noticeJobId(far.ws, "2031-06", 100),
+      await noticeJobId(far.ws, "2031-06", "alert"),
     ]);
   });
 });

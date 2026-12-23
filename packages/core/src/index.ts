@@ -101,8 +101,10 @@ export {
   POSITIONS_NUDGE,
   POSITIONS_NUDGE_DELAY_S,
   PositionsNudge,
+  RELEASE_NOW,
   RESPONSE_DIGEST_CRON,
   RESPONSE_EMAILS_PER_HOUR,
+  ReleaseTask,
   ResponseDigestPayload,
   ResponseEmailPayload,
   SnapshotDeletePayload,
@@ -124,6 +126,7 @@ export {
 export {
   currentPeriod,
   type Limits,
+  nextPlan,
   PERIOD_PATTERN,
   PLANS,
   type Plan,

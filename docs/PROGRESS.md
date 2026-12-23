@@ -4,8 +4,9 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 9, the pricing check (`docs/phases/09-pricing-check.md`). Slices 1 to 3
 (research, new prices and limits) are merged (#117) and on preview; production gets them with
-its next deploy. Next: slice 5 (release what a limit held back), 6 (the email pack) and 7 (send
-through Cloudflare, not Amazon SES: owner, 2026-12-23). Slice 4, the owner turning on
+its next deploy. Slice 5 (what a limit held back comes back) is built and in review. Next: 6
+(the email pack) and 7 (send through Cloudflare, not Amazon SES: owner, 2026-12-23; #118).
+Slice 4, the owner turning on
 Cloudflare's email, waits for Workers Paid.
 
 **Production needs a deploy before about 28 December** (the owner runs it). It still runs
@@ -18,7 +19,7 @@ was at about 80 of its 100 hours on 22 December).
   (jobs).
 - `papertwig-mcp` exists now, switched off, so the deploy no longer stops before the app: its
   first upload was by hand from `main` (`876cae0`) on 23 December (owner asked).
-- It applies migrations 0024 to 0052: read through, they only add or widen.
+- It applies migrations 0024 to 0052 (0053 with slice 5): read through, they only add or widen.
 - The Dodo keys can read webhooks (owner, 24 December), so the billing check has nothing to
   email about: run by hand with each key, it finds our webhook on, with every event it needs.
 - Dodo matches the app in test and live (owner; read from Dodo on 24 December): both plans, the
@@ -37,6 +38,35 @@ was at about 80 of its 100 hours on 22 December).
 **Phase order** (owner, 2026-12-23; DECISIONS): 9 pricing check, 10 UI (a full revamp, item by
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
+
+## Phase 9 slice 5: what a limit held back comes back, 2026-12-24
+
+- Past the month's limit the form stays open and extra responses are locked. An upgrade unlocks
+  them; a new month doesn't, except on Pro. At 5,000 locked (Starter 25,000, Pro 150,000) all
+  the account's forms close until an upgrade. The owner gets an email at 80%, at 100% and when
+  the forms close. Rules: PRODUCT "Past a limit"; how: ARCHITECTURE "What a limit held back".
+- Held waitlist, vote and comment confirmations go out with a fresh link, a few an hour, after an
+  upgrade or in a new month. Past the testimonial limit the form stays open and keeps up to
+  1,000 hidden.
+- The dashboard shows how many are locked on every page, and Closed on forms that stopped.
+  Webhooks counts the whole account. We get one email a month about an account past three times
+  its views.
+- **Open (owner, 2026-12-24):** a signup shouldn't have to wait for its confirmation email.
+  Proposed: waitlist confirmations stop counting toward the month's emails, with a most on Pro
+  (100,000 would cost us about $35). It needs slice 7: Resend's free plan sends 100 a day in all.
+- Migration 0053, adds only. One new setting, `HELD_EMAILS_PER_HOUR` (2, in the jobs Worker's
+  config). No new secret or dependency.
+- Tested: `pnpm check`, `pnpm typecheck`, `pnpm test` 2,367, `pnpm test:db` 760, `pnpm build`,
+  full `pnpm e2e` 199 of 200 (one older test looked for the old wording; corrected, and its
+  file passes). Looked at 390px and 1440px: the closed form, Forms, Responses, Waitlist,
+  Testimonials, Plan and Webhooks.
+- Before the rule for responses changed, the real jobs Worker ran locally without internet on a
+  throwaway database: signups, a testimonial and held emails came back, and a second run
+  repeated nothing. Not run that way since; the changed parts have tests of their own.
+- Not tested: a real upgrade paid through Dodo starting the release (the pieces are; Phase 9
+  file, slice 5), and a late confirmation email or the three new ones arriving in an inbox.
+- Known: the Feedback pages don't say when votes or comments wait for their email. Hundreds of
+  locked signups at once may pass the Workers Free plan's 10 ms a run (measured: ARCHITECTURE).
 
 ## Phase 9 slice 3: the new prices and limits, 2026-12-23
 
@@ -63,8 +93,7 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
   right.)
 - Dodo charges the same prices, test and live (24 December).
 - Not tested: a Free account's webhook reaching a real server (Phase 12).
-- Seen, not fixed: the Webhooks page counts one workspace while the limit covers the account
-  (slice 5); `builder/plan-badge.tsx` has been unused since before this slice; the bare
+- Seen, not fixed: `builder/plan-badge.tsx` has been unused since before this slice; the bare
   `papertwig.link` has no DNS record, so it opens nothing (projects' addresses on it work).
 
 ## Phase 9 slices 1 and 2: prices, limits and unit costs, 2026-12-23

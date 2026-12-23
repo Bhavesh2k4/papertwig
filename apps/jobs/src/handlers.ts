@@ -13,6 +13,7 @@ import {
   type OutboxMessage,
   PermanentError,
   type PositionsNudge,
+  type ReleaseTask,
   ResponseDigestPayload,
   SnapshotDeletePayload,
   WaitlistPositionsPayload,
@@ -23,8 +24,12 @@ import {
   WebhookFeedbackPayload,
 } from "@papertwig/core";
 import { InvitePayload } from "@papertwig/core/invite";
-import { PLANS, type PlanKey } from "@papertwig/core/plans";
-import { ViewsNoticePayload } from "@papertwig/core/usage-notice";
+import { nextPlan, PLANS, type PlanKey } from "@papertwig/core/plans";
+import {
+  ResponsesNoticePayload,
+  ViewsAlertPayload,
+  ViewsNoticePayload,
+} from "@papertwig/core/usage-notice";
 import type { FeedbackEvent } from "@papertwig/db/feedback-webhook";
 import type { OutboxHandlers, Tx } from "@papertwig/db/outbox";
 import type { ResponseDigest } from "@papertwig/db/response-digest";
@@ -35,6 +40,7 @@ import {
   inviteEmail,
   magicLinkEmail,
   responseDigestEmail,
+  responsesNoticeEmail,
   type SendResult,
   viewsNoticeEmail,
   waitlistVerifyEmail,
@@ -104,6 +110,12 @@ type Owners = (tx: Tx, workspaceId: string) => Promise<{ userId: string; email: 
 /** Takes one email from the workspace's monthly allowance in `tx`; false when none is left. */
 type TakeEmail = (tx: Tx, workspaceId: string) => Promise<boolean>;
 
+/** Marks the signup or voter whose link `url` is: its email waits (db held-email.ts). */
+type Hold = (tx: Tx, workspaceId: string, url: string) => Promise<void>;
+
+/** Emails us, not a customer; one with the same key is sent once (index.ts). */
+type Alert = (alert: { subject: string; lines: string[] }, idempotencyKey: string) => Promise<void>;
+
 /** Ranks the waitlist's confirmed entries again in `tx`; how many positions it wrote. */
 type Recalculate = (tx: Tx, workspaceId: string, formId: string) => Promise<number>;
 
@@ -134,7 +146,7 @@ export const WEBHOOKS_SEND = { task: "webhooks.send" } as const;
  * Lost if the Worker stops first: the regular checks find the work anyway.
  */
 export type Later = (
-  body: OutboxMessage | typeof WEBHOOKS_SEND | PositionsNudge,
+  body: OutboxMessage | typeof WEBHOOKS_SEND | PositionsNudge | ReleaseTask,
   delaySeconds: number,
 ) => void;
 
@@ -154,6 +166,9 @@ export function createHandlers(deps: {
   owners: Owners;
   plan: (tx: Tx, workspaceId: string) => Promise<PlanKey>;
   takeEmail: TakeEmail;
+  holdEntry: Hold;
+  holdVoter: Hold;
+  alert: Alert;
   recalculatePositions: Recalculate;
   fanOutWebhooks: FanOut;
   fanOutFeedbackWebhooks: FanOutFeedback;
@@ -178,6 +193,31 @@ export function createHandlers(deps: {
   queueDigest: FeedbackDigestDeps["queueDigest"];
   pagesSite: FeedbackDigestDeps["pagesSite"];
 }): OutboxHandlers {
+  /** One email to each of the workspace's owners; `kind`, the job and the owner make its key. */
+  const emailOwners = async (
+    jobId: string,
+    tx: Tx,
+    workspaceId: string,
+    content: EmailContent,
+    kind: string,
+  ): Promise<void> => {
+    let refused: string | null = null;
+    let sent = 0;
+    for (const to of await deps.owners(tx, workspaceId)) {
+      const result = await deps.send(
+        { from: deps.from, to: to.email, ...content },
+        `${kind}/${jobId}/${to.userId}`,
+      );
+      if (result.ok || result.code === IDEMPOTENCY_KEY_USED) {
+        sent += 1;
+        continue;
+      }
+      logSendFailure(jobId, result);
+      if (!result.permanent) throw new Error("email send failed");
+      refused = result.code;
+    }
+    if (sent === 0 && refused) throw new PermanentError(refused);
+  };
   return {
     ...responseEmailHandlers(deps),
     ...changelogNoticeHandlers(deps),
@@ -232,11 +272,13 @@ export function createHandlers(deps: {
       await deleteWalls(deps.kv, parsed.data.walls, parsed.data.projectSlugs);
     },
     // A vote's confirmation link (Phase 7 slice 1b), as for a waitlist signup: from the
-    // account's email allowance; over it, nothing is sent and the vote waits.
+    // account's email allowance; over it, the vote waits and the voter is marked, so a fresh
+    // link goes out once there are emails again (Phase 9 slice 5).
     "board.verify_email": async (job, tx) => {
       const parsed = BoardVerifyPayload.safeParse(job.data);
       if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
       if (!(await deps.takeEmail(tx, job.workspaceId))) {
+        await deps.holdVoter(tx, job.workspaceId, parsed.data.url);
         log.info("board.verify_email.over_allowance", { jobId: job.id });
         return;
       }
@@ -317,31 +359,53 @@ export function createHandlers(deps: {
         planName: PLANS[await deps.plan(tx, workspaceId)].name,
         planUrl: new URL("/dashboard/settings/plan", deps.appUrl).href,
       });
-      let refused: string | null = null;
-      let sent = 0;
-      for (const to of await deps.owners(tx, workspaceId)) {
-        const result = await deps.send(
-          { from: deps.from, to: to.email, ...content },
-          `views-notice/${job.id}/${to.userId}`,
-        );
-        if (result.ok || result.code === IDEMPOTENCY_KEY_USED) {
-          sent += 1;
-          continue;
-        }
-        logSendFailure(job.id, result);
-        if (!result.permanent) throw new Error("email send failed");
-        refused = result.code;
-      }
-      if (sent === 0 && refused) throw new PermanentError(refused);
+      await emailOwners(job.id, tx, workspaceId, content, "views-notice");
+    },
+    // The month's responses at 80% or 100%, or forms stopped by too many locked ones (Phase 9
+    // slice 5; db responses-notice.ts). Ours, so not from the customer's emails.
+    "usage.responses_notice": async (job, tx) => {
+      const parsed = ResponsesNoticePayload.safeParse(job.data);
+      const workspaceId = job.workspaceId;
+      if (!parsed.success || !workspaceId) throw new PermanentError("invalid_payload");
+      const plan = await deps.plan(tx, workspaceId);
+      const content = responsesNoticeEmail({
+        ...parsed.data,
+        planName: PLANS[plan].name,
+        upgradeTo: nextPlan(plan)?.name ?? null,
+        planUrl: new URL("/dashboard/settings/plan", deps.appUrl).href,
+      });
+      await emailOwners(job.id, tx, workspaceId, content, "responses-notice");
+    },
+    // An account far past its views (Phase 9 slice 5): one email a month to us, not to the
+    // customer, whose pages stay up. The workspace's id, a plan and numbers only.
+    "usage.views_alert": async (job, tx) => {
+      const parsed = ViewsAlertPayload.safeParse(job.data);
+      const workspaceId = job.workspaceId;
+      if (!parsed.success || !workspaceId) throw new PermanentError("invalid_payload");
+      const { period, used, limit } = parsed.data;
+      const plan = PLANS[await deps.plan(tx, workspaceId)].name;
+      const n = (value: number) => value.toLocaleString("en-US");
+      await deps.alert(
+        {
+          subject: `An account is at ${Math.floor(used / limit)} times its views`,
+          lines: [
+            `Workspace ${workspaceId} and its owner's others had ${n(used)} views in ${period}. Their plan, ${plan}, includes ${n(limit)}.`,
+            "Their pages stay up, and the owner had the usual notices at 80% and 100%. Decide whether to write to them. You get this once a month for each account.",
+          ],
+        },
+        `views-alert/${job.id}`,
+      );
     },
     // A waitlist signup's confirmation link (Phase 4 slice 2). It costs one email of the
     // workspace's month (the row's workspace, never the payload's); with none left it is
-    // not sent and the entry stays unconfirmed (PRODUCT.md, Emails). A failed send rolls
-    // the count back with the job's transaction; a retry is not sent twice (key: job).
+    // not sent and the entry is marked, so a fresh link goes out once there are emails again
+    // (Phase 9 slice 5). A failed send rolls the count back with the job's transaction; a
+    // retry is not sent twice (key: job).
     "waitlist.verify_email": async (job, tx) => {
       const parsed = WaitlistVerifyPayload.safeParse(job.data);
       if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
       if (!(await deps.takeEmail(tx, job.workspaceId))) {
+        await deps.holdEntry(tx, job.workspaceId, parsed.data.url);
         log.info("waitlist.verify_email.over_allowance", { jobId: job.id });
         return;
       }

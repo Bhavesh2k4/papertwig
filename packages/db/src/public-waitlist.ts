@@ -27,6 +27,10 @@ import { waitlist, waitlistEntry } from "./schema/waitlist.ts";
 //
 // Status (slice 5): confirming keeps the link's token, so the emailed link is then the
 // person's status page (public-waitlist-status.ts).
+//
+// Two other ways in, for the jobs Worker (Phase 9 slice 5): release.ts lists a signup that
+// was stored hidden, and held-email.ts sends a link the month had no email for. A new link or
+// a confirm here takes the entry's `verify_held_at` mark off.
 
 /** A waitlist response's email and its confirmation link, made by the submit handler. */
 export type WaitlistJoin = {
@@ -105,7 +109,7 @@ export async function rejoin(
   if (!due) return { keyTaken: false, jobId: null };
   await tx
     .update(waitlistEntry)
-    .set({ verifyTokenHash: input.join.tokenHash, verifySentAt: input.now })
+    .set({ verifyTokenHash: input.join.tokenHash, verifySentAt: input.now, verifyHeldAt: null })
     .where(
       and(
         eq(waitlistEntry.workspaceId, workspaceId),
@@ -249,7 +253,7 @@ export async function verifyEntry(
     if (!row) return null;
     await tx
       .update(waitlistEntry)
-      .set({ verifiedAt: now, verifySentAt: null })
+      .set({ verifiedAt: now, verifySentAt: null, verifyHeldAt: null })
       .where(and(eq(waitlistEntry.workspaceId, row.workspaceId), eq(waitlistEntry.id, row.id)));
     if (row.referredBy)
       await countReferral(tx, { ...row, referredBy: row.referredBy }, now, isDisposable);

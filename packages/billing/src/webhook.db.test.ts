@@ -19,7 +19,7 @@ import type { BillingConfig } from "./config.ts";
 import { createDodoProvider, type DodoApi } from "./dodo.ts";
 import { type Alert, type CheckDeps, checkBilling } from "./reconcile.ts";
 import { handleBillingWebhook, syncSubscription, type WebhookDeps } from "./webhook.ts";
-import { webhookStore } from "./webhook-store.ts";
+import { withWebhookStore } from "./webhook-store.ts";
 
 // Phase 6 slice 2: Dodo's webhooks through the real handler, the real signature check and
 // the real database; only Dodo's API is a stand-in, holding each subscription's current
@@ -114,6 +114,8 @@ let pool: Pool;
 let db: NodePgDatabase;
 let drop: () => Promise<void>;
 let deps: WebhookDeps;
+/** Called once a plan was saved: the app then has the jobs Worker show what waited for it. */
+let changed = async () => {};
 
 beforeAll(async () => {
   const t = await createTestDatabase();
@@ -124,7 +126,7 @@ beforeAll(async () => {
   const outboxKey = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(7))));
   deps = {
     provider,
-    transaction: (work) => db.transaction((tx) => work(webhookStore(tx, "dodo", outboxKey))),
+    transaction: (work) => withWebhookStore(db, "dodo", outboxKey, () => changed(), work),
   };
 });
 
@@ -218,6 +220,30 @@ describe("billing webhooks", () => {
     await db.update(schema.board).set({ snapshotQueuedAt: null }); // the job ran
     expect(await subEvent("subscription.active", sub, id)).toBe(200);
     expect(await boardJobs()).toHaveLength(1);
+  });
+
+  it("says a plan was saved once it is committed, not for a repeat, a failure or no change", async () => {
+    const a = await customer();
+    const plans: string[] = [];
+    // Read on another connection, so an uncommitted plan would still be the old one.
+    changed = async () => void plans.push(await workspacePlan(db, a.ws));
+    try {
+      const sub = `sub_${uuidv7()}`;
+      const id = `msg_${uuidv7()}`;
+      expect(await subEvent("subscription.active", `sub_${uuidv7()}`)).toBe(500); // not at Dodo
+      expect(plans).toEqual([]);
+      dodo.set(sub, { customer: a.cus, product: "pdt_sm", status: "active", next: "2027-01-16" });
+      expect(await subEvent("subscription.active", sub, id)).toBe(200);
+      expect(plans).toEqual(["starter"]);
+      await subEvent("subscription.active", sub, id);
+      await subEvent("subscription.updated", sub);
+      expect(plans).toEqual(["starter"]);
+      dodo.set(sub, { customer: a.cus, product: "pdt_pm", status: "active", next: "2027-01-16" });
+      expect(await syncSubscription(syncDeps(), sub)).toBe(true);
+      expect(plans).toEqual(["starter", "pro"]);
+    } finally {
+      changed = async () => {};
+    }
   });
 
   it("renewal moves the period end; the plan stays", async () => {

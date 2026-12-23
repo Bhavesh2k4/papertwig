@@ -12,9 +12,10 @@ import { cn } from "@papertwig/ui/lib/utils";
 import { ChevronLeftIcon, EllipsisIcon } from "lucide-react";
 import Link from "next/link";
 import type { MouseEvent, ReactNode } from "react";
+import { FORM_STATES, type FormState } from "../../../status-dot";
 
 // The full-screen builder's top bar (builder refresh): back to forms, the form's name, a
-// Draft or Live badge, the tabs, and the page's own actions on the right. The builder's
+// Draft, Live or Closed badge, the tabs, and the page's own actions on the right. The builder's
 // tabs switch in place (onTab) so unsaved edits stay; Waitlist (waitlist forms only, Phase
 // 4 slice 6), Responses and Analytics (Phase 5 slice 7) are their own pages. Laid out as in the owner's handoff: tabs
 // centred from 1280px, at the right on tablets, and in a ⋯ menu on phones.
@@ -47,7 +48,7 @@ export function FormBar({
   formId,
   name,
   kind,
-  live,
+  state,
   current,
   onTab,
   children,
@@ -55,7 +56,7 @@ export function FormBar({
   formId: string;
   name: string;
   kind: FormKind;
-  live: boolean;
+  state: FormState;
   current: Tab;
   /** Set by the builder: its own tabs switch without leaving the page. */
   onTab?: (tab: BuilderTab) => void;
@@ -81,8 +82,13 @@ export function FormBar({
       </a>
       <h1 className="truncate text-sm font-semibold max-md:text-[0.9375rem]">{name}</h1>
       <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-[7px] py-0.5 text-[0.6875rem] font-semibold text-muted-foreground">
-        {live ? <span aria-hidden className="size-1.5 rounded-full bg-live" /> : null}
-        {live ? "Live" : "Draft"}
+        {state === "draft" ? null : (
+          <span
+            aria-hidden
+            className={cn("size-1.5 rounded-full", state === "live" ? "bg-live" : "bg-destructive")}
+          />
+        )}
+        {FORM_STATES[state]}
       </span>
       <nav
         aria-label="Form"

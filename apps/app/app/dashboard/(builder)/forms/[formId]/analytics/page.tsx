@@ -9,6 +9,7 @@ import {
 } from "@papertwig/core/form-events";
 import { getForm } from "@papertwig/db/form";
 import { readFormStats, readLiveQuestions } from "@papertwig/db/form-stats";
+import { lockedResponses } from "@papertwig/db/locked";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import { EmptyState } from "@papertwig/ui/components/empty-state";
 import {
@@ -23,6 +24,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { withWorkspace } from "@/lib/server.ts";
+import { formState } from "../../../../status-dot";
 import { FormBar } from "../form-bar";
 
 export const metadata: Metadata = { title: "Analytics" };
@@ -47,14 +49,15 @@ export default async function AnalyticsPage({
   const found = await withWorkspace(async ({ db, workspace }) => {
     const form = await getForm(workspace.id, db, parsed.data);
     if (!form) return null;
-    const [questions, stats] = await Promise.all([
+    const [questions, stats, held] = await Promise.all([
       readLiveQuestions(workspace.id, db, form.id),
       readFormStats(workspace.id, db, form.id, rangeStart(new Date(), days)),
+      lockedResponses(db, workspace.id, workspace.plan),
     ]);
-    return { form, questions, stats };
+    return { form, questions, stats, stopped: held.stopped };
   });
   if (!found) notFound();
-  const { form, questions, stats } = found;
+  const { form, questions, stats, stopped } = found;
   const funnel = formFunnel(questions ? { questions } : null, stats);
   const base = `/dashboard/forms/${form.id}/analytics`;
 
@@ -64,7 +67,7 @@ export default async function AnalyticsPage({
         formId={form.id}
         name={form.name}
         kind={form.kind}
-        live={form.published !== null}
+        state={formState(form.published !== null, stopped)}
         current="analytics"
       />
       <div className="mx-auto grid w-full max-w-6xl content-start gap-6 px-4 pt-6 pb-16 md:px-6 md:pt-8 xl:px-10">

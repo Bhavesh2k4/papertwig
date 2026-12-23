@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { VOTE_VERIFY_PATH, voteLink } from "./vote.ts";
+import { newVerifyToken } from "./waitlist.ts";
 import {
+  linkToken,
   progressLines,
   referralUrl,
   shareText,
@@ -13,6 +16,16 @@ describe("links", () => {
     expect(url.origin).toBe("https://acme.papertwig.link");
     expect(url.pathname).toBe("/verify");
     expect([...url.searchParams]).toEqual([["token", "abc_DEF-123"]]);
+  });
+
+  it("gives the token back from a signup's or a voter's link, and nothing else", () => {
+    const token = newVerifyToken();
+    const vote = voteLink("https://acme.papertwig.link", token);
+    expect(new URL(vote).pathname).toBe(VOTE_VERIFY_PATH);
+    expect(linkToken(vote)).toBe(token);
+    expect(linkToken(statusLink("https://acme.papertwig.link", token))).toBe(token);
+    expect(linkToken("https://acme.papertwig.link/verify")).toBeNull();
+    expect(linkToken("https://acme.papertwig.link/verify?token=short")).toBeNull();
   });
 
   it("adds the person's code to the waitlist's address", () => {

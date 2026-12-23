@@ -91,8 +91,12 @@ disposable email domains.
   sees the response and it is in the next daily summary email (and in an email of its own
   if the owner switched that on for the form).
 - Given a double click or retry, then only one response is stored.
-- Given a Free workspace over its cap, then the response is stored, hidden and
+- Given a Free workspace over its cap, then the response is stored, locked and
   counted, and the owner is asked to upgrade. The visitor sees success.
+- Given locked responses, when the owner upgrades, then they show, oldest first, as far as
+  the limit reaches. A new month alone doesn't unlock them (Plans, "Past a limit").
+- Given 5,000 locked responses on Free, then every form of the account says "This form
+  stopped accepting responses." and shows as Closed to its owner, until they upgrade.
 - Given an unverified invitee, then the referrer's position does not change.
 
 ## 2. Acorn Feedback (ideas, roadmap, changelog tab)
@@ -163,6 +167,7 @@ caps cost us little and exist to limit abuse and to nudge upgrades.
 | Extra seats (more invites) | none | $3/mo or $25/yr each, up to 20 | $3/mo or $25/yr each, up to 20 |
 | Projects | 1 | 3 | 20 |
 | Responses per month (waitlist signups included) | 1,000 | 10,000 | 100,000 |
+| Locked responses kept, past the month's | 5,000 | 25,000 | 150,000 |
 | Page and widget views per month | 50,000 | 250,000 | 1,000,000 |
 | Emails per month | 250 | 5,000 | 10,000 |
 | Extra emails (not on sale yet: Phase 9 slice 6) | none | $10 per 5,000/mo | $10 per 5,000/mo |
@@ -196,11 +201,28 @@ follow their ideas (slice 8), which all count. Later (not in Phase 7 slice 1b, o
 2026-12-18): Acorn Feedback does not send a voter a second verification if the same browser
 already confirmed that email on the same project's waitlist (the email alone is not proof:
 anyone could type it). Over the allowance, new
-signups are saved but stay unverified until the next month, an upgrade or an email pack;
-nothing is refused and there is no surprise bill (owner confirmed). Not built yet: sending
-those held confirmations by itself (Phase 9 slice 5; until then one goes out only if the
-person joins again once there are emails left) and the email pack (slice 6; until then paid
-accounts stop at their allowance too).
+signups, votes and comments are saved and their confirmations wait (below), and there is no
+surprise bill (owner confirmed). Not built yet: the email pack
+(Phase 9 slice 6; until then paid accounts stop at their allowance too).
+
+**Past a limit** (Phase 9 slice 5; owner, 2026-12-24). What people send is kept, up to a
+point, and comes back by itself. The dashboard says how much waits.
+
+| | Past the limit | Comes back |
+|---|---|---|
+| Responses, waitlist signups included | kept, locked; the form stays open. At 5,000 locked (Starter 25,000, Pro 150,000) all the account's forms close | on an upgrade, within minutes, oldest first; closed forms open again at once. Each new month starts from zero but unlocks nothing, except on Pro, which has no plan above it. They go to webhooks and into the next daily summary; signups join the end of the line |
+| Confirmation emails (waitlists, votes, comments) | the person is saved, the email waits | after an upgrade or in the new month, with a fresh 7-day link; about 50 a day for all customers together until our email plan grows, and never more than 60 days after they signed up |
+| Testimonials from visitors | kept, hidden, up to 1,000 an account; then the form says it is full | oldest first: after an upgrade, or as others are deleted |
+
+An upgrade counts nothing twice: 3,000 responses in a month on Free show as 3,000 of 10,000 on
+Starter, and earlier months' don't count again. A month's own total still can't pass the new
+plan's limit: of 12,000 in a month, Starter shows 10,000. What a new month gives back (emails
+on every plan, responses on Pro) uses at most half of it, so new ones have the other half.
+
+The owner gets an email at 80% and at 100% of the month's responses, and when the forms close
+(each up to an hour late, and not counted as one of their emails). Spam that passes the bot
+check counts too, so it could close someone's forms. Other emails over the allowance (thank-yous, an email for every response, shipped
+ideas, the weekly one) are not sent later.
 
 **Views.** One load of a public page (form, waitlist, board, changelog, wall) or of an
 embedded widget's content. Not counted: the owner's dashboard, previews, known bots,
@@ -208,7 +230,8 @@ quick reloads. Proposed for Phase 5: a widget counts when its content is shown (
 opened, wall on screen), not when only its launcher button loads. Counts are approximate.
 
 Months are calendar months in UTC (owner confirmed). Going over a view cap prompts an
-upgrade; it never takes a customer's page offline without notice. No lifetime deal at launch.
+upgrade; it never takes a customer's page offline without notice. At three times the cap we
+get one email a month about it. No lifetime deal at launch.
 
 ## Not in V1
 

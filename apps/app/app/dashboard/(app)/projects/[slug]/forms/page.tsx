@@ -2,6 +2,7 @@ import { canManageWorkspace, formUrl, pagesHost } from "@papertwig/core";
 import { timeAgo } from "@papertwig/core/dashboard";
 import { formResponseStats } from "@papertwig/db/activity";
 import { listForms } from "@papertwig/db/form";
+import { lockedResponses } from "@papertwig/db/locked";
 import { Badge } from "@papertwig/ui/components/badge";
 import { Button } from "@papertwig/ui/components/button";
 import {
@@ -22,19 +23,14 @@ import { CopyButton } from "../../../../copy-button";
 import { projectHref } from "../../../../nav";
 import { PageFrame } from "../../../../page-frame";
 import { withProject } from "../../../../project-context";
-import { StatusDot } from "../../../../status-dot";
+import { FORM_STATES, type FormState, formState, StatusDot } from "../../../../status-dot";
 import { FormRowActions } from "../../../forms/form-row-actions";
 import { NewFormDialog } from "../../../forms/new-form-dialog";
 
 export const metadata: Metadata = { title: "Pitcher Forms" };
 export const dynamic = "force-dynamic";
 
-const FILTERS = [
-  { key: "all", label: "All" },
-  { key: "live", label: "Live" },
-  { key: "draft", label: "Draft" },
-] as const;
-type Filter = (typeof FILTERS)[number]["key"];
+type Filter = "all" | FormState;
 
 const number = new Intl.NumberFormat("en-GB");
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
@@ -49,17 +45,21 @@ export default async function FormsPage({
 }) {
   const { slug } = await route;
   const params = await searchParams;
-  const filter: Filter = FILTERS.find((f) => f.key === params.status)?.key ?? "all";
   const q = one(params.q).trim().slice(0, 100);
-  const { forms, project, stats, owner } = await withProject(
+  const { forms, project, stats, owner, stopped } = await withProject(
     slug,
     async ({ db, workspace, project }) => ({
       owner: canManageWorkspace(workspace.role),
       forms: (await listForms(workspace.id, db)).filter((f) => f.projectId === project.id),
       project,
       stats: await formResponseStats(workspace.id, db),
+      // Too many locked responses close every published form at once, so Closed takes Live's place.
+      stopped: (await lockedResponses(db, workspace.id, workspace.plan)).stopped,
     }),
   );
+  const filters: readonly Filter[] = ["all", stopped ? "closed" : "live", "draft"];
+  const filter = filters.find((f) => f === params.status) ?? "all";
+  const stateOf = (f: { status: string }) => formState(f.status === "published", stopped);
   const base = projectHref(project.slug, "/forms");
   const site = pagesSite();
   const now = new Date();
@@ -70,15 +70,12 @@ export default async function FormsPage({
     defaultOpen: params.new === "1",
   };
 
-  const counts = {
-    all: forms.length,
-    live: forms.filter((f) => f.status === "published").length,
-    draft: forms.filter((f) => f.status !== "published").length,
-  };
+  const countOf = (f: Filter) =>
+    f === "all" ? forms.length : forms.filter((form) => stateOf(form) === f).length;
   const needle = q.toLowerCase();
   const shown = forms.filter(
     (f) =>
-      (filter === "all" || (filter === "live") === (f.status === "published")) &&
+      (filter === "all" || stateOf(f) === filter) &&
       (needle === "" || f.name.toLowerCase().includes(needle)),
   );
   const href = (status: Filter) => {
@@ -129,19 +126,19 @@ export default async function FormsPage({
                 aria-label="Filter by status"
                 className="flex gap-0.5 rounded-[9px] border border-border bg-card p-[3px]"
               >
-                {FILTERS.map((f) => (
+                {filters.map((f) => (
                   <Link
-                    key={f.key}
-                    href={href(f.key)}
-                    aria-current={filter === f.key ? "page" : undefined}
+                    key={f}
+                    href={href(f)}
+                    aria-current={filter === f ? "page" : undefined}
                     className={cn(
                       "inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-[0.8125rem] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-10",
-                      filter === f.key && "bg-muted font-semibold text-foreground",
+                      filter === f && "bg-muted font-semibold text-foreground",
                     )}
                   >
-                    {f.label}
+                    {f === "all" ? "All" : FORM_STATES[f]}
                     <span className="font-medium text-subtle-foreground tabular-nums">
-                      {counts[f.key]}
+                      {countOf(f)}
                     </span>
                   </Link>
                 ))}
@@ -221,7 +218,7 @@ export default async function FormsPage({
                                 <Badge variant="tool">Waitlist</Badge>
                               ) : null}
                               <span className="md:hidden">
-                                <StatusDot live={live} />
+                                <StatusDot state={stateOf(f)} />
                               </span>
                             </span>
                             <span className="mt-1 block text-[0.8125rem] text-subtle-foreground md:hidden">
@@ -230,7 +227,7 @@ export default async function FormsPage({
                             </span>
                           </TableCell>
                           <TableCell className="whitespace-normal px-[18px] py-3.5 max-md:hidden">
-                            <StatusDot live={live} />
+                            <StatusDot state={stateOf(f)} />
                           </TableCell>
                           <TableCell className="whitespace-normal px-[18px] py-3.5 font-semibold tabular-nums max-md:hidden">
                             <Link

@@ -3,6 +3,7 @@ import { type Action, can, isLocked } from "./entitlements.ts";
 import {
   currentPeriod,
   type Limits,
+  nextPlan,
   PAID_FEATURES,
   PERIOD_PATTERN,
   PLANS,
@@ -25,6 +26,10 @@ const actions: [Action, keyof Limits][] = [
 ];
 
 describe("plans", () => {
+  it("offer the next one up as the upgrade, and none past the largest", () => {
+    expect(plans.map((k) => nextPlan(k)?.name ?? null)).toEqual(["Starter", "Pro", null]);
+  });
+
   // The owner's numbers (PRODUCT.md, 2026-12-23; MB = 2^20 bytes). A change here should be deliberate.
   it("match PRODUCT.md", () => {
     const table = Object.fromEntries(plans.map((k) => [k, PLANS[k].limits]));
@@ -34,6 +39,7 @@ describe("plans", () => {
         invites: 0,
         projects: 1,
         responses: 1_000,
+        lockedResponses: 5_000,
         views: 50_000,
         emails: 250,
         testimonials: 15,
@@ -50,6 +56,7 @@ describe("plans", () => {
         invites: 3,
         projects: 3,
         responses: 10_000,
+        lockedResponses: 25_000,
         views: 250_000,
         emails: 5_000,
         testimonials: 1_000,
@@ -67,6 +74,7 @@ describe("plans", () => {
         invites: 10,
         projects: 20,
         responses: 100_000,
+        lockedResponses: 150_000,
         views: 1_000_000,
         emails: 10_000,
         testimonials: 10_000,

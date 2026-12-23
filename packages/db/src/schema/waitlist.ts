@@ -69,6 +69,9 @@ export const waitlist = pgTable(
 // never stored); `verify_sent_at` is when that link was made, which dates its expiry and
 // the resend cooldown (core waitlist.ts). Confirming clears `verify_sent_at` only: the same
 // link is then the person's status page, for good (slice 5, core waitlist-status.ts).
+// `verify_held_at`: the confirmation email is held back, since when: the month had no emails
+// left, or the signup itself was hidden until now. The jobs Worker sends it with a fresh
+// link once the account has emails again (held-email.ts, Phase 9 slice 5).
 //
 // Referrals (slice 3; core waitlist-referral.ts): `ref_code` is the entry's own `?ref=`
 // code; `referred_by` the entry whose code the person joined with, on the same form (its
@@ -93,6 +96,7 @@ export const waitlistEntry = pgTable(
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
     verifyTokenHash: text("verify_token_hash"),
     verifySentAt: timestamp("verify_sent_at", { withTimezone: true }),
+    verifyHeldAt: timestamp("verify_held_at", { withTimezone: true }),
     refCode: text("ref_code").notNull(),
     referredBy: uuid("referred_by"),
     emailCanonical: text("email_canonical").notNull(),
@@ -132,6 +136,10 @@ export const waitlistEntry = pgTable(
       foreignColumns: [t.workspaceId, t.formId, t.id],
     }).onDelete("set null"),
     index("waitlist_entry_workspace_form_referrer_idx").on(t.workspaceId, t.formId, t.referredBy),
+    // Entries whose confirmation email waits, oldest first (held-email.ts).
+    index("waitlist_entry_held_idx")
+      .on(t.workspaceId, t.createdAt)
+      .where(sql`${t.verifyHeldAt} is not null`),
     uniqueIndex("waitlist_entry_counted_unique")
       .on(t.formId, t.emailCanonical)
       .where(sql`${t.referralCountedAt} is not null`),

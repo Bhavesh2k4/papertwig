@@ -15,6 +15,11 @@ export type Limits = {
   projects: number;
   /** Per calendar month (UTC). Waitlist signups are responses. */
   responses: number;
+  /**
+   * Responses past the month's that are kept locked, at any one time (owner, 2026-12-24). At
+   * this many the account's forms stop accepting responses until some unlock.
+   */
+  lockedResponses: number;
   /** Per calendar month (UTC). Loads of public pages and widget content. */
   views: number;
   /** Per calendar month (UTC). Verification and instant emails; not digests or sign-in. */
@@ -123,6 +128,7 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
       invites: 0,
       projects: 1,
       responses: 1_000,
+      lockedResponses: 5_000,
       views: 50_000,
       emails: 250,
       testimonials: 15,
@@ -149,6 +155,7 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
       invites: 3,
       projects: 3,
       responses: 10_000,
+      lockedResponses: 25_000,
       views: 250_000,
       emails: 5_000,
       testimonials: 1_000,
@@ -176,6 +183,7 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
       invites: 10,
       projects: 20,
       responses: 100_000,
+      lockedResponses: 150_000,
       views: 1_000_000,
       emails: 10_000,
       testimonials: 10_000,
@@ -194,6 +202,12 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
     extraSeatPrice: EXTRA_SEAT_PRICE,
   },
 };
+
+/** The plan above this one, to offer as the upgrade; null for the largest. */
+export function nextPlan(plan: PlanKey): Plan | null {
+  if (plan === "free") return PLANS.starter;
+  return plan === "starter" ? PLANS.pro : null;
+}
 
 export function hasFeature(plan: PlanKey, feature: PaidFeature): boolean {
   return PLANS[plan].features.includes(feature);

@@ -1,4 +1,5 @@
 import { PLANS } from "@papertwig/core/plans";
+import { VIEWS_ALERT_TIMES } from "@papertwig/core/release";
 import { noticeJobId, noticeLevel, periodDays } from "@papertwig/core/usage-notice";
 import { and, gte, lt, sql } from "drizzle-orm";
 import { firstWorkspaceOf } from "./account.ts";
@@ -19,8 +20,10 @@ const NEAREST = Math.min(...Object.values(PLANS).map((p) => p.limits.views)) * 0
  * After the hourly rollup: one `usage.views_notice` row per account and level reached this
  * period, sealed with `key`, on the account's first workspace (its owners get it). The row's
  * id is fixed for that workspace, period and level, so a notice already queued is not
- * queued again. Returns the new rows' ids, for the queue. A system function: the workspaces
- * come from stats_daily's rows, never from input.
+ * queued again. An account past VIEWS_ALERT_TIMES its views also gets one
+ * `usage.views_alert` row this period, for us (Phase 9 slice 5). Returns the new rows' ids,
+ * for the queue. A system function: the workspaces come from stats_daily's rows, never from
+ * input.
  */
 export async function queueViewsNotices(db: Db, key: CryptoKey, period: string): Promise<string[]> {
   const { from, until } = periodDays(period);
@@ -49,6 +52,16 @@ export async function queueViewsNotices(db: Db, key: CryptoKey, period: string):
       await noticeJobId(workspaceId, period, level),
     );
     if (id) ids.push(id);
+    if (used < limit * VIEWS_ALERT_TIMES) continue;
+    const alertId = await insertOutboxOnce(
+      workspaceId,
+      db,
+      key,
+      "usage.views_alert",
+      { period, used, limit },
+      await noticeJobId(workspaceId, period, "alert"),
+    );
+    if (alertId) ids.push(alertId);
   }
   return ids;
 }

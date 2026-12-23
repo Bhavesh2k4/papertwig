@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PERIOD_PATTERN } from "./plans.ts";
+import { PERIOD_PATTERN, type PlanKey } from "./plans.ts";
 
 // Views past the plan's allowance (Phase 6 slice 4b; DECISIONS 2026-12-17). Pages are never
 // blocked: past 80% and again past 100% of the month's views, the dashboard shows a banner
@@ -28,14 +28,14 @@ export function periodDays(period: string): { from: string; until: string } {
 }
 
 /**
- * The outbox id of a workspace's notice for a month and level: always the same, so
- * inserting it a second time does nothing and each notice is sent once (a UUID v8 made
- * from SHA-256).
+ * The outbox id of a workspace's notice for a month and level (or our own alert, below):
+ * always the same, so inserting it a second time does nothing and each notice is sent once
+ * (a UUID v8 made from SHA-256).
  */
 export async function noticeJobId(
   accountWorkspaceId: string,
   period: string,
-  level: NoticeLevel,
+  level: NoticeLevel | "alert" | `responses/${PlanKey}/${ResponsesNoticeLevel}`,
 ): Promise<string> {
   const text = `usage.views_notice/${accountWorkspaceId}/${period}/${level}`;
   const hash = new Uint8Array(
@@ -48,6 +48,18 @@ export async function noticeJobId(
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+/** 80% and 100% of the month's responses, and forms closed by too many locked ones. */
+export type ResponsesNoticeLevel = NoticeLevel | "stopped";
+
+// Payload of `usage.responses_notice` (Phase 9 slice 5): the numbers when it was queued.
+export const ResponsesNoticePayload = z.object({
+  level: z.union([z.literal(80), z.literal(100), z.literal("stopped")]),
+  used: z.int().min(0),
+  limit: z.int().min(1),
+  locked: z.int().min(0),
+});
+export type ResponsesNoticePayload = z.infer<typeof ResponsesNoticePayload>;
+
 // Payload of `usage.views_notice`: the numbers when it was queued, for the email.
 export const ViewsNoticePayload = z.object({
   period: z.string().regex(PERIOD_PATTERN),
@@ -56,3 +68,8 @@ export const ViewsNoticePayload = z.object({
   limit: z.int().min(1),
 });
 export type ViewsNoticePayload = z.infer<typeof ViewsNoticePayload>;
+
+// Payload of `usage.views_alert` (Phase 9 slice 5): an account past VIEWS_ALERT_TIMES its
+// views, one email a month to us, not to the customer. Pages stay up; we decide what to do.
+export const ViewsAlertPayload = ViewsNoticePayload.omit({ level: true });
+export type ViewsAlertPayload = z.infer<typeof ViewsAlertPayload>;

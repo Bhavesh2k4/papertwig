@@ -49,23 +49,28 @@ ChatGPT runs wait for the owner.
          about 1,000 emails (microeconomics.md section 5). Below that, choose Request increase.
    - If Cloudflare won't allow about 1,000 a day by launch: Resend at $20 a month.
 
-5. **Release what a limit held back.** Today an upgrade or a new month brings nothing back,
-   though PRODUCT.md promises it. Before slice 6: extra emails are only worth buying if the
-   held ones then go out.
-   - [ ] After an upgrade, responses hidden over the limit show, oldest first, as far as the
-         new limit reaches. The same when a new month starts.
-   - [ ] Waitlist signups held over the email limit get their confirmation, with a fresh link
+5. **Release what a limit held back.** Built 2026-12-24 (PRODUCT.md "Past a limit",
+   ARCHITECTURE "What a limit held back", DECISIONS). Before slice 6: extra emails are only
+   worth buying if the held ones then go out.
+   - [x] After an upgrade, responses locked over the limit show, oldest first, as far as the
+         new limit reaches. A new month unlocks them only on Pro (owner, 2026-12-24).
+   - [x] At 5,000 locked (Starter 25,000, Pro 150,000) the account's forms close: visitors read
+         "This form stopped accepting responses.", the owner sees Closed and the upgrade, and
+         upgrading opens them again.
+   - [x] The owner gets an email at 80%, at 100%, and when the forms close, once each.
+   - [x] Waitlist signups held over the email limit get their confirmation, with a fresh link
          (theirs last 7 days), and so their place. Nobody gets two.
-   - [ ] Past the testimonial limit the form stays open; the extra ones are kept, hidden, and
-         show after an upgrade. Today the form closes.
-   - [ ] An account several times over its views raises one alert a month to `ALERT_EMAIL`.
+   - [x] Past the testimonial limit the form stays open; the extra ones are kept, hidden, and
+         show after an upgrade.
+   - [x] An account several times over its views raises one alert a month to `ALERT_EMAIL`.
          Its pages stay up.
-   - [ ] The Webhooks page counts the whole account's webhooks, as the limit does (it counts
-         one workspace's, so a second workspace can be refused at "0 of 3").
-   - [ ] Running a release twice changes nothing; workspace A's never touches B's.
-   - To decide in its plan: whether what a new month releases uses up that month's allowance
-     (proposed: yes, or the limit means nothing), and whether held votes and comments get a
-     confirmation too.
+   - [x] The Webhooks page counts the whole account's webhooks, as the limit does.
+   - [x] Running a release twice changes nothing; workspace A's never touches B's.
+   - Owner, 2026-12-24: held emails that go in a new month use that month's; held votes and
+     comments get their confirmation too; held emails go slowly (about 50 a day in all); none
+     more than 60 days after the signup.
+   - [ ] On preview, after a test payment: locked responses show within a minute of the
+         upgrade (Phase 12's test-mode run).
 
 6. **The email pack goes on sale.** 5,000 more emails a month for $10, on Starter and Pro,
    bought on the Plan page the way extra people are.
@@ -96,6 +101,8 @@ ChatGPT runs wait for the owner.
    - [ ] An address on Cloudflare's do-not-send list (it bounced or complained) isn't tried
          again and again.
    - [ ] The changelog's emails go one by one (Resend takes 100 in one call, Cloudflare one).
+   - [ ] `HELD_EMAILS_PER_HOUR` (2, for Resend's free plan) goes up to fit Cloudflare's daily
+         limit.
    - [ ] SPF, DKIM and DMARC pass in Gmail, the sign-in email shows its pictures, and voters'
          emails keep one-click unsubscribe.
    - [ ] The subprocessors page drops Resend when it goes; Cloudflare is already on it.

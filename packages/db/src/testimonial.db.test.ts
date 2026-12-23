@@ -103,6 +103,20 @@ async function stored(ws: WorkspaceId, projectId: string, avatar = false): Promi
   });
 }
 
+const statusOf = async (id: string) =>
+  (await db.select({ s: testimonial.status }).from(testimonial).where(eq(testimonial.id, id)))[0]
+    ?.s;
+
+/** How many of each status the project has. */
+async function countsOf(projectId: string): Promise<Record<string, number>> {
+  const rows = await db
+    .select({ status: testimonial.status, n: sql<number>`count(*)::int` })
+    .from(testimonial)
+    .where(eq(testimonial.projectId, projectId))
+    .groupBy(testimonial.status);
+  return Object.fromEntries(rows.map((r) => [r.status, r.n]));
+}
+
 describe("collectionOfSlug", () => {
   it("is null until the owner switches it on, and for no project", async () => {
     const { ws } = await person();
@@ -176,21 +190,24 @@ describe("saveTestimonial", () => {
     const other = await secondWorkspace(userId);
     await stored(other, (await project(other)).id);
     await db.update(testimonial).set({ status: "rejected" }).where(eq(testimonial.projectId, p.id));
-    expect(await saveTestimonial(db, p.slug, uuidv7(), input(), null)).toEqual({
-      ok: true,
-      stored: true,
-    });
-    expect(await saveTestimonial(db, p.slug, uuidv7(), input(), null)).toEqual({
-      ok: false,
-      error: "full",
-    });
+    const [fifteenth, sixteenth] = [uuidv7(), uuidv7()];
+    for (const id of [fifteenth, sixteenth]) {
+      expect(await saveTestimonial(db, p.slug, id, input(), null)).toEqual({
+        ok: true,
+        stored: true,
+      });
+    }
+    expect(await statusOf(fifteenth)).toBe("pending");
+    expect(await statusOf(sixteenth)).toBe("over_quota");
     // Another person is not affected.
     const stranger = await person();
     const s = await project(stranger.ws);
-    expect((await saveTestimonial(db, s.slug, uuidv7(), input(), null)).ok).toBe(true);
+    const theirs = uuidv7();
+    await saveTestimonial(db, s.slug, theirs, input(), null);
+    expect(await statusOf(theirs)).toBe("pending");
   });
 
-  it("lets only one of two at once take the last place", async () => {
+  it("lets only one of two at once take the last place; the other is kept hidden", async () => {
     const { ws } = await person();
     const p = await project(ws);
     for (let i = 0; i < 14; i++) await saveTestimonial(db, p.slug, uuidv7(), input(), null);
@@ -199,12 +216,8 @@ describe("saveTestimonial", () => {
       saveTestimonial(a, p.slug, uuidv7(), input(), null),
       saveTestimonial(b, p.slug, uuidv7(), input(), null),
     ]);
-    expect(results.filter((r) => r.ok)).toHaveLength(1);
-    const [count] = await db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(testimonial)
-      .where(eq(testimonial.workspaceId, ws));
-    expect(count?.n).toBe(15);
+    expect(results.filter((r) => r.ok)).toHaveLength(2);
+    expect(await countsOf(p.id)).toEqual({ pending: 15, over_quota: 1 });
   });
 
   it("answers closed for a project deleted while it waits, and stores nothing", async () => {
@@ -312,8 +325,11 @@ describe("addTestimonials", () => {
       addTestimonials(ws, a, p.id, [added()], manual(userId)),
       saveTestimonial(b, p.slug, uuidv7(), input(), null),
     ]);
-    expect([byOwner.ok, byVisitor.ok].filter(Boolean)).toHaveLength(1);
-    expect(await rowsOf(p.id)).toHaveLength(15);
+    // The owner's is refused, as they can act on it; the visitor's is kept hidden.
+    expect(byVisitor.ok).toBe(true);
+    expect(await countsOf(p.id)).toEqual(
+      byOwner.ok ? { pending: 15, over_quota: 1 } : { pending: 15 },
+    );
   });
 
   it("takes nothing for a locked project", async () => {

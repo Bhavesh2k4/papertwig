@@ -65,6 +65,7 @@ const GLOBAL_MODULES = new Set([
   "invite-accept.ts", // the invite link: the workspace comes from the token's invitation row
   "like.ts", // the ILIKE escape for search boxes; no queries
   "local.ts",
+  "locked.ts", // pages and app: an account's locked responses, counted from a resolved workspace
   "mcp.ts", // a person's AI app connections, which span workspaces; found from the session
   "migrate.ts",
   "outbox.ts", // system functions; insertOutbox still takes WorkspaceId | null first
@@ -73,6 +74,7 @@ const GLOBAL_MODULES = new Set([
   "comment-copy.ts", // jobs and pages: the board being rebuilt, or the host's project
   "feedback-digest.ts", // jobs: the board being queued, then the outbox row's board
   "feedback-webhook.ts", // pages, app and jobs: the row the event changed, or the outbox row
+  "held-email.ts", // jobs: accounts by owner, from the marked rows; or the outbox row's workspace
   "public-comment.ts", // pages and jobs: the host's project, or the outbox row's board
   "board-build.ts", // jobs and pages: the outbox row's board, or the host's project
   "wall-build.ts", // jobs, pages, billing: the outbox row's wall, the host's project, the caller's workspace
@@ -84,13 +86,16 @@ const GLOBAL_MODULES = new Set([
   "public-vote.ts", // pages and jobs: the host's project, or all workspaces for the cleanup
   "public-waitlist.ts", // public pages and jobs: the host's project, or the outbox row
   "public-waitlist-status.ts", // public pages: the entry the token finds on the host's project
+  "release.ts", // jobs: accounts by owner, from the hidden responses, all their workspaces
   "remote.ts",
   "response-digest.ts", // jobs: workspaces from waiting responses; each job's from its outbox row
   "response-email.ts", // jobs: the response of the outbox row, in that row's workspace
+  "responses-notice.ts", // jobs: accounts near their responses; each workspace from its owner
   "seed.ts",
   "signup-source.ts", // the signed-in user's own row (user is global), found from the session
   "stats-rollup.ts", // jobs: the hourly analytics rollup, all workspaces; each row's form checked
   "tenant.ts",
+  "testimonial-release.ts", // jobs and app: the account of a stored row or of the caller's workspace
   "test-database.ts",
   "views-notice.ts", // jobs: workspaces near their views, all workspaces; each from its rows
   "waitlist-position.ts", // jobs: changed waitlists, all workspaces; each job's from its outbox row

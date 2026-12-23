@@ -1,7 +1,7 @@
 import { can, type Decision, type PlanKey } from "@papertwig/core";
 import { planOf } from "@papertwig/core/billing";
 import { hasFeature } from "@papertwig/core/plans";
-import { and, asc, eq, exists, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { uuidv7 } from "uuidv7";
 import { type EntitlementRow, entitlementColumns, entitlementOf } from "./billing.ts";
@@ -80,6 +80,21 @@ export async function userPlan(db: Db | Tx, userId: string): Promise<PlanKey> {
     .where(eq(subscription.userId, userId))
     .limit(1);
   return planFrom(row);
+}
+
+/** userPlan for many people at once; one without a subscription is on Free. */
+export async function userPlans(
+  db: Db | Tx,
+  userIds: readonly string[],
+): Promise<Map<string, PlanKey>> {
+  const plans = new Map<string, PlanKey>(userIds.map((id) => [id, "free"]));
+  if (userIds.length === 0) return plans;
+  const rows = await db
+    .select({ userId: subscription.userId, ...entitlementColumns })
+    .from(subscription)
+    .where(inArray(subscription.userId, [...userIds]));
+  for (const { userId, ...row } of rows) plans.set(userId, planFrom(row));
+  return plans;
 }
 
 // The workspace this login has open (`sessionId`), if the user still belongs to it; else

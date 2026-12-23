@@ -16,7 +16,18 @@ type Publish = (input: { id: string; revision: number }) => Promise<PublishActio
  * address opens through `openHref` (the app's /open route), so the owner's visit is not
  * counted in analytics.
  */
-export function LiveStatus({ url, openHref, live }: { url: string; openHref: string; live: Live }) {
+export function LiveStatus({
+  url,
+  openHref,
+  live,
+  stopped,
+}: {
+  url: string;
+  openHref: string;
+  live: Live;
+  /** The account's locked responses closed its forms. */
+  stopped: boolean;
+}) {
   const address = url.replace(/^https?:\/\//, "");
   if (!live) {
     return (
@@ -25,7 +36,9 @@ export function LiveStatus({ url, openHref, live }: { url: string; openHref: str
   }
   return (
     <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-      <span>Live · version {live.number} at</span>
+      <span>
+        {stopped ? "Closed" : "Live"} · version {live.number} at
+      </span>
       <a
         href={openHref}
         target="_blank"

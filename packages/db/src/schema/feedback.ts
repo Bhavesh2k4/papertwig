@@ -113,6 +113,9 @@ export const voter = pgTable(
     // Both are cleared once the link is used, so it works once.
     tokenHash: text("token_hash"),
     sentAt: timestamp("sent_at", { withTimezone: true }),
+    // Phase 9 slice 5: the link's email is held back since then, as the month had no emails
+    // left; the jobs Worker sends it with a fresh link once there are some (held-email.ts).
+    heldAt: timestamp("held_at", { withTimezone: true }),
     // Slice 7: they opened an email's unsubscribe link, so the project's updates (a post
     // shipping their idea, later digests) skip them; confirmation links still go.
     unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
@@ -133,6 +136,8 @@ export const voter = pgTable(
     unique("voter_token_unique").on(t.tokenHash),
     // The jobs Worker's cleanup of voters never confirmed, all workspaces (db public-board.ts).
     index("voter_unconfirmed_idx").on(t.createdAt).where(sql`${t.confirmedAt} is null`),
+    // Voters whose confirmation email waits, longest first (held-email.ts).
+    index("voter_held_idx").on(t.workspaceId, t.heldAt).where(sql`${t.heldAt} is not null`),
   ],
 );
 

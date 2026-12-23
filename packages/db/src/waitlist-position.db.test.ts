@@ -318,6 +318,8 @@ describe("changes and the debounced job", () => {
       "domain.check": none,
       "domain.remove": none,
       "usage.views_notice": none,
+      "usage.responses_notice": none,
+      "usage.views_alert": none,
       "response.notify": none,
       "response.thank_you": none,
       "workspace.invite": none,

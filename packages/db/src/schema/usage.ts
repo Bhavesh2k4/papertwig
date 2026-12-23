@@ -31,9 +31,10 @@ export const usageCounter = pgTable(
 // Monthly usage per account (Phase 6b slice 1; owner, 2026-12-17): the plan's limits count
 // all of an owner's workspaces together, so responses and emails are added here too, under
 // the workspace's owner, beside the workspace's own row above. Deleting a workspace leaves
-// its month here, so a month can't be reset by deleting and making a workspace. Views are
-// summed from stats_daily instead (never blocking). Not a tenant table: keyed by person,
-// like `subscription`.
+// its month here, so a month can't be reset by deleting and making a workspace. Hidden
+// responses from an earlier month are added here only, when this month shows them (release.ts;
+// account.ts returnedIn reads how many from the difference). Views are summed from stats_daily
+// instead (never blocking). Not a tenant table: keyed by person, like `subscription`.
 export const accountUsage = pgTable(
   "account_usage",
   {

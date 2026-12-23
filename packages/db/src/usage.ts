@@ -1,6 +1,6 @@
 import type { UsageMetric } from "@papertwig/core";
 import { and, eq, sql } from "drizzle-orm";
-import { accountUsed } from "./account.ts";
+import { accountUsed, ownerOf, returnedIn } from "./account.ts";
 import type { Db } from "./outbox.ts";
 import { usageCounter } from "./schema/usage.ts";
 import type { WorkspaceId } from "./tenant.ts";
@@ -22,6 +22,18 @@ export async function accountMonth(
   period: string,
 ): Promise<number> {
   return accountUsed(db, workspaceId, metric, period);
+}
+
+/** Of the account's responses this month, those hidden in earlier months (release.ts). */
+export async function accountReturned(
+  workspaceId: WorkspaceId,
+  db: Db | Tx,
+  period: string,
+): Promise<number> {
+  const result = await db.execute<{ n: number }>(
+    sql`select ${returnedIn(ownerOf(workspaceId), period)} as n`,
+  );
+  return result.rows[0]?.n ?? 0;
 }
 
 // A month with no row has used nothing.

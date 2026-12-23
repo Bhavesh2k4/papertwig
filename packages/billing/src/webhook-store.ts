@@ -6,7 +6,7 @@ import {
   saveSubscription,
   userOfBillingCustomer,
 } from "@papertwig/db/billing";
-import type { Tx } from "@papertwig/db/outbox";
+import type { Db, Tx } from "@papertwig/db/outbox";
 import { queueAccountBoards } from "@papertwig/db/public-board";
 import { queueAccountWalls } from "@papertwig/db/wall-build";
 import type { WebhookStore } from "./webhook.ts";
@@ -32,4 +32,36 @@ export function webhookStore(tx: Tx, provider: string, key: CryptoKey): WebhookS
       return result;
     },
   };
+}
+
+/**
+ * Runs a billing change's work with webhookStore in one transaction, then calls `changed`
+ * once it is committed if a plan was saved: the caller tells the jobs Worker, which shows
+ * what the old plan's limits held back (core outbox.ts ReleaseTask).
+ */
+export async function withWebhookStore<T>(
+  db: Db,
+  provider: string,
+  key: CryptoKey,
+  changed: () => Promise<void> | void,
+  work: (store: WebhookStore) => Promise<T>,
+): Promise<T> {
+  let saved = false;
+  const result = await db.transaction((tx) => {
+    const store = webhookStore(tx, provider, key);
+    return work({
+      ...store,
+      markPending: async (id, pending) => {
+        await store.markPending(id, pending);
+        saved = true;
+      },
+      save: async (userId, state, upgrade) => {
+        const outcome = await store.save(userId, state, upgrade);
+        if (outcome === "saved") saved = true;
+        return outcome;
+      },
+    });
+  });
+  if (saved) await changed();
+  return result;
 }

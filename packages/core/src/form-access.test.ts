@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isBusinessEmail } from "./email-domains.ts";
 import { type FormDefinition, FormDraft, ThankYouMessage } from "./form.ts";
 import {
+  AVAILABILITY_MESSAGES,
   availability,
   formPictures,
   paidFeaturesUsed,
@@ -46,6 +47,14 @@ describe("availability", () => {
     expect(availability({ ...base, settings: { closed: true } }, { ...open, locked: true })).toBe(
       "locked",
     );
+  });
+
+  it("has stopped, before its own settings, at the account's most locked responses", () => {
+    expect(availability(base, { ...open, stopped: true })).toBe("stopped");
+    expect(availability({ ...base, settings: { closed: true } }, { ...open, stopped: true })).toBe(
+      "stopped",
+    );
+    expect(AVAILABILITY_MESSAGES.stopped).toBe("This form stopped accepting responses.");
   });
 
   it("refuses a second answer only when one response per person is on", () => {

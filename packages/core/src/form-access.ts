@@ -42,10 +42,11 @@ export function thankYouQuestion(def: FormDefinition): string | null {
   return emails.length === 1 ? (emails[0]?.id ?? null) : null;
 }
 
-export type Availability = "open" | "locked" | "closed" | "full" | "answered";
+export type Availability = "open" | "locked" | "stopped" | "closed" | "full" | "answered";
 
 export const AVAILABILITY_MESSAGES: Readonly<Record<Exclude<Availability, "open">, string>> = {
   locked: "This form isn’t taking responses right now.",
+  stopped: "This form stopped accepting responses.",
   closed: "This form is no longer taking responses.",
   full: "This form has all the responses it needs.",
   answered: "You have already answered this form. Thank you.",
@@ -55,12 +56,20 @@ export const AVAILABILITY_MESSAGES: Readonly<Record<Exclude<Availability, "open"
  * Whether a visitor may answer now. `responses` counts the form's stored responses, spam
  * left out; `answeredBefore` is the one-response cookie (null when it was not read).
  * `locked`: its project is beyond the workspace's plan after a downgrade (core isLocked).
+ * `stopped`: the account has as many locked responses as its plan keeps (db locked.ts).
  */
 export function availability(
   def: FormDefinition,
-  input: { now: Date; responses: number; answeredBefore: boolean; locked: boolean },
+  input: {
+    now: Date;
+    responses: number;
+    answeredBefore: boolean;
+    locked: boolean;
+    stopped?: boolean;
+  },
 ): Availability {
   if (input.locked) return "locked";
+  if (input.stopped) return "stopped";
   const s = settingsOf(def);
   if (s.closed) return "closed";
   if (s.closeAt !== undefined && input.now.getTime() >= Date.parse(s.closeAt)) return "closed";

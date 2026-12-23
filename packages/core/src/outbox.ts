@@ -19,6 +19,8 @@ export const OutboxTopic = z.enum([
   "domain.check",
   "domain.remove",
   "usage.views_notice",
+  "usage.responses_notice",
+  "usage.views_alert",
   "response.notify",
   "response.thank_you",
   "workspace.invite",
@@ -145,6 +147,13 @@ export const PositionsNudge = z.object({ task: z.literal("positions.queue") });
 export type PositionsNudge = z.infer<typeof PositionsNudge>;
 export const POSITIONS_NUDGE: PositionsNudge = { task: "positions.queue" };
 export const POSITIONS_NUDGE_DELAY_S = 60;
+
+// Shows what a plan's limit held back and now has room for (Phase 9 slice 5; core
+// release.ts): sent every hour, and as soon as a plan changes. `emails` also sends some of
+// the confirmation emails held back; only the hourly one does, so they keep their pace.
+export const ReleaseTask = z.object({ task: z.literal("limits.release"), emails: z.boolean() });
+export type ReleaseTask = z.infer<typeof ReleaseTask>;
+export const RELEASE_NOW: ReleaseTask = { task: "limits.release", emails: false };
 
 /** Every day at 08:00 UTC (owner, 2026-12-10). */
 export const RESPONSE_DIGEST_CRON = "0 8 * * *";

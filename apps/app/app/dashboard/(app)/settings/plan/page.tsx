@@ -1,4 +1,4 @@
-import { canManageWorkspace, currentPeriod, PLANS } from "@papertwig/core";
+import { canManageWorkspace, currentPeriod, nextPlan, PLANS } from "@papertwig/core";
 import {
   activeUpgrade,
   BILLING_ERRORS,
@@ -11,8 +11,9 @@ import {
   getSubscriptionDetails,
   type SubscriptionDetails,
 } from "@papertwig/db/billing";
+import { lockedResponses } from "@papertwig/db/locked";
 import { accountProjectCount } from "@papertwig/db/project";
-import { accountMonth } from "@papertwig/db/usage";
+import { accountMonth, accountReturned } from "@papertwig/db/usage";
 import { monthViews } from "@papertwig/db/usage-views";
 import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Progress } from "@papertwig/ui/components/progress";
@@ -123,8 +124,8 @@ export default async function PlanPage({
   const params = await searchParams;
   const billingOn = billing() !== null;
   const now = new Date();
-  const { workspace, projects, responses, views, emails, hasCustomer, sub } = await withWorkspace(
-    async ({ db, workspace, user }) => {
+  const { workspace, projects, responses, returned, held, views, emails, hasCustomer, sub } =
+    await withWorkspace(async ({ db, workspace, user }) => {
       // Billing is the signed-in person's, and only the owner's billing sets this
       // workspace's plan.
       const owner = workspace.role === "owner";
@@ -132,13 +133,14 @@ export default async function PlanPage({
         workspace,
         projects: await accountProjectCount(workspace.id, db),
         responses: await accountMonth(workspace.id, db, "responses", currentPeriod(new Date())),
+        returned: await accountReturned(workspace.id, db, currentPeriod(new Date())),
+        held: await lockedResponses(db, workspace.id, workspace.plan),
         views: await monthViews(workspace.id, db, currentPeriod(new Date())),
         emails: await accountMonth(workspace.id, db, "emails", currentPeriod(new Date())),
         hasCustomer: owner && (await getBillingCustomer(user.id, db)) !== null,
         sub: owner ? await getSubscriptionDetails(user.id, db) : null,
       };
-    },
-  );
+    });
   // The plan is the owner's to see and change (Phase 6b slice 3a); a member goes to General.
   if (!canManageWorkspace(workspace.role)) redirect("/dashboard/settings");
   const plan = PLANS[workspace.plan];
@@ -167,9 +169,28 @@ export default async function PlanPage({
         <Row title="Projects">
           <Meter label="Projects" used={projects} limit={plan.limits.projects} />
         </Row>
-        <Row title="Responses this month">
+        <Row
+          title="Responses this month"
+          description={`${returned > 0 ? `${number.format(returned)} came in earlier and were locked until now. ` : ""}Past the limit, new ones are locked until ${nextPlan(workspace.plan) ? "you upgrade" : "a new month"}.`}
+        >
           <Meter label="Responses this month" used={responses} limit={plan.limits.responses} />
         </Row>
+        {held.locked > 0 ? (
+          <Row
+            title="Locked responses"
+            description={
+              held.stopped
+                ? "At the limit: your forms are closed to new responses."
+                : "At the limit, your forms stop accepting responses."
+            }
+          >
+            <Meter
+              label="Locked responses"
+              used={held.locked}
+              limit={plan.limits.lockedResponses}
+            />
+          </Row>
+        ) : null}
         <Row
           title="Page views this month"
           description="Forms and pages, updated hourly. Past the limit they keep working."
@@ -178,7 +199,7 @@ export default async function PlanPage({
         </Row>
         <Row
           title="Emails this month"
-          description="Waitlist confirmations, response emails, thank-yous and shipped-idea emails. Past the limit they are not sent."
+          description="Confirmations, response emails, thank-yous and shipped ideas. Past the limit, confirmations wait; the rest are not sent."
         >
           <Meter label="Emails this month" used={emails} limit={plan.limits.emails} />
         </Row>

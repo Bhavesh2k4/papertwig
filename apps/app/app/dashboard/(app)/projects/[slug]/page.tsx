@@ -2,6 +2,7 @@ import { canManageWorkspace, isLocked, PLANS, pagesHost } from "@papertwig/core"
 import { parseHomeRange, rangeStart, timeAgo } from "@papertwig/core/dashboard";
 import { countResponsesSince, formResponseStats, latestResponses } from "@papertwig/db/activity";
 import { listForms } from "@papertwig/db/form";
+import { lockedResponses } from "@papertwig/db/locked";
 import { listProjects } from "@papertwig/db/project";
 import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Button, buttonVariants } from "@papertwig/ui/components/button";
@@ -37,12 +38,13 @@ export default async function ProjectOverview({
   const range = parseHomeRange((await searchParams).range);
   const now = new Date();
   const data = await withProject(slug, async ({ db, workspace, project }) => {
-    const [projects, forms, stats, latest, responses] = await Promise.all([
+    const [projects, forms, stats, latest, responses, held] = await Promise.all([
       listProjects(workspace.id, db),
       listForms(workspace.id, db),
       formResponseStats(workspace.id, db),
       latestResponses(workspace.id, db, 6, project.id),
       countResponsesSince(workspace.id, db, rangeStart(range, now), project.id),
+      lockedResponses(db, workspace.id, workspace.plan),
     ]);
     // The account's older projects (the pages Worker's rule).
     const limit = PLANS[workspace.plan].limits.projects;
@@ -57,6 +59,7 @@ export default async function ProjectOverview({
       stats,
       latest,
       responses,
+      stopped: held.stopped,
     };
   });
   const { project, forms } = data;
@@ -140,8 +143,8 @@ export default async function ProjectOverview({
             {number.format(forms.length)}
           </span>
           <span className="text-xs text-subtle-foreground">
-            {number.format(live)} live · {number.format(forms.length - live)}{" "}
-            {forms.length - live === 1 ? "draft" : "drafts"}
+            {number.format(live)} {data.stopped ? "closed" : "live"} ·{" "}
+            {number.format(forms.length - live)} {forms.length - live === 1 ? "draft" : "drafts"}
           </span>
         </Link>
         <div className={`${card} grid min-w-0 content-start gap-2 p-[18px]`}>

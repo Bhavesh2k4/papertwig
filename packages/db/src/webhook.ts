@@ -8,7 +8,7 @@ import {
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { inAccountOf, lockAccount } from "./account.ts";
-import type { Db } from "./outbox.ts";
+import type { Db, Tx } from "./outbox.ts";
 import { webhookDelivery, webhookEndpoint } from "./schema/webhook.ts";
 import type { WorkspaceId } from "./tenant.ts";
 
@@ -75,6 +75,15 @@ export async function listWebhookEndpoints(
     .orderBy(asc(webhookEndpoint.createdAt), asc(webhookEndpoint.id));
 }
 
+/** The account's endpoints, on or off, in all of the owner's workspaces: what the plan counts. */
+export async function accountWebhookCount(workspaceId: WorkspaceId, db: Db | Tx): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(webhookEndpoint)
+    .where(inAccountOf(webhookEndpoint.workspaceId, workspaceId));
+  return row?.n ?? 0;
+}
+
 export type CreateWebhookResult =
   | { ok: true; endpoint: WebhookEndpoint; secret: string }
   | { ok: false; error: "limit_reached"; limit: number };
@@ -94,11 +103,7 @@ export async function createWebhookEndpoint(
 ): Promise<CreateWebhookResult> {
   return db.transaction(async (tx): Promise<CreateWebhookResult> => {
     await lockAccount(tx, workspaceId, "webhook.create");
-    const [{ used } = { used: 0 }] = await tx
-      .select({ used: count() })
-      .from(webhookEndpoint)
-      .where(inAccountOf(webhookEndpoint.workspaceId, workspaceId));
-    const decision = can(plan, "webhook.create", used);
+    const decision = can(plan, "webhook.create", await accountWebhookCount(workspaceId, tx));
     if (!decision.ok) return { ok: false, error: "limit_reached", limit: decision.limit };
     const id = uuidv7();
     const secret = newWebhookSecret();

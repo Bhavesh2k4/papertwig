@@ -24,6 +24,11 @@ export const SUBMIT_TESTIMONIAL_BODY_BYTES = AVATAR_MAX_BYTES + 32 * 1024;
 /** `pending` waits for the owner (slice 3) and is never public. */
 export const TESTIMONIAL_STATUSES = ["pending", "approved", "rejected"] as const;
 export type TestimonialStatus = (typeof TESTIMONIAL_STATUSES)[number];
+/**
+ * What a row may hold: those, or `over_quota`, a visitor's sent past the plan's testimonials
+ * and kept hidden until there is room (Phase 9 slice 5). It is counted, never listed.
+ */
+export const STORED_TESTIMONIAL_STATUSES = [...TESTIMONIAL_STATUSES, "over_quota"] as const;
 
 export const AVATAR_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 export type AvatarType = (typeof AVATAR_TYPES)[number];

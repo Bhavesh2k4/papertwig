@@ -1,7 +1,7 @@
 "use server";
 
 import { syncSubscription } from "@papertwig/billing/webhook";
-import { webhookStore } from "@papertwig/billing/webhook-store";
+import { withWebhookStore } from "@papertwig/billing/webhook-store";
 import { BILLING_ERRORS } from "@papertwig/core/billing";
 import type { ExtraKind } from "@papertwig/core/plans";
 import {
@@ -27,6 +27,7 @@ import {
   appOrigin,
   billing,
   outboxKey,
+  planSaved,
   sellsExtras,
   type WorkspaceContext,
   withWorkspace,
@@ -94,10 +95,8 @@ function manageDeps({ db, workspace, user }: WorkspaceContext): ManageDeps {
       syncSubscription(
         {
           provider,
-          transaction: async (work) => {
-            const key = await outboxKey();
-            return db.transaction((tx) => work(webhookStore(tx, provider.name, key)));
-          },
+          transaction: async (work) =>
+            withWebhookStore(db, provider.name, await outboxKey(), planSaved, work),
         },
         id,
         pending,

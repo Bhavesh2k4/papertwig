@@ -21,7 +21,12 @@ import { createTestDatabase } from "./test-database.ts";
 import { accountMonth, getUsage } from "./usage.ts";
 import { monthViews } from "./usage-views.ts";
 import { queueViewsNotices } from "./views-notice.ts";
-import { createWebhookEndpoint, listWebhookEndpoints } from "./webhook.ts";
+import {
+  accountWebhookCount,
+  createWebhookEndpoint,
+  listWebhookEndpoints,
+  setWebhookActive,
+} from "./webhook.ts";
 import { ensureWorkspace } from "./workspace.ts";
 import { deleteWorkspace } from "./workspace-data.ts";
 
@@ -268,6 +273,20 @@ describe("webhooks", () => {
     expect((await createWebhookEndpoint(b, db, key, "pro", hook)).ok).toBe(true);
     expect((await listWebhookEndpoints(a.ws, db)).map((e) => e.olderActive)).toEqual([0]);
     expect((await listWebhookEndpoints(b, db)).map((e) => e.olderActive)).toEqual([1]);
+  });
+
+  it("are counted over the owner's workspaces, on or off, and no one else's", async () => {
+    const a = await person();
+    const b = await secondWorkspace(a.userId);
+    const other = await person();
+    for (const ws of [a.ws, b, other.ws]) {
+      const made = await createWebhookEndpoint(ws, db, key, "pro", "https://hooks.example.com/a");
+      if (!made.ok) throw new Error(made.error);
+      if (ws === b) await setWebhookActive(b, db, made.endpoint.id, false);
+    }
+    expect(await accountWebhookCount(a.ws, db)).toBe(2);
+    expect(await accountWebhookCount(b, db)).toBe(2);
+    expect(await accountWebhookCount(other.ws, db)).toBe(1);
   });
 });
 
