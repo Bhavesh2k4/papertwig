@@ -36,6 +36,7 @@ export default {
         handle(request, {
           config,
           requestId: id,
+          db,
           authenticate: (req, serve) =>
             protectMcp(
               {

@@ -167,6 +167,11 @@ test("an AI app connects by magic link, then is changed and disconnected in Acco
   expect(listed.status).toBe(200);
   const workspaces = JSON.parse(listed.body.result.content[0].text).workspaces;
   expect(workspaces).toEqual([{ id: expect.any(String), name: "My workspace", role: "owner" }]);
+  // A read tool (slice 3) runs in that workspace, the only one ticked: a new account has
+  // no project yet.
+  const projects = await mcp(request, tokens.access_token, "list_projects");
+  expect(projects.status).toBe(200);
+  expect(JSON.parse(projects.body.result.content[0].text)).toEqual({ projects: [] });
 
   // Account lists it with its workspace; unticking the last one is refused.
   await page.goto(`${app}/dashboard/account`, { waitUntil: "networkidle" });

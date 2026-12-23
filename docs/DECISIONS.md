@@ -2,6 +2,38 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-23: Phase 8b slice 3, the read tools
+
+- Owner (2026-12-23, approved plan):
+  - **`get_idea` added** to the read tools: one idea with its official reply and comments,
+    which `list_ideas` leaves out to stay short. Who voted only with `responses`.
+  - **Personal data.** `list_responses` and `list_waitlist_members` need the `responses`
+    scope (without it, the SDK's 403 asking for it). Elsewhere, without `responses`, the
+    names and emails of idea authors, commenters and voters are left out and the answer
+    says so (`note`). A testimonial's author name, role and post handle show without
+    `responses` only once it is approved, since an approved testimonial is public on a
+    wall anyway.
+- Also decided while building, as planned:
+  - **What a visitor wrote is visitor content, what the owner wrote is plain**: answers,
+    ideas, comments, testimonials, names, emails and file names are wrapped; question
+    labels, official replies, changelog posts and tags are not. Every tool that returns
+    visitor content says how to treat it in its description (core `VISITOR_CONTENT_RULE`).
+  - **An id from another workspace reads as not found** ("That form was not found in this
+    workspace."), the same as one that doesn't exist.
+  - **Changelog bodies are cut at 4,000 characters** in `list_changelog_posts`, marked
+    `truncated`; posts are the owner's own, so they're not visitor content.
+  - **Paging:** responses by `before` (as the Inbox), waitlist members by `after` (as the
+    Waitlist tab), ideas and posts by `offset` over the lists the dashboard already reads
+    (at most 500 ideas).
+  - **`get_waitlist_summary`'s signups per day come from the form's analytics**
+    (completions), so they cover the same days as `get_form_stats`.
+  - **The tools run their queries one at a time** (a request has one connection);
+    `workspaceChoices` and `tickedWorkspaces` (slices 1 and 2) now do too. They looked up
+    plans in parallel on one connection, which pg 8 queues and pg 9 will refuse.
+  - **`connectTestDatabase`** in `@papertwig/db/test-database`, so the MCP Worker's database
+    test needs no `pg` of its own; two `packages/db` scripts pass a URL string to
+    `fileURLToPath` so they typecheck under the Worker's types as well.
+
 ## 2026-12-23: Phase 8b slice 2, the MCP Worker
 
 - Owner (2026-12-23, approved plan):

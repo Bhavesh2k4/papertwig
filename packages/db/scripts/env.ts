@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { parseEnv } from "@papertwig/platform";
 import { scriptsEnvSchema } from "../src/local.ts";
 
-const envFile = fileURLToPath(new URL("../../../secrets/.env", import.meta.url));
+const envFile = fileURLToPath(new URL("../../../secrets/.env", import.meta.url).href);
 
 // Reads DATABASE_URL from secrets/.env (git-ignored). Values already in the shell win.
 export function loadScriptsEnv(): { DATABASE_URL: string } {

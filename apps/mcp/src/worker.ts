@@ -1,6 +1,7 @@
 import { type AuthInfo, createMcpHandler } from "@modelcontextprotocol/server";
 import { MCP_SCOPES } from "@papertwig/core/mcp";
 import type { TickedWorkspace } from "@papertwig/db/mcp";
+import type { Db } from "@papertwig/db/outbox";
 import { type LogFields, log } from "@papertwig/platform/log";
 import type { McpCaller } from "@papertwig/platform/mcp-token";
 import { resourceMetadataUrl } from "@papertwig/platform/mcp-token";
@@ -29,6 +30,8 @@ export type WorkerDeps = {
   authenticate: Authenticate;
   lookups: (caller: McpCaller) => CallerLookups;
   meters: Meters;
+  /** The request's database connection, opened on first use, for the tools. */
+  db: () => Promise<Db>;
   server?: ServerFactory;
   now?: () => Date;
   requestId: string;
@@ -75,7 +78,13 @@ async function serve(request: Request, caller: McpCaller, deps: WorkerDeps): Pro
   const body = await readBody(request);
   if (!body.ok) return rpcError(body.status, body.message, null);
   const lookups = deps.lookups(caller);
-  const ctx: ToolContext = { target: null, ticked: lookups.ticked };
+  const ctx: ToolContext = {
+    target: null,
+    ticked: lookups.ticked,
+    db: deps.db,
+    scopes: caller.scopes,
+    now: deps.now ?? (() => new Date()),
+  };
   const fields: LogFields = {
     requestId: deps.requestId,
     userId: caller.userId,
@@ -90,7 +99,7 @@ async function serve(request: Request, caller: McpCaller, deps: WorkerDeps): Pro
     if (!charged.ok) {
       log.info("mcp.limited", { ...fields, per: charged.per });
       const per = charged.per === "minute" ? "a minute" : "a day (UTC)";
-      const seconds = retryAfter(charged.per, (deps.now ?? (() => new Date()))());
+      const seconds = retryAfter(charged.per, ctx.now());
       return rpcError(
         429,
         `Too many calls: ${charged.planName} allows ${charged.limit} ${per}. Try again in ${seconds} seconds.`,
