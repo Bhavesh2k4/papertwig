@@ -3,13 +3,13 @@
 **Goal:** a calm site that sells all three tools, and a service you can run. The last
 phase (owner, 2026-12-16).
 
-**Starts after** Phase 10 (owner, 2026-12-23).
+**Starts after** Phase 11, templates (owner, 2026-12-23).
 
 ## Slices
 
 1. **Home, pricing and tool pages** from `DESIGN.md`: `/forms`, `/waitlist` (an entry page
    for the waitlist template), `/feedback` and `/testimonials`, with our own changelog and
-   wall. Real screenshots, the prices from Phase 11, no invented proof.
+   wall. Real screenshots, the prices from Phase 9, no invented proof.
 2. **Legal pages, final.** The Phase 6 drafts, reviewed by the owner's adviser.
 3. **Abuse.** Report link, takedown tool, suspension, signup and publish limits.
 4. **Operations.** Backups and a tested restore, alerts for errors and dead-letter
@@ -17,11 +17,11 @@ phase (owner, 2026-12-16).
 5. **Quality.** Accessibility pass, SEO metadata, load test of submit and view
    paths against preview, security review.
 
-## Checks (from Phase 9, owner 2026-12-23)
+## Checks (from the old Phase 9, owner 2026-12-23)
 
 Each is checked by hand on preview (or production where said), with what was seen
 written in PROGRESS. A failure becomes a fix in this phase. They are done on the finished
-UI (after Phase 9's revamp), except production's Worker secrets, which the next production
+UI (after Phase 10's revamp), except production's Worker secrets, which the next production
 deploy needs.
 
 **Emails (real ones, through Resend)**

@@ -1,4 +1,4 @@
-# Phase 11: pricing check
+# Phase 9: pricing check
 
 **Goal:** prices and limits we can defend, before launch.
 
@@ -20,4 +20,4 @@ ChatGPT runs wait for the owner.
 
 - [ ] The owner approves the prices and limits.
 
-**Next:** Phase 9, UI (`09-ui.md`).
+**Next:** Phase 10, UI (`10-ui.md`).

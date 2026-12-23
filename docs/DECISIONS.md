@@ -4,8 +4,12 @@ Newest first. Format: date, decision, why, what would make us change it.
 
 ## 2026-12-23: Phase order: pricing next, then a full UI revamp
 
-- Owner: after Phase 8b, the order is **11 pricing check, 9 UI, 10 templates, 12 launch**.
-- **Phase 9 is now only the UI** (`09-ui.md`, was `09-ui-checks-docs.md`): a full revamp,
+- Owner: after Phase 8b, the order is **pricing check, UI, templates, launch**, and the
+  files are renumbered to match: **9 pricing check** (`09-pricing-check.md`, was 11),
+  **10 UI** (`10-ui.md`, was 9), **11 templates** (`11-templates.md`, was 10), **12 launch**.
+- Entries before this one that say "Phase 9", "Phase 10" or "Phase 11" mean the old
+  numbers: the old Phase 9 was UI, checks and docs, and its checks are now in Phase 12.
+- **The UI phase is now only the UI** (was `09-ui-checks-docs.md`): a full revamp,
   every detail the owner names, one item at a time, each its own slice as in Phase 5b. It
   has no fixed list and ends when the owner says it is done. `DESIGN.md` changes with it.
 - **Its checks and docs moved to Phase 12** (real emails and services, devices and
@@ -16,7 +20,7 @@ Newest first. Format: date, decision, why, what would make us change it.
   (the database sleep fix; PROGRESS), with production's missing Worker secrets set first,
   each step with the owner's OK.
 - Phase 8b's exit gate stays open until the real Claude and ChatGPT runs (the owner, and
-  a friend invited into the owner's preview workspace); Phase 11 may start meanwhile.
+  a friend invited into the owner's preview workspace); Phase 9 may start meanwhile.
 - What would change it: the owner reorders again.
 
 ## 2026-12-23: Phase 8b exit gate

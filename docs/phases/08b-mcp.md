@@ -233,4 +233,4 @@ billing, workspaces and invites, file downloads.
 **Not now:** a public REST API, API keys, deleting, webhooks or emails through MCP, Free
 plan access, listing in the Claude and ChatGPT directories (after launch).
 
-**Next:** Phase 11, the pricing check (`11-pricing-check.md`; owner, 2026-12-23).
+**Next:** Phase 9, the pricing check (`09-pricing-check.md`; owner, 2026-12-23).

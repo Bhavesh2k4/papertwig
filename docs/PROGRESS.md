@@ -4,7 +4,7 @@ Keep this short. Replace old detail with the current state.
 
 **Current phase:** 08b-mcp's exit gate: part 1 (the security review) merged (PR #115); the real
 Claude and ChatGPT runs on preview wait for the owner (and a friend). Slices 0 to 6 merged
-(PRs #108 to #114). **Next: Phase 11, the pricing check** (owner, 2026-12-23). The off
+(PRs #108 to #114). **Next: Phase 9, the pricing check** (owner, 2026-12-23). The off
 switch was checked on preview (23 December). `papertwig-mcp-preview` is deployed with its
 `APP_URL`, `MCP_URL`, `MCP_SWITCH` and (cf, 23 December, owner approved) `OUTBOX_KEY`, the
 same value as the other preview Workers. Production's MCP stays off (`MCP_SWITCH` unset): once
@@ -27,9 +27,10 @@ merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77);
 there, owner checks on preview: a switch down at the renewal, plans while Indian-card
 payments wait, checkout's policy links; its full test-mode run waits for Phase 12.
 Phase 8b (MCP server) planned (PR #69, merged).
-**Phase order** (owner, 2026-12-23; DECISIONS): after 8b MCP server, 11 pricing check,
-9 UI (a full revamp, item by item, until the owner says it is done), 10 templates, 12
-launch (last, now with the checks that were Phase 9's). **Production needs a deploy before
+**Phase order** (owner, 2026-12-23; DECISIONS): after 8b MCP server, 9 pricing check,
+10 UI (a full revamp, item by item, until the owner says it is done), 11 templates, 12
+launch (last, now with the checks that were the old Phase 9's). Older notes below that say
+"Phase 9" mean the old Phase 9 (UI, checks and docs); those checks are now Phase 12's. **Production needs a deploy before
 about 28 December** (the database sleep fix), with its missing Worker secrets set first: a
 task of its own, whatever the phase.
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
