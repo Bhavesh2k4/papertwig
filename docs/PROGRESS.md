@@ -2,9 +2,10 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08b-mcp: slice 3 (the read tools) is on `phase8b-3-read-tools`; slices 0
-to 2 merged (PRs #108 to #110). `papertwig-mcp-preview` is deployed (slice 2's code) with its
-`APP_URL`, `MCP_URL` and `MCP_SWITCH`. `MCP_URL` is set on `papertwig-app-preview` (cf, 23
+**Current phase:** 08b-mcp: slice 4 (the draft tools) is on `phase8b-4-draft-tools`; slices 0
+to 3 merged (PRs #108 to #111). `papertwig-mcp-preview` is deployed with its `APP_URL`,
+`MCP_URL` and `MCP_SWITCH`. Production's MCP stays off (`MCP_SWITCH` unset) until slice 6
+(the audit) merges. `MCP_URL` is set on `papertwig-app-preview` (cf, 23
 December, owner asked). Production's app Worker needs `MCP_URL`, and production's new
 `papertwig-mcp` its `APP_URL`, `MCP_URL` and `MCP_SWITCH`, before the next production deploy.
 Migrations 0049 and 0050 reach preview and production with the next deploy. 08-testimonials is done: slices 1 to 8 and the exit gate merged (PRs #98 to
@@ -28,6 +29,32 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8b slice 4: the draft tools, 2026-12-23
+
+- `apps/mcp/src/tools/drafts.ts` (`write` scope): `create_form_draft`, `update_form_draft`
+  (by revision; `get_form` now returns it), `create_changelog_draft`,
+  `update_changelog_draft` (drafts only); and `get_changelog_post` (read, the whole body).
+  Drafts go through the builder's `SaveDraftInput`; a refused one gets the builder's own
+  problems (core `refusedDraftProblems`, now shared with the builder's save action);
+  `blocksPublishing` comes from `publishProblems` with the workspace's plan.
+- db `updatePostDraft`: refuses a published post, queues nothing. `tag_testimonials` moved to
+  slice 5; recording writes to slice 6 (DECISIONS).
+- Test setup: `mcpTestDatabase` in `@papertwig/db/test-database` (the seeded owner and
+  app) and `apps/mcp/src/db-harness.ts` (calls through the whole Worker), shared by the
+  MCP Worker's two database tests.
+- No migration, no new dependency, no new variable.
+- Tested: `pnpm test` (`refusedDraftProblems`), `pnpm test:db` (`drafts.db.test.ts`: the
+  `write` 403; template and own drafts; a refused draft lists the builder's problems and
+  saves nothing; revision conflict; the live form unchanged after a draft update; changelog
+  drafts, partial edits, a published post refused, no board; B's form, project and post not
+  found from A; no outbox row from any draft tool; `tools.db.test.ts` now checks every
+  tool `tools/list` names against an unticked workspace; `updatePostDraft`). Full
+  `pnpm e2e`: 192 passed, 3 timed out (Analytics autosave, sign-in focus, a feedback comment
+  page) in a slow run; those three specs again with `pnpm e2e:quick`: 35 passed.
+- Not tested: a real Claude or ChatGPT asking for `write` and saving a draft (preview gets
+  this slice when it merges: Deploy runs after CI on main); no e2e for the draft tools (the
+  e2e consent grants `read` only).
 
 ## Phase 8b slice 3: the read tools, 2026-12-23
 

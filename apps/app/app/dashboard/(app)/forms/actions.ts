@@ -8,6 +8,7 @@ import {
   type FormProblem,
   formProblems,
   PublishFormInput,
+  refusedDraftProblems,
   SaveDraftInput,
   WORKSPACE_ERRORS,
 } from "@papertwig/core";
@@ -99,13 +100,7 @@ export async function saveDraftAction(input: unknown): Promise<SaveResult> {
   return withWorkspace(async ({ db, workspace }): Promise<SaveResult> => {
     const parsed = SaveDraftInput.safeParse(input);
     if (!parsed.success) {
-      const problems = parsed.error.issues
-        .filter((i) => i.path[0] === "draft" || i.path[0] === "name")
-        .map((i) => {
-          const path = i.path.filter((p): p is string | number => typeof p !== "symbol");
-          // Paths inside the draft, as formProblems gives them; ["name"] for the name.
-          return { path: path[0] === "draft" ? path.slice(1) : path, message: i.message };
-        });
+      const problems = refusedDraftProblems(parsed.error);
       return { ok: false, error: "invalid", message: FORM_ERRORS.invalid, problems };
     }
     const result = await saveDraft(workspace.id, db, parsed.data);

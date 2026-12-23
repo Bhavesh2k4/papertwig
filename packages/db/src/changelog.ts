@@ -164,6 +164,38 @@ export async function updatePost(
   });
 }
 
+export type DraftPostChange =
+  | { ok: true; id: string }
+  | { ok: false; error: "not_found" | "published" };
+
+/**
+ * Saves a draft's title, body and tags, and refuses a published post (Phase 8b slice 4, the
+ * MCP draft tools: editing a published post changes the public changelog and can email
+ * voters, updatePost). Its address and idea links stay as they are; nothing is queued.
+ */
+export async function updatePostDraft(
+  workspaceId: WorkspaceId,
+  db: Db,
+  projectId: string,
+  postId: string,
+  input: Pick<PostInput, "title" | "body" | "tags">,
+): Promise<DraftPostChange> {
+  return db.transaction(async (tx): Promise<DraftPostChange> => {
+    const [found] = await tx
+      .select({ status: changelogPost.status })
+      .from(changelogPost)
+      .where(postOf(workspaceId, projectId, postId))
+      .for("update");
+    if (!found) return { ok: false, error: "not_found" };
+    if (found.status === "published") return { ok: false, error: "published" };
+    await tx
+      .update(changelogPost)
+      .set({ title: input.title, bodyMd: input.body, tags: input.tags })
+      .where(postOf(workspaceId, projectId, postId));
+    return { ok: true, id: postId };
+  });
+}
+
 /**
  * Publishes the post (first publish dates it and sends it to webhooks, slice 10; each
  * publish from a draft starts the wait before emails), or takes it back to a draft (emails

@@ -15,7 +15,7 @@ import type { WaitlistRow } from "@papertwig/db/waitlist-owner";
 const vc = (text: string): VisitorContent => visitorContent(text);
 const vcOrNull = (text: string | null): VisitorContent | null => (text === null ? null : vc(text));
 
-/** The most characters of a changelog post's body a list returns. */
+/** The most characters of a changelog post's body a list returns (one post: all of it). */
 export const POST_BODY_MAX = 4_000;
 
 /** A page of `rows` from `offset`: the items and the offset of the next page, or null. */
@@ -67,9 +67,9 @@ export function voterOut(voter: IdeaVoter) {
   };
 }
 
-export function postOut(post: OwnerPost) {
+export function postOut(post: OwnerPost, max = POST_BODY_MAX) {
   const chars = Array.from(post.bodyMd);
-  const truncated = chars.length > POST_BODY_MAX;
+  const truncated = chars.length > max;
   return {
     id: post.id,
     slug: post.slug,
@@ -78,7 +78,7 @@ export function postOut(post: OwnerPost) {
     tags: post.tags,
     publishedAt: post.publishedAt?.toISOString() ?? null,
     updatedAt: post.updatedAt.toISOString(),
-    bodyMarkdown: truncated ? chars.slice(0, POST_BODY_MAX).join("") : post.bodyMd,
+    bodyMarkdown: truncated ? chars.slice(0, max).join("") : post.bodyMd,
     truncated,
   };
 }

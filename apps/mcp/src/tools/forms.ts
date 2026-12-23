@@ -107,6 +107,8 @@ export function registerFormTools(server: McpServer, ctx: ToolContext): void {
         project: { id: form.projectId, name: form.projectName },
         published: form.published,
         hasPassword: form.hasPassword,
+        // update_form_draft takes it back, so a draft changed meanwhile isn't overwritten.
+        revision: form.revision,
         draft: form.draft,
       });
     },

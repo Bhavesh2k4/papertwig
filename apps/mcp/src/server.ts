@@ -2,6 +2,7 @@ import { McpServer, requireScopes } from "@modelcontextprotocol/server";
 import { LIST_TOOL } from "./calls.ts";
 import { refusal, result, type ToolContext } from "./tool.ts";
 import { registerBoardTools } from "./tools/boards.ts";
+import { registerDraftTools } from "./tools/drafts.ts";
 import { registerFormTools } from "./tools/forms.ts";
 
 // The MCP server one request is served by (stateless: built per request): list_workspaces
@@ -26,6 +27,7 @@ export const buildServer: ServerFactory = (ctx) => {
   );
   registerFormTools(server, ctx);
   registerBoardTools(server, ctx);
+  registerDraftTools(server, ctx);
   return server;
 };
 

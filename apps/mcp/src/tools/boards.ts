@@ -1,9 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/server";
+import { POST_BODY_MAX as BODY_MAX } from "@papertwig/core/changelog";
 import { PUBLIC_IDEA_STATUSES } from "@papertwig/core/feedback";
 import { VISITOR_CONTENT_RULE, visitorContent } from "@papertwig/core/mcp";
 import { TESTIMONIAL_STATUSES } from "@papertwig/core/testimonial";
 import { SEARCH_MAX, testimonialTag } from "@papertwig/core/testimonial-organise";
-import { listPosts } from "@papertwig/db/changelog";
+import { getPost, listPosts } from "@papertwig/db/changelog";
 import { listIdeaComments } from "@papertwig/db/comment-owner";
 import { listIdeas } from "@papertwig/db/feedback";
 import { getIdea } from "@papertwig/db/idea-owner";
@@ -130,7 +131,28 @@ export function registerBoardTools(server: McpServer, ctx: ToolContext): void {
       const db = await ctx.db();
       if (!(await getProject(workspace.id, db, args.project))) return notFound("project");
       const page = pageOf(await listPosts(workspace.id, db, args.project), args.offset, args.limit);
-      return result({ posts: page.items.map(postOut), next: page.next });
+      return result({ posts: page.items.map((p) => postOut(p)), next: page.next });
+    },
+  );
+
+  workspaceTool(
+    server,
+    ctx,
+    "get_changelog_post",
+    {
+      title: "Get a changelog post",
+      description: "One changelog post with its whole body, to read before editing a draft.",
+      scope: "read",
+      readOnly: true,
+      input: {
+        project: ProjectArg,
+        post: z.uuid().describe("The post's id from list_changelog_posts."),
+      },
+    },
+    async (workspace, args) => {
+      const post = await getPost(workspace.id, await ctx.db(), args.project, args.post);
+      if (!post) return notFound("changelog post");
+      return result({ post: postOut(post, BODY_MAX) });
     },
   );
 
