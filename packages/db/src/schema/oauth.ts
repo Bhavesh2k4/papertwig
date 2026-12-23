@@ -8,6 +8,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
 import { organization, session, user } from "./auth.ts";
 
@@ -233,5 +234,35 @@ export const mcpConnectionWorkspace = pgTable(
   (t) => [
     primaryKey({ columns: [t.workspaceId, t.userId, t.clientId] }),
     index("mcp_connection_workspace_user_client_idx").on(t.userId, t.clientId),
+  ],
+);
+
+// A publish tool's confirmation code (Phase 8b slice 5): the first call returns a code, a
+// second call with the same arguments and the code does the change. Only the code's SHA-256
+// is kept. It is bound to the person, the AI app, the workspace, the tool and its arguments
+// (`args_hash`), lasts until `expires_at` (10 minutes) and works once (`used_at`).
+export const mcpConfirmation = pgTable(
+  "mcp_confirmation",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => oauthClient.clientId, { onDelete: "cascade" }),
+    tool: text("tool").notNull(),
+    argsHash: text("args_hash").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", tz).notNull(),
+    usedAt: timestamp("used_at", tz),
+    createdAt: timestamp("created_at", tz).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("mcp_confirmation_token_hash_key").on(t.tokenHash),
+    index("mcp_confirmation_workspace_expires_idx").on(t.workspaceId, t.expiresAt),
   ],
 );

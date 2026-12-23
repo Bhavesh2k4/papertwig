@@ -2,6 +2,7 @@ import {
   hyperdriveId,
   LOCAL_DATABASE_URL,
   mcpRateLimitNamespace,
+  outboxQueue,
 } from "@papertwig/platform/resources";
 import { workerName } from "@papertwig/platform/worker-name";
 import { bindings, defineConfig, defineWorker } from "cf/config";
@@ -52,6 +53,12 @@ export default defineConfig({
       // The off switch: "on" serves MCP, anything else answers 503 to every request. A
       // secret so it changes with cf at once, without a deploy.
       MCP_SWITCH: mode === "development" ? bindings.text("on") : bindings.secret(),
+      // The publish tools (Phase 8b slice 5) write sealed outbox rows (a form's snapshot, a
+      // board's or walls' rebuild, webhooks) and wake the jobs Worker through this queue.
+      // OUTBOX_KEY seals the rows; the same value as the app's, pages' and jobs':
+      // secrets/.env locally, cf for deployed Workers.
+      QUEUE: bindings.queue({ name: outboxQueue(mode).name }),
+      OUTBOX_KEY: bindings.secret(),
     },
   })),
 });

@@ -20,7 +20,7 @@ app's Vite `envDir` and the database scripts read it. A Worker gets only the sec
 `OUTBOX_KEY`, `WEBHOOK_ENCRYPTION_KEY`, `RESEND_API_KEY`, `VOTER_KEY`, `PAGES_URL`, `APP_URL` (`pnpm dev` sets `APP_URL` and `PAGES_URL` itself), the six `DODO_*`
 billing values and the four `DODO_ADDON_*` ids (not the webhook key), `ALERT_EMAIL`,
 `CUSTOM_HOSTNAMES_TOKEN` and `CUSTOM_HOSTNAMES_ZONE_ID`, and the MCP Worker only `APP_URL`,
-`MCP_URL` and `MCP_SWITCH`. The app Worker gets every `DODO_*` value. Deployed Workers never read it.
+`MCP_URL`, `MCP_SWITCH` and `OUTBOX_KEY`. The app Worker gets every `DODO_*` value. Deployed Workers never read it.
 
 Local values (never reused anywhere else):
 
@@ -224,8 +224,9 @@ an unknown path there.
   Zone › SSL and Certificates › Edit on that environment's custom hostnames zone only) and
   `CUSTOM_HOSTNAMES_ZONE_ID` (that zone's id). MCP Worker (Phase 8b): `APP_URL` (the same
   value as the jobs Worker's; it issues the tokens), `MCP_URL` (the same value as that
-  environment's app Worker) and `MCP_SWITCH` (`on`). Every declared secret must be set
-  before `cf deploy`.
+  environment's app Worker), `MCP_SWITCH` (`on`) and `OUTBOX_KEY` (the same value as that
+  environment's app, pages and jobs Workers: the publish tools write outbox rows). Every
+  declared secret must be set before `cf deploy`.
 - Custom domains (Cloudflare for SaaS; why and how in `docs/CUSTOM-DOMAINS.md`), once per
   environment on its own zone:
   `papertwig.link` for production, `papertwigstg.page` for preview (registered at name.com

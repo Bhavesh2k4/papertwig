@@ -208,7 +208,9 @@ billing, workspaces and invites, file downloads.
    - [x] A draft from MCP passes the same validation as the builder; plan limits apply.
 5. **Publish tools and confirmation.** Also `tag_testimonials` (moved from slice 4), and the
    MCP Worker's `OUTBOX_KEY` and queue binding these tools need.
-   - [ ] Nothing changes without the handle; a handle works once, for its user,
+   - Done 2026-12-23 (PROGRESS, DECISIONS): the three publish tools above, behind a
+     confirmation code (`apps/mcp/src/confirm.ts`, table `mcp_confirmation`).
+   - [x] Nothing changes without the handle; a handle works once, for its user,
          connection and arguments, for 10 minutes.
 6. **Audit, docs and policies.**
    - Recording every write and publish, and the audit list (Account › Connected AI apps).

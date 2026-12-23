@@ -32,6 +32,8 @@ export type WorkerDeps = {
   meters: Meters;
   /** The request's database connection, opened on first use, for the tools. */
   db: () => Promise<Db>;
+  outboxKey: () => Promise<CryptoKey>;
+  enqueue: (jobIds: readonly string[]) => Promise<void>;
   server?: ServerFactory;
   now?: () => Date;
   requestId: string;
@@ -83,7 +85,10 @@ async function serve(request: Request, caller: McpCaller, deps: WorkerDeps): Pro
     ticked: lookups.ticked,
     db: deps.db,
     scopes: caller.scopes,
+    caller: { userId: caller.userId, clientId: caller.clientId },
     now: deps.now ?? (() => new Date()),
+    outboxKey: deps.outboxKey,
+    enqueue: deps.enqueue,
   };
   const fields: LogFields = {
     requestId: deps.requestId,

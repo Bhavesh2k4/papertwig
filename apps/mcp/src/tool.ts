@@ -20,7 +20,13 @@ export type ToolContext = {
   db: () => Promise<Db>;
   /** The token's scopes: personal data needs `responses`. */
   scopes: readonly string[];
+  /** Who is calling: the person and the AI app (a confirmation code is bound to both). */
+  caller: { userId: string; clientId: string };
   now: () => Date;
+  /** The key that seals outbox rows (OUTBOX_KEY), for the publish tools. */
+  outboxKey: () => Promise<CryptoKey>;
+  /** Wakes the jobs Worker for committed outbox rows; a failure is logged, not thrown. */
+  enqueue: (jobIds: readonly string[]) => Promise<void>;
 };
 
 /** Whether the caller may see personal data (names, emails, answers). */
