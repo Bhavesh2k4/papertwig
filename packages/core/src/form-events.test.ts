@@ -11,10 +11,12 @@ import {
   rollupQuery,
   rollupWindow,
   type StatsDay,
+  wallViewPoint,
 } from "./form-events.ts";
 
 const WS = "ws_one";
 const FORM = "0193b0a0-0000-7000-8000-000000000001";
+const WALL = "0193b0a0-0000-7000-8000-0000000000aa";
 
 describe("FormEventBody", () => {
   it("takes view and start without questions, seen and passed with them", () => {
@@ -64,23 +66,47 @@ describe("FormEventBody", () => {
   });
 });
 
+describe("FormEventBody for a wall (exit gate)", () => {
+  it("takes a wall's view only, by its slug, and never a wall with a form or an id", () => {
+    expect(FormEventBody.safeParse({ wall: "home", kind: "view" }).success).toBe(true);
+    for (const body of [
+      { wall: "home", kind: "start" },
+      { wall: "home", kind: "seen", questions: ["q1"] },
+      { wall: "home", form: "signup", kind: "view" },
+      { wall: "home", kind: "view", wallId: WALL },
+      { wall: "Home!", kind: "view" },
+      { wall: "a".repeat(41), kind: "view" },
+    ]) {
+      expect(FormEventBody.safeParse(body).success, JSON.stringify(body)).toBe(false);
+    }
+  });
+});
+
 describe("eventDataPoints", () => {
   it("writes ids only: the form as index, workspace, form, kind and question as blobs", () => {
     expect(eventDataPoints(WS, FORM, "view")).toEqual([
-      { indexes: [FORM], blobs: [WS, FORM, "view", ""], doubles: [1] },
+      { indexes: [FORM], blobs: [WS, FORM, "view", "", "form"], doubles: [1] },
     ]);
     expect(eventDataPoints(WS, FORM, "complete")).toEqual([
-      { indexes: [FORM], blobs: [WS, FORM, "complete", ""], doubles: [1] },
+      { indexes: [FORM], blobs: [WS, FORM, "complete", "", "form"], doubles: [1] },
     ]);
   });
 
   it("writes one point per question for seen and passed", () => {
     const points = eventDataPoints(WS, FORM, "seen", ["a", "b"]);
     expect(points.map((p) => p.blobs)).toEqual([
-      [WS, FORM, "seen", "a"],
-      [WS, FORM, "seen", "b"],
+      [WS, FORM, "seen", "a", "form"],
+      [WS, FORM, "seen", "b", "form"],
     ]);
     expect(eventDataPoints(WS, FORM, "passed", [])).toEqual([]);
+  });
+
+  it("writes a wall's view with the wall as index and `wall` as the fifth blob (exit gate)", () => {
+    expect(wallViewPoint(WS, WALL)).toEqual({
+      indexes: [WALL],
+      blobs: [WS, WALL, "view", "", "wall"],
+      doubles: [1],
+    });
   });
 });
 
@@ -109,9 +135,9 @@ describe("rollup", () => {
     const q = rollupQuery("papertwig_form_events", rollupWindow(new Date()), 0).query;
     expect(q).not.toMatch(/\bblob\d+\s+AS\b/i);
     expect(q).toContain(
-      "SELECT toDate(timestamp) AS day, blob1, blob2, blob3, blob4, COUNT(*) AS n",
+      "SELECT toDate(timestamp) AS day, blob1, blob2, blob3, blob4, blob5, COUNT(*) AS n",
     );
-    expect(q).toContain("GROUP BY day, blob1, blob2, blob3, blob4");
+    expect(q).toContain("GROUP BY day, blob1, blob2, blob3, blob4, blob5");
   });
 
   it("reads a row exactly as the SQL API sent it on preview", () => {
@@ -208,6 +234,36 @@ describe("dailyStats", () => {
     expect(dropped).toBe(9);
     expect(stats).toHaveLength(1);
     expect(stats[0]?.views).toBe(4);
+  });
+
+  it("reads points from before walls (no fifth blob, or an empty one) as forms", () => {
+    const { stats, walls } = dailyStats([row("view", 2), { ...row("view", 3), blob5: "" }]);
+    expect(stats.map((s) => s.views)).toEqual([5]);
+    expect(walls).toEqual([]);
+  });
+
+  it("adds a wall's views by day apart from forms, and drops a wall row that is not a view", () => {
+    const wall = (n: number, over: Record<string, string> = {}) => ({
+      ...row("view", n),
+      blob2: WALL,
+      blob5: "wall",
+      ...over,
+    });
+    const { stats, walls, dropped } = dailyStats([
+      wall(4),
+      wall(3.4),
+      wall(1, { day: "2026-12-14" }),
+      { ...row("view", 7), blob5: "form" },
+      wall(1, { blob3: "start" }),
+      wall(1, { blob3: "seen", blob4: "q1" }),
+      wall(1, { blob5: "board" }),
+    ]);
+    expect(walls).toEqual([
+      { workspaceId: WS, wallId: WALL, day: "2026-12-13", views: 7 },
+      { workspaceId: WS, wallId: WALL, day: "2026-12-14", views: 1 },
+    ]);
+    expect(stats.map((s) => [s.formId, s.views])).toEqual([[FORM, 7]]);
+    expect(dropped).toBe(3);
   });
 });
 

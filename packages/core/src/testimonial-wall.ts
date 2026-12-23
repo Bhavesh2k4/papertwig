@@ -2,6 +2,7 @@ import { z } from "zod";
 import { embedSiteSource } from "./embed-sites.ts";
 import { type FormTheme, THEME_PRESETS } from "./form-theme.ts";
 import { NAME_MAX, SLUG_PATTERN } from "./project-rules.ts";
+import type { AvatarType } from "./testimonial.ts";
 import { splitTags, TAGS_MAX, testimonialTag } from "./testimonial-organise.ts";
 import type { SocialPlatform } from "./testimonial-post.ts";
 import type { Video } from "./testimonial-video.ts";
@@ -142,20 +143,29 @@ export type WallCard = {
   name: string;
   role: string | null;
   handle: string | null;
-  /** Shown from the pages Worker's `/files/testimonial/<id>`, while it is approved. */
-  avatar: boolean;
+  /**
+   * The photo's type (found from its bytes), or null for initials. Served from the pages
+   * Worker's `/files/testimonial/<wall>/<id>` while the card is on this copy.
+   */
+  avatar: AvatarType | null;
   post: { platform: SocialPlatform; url: string; postedOn: string } | null;
-  /** Slice 8: a YouTube or Loom video. Missing in copies written before it: none. */
-  video?: Video | null;
+  /** Slice 8: a YouTube or Loom video. */
+  video: Video | null;
 };
 
 /**
  * A wall's public copy (KV `wall/<project>/<wall>`). `locked`: the project is past the
  * plan's projects, so the wall shows nothing. `sites` are its embed's allowed sites (CSP
- * sources; empty is any site), read by the pages Worker's proxy.
+ * sources; empty is any site), read by the pages Worker's proxy. Version 2 (the exit
+ * gate) adds the ids the pages Worker needs without the database: a card's photo is
+ * served from the copy (`w/<workspace>/t/<project>/<id>` in R2), and a view is counted
+ * for the wall and its workspace. A copy of another version reads as missing.
  */
 export type WallSnapshot = {
-  v: 1;
+  v: 2;
+  wallId: string;
+  workspaceId: string;
+  projectId: string;
   state: "open" | "locked";
   projectName: string;
   name: string;
@@ -175,6 +185,11 @@ export function wallAncestors(snapshot: Pick<WallSnapshot, "sites" | "state">): 
 /** The address of a wall on its project's pages host, and of its embed. */
 export function wallPath(slug: string, embed = false): string {
   return `${embed ? "/embed" : ""}/testimonials/${slug}`;
+}
+
+/** A card's photo, served only while the card is on that wall (pages lib/files.ts). */
+export function wallPhotoPath(wallSlug: string, testimonialId: string): string {
+  return `/files/testimonial/${wallSlug}/${testimonialId}`;
 }
 
 /** The loader snippet for a wall (the widget's `data-papertwig-wall`). */

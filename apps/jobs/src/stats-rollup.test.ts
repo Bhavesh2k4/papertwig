@@ -22,7 +22,7 @@ function deps(
 ) {
   const query =
     over.query ?? vi.fn<RollupDeps["query"]>(async () => ({ data: pages.shift() ?? [] }));
-  const save = vi.fn<RollupDeps["save"]>(async (stats) => stats.length);
+  const save = vi.fn<RollupDeps["save"]>(async (stats, walls) => stats.length + walls.length);
   return { dataset: over.dataset ?? "papertwig_form_events", query, save, now: () => NOW };
 }
 
@@ -42,18 +42,34 @@ describe("rollUpFormStats", () => {
     expect(d.query.mock.calls[0]?.[0]).toMatchObject({
       params: { since: "2026-12-13T00:00:00.000Z", until: "2026-12-14T10:07:00.000Z" },
     });
-    expect(d.save).toHaveBeenCalledWith([
-      {
-        workspaceId: "ws",
-        formId: FORM_A,
-        day: "2026-12-14",
-        views: 3,
-        starts: 0,
-        completions: 1,
-        questions: { q1: { seen: 2, passed: 0 } },
-      },
-      expect.objectContaining({ formId: FORM_B, day: "2026-12-13", views: 1 }),
-    ]);
+    expect(d.save).toHaveBeenCalledWith(
+      [
+        {
+          workspaceId: "ws",
+          formId: FORM_A,
+          day: "2026-12-14",
+          views: 3,
+          starts: 0,
+          completions: 1,
+          questions: { q1: { seen: 2, passed: 0 } },
+        },
+        expect.objectContaining({ formId: FORM_B, day: "2026-12-13", views: 1 }),
+      ],
+      [],
+    );
+  });
+
+  it("saves a wall's views apart from forms' (exit gate)", async () => {
+    const wall = { ...row(FORM_B, "view", 2), blob5: "wall" };
+    const d = deps([[row(FORM_A, "view", 3), wall, { ...wall, n: 1, day: "2026-12-13" }]]);
+    expect(await rollUpFormStats(d)).toMatchObject({ ok: true, rows: 3, written: 3 });
+    expect(d.save).toHaveBeenCalledWith(
+      [expect.objectContaining({ formId: FORM_A, views: 3 })],
+      [
+        { workspaceId: "ws", wallId: FORM_B, day: "2026-12-14", views: 2 },
+        { workspaceId: "ws", wallId: FORM_B, day: "2026-12-13", views: 1 },
+      ],
+    );
   });
 
   it("gives the same rows to save on a second run over the same data", async () => {
@@ -86,6 +102,20 @@ describe("rollUpFormStats", () => {
     expect(result).toMatchObject({ ok: true, truncated: true });
     const saved = d.save.mock.calls[0]?.[0] as { formId: string }[];
     expect(saved.map((s) => s.formId)).toEqual([FORM_A]);
+  });
+
+  it("cut short on a wall's row, keeps that wall's stored row too", async () => {
+    const pages = Array.from({ length: ROLLUP_MAX_PAGES }, (_, i) =>
+      Array.from({ length: ROLLUP_PAGE_ROWS }, () =>
+        i === ROLLUP_MAX_PAGES - 1
+          ? { ...row(FORM_B, "view", 1), blob5: "wall" }
+          : row(FORM_A, "view", 1),
+      ),
+    );
+    const d = deps(pages);
+    await rollUpFormStats(d);
+    expect(d.save.mock.calls[0]?.[1]).toEqual([]);
+    expect(d.save.mock.calls[0]?.[0]).toHaveLength(1);
   });
 
   it("writes nothing when a query fails, and says so", async () => {

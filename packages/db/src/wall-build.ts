@@ -206,7 +206,10 @@ async function buildWall(db: Db | Tx, where: SQL | undefined): Promise<BuiltWall
     projectSlug: wall.projectSlug,
     wallSlug: wall.slug,
     snapshot: {
-      v: 1,
+      v: 2,
+      wallId: wall.id,
+      workspaceId: wall.workspaceId,
+      projectId: wall.projectId,
       state: locked ? "locked" : "open",
       projectName: wall.projectName,
       name: wall.name,
@@ -269,7 +272,7 @@ async function wallCards(db: Db | Tx, wall: WallChoice): Promise<WallCard[]> {
   return rows.map(
     ({ avatarType, platform, postUrl, postedOn, videoProvider, videoId, ...card }) => ({
       ...card,
-      avatar: avatarType !== null,
+      avatar: avatarType,
       post: platform && postUrl && postedOn ? { platform, url: postUrl, postedOn } : null,
       video: videoOf(videoProvider, videoId),
     }),

@@ -12,6 +12,7 @@ import { project } from "./schema/project.ts";
 import { testimonial, testimonialWall } from "./schema/testimonial.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { queueWallSnapshots, queueWallsDelete } from "./wall-build.ts";
+import { deleteWallStats } from "./wall-stats.ts";
 
 // Tenant repository for testimonial walls (Phase 8 slice 7): the dashboard's list, settings,
 // create, edit and delete. Every function takes the workspace id first; a wall or project of
@@ -297,6 +298,7 @@ export async function deleteWall(
       )
       .returning({ slug: testimonialWall.slug });
     if (!gone) return { ok: false, error: "not_found" };
+    await deleteWallStats(workspaceId, tx, [wallId]);
     const job = await queueWallsDelete(tx, key, workspaceId, {
       walls: [{ projectSlug, wallSlug: gone.slug }],
     });

@@ -4,6 +4,7 @@ import { themeStyleOf } from "@papertwig/ui/form-theme";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { badgeLink } from "@/lib/server.ts";
+import { WallBeacon } from "../wall-beacon";
 import { loadRequestWall } from "../wall-data";
 import { WallView } from "../wall-view";
 
@@ -54,7 +55,8 @@ export default async function WallPage({ params }: Props) {
             Testimonials
           </h1>
         </header>
-        <WallView snapshot={snapshot} />
+        {snapshot.state === "open" ? <WallBeacon wallSlug={wall.wallSlug} /> : null}
+        <WallView snapshot={snapshot} wallSlug={wall.wallSlug} />
       </div>
       {snapshot.badge ? (
         <div className="px-4 pb-4 sm:px-6 sm:pb-5">

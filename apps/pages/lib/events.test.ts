@@ -8,7 +8,13 @@ import {
   signSelfLink,
 } from "@papertwig/core/self-visit";
 import { describe, expect, it, vi } from "vitest";
-import { type EventsDeps, handleEvents, handleSelf, type LiveTarget } from "./events.ts";
+import {
+  type EventsDeps,
+  handleEvents,
+  handleSelf,
+  type LiveTarget,
+  type WallTarget,
+} from "./events.ts";
 
 const parsed = parsePagesUrl("https://{project}.papertwig.link");
 if (!parsed) throw new Error("bad setting");
@@ -23,6 +29,8 @@ const definition = FormDefinition.parse({
 });
 const FORM = "0193b0a0-0000-7000-8000-000000000001";
 const live: LiveTarget = { workspaceId: "ws_a", formId: FORM, definition };
+const WALL = "0193b0a0-0000-7000-8000-0000000000aa";
+const openWall: WallTarget = { workspaceId: "ws_a", wallId: WALL };
 const key = await importSelfVisitKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(6))));
 const otherKey = await importSelfVisitKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(1))));
 const NOW = new Date("2026-12-14T12:00:00Z");
@@ -32,6 +40,7 @@ function deps(over: Partial<EventsDeps> = {}) {
     site,
     allow: vi.fn(async () => true),
     findLive: vi.fn(async (): Promise<LiveTarget | null> => live),
+    findWall: vi.fn(async (): Promise<WallTarget | null> => openWall),
     key: vi.fn(async (): Promise<CryptoKey | null> => key),
     write: vi.fn(),
     ...over,
@@ -67,7 +76,7 @@ describe("handleEvents", () => {
     expect(d.findLive).toHaveBeenCalledWith("acme", "apply");
     expect(d.allow).toHaveBeenCalledWith("events:203.0.113.9");
     expect(d.write).toHaveBeenCalledWith([
-      { indexes: [FORM], blobs: ["ws_a", FORM, "view", ""], doubles: [1] },
+      { indexes: [FORM], blobs: ["ws_a", FORM, "view", "", "form"], doubles: [1] },
     ]);
   });
 
@@ -78,8 +87,8 @@ describe("handleEvents", () => {
       d,
     );
     expect(d.write).toHaveBeenCalledWith([
-      { indexes: [FORM], blobs: ["ws_a", FORM, "seen", "name"], doubles: [1] },
-      { indexes: [FORM], blobs: ["ws_a", FORM, "seen", "why"], doubles: [1] },
+      { indexes: [FORM], blobs: ["ws_a", FORM, "seen", "name", "form"], doubles: [1] },
+      { indexes: [FORM], blobs: ["ws_a", FORM, "seen", "why", "form"], doubles: [1] },
     ]);
     const none = deps();
     await handleEvents(post({ form: "apply", kind: "passed", questions: ["ghost"] }), none);
@@ -146,6 +155,42 @@ describe("handleEvents", () => {
     await handleEvents(post({ form: "apply", kind: "view" }, { cookie: own }), noKey);
     expect(noKey.write).toHaveBeenCalledTimes(1);
   });
+
+  it("writes a wall's view, found from the host and its copy, never touching the form", async () => {
+    const d = deps();
+    expect((await handleEvents(post({ wall: "home", kind: "view" }), d)).status).toBe(204);
+    expect(d.findWall).toHaveBeenCalledWith("acme.papertwig.link", "home");
+    expect(d.findLive).not.toHaveBeenCalled();
+    expect(d.write).toHaveBeenCalledWith([
+      { indexes: [WALL], blobs: ["ws_a", WALL, "view", "", "wall"], doubles: [1] },
+    ]);
+  });
+
+  it("counts nothing for a missing or locked wall, another site, the owner or another kind", async () => {
+    const own = `${SELF_COOKIE}=${await selfCookieValue(key, "ws_a")}`;
+    const cases: [string, Request, Partial<EventsDeps>][] = [
+      [
+        "missing or locked",
+        post({ wall: "home", kind: "view" }),
+        { findWall: vi.fn(async () => null) },
+      ],
+      [
+        "another site",
+        post({ wall: "home", kind: "view" }, { origin: "https://evil.example" }),
+        {},
+      ],
+      ["the owner", post({ wall: "home", kind: "view" }, { cookie: own }), {}],
+      ["not a view", post({ wall: "home", kind: "seen", questions: ["a"] }), {}],
+      ["a bad slug", post({ wall: "../x", kind: "view" }), {}],
+      ["both", post({ wall: "home", form: "apply", kind: "view" }), {}],
+      ["a wall id in the body", post({ wall: "home", kind: "view", wallId: WALL }), {}],
+    ];
+    for (const [name, req, over] of cases) {
+      const d = deps(over);
+      expect((await handleEvents(req, d)).status, name).toBe(204);
+      expect(d.write, name).not.toHaveBeenCalled();
+    }
+  });
 });
 
 function self(query: string, host = "acme.papertwig.link") {
@@ -157,6 +202,7 @@ function self(query: string, host = "acme.papertwig.link") {
 const selfDeps = (over: Partial<Parameters<typeof handleSelf>[1]> = {}) => ({
   site,
   findLive: vi.fn(async (): Promise<LiveTarget | null> => live),
+  findWall: vi.fn(async (): Promise<WallTarget | null> => openWall),
   key: vi.fn(async (): Promise<CryptoKey | null> => key),
   now: () => NOW,
   ...over,
@@ -210,5 +256,25 @@ describe("handleSelf", () => {
     }
     const res = await handleSelf(self(await link(), "papertwig.link"), selfDeps());
     expect(res.status).toBe(404);
+  });
+
+  it("does the same for a wall: the cookie for its workspace, then the wall's address", async () => {
+    const q = await signSelfLink(key, "ws_a", NOW);
+    const d = selfDeps();
+    const res = await handleSelf(self(`wall=home&expires=${q.expires}&sig=${q.sig}`), d);
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/testimonials/home");
+    expect(d.findWall).toHaveBeenCalledWith("acme.papertwig.link", "home");
+    expect(d.findLive).not.toHaveBeenCalled();
+    expect(res.headers.get("set-cookie")).toContain(await selfCookieValue(key, "ws_a"));
+
+    const locked = await handleSelf(
+      self(`wall=home&expires=${q.expires}&sig=${q.sig}`),
+      selfDeps({ findWall: vi.fn(async () => null) }),
+    );
+    expect(locked.headers.get("location")).toBe("/testimonials/home");
+    expect(locked.headers.get("set-cookie")).toBeNull();
+    const bad = await handleSelf(self(`wall=${encodeURIComponent("//evil.example")}`), selfDeps());
+    expect(bad.status).toBe(404);
   });
 });

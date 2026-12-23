@@ -6,7 +6,7 @@ import { WallCarousel } from "./wall-carousel";
 // masonry columns (one on a phone, up to three), a carousel, or a single card. A locked
 // project's wall, and one with nothing to show, say so quietly.
 
-export function WallView({ snapshot }: { snapshot: WallSnapshot }) {
+export function WallView({ snapshot, wallSlug }: { snapshot: WallSnapshot; wallSlug: string }) {
   if (snapshot.state === "locked") {
     return (
       <p role="status" className="text-lg text-muted-foreground">
@@ -24,13 +24,15 @@ export function WallView({ snapshot }: { snapshot: WallSnapshot }) {
   }
   if (snapshot.layout === "single") {
     const [card] = cards;
-    return card ? <WallCard card={card} className="mx-auto w-full max-w-[560px]" /> : null;
+    return card ? (
+      <WallCard card={card} wallSlug={wallSlug} className="mx-auto w-full max-w-[560px]" />
+    ) : null;
   }
   if (snapshot.layout === "carousel") {
     return (
       <WallCarousel label={`Testimonials for ${snapshot.projectName}`}>
         {cards.map((c) => (
-          <WallCard key={c.id} card={c} />
+          <WallCard key={c.id} card={c} wallSlug={wallSlug} />
         ))}
       </WallCarousel>
     );
@@ -39,7 +41,7 @@ export function WallView({ snapshot }: { snapshot: WallSnapshot }) {
     <ul className="columns-1 gap-4 sm:columns-2 lg:columns-3" aria-label="Testimonials">
       {cards.map((c) => (
         <li key={c.id} className="mb-4 break-inside-avoid">
-          <WallCard card={c} />
+          <WallCard card={c} wallSlug={wallSlug} />
         </li>
       ))}
     </ul>

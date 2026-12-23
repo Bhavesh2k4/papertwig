@@ -6,10 +6,12 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { takeBoardForSnapshot } from "./board-build.ts";
+import { openBoard } from "./feedback.ts";
 import type { Db } from "./outbox.ts";
-import { createProject, deleteProject, type Project } from "./project.ts";
-import { findPublicAvatar } from "./public-testimonial.ts";
+import { createProject, deleteProject, type Project, renameProject } from "./project.ts";
 import { user } from "./schema/auth.ts";
+import { board as boardTable } from "./schema/feedback.ts";
 import { outbox } from "./schema/outbox.ts";
 import { testimonial, testimonialWall } from "./schema/testimonial.ts";
 import type { WorkspaceId } from "./tenant.ts";
@@ -139,7 +141,7 @@ async function built(wallId: string) {
 
 const cardIds = async (wallId: string) => (await built(wallId))?.snapshot.cards.map((c) => c.id);
 
-async function jobs(ws: WorkspaceId, topic: "wall.snapshot" | "wall.delete") {
+async function jobs(ws: WorkspaceId, topic: "wall.snapshot" | "wall.delete" | "board.snapshot") {
   const rows = await db
     .select()
     .from(outbox)
@@ -252,7 +254,10 @@ describe("what a wall shows", () => {
     const copy = await built(w.id);
     expect(copy?.snapshot.cards.map((c) => c.id)).toEqual([newer, older]);
     expect(copy?.snapshot).toMatchObject({
-      v: 1,
+      v: 2,
+      wallId: w.id,
+      workspaceId: ws,
+      projectId: p.id,
       state: "open",
       projectName: "Acme",
       badge: true, // Free
@@ -265,7 +270,7 @@ describe("what a wall shows", () => {
       name: "Ada",
       role: null,
       handle: null,
-      avatar: true,
+      avatar: "image/png",
       post: null,
       video: null,
     });
@@ -394,6 +399,30 @@ describe("rebuild triggers", () => {
     expect(workspaceDeletes).toContainEqual({ walls: [], projectSlugs: [theirs.slug] });
   });
 
+  it("a project rename rebuilds its walls and board at once, with the new name", async () => {
+    const { ws } = await person();
+    const p = await project(ws);
+    const w = await wall(ws, p);
+    await built(w.id); // clear the create's mark
+    await openBoard(ws, db, key, p.id);
+    const before = (await jobs(ws, "board.snapshot")).length;
+    const renamed = await renameProject(ws, db, key, p.id, "Acme Two");
+    if (!renamed.ok) throw new Error(renamed.error);
+    const walls = (await jobs(ws, "wall.snapshot")).filter((j) => renamed.jobIds.includes(j.id));
+    expect(walls.map((j) => WallSnapshotPayload.parse(j.data).wallId)).toEqual([w.id]);
+    expect((await jobs(ws, "board.snapshot")).length).toBe(before + 1);
+    expect(renamed.jobIds).toHaveLength(2);
+    expect((await built(w.id))?.snapshot.projectName).toBe("Acme Two");
+    const board = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ id: boardTable.id })
+        .from(boardTable)
+        .where(eq(boardTable.projectId, p.id));
+      return row ? takeBoardForSnapshot(tx, row.id) : null;
+    });
+    expect(board?.snapshot.projectName).toBe("Acme Two");
+  });
+
   it("a plan change's account rebuild reaches every wall of the owner's workspaces", async () => {
     const { ws, userId } = await person();
     const p = await project(ws);
@@ -401,24 +430,6 @@ describe("rebuild triggers", () => {
     await built(w.id);
     const ids = await db.transaction((tx) => queueAccountWalls(tx, key, { userId }));
     expect(ids).toHaveLength(1);
-  });
-});
-
-describe("findPublicAvatar", () => {
-  it("serves an approved testimonial's photo only, on its own project", async () => {
-    const { ws } = await person();
-    const p = await project(ws);
-    const approved = await row(ws, p, { avatar: true });
-    const waiting = await row(ws, p, { avatar: true, status: "pending" });
-    const rejected = await row(ws, p, { avatar: true, status: "rejected" });
-    const none = await row(ws, p);
-    expect(await findPublicAvatar(db, p.slug, approved)).toMatchObject({ id: approved });
-    for (const id of [waiting, rejected, none]) {
-      expect(await findPublicAvatar(db, p.slug, id)).toBeNull();
-    }
-    const other = await person();
-    const q = await project(other.ws);
-    expect(await findPublicAvatar(db, q.slug, approved)).toBeNull();
   });
 });
 

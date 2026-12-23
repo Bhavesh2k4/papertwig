@@ -2,10 +2,9 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08-testimonials: slices 1 to 7 merged (PRs #98 to #105, with
-Phase 7's exit gate); slice 8 (a YouTube or Loom video) in PR #106
-(`phase8-8-video`). Next: Phase 8's exit gate, then 8b. Migrations 0044 to 0047 reach preview and
-production with the next deploy. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
+**Current phase:** 08-testimonials: slices 1 to 8 merged (PRs #98 to #106, with
+Phase 7's exit gate); the exit gate in PR #107 (`phase8-exit-gate`). Next: 8b.
+Migrations 0044 to 0048 reach preview and production with the next deploy. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
 Worker lacked `VOTER_KEY` and `PAGES_URL`, so nothing deployed after #92, though each run
 migrated); both set on `papertwig-jobs-preview` with cf on 22 December (owner approved) and
@@ -24,6 +23,38 @@ checks and docs, 10 templates, 11 pricing check, 12 launch (last).
 Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
 addresses, contrast for every theme) are in Phase 9's checks. Migration 0024 reaches
 preview and production with the next deploy.
+
+## Phase 8 exit gate, 2026-12-23
+
+- The gate (owner): a security review of what visitors reach, members in the tenant
+  tests, embeds unchanged, a green full e2e. All met; evidence in the phase file and
+  DECISIONS "Phase 8 exit gate". vinext advisories checked: none new.
+- Three gaps fixed (owner):
+  - A project rename rebuilds its walls and board at once (db `renameProject`).
+  - A wall's photo is served from the wall's copy at `/files/testimonial/<wall>/<id>`,
+    `max-age=300`, so an unapproved one goes within about six minutes; no Postgres
+    query. The copy is version 2 (ids, each card's photo type); old copies rebuild on
+    their next view. The old photo address is gone.
+  - Wall views are counted as forms' (Analytics Engine, a fifth blob for the type, the
+    hourly rollup into `stats_daily` type `wall`), never the owner's ("Open the wall" is
+    a signed link now), none for a locked wall; in the plan's month. The walls list shows
+    30 days, a wall's page 7 and 30.
+- Migration 0048 (`stats_daily`'s `wall` type), applied locally only. No new variables,
+  secrets, bindings or dependencies.
+- `changelog.spec.ts`: its wrong token no longer matches the real one 1 time in 64.
+- Moved to Phase 9: board and changelog views; production's jobs Worker secrets and
+  deploy (still before about 28 December for the database sleep fix).
+- Tested: unit 2,211 (core `form-events.test.ts`: the wall body, the data point's type,
+  old points as forms, wall rows apart; pages `files.test.ts`, `events.test.ts`; jobs
+  `stats-rollup.test.ts`; `owner-only.test.ts` names the open route), db 596
+  (`wall-stats.db.test.ts`: rows only for a real wall in its workspace, 7 and 30 days, the
+  month, deleted with the wall and project, A/B; the rename test), full e2e 192, all
+  passed (`testimonial-wall.spec.ts`: the photo from the copy, cache 300, gone once
+  rejected, the old address 404, one view, the owner's link and cookie, the counts;
+  `embed.spec.ts`: a form, a wall and the launcher on one page; `members.spec.ts`: another
+  workspace's queue, walls, wall, open link and photo link are 404), check, typecheck,
+  build, screenshots at 390 and 1440px (walls list, a wall's Views). Not tested: preview,
+  a real Analytics Engine rollup of wall views (Phase 9 check).
 
 ## Phase 8 slice 8: a YouTube or Loom video, 2026-12-23
 

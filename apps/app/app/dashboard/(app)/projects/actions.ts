@@ -74,8 +74,15 @@ export async function renameProjectAction(
       if (fields?.name) return { status: "error", fields, values };
       return { status: "error", message: PROJECT_ERRORS.notFound, values };
     }
-    const result = await renameProject(workspace.id, db, parsed.data.id, parsed.data.name);
+    const result = await renameProject(
+      workspace.id,
+      db,
+      await outboxKey(),
+      parsed.data.id,
+      parsed.data.name,
+    );
     if (!result.ok) return { status: "error", message: PROJECT_ERRORS.notFound, values };
+    for (const id of result.jobIds) await enqueue(id); // the board's and walls' copies
     refresh();
     return { status: "done" };
   });

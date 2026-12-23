@@ -116,8 +116,9 @@ const card = (over: Partial<WallCard>): WallCard => ({
   name: "Sam Example",
   role: null,
   handle: null,
-  avatar: false,
+  avatar: null,
   post: null,
+  video: null,
   ...over,
 });
 

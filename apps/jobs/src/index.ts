@@ -50,7 +50,7 @@ import {
   addressAnsweredBetween,
   readResponseForEmail,
 } from "@papertwig/db/response-email";
-import { saveDailyStats } from "@papertwig/db/stats-rollup";
+import { saveDailyStats, saveWallViews } from "@papertwig/db/stats-rollup";
 import { queueViewsNotices } from "@papertwig/db/views-notice";
 import { queueDuePositions, recalculatePositions } from "@papertwig/db/waitlist-position";
 import { takeWallForSnapshot } from "@papertwig/db/wall-build";
@@ -529,7 +529,8 @@ async function sendWebhooks(db: Db, later: Later, prune: boolean): Promise<void>
   }
 }
 
-// Form analytics (Phase 5 slice 7): once an hour, Analytics Engine to stats_daily. Inside
+// Form analytics (Phase 5 slice 7) and wall views (Phase 8 exit gate): once an hour,
+// Analytics Engine to stats_daily. Inside
 // the minute task, not a cron of its own: the Workers Free plan allows five per account. A
 // failure is logged and never stops the webhook sends after it.
 async function rollUpStats(): Promise<void> {
@@ -538,7 +539,8 @@ async function rollUpStats(): Promise<void> {
       rollUpFormStats({
         dataset: env.FORM_EVENTS_DATASET,
         query: (request) => env.FORM_EVENTS_SQL.query(request),
-        save: (stats) => saveDailyStats(db, stats),
+        save: async (stats, walls) =>
+          (await saveDailyStats(db, stats)) + (await saveWallViews(db, walls)),
         now: () => new Date(),
       }),
     );

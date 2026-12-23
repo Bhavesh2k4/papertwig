@@ -5,6 +5,7 @@ import {
   ROLLUP_PAGE_ROWS,
   rollupQuery,
   rollupWindow,
+  type WallDailyViews,
 } from "@papertwig/core/form-events";
 import { log } from "@papertwig/platform/log";
 
@@ -19,7 +20,8 @@ export type RollupDeps = {
   query: (request: { query: string; params: Record<string, string> }) => Promise<{
     data: unknown[];
   }>;
-  save: (stats: DailyStats[]) => Promise<number>;
+  /** Forms' rows and walls' (Phase 8 exit gate); how many were written. */
+  save: (stats: DailyStats[], walls: WallDailyViews[]) => Promise<number>;
   now: () => Date;
 };
 
@@ -52,21 +54,23 @@ export async function rollUpFormStats(deps: RollupDeps): Promise<RollupResult> {
     });
     return { ok: false };
   }
-  const { stats, dropped } = dailyStats(rows);
-  // Cut short, the last form and day read may be missing rows: keep its stored row instead.
-  const kept = truncated ? withoutLast(stats, rows.at(-1)) : stats;
-  const written = await deps.save(kept);
+  const { stats, walls, dropped } = dailyStats(rows);
+  // Cut short, the last form (or wall) and day read may be missing rows: keep its stored
+  // row instead.
+  const last = truncated ? lastRead(rows.at(-1)) : null;
+  const kept = last ? stats.filter((s) => !last(s.workspaceId, s.formId, s.day)) : stats;
+  const keptWalls = last ? walls.filter((w) => !last(w.workspaceId, w.wallId, w.day)) : walls;
+  const written = await deps.save(kept, keptWalls);
   const result = { ok: true as const, rows: rows.length, written, dropped, truncated };
   if (truncated) log.warn("stats.rollup", result);
   else log.info("stats.rollup", result);
   return result;
 }
 
-// The row's columns as the SQL API names them (core rollupQuery): blob1 workspace, blob2 form.
-function withoutLast(stats: DailyStats[], last: unknown): DailyStats[] {
+// The row's columns as the SQL API names them (core rollupQuery): blob1 workspace, blob2
+// the form or wall. True for the entry the last row read belongs to.
+function lastRead(last: unknown): (workspaceId: string, id: string, day: string) => boolean {
   const r = last as { blob1?: unknown; blob2?: unknown; day?: unknown } | undefined;
-  const day = typeof r?.day === "string" ? r.day.slice(0, 10) : null;
-  return stats.filter(
-    (s) => !(s.workspaceId === r?.blob1 && s.formId === r?.blob2 && s.day === day),
-  );
+  const lastDay = typeof r?.day === "string" ? r.day.slice(0, 10) : null;
+  return (workspaceId, id, day) => workspaceId === r?.blob1 && id === r?.blob2 && day === lastDay;
 }

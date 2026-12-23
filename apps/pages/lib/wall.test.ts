@@ -8,7 +8,10 @@ if (!parsed) throw new Error("bad setting");
 const site: PagesSite = parsed;
 
 const snapshot: WallSnapshot = {
-  v: 1,
+  v: 2,
+  wallId: "w",
+  workspaceId: "ws",
+  projectId: "p",
   state: "open",
   projectName: "Acme",
   name: "Home page",
@@ -45,7 +48,7 @@ describe("loadWall", () => {
     for (const kv of [
       null,
       { v: 0, cards: [] },
-      { ...snapshot, v: 2 },
+      { ...snapshot, v: 1 },
       { ...snapshot, sites: "x" },
     ]) {
       const d = deps(kv, { wallId: "w", snapshot });

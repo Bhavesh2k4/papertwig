@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { FormDefinition } from "./form.ts";
 import { FORM_LIMITS, isSafeId } from "./form-rules.ts";
 import { FORM_SLUG_MAX, SLUG_PATTERN } from "./project-rules.ts";
+import { WALL_SLUG_MAX } from "./testimonial-wall.ts";
 
 // Form analytics (Phase 5 slice 7; ARCHITECTURE.md, Views and form funnel). Each event is
 // one Analytics Engine data point with IDs only: never an address, user agent or answer.
@@ -16,7 +17,11 @@ import { FORM_SLUG_MAX, SLUG_PATTERN } from "./project-rules.ts";
 //
 // Drop-off for a question is seen minus passed, so it holds with logic jumps and in every
 // layout. Data point layout: index1 the form (Analytics Engine samples per index), blob1
-// workspace, blob2 form, blob3 kind, blob4 question id or "".
+// workspace, blob2 form, blob3 kind, blob4 question id or "", blob5 the resource type.
+//
+// Walls (Phase 8 exit gate): a testimonial wall's page, hosted or embedded, reports a view
+// only. Its point has index1 and blob2 the wall, blob5 "wall". Points written before blob5
+// existed have it empty: forms. Wall views go to `stats_daily` as resource type `wall`.
 
 export const BROWSER_EVENTS = ["view", "start", "seen", "passed"] as const;
 export const FORM_EVENTS = [...BROWSER_EVENTS, "complete"] as const;
@@ -28,16 +33,22 @@ export const EVENTS_BODY_BYTES = 8 * 1024;
 const Slug = z.string().max(FORM_SLUG_MAX).regex(SLUG_PATTERN);
 const QuestionIds = z.array(z.string().refine(isSafeId)).min(1).max(FORM_LIMITS.questions);
 
-/** What a form's page sends to `POST /api/events`. The workspace is never part of it. */
+const WallSlug = z.string().max(WALL_SLUG_MAX).regex(SLUG_PATTERN);
+
+/**
+ * What a form's page (or a wall's: a view only) sends to `POST /api/events`. The
+ * workspace is never part of it.
+ */
 export const FormEventBody = z.union([
   z.strictObject({ form: Slug, kind: z.enum(["view", "start"]) }),
   z.strictObject({ form: Slug, kind: z.enum(["seen", "passed"]), questions: QuestionIds }),
+  z.strictObject({ wall: WallSlug, kind: z.literal("view") }),
 ]);
 export type FormEventBody = z.infer<typeof FormEventBody>;
 
 export type EventDataPoint = {
   indexes: [string];
-  blobs: [string, string, string, string];
+  blobs: [string, string, string, string, "form" | "wall"];
   doubles: [number];
 };
 
@@ -50,11 +61,16 @@ export function eventDataPoints(
 ): EventDataPoint[] {
   const point = (question: string): EventDataPoint => ({
     indexes: [formId],
-    blobs: [workspaceId, formId, kind, question],
+    blobs: [workspaceId, formId, kind, question, "form"],
     doubles: [1],
   });
   if (kind === "seen" || kind === "passed") return questions.map(point);
   return [point("")];
+}
+
+/** A wall's view (Phase 8 exit gate): one point, for the wall and its workspace. */
+export function wallViewPoint(workspaceId: string, wallId: string): EventDataPoint {
+  return { indexes: [wallId], blobs: [workspaceId, wallId, "view", "", "wall"], doubles: [1] };
 }
 
 // --- Rollup (jobs Worker) ----------------------------------------------------------------
@@ -90,11 +106,11 @@ export function rollupQuery(
 ): { query: string; params: Record<string, string> } {
   if (!DATASET.test(dataset)) throw new Error("Invalid Analytics Engine dataset name");
   if (!Number.isInteger(page) || page < 0) throw new Error("Invalid rollup page");
-  const query = `SELECT toDate(timestamp) AS day, blob1, blob2, blob3, blob4, COUNT(*) AS n
+  const query = `SELECT toDate(timestamp) AS day, blob1, blob2, blob3, blob4, blob5, COUNT(*) AS n
 FROM events.analyticsEngine.${dataset}
 WHERE timestamp >= $since AND timestamp < $until
-GROUP BY day, blob1, blob2, blob3, blob4
-ORDER BY day, blob1, blob2, blob3, blob4
+GROUP BY day, blob1, blob2, blob3, blob4, blob5
+ORDER BY day, blob1, blob2, blob3, blob4, blob5
 LIMIT ${ROLLUP_PAGE_ROWS} OFFSET ${page * ROLLUP_PAGE_ROWS}`;
   return {
     query,
@@ -119,14 +135,17 @@ const RollupRow = z
     blob2: z.uuid(),
     blob3: z.enum(FORM_EVENTS),
     blob4: z.string().refine((v) => v === "" || isSafeId(v)),
+    /** Empty in points from before walls were counted: those are forms. */
+    blob5: z.enum(["", "form", "wall"]).default(""),
     n: Count,
   })
-  .transform(({ day, blob1, blob2, blob3, blob4, n }) => ({
+  .transform(({ day, blob1, blob2, blob3, blob4, blob5, n }) => ({
     day,
     workspace_id: blob1,
     form_id: blob2,
     kind: blob3,
     question_id: blob4,
+    resource: blob5 === "wall" ? ("wall" as const) : ("form" as const),
     n,
   }));
 
@@ -143,9 +162,20 @@ export type DailyStats = {
   questions: QuestionCounts;
 };
 
-/** The rollup's rows as one entry per form and day; rows of the wrong shape are dropped. */
-export function dailyStats(rows: readonly unknown[]): { stats: DailyStats[]; dropped: number } {
+/** One wall's views for one UTC day (Phase 8 exit gate), as `stats_daily` keeps them. */
+export type WallDailyViews = { workspaceId: string; wallId: string; day: string; views: number };
+
+/**
+ * The rollup's rows as one entry per form and day, and per wall and day; rows of the wrong
+ * shape (a wall's other than a view) are dropped.
+ */
+export function dailyStats(rows: readonly unknown[]): {
+  stats: DailyStats[];
+  walls: WallDailyViews[];
+  dropped: number;
+} {
   const byKey = new Map<string, DailyStats>();
+  const walls = new Map<string, WallDailyViews>();
   let dropped = 0;
   for (const raw of rows) {
     const parsed = RollupRow.safeParse(raw);
@@ -154,6 +184,22 @@ export function dailyStats(rows: readonly unknown[]): { stats: DailyStats[]; dro
       continue;
     }
     const r = parsed.data;
+    if (r.resource === "wall") {
+      if (r.kind !== "view" || r.question_id !== "") {
+        dropped++;
+        continue;
+      }
+      const key = `${r.workspace_id}/${r.form_id}/${r.day}`;
+      const w = walls.get(key) ?? {
+        workspaceId: r.workspace_id,
+        wallId: r.form_id,
+        day: r.day,
+        views: 0,
+      };
+      w.views += Math.round(r.n);
+      walls.set(key, w);
+      continue;
+    }
     const key = `${r.workspace_id}/${r.form_id}/${r.day}`;
     let s = byKey.get(key);
     if (!s) {
@@ -178,7 +224,7 @@ export function dailyStats(rows: readonly unknown[]): { stats: DailyStats[]; dro
       s.questions[r.question_id] = q;
     } else dropped++;
   }
-  return { stats: [...byKey.values()], dropped };
+  return { stats: [...byKey.values()], walls: [...walls.values()], dropped };
 }
 
 // --- Report (app) --------------------------------------------------------------------------

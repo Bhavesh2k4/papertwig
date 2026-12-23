@@ -1,3 +1,4 @@
+import type { WallSnapshot } from "@papertwig/core/testimonial-wall";
 import type { ServedAvatar } from "@papertwig/db/public-testimonial";
 import type { ServedFile } from "@papertwig/db/public-upload";
 import { type HostSite, projectOfHost } from "./host.ts";
@@ -124,38 +125,49 @@ export async function handleAvatar(
   });
 }
 
-export type PublicAvatarDeps = Pick<AvatarDeps, "site" | "get"> & {
-  /** Only an approved testimonial of the host's project (db findPublicAvatar). */
-  find: AvatarDeps["find"];
+export type WallPhotoDeps = {
+  /** The wall's copy at this host and slug (lib/wall-source.ts), or null. */
+  wall: (host: string | null, wallSlug: string) => Promise<WallSnapshot | null>;
+  /** The photo in R2 (platform avatarKey). */
+  get: (
+    workspaceId: string,
+    projectId: string,
+    testimonialId: string,
+  ) => Promise<{ body: ReadableStream; size: number } | null>;
 };
 
-/** An hour: rejecting a testimonial stops new loads; a copy already cached lasts this long. */
-export const PUBLIC_AVATAR_MAX_AGE = 3600;
+/**
+ * Five minutes (Phase 8 exit gate): unapproving or deleting a testimonial rebuilds its
+ * walls, so its photo stops being served within about a minute; a browser that has it
+ * keeps it no longer than this.
+ */
+export const WALL_PHOTO_MAX_AGE = 300;
 
 /**
- * An approved testimonial's photo on a wall (Phase 8 slice 7): public, with no link to
- * check, since the wall shows it to anyone. Any other status, or a testimonial of another
- * project, is not found. Cached publicly for an hour; framed by no page (its own policy).
+ * A testimonial's photo as a wall shows it (Phase 8 slice 7; since the exit gate read from
+ * the wall's copy, not Postgres): public, with no link to check, served only while the
+ * wall is open and the card is on it with a photo. Anything else is not found. Its type is
+ * the one found from its bytes when it was stored; framed by no page (its own policy).
  */
-export async function handlePublicAvatar(
+export async function handleWallPhoto(
   request: Request,
+  wallSlug: string,
   testimonialId: string,
-  deps: PublicAvatarDeps,
+  deps: WallPhotoDeps,
 ): Promise<Response> {
-  const host = request.headers.get("host");
-  const projectSlug = host ? await projectOfHost(deps.site, host) : null;
-  if (!projectSlug || !UUID.test(testimonialId)) return text(404, "File not found.");
-  const avatar = await deps.find(projectSlug, testimonialId);
-  if (!avatar) return text(404, "File not found.");
-  const stored = await deps.get(avatar);
+  if (!UUID.test(testimonialId)) return text(404, "File not found.");
+  const wall = await deps.wall(request.headers.get("host"), wallSlug);
+  const card = wall?.state === "open" ? wall.cards.find((c) => c.id === testimonialId) : null;
+  if (!wall || !card?.avatar) return text(404, "File not found.");
+  const stored = await deps.get(wall.workspaceId, wall.projectId, card.id);
   if (!stored) return text(404, "File not found.");
   return new Response(stored.body, {
     headers: {
       ...SAFE_FILE_HEADERS,
-      "content-type": avatar.contentType,
+      "content-type": card.avatar,
       "content-length": String(stored.size),
       "cross-origin-resource-policy": "cross-origin",
-      "cache-control": `public, max-age=${PUBLIC_AVATAR_MAX_AGE}`,
+      "cache-control": `public, max-age=${WALL_PHOTO_MAX_AGE}`,
     },
   });
 }

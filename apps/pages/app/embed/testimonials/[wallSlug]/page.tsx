@@ -4,6 +4,7 @@ import { themeStyleOf } from "@papertwig/ui/form-theme";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { badgeLink } from "@/lib/server.ts";
+import { WallBeacon } from "../../../testimonials/wall-beacon";
 import { loadRequestWall } from "../../../testimonials/wall-data";
 import { WallView } from "../../../testimonials/wall-view";
 import { EmbedFrame } from "../../[formSlug]/embed-frame";
@@ -36,7 +37,8 @@ export default async function WallEmbedPage({ params }: Props) {
       style={themeStyleOf(wallTheme(snapshot.theme))}
     >
       <EmbedFrame />
-      <WallView snapshot={snapshot} />
+      {snapshot.state === "open" ? <WallBeacon wallSlug={wall.wallSlug} /> : null}
+      <WallView snapshot={snapshot} wallSlug={wall.wallSlug} />
       {snapshot.badge ? <MadeWith href={badgeLink()} /> : null}
     </main>
   );

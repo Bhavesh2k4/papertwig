@@ -1,10 +1,12 @@
-import type { DailyStats } from "@papertwig/core/form-events";
+import type { DailyStats, WallDailyViews } from "@papertwig/core/form-events";
 import { sql } from "drizzle-orm";
 import type { Db } from "./outbox.ts";
 import { form } from "./schema/form.ts";
 import { statsDaily } from "./schema/stats.ts";
+import { testimonialWall } from "./schema/testimonial.ts";
 
-// The jobs Worker's hourly rollup of form analytics into `stats_daily` (Phase 5 slice 7).
+// The jobs Worker's hourly rollup of form analytics (Phase 5 slice 7) and wall views
+// (Phase 8 exit gate) into `stats_daily`.
 // Not a tenant repository: one run covers every workspace with events. A row is written
 // only when its form exists in the workspace the event named, so an event for a deleted
 // form (or a form id under the wrong workspace) is dropped here; the pages Worker took both
@@ -39,6 +41,33 @@ export async function saveDailyStats(db: Db, stats: readonly DailyStats[]): Prom
       on conflict on constraint stats_daily_resource_day do update set
         views = excluded.views, starts = excluded.starts, completions = excluded.completions,
         questions = excluded.questions, updated_at = now()`);
+    written += result.rowCount ?? 0;
+  }
+  return written;
+}
+
+/**
+ * Replaces each wall's views for each day given (Phase 8 exit gate), only for a wall that
+ * exists in the workspace the event named, as for forms. Returns how many rows were written.
+ */
+export async function saveWallViews(db: Db, walls: readonly WallDailyViews[]): Promise<number> {
+  let written = 0;
+  for (let i = 0; i < walls.length; i += CHUNK) {
+    const rows = walls.slice(i, i + CHUNK).map((w) => ({
+      workspace_id: w.workspaceId,
+      wall_id: w.wallId,
+      day: w.day,
+      views: cap(w.views),
+    }));
+    const result = await db.execute(sql`
+      insert into ${statsDaily} (workspace_id, resource_type, resource_id, day, views)
+      select v.workspace_id, 'wall', v.wall_id, v.day, v.views
+      from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as v(workspace_id text,
+        wall_id uuid, day date, views integer)
+      join ${testimonialWall} on ${testimonialWall.id} = v.wall_id
+        and ${testimonialWall.workspaceId} = v.workspace_id
+      on conflict on constraint stats_daily_resource_day do update set
+        views = excluded.views, updated_at = now()`);
     written += result.rowCount ?? 0;
   }
   return written;

@@ -50,5 +50,5 @@ export async function loadWall(
 function isWall(value: unknown): value is WallSnapshot {
   if (typeof value !== "object" || value === null) return false;
   const v = value as { v?: unknown; cards?: unknown; sites?: unknown };
-  return v.v === 1 && Array.isArray(v.cards) && Array.isArray(v.sites);
+  return v.v === 2 && Array.isArray(v.cards) && Array.isArray(v.sites);
 }
