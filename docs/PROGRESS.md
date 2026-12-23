@@ -3,19 +3,19 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 9, the pricing check (`docs/phases/09-pricing-check.md`). Slices 1 and 2
-(research) are done and approved; slice 3 (new prices and limits) is built, not merged. Next:
-slice 4 (the owner applies for Amazon SES), then 5 (release what a limit held back), 6 (the
-email pack) and 7 (send through SES).
+(research) are done and approved; slice 3 (new prices and limits) is built, and reaches
+production with its next deploy. Next: slice 4 (the owner applies for Amazon SES), then 5
+(release what a limit held back), 6 (the email pack) and 7 (send through SES).
 
 **Production needs a deploy before about 28 December** (the owner runs it). It still runs
 `132da23` from 16 December, whose jobs Worker never lets the database sleep (preview's Neon
 was at about 80 of its 100 hours on 22 December).
 
-- Secrets: set on the app, pages and jobs Workers with cf on 23 December (owner asked), and
+- Secrets: set on the app, pages, jobs and mcp Workers on 23 December (owner asked), and
   checked against each Worker's config. Blank on purpose, to fill in at launch (Phase 12): the
   four `DODO_ADDON_*` ids (app, jobs) and the two `CUSTOM_HOSTNAMES_*` values (jobs).
-- **`papertwig-mcp` must be uploaded once by hand first**, switched off (COMMANDS.md "A
-  Worker's first upload"). Without it the deploy stops after jobs and pages, before the app.
+- `papertwig-mcp` exists now, switched off, so the deploy no longer stops before the app: its
+  first upload was by hand from `main` (`876cae0`) on 23 December (owner asked).
 - It applies migrations 0024 to 0052: read through, they only add or widen.
 - The Dodo keys (test and live) lack **Webhooks: Read**: after the deploy the billing check
   emails `ALERT_EMAIL` once a day until the live key has it.
@@ -53,11 +53,15 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
   (`submit.test.ts`). In the browser, all on a Free account: a password, a QR design, an email
   on every response and one webhook. Looked at 390px and 1440px: pricing, Plan, Webhooks,
   Share.
-- `papertwig-mcp`'s first production upload: tried with `--dry-run` only, which passed.
+- `papertwig-mcp`'s first production upload, switched off: `/mcp` and its metadata answer 503,
+  its four values are set, and production's app, pricing page and docs still answer 200. (One
+  metadata request got Cloudflare's error 1104 seconds after the upload; the next eight were
+  right.)
 - Not tested: the prices in Dodo (the owner changes them; until then test mode still charges
   the old ones), and a Free account's webhook reaching a real server (Phase 12).
 - Seen, not fixed: the Webhooks page counts one workspace while the limit covers the account
-  (slice 5); `builder/plan-badge.tsx` has been unused since before this slice.
+  (slice 5); `builder/plan-badge.tsx` has been unused since before this slice; the bare
+  `papertwig.link` has no DNS record, so it opens nothing (projects' addresses on it work).
 
 ## Phase 9 slices 1 and 2: prices, limits and unit costs, 2026-12-23
 
