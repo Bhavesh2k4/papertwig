@@ -3,7 +3,7 @@
 Keep this short. Replace old detail with the current state.
 
 **Current phase:** 08-testimonials: slices 1 to 8 merged (PRs #98 to #106, with
-Phase 7's exit gate); the exit gate on `phase8-exit-gate`, not yet committed. Next: 8b.
+Phase 7's exit gate); the exit gate in PR #107 (`phase8-exit-gate`). Next: 8b.
 Migrations 0044 to 0048 reach preview and production with the next deploy. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
 reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
 Worker lacked `VOTER_KEY` and `PAGES_URL`, so nothing deployed after #92, though each run
