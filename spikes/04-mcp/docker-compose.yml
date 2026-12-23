@@ -1,0 +1,10 @@
+# Local throwaway database for this spike only. Never the dev database (:5434).
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: spike_mcp
+    ports:
+      - "127.0.0.1:5435:5432"

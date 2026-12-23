@@ -1,0 +1,14 @@
+packages:
+  - auth
+  - mcp
+  - probe
+
+allowBuilds:
+  workerd: true
+  esbuild: false
+
+# The 1.7.29 plugins depend on ^1.7.29 of these; pin them so nothing pulls 1.7.31, whose
+# peers need better-auth ^1.7.31 (the app is on 1.7.29).
+overrides:
+  "@better-auth/oauth-provider": "1.7.29"
+  "@better-auth/core": "1.7.29"
