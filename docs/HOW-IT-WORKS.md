@@ -18,14 +18,13 @@ sends twice.
 | Sign-in link | Sign in to Papertwig | Someone asks for a link on the sign-in page | That address | No |
 | Waitlist confirmation | Confirm your email for *waitlist name* | Someone joins a waitlist | The person who joined | Yes |
 | Daily summary | Your daily summary: *n* responses | 08:00 UTC, if the workspace had new responses since the last one | The workspace's owners (verified addresses) | No |
+| Email on every response | New response to *form name* | Each response, if **Email me on every response** is on for the form (every plan; off at first) | The workspace's owners | Yes |
+| Thank-you | Thanks for your response to *form name* | Each response, if it is on for the form (Starter and Pro; not waitlists), at most once a day per address | The address typed in the form's Email question | Yes |
 
-Not sent yet: an email on every response and a thank-you email to the responder. Both
-show in the builder (Settings › Emails) as "Soon", switched off. Paid plans get them with
-billing (Phase 6).
+The feedback boards' own emails are not in this table yet (Phase 12's docs check).
 
-Allowances per month (UTC calendar month): Free 100 (waitlist confirmations only),
-Starter 5,000, Pro 20,000. Over the allowance a new waitlist member is saved but stays
-unconfirmed; nothing is refused.
+Allowances per month (UTC calendar month): Free 250, Starter 5,000, Pro 10,000. Over the
+allowance a new waitlist member is saved but stays unconfirmed; nothing is refused.
 
 ## Signing in
 
@@ -87,8 +86,9 @@ unconfirmed; nothing is refused.
     refused, not merged.
   - **Logic:** show/hide rules, jumps, calculations, scoring; a map of the paths. A move
     that breaks a rule is saved and flagged.
-  - **Settings:** General (name, progress bar, navigation, privacy notice link), Emails
-    (Soon), Access (accept responses, close on a date or after a number, one response per
+  - **Settings:** General (name, progress bar, navigation, privacy notice link), Emails (on
+    every response; a thank-you on Starter and Pro), Access (accept responses, close on a
+    date or after a number, one response per
     person, password, business emails only, allowed sites for embedding), Hidden fields
     and variables, Link preview (title, share image, favicon), Webhooks (which webhooks
     send this form).
@@ -233,8 +233,10 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
 
 ## Webhooks (Settings › Webhooks)
 
-- Starter allows **1** webhook (Pro 5, Free none). **Add webhook:** a public https address;
-  private and local addresses are refused. The signing secret shows **once**.
+- Free allows **1** webhook, Starter 3, Pro 5, across the owner's workspaces. **Add
+  webhook:** a public https address; private and local addresses are refused. The signing
+  secret shows **once**. After a downgrade the extra ones stay but stop sending (the oldest
+  keep going).
 - Each new response (from all forms or only the chosen ones) is sent as a signed POST with
   the Standard Webhooks headers (`webhook-id`, `webhook-timestamp`, `webhook-signature`).
 - Success is any 2xx within 10 s. Redirects are not followed. Failures retry after 1 min,

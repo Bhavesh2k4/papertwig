@@ -259,8 +259,8 @@ describe("webhooks", () => {
     const a = await person();
     const b = await secondWorkspace(a.userId);
     const hook = "https://hooks.example.com/a";
-    expect((await createWebhookEndpoint(a.ws, db, key, "starter", hook)).ok).toBe(true);
-    expect(await createWebhookEndpoint(b, db, key, "starter", hook)).toMatchObject({
+    expect((await createWebhookEndpoint(a.ws, db, key, "free", hook)).ok).toBe(true);
+    expect(await createWebhookEndpoint(b, db, key, "free", hook)).toMatchObject({
       ok: false,
       limit: 1,
     });

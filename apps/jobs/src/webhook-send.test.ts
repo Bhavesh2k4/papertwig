@@ -203,7 +203,6 @@ describe("sendDueWebhooks", () => {
       finish: async (d, outcome) => {
         finished.push([d.id, outcome]);
       },
-      planAllows: async () => true,
       fetch: fn,
       now: () => NOW,
       ...over,
@@ -247,14 +246,10 @@ describe("sendDueWebhooks", () => {
     expect(last.finished).toEqual([["d1", { status: "failed", statusCode: 503, error: "http" }]]);
   });
 
-  it("sends nothing for a plan without webhooks, an endpoint turned off or a deleted response", async () => {
+  it("sends nothing for an endpoint turned off or a deleted response", async () => {
     const never = () => {
       throw new Error("no request expected");
     };
-    const plan = run([claimed(1)], async () => send, never, { planAllows: async () => false });
-    await sendDueWebhooks(plan.deps);
-    expect(plan.finished).toEqual([["d1", { status: "skipped", statusCode: null, error: "plan" }]]);
-
     const off = run([claimed(1)], async () => ({ kind: "inactive" }), never);
     await sendDueWebhooks(off.deps);
     expect(off.finished).toEqual([
@@ -268,7 +263,7 @@ describe("sendDueWebhooks", () => {
     const deleted = run([claimed(1)], async () => ({ kind: "endpoint_gone" }), never);
     await sendDueWebhooks(deleted.deps);
     expect(deleted.finished).toEqual([]);
-    for (const r of [plan, off, gone, deleted]) expect(r.calls).toEqual([]);
+    for (const r of [off, gone, deleted]) expect(r.calls).toEqual([]);
   });
 
   it("retries when the delivery cannot be read, and one failure never stops the others", async () => {

@@ -1,6 +1,6 @@
 "use server";
 
-import { canManageWorkspace, PLANS } from "@papertwig/core";
+import { canManageWorkspace } from "@papertwig/core";
 import {
   WebhookFormsInput,
   WebhookIdInput,
@@ -43,9 +43,6 @@ export async function createWebhookAction(
   const url = field(formData, "url");
   return withWorkspace(async ({ db, workspace }) => {
     if (!canManageWorkspace(workspace.role)) return { ...notAllowed, url };
-    if (PLANS[workspace.plan].limits.webhooks === 0) {
-      return { status: "error", message: WEBHOOK_ERRORS.plan, url };
-    }
     const parsed = WebhookUrlInput.safeParse({ url });
     const checked = parsed.success ? webhookUrl(parsed.data.url) : null;
     if (!checked) return { status: "error", urlError: WEBHOOK_ERRORS.url, url };
@@ -114,9 +111,6 @@ export async function replayDeliveryAction(
 ): Promise<WebhookState> {
   return withWorkspace(async ({ db, workspace }) => {
     if (!canManageWorkspace(workspace.role)) return notAllowed;
-    if (PLANS[workspace.plan].limits.webhooks === 0) {
-      return { status: "error", message: WEBHOOK_ERRORS.plan };
-    }
     const parsed = WebhookIdInput.safeParse({ id: field(formData, "id") });
     if (!parsed.success) return gone;
     const result = await replayWebhookDelivery(workspace.id, db, parsed.data.id);

@@ -85,7 +85,6 @@ export function SettingsTab(props: {
               formId={props.formId}
               draft={draft}
               edit={edit}
-              plan={props.plan}
               hasPassword={props.hasPassword}
             />
           ) : section === "fields" ? (

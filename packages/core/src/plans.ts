@@ -1,5 +1,5 @@
-// The only place plan prices and limits live (AGENTS.md). Numbers set by the owner on
-// 2026-12-07; why they are what they are: docs/research/limits-and-costs.md and
+// The only place plan prices and limits live (AGENTS.md). Numbers approved by the owner on
+// 2026-12-23 (Phase 9); why they are what they are: docs/research/microeconomics.md and
 // PRODUCT.md "Plans". No Zod here, so client components may import it.
 
 export type PlanKey = "free" | "starter" | "pro";
@@ -38,19 +38,17 @@ export type Limits = {
 };
 
 /**
- * Features only paid plans have (owner, 2026-12-12: Starter and up). Form features, and
+ * Features only paid plans have (owner, 2026-12-12: Starter and up). Form features;
  * emailing an idea's voters when a changelog post ships it (Phase 7 slice 7) or weekly
- * (slice 8), which on Free's verification-only emails can't be sent). The server
- * checks these at publish and when a password or QR design is saved; the public page and
- * the Share tab drop a feature a workspace no longer has (form-access.ts withPlan, qr.ts).
+ * (slice 8); and connecting an AI (Phase 8b). The server checks these at publish and before
+ * each email; the public page drops a form feature the workspace no longer has
+ * (form-access.ts withPlan). Form passwords, QR designs and an email on every response are
+ * on every plan (owner, 2026-12-23).
  */
 export const PAID_FEATURES = [
   "redirect",
-  "password",
   "previewImage",
   "favicon",
-  "qrStyle",
-  "instantEmails",
   "thankYouEmail",
   "shippedEmails",
   "feedbackDigest",
@@ -60,11 +58,8 @@ export type PaidFeature = (typeof PAID_FEATURES)[number];
 
 export const FEATURE_NAMES: Readonly<Record<PaidFeature, string>> = {
   redirect: "Redirect after submitting",
-  password: "Password",
   previewImage: "Share image",
   favicon: "Favicon",
-  qrStyle: "QR code design",
-  instantEmails: "Email on every response",
   thankYouEmail: "Thank-you email to responders",
   shippedEmails: "Email voters when their idea ships",
   feedbackDigest: "Weekly email to voters",
@@ -78,9 +73,9 @@ export type Plan = {
   price: { monthly: number; yearly: number };
   limits: Limits;
   badgeRemovable: boolean;
-  /** Paid form features this plan has. */
+  /** The paid features this plan has. */
   features: readonly PaidFeature[];
-  /** Add-on sold in Phase 6: more emails per month. */
+  /** Add-on, not on sale yet (Phase 9 slice 6): more emails per month, in US cents. */
   emailPack: { emails: number; price: number } | null;
   /**
    * Add-on (Phase 6 slice 6, owner 2026-12-16): US cents per custom domain above the
@@ -111,9 +106,9 @@ export function extraPriceOf(
  */
 export const MAX_EXTRA_SEATS = 20;
 
-const EXTRA_SEAT_PRICE = { monthly: 1_000, yearly: 10_000 };
+const EXTRA_SEAT_PRICE = { monthly: 300, yearly: 2_500 };
 
-const EMAIL_PACK = { emails: 5_000, price: 500 };
+const EMAIL_PACK = { emails: 5_000, price: 1_000 };
 
 const MB = 1024 * 1024;
 const GB = 1024 * MB;
@@ -129,10 +124,10 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
       projects: 1,
       responses: 1_000,
       views: 50_000,
-      emails: 100,
+      emails: 250,
       testimonials: 15,
       customDomains: 0,
-      webhooks: 0,
+      webhooks: 1,
       storageBytes: 1 * GB,
       fileBytes: 10 * MB,
       submissionFileBytes: 25 * MB,
@@ -148,7 +143,7 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
   starter: {
     key: "starter",
     name: "Starter",
-    price: { monthly: 900, yearly: 8_400 },
+    price: { monthly: 1_200, yearly: 12_000 },
     limits: {
       workspaces: 3,
       invites: 3,
@@ -158,7 +153,7 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
       emails: 5_000,
       testimonials: 1_000,
       customDomains: 1,
-      webhooks: 1,
+      webhooks: 3,
       storageBytes: 10 * GB,
       fileBytes: 25 * MB,
       submissionFileBytes: 100 * MB,
@@ -175,14 +170,14 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
   pro: {
     key: "pro",
     name: "Pro",
-    price: { monthly: 1_900, yearly: 18_000 },
+    price: { monthly: 2_900, yearly: 29_000 },
     limits: {
       workspaces: 5,
-      invites: 5,
+      invites: 10,
       projects: 20,
       responses: 100_000,
-      views: 2_000_000,
-      emails: 20_000,
+      views: 1_000_000,
+      emails: 10_000,
       testimonials: 10_000,
       customDomains: 5,
       webhooks: 5,

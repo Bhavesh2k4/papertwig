@@ -3,6 +3,7 @@ import { type Action, can, isLocked } from "./entitlements.ts";
 import {
   currentPeriod,
   type Limits,
+  PAID_FEATURES,
   PERIOD_PATTERN,
   PLANS,
   type PlanKey,
@@ -24,7 +25,7 @@ const actions: [Action, keyof Limits][] = [
 ];
 
 describe("plans", () => {
-  // The owner's numbers (PRODUCT.md, 2026-12-07; upload limits 2026-12-08, MB = 2^20 bytes). A change here should be deliberate.
+  // The owner's numbers (PRODUCT.md, 2026-12-23; MB = 2^20 bytes). A change here should be deliberate.
   it("match PRODUCT.md", () => {
     const table = Object.fromEntries(plans.map((k) => [k, PLANS[k].limits]));
     expect(table).toEqual({
@@ -34,10 +35,10 @@ describe("plans", () => {
         projects: 1,
         responses: 1_000,
         views: 50_000,
-        emails: 100,
+        emails: 250,
         testimonials: 15,
         customDomains: 0,
-        webhooks: 0,
+        webhooks: 1,
         storageBytes: 1 * GB,
         fileBytes: 10 * MB,
         submissionFileBytes: 25 * MB,
@@ -53,7 +54,7 @@ describe("plans", () => {
         emails: 5_000,
         testimonials: 1_000,
         customDomains: 1,
-        webhooks: 1,
+        webhooks: 3,
         storageBytes: 10 * GB,
         fileBytes: 25 * MB,
         submissionFileBytes: 100 * MB,
@@ -63,11 +64,11 @@ describe("plans", () => {
       },
       pro: {
         workspaces: 5,
-        invites: 5,
+        invites: 10,
         projects: 20,
         responses: 100_000,
-        views: 2_000_000,
-        emails: 20_000,
+        views: 1_000_000,
+        emails: 10_000,
         testimonials: 10_000,
         customDomains: 5,
         webhooks: 5,
@@ -80,18 +81,31 @@ describe("plans", () => {
     });
     expect(plans.map((k) => PLANS[k].price)).toEqual([
       { monthly: 0, yearly: 0 },
-      { monthly: 900, yearly: 8_400 },
-      { monthly: 1_900, yearly: 18_000 },
+      { monthly: 1_200, yearly: 12_000 },
+      { monthly: 2_900, yearly: 29_000 },
     ]);
     expect(plans.map((k) => PLANS[k].badgeRemovable)).toEqual([false, true, true]);
     expect(PLANS.free.emailPack).toBeNull();
-    expect(PLANS.starter.emailPack).toEqual({ emails: 5_000, price: 500 });
-    expect(PLANS.pro.emailPack).toEqual({ emails: 5_000, price: 500 });
-    expect(plans.map((k) => PLANS[k].extraDomainPrice)).toEqual([
-      null,
-      null,
-      { monthly: 300, yearly: 2_500 },
+    expect(PLANS.starter.emailPack).toEqual({ emails: 5_000, price: 1_000 });
+    expect(PLANS.pro.emailPack).toEqual({ emails: 5_000, price: 1_000 });
+    const extra = { monthly: 300, yearly: 2_500 };
+    expect(plans.map((k) => PLANS[k].extraDomainPrice)).toEqual([null, null, extra]);
+    expect(plans.map((k) => PLANS[k].extraSeatPrice)).toEqual([null, extra, extra]);
+  });
+
+  it("Free has none of the paid features, Starter and Pro all of them", () => {
+    // Form passwords, QR designs and an email on every response are on every plan, so they
+    // are not in this list (owner, 2026-12-23).
+    expect(PAID_FEATURES).toEqual([
+      "redirect",
+      "previewImage",
+      "favicon",
+      "thankYouEmail",
+      "shippedEmails",
+      "feedbackDigest",
+      "mcp",
     ]);
+    expect(plans.map((k) => PLANS[k].features)).toEqual([[], PAID_FEATURES, PAID_FEATURES]);
   });
 
   it("each plan's key matches its entry", () => {
@@ -127,7 +141,6 @@ describe("can", () => {
 
   it("a limit of 0 refuses the first one", () => {
     expect(can("free", "domain.add", 0)).toMatchObject({ ok: false, limit: 0 });
-    expect(can("free", "webhook.create", 0)).toMatchObject({ ok: false, limit: 0 });
   });
 
   it("refuses a count that is not a count", () => {

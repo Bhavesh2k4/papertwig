@@ -2,40 +2,86 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 08b-mcp's exit gate: part 1 (the security review) merged (PR #115); the real
-Claude and ChatGPT runs on preview wait for the owner (and a friend). Slices 0 to 6 merged
-(PRs #108 to #114). **Next: Phase 9, the pricing check** (owner, 2026-12-23). The off
-switch was checked on preview (23 December). `papertwig-mcp-preview` is deployed with its
-`APP_URL`, `MCP_URL`, `MCP_SWITCH` and (cf, 23 December, owner approved) `OUTBOX_KEY`, the
-same value as the other preview Workers. Production's MCP stays off (`MCP_SWITCH` unset): once
-slice 6 (the audit) merges it may be turned on, with the owner's OK, its secrets and a
-production deploy. `MCP_URL` is set on `papertwig-app-preview` (cf, 23
-December, owner asked). Production's app Worker needs `MCP_URL`, and production's new
-`papertwig-mcp` its `APP_URL`, `MCP_URL`, `MCP_SWITCH` and `OUTBOX_KEY`, before the next production deploy.
-Migrations 0049 to 0052 reach preview and production with the next deploy. 08-testimonials is done: slices 1 to 8 and the exit gate merged (PRs #98 to
-#107, with Phase 7's exit gate).
-Migrations 0044 to 0048 reach preview and production with the next deploy. 07-acorn-feedback is done: slices 1a to 10 merged (PRs #85 to #96). Phase 7's migrations not yet applied there (0040 at least)
-reach production with the next deploy. Preview deploys failed from #93 to #100 (the jobs
-Worker lacked `VOTER_KEY` and `PAGES_URL`, so nothing deployed after #92, though each run
-migrated); both set on `papertwig-jobs-preview` with cf on 22 December (owner approved) and
-the #100 deploy re-run passed, smoke check included. Production's jobs Worker still lacks
-them, plus `ALERT_EMAIL`, the two `CUSTOM_HOSTNAMES_` values and the `DODO_` values: set
-them with cf before the next production deploy, or `cf deploy` fails the same way. Production still needs a deploy before about 28 December
-for the database sleep fix (Neon preview at about 80 of 100 compute hours on 22 December). Phase 6b is done (PRs #78 to #83); still open there, the owner
-adds and removes one seat on preview. The jobs Worker lets the database sleep (PR #84,
-merged; check Neon's Usage on preview). Phase 6's code is done (PRs #61 to #77); still open
-there, owner checks on preview: a switch down at the renewal, plans while Indian-card
-payments wait, checkout's policy links; its full test-mode run waits for Phase 12.
-Phase 8b (MCP server) planned (PR #69, merged).
-**Phase order** (owner, 2026-12-23; DECISIONS): after 8b MCP server, 9 pricing check,
-10 UI (a full revamp, item by item, until the owner says it is done), 11 templates, 12
-launch (last, now with the checks that were the old Phase 9's). Older notes below that say
-"Phase 9" mean the old Phase 9 (UI, checks and docs); those checks are now Phase 12's. **Production needs a deploy before
-about 28 December** (the database sleep fix), with its missing Worker secrets set first: a
-task of its own, whatever the phase.
-Phase 5 is closed (2026-12-16); its two unticked slice checks (webhook redirects to private
-addresses, contrast for every theme) are in Phase 12's checks. Migration 0024 reaches
-preview and production with the next deploy.
+**Current phase:** 9, the pricing check (`docs/phases/09-pricing-check.md`). Slices 1 and 2
+(research) are done and approved; slice 3 (new prices and limits) is built, and reaches
+production with its next deploy. Next: slice 4 (the owner applies for Amazon SES), then 5
+(release what a limit held back), 6 (the email pack) and 7 (send through SES).
+
+**Production needs a deploy before about 28 December** (the owner runs it). It still runs
+`132da23` from 16 December, whose jobs Worker never lets the database sleep (preview's Neon
+was at about 80 of its 100 hours on 22 December).
+
+- Secrets: set on the app, pages, jobs and mcp Workers on 23 December (owner asked), and
+  checked against each Worker's config. Blank on purpose, to fill in at launch (Phase 12): the
+  four `DODO_ADDON_*` ids (app, jobs) and the two `CUSTOM_HOSTNAMES_*` values (jobs).
+- `papertwig-mcp` exists now, switched off, so the deploy no longer stops before the app: its
+  first upload was by hand from `main` (`876cae0`) on 23 December (owner asked).
+- It applies migrations 0024 to 0052: read through, they only add or widen.
+- The Dodo keys (test and live) lack **Webhooks: Read**: after the deploy the billing check
+  emails `ALERT_EMAIL` once a day until the live key has it.
+
+**Preview** deploys itself from `main` and is current (migration 0052).
+
+**Still open from earlier phases** (all wait for the owner):
+
+- 8b: a real Claude and a real ChatGPT on preview. Production's MCP stays off until Phase 12.
+- 6b: add and remove one extra seat on preview.
+- 6: on preview, a switch down at the renewal, plans while Indian-card payments wait, and
+  checkout's policy links; the full test-mode run is Phase 12's.
+- 5: webhook redirects to private addresses, and contrast for every theme (Phase 12's checks).
+
+**Phase order** (owner, 2026-12-23; DECISIONS): 9 pricing check, 10 UI (a full revamp, item by
+item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
+checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
+
+## Phase 9 slice 3: the new prices and limits, 2026-12-23
+
+- In the code: `plans.ts` has the approved numbers, and the pricing and Plan pages show them,
+  now with workspaces, people and what one more costs. Prices: Starter $12 or $120 a year, Pro
+  $29 or $290, an extra person $3 or $25.
+- On every plan now: form passwords, QR code design, an email on every response. Free has one
+  webhook. The locks were taken out of the builder, the server actions, the public form, the
+  jobs Worker and the Webhooks page.
+- Docs: PRODUCT.md "Plans", HOW-IT-WORKS, ARCHITECTURE, COMMANDS, the customer docs' webhook
+  page, the phase file (slices 4 to 7) and Phase 12's launch list.
+- No migration, no new variable, no new dependency.
+- Tested: `pnpm check`, `pnpm typecheck`, `pnpm test` 2,329, `pnpm test:db` 718, `pnpm build`
+  and the full `pnpm e2e` 196, all passed. They cover the approved numbers and the paid
+  features (`entitlements.test.ts`), the comparison's rows (`plan-compare.test.ts`), one, three
+  and five webhooks with the next one refused, two at once included (`webhook.db.test.ts`), a
+  webhook and an owner's email but no thank-you for a response on Free, and nothing for spam
+  (`submit.test.ts`). In the browser, all on a Free account: a password, a QR design, an email
+  on every response and one webhook. Looked at 390px and 1440px: pricing, Plan, Webhooks,
+  Share.
+- `papertwig-mcp`'s first production upload, switched off: `/mcp` and its metadata answer 503,
+  its four values are set, and production's app, pricing page and docs still answer 200. (One
+  metadata request got Cloudflare's error 1104 seconds after the upload; the next eight were
+  right.)
+- Not tested: the prices in Dodo (the owner changes them; until then test mode still charges
+  the old ones), and a Free account's webhook reaching a real server (Phase 12).
+- Seen, not fixed: the Webhooks page counts one workspace while the limit covers the account
+  (slice 5); `builder/plan-badge.tsx` has been unused since before this slice; the bare
+  `papertwig.link` has no DNS record, so it opens nothing (projects' addresses on it work).
+
+## Phase 9 slices 1 and 2: prices, limits and unit costs, 2026-12-23
+
+- `docs/research/microeconomics.md`: 29 rivals' prices (each vendor's page read that day);
+  what every paid service costs us; an account, and 1 to 10,000 users, at four levels of use
+  on Resend and on Cloudflare's email; whether we need a free plan; every limit and paid
+  feature classed as a hard cost, a value gate or friction. `limits-and-costs.md` points to it.
+- Approved (owner, 2026-12-23): Starter $12, Pro $29, an extra person $3, 250 emails on Free
+  (not the 500 first proposed), and the rest of the table in its section 10.
+- Email service: Amazon SES (owner, 2026-12-23), once AWS approves the account (slices 4 and 7).
+- Corrected the same day: Resend sells bigger plans ($35 for 100,000), so its cost above about
+  66,000 emails a month was overstated.
+- Found (its section 9, "Needs code"): an upgrade doesn't bring back hidden responses or held
+  confirmations; the testimonial form closes at the limit; the email pack is never sold. Now
+  slices 5 and 6.
+- Documents only. No migration, no new variable, no new dependency.
+- Measured: bytes per row and database time, in a throwaway local database (dropped).
+- Assumed, not measured: how much people use (no customers yet), the size of a log line,
+  Neon's speed. Not confirmed: whether Dodo's fee is taken on the total with tax, and
+  Cloudflare's daily email limit.
 
 ## Phase 8b exit gate, part 1: the security review, 2026-12-23
 

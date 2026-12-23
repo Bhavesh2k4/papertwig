@@ -41,7 +41,6 @@ export const WEBHOOK_LOG_SIZE = 50;
 export const WEBHOOK_ERRORS = {
   url: "Enter an https:// address on the public internet, such as https://example.com/hooks.",
   limit: "Your plan's webhooks are all in use. Delete one first, or upgrade.",
-  plan: "Webhooks come with Starter and Pro.",
   notFound: "That webhook is gone. Reload the page.",
   notAllowed: "Only the workspace owner can change webhooks.",
   replay: "Only a finished delivery can be sent again.",
@@ -69,5 +68,4 @@ export const DELIVERY_ERROR_LABELS: Readonly<Record<string, string>> = {
   blocked_address: "The host resolves to a private or local address",
   url: "The address is not allowed",
   inactive: "The webhook was turned off",
-  plan: "The plan has no webhooks",
 };

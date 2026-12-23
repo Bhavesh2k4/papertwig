@@ -39,6 +39,6 @@ describe("invites", () => {
     expect(seatAllowance("free", 4)).toBe(0);
     expect(seatAllowance("starter", 0)).toBe(3);
     expect(seatAllowance("starter", 2)).toBe(5);
-    expect(seatAllowance("pro", 1)).toBe(6);
+    expect(seatAllowance("pro", 1)).toBe(11);
   });
 });

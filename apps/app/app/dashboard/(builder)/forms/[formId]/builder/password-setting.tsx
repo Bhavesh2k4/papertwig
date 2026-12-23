@@ -1,35 +1,25 @@
 "use client";
 
 import { FORM_LIMITS } from "@papertwig/core/form-rules";
-import { hasFeature, type PlanKey } from "@papertwig/core/plans";
 import { Button } from "@papertwig/ui/components/button";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
 import { useId, useState } from "react";
 import { setPasswordAction } from "../actions";
-import { HelpTip, PlanTag } from "./controls";
+import { HelpTip } from "./controls";
 
 const PASSWORD_MIN = FORM_LIMITS.passwordMinChars;
 const PASSWORD_MAX = FORM_LIMITS.passwordMaxChars;
 
-// A form's password (Starter and up), a row of the Access card. Saved at once on the server, as a hash; it is never
-// shown again, so "Change" asks for a new one. Removing it works on every plan.
-export function PasswordSetting({
-  formId,
-  plan,
-  initial,
-}: {
-  formId: string;
-  plan: PlanKey;
-  initial: boolean;
-}) {
+// A form's password, a row of the Access card. Saved at once on the server, as a hash; it is
+// never shown again, so "Change" asks for a new one.
+export function PasswordSetting({ formId, initial }: { formId: string; initial: boolean }) {
   const [on, setOn] = useState(initial);
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ bad: boolean; text: string } | null>(null);
-  const allowed = hasFeature(plan, "password");
   const id = useId();
 
   const save = async (password: string | null) => {
@@ -46,32 +36,27 @@ export function PasswordSetting({
     setNote({ bad: false, text: result.hasPassword ? "Password saved." : "Password removed." });
   };
 
-  const adding = editing || (!on && allowed && open);
+  const adding = editing || (!on && open);
   return (
     <div className="grid gap-3">
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
         <span className="inline-flex items-center gap-1.5 text-sm">
           Password
-          <PlanTag feature="password" />
           <HelpTip label="Password">
             Visitors type it before they see the questions. Applies at once, not on publish.
           </HelpTip>
         </span>
-        {!allowed && !on ? (
-          <span className="text-xs text-subtle-foreground">Upgrade to add a password.</span>
-        ) : adding ? null : on ? (
+        {adding ? null : on ? (
           <span className="flex gap-2">
-            {allowed ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-[30px]"
-                onClick={() => setEditing(true)}
-                disabled={busy}
-              >
-                Change
-              </Button>
-            ) : null}
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-[30px]"
+              onClick={() => setEditing(true)}
+              disabled={busy}
+            >
+              Change
+            </Button>
             <Button
               variant="ghost"
               size="sm"

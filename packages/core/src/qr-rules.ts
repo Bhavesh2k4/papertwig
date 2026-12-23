@@ -3,11 +3,11 @@
 // preview and both downloads are the same picture. The code always holds the link the
 // server worked out for the form, never text the owner typed.
 //
-// Free gets the plain code. Starter and up may style it (`qrStyle` in plans.ts): shapes,
-// colours, a caption and a logo. Every style qr.ts's `QrStyle` accepts still scans: dark
-// on light at 7:1 or more, a four-module quiet zone always, and a logo forces error
-// correction H and covers at most 22% of the code's width. No Zod here, so the builder
-// (a client component) may import it (ARCHITECTURE.md, Performance).
+// Every plan may style it (owner, 2026-12-23): shapes, colours, a caption and a logo. Every
+// style qr.ts's `QrStyle` accepts still scans: dark on light at 7:1 or more, a four-module
+// quiet zone always, and a logo forces error correction H and covers at most 22% of the
+// code's width. No Zod here, so the builder (a client component) may import it
+// (ARCHITECTURE.md, Performance).
 
 /// <reference path="./qrcode-core.d.ts" />
 import { create } from "qrcode/lib/core/qrcode.js";
@@ -31,7 +31,6 @@ const MIN_CONTRAST = 7;
 export const QR_ERRORS = {
   contrast: "Pick colours with more contrast, or phones may not read the code.",
   inverted: "Use dark dots on a light background. Many phones cannot read light on dark.",
-  plan: "Designing the QR code needs the Starter plan or above.",
   logo: "That logo is not one of this form's pictures. Upload it again.",
 } as const;
 
@@ -56,7 +55,7 @@ export function colourProblem(colour: string, background: string): string | null
   return null;
 }
 
-/** The plain code every plan gets. */
+/** The plain code, until a design is saved. */
 export const PLAIN_QR: QrStyle = {
   dots: "square",
   corners: "square",
@@ -67,7 +66,7 @@ export const PLAIN_QR: QrStyle = {
   logoId: null,
 };
 
-/** Starting points for paid plans, from the theme's palette (packages/ui theme.css). */
+/** Starting points, from the theme's palette (packages/ui theme.css). */
 export const QR_PRESETS: readonly { name: string; style: QrStyle }[] = [
   { name: "Classic", style: PLAIN_QR },
   {

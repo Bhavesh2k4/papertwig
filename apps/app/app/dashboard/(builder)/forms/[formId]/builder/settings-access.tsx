@@ -5,7 +5,6 @@ import { EMBED_SITE_PROBLEM, embedSitesProblem } from "@papertwig/core/embed-sit
 import { settingsOf } from "@papertwig/core/form-access";
 import { setSettings } from "@papertwig/core/form-edit";
 import { FORM_LIMITS as L } from "@papertwig/core/form-rules";
-import type { PlanKey } from "@papertwig/core/plans";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
 import { useId, useState } from "react";
@@ -19,13 +18,11 @@ export function AccessSettings({
   formId,
   draft,
   edit,
-  plan,
   hasPassword,
 }: {
   formId: string;
   draft: FormDefinition;
   edit: Edit;
-  plan: PlanKey;
   hasPassword: boolean;
 }) {
   const s = settingsOf(draft);
@@ -72,7 +69,7 @@ export function AccessSettings({
         onChange={(on) => set({ onePerPerson: on || undefined })}
         hint="Uses a browser cookie, so a private window can answer again."
       />
-      <PasswordSetting formId={formId} plan={plan} initial={hasPassword} />
+      <PasswordSetting formId={formId} initial={hasPassword} />
       <EmbedSites
         sites={s.embedSites}
         onChange={(sites) => set({ embedSites: sites.length > 0 ? sites : undefined })}

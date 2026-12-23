@@ -514,8 +514,6 @@ async function sendWebhooks(db: Db, later: Later, prune: boolean): Promise<void>
     claim: () => claimDueDeliveries(db, WEBHOOK_BATCH, WEBHOOK_HOLD_MS),
     read: (d) => readDeliveryTarget(db, key, pagesSite, d),
     finish: (d, outcome) => finishDelivery(db, d, outcome),
-    planAllows: async (workspaceId) =>
-      PLANS[await workspacePlan(db, workspaceId)].limits.webhooks > 0,
     fetch: (input, init) => fetch(input, init),
     now: () => new Date(),
   });

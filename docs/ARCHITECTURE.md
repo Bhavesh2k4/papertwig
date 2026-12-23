@@ -202,7 +202,9 @@ waits for the owners' daily summary (`alerted_at` null). At 08:00 UTC the jobs W
 writes one `workspace.response_digest` outbox row per workspace with waiting responses and
 enqueues them; each job takes that workspace's waiting responses (marking `alerted_at`,
 inside a savepoint) and emails its verified owners once. A failed email puts the responses
-back for the retry or the next day. Instant alerts for paid plans come in Phase 6.
+back for the retry or the next day. A form can also email its owners on every response
+(every plan, off by default) and thank the responder (paid plans): `response.notify` and
+`response.thank_you` outbox rows, each email taken from the month's allowance.
 
 **Logic.** A form's logic is part of its versioned schema: rules with conditions,
 forward jumps, variables and calculations, scores and endings. Jumps only point
@@ -358,14 +360,13 @@ and 100% the dashboard shows a banner and the owners get one email each month.
 (`standardwebhooks`; secrets `whsec_` and 32 random bytes). HTTPS only, no redirects,
 reject private, loopback and link-local targets, 10-second timeout, exponential backoff,
 dead-letter after the last attempt. Settings › Webhooks (`/dashboard/settings/webhooks`,
-owner only): add (within `plans.ts` `webhooks`; Free has none), turn off or on, new
+owner only): add (within `plans.ts` `webhooks`), turn off or on, new
 secret (shown once, replaces the old at once), delete, and each endpoint's last 50
 deliveries with "Send again" for a finished one (same `webhook-id`). Each endpoint
 takes the events ticked in "Choose events" (`webhook_endpoint.events`, Phase 7 slice 10).
 `form.response.created`: an accepted response to a form or waitlist (not spam, not over
 the cap, not a waitlist rejoin). The submit transaction writes a `webhook.fanout` outbox
-row only when the plan has webhooks and an endpoint that takes responses and receives the
-form is on; its job
+row only when an endpoint that takes responses and receives the form is on; its job
 adds one pending `webhook_delivery` per active endpoint within the plan (the oldest) that
 receives the response's form. An endpoint receives all forms (`all_forms`, the default) or
 only those in `webhook_endpoint_form` (Phase 5b): chosen on Settings › Webhooks ("Choose
@@ -406,16 +407,15 @@ minute 30 of each hour.
 code for its link, drawn in the browser as SVG by core `renderQrSvg` (`qr-rules.ts`; the
 grid from `qrcode`'s encoder, `lib/core/qrcode.js` only, so no Node renderers are
 bundled), and downloads it as SVG or as a 1024 or 2048 px PNG drawn from that SVG. The
-code holds only the form's link as the server works it out. Starter and up may design it
-(`qrStyle` in `plans.ts`): presets, dot and corner shapes, colours, a caption band and a
+code holds only the form's link as the server works it out. Every plan may design it
+(owner, 2026-12-23): presets, dot and corner shapes, colours, a caption band and a
 logo, saved in `form.qr_style` at once (Server Action, core `checkQrSave`, db
 `saveQrStyle`). Every accepted design scans: dark on light at 7:1 or more, a four-module
 quiet zone, timing and alignment modules always square, and a logo forces error correction
 H and covers at most 22% of the width (the dots under it are left out). The logo is one of
 the form's own pictures (checked on save); the browser reads it from the pages host (CORS,
-above), redraws it as PNG and embeds it in the SVG, so the download stands alone. Free,
-or a workspace that drops to Free, gets the plain black-on-white code; a saved design is
-kept but not drawn.
+above), redraws it as PNG and embeds it in the SVG, so the download stands alone. Without a
+saved design it is the plain black-on-white code.
 
 **Themes** (Phase 5 slice 6). A form's `settings.theme` (in the definition, so it is
 versioned and goes live at the next publish) holds an optional background and button colour

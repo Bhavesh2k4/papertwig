@@ -127,17 +127,15 @@ export function withPlan(def: FormDefinition, plan: PlanKey): FormDefinition {
   const image = hasFeature(plan, "previewImage");
   const favicon = hasFeature(plan, "favicon");
   const badge = PLANS[plan].badgeRemovable;
-  const notify = hasFeature(plan, "instantEmails");
   const thankYou = hasFeature(plan, "thankYouEmail");
-  if (redirect && image && favicon && badge && notify && thankYou) return def;
+  if (redirect && image && favicon && badge && thankYou) return def;
   const endings = def.endings?.map(({ redirect: r, ...e }) =>
     redirect && r ? { ...e, redirect: r } : e,
   );
   const settings = def.settings && {
     ...def.settings,
     badge: badge ? def.settings.badge : undefined,
-    // Emails stop on a plan without them; what was set is kept for an upgrade.
-    notify: notify ? def.settings.notify : undefined,
+    // The thank-you stops on a plan without it; what was set is kept for an upgrade.
     thankYou: thankYou ? def.settings.thankYou : undefined,
     preview: def.settings.preview && {
       ...def.settings.preview,

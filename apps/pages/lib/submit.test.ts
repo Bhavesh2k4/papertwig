@@ -177,6 +177,7 @@ describe("handleSubmit", () => {
       uploads: [{ questionId: "cv", ids: [FILE] }],
       responsesLimit: PLANS.free.limits.responses,
       submissionFileBytes: PLANS.free.limits.submissionFileBytes,
+      webhooks: { key: expect.any(CryptoKey) },
       now: NOW,
     });
   });
@@ -333,15 +334,14 @@ describe("handleSubmit and webhooks", () => {
   const storeArg = (d: { store: unknown }) =>
     (d.store as ReturnType<typeof vi.fn>).mock.calls[0]?.[1] as { webhooks?: { key: CryptoKey } };
 
-  it("asks for no webhook job on a plan without webhooks", async () => {
+  it("asks for no webhook job for spam", async () => {
     const d = deps();
-    await handleSubmit(request(valid), d);
+    await handleSubmit(request({ ...valid, website: "https://spam.example" }), d);
     expect(storeArg(d).webhooks).toBeUndefined();
   });
 
-  it("passes the key on a plan with webhooks and wakes the jobs Worker for the job", async () => {
+  it("passes the key, on Free too, and wakes the jobs Worker for the job", async () => {
     const d = deps({
-      plan: vi.fn(async () => "starter" as const),
       store: vi.fn(
         async (): Promise<StoreSubmissionResult> => ({
           ok: true,
@@ -413,8 +413,11 @@ describe("handleSubmit's response emails (slice 4b)", () => {
     expect((await run(form({}), { mail: "ada@example.com" })).emails).toBeUndefined();
   });
 
-  it("asks for nothing on Free (withPlan drops them) or for spam", async () => {
-    expect((await run(form(both), { mail: "ada@example.com" }, "free")).emails).toBeUndefined();
+  it("asks for the owners' email but no thank-you on Free, and for nothing for spam", async () => {
+    expect((await run(form(both), { mail: "ada@example.com" }, "free")).emails).toMatchObject({
+      notify: true,
+      thankYou: false,
+    });
     const spam = await run(
       form(both),
       { mail: "ada@example.com" },
@@ -633,7 +636,6 @@ describe("handleSubmit on a waitlist", () => {
     const d = deps({ store });
     await handleSubmit(request({ ...valid, ref: "0123abcdef" }), d);
     expect(sent(store)).toBeUndefined();
-    expect(d.outboxKey).not.toHaveBeenCalled();
   });
 
   it("passes a link's ref code, read in lower case; a bad or missing one is null", async () => {

@@ -35,7 +35,7 @@ const count = (n: number) => (n === 0 ? "None" : number.format(n));
 
 export type Price = { amount: string; per: string; note: string | null };
 
-/** "$84 a year", "$7 a month, billed yearly"; Free is "$0" either way. */
+/** "$120 a year", "$10 a month, billed yearly"; Free is "$0" either way. */
 export function priceOf(plan: Plan, interval: BillingInterval): Price {
   if (plan.price.monthly === 0) return { amount: "$0", per: "forever", note: null };
   if (interval === "monthly") {
@@ -48,32 +48,41 @@ export function priceOf(plan: Plan, interval: BillingInterval): Price {
   };
 }
 
+/** A count, and what more of it costs when the plan sells more: "3, then $3 a month…". */
+function countOrMore(n: number, more: Plan["extraSeatPrice"]): string {
+  if (!more) return count(n);
+  return `${count(n)}, then ${dollars(more.monthly)} a month or ${dollars(more.yearly)} a year each`;
+}
+
+/** What every plan has, Free too (owner, 2026-12-23), listed beside what only some have. */
+const ON_EVERY_PLAN = ["Password on a form", "QR code design", "Email on every response"];
+
 export type Line = { label: string; value: string; included: boolean };
 
 /** The rows every plan card shows, in the same order, so they can be compared. */
 export function linesOf(plan: Plan): Line[] {
   const l = plan.limits;
-  const paid = plan.features.length > 0;
   return [
+    { label: "Workspaces", value: count(l.workspaces), included: true },
     { label: "Projects", value: count(l.projects), included: true },
+    {
+      label: "People you invite",
+      value: countOrMore(l.invites, plan.extraSeatPrice),
+      included: l.invites > 0,
+    },
     { label: "Responses a month", value: count(l.responses), included: true },
     { label: "Page and widget views a month", value: count(l.views), included: true },
-    {
-      label: "Emails a month",
-      value: paid ? count(l.emails) : `${count(l.emails)}, for verification only`,
-      included: true,
-    },
+    { label: "Emails a month", value: count(l.emails), included: true },
     { label: "Testimonials", value: count(l.testimonials), included: true },
     {
       label: "Custom domains",
-      value: plan.extraDomainPrice
-        ? `${count(l.customDomains)}, then ${dollars(plan.extraDomainPrice.monthly)} a month or ${dollars(plan.extraDomainPrice.yearly)} a year each`
-        : count(l.customDomains),
+      value: countOrMore(l.customDomains, plan.extraDomainPrice),
       included: l.customDomains > 0,
     },
-    { label: "Webhooks", value: count(l.webhooks), included: l.webhooks > 0 },
+    { label: "Webhooks", value: count(l.webhooks), included: true },
     { label: "File storage", value: size(l.storageBytes), included: true },
     { label: "Largest file", value: size(l.fileBytes), included: true },
+    ...ON_EVERY_PLAN.map((label) => ({ label, value: "Included", included: true })),
     {
       label: "“Made with papertwig” badge",
       value: plan.badgeRemovable ? "Removable" : "Always shown",

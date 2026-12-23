@@ -176,8 +176,7 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
     waitlist: spam
       ? undefined
       : await waitlistJoin(target, definition, answers, origin, input.data.ref, deps),
-    // Only plans with webhooks pay for the store's endpoint check (Phase 5 slice 4).
-    webhooks: limits.webhooks > 0 ? { key: await deps.outboxKey() } : undefined,
+    webhooks: spam ? undefined : { key: await deps.outboxKey() },
     emails: spam ? undefined : await responseEmails(target, definition, plan, answers, deps),
     now,
   });

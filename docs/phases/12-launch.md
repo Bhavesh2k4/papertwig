@@ -24,7 +24,27 @@ written in PROGRESS. A failure becomes a fix in this phase. They are done on the
 UI (after Phase 10's revamp), except production's Worker secrets, which the next production
 deploy needs.
 
-**Emails (real ones, through Resend)**
+**Paid services and production settings** (owner, 2026-12-23: Workers Paid and Neon's paid
+plan at launch; prices in `docs/research/microeconomics.md` section 3)
+
+- [ ] **Cloudflare Workers Paid**, $5 a month (dashboard › Workers & Pages › Plans). Then set
+      `VOTE_REBUILD_SECONDS` to 60 (free KV allows 1,000 writes a day) and try a large export.
+- [ ] **Neon's Launch plan**, no monthly fee, pay for use (console › the organization ›
+      Billing › Change plan). On the same page: Spending limit › Set spending limit, with
+      **Only send email alerts**; "Suspend projects" would take every form offline. Cap the
+      compute's largest size, then restart it, or the new limits don't apply. Then
+      `CHECK_EVERY_MINUTES` may go down to 10 (COMMANDS.md "Jobs schedule").
+- [ ] **Extra domains and extra people on sale in production:** create four live add-ons in
+      Dodo ($3 a month and $25 a year each; domains on Pro, people on Starter and Pro) and set
+      their ids on the app and jobs Workers (blank since 2026-12-23, so not on sale). The same
+      for the email pack (Phase 9 slice 6).
+- [ ] **Customers' own domains in production:** set up the `papertwig.link` zone (COMMANDS.md
+      "Custom domains") and the jobs Worker's two `CUSTOM_HOSTNAMES_` values (blank since
+      2026-12-23, so a domain added there stays waiting).
+- [ ] **AI apps in production:** give the MCP Worker the domain `mcp.papertwig.com` in its
+      `cloudflare.config.ts` and set `MCP_SWITCH` to `on` (it starts switched off).
+
+**Emails (real ones, through SES after Phase 9 slice 7, else Resend)**
 
 - [ ] Sign-in link: arrives, looks right in Gmail, Apple Mail and Outlook (images
       attached), opens and signs in; an expired link (over 10 minutes) says so.
@@ -43,10 +63,8 @@ deploy needs.
       after the hourly roll-up; the owner's own visits do not count. The same for a
       testimonial wall's views, hosted and embedded, on its page and the walls list
       (Phase 8 exit gate).
-- [ ] Production's jobs Worker has `VOTER_KEY`, `PAGES_URL`, `ALERT_EMAIL`, the two
-      `CUSTOM_HOSTNAMES_` values and the `DODO_` values (set with cf, owner approving)
-      before its next deploy, or `cf deploy` fails as preview's did from #93 to #100
-      (Phase 8 exit gate; PROGRESS).
+- [x] Production's app, pages and jobs Workers have every secret the next deploy needs (set
+      with cf on 2026-12-23, owner asked; PROGRESS lists the blank ones).
 - [ ] Waitlist positions filled in by the jobs Worker on preview.
 - [ ] Large CSV and JSON exports on Workers (Free plan limits; may need Workers Paid).
 - [ ] Rate limits on preview: sign-in links (5 a minute), submits.
@@ -79,7 +97,7 @@ deploy needs.
 
 - [ ] Free, Starter and Pro each enforce their own limits, across all of an account's
       workspaces (Phase 6b).
-- [ ] The logo in a QR PNG on a deployed pages host (paid workspaces only).
+- [ ] The logo in a QR PNG on a deployed pages host.
 
 ### Docs
 

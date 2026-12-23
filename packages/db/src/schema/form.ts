@@ -42,14 +42,13 @@ export const form = pgTable(
     draftRevision: integer("draft_revision").notNull().default(0),
     publishedVersionId: uuid("published_version_id"),
     /**
-     * A visitor must type this password to see the form (paid plans; core form-password).
+     * A visitor must type this password to see the form (core form-password).
      * PBKDF2, never the password. Not versioned: setting or removing it applies at once.
      */
     passwordHash: text("password_hash"),
     /**
      * The QR code's design on the Share tab (Phase 5 slice 5; core qr.ts QrStyle), or null
-     * for the plain code. Not versioned: saving applies at once. Drawn only while the plan
-     * has `qrStyle`.
+     * for the plain code. Not versioned: saving applies at once.
      */
     qrStyle: jsonb("qr_style"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

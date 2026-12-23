@@ -22,7 +22,6 @@ import { ChevronDownIcon, ExternalLinkIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { withWorkspace } from "@/lib/server.ts";
-import { UpgradeButton } from "../../../upgrade-button";
 import { Group, Row } from "../rows";
 import { EventsPicker, type PickableForm } from "./events-picker";
 import { AddWebhookForm, EndpointActions, ReplayButton } from "./webhook-forms";
@@ -113,7 +112,7 @@ function aboutLine(line: WebhookDeliveryLine): string {
     : ABOUT[line.event];
 }
 
-function DeliveryLog({ lines, canReplay }: { lines: WebhookDeliveryLine[]; canReplay: boolean }) {
+function DeliveryLog({ lines }: { lines: WebhookDeliveryLine[] }) {
   if (lines.length === 0) {
     return <p className="px-5 py-3.5 text-sm text-muted-foreground">No deliveries yet.</p>;
   }
@@ -147,7 +146,7 @@ function DeliveryLog({ lines, canReplay }: { lines: WebhookDeliveryLine[]; canRe
             {line.attempts > 1 ? ` · ${line.attempts} tries` : ""}
           </span>
           <span className="col-start-3 row-span-2 row-start-1 sm:col-start-auto sm:row-span-1 sm:row-start-auto">
-            {canReplay && line.status !== "pending" && line.status !== "gone" ? (
+            {line.status !== "pending" && line.status !== "gone" ? (
               <ReplayButton id={line.id} />
             ) : null}
           </span>
@@ -189,18 +188,11 @@ export default async function WebhooksPage() {
           title="Endpoints"
           description="New responses and feedback go to your server as signed POST requests."
         >
-          {limit === 0 ? (
-            <span className="flex items-center gap-3 text-sm text-muted-foreground">
-              Starter and Pro only
-              <UpgradeButton owner />
-            </span>
-          ) : (
-            <span className="text-sm text-muted-foreground tabular-nums">
-              {endpoints.length} of {limit}
-            </span>
-          )}
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {endpoints.length} of {limit}
+          </span>
         </Row>
-        {limit > 0 ? <AddWebhookForm full={endpoints.length >= limit} /> : null}
+        <AddWebhookForm full={endpoints.length >= limit} />
       </Group>
 
       {endpoints.map((e) => {
@@ -240,7 +232,7 @@ export default async function WebhooksPage() {
                 <EndpointActions id={e.id} active={e.active} />
               </div>
             </div>
-            <DeliveryLog lines={logs.get(e.id) ?? []} canReplay={limit > 0} />
+            <DeliveryLog lines={logs.get(e.id) ?? []} />
           </section>
         );
       })}

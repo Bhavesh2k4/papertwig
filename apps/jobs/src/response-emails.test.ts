@@ -87,12 +87,18 @@ describe("response.notify handler (slice 4b)", () => {
     expect(t.takeEmail).toHaveBeenCalledTimes(2);
   });
 
-  it("sends nothing when gone, not accepted, switched off, or on Free after a downgrade", async () => {
+  it("emails on Free too, from the month's emails (owner, 2026-12-23)", async () => {
+    const t = setup({ planKey: "free" });
+    await t.handlers["response.notify"](job("response.notify"), tx);
+    expect(t.send).toHaveBeenCalledTimes(2);
+    expect(t.takeEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends nothing when gone, not accepted or switched off", async () => {
     for (const t of [
       setup({ found: null }),
       setup({ found: response({ status: "spam" }) }),
       setup({ found: response({ schema: definition({}) }) }),
-      setup({ planKey: "free" }),
     ]) {
       await t.handlers["response.notify"](job("response.notify"), tx);
       expect(t.send).not.toHaveBeenCalled();

@@ -228,7 +228,7 @@ billing, workspaces and invites, file downloads.
       exit gate".)
 - [ ] A real Claude and a real ChatGPT connect on preview, build a form draft, publish it
       after the confirm, and read its responses.
-- [ ] The off switch stops MCP and nothing else.
+- [x] The off switch stops MCP and nothing else. (Checked on preview, 2026-12-23.)
 
 **Not now:** a public REST API, API keys, deleting, webhooks or emails through MCP, Free
 plan access, listing in the Claude and ChatGPT directories (after launch).

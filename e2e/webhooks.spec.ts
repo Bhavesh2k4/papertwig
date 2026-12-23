@@ -8,15 +8,12 @@ import {
   PHONE,
   publish,
   query,
-  subscribe,
   visit,
 } from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
-// Phase 5 slice 4: Settings › Webhooks. New workspaces are on Free (no webhooks), so each test
-// puts its workspace on Starter (one webhook) through SQL, as billing's webhook will. Endpoints
-// with a delivery log are set up through SQL; what Free sees is covered by the unit tests of
-// the plan checks.
+// Phase 5 slice 4: Settings › Webhooks, on Free, which has one webhook (owner, 2026-12-23).
+// Endpoints with a delivery log are set up through SQL.
 
 const SETTINGS = `${app}/dashboard/settings`;
 const WEBHOOKS = `${SETTINGS}/webhooks`;
@@ -31,7 +28,6 @@ async function signInNew(page: Page): Promise<string> {
   expect((await requestLink(page.request, email, ip)).status()).toBe(303);
   await page.goto(await magicLinkFor(email));
   await expect(page).toHaveURL(`${app}/dashboard/projects`);
-  await subscribe(page, "starter");
   return email;
 }
 
@@ -72,7 +68,7 @@ async function addDelivery(
   );
 }
 
-test("Starter adds its one webhook and sees the secret once", async ({ page }) => {
+test("Free adds its one webhook and sees the secret once", async ({ page }) => {
   await signInNew(page);
   await page.goto(SETTINGS);
   const tabs = page.getByRole("navigation", { name: "Settings sections" });
@@ -170,7 +166,7 @@ test("an endpoint's log, turning it off, deleting it, and nothing for another wo
   expect(left[0]?.n).toBe(0);
 });
 
-test("on Starter a new response writes one webhook job", async ({ page, context }) => {
+test("on Free a new response writes one webhook job", async ({ page, context }) => {
   const email = await signInNew(page);
   const ws = await workspaceOf(email);
   await addEndpoint(ws);

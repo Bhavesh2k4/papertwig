@@ -121,7 +121,7 @@ test("an extra seat makes room for one more invite", async ({ page }) => {
   const main = page.getByRole("main");
   await expect(
     main.getByText(
-      "Starter includes 3 seats for people you invite. You have 1 more, at $10.00 a month each.",
+      "Starter includes 3 seats for people you invite. You have 1 more, at $3.00 a month each.",
     ),
   ).toBeVisible();
   const seats = main.getByRole("group", { name: "Extra seats" });

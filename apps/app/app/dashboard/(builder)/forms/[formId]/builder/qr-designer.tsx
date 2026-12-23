@@ -1,7 +1,6 @@
 "use client";
 
 import { FORM_LIMITS } from "@papertwig/core/form-rules";
-import { hasFeature, type PlanKey } from "@papertwig/core/plans";
 import {
   colourProblem,
   PLAIN_QR,
@@ -18,14 +17,14 @@ import { DownloadIcon, LoaderIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { NativeSelect } from "../../../../(app)/forms/native-select";
 import { saveQrStyleAction } from "../actions";
-import { PlanTag, SelectField, TextField } from "./controls";
+import { SelectField, TextField } from "./controls";
 import { pictureUrl, uploadPicture, useBuilderFiles } from "./files";
 import { downloadPng, downloadSvg, readLogo, svgDataUrl } from "./qr-files";
 
 // The Share tab's QR code (Phase 5 slice 5): a preview of the code for the form's link,
-// SVG and PNG downloads, and on Starter and up a designer (presets, shapes, colours, a
-// caption, a logo from the form's pictures). Colours that would not scan show a message,
-// and the preview and downloads keep the last design that scans. Saving applies at once.
+// SVG and PNG downloads, and a designer (presets, shapes, colours, a caption, a logo from
+// the form's pictures). Colours that would not scan show a message, and the preview and
+// downloads keep the last design that scans. Saving applies at once.
 
 const DOT_NAMES = { square: "Square", rounded: "Rounded", dots: "Dots", classy: "Classy" };
 const CORNER_NAMES = { square: "Square", rounded: "Rounded", circle: "Circle" };
@@ -39,16 +38,13 @@ const problemsOf = (s: QrStyle) => ({
 
 export function QrCode({
   url,
-  plan,
   saved: initial,
 }: {
   url: string;
-  plan: PlanKey;
   /** The design to start from: the saved one, or the plain code (server checked). */
   saved: QrStyle;
 }) {
   const files = useBuilderFiles();
-  const canDesign = hasFeature(plan, "qrStyle");
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(initial);
   const [shown, setShown] = useState(initial);
@@ -141,91 +137,84 @@ export function QrCode({
         </div>
       </div>
 
-      {canDesign ? (
-        <div className="grid content-start gap-1">
-          <Presets current={draft} onPick={(style) => change({ ...style, logoId: draft.logoId })} />
-          <SelectField
-            label="Dots"
-            value={draft.dots}
-            onChange={(v) => change({ dots: QR_DOTS.find((d) => d === v) ?? "square" })}
+      <div className="grid content-start gap-1">
+        <Presets current={draft} onPick={(style) => change({ ...style, logoId: draft.logoId })} />
+        <SelectField
+          label="Dots"
+          value={draft.dots}
+          onChange={(v) => change({ dots: QR_DOTS.find((d) => d === v) ?? "square" })}
+        >
+          {QR_DOTS.map((d) => (
+            <option key={d} value={d}>
+              {DOT_NAMES[d]}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="Corners"
+          value={draft.corners}
+          onChange={(v) => change({ corners: QR_CORNERS.find((c) => c === v) ?? "square" })}
+        >
+          {QR_CORNERS.map((c) => (
+            <option key={c} value={c}>
+              {CORNER_NAMES[c]}
+            </option>
+          ))}
+        </SelectField>
+        <ColourField
+          label="Dot colour"
+          value={draft.dotColor}
+          onChange={(dotColor) => change({ dotColor })}
+          problem={problems.dotColor}
+        />
+        <ColourField
+          label="Corner colour"
+          value={draft.cornerColor}
+          onChange={(cornerColor) => change({ cornerColor })}
+          problem={problems.cornerColor}
+        />
+        <ColourField
+          label="Background"
+          value={draft.background}
+          onChange={(background) => change({ background })}
+        />
+        <TextField
+          label="Caption"
+          inline
+          value={draft.caption}
+          maxLength={QR_CAPTION_MAX}
+          placeholder="None"
+          hint="Shown in a band under the code, like “Scan me”."
+          onChange={(caption) => change({ caption: caption.replace(/[\r\n]/g, " ") })}
+        />
+        <LogoRow
+          logoId={draft.logoId}
+          busy={busy === "upload"}
+          onBusy={(b) => setBusy(b ? "upload" : "")}
+          onMessage={setMessage}
+          onChange={(logoId) => change({ logoId })}
+        />
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            disabled={!dirty || !scans || busy !== ""}
+            onClick={() => void save(draft)}
           >
-            {QR_DOTS.map((d) => (
-              <option key={d} value={d}>
-                {DOT_NAMES[d]}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            label="Corners"
-            value={draft.corners}
-            onChange={(v) => change({ corners: QR_CORNERS.find((c) => c === v) ?? "square" })}
+            {busy === "save" ? <LoaderIcon aria-hidden className="animate-spin" /> : null}
+            Save design
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy !== ""}
+            onClick={() => void save(null)}
           >
-            {QR_CORNERS.map((c) => (
-              <option key={c} value={c}>
-                {CORNER_NAMES[c]}
-              </option>
-            ))}
-          </SelectField>
-          <ColourField
-            label="Dot colour"
-            value={draft.dotColor}
-            onChange={(dotColor) => change({ dotColor })}
-            problem={problems.dotColor}
-          />
-          <ColourField
-            label="Corner colour"
-            value={draft.cornerColor}
-            onChange={(cornerColor) => change({ cornerColor })}
-            problem={problems.cornerColor}
-          />
-          <ColourField
-            label="Background"
-            value={draft.background}
-            onChange={(background) => change({ background })}
-          />
-          <TextField
-            label="Caption"
-            inline
-            value={draft.caption}
-            maxLength={QR_CAPTION_MAX}
-            placeholder="None"
-            hint="Shown in a band under the code, like “Scan me”."
-            onChange={(caption) => change({ caption: caption.replace(/[\r\n]/g, " ") })}
-          />
-          <LogoRow
-            logoId={draft.logoId}
-            busy={busy === "upload"}
-            onBusy={(b) => setBusy(b ? "upload" : "")}
-            onMessage={setMessage}
-            onChange={(logoId) => change({ logoId })}
-          />
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              disabled={!dirty || !scans || busy !== ""}
-              onClick={() => void save(draft)}
-            >
-              {busy === "save" ? <LoaderIcon aria-hidden className="animate-spin" /> : null}
-              Save design
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={busy !== ""}
-              onClick={() => void save(null)}
-            >
-              Back to plain
-            </Button>
-          </div>
+            Back to plain
+          </Button>
         </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          <PlanTag feature="qrStyle" /> Choose colours, shapes, a caption and your logo on the
-          Starter plan or above.
-        </p>
-      )}
+      </div>
       <p role="status" className="text-xs text-muted-foreground md:col-span-2 empty:hidden">
         {message}
       </p>
