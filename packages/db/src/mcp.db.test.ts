@@ -4,6 +4,7 @@ import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  connectionScopes,
   connectionWorkspaceIds,
   disconnect,
   isConnected,
@@ -223,6 +224,18 @@ describe("listing and disconnecting", () => {
     expect(list[0]?.clientId).toBe(app);
     expect(list[0]?.name).toBe("Claude");
     expect(list[0]?.workspaces.map((w) => w.id)).toEqual([a.ws]);
+  });
+
+  it("gives the scopes the connection grants now, for that person and app only", async () => {
+    const a = await newUser();
+    const b = await newUser();
+    const app = await newClient();
+    expect(await connectionScopes(db, a.id, app)).toBeNull();
+    await consent(a.id, app);
+    expect(await connectionScopes(db, a.id, app)).toEqual(["read", "offline_access"]);
+    expect(await connectionScopes(db, b.id, app)).toBeNull();
+    await disconnect(db, a.id, app);
+    expect(await connectionScopes(db, a.id, app)).toBeNull();
   });
 
   it("removes the consent, tokens and ticks for that person and app only", async () => {

@@ -1,8 +1,8 @@
 import { env, waitUntil } from "cloudflare:workers";
 import { importSealKey, type OutboxMessage } from "@papertwig/core";
 import {
+  connectionScopes,
   connectionWorkspaceIds,
-  isConnected,
   takeDailyCall,
   tickedWorkspaces,
 } from "@papertwig/db/mcp";
@@ -63,7 +63,7 @@ export default {
                 // offline_access ChatGPT got no refresh token).
                 challengeScopes: ["read", "offline_access"],
               },
-              async (caller) => isConnected(await db(), caller.userId, caller.clientId),
+              async (caller) => connectionScopes(await db(), caller.userId, caller.clientId),
               serve,
             )(req),
           lookups: (caller) => ({

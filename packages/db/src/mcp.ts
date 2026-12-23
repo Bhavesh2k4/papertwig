@@ -172,6 +172,23 @@ export async function recentMcpActions(
     .limit(limit);
 }
 
+/**
+ * The scopes this person's connection to the AI app grants now (their consent's), or null
+ * when it isn't connected. The MCP Worker counts a token's scopes only as far as these.
+ */
+export async function connectionScopes(
+  db: Db | Tx,
+  userId: string,
+  clientId: string,
+): Promise<string[] | null> {
+  const [row] = await db
+    .select({ scopes: oauthConsent.scopes })
+    .from(oauthConsent)
+    .where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)))
+    .limit(1);
+  return row ? row.scopes : null;
+}
+
 /** Whether the person still has this AI app connected (their consent is there). */
 export async function isConnected(db: Db | Tx, userId: string, clientId: string) {
   const rows = await db

@@ -86,6 +86,7 @@ async function serve(request: Request, caller: McpCaller, deps: WorkerDeps): Pro
     userId: caller.userId,
     clientId: caller.clientId,
     tool: body.call?.tool,
+    ...body.hello,
   };
   const who = { userId: caller.userId, clientId: caller.clientId };
   const now = deps.now ?? (() => new Date());

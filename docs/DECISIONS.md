@@ -2,6 +2,40 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-23: Phase 8b exit gate
+
+- **The security review was done by hand over the whole phase** (`git diff 614367f..main`,
+  the commit before slice 0 to slice 6's merge): `/security-review` could not run here (it
+  diffs against `origin/HEAD`, not set in this clone, and reviews only a branch's own
+  changes). Read: the token check, the client document fetch, the OAuth provider setup,
+  the consent screen and its action, the sign-in resume, Account's actions, the per-call
+  workspace check, the call limits, every tool, the confirmation codes, the audit, the
+  new database reads, what is logged, and that the test harness is not in the Worker's
+  build.
+- **Fixed: a token's scopes now count only as far as the connection grants them now**
+  (platform `protectMcp`, db `connectionScopes`). Access tokens live an hour and carry the
+  scopes they were issued with, and the check only asked whether the connection existed:
+  after a disconnect and a reconnect with fewer scopes, the app's old token got its old
+  scopes back until it expired. The scopes are now intersected with the consent's on every
+  call, from the same lookup; no clocks are compared.
+- **Recorded, not fixed (accepted):**
+  - The server can't tell that the person agreed to a publish: the confirmation code goes
+    to the AI app, which the descriptions ask to show the preview and ask. An app that
+    doesn't, or an injected instruction, could confirm on its own. What limits the harm:
+    nothing can be deleted, emailed or sent out through MCP, visitor text is marked, every
+    change is recorded and shown in Account, and disconnecting is immediate. Elicitation,
+    where the client asks the person itself, would close it for clients that support it;
+    the request log now shows which do.
+  - Unticking a workspace or disconnecting applies on the next call; a token's own expiry
+    (an hour) is not the limit for either.
+  - The audit's rows are bounded by the call limits (at most a day's calls for 90 days).
+- **Each request's log line names the AI app** (its name and version, the protocol, and
+  whether it declares elicitation; from `initialize`, or the 2026-07-28 `_meta`), so the
+  real runs show whether Claude and ChatGPT support elicitation. Plain and capped at 64
+  characters; nothing personal.
+- vinext advisories: the two of October only, both covered (vinext 1.4.7, plugin-rsc
+  0.5.41).
+
 ## 2026-12-23: Phase 8b slice 6, the audit, docs and policies
 
 - Owner (2026-12-23, approved plan):
