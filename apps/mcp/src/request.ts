@@ -56,7 +56,11 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 function tooBig(): ReadBody {
-  return { ok: false, status: 413, message: "The request is too large." };
+  return {
+    ok: false,
+    status: 413,
+    message: `The request is too large: ${MAX_BODY_BYTES / 1024} KB at most. Send a smaller draft.`,
+  };
 }
 
 // The body as text, or null once it passes MAX_BODY_BYTES (read no further than that).

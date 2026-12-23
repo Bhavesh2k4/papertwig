@@ -13,6 +13,7 @@ import {
   listPosts,
   setPostPublished,
   updatePost,
+  updatePostDraft,
 } from "./changelog.ts";
 import { queueChangelogRebuild, readChangelogOfSlug } from "./changelog-copy.ts";
 import { getBoard, openBoard } from "./feedback.ts";
@@ -140,6 +141,38 @@ describe("drafts", () => {
   });
 });
 
+describe("updatePostDraft (Phase 8b, the MCP draft tools)", () => {
+  const edit = { title: "Dark mode, take two", body: "New words", tags: ["fixed" as const] };
+
+  it("saves a draft's title, body and tags, keeping its address, and queues nothing", async () => {
+    const { ws, p, boardId } = await setup();
+    const post = await created(ws, p);
+    expect(await updatePostDraft(ws, db, p.id, post.id, edit)).toEqual({ ok: true, id: post.id });
+    expect(await getPost(ws, db, p.id, post.id)).toMatchObject({
+      slug: post.slug,
+      title: edit.title,
+      bodyMd: edit.body,
+      tags: ["fixed"],
+      status: "draft",
+    });
+    const [row] = await db.select().from(board).where(eq(board.id, boardId));
+    expect(row?.changelogDue).toBe(false);
+  });
+
+  it("refuses a published post and leaves it as it was; a post taken back to a draft saves", async () => {
+    const { ws, p } = await setup();
+    const post = await created(ws, p);
+    await setPostPublished(ws, db, key, p.id, post.id, true);
+    expect(await updatePostDraft(ws, db, p.id, post.id, edit)).toEqual({
+      ok: false,
+      error: "published",
+    });
+    expect(await getPost(ws, db, p.id, post.id)).toMatchObject({ title: "Dark mode is here" });
+    await setPostPublished(ws, db, key, p.id, post.id, false);
+    expect((await updatePostDraft(ws, db, p.id, post.id, edit)).ok).toBe(true);
+  });
+});
+
 describe("publishing", () => {
   it("writes the copy at the next job, rendered safely; drafts stay out", async () => {
     const { ws, p, boardId } = await setup();
@@ -235,6 +268,7 @@ describe("workspace isolation", () => {
     expect(await getPost(b.ws, db, a.p.id, post.id)).toBeNull();
     expect(await getPost(b.ws, db, b.p.id, post.id)).toBeNull();
     expect(await updatePost(b.ws, db, key, a.p.id, post.id, input(), null)).toEqual(notFound);
+    expect(await updatePostDraft(b.ws, db, a.p.id, post.id, input())).toEqual(notFound);
     expect(await setPostPublished(b.ws, db, key, b.p.id, post.id, true)).toEqual(notFound);
     expect(await deletePost(b.ws, db, key, a.p.id, post.id)).toEqual(notFound);
     expect(await createPost(b.ws, db, a.p.id, input())).toEqual(notFound);

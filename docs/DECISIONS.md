@@ -2,6 +2,39 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-23: Phase 8b slice 4, the draft tools
+
+- Owner (2026-12-23, approved plan):
+  - **`tag_testimonials` moves to slice 5, as a `publish` tool with the confirm.** Walls
+    choose testimonials by tag (Phase 8 slice 7), so tagging an approved testimonial
+    changes a public page, which `write` ("drafts and private data only") must not do. It
+    also needs the outbox key and a queue binding, which slice 5's tools need anyway.
+  - **Recording writes and publishes comes with the audit list in slice 6.** Until slice 6
+    merges, production's MCP stays off (`MCP_SWITCH` unset), so no write goes unrecorded
+    there.
+  - **`get_changelog_post` added** (read): `list_changelog_posts` cuts bodies at 4,000
+    characters, and an AI editing a draft from a cut body would shorten the post.
+- Also decided while building, as planned:
+  - **A draft is checked by the builder's own schema** (`SaveDraftInput`, `FormDraft`), and a
+    refused one lists the builder's own problems (core `refusedDraftProblems`, moved out of
+    the builder's save action so both use it). As in the builder, a draft that couldn't be
+    published yet is saved, with `blocksPublishing` from `publishProblems` and the
+    workspace's plan. On Starter and Pro the draft rules are the same today (same features,
+    same 25 MB file cap), so no plan-only problem can come up through MCP yet.
+  - **The draft is an object in the tool's input schema, checked inside the tool**: the
+    builder's schema as JSON Schema is about 27 MB (its logic rules nest). The tool's
+    description gives the shape, the question types and an example; `get_form` shows a
+    real draft.
+  - **`update_form_draft` replaces the whole draft and takes the revision** (from
+    `get_form`, which now returns it), as the builder's autosave does: a draft changed
+    meanwhile is never overwritten.
+  - **Changelog drafts never touch a published post** (db `updatePostDraft`: editing a
+    published post rebuilds the public changelog and can email voters), and leave idea
+    links and the address as they are. Linking ideas stays in the app: publishing a post
+    with linked ideas emails their voters.
+  - **The 413 names the 64 KB cap**, which is below the builder's draft cap; a draft that
+    big is rare.
+
 ## 2026-12-23: Phase 8b slice 3, the read tools
 
 - Owner (2026-12-23, approved plan):

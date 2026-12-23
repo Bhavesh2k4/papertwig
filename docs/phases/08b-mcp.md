@@ -140,6 +140,7 @@ Read (`read` scope unless marked):
 | `list_ideas`, `get_roadmap` | Ideas with votes and statuses; the roadmap by status |
 | `get_idea` | One idea with its official reply and comments; voters with `responses` |
 | `list_changelog_posts` | Posts, drafts included |
+| `get_changelog_post` | One post with its whole body (to read before editing a draft) |
 | `list_testimonials` (`responses` for a pending or rejected one's author) | Text, rating, tags, status; search and filters |
 
 Write (`write` scope, drafts and private data only):
@@ -147,8 +148,7 @@ Write (`write` scope, drafts and private data only):
 | Tool | Does |
 |---|---|
 | `create_form_draft`, `update_form_draft` | Builds or edits a form's draft; schema validated with the builder's own Zod schema |
-| `create_changelog_draft`, `update_changelog_draft` | Drafts a post; never publishes or emails |
-| `tag_testimonials` | Adds or removes tags |
+| `create_changelog_draft`, `update_changelog_draft` | Drafts a post; never publishes or emails; a published post can't be changed |
 
 Publish (`publish` scope, two-step confirm):
 
@@ -156,6 +156,7 @@ Publish (`publish` scope, two-step confirm):
 |---|---|
 | `publish_form` | Publishes the draft as a new version (the live form changes) |
 | `set_idea_status` | Moves an idea on the roadmap (voters may be notified as in Phase 7) |
+| `tag_testimonials` | Adds or removes tags: walls choose testimonials by tag, so an approved one's tags change what a wall shows (moved from Write, owner 2026-12-23) |
 
 Stay in the app: deleting anything, approving ideas, comments or testimonials (visitor
 content an injection could push), publishing a changelog post (it emails voters), social
@@ -202,12 +203,17 @@ billing, workspaces and invites, file downloads.
    - [x] An answer containing instructions comes back only inside the visitor-content
          field.
 4. **Draft tools.**
-   - [ ] A draft from MCP passes the same validation as the builder; plan limits apply.
-5. **Publish tools and confirmation.**
+   - Done 2026-12-23 (PROGRESS, DECISIONS): the form and changelog draft tools above, and
+     `get_changelog_post`.
+   - [x] A draft from MCP passes the same validation as the builder; plan limits apply.
+5. **Publish tools and confirmation.** Also `tag_testimonials` (moved from slice 4), and the
+   MCP Worker's `OUTBOX_KEY` and queue binding these tools need.
    - [ ] Nothing changes without the handle; a handle works once, for its user,
          connection and arguments, for 10 minutes.
 6. **Audit, docs and policies.**
-   - The audit list (Account › Connected AI apps).
+   - Recording every write and publish, and the audit list (Account › Connected AI apps).
+     Until this slice merges, production's MCP stays off (`MCP_SWITCH` unset; owner,
+     2026-12-23).
    - Customer docs: connecting Claude, ChatGPT and Cursor; what it can and cannot do.
    - The privacy policy line: answers go to the AI the customer connects.
 

@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 import { BOARD_PATHS } from "./feedback.ts";
-import { FormDraft } from "./form.ts";
+import { FormDraft, type FormProblem } from "./form.ts";
 import { FORM_TEMPLATES } from "./form-templates.ts";
 import { FORM_SLUG_MAX, NAME_MAX, SLUG_PATTERN } from "./project-rules.ts";
 import { TESTIMONIAL_PATHS } from "./testimonial.ts";
@@ -56,6 +56,20 @@ export const SaveDraftInput = z.object({
   draft: FormDraft,
 });
 export type SaveDraftInput = z.infer<typeof SaveDraftInput>;
+
+/**
+ * Why a draft was refused, as the builder lists problems: paths inside the draft, or
+ * ["name"] for the name. For a failed parse of SaveDraftInput, or of any input with `draft`
+ * and `name` fields (the MCP draft tools, Phase 8b slice 4).
+ */
+export function refusedDraftProblems(error: z.ZodError): FormProblem[] {
+  return error.issues
+    .filter((i) => i.path[0] === "draft" || i.path[0] === "name")
+    .map((i) => {
+      const path = i.path.filter((p): p is string | number => typeof p !== "symbol");
+      return { path: path[0] === "draft" ? path.slice(1) : path, message: i.message };
+    });
+}
 
 export const DeleteFormInput = z.object({ id: FormId });
 
