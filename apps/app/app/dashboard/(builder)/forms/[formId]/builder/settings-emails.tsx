@@ -5,7 +5,8 @@ import { settingsOf, thankYouQuestion } from "@papertwig/core/form-access";
 import { setSettings } from "@papertwig/core/form-edit";
 import { FORM_LIMITS as L } from "@papertwig/core/form-rules";
 import type { FormKind } from "@papertwig/core/form-templates";
-import { hasFeature, type PlanKey } from "@papertwig/core/plans";
+import { hasFeature, PLANS, type PlanKey } from "@papertwig/core/plans";
+import { count } from "@/lib/plan-compare.ts";
 import type { Edit } from "./builder";
 import { PlanTag, SelectField, SettingsCard, SwitchField, TextField } from "./controls";
 
@@ -14,8 +15,8 @@ type ThankYou = ReturnType<typeof settingsOf>["thankYou"];
 // Settings › Emails (Phase 6 slice 4b): an email to the owners on every response, and a
 // thank-you to the address the responder typed in an Email question. Both are on paid plans;
 // what is set stays after a downgrade, unused. Both stop past 100 responses to the form in an
-// hour. Waitlists send their own confirmation, so they have no
-// thank-you. Takes effect when the form is published.
+// hour, and the owners' past the plan's responses for the month. Waitlists send their own
+// confirmation, so they have no thank-you. Takes effect when the form is published.
 export function EmailSettings({
   draft,
   edit,
@@ -46,7 +47,7 @@ export function EmailSettings({
         onChange={(on) => edit((d) => setSettings(d, { notify: on || undefined }))}
         hint={
           alertOn
-            ? "Each owner gets an email with a link to the response."
+            ? `Each owner gets an email with a link to the response, up to ${count(PLANS[plan].limits.responses)} responses a month.`
             : "Upgrade to get an email for each response. The daily summary comes on every plan."
         }
       />

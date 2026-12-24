@@ -209,7 +209,9 @@ of one. What differs is who gets which:
 
 What stops spam instead: the bot check and tries per minute on every form; a new
 confirmation link at most every 10 minutes per address; no email on every response, and no
-thank-you, past 100 responses to a form in an hour; one thank-you a day per address. Later
+thank-you, past 100 responses to a form in an hour; one thank-you a day per address. The
+owner's email on every response also stops for the rest of the month past the plan's responses
+(Starter 10,000, Pro 25,000; the whole account); confirmations and thank-yous go on. Later
 (owner 2026-12-18): Acorn Feedback does not send a voter a second verification if the same
 browser already confirmed that email on the same project's waitlist (the email alone is not
 proof: anyone could type it).

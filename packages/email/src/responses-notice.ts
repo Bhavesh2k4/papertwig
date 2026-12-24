@@ -60,7 +60,7 @@ function wording(input: Parameters<typeof responsesNoticeEmail>[0]) {
         `You’ve had ${used} responses this month; ${planName} includes ${limit}.`,
         upgradeTo
           ? `Your forms stay open and we keep every new response, but those past ${limit} are locked until you upgrade to ${upgradeTo}.`
-          : `Your forms stay open and you see every new response as usual. ${contact}`,
+          : `Your forms stay open and you see every new response as usual. Emails on every response stop until next month. ${contact}`,
       ],
     };
   }
@@ -70,7 +70,7 @@ function wording(input: Parameters<typeof responsesNoticeEmail>[0]) {
       `You’ve had ${used} of the ${limit} responses ${planName} includes this month.`,
       upgradeTo
         ? `Past ${limit}, your forms stay open and we keep every new response, but they are locked until you upgrade to ${upgradeTo}.`
-        : `Past ${limit}, your forms stay open and you see every new response as usual. ${contact}`,
+        : `Past ${limit}, your forms stay open and you see every new response as usual. Emails on every response stop until next month. ${contact}`,
     ],
   };
 }

@@ -1101,6 +1101,7 @@ describe("usage.responses_notice handler (Phase 9 slice 5)", () => {
     for (const level of [80, 100]) {
       const text = (await sent(level, "pro"))?.text;
       expect(text).toContain("you see every new response as usual");
+      expect(text).toContain("Emails on every response stop until next month");
       expect(text).toContain("Write to support@papertwig.com for custom pricing.");
       expect(text).not.toMatch(/upgrade|locked/i);
     }

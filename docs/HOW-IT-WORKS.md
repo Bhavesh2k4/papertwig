@@ -18,7 +18,7 @@ sends twice.
 | Sign-in link | Sign in to Papertwig | Someone asks for a link on the sign-in page | That address | Every |
 | Waitlist confirmation | Confirm your email for *waitlist name* | Someone joins a waitlist | The person who joined | Every |
 | Daily summary | Your daily summary: *n* responses | 08:00 UTC, if the workspace had new responses since the last one | The workspace's owners (verified addresses) | Every |
-| Email on every response | New response to *form name* | Each response, if **Email me on every response** is on for the form (off at first), up to 100 responses to it in an hour | The workspace's owners | Starter, Pro |
+| Email on every response | New response to *form name* | Each response, if **Email me on every response** is on for the form (off at first), up to 100 responses to it in an hour and the plan's responses in the month | The workspace's owners | Starter, Pro |
 | Thank-you | Thanks for your response to *form name* | Each response, if it is on for the form (not waitlists), at most once a day per address | The address typed in the form's Email question | Starter, Pro |
 | Responses at 80% or 100% | You’ve used 80% of this month’s responses, or You’ve reached this month’s responses | Once a month each, checked hourly | The workspace's owners | Every |
 | Forms closed | Your forms stopped accepting responses | Once, when the account has as many extra responses as its plan takes, checked hourly | The workspace's owners | Every |
@@ -123,7 +123,7 @@ No plan limits how many emails go out in a month.
   and is asked to upgrade. They unlock by themselves within minutes of an upgrade, oldest
   first. A new month unlocks none.
 - **On Pro:** the owner sees every response as usual, with a warning on each dashboard page and
-  a link to write to us for custom pricing.
+  a link to write to us for custom pricing. The email on every response stops until next month.
 - **Too many extra ones** (Free 5,000 locked, Starter 25,000 locked, Pro 50,000 past the
   month's, over the whole account): every form and waitlist says "This form stopped accepting
   responses." The dashboard shows them as Closed and says why. An upgrade opens them again at

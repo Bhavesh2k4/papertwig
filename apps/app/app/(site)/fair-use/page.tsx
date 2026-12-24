@@ -71,6 +71,10 @@ export default function FairUse() {
           {RESPONSE_EMAILS_PER_HOUR} responses in an hour. The same person gets at most one
           thank-you a day from a form.
         </p>
+        <p>
+          Your email on every response also stops for the rest of the month once you pass your
+          plan's responses.
+        </p>
       </Section>
     </main>
   );
