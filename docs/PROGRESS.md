@@ -46,11 +46,11 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
   Why, and what "Responses" counts: DECISIONS and HOW-IT-WORKS. No schema change or dependency.
 - Looked at with made-up rows in a local test account, at 390px and 1440px. Not looked at with
   real data; there is none locally.
-- `pnpm test` 2,472, `pnpm test:db` 758; every app builds. Full `pnpm e2e` on the final code: 205
-  passed, 1 failed (`feedback.spec.ts`, a visitor's comment). Run five more times it failed once.
-- Open, from before this slice: on a Feedback idea's page, "Post comment" clicked before the page's
-  script has loaded reloads the page, loses the comment and puts its text in the address. That is
-  what the test hits. Not fixed here.
+- Fixed on the way, older than this slice (owner): "Post comment" on a Feedback idea's page and
+  "Send testimonial", clicked before the page's script had loaded, reloaded the page, lost what was
+  typed and put it in the address. Both buttons are now off until the script runs, as on a
+  published form.
+- `pnpm test` 2,472, `pnpm test:db` 758, full `pnpm e2e` 206 passed; every app builds.
 - `held-back.spec.ts` looked for the old Overview's "1 closed · 0 drafts"; it now checks the "forms
   are closed" banner there.
 

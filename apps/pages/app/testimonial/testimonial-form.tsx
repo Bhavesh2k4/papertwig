@@ -13,7 +13,7 @@ import { Button } from "@papertwig/ui/components/button";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
 import { Textarea } from "@papertwig/ui/components/textarea";
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Turnstile, TurnstileFrame } from "../[formSlug]/turnstile";
 
 // The testimonial collection form (Phase 8 slice 1). Posts multipart form data to
@@ -41,6 +41,10 @@ export function TestimonialForm({
   /** On a custom domain: the challenge frame on the project's pages host (lib/challenge.ts). */
   turnstileFrame?: string | undefined;
 }) {
+  // Off until the script runs, as in FormRenderer: a click before that would send the form the
+  // browser's way, which loses the testimonial and puts it in the address.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [rating, setRating] = useState<number | null>(null);
@@ -264,7 +268,7 @@ export function TestimonialForm({
           {message}
         </p>
       ) : null}
-      <Button type="submit" size="lg" className="justify-self-start" disabled={sending}>
+      <Button type="submit" size="lg" className="justify-self-start" disabled={!ready || sending}>
         {sending ? "Sending…" : "Send testimonial"}
       </Button>
     </form>
