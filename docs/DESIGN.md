@@ -48,10 +48,15 @@ The same thin lines run through every page; how many depends on the page.
 
 ### Not moved over yet
 
-Each screen moves at its turn (Phase 10; marketing pages when built, Phase 12). Until then the
-code still has: cream paper, 8px controls and 12px cards in the dashboard; pills, hard shadows,
-tilt and stickers in the loud marketing pieces; cream paper on the docs site; 24px cards and
-12px buttons in emails. Never copy those into anything new.
+Each screen moves at its turn (Phase 10; marketing pages when built, Phase 12). The whole app
+is on stone with 4px corners (`data-look="stone"` on `<html>`, values in `tokens.css`). Still
+old: tabs and some hand-made boxes with their own corner sizes, thick focus rings, the 2px line
+in dialogs; pills, hard shadows, tilt and stickers in the loud marketing pieces; cream paper on
+the docs site; 24px cards and 12px buttons in emails. Never copy those into anything new.
+
+**Customers' pages never get the app's look.** The pages Worker does not set `data-look`, and a
+form shown inside the app (the builder's preview, and lists or calendars opened from it)
+carries `customer-look`, which puts the customer's values back.
 
 ## Older references
 
@@ -97,8 +102,9 @@ and sits well on stone (owner, 2026-12-24):
 - Customer-facing pages (a published form or wall) use the customer's own brand colour,
   not ours (see Public pages).
 
-Neutrals: the page is stone `#f7f6f4`. The values below are the older cream set, still in the
-screens that have not moved over: paper `#fcfaf3` (background), sidebar `#f6f3ea`, ink `#0b0b0c` (text,
+Neutrals in the app: page `#f7f6f4`, sidebar `#f1f0ee`, quiet fills `#eeedea`, builder backdrop
+`#e9e7e4`, edges `#d2d2d2`, row dividers `#e4e3e1`, input edges `#7e7e7e`. Customers' pages and
+the docs site keep the older cream set: paper `#fcfaf3` (background), sidebar `#f6f3ea`, ink `#0b0b0c` (text,
 primary), white cards, `#f1ede2` muted fills (selected tab, chips), `#5c5a54` muted text,
 `#6e6a62` subtle text (counts, times, hints), `#e4dfd2` card edges, `#ece7db` row
 dividers, `#8f897b` input edges. The handoff's lighter greys (`#8a867c`, `#9a968c` for

@@ -195,9 +195,9 @@
   );
 
   --radius-sm: calc(var(--radius) * 0.45);
-  --radius-md: calc(var(--radius) * 0.7);
-  --radius-lg: var(--radius);
-  --radius-xl: 0.75rem; /* cards and dialogs */
+  --radius-md: var(--corner-md); /* these three are all 4px in the app (tokens.css) */
+  --radius-lg: var(--corner-lg);
+  --radius-xl: var(--corner-xl);
   --radius-2xl: 2rem; /* framed demos, pricing cards */
   --radius-3xl: 2.5rem;
   --radius-4xl: 3.5rem; /* overlapping page sections */

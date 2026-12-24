@@ -2,8 +2,9 @@ import { expect, test } from "@playwright/test";
 
 // Phase 1 slice 3: the theme reaches both apps, and /dev/ui never ships.
 const apps = [
-  { name: "app", url: "http://localhost:4301/" },
-  { name: "pages", url: "http://localhost:4302/" },
+  // The app is on stone, like sign-in; customers' pages keep their own default (DESIGN.md).
+  { name: "app", url: "http://localhost:4301/", paper: "rgb(247, 246, 244)" },
+  { name: "pages", url: "http://localhost:4302/", paper: "rgb(252, 250, 243)" },
 ];
 
 for (const app of apps) {
@@ -14,7 +15,7 @@ for (const app of apps) {
     });
     await page.goto(app.url);
     const body = page.locator("body");
-    await expect(body).toHaveCSS("background-color", "rgb(252, 250, 243)");
+    await expect(body).toHaveCSS("background-color", app.paper);
     await expect(body).toHaveCSS("color", "rgb(11, 11, 12)");
     await expect(body).toHaveCSS("font-family", /^"Inter Variable"/);
     expect(await page.evaluate(() => document.fonts.check('16px "Inter Variable"'))).toBe(true);

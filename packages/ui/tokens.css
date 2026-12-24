@@ -4,7 +4,10 @@
  * history in theme.css and docs/DESIGN.md. Contrast is checked by src/contrast.test.ts.
  */
 
-:root {
+/* Also on .customer-look: a customer's form shown inside the app (the builder's preview and
+   the lists it opens) takes these back from the app's look at the end of this file. */
+:root,
+.customer-look {
   /* Palette. Scales are OKLCH ramps anchored on the landing colours (marked "base"). */
   --blue-50: #f3f7ff;
   --blue-100: #e6edff;
@@ -82,7 +85,10 @@
   --input: #8f897b; /* control edges, kept at 3:1 (WCAG 1.4.11) */
   --ring: #0b0b0c; /* ink ring with a paper halo (ring-offset) */
   --highlight: var(--yellow-200);
-  --radius: 0.5rem; /* buttons and inputs 8px, cards 12px (radius-xl) */
+  --radius: 0.5rem; /* buttons and inputs 8px (rounded-lg) */
+  --corner-md: 0.35rem;
+  --corner-lg: var(--radius);
+  --corner-xl: 0.75rem; /* cards and dialogs 12px */
 
   /* Tool accents. Neutral (ink) unless a data-tool ancestor sets them. */
   --tool: var(--foreground); /* strong fill: chips, selected tab, switch, charts */
@@ -143,4 +149,23 @@
   --tool-border: var(--pink-300);
   --tool-ink: var(--pink-700);
   --tool-tint: #ffdcee;
+}
+
+/* The app's look (DESIGN.md, "The standard"): sign-in's stone paper, neutral edges and 4px
+   corners. The app's <html> asks for it; the pages Worker never does, so customers' published
+   pages keep the values above. */
+:root[data-look="stone"] {
+  --background: var(--stone);
+  --secondary: #eeedea;
+  --muted: #eeedea;
+  --accent: #eeedea;
+  --border: #d2d2d2;
+  --divider: #e4e3e1;
+  --sidebar: #f1f0ee;
+  --canvas: #e9e7e4;
+  --qtype-text: #ebeae7;
+  --input: #7e7e7e;
+  --corner-md: calc(var(--radius) * 0.45); /* rounded-sm, as on sign-in */
+  --corner-lg: calc(var(--radius) * 0.45);
+  --corner-xl: calc(var(--radius) * 0.45);
 }

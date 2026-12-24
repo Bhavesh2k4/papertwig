@@ -38,6 +38,14 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: shared parts, slice 1 (paper and corners), 2026-12-24
+
+- The whole app is on sign-in's stone paper with neutral edges and 4px corners. Plan and next
+  slices (buttons and fields; cards and panels): `docs/phases/10-ui.md`.
+- Customers' pages did not change: a form, a themed form, board, idea, roadmap, changelog and two
+  walls are pixel-identical before and after, at 390px and 1440px. So are sign-in and the 404.
+- The contrast test now checks both looks.
+
 ## Phase 10: sign-in fixes and guide lines, 2026-12-24
 
 - From a design review of `/sign-in` (DECISIONS): keyboard focus shows on the buttons; a likely
@@ -51,7 +59,7 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
 - The last design review's open points are in `apps/app/.impeccable/` and
   `packages/ui/.impeccable/` (not in git); the owner took only the dashboard 404 from it.
 - **Everything else now follows the sign-in look** (DESIGN.md, "The standard"): dashboard,
-  marketing, docs site, emails. None of them has moved over yet.
+  marketing, docs site, emails, one slice at a time.
 - The 404 on both hosts is the same card with "lost" (owner's pick of four), in plain words.
   In the app, someone signed in gets "Go to your dashboard".
 

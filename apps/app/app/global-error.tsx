@@ -9,7 +9,7 @@ export default function GlobalError(props: {
   reset: () => void;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" data-look="stone">
       <body>
         <title>Something went wrong · Papertwig</title>
         <main>

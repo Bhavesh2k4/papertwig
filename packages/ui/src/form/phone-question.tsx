@@ -73,7 +73,7 @@ export default function PhoneQuestion({
         >
           <SelectValue placeholder="Country code" />
         </SelectTrigger>
-        <SelectContent style={usePopupTheme()}>
+        <SelectContent className="customer-look" style={usePopupTheme()}>
           {items.map((i) => (
             <SelectItem key={i.value} value={i.value}>
               {i.label}
