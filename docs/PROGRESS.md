@@ -2,33 +2,25 @@
 
 Keep this short. Replace old detail with the current state.
 
-**Current phase:** 9, the pricing check (`docs/phases/09-pricing-check.md`). Slices 1 to 3
-(research, new prices and limits) are merged (#117) and on preview; production gets them with
-its next deploy. Slice 5 (what a limit held back comes back, and the simpler limits) is built
-and merged (#119). Slice 6 (the email pack) is dropped. Next: 7 (send through Cloudflare,
-not Amazon SES: owner, 2026-12-23; #118), **which must be done before launch**: no plan limits
-emails now, and Resend's free plan sends 100 a day for all customers together. Slice 4, the
-owner turning on
-Cloudflare's email, waits for Workers Paid.
+**Current phase:** 10, the UI revamp (`docs/phases/10-ui.md`), item by item as the owner names
+them. Phase 9, the pricing check, is merged and in production (#117 to #120; owner deployed on
+24 December). Its two slices on sending through Cloudflare moved to Phase 12, slices 6 and 7
+(owner, 2026-12-24), and **must be done before launch**: no plan limits emails now, and
+Resend's free plan sends 100 a day for all customers together.
 
-**Production needs a deploy before about 28 December** (the owner runs it). It still runs
-`132da23` from 16 December, whose jobs Worker never lets the database sleep (preview's Neon
-was at about 80 of its 100 hours on 22 December).
+**Production** is current: the owner deployed `main` (`a03355a`) on 24 December.
 
 - Secrets: set on the app, pages, jobs and mcp Workers on 23 December (owner asked), and
   checked against each Worker's config; the owner's four live `DODO_ADDON_*` ids (app, jobs) on
   24 December. Blank on purpose until launch (Phase 12): the two `CUSTOM_HOSTNAMES_*` values
   (jobs).
-- `papertwig-mcp` exists now, switched off, so the deploy no longer stops before the app: its
-  first upload was by hand from `main` (`876cae0`) on 23 December (owner asked).
-- It applies migrations 0024 to 0052 (0053 and 0054 with slice 5): read through, they only add
-  or widen, except that 0054 drops a column 0053 adds.
+- `papertwig-mcp` is deployed but switched off, with no address of its own until Phase 12.
 - The Dodo keys can read webhooks (owner, 24 December), so the billing check has nothing to
   email about: run by hand with each key, it finds our webhook on, with every event it needs.
 - Dodo matches the app in test and live (owner; read from Dodo on 24 December): both plans, the
   extra person on both of them, the extra domain on Pro only, monthly and yearly.
 
-**Preview** deploys itself from `main` and is current (migration 0052).
+**Preview** deploys itself from `main` and is current (migration 0054).
 
 **Still open from earlier phases** (all wait for the owner):
 
@@ -37,6 +29,10 @@ was at about 80 of its 100 hours on 22 December).
 - 6: on preview, a switch down at the renewal, plans while Indian-card payments wait, and
   checkout's policy links; the full test-mode run is Phase 12's.
 - 5: webhook redirects to private addresses, and contrast for every theme (Phase 12's checks).
+
+**Local:** `secrets/.env` and `.env.example` are in three parts: local, preview, production
+(owner, 2026-12-24). An AI agent's `astro dev` or `astro preview` keeps running in the
+background after its command ends and can hold a port `pnpm dev` needs: stop it when done.
 
 **Phase order** (owner, 2026-12-23; DECISIONS): 9 pricing check, 10 UI (a full revamp, item by
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's

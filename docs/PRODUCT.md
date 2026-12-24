@@ -233,7 +233,7 @@ An upgrade counts nothing twice: 3,000 responses in a month on Free show as 3,00
 Starter. A month's own total still can't pass Starter's limit: of 12,000 in a month, it shows
 10,000; Pro shows them all. Unlocked responses go to webhooks and into the next daily summary.
 Unlocked signups join the end of the line and then get their confirmation email, a few an hour
-for all customers together until Phase 9 slice 7, and none more than 60 days after they signed
+for all customers together until Phase 12 slice 7, and none more than 60 days after they signed
 up.
 
 The owner gets an email at 80% and at 100% of the month's responses, and when the forms close

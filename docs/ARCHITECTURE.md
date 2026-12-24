@@ -916,7 +916,7 @@ owner's workspaces.
 - **An unlocked signup's confirmation email.** Unlocking marks the entry (`verify_held_at`).
   The run at minute 7 of each hour sends the longest-marked first, taking turns between
   accounts, up to `HELD_EMAILS_PER_HOUR` for all customers together (2, about 50 a day:
-  Resend's free plan allows 100 a day in all; slice 7 raises it). Each gets a fresh 7-day link,
+  Resend's free plan allows 100 a day in all; Phase 12 slice 7 raises it). Each gets a fresh 7-day link,
   and the mark comes off in the same transaction, so nobody gets two. Joining again meanwhile
   takes the mark off and queues a link at once. None goes more than 60 days after the signup
   (`HELD_EMAIL_DAYS`): the person stays on the list, unconfirmed.

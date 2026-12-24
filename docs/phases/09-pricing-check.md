@@ -34,20 +34,7 @@ ChatGPT runs wait for the owner.
      | Extra person (add-on) | $3 | $25 | Starter and Pro |
      | Extra domain (add-on) | $3 | $25 | Pro only |
 
-4. **Turn on Cloudflare's email** (owner; nothing to build). Cloudflare, not Amazon SES (owner,
-   2026-12-23; DECISIONS). Email stays on Resend until slice 7.
-   - [ ] **Workers Paid**, $5 a month (Phase 12's list). Without it Cloudflare sends only to
-         addresses verified in our own account. Buy it two or three weeks before launch: the
-         daily limit starts low, Cloudflare doesn't say how low, and it grows with use.
-   - [ ] **Domain.** Compute › Email Service › Email Sending › Onboard Domain, and choose
-         `mail.papertwig.com`. Cloudflare adds the DNS records itself. Resend's stay: no names
-         clash (checked 2026-12-24).
-   - [ ] **Resend still passes.** One of those records tells inboxes to reject email that fails
-         its checks (DMARC). Send yourself a sign-in link afterwards: it arrives, and Gmail's
-         "Show original" says DMARC PASS.
-   - [ ] **Daily limit.** Manage account › Settings › Limits. Our busiest day at 100 users is
-         about 1,000 emails. Below that, choose Request increase.
-   - If Cloudflare won't allow about 1,000 a day by launch: Resend at $20 a month.
+4. **Turn on Cloudflare's email.** Moved to Phase 12, slice 6 (owner, 2026-12-24).
 
 5. **Release what a limit held back.** Built 2026-12-24 (PRODUCT.md "Past a limit",
    ARCHITECTURE "What a limit held back", DECISIONS). Before slice 6: extra emails are only
@@ -81,41 +68,14 @@ ChatGPT runs wait for the owner.
 
 6. **The email pack.** Dropped (owner, 2026-12-24): emails have no limit to buy more of.
 
-7. **Send through Cloudflare**. Must be done before launch: Resend's free plan sends 100 a day
-   for all customers together, and no plan limits emails now. All sending already goes through
-   `packages/email/src/send.ts`. It can be built and tried before slice 4: on the free plan
-   Cloudflare sends to addresses verified in our account.
-   - [ ] The jobs Worker sends through a `send_email` binding, so there is no API key to keep.
-         One variable switches back to Resend, which stays until Cloudflare has run a month.
-   - [ ] **One customer's bad email stays that customer's problem.** Cloudflare has no separate
-         senders per customer (SES has: tenants). It counts bounces and spam complaints over our
-         whole account, wants under 2% and 0.1%, and can pause all our email. So we act first:
-         both come back to us through a queue, are kept with the customer's account, and too many
-         pause that account's email alone. Sign-in links and everyone else keep going, and the
-         owner hears about it.
-   - [ ] No email twice: Cloudflare has no protection against repeats (Resend has), so we keep
-         our own.
-   - [ ] Nothing is lost at the daily limit, or in an outage longer than today's three minutes
-         of retries: emails wait and go out later, sign-in links first.
-   - [ ] An address on Cloudflare's do-not-send list (it bounced or complained) isn't tried
-         again and again.
-   - [ ] The changelog's emails go one by one (Resend takes 100 in one call, Cloudflare one).
-   - [ ] `HELD_EMAILS_PER_HOUR` (2, for Resend's free plan) goes up to fit Cloudflare's daily
-         limit.
-   - [ ] SPF, DKIM and DMARC pass in Gmail, the sign-in email shows its pictures, and voters'
-         emails keep one-click unsubscribe.
-   - [ ] The subprocessors page drops Resend when it goes; Cloudflare is already on it.
-   - To decide in its plan: the weekly email to voters. Cloudflare's terms allow only email
-     about something the person did, no marketing. Sign-in links, confirmations, summaries and
-     "your idea shipped" should fit; a weekly round-up may not. Proposed: ask Cloudflare; if not
-     allowed, send that one through Resend's free plan or drop it.
+7. **Send through Cloudflare.** Moved to Phase 12, slice 7 (owner, 2026-12-24).
 
 ## Exit gate
 
 - [x] The owner approves the prices and limits (2026-12-23).
 - [x] The Plan page, the pricing page and Dodo, test and live, show the same prices
       (2026-12-24; production's own pages follow with its next deploy).
-- [ ] Slice 5 is merged (slice 6 was dropped). Slices 4 and 7 may finish during later phases,
-      but must be done before launch; slice 4 waits for Workers Paid.
+- [x] Slice 5 is merged (#119, #120; slice 6 was dropped). Slices 4 and 7 moved to Phase 12
+      (owner, 2026-12-24): Cloudflare's email is done just before launch.
 
 **Next:** Phase 10, UI (`10-ui.md`).
