@@ -14,17 +14,10 @@ import { Checkbox } from "@papertwig/ui/components/checkbox";
 import { Label } from "@papertwig/ui/components/label";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
 import { useId } from "react";
-import {
-  Group,
-  NumberField,
-  PlanTag,
-  panelLabel,
-  SelectField,
-  SwitchField,
-  TextField,
-} from "./controls";
+import { Group, NumberField, panelLabel, SelectField, SwitchField, TextField } from "./controls";
 import { PictureSlot } from "./picture-slot";
 import type { Update } from "./question-settings";
+import { Tag } from "./upgrade-tag";
 
 /** An option, row or column; picture-choice options also have their picture's upload id. */
 type Option = { id: string; label: string; imageId?: string };
@@ -72,11 +65,11 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
           />
           <SwitchField
             label="Verify email"
-            tag={<PlanTag />}
+            tag={<Tag>Coming soon</Tag>}
             checked={false}
             disabled
             onChange={() => {}}
-            hint="Sends a one-time code before they can continue. Not available yet."
+            hint="Sends a one-time code before they can continue."
           />
         </>
       );

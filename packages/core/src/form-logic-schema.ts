@@ -230,7 +230,7 @@ function jump(
   if (to === undefined) return issue("Pick a question this form has.");
   if (to <= from) return issue("Jumps can only go to a later question.");
   if (def.layout === "sections" && def.questions[to - 1]?.section === def.questions[to]?.section) {
-    issue("In sections, jump to the first question of a section.");
+    issue("With Pages, jump to the first question of a page.");
   }
 }
 
@@ -238,10 +238,10 @@ function jump(
 function checkSections(def: FormDefinition, issue: (message: string, path: Path) => void) {
   const sections = def.sections ?? [];
   if (def.layout !== "sections") {
-    if (sections.length > 0) issue("Sections are only used in the sections layout.", ["sections"]);
+    if (sections.length > 0) issue("Pages are only used in the Pages layout.", ["sections"]);
     def.questions.forEach((q, i) => {
       if (q.section !== undefined) {
-        issue("Sections are only used in the sections layout.", ["questions", i, "section"]);
+        issue("Pages are only used in the Pages layout.", ["questions", i, "section"]);
       }
     });
     return;
@@ -251,8 +251,8 @@ function checkSections(def: FormDefinition, issue: (message: string, path: Path)
   def.questions.forEach((q, i) => {
     const k = q.section === undefined ? undefined : order.get(q.section);
     const path = ["questions", i, "section"];
-    if (k === undefined) issue("Put this question in a section.", path);
-    else if (k < previous) issue("Keep each section's questions together.", path);
+    if (k === undefined) issue("Put this question on a page.", path);
+    else if (k < previous) issue("Keep each page's questions together.", path);
     else previous = k;
   });
 }

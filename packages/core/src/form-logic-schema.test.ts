@@ -276,27 +276,27 @@ describe("logic: sections layout", () => {
           text("c", { section: "two" }),
         ]),
       ),
-    ).toContain("In sections, jump to the first question of a section.");
+    ).toContain("With Pages, jump to the first question of a page.");
   });
 
   it("refuses a question outside a section, or a section split or out of order", () => {
-    expect(messages(sec([text("a")]))).toContain("Put this question in a section.");
+    expect(messages(sec([text("a")]))).toContain("Put this question on a page.");
     expect(messages(sec([text("a", { section: "nope" })]))).toContain(
-      "Put this question in a section.",
+      "Put this question on a page.",
     );
     const split = sec([
       text("a", { section: "one" }),
       text("b", { section: "two" }),
       text("c", { section: "one" }),
     ]);
-    expect(messages(split)).toContain("Keep each section's questions together.");
+    expect(messages(split)).toContain("Keep each page's questions together.");
     expect(messages(sec([text("a", { section: "two" }), text("b", { section: "one" })]))).toContain(
-      "Keep each section's questions together.",
+      "Keep each page's questions together.",
     );
   });
 
   it("refuses sections in the other layouts", () => {
-    const msg = "Sections are only used in the sections layout.";
+    const msg = "Pages are only used in the Pages layout.";
     expect(messages(form([], { sections }))).toContain(msg);
     expect(messages(form([text("a", { section: "one" })]))).toContain(msg);
   });

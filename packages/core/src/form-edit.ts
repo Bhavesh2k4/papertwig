@@ -254,7 +254,7 @@ export function setLayout(def: FormDefinition, layout: Layout): FormDefinition {
 
 function ensureSection(def: FormDefinition): FormDefinition {
   if ((def.sections?.length ?? 0) > 0) return def;
-  return { ...def, sections: [{ id: "s1", title: "Section 1" }] };
+  return { ...def, sections: [{ id: "s1", title: "Page 1" }] };
 }
 
 export function addSection(def: FormDefinition): FormDefinition {
@@ -263,7 +263,7 @@ export function addSection(def: FormDefinition): FormDefinition {
     "s",
     sections.map((s) => s.id),
   );
-  return { ...def, sections: [...sections, { id, title: `Section ${sections.length + 1}` }] };
+  return { ...def, sections: [...sections, { id, title: `Page ${sections.length + 1}` }] };
 }
 
 export function replaceSection(def: FormDefinition, section: Section): FormDefinition {

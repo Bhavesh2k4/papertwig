@@ -119,6 +119,7 @@ async function join(
     idempotencyKey: uuidv7(),
     answers: { q1: email },
     hidden: {},
+    variables: {},
     spam: false,
     uploads: [],
     responsesLimit: over.hidden ? 0 : 1000,

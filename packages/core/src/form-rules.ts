@@ -33,6 +33,16 @@ export const QUESTION_TYPES = [
 ] as const;
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 
+/** Types that ask who someone is. An anonymous form cannot have them (settings.anonymous). */
+const IDENTIFYING_TYPES: readonly QuestionType[] = [
+  "contact",
+  "email",
+  "phone",
+  "address",
+  "signature",
+];
+export const identifies = (type: QuestionType): boolean => IDENTIFYING_TYPES.includes(type);
+
 /** single: every question on one page; steps: one per screen; sections: pages of questions. */
 export const LAYOUTS = ["single", "steps", "sections"] as const;
 export type Layout = (typeof LAYOUTS)[number];
@@ -55,8 +65,11 @@ export const FORM_LIMITS = {
   matrixColumns: 7,
   labelChars: 300,
   helpChars: 1_000,
-  /** The owner's words in the thank-you email (slice 4b). */
-  thankYouChars: 500,
+  /** The thank-you email (Phase 10): its sender's name, subject, and text over all its lines. */
+  thankYouSenderChars: 60,
+  thankYouSubjectChars: 200,
+  thankYouBodyChars: 5_000,
+  thankYouLines: 100,
   optionChars: 200,
   shortAnswerChars: 500,
   longAnswerChars: 10_000,

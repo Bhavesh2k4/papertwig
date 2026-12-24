@@ -1,0 +1,2 @@
+ALTER TABLE "submission" ADD COLUMN "variables" jsonb DEFAULT '{}'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "submission" ADD CONSTRAINT "submission_variables_object" CHECK (jsonb_typeof("submission"."variables") = 'object');

@@ -4,9 +4,9 @@ description: Choose which sites can show your form embedded.
 ---
 
 By default, any site can embed a published form. That is usually fine: anyone could link
-to it anyway. To allow only your own sites, list them in the form's
-**Settings › Access**, under **Allowed sites for embedding**, one per line. The list takes
-effect the next time you publish.
+to it anyway. To allow only your own sites, open the form's **Settings › Access** and, under
+**Embedding**, pick **Only these websites** and list them, one per line. The list takes effect
+the next time you publish.
 
 Browsers then refuse to show the form inside any other site. The form's own page on your
 project's address keeps working everywhere.

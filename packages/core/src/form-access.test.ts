@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isBusinessEmail } from "./email-domains.ts";
-import { type FormDefinition, FormDraft, ThankYouMessage } from "./form.ts";
+import { type FormDefinition, FormDraft, ThankYouBody } from "./form.ts";
 import {
   AVAILABILITY_MESSAGES,
   availability,
@@ -9,11 +9,14 @@ import {
   prefillFromLink,
   settingsOf,
   shareLinks,
+  thankYouEmailOf,
   thankYouQuestion,
+  withoutEmails,
   withPlan,
 } from "./form-access.ts";
 import { buildAnswerValidator } from "./form-answers.ts";
 import { answerProblem } from "./form-check.ts";
+import { deleteQuestion } from "./form-edit.ts";
 import { publishProblems } from "./form-publish.ts";
 
 const IMG = "0193a7b2-0000-7000-8000-000000000001";
@@ -157,9 +160,9 @@ describe("paid features", () => {
     expect(paidFeaturesUsed(paid, "starter")).toEqual([]);
     const problems = publishProblems(paid, "form", "free");
     expect(problems.map((p) => p.message)).toEqual([
-      "Redirect after submitting needs the Starter plan or above.",
-      "Share image needs the Starter plan or above.",
-      "Favicon needs the Starter plan or above.",
+      "Redirect after submitting needs a paid plan.",
+      "Share image needs a paid plan.",
+      "Favicon needs a paid plan.",
     ]);
     expect(publishProblems(paid, "form", "starter")).toEqual([]);
   });
@@ -232,15 +235,62 @@ describe("response emails (slice 4b)", () => {
     expect(publishProblems(def, "form", "free")).toEqual([]);
   });
 
-  it("keep the message plain: 500 characters, no web addresses", () => {
-    expect(ThankYouMessage.safeParse("  Thanks!\nWe read every one.  ").data).toBe(
-      "Thanks!\nWe read every one.",
-    );
-    expect(ThankYouMessage.safeParse("x".repeat(500)).success).toBe(true);
-    expect(ThankYouMessage.safeParse("x".repeat(501)).success).toBe(false);
-    for (const bad of ["see https://x.test", "www.example.com", "ftp://host", "a\u0007b"]) {
-      expect(ThankYouMessage.safeParse(bad).success, bad).toBe(false);
+  it("take lines of text with https links only, within the size cap", () => {
+    const ok = [
+      [
+        { text: "Hi ", bold: true },
+        { text: "us", link: "https://acme.test/" },
+      ],
+      [],
+    ];
+    expect(ThankYouBody.safeParse(ok).success).toBe(true);
+    for (const bad of [
+      [[{ text: "x", link: "http://acme.test/" }]],
+      [[{ text: "x", link: "javascript:alert(1)" }]],
+      [[{ text: "a\nb" }]],
+      [[{ text: "" }]],
+      [[{ text: "x", colour: "red" }]],
+      [[{ text: "x".repeat(3000) }], [{ text: "x".repeat(2001) }]],
+    ]) {
+      expect(ThankYouBody.safeParse(bad).success, JSON.stringify(bad).slice(0, 40)).toBe(false);
     }
+  });
+
+  it("start from a template that uses only the form's name, with an older message kept", () => {
+    const { subject, body } = thankYouEmailOf(base);
+    expect(subject).toBe("Thanks for your response to {{form}}");
+    expect(JSON.stringify(body)).not.toMatch(/\{\{(answers|q:)/);
+    const older = thankYouEmailOf(withMail(["m1"], { on: true, message: "One.\n\nTwo." }));
+    expect(older.body).toEqual([
+      ...body.slice(0, 3),
+      [],
+      [{ text: "One." }],
+      [],
+      [{ text: "Two." }],
+      ...body.slice(3),
+    ]);
+    const own = [[{ text: "Mine" }]];
+    expect(thankYouEmailOf(withMail(["m1"], { subject: "S", body: own, message: "x" }))).toEqual({
+      subject: "S",
+      body: own,
+    });
+  });
+
+  it("lose a deleted question's answer and keep the spaces around it", () => {
+    const def = withMail(["m1"], {
+      on: true,
+      subject: "{{q:q1}}",
+      body: [[{ text: "Hi " }, { text: "{{q:q1}}", bold: true }, { text: ", " }, { text: "bye" }]],
+    });
+    const after = deleteQuestion(def, "q1").settings?.thankYou;
+    expect(after?.subject).toBeUndefined();
+    expect(after?.body).toEqual([[{ text: "Hi " }, { text: ", " }, { text: "bye" }]]);
+  });
+
+  it("never reach the public page", () => {
+    const def = withMail(["m1"], { on: true, replyTo: "user_1", subject: "Secret" });
+    const { settings } = withoutEmails({ ...def, settings: { ...def.settings, closed: true } });
+    expect(settings).toEqual({ closed: true });
   });
 });
 

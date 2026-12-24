@@ -96,6 +96,7 @@ function response(f: Live, over: Partial<NewSubmission> = {}): NewSubmission {
     idempotencyKey: uuidv7(),
     answers: { name: "Ann" },
     hidden: {},
+    variables: {},
     spam: false,
     uploads: [],
     responsesLimit: 1000,
@@ -198,7 +199,7 @@ describe("storeSubmission", () => {
   it("stores, counts and keys an accepted response that points at its version", async () => {
     const ws = await workspace();
     const f = await liveForm(ws);
-    const r = response(f, { hidden: { src: "ad" } });
+    const r = response(f, { hidden: { src: "ad" }, variables: { score: 10 } });
     const out = await storeSubmission(db, ws, r);
     expect(out).toMatchObject({ ok: true, duplicate: false, status: "accepted" });
     expect(await submissions(f.id)).toMatchObject([
@@ -207,6 +208,7 @@ describe("storeSubmission", () => {
         versionId: f.versionId,
         answers: { name: "Ann" },
         hidden: { src: "ad" },
+        variables: { score: 10 },
         email: null,
         status: "accepted",
       },
@@ -461,6 +463,9 @@ describe("database checks", () => {
     ).rejects.toThrow();
     await expect(
       db.insert(submission).values({ ...base, id: uuidv7(), answers: sql`'[]'::jsonb` }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(submission).values({ ...base, id: uuidv7(), variables: sql`'[]'::jsonb` }),
     ).rejects.toThrow();
     const cv = await file(f);
     await expect(

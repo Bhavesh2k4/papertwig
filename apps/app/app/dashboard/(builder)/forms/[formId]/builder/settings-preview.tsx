@@ -11,13 +11,14 @@ import { Textarea } from "@papertwig/ui/components/textarea";
 import { ImageIcon } from "lucide-react";
 import { useId } from "react";
 import type { Edit } from "./builder";
-import { HelpTip, PlanTag } from "./controls";
+import { HelpTip } from "./controls";
 import { pictureUrl, useBuilderFiles } from "./files";
 import { UploadRow } from "./picture-slot";
+import { UpgradeTag } from "./upgrade-tag";
 
 // Settings › Link preview (owner's builder mockups): what a shared link shows in chats and
 // social posts, with the card it makes beside it. The share image and favicon need
-// Starter. Takes effect when the form is published.
+// paid plans. Takes effect when the form is published.
 export function PreviewSettings({
   name,
   draft,
@@ -82,7 +83,7 @@ export function PreviewSettings({
               label="Share image"
               tag={
                 <>
-                  {image ? null : <PlanTag feature="previewImage" />}
+                  {image ? null : <UpgradeTag feature="share image" />}
                   <HelpTip label="Share image">1200 × 630 pixels looks best.</HelpTip>
                 </>
               }
@@ -96,7 +97,7 @@ export function PreviewSettings({
               label="Favicon"
               tag={
                 <>
-                  {favicon ? null : <PlanTag feature="favicon" />}
+                  {favicon ? null : <UpgradeTag feature="favicon" />}
                   <HelpTip label="Favicon">A square picture, shown in the browser tab.</HelpTip>
                 </>
               }

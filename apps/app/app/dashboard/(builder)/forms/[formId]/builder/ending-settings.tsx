@@ -7,8 +7,9 @@ import { hasFeature, type PlanKey } from "@papertwig/core/plans";
 import { Input } from "@papertwig/ui/components/input";
 import { cn } from "@papertwig/ui/lib/utils";
 import type { Edit } from "./builder";
-import { Group, PlanTag, panelLabel, Split, SwitchField } from "./controls";
+import { Group, panelLabel, Split, SwitchField } from "./controls";
 import { CoverDrop } from "./picture-slot";
+import { UpgradeTag } from "./upgrade-tag";
 
 type Ending = NonNullable<FormDefinition["endings"]>[number];
 type After = "nothing" | "button" | "redirect";
@@ -21,7 +22,7 @@ const AFTER: [After, string][] = [
 const box = "h-9 rounded-lg border-input/50 px-2.5 text-[0.8125rem] md:text-[0.8125rem]";
 
 // An ending's panel (owner's builder mockups): what happens after it (nothing, a button or
-// a redirect, Starter), confetti and share buttons, a cover picture, and whether it is the
+// a redirect, paid plans), confetti and share buttons, a cover picture, and whether it is the
 // default. The title and text are edited in the preview.
 export function EndingSettings({
   draft,
@@ -81,11 +82,15 @@ export function EndingSettings({
                 )}
               >
                 {label}
-                {value === "redirect" && !canRedirect ? <PlanTag feature="redirect" /> : null}
               </button>
             );
           })}
         </div>
+        {canRedirect ? null : (
+          <p className="text-xs text-subtle-foreground">
+            Redirect needs a paid plan. <UpgradeTag feature="redirect" inline />
+          </p>
+        )}
       </fieldset>
       {e.button ? (
         <div className="grid gap-2">
@@ -124,7 +129,6 @@ export function EndingSettings({
           />
           <p id={`${e.id}-redirect-hint`} className="text-xs text-subtle-foreground">
             Visitors go there a moment after this ending shows.
-            {canRedirect ? "" : " Publishing a redirect needs the Starter plan."}
           </p>
         </div>
       ) : null}

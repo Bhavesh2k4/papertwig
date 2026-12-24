@@ -95,7 +95,6 @@ export default async function ResponsePage({
   const list = `/dashboard/forms/${r.form.id}/responses${view === "spam" ? "?view=spam" : ""}`;
   const files = new Map(r.files.map((f) => [f.id, f]));
   const answered = r.version.schema.questions.filter((q) => Object.hasOwn(r.answers, q.id));
-  const hidden = Object.entries(r.hidden);
   const fields = responseFields(r.version.schema, r.answers);
 
   return (
@@ -160,26 +159,34 @@ export default async function ResponsePage({
         />
       ) : null}
 
-      {hidden.length > 0 ? (
-        <Card variant="flat">
-          <CardHeader>
-            <CardTitle>
-              <h2>Hidden fields</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid gap-2 sm:grid-cols-[auto_1fr] sm:gap-x-4">
-              {hidden.map(([key, value]) => (
-                <div key={key} className="contents">
-                  <dt className="font-mono text-sm text-muted-foreground">{key}</dt>
-                  <dd className="break-words">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </CardContent>
-        </Card>
-      ) : null}
+      <Values title="Variables" values={r.variables} />
+      <Values title="Hidden fields" values={r.hidden} />
     </div>
+  );
+}
+
+/** What came with the answers, by name; nothing when the form has none. */
+function Values({ title, values }: { title: string; values: Record<string, string | number> }) {
+  const rows = Object.entries(values);
+  if (rows.length === 0) return null;
+  return (
+    <Card variant="flat">
+      <CardHeader>
+        <CardTitle>
+          <h2>{title}</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid gap-2 sm:grid-cols-[auto_1fr] sm:gap-x-4">
+          {rows.map(([key, value]) => (
+            <div key={key} className="contents">
+              <dt className="font-mono text-sm text-muted-foreground">{key}</dt>
+              <dd className="break-words">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </CardContent>
+    </Card>
   );
 }
 

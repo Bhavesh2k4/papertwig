@@ -112,6 +112,7 @@ const respond = (f: Awaited<ReturnType<typeof liveForm>>, responsesLimit: number
     idempotencyKey: uuidv7(),
     answers: { name: "Ann" },
     hidden: {},
+    variables: {},
     spam: false,
     uploads: [],
     responsesLimit,

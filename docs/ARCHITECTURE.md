@@ -107,7 +107,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `custom_domain` | workspace_id, project_id (unique: one per project; cascade), hostname (unique per workspace, and among rows past `pending`: the first to prove a name keeps it), token (the TXT ownership value), status (pending, connecting, active, paused), provider_id (Cloudflare's custom hostname id), detail (a short code from the last check), checked_at, connected_at |
 | `form` | workspace_id, project_id, kind (form, waitlist; one waitlist per project, a partial unique index), name, slug, status (draft, published), draft_schema, draft_revision, published_version_id (one of its own versions), password_hash, qr_style (the Share tab's QR code design, jsonb, not versioned; null for the plain code) |
 | `form_version` | workspace_id, form_id, number (1, 2, 3 per form), schema; immutable (trigger) |
-| `submission` | primary key (workspace_id, created_at, id); form_id, version_id (the version the visitor answered), answers and hidden (jsonb), email (null until the waitlist), status (accepted, over_quota, spam), counted (added to the monthly usage; only spam may be false), alerted_at (taken by the owners' daily summary; set at insert for spam and over_quota, cleared when a hidden one is shown), join_ref (only while hidden: the friend's code a waitlist signup came with) |
+| `submission` | primary key (workspace_id, created_at, id); form_id, version_id (the version the visitor answered), answers and hidden (jsonb), variables (jsonb: what the form's variables came to, worked out by the server; empty on responses from before migration 0056), email (null until the waitlist), status (accepted, over_quota, spam), counted (added to the monthly usage; only spam may be false), alerted_at (taken by the owners' daily summary; set at insert for spam and over_quota, cleared when a hidden one is shown), join_ref (only while hidden: the friend's code a waitlist signup came with) |
 | `upload` | workspace_id, form_id, purpose (answer, picture), question_id (answers only), name, size, content type (from the bytes), submission_id and submission_created_at (null until submitted; together a foreign key to `submission`'s key, no cascade); R2 key `w/<workspace>/f/<form>/<id>`; storage used is the sum of `size` |
 | `submission_key` | workspace_id; primary key (form_id, idempotency_key); points at its submission; stops duplicates, survives later partitioning |
 | `waitlist_entry` | workspace_id; unique (form_id, email_normalised: trimmed, lower case); form_id and the submission it came from (foreign keys within the workspace, cascade); verified_at; verify_token_hash (SHA-256 of the emailed token, unique; kept after confirming, as the status link) and verify_sent_at (the link's start, cleared on confirming); verify_held_at (an unlocked signup whose email hasn't gone yet; What a limit held back). Referrals (slice 3): ref_code (unique), referred_by (an entry of the same form; cleared if it goes), email_canonical (the inbox, for counting), referral_counted_at (unique per form and email_canonical while set). Positions (slice 4): join_seq (unique per form, from its `waitlist` row, which must exist), position (confirmed entries only) |
@@ -199,14 +199,19 @@ transaction adds to the usage counter (past the plan's cap the response is store
 keeps the response is refused: What a limit held back), inserts the submission
 and its key (a key already there rolls it all back and answers success), and attaches the response's uploads (only this form's unattached
 files for those questions, within the plan's bytes per response). An accepted response
-waits for the owners' daily summary (`alerted_at` null). At 08:00 UTC the jobs Worker
+waits for the daily summary (`alerted_at` null). At 08:00 UTC the jobs Worker
 writes one `workspace.response_digest` outbox row per workspace with waiting responses and
 enqueues them; each job takes that workspace's waiting responses (marking `alerted_at`,
-inside a savepoint) and emails its verified owners once. A failed email puts the responses
+inside a savepoint) and emails its owner and members with a verified address once. A failed email puts the responses
 back for the retry or the next day. A form can also email its owners on every response
 and thank the responder (both paid plans, off by default): `response.notify` and
 `response.thank_you` outbox rows. The first is not written past the plan's responses for the
 account's month (`storeSubmission`, `notifyLimit`).
+The thank-you is the owner's: `settings.thankYou` holds the sender's name, who gets replies (a
+user id, resolved by db `replyAddress` when it is sent), the subject and the text, as lines of
+runs with `{{form}}`, `{{answers}}` and `{{q:id}}` in them. core `thank-you.ts` fills them in from
+the response and breaks up web addresses in answers. The public page gets the definition without
+any of it (core `withoutEmails`).
 
 **Logic.** A form's logic is part of its versioned schema: rules with conditions,
 forward jumps, variables and calculations, scores and endings. Jumps only point
@@ -324,8 +329,8 @@ then each batch as the browser reads it, on a database connection of its own
 failure. A failure errors the download, so a cut-off file is never taken for a whole one.
 Cells go through core `csv.ts` (papaparse, formula escaping). Response columns: time,
 id, the live version's questions, questions only older versions asked ("(removed)"),
-hidden fields; each cell is the whole answer as the response's page shows it, with file
-names, never links. The responses cursor carries the time as Postgres prints it
+hidden fields, variables; each cell is the whole answer as the response's page shows it, with
+file names, never links. The responses cursor carries the time as Postgres prints it
 (microseconds) plus the id. CPU: about 1.7 s per 100,000 responses (24 MB) measured
 locally, so large exports need Workers Paid (Free allows 10 ms a request).
 
@@ -336,7 +341,7 @@ route's checks (this host's project, same Origin, token in a 1 KB body, the subm
 limit keyed `leave:`). db `leaveWaitlist` takes a live or confirmed link on the host's
 project, locks the entry, detaches the response's files and deletes the response; the
 cascade and the delete trigger do the rest, as for the owner's Remove. Any form can carry
-an https "Privacy notice link" (`settings.privacyUrl`), shown under the public form in a
+an https "Privacy notice link" (`settings.privacyUrl`), in the form's bottom row, in a
 new tab with no opener or referrer. Papertwig's own privacy policy is the app's `/privacy`.
 
 **Views and form funnel** (Phase 5 slice 7). Write one Analytics Engine data point per

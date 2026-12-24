@@ -76,6 +76,7 @@ async function respond(f: Live, over: Partial<NewSubmission> = {}): Promise<stri
     idempotencyKey: uuidv7(),
     answers: { name: "Ann" },
     hidden: {},
+    variables: {},
     spam: false,
     uploads: [],
     responsesLimit: 100_000,
@@ -213,6 +214,15 @@ describe("readResponseExportBatch", () => {
       }),
     );
     expect(new Set(all.ids).size).toBe(4);
+  });
+
+  it("reads each response's variables, and none on one from before they were kept", async () => {
+    const f = await liveForm(wsA);
+    await respond(f, { variables: { score: 10 }, now: new Date("2026-12-25T10:00:00Z") });
+    const old = await respond(f, { now: new Date("2026-12-25T11:00:00Z") });
+    await db.execute(sql`update submission set variables = default where id = ${old}`);
+    const { responses } = await readResponseExportBatch(wsA, db, f.id, null, 10);
+    expect(responses.map((r) => r.variables)).toEqual([{ score: 10 }, {}]);
   });
 
   it("names each response's own files", async () => {

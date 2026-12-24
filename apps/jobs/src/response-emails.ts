@@ -5,8 +5,10 @@ import {
   ResponseEmailPayload,
   THANK_YOU_EVERY_MS,
 } from "@papertwig/core";
+import { isDisposableEmail } from "@papertwig/core/disposable-email";
 import { settingsOf, thankYouQuestion, withPlan } from "@papertwig/core/form-access";
 import type { PlanKey } from "@papertwig/core/plans";
+import { fillThankYou } from "@papertwig/core/thank-you";
 import type { OutboxHandlers, OutboxJob, Tx } from "@papertwig/db/outbox";
 import type { ResponseForEmail } from "@papertwig/db/response-email";
 import {
@@ -15,6 +17,7 @@ import {
   responseNotifyEmail,
   type SendResult,
   thankYouEmail,
+  thankYouSender,
 } from "@papertwig/email";
 import { log } from "@papertwig/platform/log";
 import { z } from "zod";
@@ -24,12 +27,13 @@ const HOUR_MS = 3600_000;
 
 export type ResponseEmailDeps = {
   send: (
-    message: { from: string; to: string } & EmailContent,
+    message: { from: string; to: string; replyTo?: string } & EmailContent,
     idempotencyKey: string,
   ) => Promise<SendResult>;
   from: string;
   appUrl: string;
   owners: (tx: Tx, workspaceId: string) => Promise<{ userId: string; email: string }[]>;
+  replyAddress: (tx: Tx, workspaceId: string, userId: string | undefined) => Promise<string | null>;
   plan: (tx: Tx, workspaceId: string) => Promise<PlanKey>;
   readResponse: (
     tx: Tx,
@@ -111,6 +115,11 @@ export function responseEmailHandlers(
       const answer = questionId ? ready.response.answers[questionId] : undefined;
       const address = z.email().safeParse(typeof answer === "string" ? answer.trim() : "");
       if (!questionId || !address.success) return;
+      // An address made to be thrown away: the response is kept, nothing is sent.
+      if (isDisposableEmail(address.data)) {
+        log.info("response.thank_you.disposable", { jobId: job.id });
+        return;
+      }
       const repeat = await deps.addressAnsweredBetween(tx, ready.workspaceId, {
         formId: ready.response.formId,
         questionId,
@@ -123,12 +132,20 @@ export function responseEmailHandlers(
         log.info("response.thank_you.repeat", { jobId: job.id });
         return;
       }
+      const { formName, projectName, answers } = ready.response;
+      const { sender, replyTo } = settingsOf(ready.live).thankYou;
+      const reply = await deps.replyAddress(tx, ready.workspaceId, replyTo);
       const content = thankYouEmail({
-        formName: ready.response.formName,
-        message: settingsOf(ready.live).thankYou.message ?? "",
+        formName,
+        ...fillThankYou(ready.live, { formName, answers }),
       });
       const result = await deps.send(
-        { from: deps.from, to: address.data, ...content },
+        {
+          from: thankYouSender(sender ?? projectName, deps.from),
+          to: address.data,
+          ...(reply ? { replyTo: reply } : {}),
+          ...content,
+        },
         `response-thanks/${job.id}`,
       );
       if (result.ok || result.code === IDEMPOTENCY_KEY_USED) return;

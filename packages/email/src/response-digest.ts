@@ -1,6 +1,6 @@
 import { type EmailContent, escapeHtml } from "./magic-link.ts";
 
-// The owners' daily summary of new responses (Phase 3 slice 9). Plain HTML and text like
+// The daily summary of new responses (Phase 3 slice 9). Plain HTML and text like
 // the sign-in email. Only form names, counts and links: never answers, which stay in the
 // dashboard behind sign-in. Form names are the owner's text, so they are escaped in the
 // HTML and kept to one short line each.
@@ -42,7 +42,7 @@ export function responseDigestEmail(input: {
       ...shown.map((f) => `${f.name}: ${f.count}\n${f.url}`),
       ...(more > 0 ? [`${moreLine}: ${input.dashboardUrl}`] : []),
       "",
-      "You get this daily summary because you own the workspace.",
+      "You get this daily summary because you are in the workspace.",
     ].join("\n"),
     html: [
       "<!doctype html>",
@@ -54,7 +54,7 @@ export function responseDigestEmail(input: {
       ),
       ...(more > 0 ? [`<li><a href="${dashboard}">${moreLine}</a></li>`] : []),
       "</ul>",
-      "<p>You get this daily summary because you own the workspace.</p>",
+      "<p>You get this daily summary because you are in the workspace.</p>",
       "</body></html>",
     ].join("\n"),
   };

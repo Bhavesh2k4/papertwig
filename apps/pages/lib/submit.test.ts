@@ -173,6 +173,7 @@ describe("handleSubmit", () => {
       idempotencyKey: KEY,
       answers: { skip: "no", why: "Because", cv: [FILE] },
       hidden: {},
+      variables: {},
       spam: false,
       uploads: [{ questionId: "cv", ids: [FILE] }],
       responsesLimit: PLANS.free.limits.responses,
@@ -190,6 +191,23 @@ describe("handleSubmit", () => {
     expect(d.store).toHaveBeenCalledWith(
       target,
       expect.objectContaining({ answers: { skip: "yes" }, uploads: [] }),
+    );
+  });
+
+  it("stores the variables it worked out itself, never what the browser sent", async () => {
+    const scored: FormDefinition = {
+      ...definition,
+      variables: [{ id: "score", initial: 1 }],
+      questions: definition.questions.map((q) =>
+        q.id === "why" ? { ...q, rules: [{ set: [{ var: "score", op: "add", value: 10 }] }] } : q,
+      ),
+    };
+    const d = deps({ findTarget: vi.fn(async () => ({ ...target, schema: scored })) });
+    const body = { ...valid, variables: { score: 999 } };
+    expect((await handleSubmit(request(body), d)).status).toBe(201);
+    expect(d.store).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ variables: { score: 11 } }),
     );
   });
 

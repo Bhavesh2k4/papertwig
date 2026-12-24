@@ -151,6 +151,7 @@ export function TabletBuild(props: NarrowProps) {
         <AddQuestion
           variant="bar"
           onAdd={add}
+          anonymous={draft.settings?.anonymous ?? false}
           disabled={draft.questions.length >= FORM_LIMITS.questions}
         />
       </div>

@@ -58,6 +58,7 @@
     "./self-visit": "./src/self-visit.ts",
     "./sign-in-links": "./src/sign-in-links.ts",
     "./submit": "./src/submit.ts",
+    "./thank-you": "./src/thank-you.ts",
     "./testimonial": "./src/testimonial.ts",
     "./testimonial-from-response": "./src/testimonial-from-response.ts",
     "./testimonial-import": "./src/testimonial-import.ts",

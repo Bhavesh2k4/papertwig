@@ -2,16 +2,15 @@
 
 import { FORM_LIMITS } from "@papertwig/core/form-rules";
 import { Button } from "@papertwig/ui/components/button";
-import { Input } from "@papertwig/ui/components/input";
-import { Label } from "@papertwig/ui/components/label";
+import { cn } from "@papertwig/ui/lib/utils";
 import { useId, useState } from "react";
 import { setPasswordAction } from "../actions";
-import { HelpTip } from "./controls";
+import { fieldLook, SettingRow } from "./setting-row";
 
 const PASSWORD_MIN = FORM_LIMITS.passwordMinChars;
 const PASSWORD_MAX = FORM_LIMITS.passwordMaxChars;
 
-// A form's password, a row of the Access card. Saved at once on the server, as a hash; it is
+// A form's password, a row of Settings › Access. Saved at once on the server, as a hash; it is
 // never shown again, so "Change" asks for a new one.
 export function PasswordSetting({ formId, initial }: { formId: string; initial: boolean }) {
   const [on, setOn] = useState(initial);
@@ -38,20 +37,15 @@ export function PasswordSetting({ formId, initial }: { formId: string; initial: 
 
   const adding = editing || (!on && open);
   return (
-    <div className="grid gap-3">
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-1.5 text-sm">
-          Password
-          <HelpTip label="Password">
-            Visitors type it before they see the questions. Applies at once, not on publish.
-          </HelpTip>
-        </span>
-        {adding ? null : on ? (
-          <span className="flex gap-2">
+    <SettingRow
+      label="Password"
+      control={
+        adding ? null : on ? (
+          <span className="flex gap-1.5">
             <Button
               variant="outline"
               size="sm"
-              className="h-[30px]"
+              className="h-[30px] bg-card text-[0.8125rem]"
               onClick={() => setEditing(true)}
               disabled={busy}
             >
@@ -60,7 +54,7 @@ export function PasswordSetting({ formId, initial }: { formId: string; initial: 
             <Button
               variant="ghost"
               size="sm"
-              className="h-[30px]"
+              className="h-[30px] text-[0.8125rem]"
               onClick={() => void save(null)}
               disabled={busy}
             >
@@ -68,23 +62,29 @@ export function PasswordSetting({ formId, initial }: { formId: string; initial: 
             </Button>
           </span>
         ) : (
-          <Button variant="outline" size="sm" className="h-[30px]" onClick={() => setOpen(true)}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-[30px] bg-card text-[0.8125rem]"
+            onClick={() => setOpen(true)}
+          >
             Add password
           </Button>
-        )}
-      </div>
+        )
+      }
+    >
       {adding ? (
         <form
-          className="grid gap-2 pb-2"
+          className="grid gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             void save(value);
           }}
         >
-          <Label htmlFor={id} className="text-[0.8125rem]">
+          <label htmlFor={id} className="text-[0.8125rem] font-medium">
             {on ? "New password" : "Password"}
-          </Label>
-          <Input
+          </label>
+          <input
             id={id}
             type="password"
             autoComplete="new-password"
@@ -93,7 +93,7 @@ export function PasswordSetting({ formId, initial }: { formId: string; initial: 
             maxLength={PASSWORD_MAX}
             onChange={(e) => setValue(e.target.value)}
             aria-describedby={`${id}-hint`}
-            className="h-9 max-w-[300px] text-[0.8125rem] md:text-[0.8125rem]"
+            className={cn(fieldLook, "w-full max-w-[300px]")}
           />
           <p id={`${id}-hint`} className="text-xs text-subtle-foreground">
             {PASSWORD_MIN} to {PASSWORD_MAX} characters. Share it with the people who should answer.
@@ -119,13 +119,11 @@ export function PasswordSetting({ formId, initial }: { formId: string; initial: 
       <p
         role="status"
         className={
-          note
-            ? `-mt-2 text-xs ${note.bad ? "text-destructive" : "text-subtle-foreground"}`
-            : "sr-only"
+          note ? cn("text-xs", note.bad ? "text-destructive" : "text-subtle-foreground") : "sr-only"
         }
       >
         {note?.text ?? ""}
       </p>
-    </div>
+    </SettingRow>
   );
 }

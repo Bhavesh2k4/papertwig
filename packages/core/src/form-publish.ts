@@ -7,7 +7,7 @@ import { FormDefinition, type FormProblem } from "./form.ts";
 import { paidFeaturesUsed } from "./form-access.ts";
 import { FormId, RESERVED_FORM_SLUGS } from "./form-meta.ts";
 import type { FormKind } from "./form-templates.ts";
-import { FEATURE_NAMES, lowestPlanWith, PLANS, type PlanKey } from "./plans.ts";
+import { FEATURE_NAMES, PLANS, type PlanKey } from "./plans.ts";
 import { waitlistProblems } from "./waitlist.ts";
 
 export const PUBLISH_ERRORS = {
@@ -60,7 +60,7 @@ export function publishProblems(
   for (const { feature, path } of paidFeaturesUsed(def, plan)) {
     problems.push({
       path,
-      message: `${FEATURE_NAMES[feature]} needs the ${lowestPlanWith(feature).name} plan or above.`,
+      message: `${FEATURE_NAMES[feature]} needs a paid plan.`,
     });
   }
   return problems;

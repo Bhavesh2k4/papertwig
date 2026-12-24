@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { definition, question } from "./form.arbitraries.ts";
-import { FormDefinition } from "./form.ts";
+import { ANONYMOUS_PROBLEM, FormDefinition, FormDraft, formProblems } from "./form.ts";
 import { Question } from "./form-questions.ts";
 import { isSafeId, FORM_LIMITS as L, MAX_FILE_BYTES, QUESTION_TYPES } from "./form-rules.ts";
 import { PLANS } from "./plans.ts";
@@ -214,5 +214,34 @@ describe("FormDefinition: limits", () => {
     expect(isSafeId("constructor")).toBe(false);
     expect(isSafeId("tostring")).toBe(true); // ids are lower-case; Object's is toString
     expect(isSafeId("q-1_a")).toBe(true);
+  });
+});
+
+describe("anonymous forms", () => {
+  const form = (type: string, anonymous?: true) => ({
+    layout: "single",
+    questions: [{ ...base, type }],
+    ...(anonymous ? { settings: { anonymous } } : {}),
+  });
+
+  it("cannot be published with a question that asks who someone is, but can be saved", () => {
+    for (const type of ["email", "phone", "contact", "address", "signature"]) {
+      const def = question.filter((q) => q.type === type);
+      const [q] = fc.sample(def, 1);
+      const draft = FormDraft.parse({
+        layout: "single",
+        questions: [{ ...q, showIf: undefined, rules: undefined, section: undefined }],
+        settings: { anonymous: true },
+      });
+      expect(formProblems(draft)).toEqual([
+        { path: ["questions", 0, "type"], message: ANONYMOUS_PROBLEM },
+      ]);
+    }
+  });
+
+  it("keeps every other question, and the same question on a form that is not anonymous", () => {
+    expect(ok(form("short_text", true))).toBe(true);
+    expect(ok(form("long_text", true))).toBe(true);
+    expect(ok(form("email"))).toBe(true);
   });
 });

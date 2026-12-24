@@ -98,7 +98,7 @@ test("paid plans hide the badge per form; after a downgrade it shows again", asy
   const toggle = page.getByRole("switch", { name: /Made with papertwig/ });
   await expect(toggle).toBeChecked();
   await expect(toggle).toBeDisabled();
-  await expect(page.getByText("Always shown on Free. Upgrade to hide it.")).toBeAttached();
+  await expect(page.getByText("Always shown on the Free plan.")).toBeVisible();
 
   const userId = await subscribe(page, "starter");
   await page.reload();

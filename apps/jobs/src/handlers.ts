@@ -170,6 +170,7 @@ export function createHandlers(deps: {
   /** The app's origin, for the links to the responses. */
   appUrl: string;
   readResponse: ResponseEmailDeps["readResponse"];
+  replyAddress: ResponseEmailDeps["replyAddress"];
   acceptedBetween: ResponseEmailDeps["acceptedBetween"];
   addressAnsweredBetween: ResponseEmailDeps["addressAnsweredBetween"];
   noticeBatch: ChangelogNoticeDeps["noticeBatch"];

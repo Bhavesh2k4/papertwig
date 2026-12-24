@@ -2,6 +2,93 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-25: Hidden fields and variables, and scores are kept (Phase 10)
+
+- **Owner's pick of three, live:** hidden fields on one side, variables on the other, each with a small
+  example, because the two names say little. What each is for is in a tooltip.
+- A hidden field's row has a box for a value and gives the finished link. The value is only for the
+  link: it is not saved. A variable says where it is used, with a way straight to Logic.
+- **Owner: what a form's variables came to is saved with each response,** and shown on the response
+  and in the CSV. Before, a quiz's score was shown to the visitor and then lost. The server works it out from
+  the answers; a value sent by the browser is ignored.
+- Not worked out again for older responses: they show none (migration 0056).
+- Webhooks and AI apps do not get variables yet; adding a field there changes what others build on.
+
+## 2026-12-25: "Upgrade", not a plan's name (Phase 10)
+
+- **Owner: a setting the plan lacks says "Upgrade" and links to Settings › Plan and usage,** instead
+  of "Starter", "From Starter" or "Pro". Every paid feature is on both paid plans, so the name told people
+  little, and it could not be clicked. The publish check says "needs a paid plan".
+- A member cannot open the plans page, so they read "Paid plans" without a link.
+- "Verify email" on an Email question said "Pro"; it is not built, so it says "Coming soon" as in Access.
+
+## 2026-12-25: The owner writes the thank-you email (Phase 10)
+
+- **Owner: the sender's name, reply address, subject and text are the owner's,** in an editor laid
+  out as an email, filled in with a template. This replaces the fixed heading, the 500-character
+  message without links, and the no-reply sender of 2026-12-17 (slice 4b). A message written before
+  is kept in the template's middle.
+- **Owner: the name shows as "Acme via Papertwig",** starting as the project's name; the address
+  stays ours. A name with "Papertwig" in it is refused, so nobody writes as us.
+- **Owner: replies go to the owner, or a member they pick,** and back to the owner if that member
+  leaves (looked up when it is sent). The screen says that recipients can see the address.
+- **Owner: answers can go in, but the template has none.** Anyone can type a stranger's address, by
+  mistake or to send them spam through us, so the screen warns once an answer is in. Web addresses
+  in answers are broken up so mail apps don't link them; only the owner's own https links work.
+- Nothing is sent to known throwaway addresses (mailchecker's list); the response is still saved. One
+  a day per address, 100 an hour per form, paid plans, and the footer saying why it came all stay.
+- **Tiptap** (owner approved; 3.35.3, MIT, last release 2026-12-18): bold, links and @ in one text
+  need a real editor. About 138 KB compressed, loaded only when the thank-you email is on. What is saved is our own
+  short format, not Tiptap's, so it can be replaced. No migration: it is in the form's settings.
+- The public page no longer receives any of the form's email settings; before, the message was in
+  its source.
+- Would change: once "Verify email" is built, answers could go only to confirmed addresses.
+
+## 2026-12-25: A form's General settings sit around a sketch of the form (Phase 10)
+
+- **Owner: the form in the middle, each setting joined by a line to the part it changes.** Picked
+  live from three; the others were rows beside a sketch, and a grid of small drawings. The notes
+  are written out, not behind a "?". The sections (General, Emails and so on) stay in a sidebar.
+- **Owner: Anonymous is a real switch.** On, the form cannot have a question that asks who someone
+  is: contact, email, phone, address or signature. With one already there it cannot be switched
+  on, and the note names the question. The palette and "Question type" show those types greyed,
+  and the publish check refuses them, whichever way the draft was made. This replaces the
+  2026-12-12 note that left "Anonymous responses" out because nothing identifying is stored.
+  It does not catch a text question that asks for a name, a file, or a hidden field in the link.
+- **Owner: the Loading screen switch stays, though the screen is not built;** it comes with the form
+  builder's turn. The choice is saved (`settings.loadingScreen`) and marked "Coming soon". It was
+  tagged Pro before; which plan has it is decided when it is built.
+- **Owner: the privacy notice link is inside the form,** in its bottom row beside "Made with
+  papertwig", on every page and the ending. It was a line under the form, so Preview did not
+  show it.
+- No migration: both switches are fields of the form's saved settings.
+
+## 2026-12-25: A form's Access settings are when, who and where (Phase 10)
+
+- **Owner: three columns,** "Availability", "Visitors" and "Embedding", picked live from three; the others were the checks a visitor passes in
+  order, and a list beside a picture of what they see. The one-sentence summary above the columns
+  was switched off by the owner. The settings do what they did before.
+- **Owner: an empty field must not mean "any" or "none".** Closing on a date and the response limit
+  are now switches that open their field, starting a week from now and at 100. Embedding is "Any
+  website" or "Only these websites", which says that any website can show the form until one is
+  listed. What is saved has not changed.
+- "Verify email" is still not built. It now says "Coming soon" instead of Pro: which plan has it is
+  decided when it is built, as for the loading screen.
+
+## 2026-12-25: A form's Emails settings have two sides (Phase 10)
+
+- **Owner: emails to the team on the left, emails to the person answering on the right.** Picked live
+  from three; the others were one list with "Goes to" and "When", and lines from "Someone answers"
+  to each email. The daily summary and a waitlist's confirmation are listed too, "Always on", so
+  this is the whole list of what a response sends. The emails' own look is later (owner).
+- **Owner: the daily summary goes to everyone in the workspace,** members too, as they can read the
+  same responses. The email on every response stays the owner's, off until switched on. Usage and
+  plan notices stay the owner's. Who is in the workspace is read when it is sent, so someone who
+  has left gets nothing. The sides are therefore "Team" and "Visitors". Would change: members asking
+  to switch the summary off for themselves.
+- **A new page of a form is called "Page 1", not "Section 1",** as the layout is called Pages. Pages
+  that already have a title keep it.
+
 ## 2026-12-24: One waitlist and one site per project (Phases 10 and 11)
 
 - **Owner: the database allows one waitlist per project** (a unique index, migration 0055). Before,

@@ -20,6 +20,8 @@ type Pass = {
   calc: (c: Calc) => Calc | null;
   jump: (t: Target) => Target | undefined;
   text: (s: string) => string;
+  /** The same in the thank-you email, whose spaces around a run count. */
+  email: (s: string) => string;
 };
 
 const RECALL_KIND = { answer: "q", hidden: "h", var: "v" } as const;
@@ -30,15 +32,14 @@ const RECALL_KIND = { answer: "q", hidden: "h", var: "v" } as const;
  * jumps to it, and {{recall}} of it in text.
  */
 export function stripRef(def: FormDefinition, ref: Ref): FormDefinition {
+  const token = ref.kind === "ending" ? null : `{{${RECALL_KIND[ref.kind]}:${ref.id}}}`;
+  const drop = (s: string) => (token === null ? s : s.split(token).join(""));
   return apply(def, {
     condition: (c) => (leafIs(c.left, ref) ? null : c),
     calc: (c) => ((ref.kind === "var" && c.var === ref.id) || exprUses(c.value, ref) ? null : c),
     jump: (t) => (targetIs(t, ref) ? undefined : t),
-    text: (s) => {
-      if (ref.kind === "ending") return s;
-      const token = `{{${RECALL_KIND[ref.kind]}:${ref.id}}}`;
-      return s.split(token).join("").replace(/ {2,}/g, " ").trim();
-    },
+    text: (s) => (token === null ? s : drop(s).replace(/ {2,}/g, " ").trim()),
+    email: drop,
   });
 }
 
@@ -70,6 +71,7 @@ export function renameRef(
     }),
     jump: (t) => t,
     text: (s) => s.split(token(ref.id)).join(token(to)),
+    email: (s) => s,
   });
 }
 
@@ -121,7 +123,18 @@ function apply(def: FormDefinition, pass: Pass): FormDefinition {
   const endings = def.endings?.map((e) =>
     clean({ ...e, title: text(e.title) || "Thank you!", body: text(e.body) || undefined }),
   );
-  return clean({ ...def, questions, endings });
+  return clean({ ...def, questions, endings, settings: emailPass(def.settings, pass) });
+}
+
+/** The thank-you email's subject and body; a subject left empty goes back to the template's. */
+function emailPass(settings: FormDefinition["settings"], pass: Pass): FormDefinition["settings"] {
+  const t = settings?.thankYou;
+  if (!t?.subject && !t?.body) return settings;
+  const body = t.body?.map((l) =>
+    l.map((r) => ({ ...r, text: pass.email(r.text) })).filter((r) => r.text !== ""),
+  );
+  const subject = t.subject && (pass.email(t.subject).trim() || undefined);
+  return { ...settings, thankYou: clean({ ...t, subject, body }) };
 }
 
 /** Drops keys whose value is undefined, so the draft keeps the schema's optional shape. */

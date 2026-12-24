@@ -89,6 +89,7 @@ async function respond(
     idempotencyKey: uuidv7(),
     answers,
     hidden: {},
+    variables: {},
     spam: false,
     uploads: [],
     responsesLimit: 1000,

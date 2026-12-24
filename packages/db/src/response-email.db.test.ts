@@ -67,6 +67,7 @@ async function respond(f: Live, mail: string, over: Partial<NewSubmission> = {})
     idempotencyKey: uuidv7(),
     answers: { mail },
     hidden: {},
+    variables: {},
     spam: false,
     uploads: [],
     responsesLimit: 100_000,
@@ -138,6 +139,7 @@ describe("what the email jobs read", () => {
     expect(await readResponseForEmail(db, f.ws, ref)).toMatchObject({
       formId: f.id,
       formName: "Survey",
+      projectName: "Site",
       kind: "form",
       status: "accepted",
       answers: { mail: "a@example.com" },

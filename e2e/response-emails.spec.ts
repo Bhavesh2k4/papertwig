@@ -15,9 +15,10 @@ import {
 } from "./form-helpers";
 
 // Phase 6 slice 4b: Settings › Emails. On Free both switches are locked (the email on every
-// response since 2026-12-24, owner); on Starter the owner turns on both, the thank-you to the
-// Email question's answer with their own message; a response then queues both jobs. The jobs Worker is not running here, so nothing is sent: its handlers
-// have unit and database tests.
+// response since 2026-12-24, owner); on Starter the owner turns on both and writes the
+// thank-you in its editor (Phase 10); a response then queues both jobs, and the public page's
+// source has nothing of the email. The jobs Worker is not running here, so nothing is sent: its
+// handlers have unit and database tests.
 test("emails on every response and thank-yous are for paid plans; a response queues both", async ({
   page,
   context,
@@ -31,7 +32,7 @@ test("emails on every response and thank-yous are for paid plans; a response que
     .getByRole("navigation", { name: "Settings" })
     .getByRole("button", { name: "Emails" })
     .click();
-  const notify = page.getByRole("switch", { name: "Email me on every response" });
+  const notify = page.getByRole("switch", { name: "Email the owner on every response" });
   const thanks = page.getByRole("switch", { name: "Thank-you email to the responder" });
   await expect(thanks).toBeDisabled();
   await expect(notify).toBeDisabled();
@@ -48,19 +49,47 @@ test("emails on every response and thank-yous are for paid plans; a response que
   await thanks.click();
   await expect(notify).toBeChecked();
   await expect(thanks).toBeChecked();
-  // The form's only Email question is chosen for them.
-  await expect(page.getByText("Send to")).toBeVisible();
-  await expect(page.getByText("Your email", { exact: true }).last()).toBeVisible();
+  // It starts filled in: the project's name, the owner's address, the only Email question.
+  await expect(page.getByLabel("From")).toHaveValue("Site");
+  await expect(page.getByLabel("Replies to").locator("option:checked")).toContainText("(owner)");
+  await expect(page.getByText("The answer to “Your email”")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Subject" })).toHaveText(
+    "Thanks for your response to Form name",
+  );
 
+  await page.getByLabel("From").fill("Papertwig");
+  await expect(page.getByText("Leave out “Papertwig”")).toBeVisible();
+  await page.getByLabel("From").fill("Acme Support");
   const message = page.getByRole("textbox", { name: "Message" });
-  await message.fill("See www.example.com");
-  await expect(
-    page.getByText("Leave out web addresses: this email carries no links."),
-  ).toBeVisible();
-  await message.fill("Thanks!\nWe read every response.");
-  await expect(page.getByText("Leave out web addresses")).toHaveCount(0);
-  await expect(page.getByText("31 / 500")).toBeVisible();
+  await message.fill("");
+  await expect(page.getByText("Write a message.")).toBeVisible();
+  // @ lists what fills in; the keyboard picks. An answer brings the warning.
+  await message.pressSequentially("Hello @your");
+  await expect(page.getByRole("option", { name: "Your email" })).toBeVisible();
+  await message.press("Enter");
+  await expect(page.getByText("Anyone can type any address")).toBeVisible();
+  await page.getByRole("button", { name: "Link", exact: true }).click();
+  await page.getByLabel("Web address").fill("http://acme.test");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText("Enter an address starting with https://.")).toBeVisible();
+  await page.getByLabel("Web address").fill("acme.test/help");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(message.getByRole("link", { name: "acme.test/help" })).toBeVisible();
   await saved(page);
+  const [draft] = await query<{ thanks: unknown }>(
+    "select draft_schema->'settings'->'thankYou' as thanks from form where id = $1",
+    [formIdOf(formUrl)],
+  );
+  expect(draft?.thanks).toMatchObject({
+    on: true,
+    sender: "Acme Support",
+    body: [
+      [
+        { text: expect.stringMatching(/^Hello \{\{q:.+\}\} $/) },
+        { text: "acme.test/help", link: "https://acme.test/help" },
+      ],
+    ],
+  });
   await page.setViewportSize(PHONE);
   await page.screenshot({ path: "test-results/response-emails-390.png", fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -68,6 +97,7 @@ test("emails on every response and thank-yous are for paid plans; a response que
   await publish(page);
 
   const visitor = await visit(context, `${host}/survey`, PHONE);
+  expect(await visitor.content()).not.toContain("Acme Support");
   await visitor.getByLabel("Your email").fill("ada@example.com");
   await humanChecked(visitor);
   await visitor.getByRole("button", { name: "Submit" }).click();

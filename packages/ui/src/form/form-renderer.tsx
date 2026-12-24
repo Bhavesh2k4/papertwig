@@ -38,7 +38,7 @@ import { arrowStep } from "./arrow-keys";
 import { CornerArrows } from "./corner-arrows";
 import { EndingScreen } from "./ending-screen";
 import { QuestionField } from "./question";
-import { column, FormLogo, indent, MadeWith, stage } from "./stage";
+import { column, FormLogo, indent, StageFoot, stage } from "./stage";
 import { ThemeProvider } from "./theme";
 import { themeStyle } from "./theme-style";
 import type { FormProgress, Submit, SubmitResult, Upload } from "./types";
@@ -300,6 +300,7 @@ export function FormRenderer({
           shareUrl={shareUrl}
           badgeHref={badgeHref}
           badge={settings.badge}
+          privacyUrl={settings.privacyUrl}
           onEdit={editing && ending ? (patch) => editing.onEnding(ending.id, patch) : undefined}
         />
       </ThemeProvider>
@@ -418,7 +419,11 @@ export function FormRenderer({
           </div>
         </div>
         <div className="flex shrink-0 items-end justify-between gap-3 px-4 pb-4 @xl:px-6 @xl:pb-5">
-          {settings.badge ? <MadeWith href={badgeHref} /> : <span />}
+          <StageFoot
+            badge={settings.badge}
+            badgeHref={badgeHref}
+            privacyUrl={settings.privacyUrl}
+          />
           {arrows ? (
             <CornerArrows
               atStart={index === 0}

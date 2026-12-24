@@ -133,6 +133,7 @@ async function respond(f: Live, now: Date, responsesLimit = FREE, on: Db = db) {
     idempotencyKey: uuidv7(),
     answers: { name: "Ann" },
     hidden: {},
+    variables: {},
     spam: false,
     uploads: [],
     responsesLimit,

@@ -41,6 +41,7 @@ import { accountsToRelease, releaseResponses } from "@papertwig/db/release";
 import {
   claimResponseDigest,
   queueResponseDigests,
+  replyAddress,
   workspaceOwners,
 } from "@papertwig/db/response-digest";
 import {
@@ -195,6 +196,7 @@ export default {
       files: env.UPLOADS,
       claimDigest: claimResponseDigest,
       owners: workspaceOwners,
+      replyAddress,
       plan: workspacePlan,
       readResponse: readResponseForEmail,
       acceptedBetween,

@@ -25,6 +25,8 @@ import { SaveIndicator } from "./save-indicator";
 import { SettingsTab } from "./settings-tab";
 import type { FormWebhooks } from "./settings-webhooks";
 import { ShareTab } from "./share-tab";
+import type { EmailPeople } from "./thank-you-email";
+import { OwnerProvider } from "./upgrade-tag";
 import { useAutosave } from "./use-autosave";
 
 export type Doc = { name: string; draft: FormDefinition };
@@ -45,6 +47,8 @@ export function Builder({
   hasPassword,
   qrStyle,
   webhooks,
+  people,
+  owner,
   tab: initialTab,
 }: {
   id: string;
@@ -64,6 +68,10 @@ export function Builder({
   qrStyle: QrStyle;
   /** The workspace's webhooks and whether each receives this form (Settings tab). */
   webhooks: FormWebhooks;
+  /** Who the thank-you email may be from and reply to (Settings › Emails). */
+  people: EmailPeople;
+  /** May change the plan: "Upgrade" shows only for them. */
+  owner: boolean;
   tab: BuilderTab;
 }) {
   const [doc, setDoc] = useState<Doc>({ name: initial.name, draft: initial.draft });
@@ -121,86 +129,90 @@ export function Builder({
   const files = useMemo(() => ({ formId: id, filesOrigin }), [id, filesOrigin]);
 
   return (
-    <FilesProvider value={files}>
-      <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)]">
-        <FormBar
-          formId={id}
-          name={doc.name}
-          kind={kind}
-          state={formState(live !== null, stopped)}
-          current={tab}
-          onTab={setTab}
-        >
-          <SaveIndicator status={status} compact />
-          <PreviewDialog draft={withPlan(doc.draft, plan)} name={doc.name} url={url} />
-          <PublishButton
-            id={id}
-            ready={status.state === "saved" && shown.length === 0}
-            revision={savedRevision}
-            live={live}
-            publish={publishFormAction}
-            onPublished={(number) => setLive({ number, upToDate: true })}
-            onProblems={(p) => {
-              setRefused(p);
-              setTab("build");
-            }}
-          />
-        </FormBar>
-        <main className="min-h-0 overflow-y-auto">
-          {tab === "build" ? (
-            <BuildTab
-              draft={doc.draft}
-              edit={edit}
-              selected={selected}
-              onSelect={setSelected}
-              onPlace={onPlace}
-              onLogic={() => setTab("logic")}
-              problems={shown}
-              plan={plan}
-              url={url}
+    <OwnerProvider value={owner}>
+      <FilesProvider value={files}>
+        <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
+          <FormBar
+            formId={id}
+            name={doc.name}
+            kind={kind}
+            state={formState(live !== null, stopped)}
+            current={tab}
+            onTab={setTab}
+          >
+            <SaveIndicator status={status} compact />
+            <PreviewDialog draft={withPlan(doc.draft, plan)} name={doc.name} url={url} />
+            <PublishButton
+              id={id}
+              ready={status.state === "saved" && shown.length === 0}
+              revision={savedRevision}
+              live={live}
+              publish={publishFormAction}
+              onPublished={(number) => setLive({ number, upToDate: true })}
+              onProblems={(p) => {
+                setRefused(p);
+                setTab("build");
+              }}
             />
-          ) : tab === "logic" ? (
-            <LogicTab
-              draft={doc.draft}
-              edit={edit}
-              selected={selected?.kind === "question" ? selected.id : null}
-              onSelect={(qid) => setSelected({ kind: "question", id: qid })}
-              problems={shown}
-              onSettings={() => setTab("settings")}
-            />
-          ) : tab === "settings" ? (
-            <SettingsTab
-              formId={id}
-              name={doc.name}
-              onRename={rename}
-              draft={doc.draft}
-              edit={edit}
-              plan={plan}
-              kind={kind}
-              hasPassword={hasPassword}
-              url={url}
-              webhooks={webhooks}
-            />
-          ) : (
-            <ShareTab
-              url={url}
-              openHref={`/dashboard/forms/${id}/open`}
-              name={doc.name}
-              live={live !== null}
-              status={
-                <LiveStatus
-                  url={url}
-                  openHref={`/dashboard/forms/${id}/open`}
-                  live={live}
-                  stopped={stopped}
-                />
-              }
-              embedSites={settingsOf(doc.draft).embedSites}
-              qrStyle={qrStyle}
-            />
-          )}
-        </main>
-      </div>
-    </FilesProvider>
+          </FormBar>
+          <main className="min-h-0 overflow-y-auto">
+            {tab === "build" ? (
+              <BuildTab
+                draft={doc.draft}
+                edit={edit}
+                selected={selected}
+                onSelect={setSelected}
+                onPlace={onPlace}
+                onLogic={() => setTab("logic")}
+                problems={shown}
+                plan={plan}
+                url={url}
+              />
+            ) : tab === "logic" ? (
+              <LogicTab
+                draft={doc.draft}
+                edit={edit}
+                selected={selected?.kind === "question" ? selected.id : null}
+                onSelect={(qid) => setSelected({ kind: "question", id: qid })}
+                problems={shown}
+                onSettings={() => setTab("settings")}
+              />
+            ) : tab === "settings" ? (
+              <SettingsTab
+                formId={id}
+                name={doc.name}
+                onRename={rename}
+                draft={doc.draft}
+                edit={edit}
+                plan={plan}
+                kind={kind}
+                hasPassword={hasPassword}
+                url={url}
+                webhooks={webhooks}
+                people={people}
+                onLogic={() => setTab("logic")}
+              />
+            ) : (
+              <ShareTab
+                url={url}
+                openHref={`/dashboard/forms/${id}/open`}
+                name={doc.name}
+                live={live !== null}
+                status={
+                  <LiveStatus
+                    url={url}
+                    openHref={`/dashboard/forms/${id}/open`}
+                    live={live}
+                    stopped={stopped}
+                  />
+                }
+                embedSites={settingsOf(doc.draft).embedSites}
+                qrStyle={qrStyle}
+              />
+            )}
+          </main>
+        </div>
+      </FilesProvider>
+    </OwnerProvider>
   );
 }

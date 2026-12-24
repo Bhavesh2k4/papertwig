@@ -33,10 +33,15 @@ const FILES = q({
   kinds: ["pdf"],
 });
 
-const def = (questions: Question[], hidden: string[] = []): FormDefinition => ({
+const def = (
+  questions: Question[],
+  hidden: string[] = [],
+  variables: string[] = [],
+): FormDefinition => ({
   layout: "steps",
   questions,
   hiddenFields: hidden.map((id) => ({ id })),
+  variables: variables.map((id) => ({ id, initial: 0 })),
 });
 
 const response = (over: Partial<ExportResponse> = {}): ExportResponse => ({
@@ -44,6 +49,7 @@ const response = (over: Partial<ExportResponse> = {}): ExportResponse => ({
   createdAt: new Date("2026-12-13T09:05:07.123Z"),
   answers: {},
   hidden: {},
+  variables: {},
   files: new Map(),
   ...over,
 });
@@ -74,6 +80,17 @@ describe("exportColumns", () => {
     ]);
   });
 
+  it("ends with the variables, each once, even one an older version had as a hidden field", () => {
+    const live = def([NAME], ["utm"], ["score"]);
+    const old = def([NAME], ["score"], ["points"]);
+    expect(exportHeader(exportColumns([live, old])).slice(3)).toEqual([
+      "utm",
+      "score",
+      "score",
+      "points",
+    ]);
+  });
+
   it("has only the fixed columns without versions", () => {
     expect(exportHeader(exportColumns([]))).toEqual(["Submitted (UTC)", "Response ID"]);
   });
@@ -100,6 +117,18 @@ describe("exportRow", () => {
         "news",
       ],
       ["2026-12-13 09:05:07", "0193b3a0-0000-7000-8000-000000000001", "'=Green", "", "", ""],
+    ]);
+  });
+
+  it("writes a variable as a number, and nothing where a response has none", () => {
+    const columns = exportColumns([def([NAME], [], ["score", "total"])]);
+    const rows = roundTrip(columns, [
+      response({ variables: { score: 0, total: -2.5 } }),
+      response(),
+    ]);
+    expect(rows.slice(1).map((r) => r.slice(3))).toEqual([
+      ["0", "-2.5"],
+      ["", ""],
     ]);
   });
 

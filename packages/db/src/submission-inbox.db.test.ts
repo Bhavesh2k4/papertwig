@@ -107,6 +107,7 @@ async function store(f: Live, over: Partial<NewSubmission> = {}) {
     idempotencyKey: uuidv7(),
     answers: { name: "Ann" },
     hidden: {},
+    variables: {},
     spam: false,
     uploads: [],
     responsesLimit: 1000,
@@ -252,6 +253,7 @@ describe("getSubmission", () => {
     const r = await store(f, {
       answers: { name: "Ann", cv: [cv] },
       hidden: { src: "ad" },
+      variables: { score: 10 },
       uploads: [{ questionId: "cv", ids: [cv] }],
     });
     const changed = { ...def, questions: def.questions.slice(0, 1) };
@@ -271,6 +273,7 @@ describe("getSubmission", () => {
       status: "accepted",
       answers: { name: "Ann", cv: [cv] },
       hidden: { src: "ad" },
+      variables: { score: 10 },
       form: { id: f.id, name: "Apply" },
       version: { number: 1, schema: def },
       files: [{ id: cv, questionId: "cv", name: "cv.pdf", size: 100 }],

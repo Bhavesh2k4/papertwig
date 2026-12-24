@@ -232,6 +232,7 @@ describe("delete", () => {
     def = { ...def, questions: def.questions.map((q) => ({ ...q, section: "s2" })) };
     def = deleteSection(def, "s2");
     expect(def.sections?.map((s) => s.id)).toEqual(["s1"]);
+    expect(def.sections?.map((s) => s.title)).toEqual(["Page 1"]);
     expect(def.questions[0]?.section).toBe("s1");
     expect(deleteSection(def, "s1")).toBe(def); // the last section stays
   });
@@ -241,7 +242,7 @@ describe("layout, names and endings", () => {
   it("switching to sections flags a jump into a section's middle; switching back clears it", () => {
     const sections = setLayout(companyForm(), "sections");
     expect(sections.questions.every((q) => q.section === "s1")).toBe(true);
-    expect(messages(sections)).toEqual(["In sections, jump to the first question of a section."]);
+    expect(messages(sections)).toEqual(["With Pages, jump to the first question of a page."]);
     const back = setLayout(sections, "single");
     expect(back.sections).toBeUndefined();
     expect(back.questions.every((q) => q.section === undefined)).toBe(true);

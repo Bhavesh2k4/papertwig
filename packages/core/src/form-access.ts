@@ -25,6 +25,8 @@ export function settingsOf(def: FormDefinition) {
     preview: s.preview ?? {},
     theme: s.theme ?? {},
     badge: s.badge ?? true,
+    anonymous: s.anonymous ?? false,
+    loadingScreen: s.loadingScreen ?? false,
     notify: s.notify ?? false,
     thankYou: s.thankYou ?? {},
   };
@@ -40,6 +42,38 @@ export function thankYouQuestion(def: FormDefinition): string | null {
   const emails = def.questions.filter((q) => q.type === "email");
   if (t.questionId) return emails.some((q) => q.id === t.questionId) ? t.questionId : null;
   return emails.length === 1 ? (emails[0]?.id ?? null) : null;
+}
+
+/** Text with one look in the thank-you email; a line is a list of them. */
+export type EmailRun = { text: string; bold?: true; italic?: true; link?: string };
+
+/**
+ * What fills in when it is sent: {{form}} the form's name, {{answers}} all answers, {{q:id}}
+ * one. Splitting text by it keeps the tokens.
+ */
+export const EMAIL_TOKEN = /(\{\{(?:form|answers|q:[a-z0-9][a-z0-9_-]{0,31})\}\})/;
+
+const THANK_YOU_SUBJECT = "Thanks for your response to {{form}}";
+const THANK_YOU_BODY: EmailRun[][] = [
+  [{ text: "Hi," }],
+  [],
+  [{ text: "Thanks for your response to " }, { text: "{{form}}", bold: true }, { text: "." }],
+];
+const THANK_YOU_CLOSE: EmailRun[][] = [
+  [],
+  [{ text: "If you have a question, just reply to this email." }],
+];
+
+/** The thank-you email's subject and body, from the template until the owner changes them. */
+export function thankYouEmailOf(def: FormDefinition): { subject: string; body: EmailRun[][] } {
+  const t = def.settings?.thankYou;
+  // A message written before the editor keeps its place in the template.
+  const message = t?.message?.trim();
+  const own = message ? [[], ...message.split("\n").map((s) => (s ? [{ text: s }] : []))] : [];
+  return {
+    subject: t?.subject ?? THANK_YOU_SUBJECT,
+    body: t?.body ?? [...THANK_YOU_BODY, ...own, ...THANK_YOU_CLOSE],
+  };
 }
 
 export type Availability = "open" | "locked" | "stopped" | "closed" | "full" | "answered";
@@ -155,6 +189,13 @@ export function withPlan(def: FormDefinition, plan: PlanKey): FormDefinition {
     },
   };
   return { ...def, ...(endings ? { endings } : {}), ...(settings ? { settings } : {}) };
+}
+
+/** For the public page, whose source anyone can read: who gets which email is not on it. */
+export function withoutEmails(def: FormDefinition): FormDefinition {
+  if (!def.settings) return def;
+  const { notify: _n, thankYou: _t, ...settings } = def.settings;
+  return { ...def, settings };
 }
 
 /**

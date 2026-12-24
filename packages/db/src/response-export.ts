@@ -88,6 +88,7 @@ export async function readResponseExportBatch(
       cursor: sql<string>`${submission.createdAt}::text`,
       answers: submission.answers,
       hidden: submission.hidden,
+      variables: submission.variables,
     })
     .from(submission)
     .where(
@@ -132,6 +133,7 @@ export async function readResponseExportBatch(
       createdAt: r.createdAt,
       answers: r.answers as Record<string, unknown>,
       hidden: r.hidden as Record<string, unknown>,
+      variables: r.variables as Record<string, unknown>,
       files: filesOf.get(r.id) ?? new Map(),
     })),
     next: rows.length > limit && last ? { createdAt: last.cursor, id: last.id } : null,

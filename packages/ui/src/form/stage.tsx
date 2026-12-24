@@ -78,3 +78,35 @@ export function MadeWith({ href }: { href?: string }) {
     </p>
   );
 }
+
+/**
+ * What sits at the bottom left of every page of the form and its ending: the badge, and the
+ * link to the owner's own privacy notice. A new tab, so the visitor's answers stay; no
+ * referrer or opener, so the form's address and query stay here. A half-typed address in the
+ * builder shows no link.
+ */
+export function StageFoot({
+  badge,
+  badgeHref,
+  privacyUrl,
+}: {
+  badge: boolean;
+  badgeHref?: string;
+  privacyUrl?: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      {badge ? <MadeWith href={badgeHref} /> : null}
+      {privacyUrl?.startsWith("https://") ? (
+        <a
+          href={privacyUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="rounded-sm text-[11px] text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Privacy notice
+        </a>
+      ) : null}
+    </div>
+  );
+}
