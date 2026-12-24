@@ -1,30 +1,49 @@
 import { Logo } from "@papertwig/ui/marks";
+import { GuideLines } from "@papertwig/ui/torn-card";
 import Link from "next/link";
-import { PolicyLinks } from "../site-footer";
+import { PolicyLinks, SUPPORT_EMAIL } from "../site-footer";
 
-// Layout of the signed-out pages (owner's sign-in design, Phase 5b): the wordmark top
-// left, one card in the middle on a faint dot grid, the policy links at the foot. The whole page fits the window without
-// scrolling: on short windows (globals.css, `short:` and `tiny:`) the gaps tighten.
-export function AuthShell({ children }: { children: React.ReactNode }) {
+// Layout of the signed-out pages (owner's sign-in design, Phases 5b and 10): the wordmark top
+// left, one card in the middle framed by thin guide lines, the policy links at the foot. The
+// whole page fits the window without scrolling: on short windows (globals.css, `short:` and
+// `tiny:`) the gaps tighten.
+export function AuthShell({
+  children,
+  policiesInCard = false,
+}: {
+  children: React.ReactNode;
+  /** The card links Terms and Privacy itself (sign-in), so the foot has only our address. */
+  policiesInCard?: boolean;
+}) {
   return (
-    <div className="relative flex min-h-svh flex-col overflow-x-clip">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(color-mix(in_oklch,var(--foreground)_10%,transparent)_1px,transparent_1.3px)] bg-size-[24px_24px] [mask-image:radial-gradient(ellipse_60%_70%_at_50%_50%,black_20%,transparent_75%)]"
-      />
-      <header className="relative animate-rise px-5 py-7 short:py-4 sm:px-9">
+    <div className="stone-page relative isolate flex min-h-svh flex-col overflow-clip bg-background">
+      <header className="px-5 py-7 short:pt-4.5 short:pb-3 sm:px-9 tiny:pt-3.5 tiny:pb-2">
         <Link
           href="/"
           aria-label="Papertwig, home"
-          className="inline-block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+          className="inline-block rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-3 focus-visible:outline-ring"
         >
           <Logo size={28} />
         </Link>
       </header>
-      <main className="relative flex flex-1 items-center justify-center px-4 pt-2 pb-8 short:pb-4 sm:px-6">
-        {children}
+      <main className="flex flex-1 items-center justify-center px-4 pt-2 pb-8 short:pb-4.5 sm:px-6 tiny:pb-3">
+        <div className="relative w-full max-w-[440px]">
+          <GuideLines />
+          {children}
+        </div>
       </main>
-      <PolicyLinks className="relative flex justify-center px-4 pb-6 text-xs text-muted-foreground short:pb-3" />
+      <footer className="flex justify-center px-4 pb-6 text-[0.8125rem] text-muted-foreground short:pb-3.5 tiny:pb-2.5">
+        {policiesInCard ? (
+          <a
+            href={`mailto:${SUPPORT_EMAIL}`}
+            className="rounded-sm underline-offset-3 outline-none hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-3 focus-visible:outline-ring"
+          >
+            {SUPPORT_EMAIL}
+          </a>
+        ) : (
+          <PolicyLinks />
+        )}
+      </footer>
     </div>
   );
 }

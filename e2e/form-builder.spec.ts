@@ -291,7 +291,7 @@ test("another workspace gets 404 for the builder and cannot save over the draft"
   // A soft 404: the dashboard's loading boundary has started streaming (status 200, as in
   // Next.js), and the page shows Not found with none of A's form.
   await pageB.goto(url);
-  await expect(pageB.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
+  await expect(pageB.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await expect(pageB.getByText("Contact us")).toHaveCount(0);
 
   // Replay A's save with B's session: the action finds no such form.

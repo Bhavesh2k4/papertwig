@@ -40,17 +40,17 @@ test.describe("production build", () => {
   test("/dev/error is a 404", async ({ page }) => {
     const res = await page.goto(`${prod}/dev/error`);
     expect(res?.status()).toBe(404);
-    await expect(page.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   });
 
   test("unknown path shows the not-found page with a way home", async ({ page }) => {
     const res = await page.goto(`${prod}/no-such-page`);
     expect(res?.status()).toBe(404);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nothing's nested here.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-    await expect(page.getByText("You asked for")).toBeVisible();
+    await expect(page.getByText("There’s nothing at")).toBeVisible();
     await expect(page.getByText("localhost:4301/no-such-page")).toBeVisible();
-    await page.getByRole("link", { name: "Back to home" }).click();
+    await page.getByRole("link", { name: "Go to the home page" }).click();
     await expect(page).toHaveURL(`${prod}/`);
   });
 
@@ -100,6 +100,14 @@ test.describe("dashboard shell (signed in)", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Overview");
     return slug;
   }
+
+  test("the not-found page leads back to the dashboard", async ({ page }) => {
+    await signIn(page);
+    const res = await page.goto(`${prod}/no-such-page`);
+    expect(res?.status()).toBe(404);
+    await page.getByRole("link", { name: "Go to your dashboard" }).click();
+    await expect(page).toHaveURL(`${prod}/dashboard/projects`);
+  });
 
   test("a new workspace opens on Projects, and the sidebar asks for a first project", async ({
     page,

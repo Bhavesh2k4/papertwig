@@ -94,8 +94,9 @@
   --tool-tint: var(--muted); /* quiet tile behind a tool's icon, only there */
 
   /* Fixed artwork colours, used only where named. */
-  --torn-edge: #d6ccb6; /* the 404 illustration: the paper's torn edge */
-  --torn-shadow: #1e170c; /* and the shade inside the hole */
+  --stone: #f7f6f4; /* the signed-out pages and the 404: the page (torn-card.css) */
+  --torn-edge: #dedbd4; /* there too: the sheet behind the torn card */
+  --torn-shadow: #2b2822; /* and the shade the tear and the card cast */
   /* The plant marks (marks.tsx), one plant per tool. Decorative: the tool's name is
      always written next to them. Leaf green is not --success and is never used for text. */
   --plant-leaf: #93a84f;

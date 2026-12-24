@@ -5,15 +5,6 @@ import { CheckIcon, LoaderCircleIcon } from "lucide-react";
 
 export type Phase = "form" | "sending" | "done" | "sent";
 
-// One entrance when the page opens (no loops; off for reduced motion, theme.css).
-export function Rise({ delay, children }: { delay: number; children: React.ReactNode }) {
-  return (
-    <div className="animate-rise" style={{ animationDelay: `${delay}ms` }}>
-      {children}
-    </div>
-  );
-}
-
 // The message line under the field: every message in one fixed spot, so nothing below moves.
 export function HintLayer({
   on,
@@ -51,9 +42,9 @@ export function PrimaryButton({ phase, ready }: { phase: Phase; ready: boolean }
       aria-busy={busy}
       aria-disabled={busy || done}
       className={cn(
-        "group relative mt-4 block h-[52px] w-full cursor-pointer overflow-hidden rounded-xl bg-primary text-base font-semibold text-primary-foreground shadow-auth-button transition-[background-color,scale,translate] duration-300 ease-spring outline-none hover:bg-primary/88 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring active:translate-y-px active:scale-[0.99]",
+        "group relative mt-1.5 block h-12 w-full cursor-pointer overflow-hidden rounded-sm bg-primary text-base font-semibold text-primary-foreground transition-[background-color,scale,translate] duration-300 ease-spring outline-none hover:bg-primary/88 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-3 focus-visible:outline-ring active:translate-y-px active:scale-[0.99] short:h-11.5",
         busy && "cursor-progress bg-primary/88",
-        done && "cursor-default bg-success shadow-auth-success hover:bg-success",
+        done && "cursor-default bg-success hover:bg-success",
       )}
     >
       <span
@@ -65,7 +56,7 @@ export function PrimaryButton({ phase, ready }: { phase: Phase; ready: boolean }
       <span
         aria-hidden
         className={cn(
-          "absolute top-1/2 right-3 flex h-6 min-w-7 -translate-y-1/2 items-center justify-center rounded-md border border-primary-foreground/20 bg-primary-foreground/12 px-1.5 text-xs font-semibold transition-[opacity,scale] duration-500 ease-spring",
+          "absolute top-1/2 right-3 flex h-6 min-w-7 -translate-y-1/2 items-center justify-center rounded-sm border border-primary-foreground/20 bg-primary-foreground/12 px-1.5 text-xs font-semibold transition-[opacity,scale] duration-500 ease-spring",
           ready ? "scale-100 opacity-100" : "scale-60 opacity-0",
         )}
       >

@@ -55,6 +55,7 @@
     "./release": "./src/release.ts",
     "./response-export": "./src/response-export.ts",
     "./self-visit": "./src/self-visit.ts",
+    "./sign-in-links": "./src/sign-in-links.ts",
     "./submit": "./src/submit.ts",
     "./testimonial": "./src/testimonial.ts",
     "./testimonial-from-response": "./src/testimonial-from-response.ts",

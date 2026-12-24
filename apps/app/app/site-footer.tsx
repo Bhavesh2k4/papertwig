@@ -49,7 +49,7 @@ export function SiteFooter() {
   );
 }
 
-/** One line of policy links, for the sign-in page and the dashboard sidebar. */
+/** One line of policy links, for the signed-out pages and the dashboard sidebar. */
 export function PolicyLinks({ className }: { className?: string }) {
   return (
     <nav aria-label="Policies" className={className}>

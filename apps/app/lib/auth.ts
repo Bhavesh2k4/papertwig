@@ -8,6 +8,7 @@ import {
   UpdateProfileInput,
 } from "@papertwig/core";
 import { clientHost, isAllowedClientUrl, MCP_SCOPES, mcpResource } from "@papertwig/core/mcp";
+import { MAGIC_LINK_ADDRESS_LIMIT } from "@papertwig/core/sign-in-links";
 import { schema } from "@papertwig/db";
 import { log } from "@papertwig/platform/log";
 import { allowlistedFetch } from "@papertwig/platform/mcp-fetch";
@@ -32,11 +33,6 @@ export type AuthConfig = {
   sendMagicLink: (data: { email: string; url: string }) => Promise<void>;
 };
 
-// At most this many sign-in emails to one address per window, whatever the client IP
-// (security review, 2026-12-07). Over it, the request looks the same but no email is sent,
-// so the answer never says anything about the address.
-export const MAGIC_LINK_ADDRESS_LIMIT = { max: 3, windowMinutes: 15 } as const;
-
 async function addressKey(secret: string, email: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
@@ -56,7 +52,9 @@ async function addressKey(secret: string, email: string): Promise<string> {
 
 // Counts one request for the address in Better Auth's rate_limit table (keyed by an HMAC
 // of the address, never the address itself) in one statement, so parallel requests cannot
-// slip past. The window starts at the first request. True while within the limit.
+// slip past. The window starts at the first request. True while within the limit
+// (MAGIC_LINK_ADDRESS_LIMIT). Over it, the request looks the same but no email is sent, so
+// the answer never says anything about the address.
 async function withinAddressLimit(
   db: NodePgDatabase,
   secret: string,

@@ -38,6 +38,23 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: sign-in fixes and guide lines, 2026-12-24
+
+- From a design review of `/sign-in` (DECISIONS): keyboard focus shows on the buttons; a likely
+  typo is asked about once; past the link limit the page says "Try again in N min"; an expired
+  link fills in the last address; a second link brings up the support address; an AI app is
+  named and its request survives a reload. Thin guide lines replace the dot grid. The card is the
+  owner's pick of six: torn across a pressed "hello", 4px corners, no Refunds link.
+- Browser tests run for every spec this touched (sign-in, 404, forms, feedback, members, legal,
+  MCP); the full `pnpm e2e` is still to run before the pull request. Untested: naming the AI app
+  with a real signed request, a real screen reader, a real phone.
+- The last design review's open points are in `apps/app/.impeccable/` and
+  `packages/ui/.impeccable/` (not in git); the owner took only the dashboard 404 from it.
+- **Everything else now follows the sign-in look** (DESIGN.md, "The standard"): dashboard,
+  marketing, docs site, emails. None of them has moved over yet.
+- The 404 on both hosts is the same card with "lost" (owner's pick of four), in plain words.
+  In the app, someone signed in gets "Go to your dashboard".
+
 ## Phase 9 slice 5: what a limit held back comes back, and simpler limits, 2026-12-24
 
 - **Limits** (owner; DECISIONS): Pro includes 25,000 responses; no plan limits emails; the email

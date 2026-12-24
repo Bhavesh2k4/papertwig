@@ -1,0 +1,236 @@
+/* The signed-out pages and the 404: a white card torn across a word pressed into the sheet
+   behind it, framed by guide lines (torn-card.tsx; owner's pick, Phase 10). */
+@layer components {
+  /* A cooler, plainer paper than the app's cream, with neutral edges to match. */
+  .stone-page {
+    --background: var(--stone);
+    --border: color-mix(in oklab, var(--foreground) 16%, var(--card));
+    --input: color-mix(in oklab, var(--foreground) 48%, var(--card));
+    --muted: color-mix(in oklab, var(--foreground) 5%, var(--card));
+  }
+
+  .torn-card {
+    --band: 172px;
+    --word: 164px;
+    border-radius: var(--radius-sm);
+    background: var(--card);
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--foreground) 12%, transparent),
+      0 1px 2px color-mix(in oklab, var(--torn-shadow) 8%, transparent),
+      0 18px 40px -22px color-mix(in oklab, var(--torn-shadow) 34%, transparent);
+
+    @media (max-height: 859px) {
+      --band: 140px;
+      --word: 142px;
+    }
+    @media (max-height: 719px) {
+      --band: 118px;
+      --word: 124px;
+
+      /* An error needs the room more than the word does. */
+      &:has([role="alert"]) {
+        --band: 78px;
+        --word: 78px;
+      }
+    }
+    /* A phone on its side. */
+    @media (max-height: 499px) {
+      --band: 64px;
+      --word: 66px;
+    }
+  }
+
+  .torn-band {
+    --torn-press: color-mix(in oklab, var(--torn-edge) 45%, black);
+    --torn-glint: color-mix(in oklab, var(--torn-edge) 30%, white);
+    position: relative;
+    height: var(--band);
+    overflow: hidden;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    background: var(--torn-edge);
+  }
+  .torn-word {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    translate: -50% -0.02em;
+    color: color-mix(in oklab, var(--torn-edge) 94%, black);
+    font-family: var(--font-display);
+    font-size: var(--word);
+    font-weight: 800;
+    line-height: 0.8;
+    letter-spacing: -0.055em;
+    /* The tracking after the last letter would push the word right of centre. */
+    margin-inline-start: -0.028em;
+    white-space: nowrap;
+    transition:
+      opacity 300ms ease,
+      translate 700ms var(--ease-soft);
+
+    &.is-away {
+      opacity: 0;
+      translate: -50% 0.6em;
+    }
+  }
+
+  /* One entrance: the tear opens over the word. Off for reduced motion (theme.css). */
+  .torn-tear {
+    position: absolute;
+    bottom: -20px;
+    left: 0;
+    width: 100%;
+    height: 60px;
+    animation: torn-open 900ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .torn-shade {
+    fill: var(--torn-shadow);
+    opacity: 0.5;
+    filter: blur(4px);
+    transform: translateY(-2px);
+  }
+  .torn-lip {
+    fill: color-mix(in oklab, var(--card) 91%, var(--torn-edge));
+  }
+  .torn-crease {
+    fill: var(--torn-shadow);
+    opacity: 0.16;
+    filter: blur(0.8px);
+  }
+  .torn-face {
+    fill: var(--card);
+  }
+
+  /* The guide lines start from the card's box and run past the window, which clips them; each
+     line fades out before the window's edge. */
+  .auth-lines {
+    --gap: 20px;
+    --line: color-mix(in oklch, var(--foreground) 17%, transparent);
+    --cross: color-mix(in oklch, var(--foreground) 60%, transparent);
+    --at: calc(var(--gap) * -1);
+
+    /* Less room around the card: phones, and windows too short for the full page. */
+    @media (max-width: 639px), (max-height: 859px) {
+      --gap: 8px;
+    }
+
+    > * {
+      position: absolute;
+    }
+    .top {
+      top: var(--at);
+    }
+    .bottom {
+      bottom: var(--at);
+    }
+    .left {
+      left: var(--at);
+    }
+    .right {
+      right: var(--at);
+    }
+
+    .line-x {
+      inset-inline: -100vw;
+      height: 1px;
+      background: linear-gradient(
+        to right,
+        transparent calc(50% - 50vw),
+        var(--line) calc(50% - 32vw) calc(50% + 32vw),
+        transparent calc(50% + 50vw)
+      );
+    }
+    .line-y {
+      inset-block: -100vh;
+      width: 1px;
+      background: linear-gradient(
+        to bottom,
+        transparent calc(50% - 50vh),
+        var(--line) calc(50% - 34vh) calc(50% + 34vh),
+        transparent calc(50% + 50vh)
+      );
+    }
+    .outer {
+      margin-inline: -184px;
+      mask-image: repeating-linear-gradient(to bottom, black 0 5px, transparent 5px 10px);
+    }
+    .far {
+      margin-inline: -276px;
+      opacity: 0.6;
+    }
+    .ticks {
+      --from: to right;
+      width: 184px;
+      height: 7px;
+      margin: -3px -184px;
+      background: repeating-linear-gradient(var(--from), var(--line) 0 1px, transparent 1px 23px);
+
+      &.right {
+        --from: to left;
+      }
+    }
+    .cross {
+      width: 13px;
+      height: 13px;
+      margin: -6px;
+      background:
+        linear-gradient(var(--cross), var(--cross)) center / 13px 1px no-repeat,
+        linear-gradient(var(--cross), var(--cross)) center / 1px 13px no-repeat;
+      transition: rotate 700ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .dash {
+      --way: 1;
+      --from: to right;
+      width: 96px;
+      height: 2px;
+      margin-block: -0.5px;
+      background: linear-gradient(var(--from), transparent, var(--foreground));
+      opacity: 0;
+      animation: dash-once 1300ms cubic-bezier(0.45, 0, 0.3, 1) 500ms;
+
+      &.left {
+        --way: -1;
+        --from: to left;
+      }
+    }
+
+    /* The link leaves along the lines while it sends and once it is sent. */
+    &:has(~ * [type="submit"][aria-busy="true"], ~ * [data-turned]) .dash {
+      animation: dash-send 800ms cubic-bezier(0.45, 0, 0.3, 1) 2;
+    }
+    &:has(~ * [data-turned]) .cross {
+      rotate: 90deg;
+    }
+  }
+}
+
+@keyframes dash-once {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  20% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(calc(var(--way) * 34vw));
+  }
+}
+@keyframes dash-send {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(calc(var(--way) * 44vw));
+  }
+}
+@keyframes torn-open {
+  from {
+    translate: 0 -26px;
+  }
+}

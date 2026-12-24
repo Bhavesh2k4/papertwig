@@ -13,6 +13,7 @@
     "./contrast": "./src/contrast.ts",
     "./marks": "./src/marks.tsx",
     "./not-found": "./src/not-found-page.tsx",
+    "./torn-card": "./src/torn-card.tsx",
     "./form": "./src/form/form-renderer.tsx",
     "./form-theme": "./src/form/theme-style.ts",
     "./form-fonts.css": "./form-fonts.css",

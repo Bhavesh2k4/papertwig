@@ -68,7 +68,7 @@ test("publish, open the live page, edit, republish; old versions stay as they we
   // Draft only: the address is not live yet.
   const before = await context.newPage();
   expect((await before.goto(live))?.status()).toBe(404);
-  await expect(before.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
+  await expect(before.getByRole("heading", { name: "Page not found" })).toBeVisible();
 
   // An empty form is refused by the server, with the reason on the problems list.
   await saved(page);

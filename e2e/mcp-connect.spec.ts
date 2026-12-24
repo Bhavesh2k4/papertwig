@@ -132,9 +132,12 @@ test("an AI app connects by magic link, then is changed and disconnected in Acco
   // Signed out: the app's authorize request lands on our sign-in page, which keeps it.
   await page.goto(authorizeUrl(clientId, challenge));
   await expect(page).toHaveURL(/\/sign-in\?.*sig=/);
+  await expect(page.getByText(`Sign in to connect ${clientId} to Papertwig.`)).toBeVisible();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+  // A reload while waiting keeps the app's request too.
+  await expect(page).toHaveURL(/\/sign-in\?sent=1&.*sig=/);
 
   // The link resumes the authorize step, which goes on to the consent screen.
   await page.goto(await magicLinkFor(email));

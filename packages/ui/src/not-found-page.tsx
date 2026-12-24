@@ -1,21 +1,31 @@
-import { cn } from "cn";
 import { Logo } from "./marks.tsx";
 import { RequestedUrl } from "./requested-url.tsx";
-import { Torn404 } from "./torn-404.tsx";
+import { GuideLines, TornBand } from "./torn-card.tsx";
 
-// The shared not-found page (docs/design/ui-refresh/404.html), for the app and the pages
-// Worker. Each app's not-found.tsx renders it; Next sends the 404 status, and the page
-// sets noindex in its metadata. `logoHref` links the wordmark (the app only: a pages host
-// belongs to a customer's project).
-export function NotFoundPage({ homeHref, logoHref }: { homeHref: string; logoHref?: string }) {
+const FOCUS =
+  "outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-3 focus-visible:outline-ring";
+
+// The shared not-found page, for the app and the pages Worker: the sign-in card's twin, with
+// "lost" on the sheet behind (owner's pick of four, Phase 10). Each app's not-found.tsx renders
+// it; Next sends the 404 status, and the page sets noindex in its metadata. `logoHref` links
+// the wordmark (the app only: a pages host belongs to a customer's project).
+export function NotFoundPage({
+  homeHref,
+  homeLabel = "Go to the home page",
+  logoHref,
+}: {
+  homeHref: string;
+  homeLabel?: string;
+  logoHref?: string;
+}) {
   return (
-    <div className="flex min-h-svh flex-col bg-background text-foreground">
-      <header className="px-5 py-[clamp(0.75rem,3.5svh,1.75rem)] sm:px-10">
+    <div className="stone-page relative isolate flex min-h-svh flex-col overflow-clip bg-background text-foreground">
+      <header className="px-5 py-[clamp(1rem,3.5svh,1.75rem)] sm:px-9">
         {logoHref ? (
           <a
             href={logoHref}
             aria-label="Papertwig, home"
-            className="inline-block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+            className={`inline-block rounded-sm ${FOCUS}`}
           >
             <Logo size={28} />
           </a>
@@ -23,24 +33,28 @@ export function NotFoundPage({ homeHref, logoHref }: { homeHref: string; logoHre
           <Logo size={28} title="Papertwig" />
         )}
       </header>
-      <main className="flex flex-1 flex-col items-center justify-center px-5 pb-[clamp(1rem,10svh,6rem)] text-center sm:px-6">
-        {/* The art gives way to the window's height (about 24rem of text and space around
-            it), so the page fits without scrolling down to short landscape phones. */}
-        <Torn404 className="block h-auto w-full max-w-[min(820px,max(8rem,calc((100svh-24rem)*2.05)))]" />
-        <h1 className="mt-5 font-display text-[clamp(32px,9vw,64px)] leading-[0.95] font-extrabold tracking-[-0.05em]">
-          Nothing's <span className="font-serif font-normal tracking-[-0.02em] italic">nested</span>{" "}
-          here.
-        </h1>
-        <RequestedUrl />
-        <a
-          href={homeHref}
-          className={cn(
-            "mt-8 inline-flex h-11 items-center rounded-full bg-primary px-5 text-[0.9375rem] font-semibold text-primary-foreground outline-none hover:bg-primary/85",
-            "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-3 focus-visible:ring-offset-background",
-          )}
-        >
-          Back to home
-        </a>
+      <main className="flex flex-1 items-center justify-center px-4 pt-2 pb-[clamp(1rem,12svh,7rem)] sm:px-6 [@media(max-height:499px)]:pb-4">
+        <div className="relative w-full max-w-[440px]">
+          <GuideLines />
+          <div className="torn-card">
+            <TornBand word="lost" />
+            <div className="px-6 pt-3.5 pb-[clamp(1.25rem,5svh,2.25rem)] sm:px-10">
+              <h1 className="font-display text-[34px] leading-[1.05] font-[750] tracking-[-0.03em]">
+                Page not found
+              </h1>
+              <p className="mt-2 mb-[clamp(1rem,3.5svh,1.5rem)] text-[0.9375rem] leading-normal text-pretty text-muted-foreground">
+                There’s nothing at <RequestedUrl />. Look for a typo, or if a link brought you here,
+                the page was probably moved or deleted.
+              </p>
+              <a
+                href={homeHref}
+                className={`flex h-12 items-center justify-center rounded-sm bg-primary px-6 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/88 ${FOCUS}`}
+              >
+                {homeLabel}
+              </a>
+            </div>
+          </div>
+        </div>
       </main>
     </div>
   );
