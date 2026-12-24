@@ -90,6 +90,8 @@
   --corner-lg: var(--radius);
   --corner-xl: 0.75rem; /* cards and dialogs 12px */
   --corner-check: 5px;
+  /* Under lists, menus and dialogs. */
+  --float-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
   /* Keyboard focus (focus-control in theme.css): a thick ring here, a thin outline in the app. */
   --focus-ring: 3px;
   --focus-gap: 2px;
@@ -179,6 +181,10 @@
   --corner-lg: calc(var(--radius) * 0.45);
   --corner-xl: calc(var(--radius) * 0.45);
   --corner-check: calc(var(--radius) * 0.45);
+  /* The torn card's shadow; its thin edge is the panel's border. */
+  --float-shadow:
+    0 1px 2px color-mix(in oklab, var(--torn-shadow) 8%, transparent),
+    0 18px 40px -22px color-mix(in oklab, var(--torn-shadow) 34%, transparent);
   /* Sign-in's focus: a 2px ink outline on controls, a heavier edge (1px more) on fields. */
   --focus-ring: 0px;
   --focus-gap: 0px;

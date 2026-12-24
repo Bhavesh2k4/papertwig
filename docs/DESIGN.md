@@ -25,7 +25,7 @@ type, lines and paper), and sign-in is not changed to suit another screen.
 | Colour | small and quiet, one tool's at a time (see Colour) | `--tool-*` |
 | Edges | 1px, neutral grey, never cream | `border-border`, `border-input` inside `stone-page` |
 | Corners | 4px on everything: cards, fields, buttons, chips, alerts, menus, previews. No pills | `rounded-sm` |
-| Depth | one soft shadow under a card that floats; buttons and fields are flat. No hard shadows, glow or tilt | `torn-card` |
+| Depth | one soft shadow under a card that floats; buttons and fields are flat. No hard shadows, glow or tilt | `torn-card`; `shadow-float` on lists, menus, dialogs |
 | Titles | Bricolage Grotesque 750, tracking -0.03em, left-aligned; 34px on a card (30px on short windows), larger on marketing pages | `font-display font-[750]` |
 | Text | Inter 15px, 14px labels in 600, 13px notes. No serif accent word | `text-[0.9375rem]`, `text-sm`, `text-[0.8125rem]` |
 | Controls | 48px on a page with one form; dense dashboard screens keep 36px and 40px | `h-12` |
@@ -51,8 +51,9 @@ The same thin lines run through every page; how many depends on the page.
 Each screen moves at its turn (Phase 10; marketing pages when built, Phase 12). The whole app
 is on stone with 4px corners (`data-look="stone"` on `<html>`, values in `tokens.css`). Still
 old: each screen's hand-made boxes and controls (their own corner sizes and focus rings; use
-`focus-control` when a screen moves), the 2px line in dialogs; pills, hard shadows, tilt and stickers in the loud marketing pieces; cream paper on
-the docs site; 24px cards and 12px buttons in emails. Never copy those into anything new.
+`focus-control` when a screen moves); pills, hard shadows, tilt and stickers in the loud
+marketing pieces; cream paper on the docs site; 24px cards and 12px buttons in emails. Never
+copy those into anything new.
 
 **Customers' pages never get the app's look.** The pages Worker does not set `data-look`, and a
 form shown inside the app (the builder's preview, and lists or calendars opened from it)

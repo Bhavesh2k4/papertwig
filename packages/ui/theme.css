@@ -3,8 +3,8 @@
  * Components use the Tailwind names mapped below (bg-background, text-tool-ink, ...),
  * never raw colours. Light theme only in V1. Contrast is checked by src/contrast.test.ts.
  *
- * Two volumes. Quiet (the app, sign-in, 404; docs/design/ui-refresh/) is the default:
- * 8px controls, 12px cards, 1px edges, no hard shadows. Loud (marketing) opts in with
+ * Two volumes. Quiet (the app, sign-in, 404) is the default: 1px edges, no hard shadows, and
+ * 4px corners in the app (customers' pages: 8px controls, 12px cards; tokens.css). Loud (marketing) opts in with
  * explicit pieces: Card variant="loud", Sticker, Section, Button size="xl", shadow-hard.
  * Each tool owns one colour family. Set data-tool="forms" | "feedback" | "testimonials"
  * on a page or section and the --tool-* tokens switch; with no data-tool they are ink.
@@ -135,6 +135,9 @@
   --shadow-hard: 5px 5px 0 0 var(--foreground);
   --shadow-hard-lg: 10px 10px 0 0 var(--foreground);
   --shadow-lift: 0 14px 28px -10px rgb(11 11 12 / 0.45);
+
+  /* The one soft shadow on what floats: lists, menus, dialogs, sheets, toasts. */
+  --shadow-float: var(--float-shadow);
 
   /* Soft depth for the dashboard's previews and project cards. */
   --shadow-auth-card: 0 1px 2px rgb(11 11 12 / 0.04), 0 24px 56px -24px rgb(11 11 12 / 0.22);

@@ -38,6 +38,18 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: shared parts, slice 3 (cards and panels), 2026-12-24
+
+- Lists, menus, dialogs, the side sheet and toasts share the torn card's soft shadow
+  (`shadow-float`). Dialogs lost the thick ink line and grey footer. Titles of dialogs, cards,
+  sheets and empty states are set as on sign-in. Error boxes have sign-in's pale red.
+- Empty states have a thin solid edge, not a dashed one.
+- Checked: lists and calendars opened from a customer's form look the same as before.
+- Full `pnpm e2e`: 203 passed, 1 failed (`feedback.spec.ts`, posting a comment), then 2 of 2 on
+  a rerun. It clicked Send before the page's script had loaded, so the browser submitted the form
+  itself: nothing was posted and the comment's text went into the address. Not fixed; a visitor
+  on a slow connection could meet it.
+
 ## Phase 10: shared parts, slice 2 (buttons and fields), 2026-12-24
 
 - Buttons, badges, fields, checkboxes, switches and tabs have sign-in's flat 1px edges and its

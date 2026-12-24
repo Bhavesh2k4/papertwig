@@ -230,7 +230,7 @@ export default function DevUiPage() {
           <Card>
             <CardHeader>
               <CardTitle>Default card</CardTitle>
-              <CardDescription>Hairline edge, 12px corners. The app default.</CardDescription>
+              <CardDescription>Hairline edge, 4px corners. The app default.</CardDescription>
             </CardHeader>
             <CardContent>Content goes here.</CardContent>
             <CardFooter>
