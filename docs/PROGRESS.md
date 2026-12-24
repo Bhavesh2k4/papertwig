@@ -12,8 +12,9 @@ Resend's free plan sends 100 a day for all customers together.
 
 - Secrets: set on the app, pages, jobs and mcp Workers on 23 December (owner asked), and
   checked against each Worker's config; the owner's four live `DODO_ADDON_*` ids (app, jobs) on
-  24 December. Blank on purpose until launch (Phase 12): the two `CUSTOM_HOSTNAMES_*` values
-  (jobs).
+  24 December, and the two `CUSTOM_HOSTNAMES_*` values (jobs) the same day, with the
+  `papertwig.link` zone set up for customers' domains (fallback active). Not tested: a real
+  customer's domain in production.
 - `papertwig-mcp` is deployed but switched off, with no address of its own until Phase 12.
 - The Dodo keys can read webhooks (owner, 24 December), so the billing check has nothing to
   email about: run by hand with each key, it finds our webhook on, with every event it needs.

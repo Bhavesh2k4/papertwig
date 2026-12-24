@@ -81,9 +81,9 @@ plan at launch)
 - [x] **Extra domains and extra people on sale in production:** four live add-ons in Dodo
       (owner), their ids on the app and jobs Workers (2026-12-24). On sale from the next
       production deploy; nobody can pay before Dodo has verified the business.
-- [ ] **Customers' own domains in production:** set up the `papertwig.link` zone (COMMANDS.md
-      "Custom domains") and the jobs Worker's two `CUSTOM_HOSTNAMES_` values (blank since
-      2026-12-23, so a domain added there stays waiting).
+- [ ] **Customers' own domains in production:** the `papertwig.link` zone and the jobs Worker's
+      two `CUSTOM_HOSTNAMES_` values are set (2026-12-24). Left: connect one real domain and
+      open a form on it.
 - [ ] **AI apps in production:** give the MCP Worker the domain `mcp.papertwig.com` in its
       `cloudflare.config.ts` and set `MCP_SWITCH` to `on` (it starts switched off).
 
