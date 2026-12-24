@@ -16,6 +16,48 @@ phase (owner, 2026-12-16).
    queue, status contact, runbook for a bad deploy.
 5. **Quality.** Accessibility pass, SEO metadata, load test of submit and view
    paths against preview, security review.
+6. **Turn on Cloudflare's email** (owner; nothing to build). Cloudflare, not Amazon SES (owner,
+   2026-12-23; DECISIONS). Email stays on Resend until slice 7 below.
+   - [ ] **Workers Paid**, $5 a month (the list below). Without it Cloudflare sends only to
+         addresses verified in our own account. Buy it two or three weeks before launch: the
+         daily limit starts low, Cloudflare doesn't say how low, and it grows with use.
+   - [ ] **Domain.** Compute › Email Service › Email Sending › Onboard Domain, and choose
+         `mail.papertwig.com`. Cloudflare adds the DNS records itself. Resend's stay: no names
+         clash (checked 2026-12-24).
+   - [ ] **Resend still passes.** One of those records tells inboxes to reject email that fails
+         its checks (DMARC). Send yourself a sign-in link afterwards: it arrives, and Gmail's
+         "Show original" says DMARC PASS.
+   - [ ] **Daily limit.** Manage account › Settings › Limits. Our busiest day at 100 users is
+         about 1,000 emails. Below that, choose Request increase.
+   - If Cloudflare won't allow about 1,000 a day by launch: Resend at $20 a month.
+7. **Send through Cloudflare**. Must be done before launch: Resend's free plan sends 100 a day
+   for all customers together, and no plan limits emails now. All sending already goes through
+   `packages/email/src/send.ts`. It can be built and tried before slice 6: on the free plan
+   Cloudflare sends to addresses verified in our account.
+   - [ ] The jobs Worker sends through a `send_email` binding, so there is no API key to keep.
+         One variable switches back to Resend, which stays until Cloudflare has run a month.
+   - [ ] **One customer's bad email stays that customer's problem.** Cloudflare has no separate
+         senders per customer (SES has: tenants). It counts bounces and spam complaints over our
+         whole account, wants under 2% and 0.1%, and can pause all our email. So we act first:
+         both come back to us through a queue, are kept with the customer's account, and too many
+         pause that account's email alone. Sign-in links and everyone else keep going, and the
+         owner hears about it.
+   - [ ] No email twice: Cloudflare has no protection against repeats (Resend has), so we keep
+         our own.
+   - [ ] Nothing is lost at the daily limit, or in an outage longer than today's three minutes
+         of retries: emails wait and go out later, sign-in links first.
+   - [ ] An address on Cloudflare's do-not-send list (it bounced or complained) isn't tried
+         again and again.
+   - [ ] The changelog's emails go one by one (Resend takes 100 in one call, Cloudflare one).
+   - [ ] `HELD_EMAILS_PER_HOUR` (2, for Resend's free plan) goes up to fit Cloudflare's daily
+         limit.
+   - [ ] SPF, DKIM and DMARC pass in Gmail, the sign-in email shows its pictures, and voters'
+         emails keep one-click unsubscribe.
+   - [ ] The subprocessors page drops Resend when it goes; Cloudflare is already on it.
+   - To decide in its plan: the weekly email to voters. Cloudflare's terms allow only email
+     about something the person did, no marketing. Sign-in links, confirmations, summaries and
+     "your idea shipped" should fit; a weekly round-up may not. Proposed: ask Cloudflare; if not
+     allowed, send that one through Resend's free plan or drop it.
 
 ## Checks (from the old Phase 9, owner 2026-12-23)
 
@@ -29,7 +71,7 @@ plan at launch)
 
 - [ ] **Cloudflare Workers Paid**, $5 a month (dashboard › Workers & Pages › Plans). Two or
       three weeks before launch: Cloudflare's email to customers needs it, and its daily limit
-      takes time to grow (Phase 9 slice 4). Then set `VOTE_REBUILD_SECONDS` to 60 (free KV
+      takes time to grow (slice 6). Then set `VOTE_REBUILD_SECONDS` to 60 (free KV
       allows 1,000 writes a day) and try a large export.
 - [ ] **Neon's Launch plan**, no monthly fee, pay for use (console › the organization ›
       Billing › Change plan). On the same page: Spending limit › Set spending limit, with
@@ -45,7 +87,7 @@ plan at launch)
 - [ ] **AI apps in production:** give the MCP Worker the domain `mcp.papertwig.com` in its
       `cloudflare.config.ts` and set `MCP_SWITCH` to `on` (it starts switched off).
 
-**Emails (real ones, through Cloudflare after Phase 9 slice 7, else Resend)**
+**Emails (real ones, through Cloudflare after slice 7, else Resend)**
 
 - [ ] Sign-in link: arrives, looks right in Gmail, Apple Mail and Outlook (images
       attached), opens and signs in; an expired link (over 10 minutes) says so.

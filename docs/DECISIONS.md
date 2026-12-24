@@ -2,6 +2,14 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-24: Cloudflare's email moves to the launch phase
+
+- **Owner: turning on Cloudflare's email and sending through it happen just before launch,** so
+  Phase 9's slices 4 and 7 are now Phase 12's slices 6 and 7, unchanged. Phases 10 and 11 come
+  first. Resend's 100 a day is enough until then: only `SIGNUP_EMAILS` may sign up in
+  production. Workers Paid is bought two or three weeks before launch, as Cloudflare's daily
+  limit grows with use.
+
 ## 2026-12-24: Simpler limits, and no limit on emails (Phase 9 slice 5)
 
 The owner's brief: the cards listed 23 rows, Free took 1,000 signups but sent 250 emails, and
@@ -14,7 +22,7 @@ every limit behaved differently. Replaces parts of the entry below and of 2026-1
   Cloudflare's $0.35 per 1,000, a Pro account's 75,000 signups (25,000 and
   50,000 extra) cost about $26 of its $29, and about $35 if its owner also gets an email on
   every response, which stops at 25,000 (next line). Until
-  slice 7 Resend sends 100 a day for all customers together, so **slice 7 comes before launch**.
+  slice 7 Resend sends 100 a day for all customers together, so **slice 7 (now Phase 12) comes before launch**.
 - **Owner: the email on every response is paid again** (it was on every plan for a day), and
   stops for the rest of the month past the plan's responses. That changes only Pro: Starter's
   are locked past 10,000 and never sent one. Confirmations and thank-yous go on.
