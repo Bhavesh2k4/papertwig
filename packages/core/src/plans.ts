@@ -1,6 +1,6 @@
 // The only place plan prices and limits live (AGENTS.md). Numbers approved by the owner on
-// 2026-12-23 and 24 (Phase 9); why they are what they are: docs/research/microeconomics.md
-// and PRODUCT.md "Plans". No Zod here, so client components may import it. No plan limits
+// 2026-12-23 and 24 (Phase 9); why they are what they are: DECISIONS.md and
+// PRODUCT.md "Plans". No Zod here, so client components may import it. No plan limits
 // emails (owner, 2026-12-24).
 
 export type PlanKey = "free" | "starter" | "pro";

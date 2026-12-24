@@ -105,7 +105,8 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
 
 ## Phase 9 slices 1 and 2: prices, limits and unit costs, 2026-12-23
 
-- `docs/research/microeconomics.md`: 29 rivals' prices (each vendor's page read that day);
+- `docs/research/microeconomics.md` (removed by the owner on 2026-12-24, with
+  `limits-and-costs.md`; both are in git's history): 29 rivals' prices (each vendor's page read that day);
   what every paid service costs us; an account, and 1 to 10,000 users, at four levels of use
   on Resend and on Cloudflare's email; whether we need a free plan; every limit and paid
   feature classed as a hard cost, a value gate or friction. `limits-and-costs.md` points to it.

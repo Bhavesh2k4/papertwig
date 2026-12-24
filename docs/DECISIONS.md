@@ -11,7 +11,9 @@ every limit behaved differently. Replaces parts of the entry below and of 2026-1
   weekly emails just go. The counting, the "Emails this month" meter, the waiting confirmations
   and the $10 email pack (slice 6) are gone. The bot check, tries per minute, 100 responses an
   hour and one thank-you a day per address stay. Accepted: heavy accounts cost us more. At
-  Cloudflare's $0.35 per 1,000, a Pro account's 75,000 signups cost about $26 of its $29. Until
+  Cloudflare's $0.35 per 1,000, a Pro account's 75,000 signups (25,000 and
+  50,000 extra) cost about $26 of its $29, and up to twice that, about $52, if its owner also
+  gets an email on every response. Until
   slice 7 Resend sends 100 a day for all customers together, so **slice 7 comes before launch**.
 - **Owner: the email on every response is paid again** (it was on every plan for a day).
 - **Owner: Pro includes 25,000 responses, not 100,000,** and locks nothing: extra ones show with a
