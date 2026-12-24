@@ -203,6 +203,31 @@
   --radius-4xl: 3.5rem; /* overlapping page sections */
 }
 
+/* Keyboard focus for anything that is not a field. Sizes differ between customers' pages and
+   the app (tokens.css). */
+@utility focus-control {
+  @apply outline-none focus-visible:ring-(length:--focus-ring) focus-visible:ring-ring focus-visible:ring-offset-(length:--focus-gap) focus-visible:ring-offset-background focus-visible:outline-(length:--focus-line) focus-visible:outline-offset-3 focus-visible:outline-ring focus-visible:outline-solid;
+}
+
+/* The same for fields that open or grow (select, textarea). */
+@utility field-focus {
+  @apply focus-visible:border-ring focus-visible:ring-(length:--field-ring) focus-visible:ring-ring focus-visible:ring-offset-(length:--field-gap) focus-visible:ring-offset-background;
+}
+
+/* A field's edge darkens under the pointer, as on sign-in. In the app only. */
+@utility field-hover {
+  :root[data-look="stone"]
+    &:hover:not(
+      :focus-visible,
+      :disabled,
+      [aria-invalid="true"],
+      [data-checked],
+      .customer-look *
+    ) {
+    border-color: color-mix(in oklab, var(--foreground) 70%, transparent);
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring;

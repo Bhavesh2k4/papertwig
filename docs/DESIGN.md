@@ -29,7 +29,7 @@ type, lines and paper), and sign-in is not changed to suit another screen.
 | Titles | Bricolage Grotesque 750, tracking -0.03em, left-aligned; 34px on a card (30px on short windows), larger on marketing pages | `font-display font-[750]` |
 | Text | Inter 15px, 14px labels in 600, 13px notes. No serif accent word | `text-[0.9375rem]`, `text-sm`, `text-[0.8125rem]` |
 | Controls | 48px on a page with one form; dense dashboard screens keep 36px and 40px | `h-12` |
-| Focus | 2px ink outline, 3px away; a field gets a heavier ink edge | `outline-ring` |
+| Focus | 2px ink outline, 3px away; a field gets a heavier ink edge, red when wrong | `focus-control`; `Input` and the other fields have theirs |
 | Lines | thin, neutral, 1px (see Lines) | `<GuideLines>`, `border-border` |
 | Pressed word | one short word in the paper, no ink, no outline: "hello", "sent", "lost" | `<TornBand>` |
 | Motion | one entrance, then only what an action causes; nothing loops | see Sign-in |
@@ -50,8 +50,8 @@ The same thin lines run through every page; how many depends on the page.
 
 Each screen moves at its turn (Phase 10; marketing pages when built, Phase 12). The whole app
 is on stone with 4px corners (`data-look="stone"` on `<html>`, values in `tokens.css`). Still
-old: tabs and some hand-made boxes with their own corner sizes, thick focus rings, the 2px line
-in dialogs; pills, hard shadows, tilt and stickers in the loud marketing pieces; cream paper on
+old: each screen's hand-made boxes and controls (their own corner sizes and focus rings; use
+`focus-control` when a screen moves), the 2px line in dialogs; pills, hard shadows, tilt and stickers in the loud marketing pieces; cream paper on
 the docs site; 24px cards and 12px buttons in emails. Never copy those into anything new.
 
 **Customers' pages never get the app's look.** The pages Worker does not set `data-look`, and a
@@ -109,8 +109,8 @@ primary), white cards, `#f1ede2` muted fills (selected tab, chips), `#5c5a54` mu
 `#6e6a62` subtle text (counts, times, hints), `#e4dfd2` card edges, `#ece7db` row
 dividers, `#8f897b` input edges. The handoff's lighter greys (`#8a867c`, `#9a968c` for
 text, `#ddd7c8` for inputs) fail AGENTS.md's 4.5:1 and WCAG 1.4.11's 3:1, so the nearest
-passing values are used (DECISIONS 2026-12-12). Focus: ink ring, or on inputs an ink
-edge with a soft halo. Light theme only in V1.
+passing values are used (DECISIONS 2026-12-12). Focus on customers'
+pages: a thick ink ring, or on inputs an ink edge with a soft halo; in the app, as in the table above. Light theme only in V1.
 
 ## Type
 

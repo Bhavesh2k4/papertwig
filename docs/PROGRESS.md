@@ -38,6 +38,17 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: shared parts, slice 2 (buttons and fields), 2026-12-24
+
+- Buttons, badges, fields, checkboxes, switches and tabs have sign-in's flat 1px edges and its
+  focus: a 2px ink outline 3px away, or a heavier ink edge on a field. A wrong field has one
+  solid red edge. Sizes did not change.
+- The differences are variables in `tokens.css`; two utilities in `theme.css` use them
+  (`focus-control`, `field-focus`). `field-hover` works only under the app's `data-look`.
+- Checked: every control on `/dev/form`, a form, a themed form, a board and sign-in has the same
+  computed style as before at rest, hovered, focused, pressed and in error, and their pictures
+  are pixel-identical at 390 and 1440px. Every Tab stop on `/dev/ui` shows its focus.
+
 ## Phase 10: shared parts, slice 1 (paper and corners), 2026-12-24
 
 - The whole app is on sign-in's stone paper with neutral edges and 4px corners. Plan and next

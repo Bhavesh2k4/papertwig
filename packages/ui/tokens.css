@@ -89,6 +89,16 @@
   --corner-md: 0.35rem;
   --corner-lg: var(--radius);
   --corner-xl: 0.75rem; /* cards and dialogs 12px */
+  --corner-check: 5px;
+  /* Keyboard focus (focus-control in theme.css): a thick ring here, a thin outline in the app. */
+  --focus-ring: 3px;
+  --focus-gap: 2px;
+  --focus-line: 0px;
+  /* Fields: the ring around a focused or wrong one. */
+  --field-ring: 3px;
+  --field-gap: 2px;
+  --field-glow: var(--muted);
+  --field-error: color-mix(in oklab, var(--destructive) 20%, transparent);
 
   /* Tool accents. Neutral (ink) unless a data-tool ancestor sets them. */
   --tool: var(--foreground); /* strong fill: chips, selected tab, switch, charts */
@@ -168,4 +178,13 @@
   --corner-md: calc(var(--radius) * 0.45); /* rounded-sm, as on sign-in */
   --corner-lg: calc(var(--radius) * 0.45);
   --corner-xl: calc(var(--radius) * 0.45);
+  --corner-check: calc(var(--radius) * 0.45);
+  /* Sign-in's focus: a 2px ink outline on controls, a heavier edge (1px more) on fields. */
+  --focus-ring: 0px;
+  --focus-gap: 0px;
+  --focus-line: 2px;
+  --field-ring: 1px;
+  --field-gap: 0px;
+  --field-glow: var(--ring);
+  --field-error: var(--destructive);
 }

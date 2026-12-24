@@ -3,10 +3,11 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import { ArrowRightIcon } from "lucide-react";
 
-// Quiet 8px buttons, ink for the main action (docs/design/ui-refresh/). 36px tall, 44px on
-// touch screens. size="xl" is the loud marketing call to action.
+// Flat buttons, ink for the main action. 4px corners and a thin ink outline on focus in the
+// app, 8px and a thick ring on customers' pages (tokens.css). 36px tall, 44px on touch
+// screens. size="xl" is the loud marketing call to action.
 const buttonStyles = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-[0.8125rem] font-semibold whitespace-nowrap transition-[background-color,border-color,color] outline-none select-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button focus-control inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-[0.8125rem] font-semibold whitespace-nowrap transition-[background-color,border-color,color] select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
