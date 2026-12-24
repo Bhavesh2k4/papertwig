@@ -46,7 +46,11 @@ export type FormRecord = FormSummary & {
   hasPassword: boolean;
 };
 
-export type CreateFormResult = { ok: true; id: string } | { ok: false; error: "project_not_found" };
+export type CreateFormResult =
+  | { ok: true; id: string }
+  | { ok: false; error: "project_not_found" }
+  /** A project has one waitlist; `id` is the one it has. */
+  | { ok: false; error: "waitlist_exists"; id: string };
 export type SaveDraftResult =
   | { ok: true; revision: number }
   | { ok: false; error: "not_found" | "conflict" };
@@ -127,7 +131,8 @@ const SLUG_TRIES = 5;
 /**
  * Creates a form in one of the workspace's projects. Its slug comes from the name, with
  * -2, -3 added when the project already has it; a create racing another for the same
- * slug tries again.
+ * slug tries again. A second waitlist in a project is refused by the database, so two tabs or
+ * an AI app cannot make one either.
  */
 export async function createForm(
   workspaceId: WorkspaceId,
@@ -167,10 +172,24 @@ export async function createForm(
       if (isViolation(err, "23503", "form_project_fk")) {
         return { ok: false, error: "project_not_found" };
       }
+      if (isViolation(err, "23505", "form_project_waitlist_unique")) {
+        const [existing] = await db
+          .select({ id: form.id })
+          .from(form)
+          .where(
+            and(
+              eq(form.workspaceId, workspaceId),
+              eq(form.projectId, input.projectId),
+              eq(form.kind, "waitlist"),
+            ),
+          );
+        if (existing) return { ok: false, error: "waitlist_exists", id: existing.id };
+        continue; // deleted in between: there is room for this one
+      }
       if (!isViolation(err, "23505", "form_project_slug_unique")) throw err;
     }
   }
-  throw new Error("No free form slug after retries");
+  throw new Error("Form not created after retries");
 }
 
 /**

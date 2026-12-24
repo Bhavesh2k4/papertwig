@@ -115,6 +115,30 @@ describe("form repository", () => {
     expect((await raw(r.id))?.kind).toBe("waitlist");
   });
 
+  it("refuses a second waitlist in a project and names the first, even in a race", async () => {
+    const p = await newProject(wsA);
+    const waitlist = (c = db, projectId = p, ws = wsA) =>
+      createForm(ws, c, { projectId, name: "Waitlist", kind: "waitlist", draft: empty });
+    const conns = await Promise.all([connect(), connect(), connect(), connect()]);
+    const results = await Promise.all(conns.map((c) => waitlist(c)));
+    const made = results.filter((r) => r.ok);
+    expect(made).toHaveLength(1);
+    const id = made[0]?.id;
+    for (const r of results.filter((r) => !r.ok)) {
+      expect(r).toEqual({ ok: false, error: "waitlist_exists", id });
+    }
+    // Forms are not limited, and other projects and workspaces have their own.
+    await make(wsA, p, "Waitlist");
+    expect((await waitlist(db, await newProject(wsA))).ok).toBe(true);
+    expect((await waitlist(db, await newProject(wsB), wsB)).ok).toBe(true);
+    // Another workspace learns nothing about it.
+    expect(await waitlist(db, p, wsB)).toEqual({ ok: false, error: "project_not_found" });
+    // Deleting it makes room for a new one.
+    if (!id) throw new Error("no waitlist");
+    await deleteForm(wsA, db, key, id);
+    expect((await waitlist()).ok).toBe(true);
+  });
+
   it("numbers slugs within a project and reuses them in another", async () => {
     const p = await newProject(wsA);
     const ids = [

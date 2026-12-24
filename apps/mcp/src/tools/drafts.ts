@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import {
+  FORM_ERRORS,
   FormDraft,
   FormName,
   type FormProblem,
@@ -56,7 +57,7 @@ export function registerDraftTools(server: McpServer, ctx: ToolContext): void {
     "create_form_draft",
     {
       title: "Create a form draft",
-      description: `Creates a form, or a waitlist, as an unpublished draft in a project. Without \`draft\` it starts from the template. ${PUBLISH_NOTE}`,
+      description: `Creates a form, or a waitlist, as an unpublished draft in a project. A project has one waitlist at most. Without \`draft\` it starts from the template. ${PUBLISH_NOTE}`,
       scope: "write",
       readOnly: false,
       input: {
@@ -77,6 +78,11 @@ export function registerDraftTools(server: McpServer, ctx: ToolContext): void {
         kind: start.kind,
         draft: parsed.data.draft,
       });
+      if (!made.ok && made.error === "waitlist_exists") {
+        return refusal(
+          `${FORM_ERRORS.waitlistExists} Its form id is ${made.id}: read it with get_form and change it with update_form_draft.`,
+        );
+      }
       if (!made.ok) return notFound("project");
       await ctx.record(workspace, "create_form_draft", { form: made.id });
       return savedForm(workspace, db, made.id);

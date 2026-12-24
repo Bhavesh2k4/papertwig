@@ -112,6 +112,19 @@ describe("form drafts", () => {
       form: { kind: "waitlist" },
       blocksPublishing: [{ message: WAITLIST_ERRORS.noEmail }],
     });
+
+    // One per project: a second is refused, naming the one to change instead.
+    const before = (await listForms(h.wsA, h.db)).length;
+    const again = await h.call(
+      "create_form_draft",
+      { project: ids.board, name: "Another", template: "waitlist" },
+      WRITE,
+    );
+    expect(again.isError).toBe(true);
+    expect(again.text).toContain("This project already has a waitlist.");
+    const [first] = (await listForms(h.wsA, h.db)).filter((f) => f.kind === "waitlist");
+    expect(again.text).toContain(first?.id);
+    expect((await listForms(h.wsA, h.db)).length).toBe(before);
   });
 
   it("refuses a draft the builder would refuse, with the builder's problems, saving nothing", async () => {
