@@ -351,7 +351,8 @@ submit route writes the completion. The jobs Worker's minute task, at minute 7 o
 hour (the check runs' minute), reads yesterday and today through the `analyticsSql` binding and replaces those
 days' rows in `stats_daily`. The builder's preview sends nothing, and a browser holding
 the pages host's `pt_self` cookie (set from the dashboard's "Open the form" or "Open the
-wall" link, signed with `SELF_VISIT_KEY`) is not counted. Form › Analytics shows 7, 30 or 90 days. Counts are
+wall" link, signed with `SELF_VISIT_KEY`) is not counted. Form › Analytics shows 7, 30 or 90 days, and
+a project's Overview adds up its forms (db and core `overview.ts`). Counts are
 approximate. Monthly views for the plan's allowance are the sum of the month's rows, walls
 included (no
 second count in `usage_counter`; DECISIONS 2026-12-17), and never block a page: past 80%

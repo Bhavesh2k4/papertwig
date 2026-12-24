@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import { chartTop, figureChange, lastDays, projectOverview } from "./overview.ts";
+
+const now = new Date("2026-12-24T01:30:00Z");
+const forms = [
+  { id: "w", name: "Waitlist", waitlist: true, live: true },
+  { id: "s", name: "Survey", waitlist: false, live: true },
+  { id: "d", name: "Draft", waitlist: false, live: false },
+];
+const none = { responses: [], visits: [], ideas: [], testimonials: [] };
+
+describe("lastDays", () => {
+  it("ends today in UTC, across a month and a year", () => {
+    expect(lastDays(now, 3)).toEqual(["2026-12-22", "2026-12-23", "2026-12-24"]);
+    expect(lastDays(new Date("2027-01-01T00:00:00Z"), 2)).toEqual(["2026-12-31", "2027-01-01"]);
+  });
+});
+
+describe("projectOverview", () => {
+  const o = projectOverview({
+    now,
+    days: 7,
+    forms,
+    responses: [
+      { formId: "w", day: "2026-12-24", n: 3 },
+      { formId: "s", day: "2026-12-24", n: 2 },
+      { formId: "s", day: "2026-12-18", n: 1 }, // the first day shown
+      { formId: "w", day: "2026-12-17", n: 4 }, // the last day before it
+      { formId: "w", day: "2026-12-10", n: 50 }, // older than both periods
+    ],
+    visits: [
+      { formId: "w", day: "2026-12-24", views: 10, starts: 6, completions: 3 },
+      { formId: "s", day: "2026-12-24", views: 8, starts: 2, completions: 3 },
+      { formId: "w", day: "2026-12-11", views: 5, starts: 4, completions: 1 },
+    ],
+    ideas: [{ day: "2026-12-20", n: 2 }],
+    testimonials: [{ day: "2026-12-12", n: 1 }],
+  });
+
+  it("counts the days shown and the same number before, and nothing older", () => {
+    expect(o.dates).toHaveLength(7);
+    expect(o.dates[0]).toBe("2026-12-18");
+    expect(o.responses).toEqual({
+      now: 6,
+      before: 4,
+      days: [1, 0, 0, 0, 0, 0, 5],
+      previous: [0, 0, 0, 0, 0, 0, 4],
+    });
+    expect([o.visits.now, o.visits.before]).toEqual([18, 5]);
+    expect([o.ideas.now, o.ideas.before]).toEqual([2, 0]);
+    expect([o.testimonials.now, o.testimonials.before]).toEqual([0, 1]);
+  });
+
+  it("splits responses into forms and the waitlist, which add up to the total", () => {
+    expect(o.forms.now).toBe(3);
+    expect(o.waitlist.now).toBe(3);
+    expect(o.dates.map((_, i) => (o.forms.days[i] ?? 0) + (o.waitlist.days[i] ?? 0))).toEqual(
+      o.responses.days,
+    );
+    expect([o.forms.before, o.waitlist.before]).toEqual([0, 4]);
+  });
+
+  it("works out the completion rate from starts: null on a day with none", () => {
+    expect([o.completion.now, o.completion.before]).toEqual([75, 25]);
+    expect(o.completion.days).toEqual([null, null, null, null, null, null, 75]);
+  });
+
+  it("lists live or used forms, most responses first; a rate is at most 100", () => {
+    expect(o.rows.map((r) => [r.name, r.visits, r.responses, r.completion])).toEqual([
+      ["Waitlist", 10, 3, 50], // the same responses: more visits first
+      ["Survey", 8, 3, 100], // three completions out of two starts: skewed by blocked events
+    ]);
+  });
+
+  it("is all zeros, with no rate, for a project with nothing", () => {
+    const empty = projectOverview({ now, days: 30, forms: [], ...none });
+    expect([empty.visits.now, empty.responses.now, empty.completion.now]).toEqual([0, 0, null]);
+    expect(empty.rows).toEqual([]);
+  });
+});
+
+describe("figureChange", () => {
+  it("is in percent, and null with nothing to compare", () => {
+    expect(figureChange({ now: 15, before: 10 })).toBe(50);
+    expect(figureChange({ now: 0, before: 10 })).toBe(-100);
+    expect(figureChange({ now: 5, before: 0 })).toBeNull();
+    expect(figureChange({ now: null, before: 73 })).toBeNull();
+  });
+
+  it("is the difference for a share", () => {
+    expect(figureChange({ now: 72, before: 69 }, true)).toBe(3);
+    expect(figureChange({ now: 0, before: 40 }, true)).toBe(-40);
+    expect(figureChange({ now: 72, before: null }, true)).toBeNull();
+  });
+});
+
+describe("chartTop", () => {
+  it("covers the value with a round number whose half is whole", () => {
+    expect([0, 1, 3, 9, 11, 22, 49, 100, 101, 1493].map(chartTop)).toEqual([
+      2, 2, 4, 10, 16, 30, 50, 100, 160, 1600,
+    ]);
+    for (let n = 0; n < 3000; n++) {
+      const top = chartTop(n);
+      expect(top).toBeGreaterThanOrEqual(n);
+      expect(Number.isInteger(top / 2)).toBe(true);
+    }
+  });
+});

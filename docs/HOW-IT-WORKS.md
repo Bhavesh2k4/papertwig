@@ -70,8 +70,17 @@ No plan limits how many emails go out in a month.
   was typed.
 - **Delete project:** type its name to confirm. It deletes its forms; the address becomes
   free for anyone.
-- **Overview:** responses over a chosen range, forms count, busiest form, latest
-  activity, tools. Top right: **View site** (the pages host; a placeholder until Phase 11) and
+- **Overview:** the last 7, 30 or 90 days, beside the same number of days before: visits,
+  responses, completion rate, ideas and testimonials. Click a figure for its chart. Under the
+  Responses chart, click **Forms** or **Waitlist** to see that line alone; click again for both.
+  Below: the forms compared, what waits for you, and the latest from every tool. Until the first
+  counted visit, response, idea or testimonial it shows three first steps instead.
+  - **What a response is:** anything sent through a form, waitlist signups included. Spam, and
+    responses hidden past the plan's limit, are left out. Ideas, votes and testimonials are
+    counted on their own. The sidebar's meter counts the same things, but for the whole account
+    and this month, so the two numbers differ.
+  - Visits and completion rate are for forms only and up to an hour late, as in Analytics.
+- **On the Overview's** top right: **View site** (the pages host; a placeholder until Phase 11) and
   **New waitlist**, which turns into **Waitlist** once the project has one: a draft opens in
   its builder, a live one on its signups. A project has one waitlist; a second is refused.
 - **Testimonials:** see Testimonials (Dandelion Testimonials) below. Feedback (Acorn

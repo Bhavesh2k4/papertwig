@@ -32,6 +32,7 @@
     "./form-check": "./src/form-check.ts",
     "./form-edit": "./src/form-edit.ts",
     "./form-events": "./src/form-events.ts",
+    "./overview": "./src/overview.ts",
     "./form-flow": "./src/form-flow.ts",
     "./form-graph": "./src/form-graph.ts",
     "./form-logic": "./src/form-logic.ts",

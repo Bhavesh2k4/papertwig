@@ -186,7 +186,8 @@ test("at the plan's most locked responses the forms close, and an upgrade opens 
   await expect(page.getByRole("status")).toContainText("Your forms are closed until you upgrade");
   await shoot(page, "stopped-responses");
   await page.goto(project);
-  await expect(page.getByText("1 closed · 0 drafts")).toBeVisible();
+  await expect(page.getByRole("region", { name: "First steps" })).toBeVisible();
+  await expect(banner).toContainText("Your forms are closed until you upgrade to Starter");
   await banner.getByRole("link", { name: "Upgrade" }).click();
   await expect(page).toHaveURL(`${app}/dashboard/settings/plan`);
   await expect(page.getByText("5,000 / 5,000", { exact: true })).toBeVisible();

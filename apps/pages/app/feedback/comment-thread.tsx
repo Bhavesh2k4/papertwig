@@ -128,6 +128,10 @@ function CommentForm({
 }) {
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
+  // Off until the script runs, as in FormRenderer: a click before that would send the form the
+  // browser's way, which loses the comment and puts it in the address.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [sending, setSending] = useState(false);
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
@@ -286,7 +290,7 @@ function CommentForm({
         </>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={sending} aria-busy={sending} className="min-h-11">
+        <Button type="submit" disabled={!ready || sending} aria-busy={sending} className="min-h-11">
           {sending ? "Sending…" : asking ? "Send link" : "Post comment"}
         </Button>
         {asking ? (

@@ -269,6 +269,18 @@ lands in that tool after sign-in.
   the page's one h1; the body repeats no title (owner, 2026-12-15) and starts with the
   content. Main actions sit at the right of the top bar; under 640px they show their icon
   only, with the label kept for screen readers.
+- A project's Overview (owner's pick, 2026-12-24): one frame of five figures, each a cell like
+  the tabs above it; the open one is white and joins its chart below. Then the forms with a pale
+  bar for each one's share, what waits for the owner, and the latest. No list of tools: the tabs
+  show them. Until a form's first visit, three first steps instead of zeros (make a form, publish it,
+  wait for a visitor; the first two tick themselves).
+- Charts: hand-drawn SVG, 2px lines, a pale wash under a line shown alone, three grid lines, one scale. The tool's
+  blue, `orange-400` for a second part, the waitlist (its bar in the forms list is `orange-100`; two
+  blues were too close, and `orange-500` too bright). Every line is its own count
+  from zero, never stacked. The legend's buttons show one alone with the other at 20%; one line
+  showing has its own past in grey ("Waitlist, 30 days earlier"), two have none. A pointer, a
+  touch or the arrow keys read a day. Changes are an arrow and a percentage; a rate's is the
+  difference (69% to 72% is 3%).
 - Usage meter: white, orange from 70% of the month's limit, red when it is used up.
 - Pointer and hover: every enabled button shows the pointer (a base rule in theme.css;
   Tailwind 4 leaves the arrow). Sidebar rows fade their hover fill in over 150ms.

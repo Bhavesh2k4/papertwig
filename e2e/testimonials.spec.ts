@@ -74,6 +74,7 @@ const stored = (slug: string) =>
 test("a visitor leaves a testimonial with a photo; it waits for the owner, its location removed", async ({
   page,
   context,
+  browser,
 }) => {
   test.slow();
   expect(JPEG.includes("Someone")).toBe(true);
@@ -86,6 +87,14 @@ test("a visitor leaves a testimonial with a photo; it waits for the owner, its l
   expect((await before.goto(url))?.status()).toBe(404);
   await before.close();
   await turnOn(page, slug);
+
+  // Before the page's script runs the button is off: a click then would reload the page and
+  // put the testimonial in the address.
+  const plain = await browser.newContext({ javaScriptEnabled: false });
+  const early = await plain.newPage();
+  await early.goto(url);
+  await expect(early.getByRole("button", { name: "Send testimonial" })).toBeDisabled();
+  await plain.close();
 
   const visitor = await visit(context, url);
   await expect(visitor.getByRole("heading", { name: "Leave a testimonial" })).toBeVisible();

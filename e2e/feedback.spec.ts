@@ -444,6 +444,14 @@ test("an idea's page: a comment waits for its emailed link, then that browser po
   await expect(visitor.getByRole("heading", { name: "Dark mode", level: 1 })).toBeVisible();
   await expect(visitor.getByText("No comments yet.")).toBeVisible();
 
+  // Before the page's script runs the button is off: a click then would reload the page, lose
+  // the comment and put it in the address.
+  const plain = await browser.newContext({ javaScriptEnabled: false });
+  const early = await plain.newPage();
+  await early.goto(`${board}/${ids["Dark mode"]}`);
+  await expect(early.getByRole("button", { name: "Post comment" })).toBeDisabled();
+  await plain.close();
+
   // Not remembered: the comment asks for an email and waits, shown only to this browser.
   const form = visitor.getByTestId("comment-form");
   await form.getByLabel("Your comment").fill("Yes please, my eyes hurt at night.");

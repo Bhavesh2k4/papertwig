@@ -17,6 +17,24 @@ Newest first. Format: date, decision, why, what would make us change it.
   it is not forgotten.
 - Would change: customers asking for two waitlists in one project.
 
+## 2026-12-24: A project's Overview is its numbers (Phase 10)
+
+- **Owner: figures with a line chart, the period before shown, in blue.** Picked live from three,
+  then again from three richer versions of it. The extra row of small stats was turned off.
+- **Owner: no list of tools,** as the top bar already shows them.
+- **Owner: "Responses" is everything the plan's limit counts, split into "Forms" and "Waitlist".**
+  The sidebar's meter counts signups as responses, so a "Responses" without them would
+  contradict it, and "form responses (excluding waitlist)" was too long.
+- **Owner: "Completion rate", not "Finished",** which did not say what was finished; its change is
+  an arrow and a percentage like the others' ("was 69%" was tried first).
+- **Owner: Forms and Waitlist under the chart show one line alone** and fade the other.
+- **The two lines are not stacked, and are blue and a light orange (owner), as are the bars in the
+  list of forms.** Stacked, one signup drew the Forms
+  line up; the owner read it as the colours swapped, and two blues as too close. The grey line
+  shows only with a single line, as nobody could tell whose past it was with two.
+- The chart is our own SVG, not a library: it is a few lines and washes.
+- Not shown: countries and traffic sources. We do not record them.
+
 ## 2026-12-24: The dashboard's sidebar, top bar and menus (Phase 10)
 
 - **Owner: the sidebar is ink (black), with the workspace and account menus in the same ink.**
