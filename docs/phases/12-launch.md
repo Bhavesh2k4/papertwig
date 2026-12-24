@@ -25,7 +25,7 @@ UI (after Phase 10's revamp), except production's Worker secrets, which the next
 deploy needs.
 
 **Paid services and production settings** (owner, 2026-12-23: Workers Paid and Neon's paid
-plan at launch; prices in `docs/research/microeconomics.md` section 3)
+plan at launch)
 
 - [ ] **Cloudflare Workers Paid**, $5 a month (dashboard › Workers & Pages › Plans). Two or
       three weeks before launch: Cloudflare's email to customers needs it, and its daily limit

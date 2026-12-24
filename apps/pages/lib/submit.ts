@@ -207,7 +207,8 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
  * The emails this response asks for (Phase 6 slice 4b), as the published form has them on
  * this plan (withPlan drops what the plan lacks): the owners' instant email, and a thank-you
  * when it has its Email question answered (never on a waitlist, which sends its own
- * confirmation). The job checks the hourly cap.
+ * confirmation). The store stops the owners' past the month's responses; the job checks the
+ * hourly cap.
  */
 async function responseEmails(
   target: SubmitTarget,
@@ -222,7 +223,8 @@ async function responseEmails(
   const answer = question ? answers[question] : undefined;
   const thankYou = typeof answer === "string" && answer.trim() !== "";
   if (!notify && !thankYou) return undefined;
-  return { notify, thankYou, key: await deps.outboxKey() };
+  const notifyLimit = PLANS[plan].limits.responses;
+  return { notify, notifyLimit, thankYou, key: await deps.outboxKey() };
 }
 
 /**

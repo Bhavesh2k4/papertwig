@@ -205,7 +205,8 @@ enqueues them; each job takes that workspace's waiting responses (marking `alert
 inside a savepoint) and emails its verified owners once. A failed email puts the responses
 back for the retry or the next day. A form can also email its owners on every response
 and thank the responder (both paid plans, off by default): `response.notify` and
-`response.thank_you` outbox rows.
+`response.thank_you` outbox rows. The first is not written past the plan's responses for the
+account's month (`storeSubmission`, `notifyLimit`).
 
 **Logic.** A form's logic is part of its versioned schema: rules with conditions,
 forward jumps, variables and calculations, scores and endings. Jumps only point

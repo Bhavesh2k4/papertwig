@@ -147,10 +147,11 @@ export type NewSubmission = {
   webhooks?: { key: CryptoKey };
   /**
    * The emails an accepted response sends (Phase 6 slice 4b), as the published form and
-   * the plan have them: the owners' instant email and the thank-you email. Their jobs are
+   * the plan have them: the owners' instant email and the thank-you email. The owners' stops
+   * past `notifyLimit` responses in the account's month (owner, 2026-12-24). Their jobs are
    * sealed with `key`.
    */
-  emails?: { notify: boolean; thankYou: boolean; key: CryptoKey };
+  emails?: { notify: boolean; notifyLimit: number; thankYou: boolean; key: CryptoKey };
   now: Date;
 };
 
@@ -231,6 +232,7 @@ export async function storeSubmission(
         };
       }
       let status: SubmissionStatus = "spam";
+      let month = 0;
       if (!input.spam) {
         // One statement, so concurrent responses never lose a count (as usage.ts addUsage).
         const [counted] = await tx
@@ -243,7 +245,7 @@ export async function storeSubmission(
           .returning({ count: usageCounter.count });
         // The limit is the account's: all of the owner's workspaces this month.
         const period = currentPeriod(input.now);
-        const month =
+        month =
           (await addAccountUsage(tx, workspaceId, "responses", period, 1)) ?? counted?.count ?? 0;
         status =
           input.responsesLimit !== null && month > input.responsesLimit ? "over_quota" : "accepted";
@@ -332,7 +334,8 @@ export async function storeSubmission(
           : null;
       const emailJobIds: string[] = [];
       if (input.emails && status === "accepted") {
-        const { key, notify, thankYou } = input.emails;
+        const { key, notifyLimit, thankYou } = input.emails;
+        const notify = input.emails.notify && month <= notifyLimit;
         const data = { submissionId: id, createdAt: createdAt.toISOString() };
         for (const topic of [
           ...(notify ? (["response.notify"] as const) : []),

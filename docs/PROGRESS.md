@@ -5,7 +5,7 @@ Keep this short. Replace old detail with the current state.
 **Current phase:** 9, the pricing check (`docs/phases/09-pricing-check.md`). Slices 1 to 3
 (research, new prices and limits) are merged (#117) and on preview; production gets them with
 its next deploy. Slice 5 (what a limit held back comes back, and the simpler limits) is built
-and in review (#119). Slice 6 (the email pack) is dropped. Next: 7 (send through Cloudflare,
+and merged (#119). Slice 6 (the email pack) is dropped. Next: 7 (send through Cloudflare,
 not Amazon SES: owner, 2026-12-23; #118), **which must be done before launch**: no plan limits
 emails now, and Resend's free plan sends 100 a day for all customers together. Slice 4, the
 owner turning on
@@ -52,6 +52,9 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
   5,000 locked, 25,000 locked, or on Pro 50,000 extra in the month. The owner gets an email at
   80%, at 100% and when the forms close. Rules: PRODUCT "Past a limit"; how: ARCHITECTURE "What
   a limit held back".
+- After #119 (owner): the email on every response stops past the plan's responses for the month.
+  Only Pro changes, at 25,000. Tested: check, typecheck, `pnpm test` (2,363), `pnpm test:db`
+  (753), build, and the browser tests for response emails, limits and the fair use page.
 - **Confirming:** opening the emailed link is all, with no button. A vote's link can be opened
   again for 7 days.
 - An unlocked signup gets its confirmation email, two an hour for all customers until slice 7.
@@ -105,7 +108,8 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
 
 ## Phase 9 slices 1 and 2: prices, limits and unit costs, 2026-12-23
 
-- `docs/research/microeconomics.md`: 29 rivals' prices (each vendor's page read that day);
+- `docs/research/microeconomics.md` (removed by the owner on 2026-12-24, with
+  `limits-and-costs.md`; both are in git's history): 29 rivals' prices (each vendor's page read that day);
   what every paid service costs us; an account, and 1 to 10,000 users, at four levels of use
   on Resend and on Cloudflare's email; whether we need a free plan; every limit and paid
   feature classed as a hard cost, a value gate or friction. `limits-and-costs.md` points to it.

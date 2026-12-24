@@ -71,7 +71,7 @@ async function respond(f: Live, mail: string, over: Partial<NewSubmission> = {})
     uploads: [],
     responsesLimit: 100_000,
     submissionFileBytes: 1000,
-    emails: { notify: true, thankYou: true, key },
+    emails: { notify: true, notifyLimit: 100_000, thankYou: true, key },
     now: T,
     ...over,
   });
@@ -94,12 +94,28 @@ describe("storeSubmission's email jobs", () => {
       "response.thank_you",
     ]);
     const one = await respond(f, "a@example.com", {
-      emails: { notify: false, thankYou: true, key },
+      emails: { notify: false, notifyLimit: 100_000, thankYou: true, key },
     });
     expect((await topicsOf(one.emailJobIds)).map((r) => r.topic)).toEqual(["response.thank_you"]);
     expect((await respond(f, "a@example.com", { spam: true })).emailJobIds).toEqual([]);
     expect((await respond(f, "a@example.com", { responsesLimit: 0 })).emailJobIds).toEqual([]);
     expect((await respond(f, "a@example.com", { emails: undefined })).emailJobIds).toEqual([]);
+  });
+
+  it("stops the owners' email past the month's responses, not the thank-you, until next month", async () => {
+    const f = await liveForm();
+    const emails = { notify: true, notifyLimit: 2, thankYou: true, key };
+    const topics = async (now: Date) => {
+      const r = await respond(f, "a@example.com", { responsesLimit: null, emails, now });
+      expect(r.status).toBe("accepted");
+      return (await topicsOf(r.emailJobIds)).map((t) => t.topic).sort();
+    };
+    const both = ["response.notify", "response.thank_you"];
+    expect(await topics(T)).toEqual(both);
+    expect(await topics(T)).toEqual(both);
+    expect(await topics(T)).toEqual(["response.thank_you"]);
+    const nextMonth = new Date(Date.UTC(T.getUTCFullYear(), T.getUTCMonth() + 1, 2));
+    expect(await topics(nextMonth)).toEqual(both);
   });
 
   it("are rows of the response's workspace", async () => {

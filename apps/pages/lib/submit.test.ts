@@ -386,7 +386,7 @@ describe("handleSubmit's response emails (slice 4b)", () => {
   const run = async (
     t: SubmitTarget,
     answers: Record<string, unknown>,
-    plan: "free" | "starter" = "starter",
+    plan: "free" | "starter" | "pro" = "starter",
     over: Partial<SubmitDeps> = {},
     body: Record<string, unknown> = {},
   ) => {
@@ -404,6 +404,13 @@ describe("handleSubmit's response emails (slice 4b)", () => {
     const { emails } = await run(form(both), { mail: "ada@example.com" });
     expect(emails).toMatchObject({ notify: true, thankYou: true });
     expect(emails?.key).toBeInstanceOf(CryptoKey);
+  });
+
+  it("stops the owners' email at the plan's month of responses", async () => {
+    const limitOn = async (plan: "starter" | "pro") =>
+      (await run(form(both), { mail: "ada@example.com" }, plan)).emails?.notifyLimit;
+    expect(await limitOn("starter")).toBe(10_000);
+    expect(await limitOn("pro")).toBe(25_000);
   });
 
   it("asks for no thank-you without that answer, and nothing when both are off", async () => {
