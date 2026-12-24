@@ -49,6 +49,7 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
 - One waitlist per project, kept by the database (migration 0055), and the Overview's "Waitlist"
   button. The migration stops with an error if a project already has two; the owner does not
   think any has on preview or production, but neither was checked.
+- Full `pnpm e2e`: 205 passed. `pnpm test` 2,464, `pnpm test:db` 754; every app builds.
 
 ## Phase 10: shared parts, slice 3 (cards and panels), 2026-12-24
 
