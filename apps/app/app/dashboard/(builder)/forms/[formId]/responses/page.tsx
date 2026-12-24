@@ -6,8 +6,8 @@ import {
   inboxColumns,
   SEARCH_MAX,
 } from "@papertwig/core/inbox";
+import { extraResponses } from "@papertwig/db/extra-responses";
 import { listSubmissions } from "@papertwig/db/submission";
-import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Button, buttonVariants } from "@papertwig/ui/components/button";
 import { Card, CardContent } from "@papertwig/ui/components/card";
 import { EmptyState } from "@papertwig/ui/components/empty-state";
@@ -23,7 +23,10 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { heldOf } from "@/lib/held-notice.ts";
 import { withWorkspace } from "@/lib/server.ts";
+import { HeldNotice } from "../../../../held-notice";
+import { formState } from "../../../../status-dot";
 import { FormBar } from "../form-bar";
 import { ResponseActions, SelectAll } from "./response-actions";
 
@@ -39,7 +42,8 @@ const when = new Intl.DateTimeFormat("en-GB", {
 });
 
 // A form's responses (Phase 3 slice 8): Inbox and Spam, newest first, 50 a page, searched
-// on the server, and the Inbox as CSV (Phase 5 slice 3). Responses past the plan's cap are only counted here (PRODUCT.md).
+// on the server, and the Inbox as CSV (Phase 5 slice 3). Responses past the plan's cap are
+// locked and only counted here, until an upgrade unlocks them (PRODUCT.md).
 export default async function ResponsesPage({
   params,
   searchParams,
@@ -50,12 +54,14 @@ export default async function ResponsesPage({
   const parsed = FormId.safeParse((await params).formId);
   if (!parsed.success) notFound();
   const query = InboxQuery.parse(await searchParams);
-  const { page, owner } = await withWorkspace(async ({ db, workspace }) => ({
+  const { page, extra, stopped, plan, owner } = await withWorkspace(async ({ db, workspace }) => ({
     page: await listSubmissions(workspace.id, db, {
       formId: parsed.data,
       ...query,
       limit: INBOX_PAGE_SIZE,
     }),
+    ...(await extraResponses(db, workspace.id, workspace.plan)),
+    plan: workspace.plan,
     // Export and Delete are the owner's (core canManageWorkspace); both check again.
     owner: canManageWorkspace(workspace.role),
   }));
@@ -81,7 +87,7 @@ export default async function ResponsesPage({
         formId={page.form.id}
         name={page.form.name}
         kind={page.form.kind}
-        live={page.form.live !== null}
+        state={formState(page.form.live !== null, stopped)}
         current="responses"
       />
       <div className="mx-auto grid w-full max-w-6xl content-start gap-6 px-4 pt-6 pb-16 md:px-6 md:pt-8 xl:px-10">
@@ -95,14 +101,12 @@ export default async function ResponsesPage({
           ) : null}
         </div>
 
-        {page.hidden > 0 ? (
-          <Alert>
-            <AlertDescription>
-              {page.hidden === 1 ? "1 response is" : `${page.hidden} responses are`} hidden because
-              this workspace went past its plan's responses for the month. They are kept.
-            </AlertDescription>
-          </Alert>
-        ) : null}
+        <HeldNotice
+          held={{ over: heldOf(extra, plan).over, responses: page.hidden }}
+          stopped={stopped}
+          plan={plan}
+          owner={owner}
+        />
 
         <div className="flex flex-wrap items-end justify-between gap-3">
           <nav

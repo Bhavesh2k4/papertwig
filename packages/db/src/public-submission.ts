@@ -3,7 +3,8 @@ import type { AnswerUploads } from "@papertwig/core/submit";
 import { WEBHOOK_EVENT } from "@papertwig/core/webhook-rules";
 import { and, arrayContains, count, eq, exists, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
-import { addAccountUsage } from "./account.ts";
+import { accountUsed, addAccountUsage } from "./account.ts";
+import { countLocked } from "./extra-responses.ts";
 import { type Db, insertResolvedOutbox } from "./outbox.ts";
 import { olderProjects } from "./project.ts";
 import { addEntry, isEntryTaken, lockEntry, rejoin, type WaitlistJoin } from "./public-waitlist.ts";
@@ -126,8 +127,13 @@ export type NewSubmission = {
   /** The honeypot was filled: stored as spam, not counted. */
   spam: boolean;
   uploads: AnswerUploads[];
-  /** The plan's responses per month; past it a response is stored as over_quota. */
-  responsesLimit: number;
+  /**
+   * Past this many in the month a response is stored as over_quota (core lockedPast); null on
+   * the plan that locks none.
+   */
+  responsesLimit: number | null;
+  /** The most the account takes past its plan's (extra-responses.ts): then nothing is stored. */
+  most?: { locked: number } | { month: number };
   /** The plan's bytes of files in one response. */
   submissionFileBytes: number;
   /** "Close after a number of responses": refuse once the form has this many. */
@@ -168,7 +174,7 @@ export type StoreSubmissionResult =
       again?: true;
     }
   | { ok: true; duplicate: true }
-  | { ok: false; error: "files" | "files_too_big" | "form_not_found" | "full" };
+  | { ok: false; error: "files" | "files_too_big" | "form_not_found" | "full" | "stopped" };
 
 class Rollback extends Error {
   constructor(readonly result: StoreSubmissionResult) {
@@ -239,7 +245,12 @@ export async function storeSubmission(
         const period = currentPeriod(input.now);
         const month =
           (await addAccountUsage(tx, workspaceId, "responses", period, 1)) ?? counted?.count ?? 0;
-        status = month > input.responsesLimit ? "over_quota" : "accepted";
+        status =
+          input.responsesLimit !== null && month > input.responsesLimit ? "over_quota" : "accepted";
+      }
+      // After the account's month is locked above, so two at once can't both take the last place.
+      if (input.most && (await isStopped(tx, workspaceId, input.most, input))) {
+        throw new Rollback({ ok: false, error: "stopped" });
       }
 
       const id = uuidv7();
@@ -253,6 +264,9 @@ export async function storeSubmission(
         answers: input.answers,
         hidden: input.hidden,
         email: input.waitlist?.email ?? null,
+        // Kept for when a hidden signup is released (release.ts); an accepted one has it on
+        // its entry.
+        joinRef: status === "over_quota" ? (join?.ref ?? null) : null,
         status,
         counted: !input.spam,
         // Spam and hidden responses never go into the daily summary (slice 9).
@@ -337,6 +351,18 @@ export async function storeSubmission(
     if (isFormGone(err)) return { ok: false, error: "form_not_found" };
     throw err;
   }
+}
+
+/** Whether the account has all the plan takes; a response not spam is in the month already. */
+async function isStopped(
+  tx: Db,
+  workspaceId: string,
+  most: NonNullable<NewSubmission["most"]>,
+  { spam, now }: Pick<NewSubmission, "spam" | "now">,
+): Promise<boolean> {
+  if ("locked" in most) return (await countLocked(tx, workspaceId, most.locked)) >= most.locked;
+  const month = await accountUsed(tx, workspaceId, "responses", currentPeriod(now));
+  return spam ? month >= most.month : month > most.month;
 }
 
 // The submit path's cheap check before a webhook job (Phase 5 slice 4): an endpoint turned

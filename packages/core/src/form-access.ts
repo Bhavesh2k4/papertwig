@@ -42,10 +42,11 @@ export function thankYouQuestion(def: FormDefinition): string | null {
   return emails.length === 1 ? (emails[0]?.id ?? null) : null;
 }
 
-export type Availability = "open" | "locked" | "closed" | "full" | "answered";
+export type Availability = "open" | "locked" | "stopped" | "closed" | "full" | "answered";
 
 export const AVAILABILITY_MESSAGES: Readonly<Record<Exclude<Availability, "open">, string>> = {
   locked: "This form isn’t taking responses right now.",
+  stopped: "This form stopped accepting responses.",
   closed: "This form is no longer taking responses.",
   full: "This form has all the responses it needs.",
   answered: "You have already answered this form. Thank you.",
@@ -55,12 +56,20 @@ export const AVAILABILITY_MESSAGES: Readonly<Record<Exclude<Availability, "open"
  * Whether a visitor may answer now. `responses` counts the form's stored responses, spam
  * left out; `answeredBefore` is the one-response cookie (null when it was not read).
  * `locked`: its project is beyond the workspace's plan after a downgrade (core isLocked).
+ * `stopped`: the account has as many extra responses as its plan takes (db extra-responses.ts).
  */
 export function availability(
   def: FormDefinition,
-  input: { now: Date; responses: number; answeredBefore: boolean; locked: boolean },
+  input: {
+    now: Date;
+    responses: number;
+    answeredBefore: boolean;
+    locked: boolean;
+    stopped?: boolean;
+  },
 ): Availability {
   if (input.locked) return "locked";
+  if (input.stopped) return "stopped";
   const s = settingsOf(def);
   if (s.closed) return "closed";
   if (s.closeAt !== undefined && input.now.getTime() >= Date.parse(s.closeAt)) return "closed";
@@ -127,15 +136,17 @@ export function withPlan(def: FormDefinition, plan: PlanKey): FormDefinition {
   const image = hasFeature(plan, "previewImage");
   const favicon = hasFeature(plan, "favicon");
   const badge = PLANS[plan].badgeRemovable;
+  const notify = hasFeature(plan, "responseAlert");
   const thankYou = hasFeature(plan, "thankYouEmail");
-  if (redirect && image && favicon && badge && thankYou) return def;
+  if (redirect && image && favicon && badge && notify && thankYou) return def;
   const endings = def.endings?.map(({ redirect: r, ...e }) =>
     redirect && r ? { ...e, redirect: r } : e,
   );
   const settings = def.settings && {
     ...def.settings,
     badge: badge ? def.settings.badge : undefined,
-    // The thank-you stops on a plan without it; what was set is kept for an upgrade.
+    // These emails stop on a plan without them; what was set is kept for an upgrade.
+    notify: notify ? def.settings.notify : undefined,
     thankYou: thankYou ? def.settings.thankYou : undefined,
     preview: def.settings.preview && {
       ...def.settings.preview,

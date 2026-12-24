@@ -25,7 +25,6 @@ import { logSendFailure } from "./send-failure.ts";
 export type FeedbackDigestDeps = {
   from: string;
   plan: (tx: Tx, workspaceId: string) => Promise<PlanKey>;
-  takeEmail: (tx: Tx, workspaceId: string) => Promise<boolean>;
   /** db takeDigestBatch: locks the board until the job's transaction ends. */
   digestBatch: (
     tx: Tx,
@@ -41,7 +40,6 @@ export type FeedbackDigestDeps = {
     lastVoterId: string,
     sent: number,
   ) => Promise<void>;
-  stopDigest: (tx: Tx, workspaceId: string, boardId: string) => Promise<void>;
   /** Writes the next `board.digest` row in `tx`; its id. */
   queueDigest: (tx: Tx, workspaceId: string, payload: BoardDigestPayload) => Promise<string>;
   sendBatch: (
@@ -54,11 +52,10 @@ export type FeedbackDigestDeps = {
   later: Later;
 };
 
-// The board's weekly email (Phase 7 slice 8; DECISIONS 2026-12-22): on paid plans, from the
-// month's allowance, once per person per week. Each job sends one batch of up to
-// DIGEST_BATCH, moves the board's cursor past them, and queues the next while more are left,
-// so a run stays within a Worker's subrequests. With the allowance gone it stops and the
-// owner sees it; the rest that week are not sent.
+// The board's weekly email (Phase 7 slice 8; DECISIONS 2026-12-22): on paid plans, once per
+// person per week. Each job sends one batch of up to DIGEST_BATCH, moves the board's cursor
+// past them, and queues the next while more are left, so a run stays within a Worker's
+// subrequests.
 export function feedbackDigestHandlers(
   deps: FeedbackDigestDeps,
 ): Pick<OutboxHandlers, "board.digest"> {
@@ -71,17 +68,7 @@ export function feedbackDigestHandlers(
       if (!hasFeature(await deps.plan(tx, workspaceId), "feedbackDigest")) return;
       const batch = await deps.digestBatch(tx, workspaceId, boardId, week, DIGEST_BATCH);
       if (batch.state !== "send") return;
-
-      const taken: typeof batch.recipients = [];
-      let stopped = false;
-      for (const r of batch.recipients) {
-        if (!(await deps.takeEmail(tx, workspaceId))) {
-          stopped = true;
-          break;
-        }
-        taken.push(r);
-      }
-      const last = taken.at(-1);
+      const last = batch.recipients.at(-1);
       if (last) {
         const pages = deps.pagesSite();
         const site = `${pages.protocol}//${pagesHost(pages, batch.projectSlug)}`;
@@ -91,7 +78,7 @@ export function feedbackDigestHandlers(
           url: new URL(`/changelog/${p.slug}`, site).href,
         }));
         const messages: BatchMessage[] = [];
-        for (const r of taken) {
+        for (const r of batch.recipients) {
           const content = feedbackDigestEmail({
             projectName: batch.projectName,
             posts,
@@ -124,12 +111,7 @@ export function feedbackDigestHandlers(
           log.warn("board.digest.refused", { jobId: job.id, count: result.refused });
         }
         // Refused addresses count as done: they would be refused again.
-        await deps.advanceDigest(tx, workspaceId, boardId, last.voterId, taken.length);
-      }
-      if (stopped) {
-        log.info("board.digest.over_allowance", { jobId: job.id });
-        await deps.stopDigest(tx, workspaceId, boardId);
-        return;
+        await deps.advanceDigest(tx, workspaceId, boardId, last.voterId, batch.recipients.length);
       }
       if (batch.recipients.length === DIGEST_BATCH) {
         deps.later({ id: await deps.queueDigest(tx, workspaceId, parsed.data) }, 0);

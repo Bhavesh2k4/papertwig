@@ -22,6 +22,7 @@ import {
   ilike,
   inArray,
   isNotNull,
+  ne,
   or,
   type SQL,
   sql,
@@ -61,8 +62,10 @@ export type OwnerTestimonial = {
 export type TestimonialOverview = {
   /** The collection form takes testimonials. */
   open: boolean;
-  /** Every status together, whatever the filters. */
+  /** Every status together, whatever the filters; not the hidden ones. */
   total: number;
+  /** Kept hidden past the plan's testimonials (Phase 9 slice 5), in this project. */
+  hidden: number;
   /** How many of each status match the filters. */
   counts: Record<TestimonialStatus, number>;
   /** The newest LISTED_TESTIMONIALS of the tab shown that match the filters. */
@@ -75,7 +78,7 @@ export type TestimonialOverview = {
  * The project's collection switch, how many testimonials it has of each status, and the
  * newest of one status (the approval queue's tab), newest first; null: no project. The
  * filters (slice 4): `q` matches the words, name or role; `rating` is that many stars and
- * up; `tag` is one of its tags. The counts follow the filters; `total` does not.
+ * up; `tag` is one of its tags. The counts follow the filters; `total` and `hidden` do not.
  */
 export async function testimonialOverview(
   workspaceId: WorkspaceId,
@@ -103,7 +106,16 @@ export async function testimonialOverview(
     TestimonialStatus,
     number
   >;
-  for (const r of byStatus) counts[r.status] = r.n;
+  let total = 0;
+  let hidden = 0;
+  for (const r of byStatus) {
+    if (r.status === "over_quota") {
+      hidden = r.all;
+      continue;
+    }
+    counts[r.status] = r.n;
+    total += r.all;
+  }
   const rows = await db
     .select({
       id: testimonial.id,
@@ -118,7 +130,6 @@ export async function testimonialOverview(
       videoProvider: testimonial.videoProvider,
       videoId: testimonial.videoId,
       avatarType: testimonial.avatarType,
-      status: testimonial.status,
       source: testimonial.source,
       tags: testimonial.tags,
       createdAt: testimonial.createdAt,
@@ -140,7 +151,8 @@ export async function testimonialOverview(
     .limit(LISTED_TAGS);
   return {
     open: found.open,
-    total: byStatus.reduce((sum, r) => sum + r.all, 0),
+    total,
+    hidden,
     counts,
     testimonials: rows.map(
       ({
@@ -154,6 +166,7 @@ export async function testimonialOverview(
         ...r
       }) => ({
         ...r,
+        status: filters.show,
         hasAvatar: avatarType !== null,
         video: videoOf(videoProvider, videoId),
         post:
@@ -280,7 +293,10 @@ export async function addTestimonials(
   }
 }
 
-/** For a short-lived link: the testimonial with an avatar and its project's pages host. */
+/**
+ * For a short-lived link: the testimonial with an avatar and its project's pages host; not
+ * one hidden past the plan's.
+ */
 export async function findAvatarForLink(
   workspaceId: WorkspaceId,
   db: Db,
@@ -297,6 +313,7 @@ export async function findAvatarForLink(
       and(
         eq(testimonial.workspaceId, workspaceId),
         eq(testimonial.id, testimonialId),
+        ne(testimonial.status, "over_quota"),
         isNotNull(testimonial.avatarType),
       ),
     );

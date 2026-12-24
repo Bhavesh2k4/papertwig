@@ -73,6 +73,25 @@ test("pricing shows every plan's monthly and yearly price", async ({ page }) => 
   await expect(card("Pro").getByText("$29", { exact: true })).toBeVisible();
   await expect(card("Pro")).toContainText("or $290 a year ($24.17 a month, billed yearly)");
   await expect(page.getByRole("link", { name: "Start free" })).toHaveAttribute("href", "/sign-in");
+  await expect(card("Free").getByRole("term")).toHaveCount(9);
+
+  // The rest of the limits, and who gets which email, are on their own page.
+  await page.getByRole("link", { name: "See fair use" }).click();
+  await expect(page).toHaveURL(`${app}/fair-use`);
+  await expect(page).toHaveTitle("Fair use · Papertwig");
+  const cells = (table: string, row: string) =>
+    page.getByRole("table", { name: table }).getByRole("row", { name: row }).getByRole("cell");
+  await expect(cells("Fair use limits on each plan", "Page and widget views")).toHaveText([
+    "50,000",
+    "250,000",
+    "1,000,000",
+  ]);
+  await expect(cells("Emails sent on each plan", "an email on every response")).toHaveText([
+    "No",
+    "Yes",
+    "Yes",
+  ]);
+  await page.screenshot({ path: "test-results/fair-use-1440.png", fullPage: true });
 });
 
 test("sign-in links the policies, and the pages fit a phone", async ({ page }) => {
@@ -81,9 +100,13 @@ test("sign-in links the policies, and the pages fit a phone", async ({ page }) =
   await expect(policies.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
   await expect(policies.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
   await page.setViewportSize(PHONE);
-  for (const path of ["/sign-in", "/", ...PAGES.map((p) => p.path)]) {
+  for (const path of ["/sign-in", "/", "/fair-use", ...PAGES.map((p) => p.path)]) {
     await page.goto(`${app}${path}`);
     await noSidewaysScroll(page);
+  }
+  for (const name of ["pricing", "fair-use"]) {
+    await page.goto(`${app}/${name}`);
+    await page.screenshot({ path: `test-results/${name}-390.png`, fullPage: true });
   }
   await page.goto(`${app}/subprocessors`);
   await page.screenshot({ path: "test-results/subprocessors-390.png", fullPage: true });

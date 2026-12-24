@@ -13,6 +13,7 @@ import {
   type SQL,
   sql,
 } from "drizzle-orm";
+import { heldEntry } from "./held-email.ts";
 import type { Db } from "./outbox.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { submission } from "./schema/submission.ts";
@@ -56,6 +57,10 @@ export type WaitlistPage = {
   form: WaitlistForm;
   joined: number;
   confirmed: number;
+  /** Unlocked signups whose confirmation email hasn't gone out yet (held-email.ts). */
+  held: number;
+  /** Signups past the plan's responses, not on the list until they show (release.ts). */
+  hidden: number;
   /** Places one counted referral is worth on this waitlist. */
   boost: number;
   leaders: Leader[];
@@ -189,9 +194,18 @@ export async function readWaitlistPage(
     .select({
       joined: sql<number>`count(*)::int`,
       confirmed: sql<number>`count(${waitlistEntry.verifiedAt})::int`,
+      held: sql<number>`(count(*) filter (where ${heldEntry(new Date())}))::int`,
     })
     .from(waitlistEntry)
     .where(mine);
+  const hidden = await db.$count(
+    submission,
+    and(
+      eq(submission.workspaceId, workspaceId),
+      eq(submission.formId, formId),
+      eq(submission.status, "over_quota"),
+    ),
+  );
   const leaders = await topReferrers(db, mine, input.leaders);
 
   const after: SQL | undefined =
@@ -226,6 +240,8 @@ export async function readWaitlistPage(
     form: found.form,
     joined: totals?.joined ?? 0,
     confirmed: totals?.confirmed ?? 0,
+    held: totals?.held ?? 0,
+    hidden,
     boost: found.boost,
     leaders,
     rows: page.map((r) => ({ ...r, ...(friends.get(r.id) ?? { counted: 0, pending: 0 }) })),

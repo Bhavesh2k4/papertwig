@@ -5,8 +5,8 @@ import { SignInInput } from "./sign-in.ts";
 
 // Invites (Phase 6b slice 3b; owner, 2026-12-17). The owner invites an address; the link
 // works once, for 7 days, only for that address. A pending invite takes a seat; a person
-// in two of the owner's workspaces takes one. Invite emails don't use the month's emails,
-// so they have their own caps: 20 a day per account, and a resend at most hourly.
+// in two of the owner's workspaces takes one. Invite emails have
+// their own caps: 20 a day per account, and a resend at most hourly.
 
 export const INVITE_DAYS = 7;
 export const INVITE_DAILY_EMAILS = 20;
@@ -55,7 +55,7 @@ export function inviteLink(origin: string, token: string): string {
 }
 
 // Payload of `workspace.invite`. Sealed in the row (it holds a live invite link and the
-// address). Not counted against the month's emails.
+// address).
 export const InvitePayload = z.object({
   email: z.email(),
   url: z.url(),

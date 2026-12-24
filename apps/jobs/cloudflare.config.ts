@@ -40,6 +40,11 @@ export default defineConfig({
         // awake, so an hour; lower it once paying for more database time is worth faster
         // safety nets (DECISIONS 2026-12-18). Not secret: change it here and deploy.
         CHECK_EVERY_MINUTES: bindings.text("60"),
+        // Confirmation emails held back when a customer's month ran out (Phase 9 slice 5):
+        // how many go out an hour once there is room, for all customers together. 2 is about
+        // 50 a day, as Resend's free plan allows 100 a day in all, sign-in links included;
+        // raise it with the email plan. 0 to 1000. Not secret: change it here and deploy.
+        HELD_EMAILS_PER_HOUR: bindings.text("2"),
         OUTBOX_KEY: bindings.secret(),
         RESEND_API_KEY: bindings.secret(),
         // Unseals webhook signing secrets (Phase 5 slice 4); the app Worker seals them.

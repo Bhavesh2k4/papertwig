@@ -8,6 +8,7 @@ import {
 } from "@papertwig/core";
 import { effectiveQrStyle } from "@papertwig/core/qr";
 import { WEBHOOK_EVENT } from "@papertwig/core/webhook-rules";
+import { extraResponses } from "@papertwig/db/extra-responses";
 import { getForm } from "@papertwig/db/form";
 import { getQrStyle } from "@papertwig/db/form-qr";
 import { listWebhookEndpoints } from "@papertwig/db/webhook";
@@ -64,10 +65,11 @@ export default async function FormBuilderPage({
         }),
       canManage: canManageWorkspace(workspace.role),
     };
-    return { form, plan: workspace.plan, qrStyle, webhooks };
+    const { stopped } = await extraResponses(db, workspace.id, workspace.plan);
+    return { form, plan: workspace.plan, qrStyle, webhooks, stopped };
   });
   if (!found) notFound();
-  const { form, plan, qrStyle, webhooks } = found;
+  const { form, plan, qrStyle, webhooks, stopped } = found;
   const site = pagesSite();
   const asked = (await searchParams).tab;
   const tab = TABS.find((t) => t === asked) ?? "build";
@@ -80,6 +82,7 @@ export default async function FormBuilderPage({
       url={formUrl(site, form.projectSlug, form.slug)}
       filesOrigin={`${site.protocol}//${pagesHost(site, form.projectSlug)}`}
       published={form.published}
+      stopped={stopped}
       problems={formProblems(form.draft)}
       plan={plan}
       hasPassword={form.hasPassword}

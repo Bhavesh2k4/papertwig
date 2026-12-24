@@ -1,6 +1,6 @@
 import { PLANS } from "@papertwig/core/plans";
 import { describe, expect, it } from "vitest";
-import { linesOf, PLAN_ORDER, priceOf } from "./plan-compare.ts";
+import { EXTRAS_LINE, linesOf, PLAN_ORDER, priceOf } from "./plan-compare.ts";
 
 describe("priceOf", () => {
   it("shows Free as $0 for either period", () => {
@@ -47,56 +47,36 @@ describe("linesOf", () => {
     expect(labels[2]).toEqual(labels[0]);
   });
 
-  it("reads Free's limits from plans.ts", () => {
-    const free = Object.fromEntries(linesOf(PLANS.free).map((l) => [l.label, l]));
-    expect(free.Projects?.value).toBe("1");
-    expect(free["Responses a month"]?.value).toBe("1,000");
-    expect(free["Emails a month"]?.value).toBe("250");
-    expect(free.Workspaces?.value).toBe("1");
-    expect(free["People you invite"]).toMatchObject({ value: "None", included: false });
-    expect(free.Webhooks).toEqual({ label: "Webhooks", value: "1", included: true });
-    expect(free["Custom domains"]?.included).toBe(false);
-    expect(free["File storage"]?.value).toBe("1 GB");
-    expect(free["Largest file"]?.value).toBe("10 MB");
-    expect(free["“Made with papertwig” badge"]?.value).toBe("Always shown");
-    expect(free.Favicon).toEqual({ label: "Favicon", value: "Not included", included: false });
+  it("shows the owner's rows and no others, with the numbers of plans.ts", () => {
+    const table = linesOf(PLANS.free).map(({ label }, i) => [
+      label,
+      ...PLAN_ORDER.map((key) => linesOf(PLANS[key])[i]?.value),
+    ]);
+    expect(table).toEqual([
+      ["Projects", "1", "3", "20"],
+      ["Responses a month, signups included", "1,000", "10,000", "25,000"],
+      ["Testimonials", "15", "1,000", "10,000"],
+      ["File storage", "1 GB", "10 GB", "100 GB"],
+      ["Largest file", "10 MB", "25 MB", "25 MB"],
+      ["Teammates", "None", "3", "10"],
+      ["Custom domains", "None", "1", "5"],
+      ["Webhooks", "1", "3", "5"],
+      ["Remove badge, own branding (redirect, share image, favicon), MCP", "No", "Yes", "Yes"],
+    ]);
   });
 
-  it("lists what every plan has as included on each", () => {
-    for (const key of PLAN_ORDER) {
-      const lines = Object.fromEntries(linesOf(PLANS[key]).map((l) => [l.label, l]));
-      for (const label of ["Password on a form", "QR code design", "Email on every response"]) {
-        expect(lines[label], `${key}: ${label}`).toEqual({
-          label,
-          value: "Included",
-          included: true,
-        });
-      }
-    }
+  it("marks what a plan doesn't have", () => {
+    const missing = (key: "free" | "starter") =>
+      linesOf(PLANS[key]).flatMap((l) => (l.included ? [] : [l.label.split(",")[0]]));
+    expect(missing("free")).toEqual(["Teammates", "Custom domains", "Remove badge"]);
+    expect(missing("starter")).toEqual([]);
   });
+});
 
-  it("reads Starter's limits and the price of more people from plans.ts", () => {
-    const starter = Object.fromEntries(linesOf(PLANS.starter).map((l) => [l.label, l]));
-    expect(starter["People you invite"]).toMatchObject({
-      value: "3, then $3 a month or $25 a year each",
-      included: true,
-    });
-    expect(starter["Custom domains"]?.value).toBe("1");
-    expect(starter.Webhooks?.value).toBe("3");
-  });
-
-  it("reads Pro's limits from plans.ts", () => {
-    const pro = Object.fromEntries(linesOf(PLANS.pro).map((l) => [l.label, l]));
-    expect(pro["Custom domains"]?.value).toBe("5, then $3 a month or $25 a year each");
-    expect(pro.Projects?.value).toBe("20");
-    expect(pro["People you invite"]?.value).toBe("10, then $3 a month or $25 a year each");
-    expect(pro["Page and widget views a month"]?.value).toBe("1,000,000");
-    expect(pro["Emails a month"]?.value).toBe("10,000");
-    expect(pro["File storage"]?.value).toBe("100 GB");
-    expect(pro["“Made with papertwig” badge"]).toMatchObject({
-      value: "Removable",
-      included: true,
-    });
-    expect(pro.Favicon).toMatchObject({ value: "Included", included: true });
+describe("EXTRAS_LINE", () => {
+  it("says what more costs, and on which plans", () => {
+    expect(EXTRAS_LINE).toBe(
+      "Another teammate is $3 a month or $25 a year (Starter and Pro). Another custom domain is $3 a month or $25 a year (Pro only).",
+    );
   });
 });

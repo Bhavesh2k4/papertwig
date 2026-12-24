@@ -4,6 +4,7 @@ import {
   WAITLIST_PAGE_SIZE,
   WaitlistQuery,
 } from "@papertwig/core/waitlist-owner";
+import { extraResponses } from "@papertwig/db/extra-responses";
 import { readWaitlistPage } from "@papertwig/db/waitlist-owner";
 import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Badge } from "@papertwig/ui/components/badge";
@@ -21,7 +22,10 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { heldOf } from "@/lib/held-notice.ts";
 import { withWorkspace } from "@/lib/server.ts";
+import { HeldNotice } from "../../../../held-notice";
+import { formState } from "../../../../status-dot";
 import { FormBar } from "../form-bar";
 import { Leaderboard } from "./leaderboard";
 import { RemoveEntry } from "./remove-entry";
@@ -52,13 +56,15 @@ export default async function WaitlistPage({
   if (!parsed.success) notFound();
   const search = await searchParams;
   const { after } = WaitlistQuery.parse(search);
-  const { page, owner } = await withWorkspace(async ({ db, workspace }) => ({
+  const { page, extra, stopped, plan, owner } = await withWorkspace(async ({ db, workspace }) => ({
     page: await readWaitlistPage(workspace.id, db, {
       formId: parsed.data,
       after,
       limit: WAITLIST_PAGE_SIZE,
       leaders: LEADERBOARD_SIZE,
     }),
+    ...(await extraResponses(db, workspace.id, workspace.plan)),
+    plan: workspace.plan,
     // Export and Remove are the owner's (core canManageWorkspace); the routes check again.
     owner: canManageWorkspace(workspace.role),
   }));
@@ -74,7 +80,7 @@ export default async function WaitlistPage({
         formId={page.form.id}
         name={page.form.name}
         kind="waitlist"
-        live={page.form.live}
+        state={formState(page.form.live, stopped)}
         current="waitlist"
       />
       <div className="mx-auto grid w-full max-w-6xl content-start gap-6 px-4 pt-6 pb-16 md:px-6 md:pt-8 xl:px-10">
@@ -94,6 +100,13 @@ export default async function WaitlistPage({
             </AlertDescription>
           </Alert>
         ) : null}
+
+        <HeldNotice
+          held={{ over: heldOf(extra, plan).over, signups: page.hidden, emails: page.held }}
+          stopped={stopped}
+          plan={plan}
+          owner={owner}
+        />
 
         {page.joined === 0 ? (
           <EmptyState

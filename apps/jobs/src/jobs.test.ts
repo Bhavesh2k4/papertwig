@@ -45,7 +45,7 @@ const deps = {
   claimDigest: async () => null,
   owners: async () => [],
   plan: async () => "starter" as const,
-  takeEmail: async () => true,
+  alert: async () => {},
   recalculatePositions: async () => 0,
   fanOutWebhooks: async () => 0,
   fanOutFeedbackWebhooks: async () => 0,
@@ -59,7 +59,6 @@ const deps = {
   addressAnsweredBetween: async () => false,
   noticeBatch: async () => ({ state: "gone" as const }),
   recordNotices: async () => {},
-  stopNotices: async () => {},
   queueNotice: async () => "0190a000-0000-7000-8000-0000000000fe",
   sendBatch: async () => ({ ok: true as const }),
   voterKey: () =>
@@ -68,7 +67,6 @@ const deps = {
     ]),
   digestBatch: async () => ({ state: "gone" as const }),
   advanceDigest: async () => {},
-  stopDigest: async () => {},
   queueDigest: async () => "0190a000-0000-7000-8000-0000000000fd",
   pagesSite: () => ({ protocol: "https:" as const, hostSuffix: ".papertwig.test" }),
 };
@@ -139,18 +137,17 @@ describe("board.verify_email handler", () => {
     workspaceId,
   });
 
-  function handlerWith(result: SendResult, allowance = true) {
+  function handlerWith(result: SendResult) {
     const send = vi.fn(async () => result);
-    const takeEmail = vi.fn(async () => allowance);
-    const handlers = createHandlers({ ...deps, send, from: "Papertwig <f@x.test>", takeEmail });
+    const from = "Papertwig <f@x.test>";
+    const handlers = createHandlers({ ...deps, send, from });
     const handle = (j: OutboxJob) => handlers["board.verify_email"](j, tx);
-    return { send, takeEmail, handle };
+    return { send, handle };
   }
 
-  it("takes one email of the row's workspace, then sends the link keyed by the job", async () => {
-    const { send, takeEmail, handle } = handlerWith({ ok: true });
+  it("sends the link keyed by the job", async () => {
+    const { send, handle } = handlerWith({ ok: true });
     await handle(theirs(vote));
-    expect(takeEmail).toHaveBeenCalledWith(tx, "ws_a");
     const [message, key] = send.mock.calls[0] as unknown as [Record<string, string>, string];
     expect(message.to).toBe(vote.email);
     expect(message.subject).toBe("Confirm your vote on Acme");
@@ -158,15 +155,10 @@ describe("board.verify_email handler", () => {
     expect(key).toBe("board-verify/0190a000-0000-7000-8000-000000000001");
   });
 
-  it("sends nothing past the allowance; refuses a bad payload or no workspace", async () => {
-    vi.spyOn(console, "info").mockImplementation(() => {});
-    const over = handlerWith({ ok: true }, false);
-    await over.handle(theirs(vote));
-    expect(over.send).not.toHaveBeenCalled();
-    const { send, takeEmail, handle } = handlerWith({ ok: true });
+  it("refuses a bad payload or no workspace", async () => {
+    const { send, handle } = handlerWith({ ok: true });
     await expect(handle(theirs({ ...vote, url: "nope" }))).rejects.toBeInstanceOf(PermanentError);
     await expect(handle(theirs(vote, null))).rejects.toBeInstanceOf(PermanentError);
-    expect(takeEmail).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -201,18 +193,17 @@ describe("waitlist.verify_email handler", () => {
     workspaceId,
   });
 
-  function handlerWith(result: SendResult, allowance = true) {
+  function handlerWith(result: SendResult) {
     const send = vi.fn(async () => result);
-    const takeEmail = vi.fn(async () => allowance);
-    const handlers = createHandlers({ ...deps, send, from: "Papertwig <f@x.test>", takeEmail });
+    const from = "Papertwig <f@x.test>";
+    const handlers = createHandlers({ ...deps, send, from });
     const handle = (j: OutboxJob) => handlers["waitlist.verify_email"](j, tx);
-    return { send, takeEmail, handle };
+    return { send, handle };
   }
 
-  it("takes one email of the row's workspace, then sends the link keyed by the job", async () => {
-    const { send, takeEmail, handle } = handlerWith({ ok: true });
+  it("sends the link keyed by the job", async () => {
+    const { send, handle } = handlerWith({ ok: true });
     await handle(theirs(signup));
-    expect(takeEmail).toHaveBeenCalledWith(tx, "ws_a");
     const [message, key] = send.mock.calls[0] as unknown as [Record<string, string>, string];
     expect(message.to).toBe(signup.email);
     expect(message.subject).toBe("Confirm your email for Launch list");
@@ -220,19 +211,10 @@ describe("waitlist.verify_email handler", () => {
     expect(key).toBe("waitlist-verify/0190a000-0000-7000-8000-000000000001");
   });
 
-  it("sends nothing past the month's allowance, and the job is done", async () => {
-    const info = vi.spyOn(console, "info").mockImplementation(() => {});
-    const { send, handle } = handlerWith({ ok: true }, false);
-    await handle(theirs(signup));
-    expect(send).not.toHaveBeenCalled();
-    expect(info.mock.calls.flat().join("\n")).not.toContain(signup.email);
-  });
-
-  it("refuses a malformed payload or a job with no workspace, taking and sending nothing", async () => {
-    const { send, takeEmail, handle } = handlerWith({ ok: true });
+  it("refuses a malformed payload or a job with no workspace, sending nothing", async () => {
+    const { send, handle } = handlerWith({ ok: true });
     await expect(handle(theirs({ ...signup, url: "nope" }))).rejects.toBeInstanceOf(PermanentError);
     await expect(handle(theirs(signup, null))).rejects.toBeInstanceOf(PermanentError);
-    expect(takeEmail).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -458,7 +440,7 @@ describe("snapshot handlers", () => {
       claimDigest: deps.claimDigest,
       owners: deps.owners,
       plan: deps.plan,
-      takeEmail: deps.takeEmail,
+      alert: deps.alert,
       recalculatePositions: deps.recalculatePositions,
       fanOutWebhooks: deps.fanOutWebhooks,
       fanOutFeedbackWebhooks: deps.fanOutFeedbackWebhooks,
@@ -472,13 +454,11 @@ describe("snapshot handlers", () => {
       addressAnsweredBetween: deps.addressAnsweredBetween,
       noticeBatch: deps.noticeBatch,
       recordNotices: deps.recordNotices,
-      stopNotices: deps.stopNotices,
       queueNotice: deps.queueNotice,
       sendBatch: deps.sendBatch,
       voterKey: deps.voterKey,
       digestBatch: deps.digestBatch,
       advanceDigest: deps.advanceDigest,
-      stopDigest: deps.stopDigest,
       queueDigest: deps.queueDigest,
       pagesSite: deps.pagesSite,
     });
@@ -1010,14 +990,13 @@ describe("usage.views_notice handler (slice 4b)", () => {
     { userId: "u2", email: "other@example.test" },
   ];
 
-  it("emails each owner once, keyed by job and owner, and takes no email of the month", async () => {
+  it("emails each owner once, keyed by job and owner", async () => {
     const send = vi.fn(
       async (_m: { to: string }, _k: string): Promise<SendResult> => ({
         ok: true,
       }),
     );
-    const takeEmail = vi.fn(async () => true);
-    const handlers = createHandlers({ ...deps, send, from: "P <f@x.test>", owners, takeEmail });
+    const handlers = createHandlers({ ...deps, send, from: "P <f@x.test>", owners });
     await handlers["usage.views_notice"](
       notice({ period: "2026-12", level: 80, used: 205_000, limit: 250_000 }),
       tx,
@@ -1037,7 +1016,6 @@ describe("usage.views_notice handler (slice 4b)", () => {
     expect(send.mock.calls[0]?.[0]).toMatchObject({
       text: expect.stringContaining("https://app.example/dashboard/settings/plan"),
     });
-    expect(takeEmail).not.toHaveBeenCalled();
   });
 
   it("at 100% says pages keep working", async () => {
@@ -1080,6 +1058,125 @@ describe("usage.views_notice handler (slice 4b)", () => {
   });
 });
 
+describe("usage.responses_notice handler (Phase 9 slice 5)", () => {
+  const notice = (data: unknown, workspaceId: string | null = "ws_1"): OutboxJob => ({
+    ...job(data),
+    topic: "usage.responses_notice",
+    workspaceId,
+  });
+  const owners = async () => [{ userId: "u1", email: "owner@example.test" }];
+  const counts = { used: 6_000, limit: 1_000, extra: 5_000 };
+  /** The one email sent for a level on a plan. */
+  async function sent(level: unknown, planKey: "free" | "pro") {
+    const send = vi.fn(
+      async (
+        _m: { to: string; subject: string; text: string },
+        _k: string,
+      ): Promise<SendResult> => ({
+        ok: true,
+      }),
+    );
+    const plan = async () => planKey;
+    const handlers = createHandlers({ ...deps, send, from: "x", owners, plan });
+    await handlers["usage.responses_notice"](notice({ ...counts, level }), tx);
+    expect(send).toHaveBeenCalledOnce();
+    const [message, id] = send.mock.calls[0] ?? [];
+    expect(id).toBe(`responses-notice/${job({}).id}/u1`);
+    return message;
+  }
+
+  it("says what happens past the limit, before it and at it", async () => {
+    expect(await sent(80, "free")).toMatchObject({
+      to: "owner@example.test",
+      subject: "You’ve used 80% of this month’s responses",
+      text: expect.stringContaining("they are locked until you upgrade to Starter."),
+    });
+    const full = await sent(100, "free");
+    expect(full?.subject).toBe("You’ve reached this month’s responses");
+    expect(full?.text).toContain("Your forms stay open and we keep every new response");
+    expect(full?.text).toContain("https://app.example/dashboard/settings/plan");
+  });
+
+  it("on Pro says the extra ones show, and whom to ask for more", async () => {
+    for (const level of [80, 100]) {
+      const text = (await sent(level, "pro"))?.text;
+      expect(text).toContain("you see every new response as usual");
+      expect(text).toContain("Write to support@papertwig.com for custom pricing.");
+      expect(text).not.toMatch(/upgrade|locked/i);
+    }
+  });
+
+  it("says the forms closed, and what opens them: an upgrade, or on Pro next month", async () => {
+    const free = await sent("stopped", "free");
+    expect(free?.subject).toBe("Your forms stopped accepting responses");
+    expect(free?.text).toContain("You have 5,000 locked responses, the most Free keeps.");
+    expect(free?.text).toContain("Upgrade to Starter to unlock them and open your forms again.");
+    const pro = await sent("stopped", "pro");
+    expect(pro?.text).toContain("closed to new ones until next month");
+    expect(pro?.text).toContain("Write to support@papertwig.com for custom pricing.");
+    expect(pro?.text).not.toMatch(/upgrade|locked/i);
+  });
+
+  it("refuses a bad payload or a row without a workspace; retries a temporary failure", async () => {
+    const send = vi.fn(
+      async (): Promise<SendResult> => ({
+        ok: false,
+        code: "rate_limited",
+        status: 429,
+        permanent: false,
+      }),
+    );
+    const plan = async () => "free" as const;
+    const handlers = createHandlers({ ...deps, send, from: "x", owners, plan });
+    const run = (j: OutboxJob) => handlers["usage.responses_notice"](j, tx);
+    await expect(run(notice({ ...counts, level: 50 }))).rejects.toBeInstanceOf(PermanentError);
+    await expect(run(notice({ ...counts, level: 80 }, null))).rejects.toBeInstanceOf(
+      PermanentError,
+    );
+    expect(send).not.toHaveBeenCalled();
+    await expect(run(notice({ ...counts, level: 80 }))).rejects.toThrow("email send failed");
+  });
+});
+
+describe("usage.views_alert handler", () => {
+  const past = { period: "2026-12", used: 160_000, limit: 50_000 };
+  const alertJob = (data: unknown, workspaceId: string | null = "ws_1"): OutboxJob => ({
+    ...job(data),
+    topic: "usage.views_alert",
+    workspaceId,
+  });
+
+  it("tells us, not the owner, with the workspace's id and numbers only, keyed by the job", async () => {
+    const send = vi.fn(async (): Promise<SendResult> => ({ ok: true }));
+    const alert = vi.fn(async (_a: { subject: string; lines: string[] }, _k: string) => {});
+    const plan = async () => "free" as const;
+    const handlers = createHandlers({ ...deps, send, from: "P <f@x.test>", alert, plan });
+    await handlers["usage.views_alert"](alertJob(past), tx);
+    expect(send).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledOnce();
+    const [sent, key] = alert.mock.calls[0] ?? [];
+    expect(sent?.subject).toBe("An account is at 3 times its views");
+    expect(sent?.lines[0]).toBe(
+      "Workspace ws_1 and its owner's others had 160,000 views in 2026-12. Their plan, Free, includes 50,000.",
+    );
+    expect(key).toBe(`views-alert/${job({}).id}`);
+  });
+
+  it("refuses a bad payload or a row without a workspace; retries when the email fails", async () => {
+    const alert = vi.fn(async () => {
+      throw new Error("rate_limited");
+    });
+    const handlers = createHandlers({ ...deps, send: vi.fn(), from: "x", alert });
+    const run = (j: OutboxJob) => handlers["usage.views_alert"](j, tx);
+    await expect(run(alertJob({ ...past, limit: 0 }))).rejects.toBeInstanceOf(PermanentError);
+    await expect(run(alertJob(past, null))).rejects.toBeInstanceOf(PermanentError);
+    expect(alert).not.toHaveBeenCalled();
+    const err = await run(alertJob(past)).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(PermanentError);
+  });
+});
+
 describe("workspace.invite handler", () => {
   const invite = {
     email: "sam@example.test",
@@ -1093,17 +1190,15 @@ describe("workspace.invite handler", () => {
     workspaceId,
   });
 
-  it("sends the invite once per job, without taking the month's emails", async () => {
+  it("sends the invite once per job", async () => {
     const send = vi.fn(async (): Promise<SendResult> => ({ ok: true }));
-    const takeEmail = vi.fn(async () => true);
-    const handlers = createHandlers({ ...deps, send, takeEmail, from: "P <f@example.test>" });
+    const handlers = createHandlers({ ...deps, send, from: "P <f@example.test>" });
     await handlers["workspace.invite"](inviteJob(invite), tx);
     const [message, key] = send.mock.calls[0] as unknown as [Record<string, string>, string];
     expect(message.to).toBe(invite.email);
     expect(message.subject).toBe("Priya invited you to Acme on Papertwig");
     expect(message.text).toContain(invite.url);
     expect(key).toBe("invite/0190a000-0000-7000-8000-000000000001");
-    expect(takeEmail).not.toHaveBeenCalled();
   });
 
   it("refuses a malformed payload or a row without a workspace", async () => {

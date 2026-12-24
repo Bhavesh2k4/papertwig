@@ -5,20 +5,20 @@ import type { Db } from "./outbox.ts";
 import { usageCounter } from "./schema/usage.ts";
 import type { WorkspaceId } from "./tenant.ts";
 
-// Tenant repository for monthly usage. Nothing adds to it yet: submissions (Phase 3),
-// emails (Phase 3) and the daily views job (Phase 5) will, each in the same transaction
-// as the thing it counts, so a retry cannot count twice.
+// Tenant repository for monthly usage. Each thing is added in the same transaction as what
+// it counts, so a retry cannot count twice. No plan limits emails (owner, 2026-12-24), so
+// they aren't counted; older rows may still say `emails`.
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /**
- * The month's responses or emails of the workspace's whole account (all of the owner's
+ * The month's responses of the workspace's whole account (all of the owner's
  * workspaces; Phase 6b slice 1): what the plan's limit is compared with.
  */
 export async function accountMonth(
   workspaceId: WorkspaceId,
   db: Db | Tx,
-  metric: "responses" | "emails",
+  metric: "responses",
   period: string,
 ): Promise<number> {
   return accountUsed(db, workspaceId, metric, period);

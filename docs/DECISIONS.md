@@ -2,6 +2,71 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-24: Simpler limits, and no limit on emails (Phase 9 slice 5)
+
+The owner's brief: the cards listed 23 rows, Free took 1,000 signups but sent 250 emails, and
+every limit behaved differently. Replaces parts of the entry below and of 2026-12-23.
+
+- **Owner: no email limit on any plan.** Confirmations, alerts, thank-yous, shipped ideas and
+  weekly emails just go. The counting, the "Emails this month" meter, the waiting confirmations
+  and the $10 email pack (slice 6) are gone. The bot check, tries per minute, 100 responses an
+  hour and one thank-you a day per address stay. Accepted: heavy accounts cost us more. At
+  Cloudflare's $0.35 per 1,000, a Pro account's 75,000 signups cost about $26 of its $29. Until
+  slice 7 Resend sends 100 a day for all customers together, so **slice 7 comes before launch**.
+- **Owner: the email on every response is paid again** (it was on every plan for a day).
+- **Owner: Pro includes 25,000 responses, not 100,000,** and locks nothing: extra ones show with a
+  warning and "Contact us for custom pricing". Forms close at 50,000 extra in a month and open
+  the next. No bigger plan. The "half of a new month" rule goes with it.
+- **Owner: workspaces are not a plan limit.** 20 an account on every plan, to limit abuse.
+  Projects and responses still count over the whole account.
+- **Owner: nine rows on a plan card;** the rest is on a fair use page, linked from both.
+- **Owner: opening the emailed link confirms, with no button.** The page still confirms by its
+  script, never when only fetched, so mail scanners confirm nobody.
+- **A vote's link works until it expires** instead of once. It was the likely cause of people
+  being asked for a second email: opening it again, or pressing the button while the page was
+  confirming, said the link no longer worked. Risk accepted: someone holding that email can vote
+  as that person for up to 7 days.
+- **Left in the database:** `board.digest_stopped_at` and `changelog_post.notice_stopped_at`,
+  unused. The Workers running during a deploy still read them; a later migration drops them.
+  `voter.held_at` goes now (0054): it was added on this branch and never released.
+- What would change it: one account's emails costing more than it pays; confirmation spam.
+
+## 2026-12-24: What a limit held back comes back (Phase 9 slice 5)
+
+Partly replaced the same day (above): Pro, the waiting emails.
+
+- **Owner: locked responses wait for an upgrade.** Past the month's limit the form stays live
+  and the extra responses are kept locked. A new month starts from zero and unlocks nothing. An
+  upgrade unlocks what fits each month's new limit, and counts nothing twice. (First built with
+  each new month giving back up to half its limit; the owner replaced that the same day, as
+  waiting would do what paying does.)
+- **Pro is the exception:** nothing is above it to buy, so there a new month does unlock older
+  ones, with at most half of it (`RETURNED_SHARE`, core `release.ts`), so new ones still show.
+- **Owner: a most for locked ones, over the account:** Free 5,000, Starter 25,000, Pro 150,000.
+  Then every form and waitlist closes until an upgrade, or on Pro a new month. This ends the
+  older promise that nothing a visitor sends is refused; without it a Free account could fill
+  our database. Visitors read "This form stopped accepting responses.", never "paused"; the
+  owner sees Closed and the way to upgrade. Accepted: spam that passes the bot check counts too.
+- **Owner: three emails to the owners,** at 80%, at 100% and when the forms close.
+- **Owner approved for emails:**
+  - Those held back go out in a new month too: Free takes 1,000 signups but sends 250 emails, so
+    a new month is the only other way they get theirs. They use that month's emails, at most
+    half of them. (The owner would rather have no waiting at all, 2026-12-24: open, see
+    PROGRESS.)
+  - Held votes and comments get their confirmation too (they were deleted after 30 days).
+  - They go slowly, 2 an hour for all customers together (about 50 a day), because
+    Resend's free plan allows 100 a day in all, sign-in links included. One setting
+    (`HELD_EMAILS_PER_HOUR`); it goes up with our email plan.
+  - None goes more than 60 days after the signup, vote or comment.
+- **A locked signup joins the end of the line when it unlocks**, not at the time it came: people
+  ahead have already been told their place.
+- **Testimonials:** the visitor sees no difference, and at most 1,000 an account are hidden, so
+  nobody can fill our database. The owner's own adds are still refused: they see why.
+- **Not brought back:** confirmations held before this shipped (nothing marked them), and other
+  emails over the allowance (thank-yous, an email per response, shipped ideas, the weekly one).
+- **Views:** one email a month to us at three times the plan's; pages stay up.
+- What would change it: forms closed by spam; more emails held in a day than go out.
+
 ## 2026-12-23: Email on Cloudflare (replaces "email on Amazon SES")
 
 - **Owner: Cloudflare's email service**, because it is simpler, even at a slightly higher
@@ -2436,7 +2501,7 @@ Newest first. Format: date, decision, why, what would make us change it.
   unconfirmed; joining again after the cooldown asks for a new link, nothing retries by
   itself next month (known gap). Spam
   and `over_quota` responses get no entry (known gap: an owner who upgrades does not
-  get those joins back as entries).
+  get those joins back as entries). Both gaps closed 2026-12-24 (Phase 9 slice 5).
 - The confirm page sends `Referrer-Policy: strict-origin` (meta): never the token, but
   the button's post still carries an Origin for the same-origin check; `no-referrer`
   made Chrome send `Origin: null`.
@@ -2708,7 +2773,8 @@ Newest first. Format: date, decision, why, what would make us change it.
   match their option ids, not labels. Change if: a form's search is slow (trigram index)
   or owners search by option label.
 - `over_quota` responses are only counted on the inbox ("N responses are hidden"): not
-  listed, opened, moved or deleted. Showing them after an upgrade waits for billing.
+  listed, opened, moved or deleted. Showing them after an upgrade waits for billing (built
+  2026-12-24, Phase 9 slice 5).
 - Deleting does not give usage back (it counts responses received) and takes the
   response's idempotency key with it, so a very late retry of that same fill would be
   stored again.

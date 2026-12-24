@@ -50,12 +50,12 @@ describe("usage counter", () => {
 
   it("adds and returns the new total; months and metrics are separate", async () => {
     const ws = await workspace();
-    expect(await addUsage(ws, db, "emails", PERIOD)).toBe(1);
-    expect(await addUsage(ws, db, "emails", PERIOD, 4)).toBe(5);
-    expect(await addUsage(ws, db, "emails", "2027-01")).toBe(1);
+    expect(await addUsage(ws, db, "responses", PERIOD)).toBe(1);
+    expect(await addUsage(ws, db, "responses", PERIOD, 4)).toBe(5);
+    expect(await addUsage(ws, db, "responses", "2027-01")).toBe(1);
     expect(await addUsage(ws, db, "views", PERIOD, 10)).toBe(10);
-    expect(await getUsage(ws, db, "emails", PERIOD)).toBe(5);
-    expect(await getUsage(ws, db, "responses", PERIOD)).toBe(0);
+    expect(await getUsage(ws, db, "responses", PERIOD)).toBe(5);
+    expect(await getUsage(ws, db, "views", "2027-01")).toBe(0);
   });
 
   it("loses no count when 20 adds arrive at once", async () => {
@@ -105,9 +105,9 @@ describe("usage counter", () => {
 describe("usage counter isolation", () => {
   it("A neither sees nor changes B's counts", async () => {
     const [a, b] = [await workspace(), await workspace()];
-    await addUsage(b, db, "emails", PERIOD, 7);
-    expect(await getUsage(a, db, "emails", PERIOD)).toBe(0);
-    expect(await addUsage(a, db, "emails", PERIOD)).toBe(1);
-    expect(await getUsage(b, db, "emails", PERIOD)).toBe(7);
+    await addUsage(b, db, "responses", PERIOD, 7);
+    expect(await getUsage(a, db, "responses", PERIOD)).toBe(0);
+    expect(await addUsage(a, db, "responses", PERIOD)).toBe(1);
+    expect(await getUsage(b, db, "responses", PERIOD)).toBe(7);
   });
 });

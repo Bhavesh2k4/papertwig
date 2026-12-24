@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { EMAIL_MAX } from "./feedback.ts";
 import { fromBase64Url, importHmacKey, toBase64Url } from "./file-link.ts";
+import { LINK_TOKEN_PARAM } from "./waitlist-status.ts";
 
 // Votes on a feedback board's ideas (Phase 7 slice 1b; DECISIONS 2026-12-18). A vote counts
 // once it is confirmed: from a browser this host remembers (the signed `pt_voter` cookie,
@@ -11,6 +12,11 @@ import { fromBase64Url, importHmacKey, toBase64Url } from "./file-link.ts";
 /** The page that the emailed link opens; it confirms by posting to VOTE_CONFIRM_PATH. */
 export const VOTE_VERIFY_PATH = "/feedback/verify";
 export const VOTE_CONFIRM_PATH = "/feedback/verify/confirm";
+
+/** The link emailed to a voter: it confirms their waiting votes and comments. */
+export function voteLink(origin: string, token: string): string {
+  return `${origin}${VOTE_VERIFY_PATH}?${new URLSearchParams({ [LINK_TOKEN_PARAM]: token })}`;
+}
 
 /** Unconfirmed voters and their waiting votes are deleted after this (owner, 2026-12-18). */
 export const PENDING_VOTE_DAYS = 30;

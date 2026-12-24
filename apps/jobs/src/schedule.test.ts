@@ -6,6 +6,7 @@ import {
   isCheckRun,
   isHourlyRun,
   parseCheckEvery,
+  parseHeldEmails,
   wakeDelays,
 } from "./schedule.ts";
 
@@ -21,6 +22,17 @@ describe("CHECK_EVERY_MINUTES", () => {
     expect(parseCheckEvery("1")).toBe(1);
     for (const bad of ["0", "7", "90", "-5", "2.5", "ten", "1e1x"]) {
       expect(parseCheckEvery(bad), bad).toBeNull();
+    }
+  });
+});
+
+describe("HELD_EMAILS_PER_HOUR", () => {
+  it("takes whole numbers up to 1000, none included, and nothing else", () => {
+    expect(parseHeldEmails("2")).toBe(2);
+    expect(parseHeldEmails("0")).toBe(0);
+    expect(parseHeldEmails("1000")).toBe(1000);
+    for (const bad of [undefined, "", "1001", "-1", "2.5", "two", " 2"]) {
+      expect(parseHeldEmails(bad), String(bad)).toBeNull();
     }
   });
 });

@@ -26,8 +26,6 @@ export type NoticeStatus = {
   waiting: number;
   /** No one is emailed before this; null before the first publish. */
   notifyAfter: Date | null;
-  /** The month's emails ran out while sending. */
-  stoppedAt: Date | null;
 };
 
 /** The post's links become `ideaIds`, keeping only ideas public on its board. */
@@ -162,11 +160,10 @@ export async function noticeStatus(
   const [post] = await db
     .select({
       notifyAfter: changelogPost.notifyAfter,
-      stoppedAt: changelogPost.noticeStoppedAt,
       sent: sql<number>`(select count(*)::int from ${changelogNotice} n where n.workspace_id = ${workspaceId} and n.post_id = ${postId})`,
       waiting: sql<number>`(${waitingVoters(workspaceId, postId)})`,
     })
     .from(changelogPost)
     .where(and(eq(changelogPost.workspaceId, workspaceId), eq(changelogPost.id, postId)));
-  return post ?? { sent: 0, waiting: 0, notifyAfter: null, stoppedAt: null };
+  return post ?? { sent: 0, waiting: 0, notifyAfter: null };
 }

@@ -79,16 +79,12 @@ function NewWorkspaceForm() {
 function NewWorkspaceDialog({
   open,
   blocked,
-  owner,
   onClose,
 }: {
   open: boolean;
   blocked: string | null;
-  /** The open workspace is the person's own, so its Plan page shows their plan. */
-  owner: boolean;
   onClose: () => void;
 }) {
-  const { closeOverlays } = useSidebar();
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
       <DialogContent>
@@ -99,29 +95,7 @@ function NewWorkspaceDialog({
               "A workspace keeps its own projects, for example one per client. Your plan's limits cover all the workspaces you own."}
           </DialogDescription>
         </DialogHeader>
-        {blocked && !owner ? (
-          <p className="text-sm text-muted-foreground">
-            Your plan is on the Plan page of a workspace you own.
-          </p>
-        ) : blocked ? (
-          <DialogFooter>
-            <Button
-              render={
-                <Link
-                  href={`${SETTINGS_HREF}/plan`}
-                  onClick={() => {
-                    onClose();
-                    closeOverlays();
-                  }}
-                />
-              }
-            >
-              See plans
-            </Button>
-          </DialogFooter>
-        ) : open ? (
-          <NewWorkspaceForm />
-        ) : null}
+        {blocked ? null : open ? <NewWorkspaceForm /> : null}
       </DialogContent>
     </Dialog>
   );
@@ -229,7 +203,6 @@ export function WorkspaceMenu({ data }: { data: ShellData }) {
       <NewWorkspaceDialog
         open={making}
         blocked={data.newWorkspaceBlocked}
-        owner={data.workspace.owner}
         onClose={() => setMaking(false)}
       />
     </>

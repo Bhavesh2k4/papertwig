@@ -2,7 +2,7 @@ import { env, waitUntil } from "cloudflare:workers";
 import { parseBillingConfig } from "@papertwig/billing/config";
 import { createDodoProvider, dodoApi } from "@papertwig/billing/dodo";
 import { checkBilling } from "@papertwig/billing/reconcile";
-import { webhookStore } from "@papertwig/billing/webhook-store";
+import { withWebhookStore } from "@papertwig/billing/webhook-store";
 import {
   currentPeriod,
   errorCode,
@@ -12,7 +12,9 @@ import {
   POSITIONS_NUDGE,
   POSITIONS_NUDGE_DELAY_S,
   PositionsNudge,
+  RELEASE_NOW,
   RESPONSE_DIGEST_CRON,
+  ReleaseTask,
 } from "@papertwig/core";
 import type { BillingProvider } from "@papertwig/core/billing";
 import { digestWeekOf } from "@papertwig/core/feedback-digest";
@@ -21,25 +23,21 @@ import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
 import { importVoterKey } from "@papertwig/core/vote";
 import { customersToCheck, markChecked, subscriptionsToCheck } from "@papertwig/db/billing";
 import { takeBoardForSnapshot } from "@papertwig/db/board-build";
-import { recordNotices, stopNotices, takeNoticeBatch } from "@papertwig/db/changelog-notice";
+import { recordNotices, takeNoticeBatch } from "@papertwig/db/changelog-notice";
 import {
   checkDomain,
   type DomainServices,
   domainsToCheck,
 } from "@papertwig/db/custom-domain-check";
-import {
-  advanceDigest,
-  queueBoardDigests,
-  stopDigest,
-  takeDigestBatch,
-} from "@papertwig/db/feedback-digest";
+import { advanceDigest, queueBoardDigests, takeDigestBatch } from "@papertwig/db/feedback-digest";
 import { fanOutFeedbackWebhooks } from "@papertwig/db/feedback-webhook";
+import { accountsWithHeldEmails, sendHeldEmail } from "@papertwig/db/held-email";
 import type { Db } from "@papertwig/db/outbox";
 import { findStaleOutbox, insertResolvedOutbox, processOutboxMessage } from "@papertwig/db/outbox";
 import { readSnapshotSource } from "@papertwig/db/public-form";
 import { sweepUnattachedUploads } from "@papertwig/db/public-upload";
 import { deletePendingVotes } from "@papertwig/db/public-vote";
-import { takeEmail } from "@papertwig/db/public-waitlist";
+import { accountsToRelease, releaseResponses } from "@papertwig/db/release";
 import {
   claimResponseDigest,
   queueResponseDigests,
@@ -50,7 +48,12 @@ import {
   addressAnsweredBetween,
   readResponseForEmail,
 } from "@papertwig/db/response-email";
+import { queueResponsesNotices } from "@papertwig/db/responses-notice";
 import { saveDailyStats, saveWallViews } from "@papertwig/db/stats-rollup";
+import {
+  accountsToReleaseTestimonials,
+  releaseTestimonials,
+} from "@papertwig/db/testimonial-release";
 import { queueViewsNotices } from "@papertwig/db/views-notice";
 import { queueDuePositions, recalculatePositions } from "@papertwig/db/waitlist-position";
 import { takeWallForSnapshot } from "@papertwig/db/wall-build";
@@ -76,7 +79,14 @@ import { log } from "@papertwig/platform/log";
 import { z } from "zod";
 import { consume } from "./consume.ts";
 import { createHandlers, type Later, WEBHOOKS_SEND } from "./handlers.ts";
-import { isCheckRun, isHourlyRun, parseCheckEvery, wakeDelays } from "./schedule.ts";
+import { releaseHidden, sendHeldEmails } from "./release.ts";
+import {
+  isCheckRun,
+  isHourlyRun,
+  parseCheckEvery,
+  parseHeldEmails,
+  wakeDelays,
+} from "./schedule.ts";
 import { rollUpFormStats } from "./stats-rollup.ts";
 import { sendDueWebhooks } from "./webhook-send.ts";
 
@@ -115,6 +125,7 @@ const Task = z.discriminatedUnion("task", [
   DomainCheckTask,
   WebhooksSendTask,
   PositionsNudge,
+  ReleaseTask,
 ]);
 
 // A queue takes at most 100 messages in one sendBatch.
@@ -188,13 +199,7 @@ export default {
       readResponse: readResponseForEmail,
       acceptedBetween,
       addressAnsweredBetween,
-      takeEmail: async (tx, workspaceId) =>
-        takeEmail(
-          tx,
-          workspaceId,
-          currentPeriod(new Date()),
-          PLANS[await workspacePlan(tx, workspaceId)].limits.emails,
-        ),
+      alert: sendAlert,
       recalculatePositions,
       checkDomain: async (tx, workspaceId, domainId) => {
         const services = domainServices();
@@ -229,7 +234,6 @@ export default {
       appUrl: APP_URL,
       noticeBatch: takeNoticeBatch,
       recordNotices,
-      stopNotices,
       queueNotice: async (tx, workspaceId, payload) =>
         (await insertResolvedOutbox(workspaceId, tx, key, "changelog.notify", payload)).id,
       sendBatch: (messages, idempotencyKey) =>
@@ -238,22 +242,29 @@ export default {
       voterKey: () => importVoterKey(env.VOTER_KEY ?? ""),
       digestBatch: takeDigestBatch,
       advanceDigest,
-      stopDigest,
       queueDigest: async (tx, workspaceId, payload) =>
         (await insertResolvedOutbox(workspaceId, tx, key, "board.digest", payload)).id,
       pagesSite,
     });
-    // Webhook sends and positions run once per batch, however many of their messages it has.
+    // Webhook sends, positions and releases run once per batch, however many of their messages
+    // it has.
     const ran = new Set<string>();
+    const first = (name: string) => {
+      const yes = !ran.has(name);
+      ran.add(name);
+      return yes;
+    };
     await withDb(env.HYPERDRIVE, waitUntil, (db) =>
       consume(batch.messages, async (body) => {
         const task = Task.safeParse(body);
         if (!task.success) return processOutboxMessage(db, key, body, handlers);
         const name = task.data.task;
-        if (name === "billing.check") await runBillingCheck(db, task.data.endpoint);
+        if (name === "billing.check") await runBillingCheck(db, pending.add, task.data.endpoint);
         else if (name === "domains.check") await runDomainCheck(db);
-        else if (!ran.has(name)) {
-          ran.add(name);
+        else if (name === "limits.release") {
+          if (first(name)) await releaseHeldBack(db, pending.add);
+          if (task.data.emails && first("held emails")) await queueHeldEmails(db, key, pending.add);
+        } else if (first(name)) {
           if (name === "webhooks.send") await sendWebhooks(db, pending.add, false);
           else await queuePositions(db, key, pending.add);
         }
@@ -302,7 +313,13 @@ export default {
     if (isHourlyRun(at)) {
       const cleared = await withDb(env.HYPERDRIVE, waitUntil, (db) => deletePendingVotes(db, at));
       log.info("votes.cleanup", cleared);
+      const notices = await withDb(env.HYPERDRIVE, waitUntil, (db) =>
+        queueResponsesNotices(db, key, at),
+      );
+      for (const id of notices) pending.add({ id }, 0);
+      log.info("responses.notices", { queued: notices.length });
     }
+    await queueTask({ ...RELEASE_NOW, emails: isHourlyRun(at) });
     await queueTask({ task: "billing.check", endpoint: isHourlyRun(at) });
     await queueTask({ task: "domains.check" });
     // Last, so a webhook failure (such as a missing key) never holds up the tasks above.
@@ -349,10 +366,10 @@ function pagesSite(): PagesSite {
   return site;
 }
 
-// The billing or domain check's turn: a queue message. A failed send is logged; the next
-// check run makes up for it.
+// The billing or domain check's turn, or a release's: a queue message. A failed send is
+// logged; the next check run makes up for it.
 async function queueTask(
-  task: z.infer<typeof BillingCheckTask> | z.infer<typeof DomainCheckTask>,
+  task: z.infer<typeof BillingCheckTask> | z.infer<typeof DomainCheckTask> | ReleaseTask,
 ): Promise<void> {
   try {
     await env.QUEUE.send(task);
@@ -369,6 +386,63 @@ function checkEvery(): number {
     error: "CHECK_EVERY_MINUTES must be a whole number of minutes dividing an hour",
   });
   return 60;
+}
+
+/** HELD_EMAILS_PER_HOUR (schedule.ts); none, logged, when it isn't a number. */
+function heldEmailsPerHour(): number {
+  const most = parseHeldEmails(env.HELD_EMAILS_PER_HOUR);
+  if (most !== null) return most;
+  log.error("jobs.env", { error: "HELD_EMAILS_PER_HOUR must be a whole number up to 1000" });
+  return 0;
+}
+
+// What the plans' limits held back (Phase 9 slice 5; release.ts): responses and testimonials
+// as soon as there is room for them.
+function releaseHeldBack(db: Db, later: Later): Promise<void> {
+  const now = new Date();
+  return releaseHidden({
+    responsesDue: () => accountsToRelease(db),
+    releaseResponses: (userId) => releaseResponses(db, userId, now),
+    testimonialsDue: () => accountsToReleaseTestimonials(db),
+    releaseTestimonials: (ws) => db.transaction((tx) => releaseTestimonials(tx, ws)),
+    later,
+  });
+}
+
+// Unlocked signups' confirmation emails: HELD_EMAILS_PER_HOUR of them, so they never crowd out
+// the day's other emails, sign-in links included.
+function queueHeldEmails(db: Db, key: CryptoKey, later: Later): Promise<void> {
+  const now = new Date();
+  return sendHeldEmails(
+    {
+      emailsDue: () => accountsWithHeldEmails(db, now),
+      sendHeldEmail: (userId) => sendHeldEmail(db, key, pagesSite(), userId, now),
+      later,
+    },
+    heldEmailsPerHour(),
+  );
+}
+
+/**
+ * Emails ALERT_EMAIL, Papertwig's owner; only logs without one. The same key again is
+ * refused or answered from before, so each alert is sent once.
+ */
+async function sendAlert(
+  alert: { subject: string; lines: string[] },
+  idempotencyKey: string,
+): Promise<void> {
+  const to = z.email().safeParse(env.ALERT_EMAIL);
+  if (!to.success) {
+    log.warn("ops.alert", { alert: idempotencyKey, sent: false });
+    return;
+  }
+  const sent = await sendEmail(
+    secrets().RESEND_API_KEY,
+    { from: env.EMAIL_FROM, to: to.data, ...opsAlertEmail(alert) },
+    idempotencyKey,
+  );
+  if (!sent.ok && sent.code !== IDEMPOTENCY_KEY_USED) throw new Error(sent.code);
+  log.warn("ops.alert", { alert: idempotencyKey, sent: sent.ok });
 }
 
 /**
@@ -464,20 +538,20 @@ function billingProvider(): BillingProvider | null {
 
 // The billing check (Phase 6 slice 5; billing reconcile.ts). Never throws: a run that fails
 // is logged and the next one, 10 minutes later, starts over.
-async function runBillingCheck(db: Db, endpoint: boolean): Promise<void> {
+async function runBillingCheck(db: Db, later: Later, endpoint: boolean): Promise<void> {
   const provider = billingProvider();
   if (!provider) {
     log.info("billing.check", { skipped: "off" });
     return;
   }
   try {
-    const { RESEND_API_KEY, APP_URL, OUTBOX_KEY } = secrets();
+    const { APP_URL, OUTBOX_KEY } = secrets();
     const key = await importSealKey(OUTBOX_KEY);
-    const alertTo = z.email().safeParse(env.ALERT_EMAIL);
     const webhookUrl = new URL("/api/billing/dodo", APP_URL).toString();
     await checkBilling({
       provider,
-      transaction: (work) => db.transaction((tx) => work(webhookStore(tx, provider.name, key))),
+      transaction: (work) =>
+        withWebhookStore(db, provider.name, key, () => later(RELEASE_NOW, 0), work),
       now: () => new Date(),
       webhookUrl,
       // Dodo can't reach a local app, so only deployed Workers check the endpoint.
@@ -485,21 +559,9 @@ async function runBillingCheck(db: Db, endpoint: boolean): Promise<void> {
       subscriptionsToCheck: (now, limit) => subscriptionsToCheck(db, provider.name, now, limit),
       customersToCheck: (now, limit) => customersToCheck(db, provider.name, now, limit),
       markChecked: (target, at) => markChecked(db, provider.name, target, at),
-      alert: async (alert) => {
-        if (!alertTo.success) {
-          log.warn("billing.alert", { kind: alert.kind, sent: false });
-          return;
-        }
-        // One of each kind a day: the same key again is refused or answered from before.
-        const day = new Date().toISOString().slice(0, 10);
-        const sent = await sendEmail(
-          RESEND_API_KEY,
-          { from: env.EMAIL_FROM, to: alertTo.data, ...opsAlertEmail(alert) },
-          `billing-alert:${alert.kind}:${day}`,
-        );
-        if (!sent.ok && sent.code !== IDEMPOTENCY_KEY_USED) throw new Error(sent.code);
-        log.warn("billing.alert", { kind: alert.kind, sent: sent.ok });
-      },
+      // One of each kind a day.
+      alert: (alert) =>
+        sendAlert(alert, `billing-alert:${alert.kind}:${new Date().toISOString().slice(0, 10)}`),
     });
   } catch (err) {
     log.error("billing.check", { error: err instanceof Error ? err.name : "unknown" });

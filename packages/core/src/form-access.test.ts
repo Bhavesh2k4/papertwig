@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isBusinessEmail } from "./email-domains.ts";
 import { type FormDefinition, FormDraft, ThankYouMessage } from "./form.ts";
 import {
+  AVAILABILITY_MESSAGES,
   availability,
   formPictures,
   paidFeaturesUsed,
@@ -46,6 +47,14 @@ describe("availability", () => {
     expect(availability({ ...base, settings: { closed: true } }, { ...open, locked: true })).toBe(
       "locked",
     );
+  });
+
+  it("has stopped, before its own settings, at the account's most locked responses", () => {
+    expect(availability(base, { ...open, stopped: true })).toBe("stopped");
+    expect(availability({ ...base, settings: { closed: true } }, { ...open, stopped: true })).toBe(
+      "stopped",
+    );
+    expect(AVAILABILITY_MESSAGES.stopped).toBe("This form stopped accepting responses.");
   });
 
   it("refuses a second answer only when one response per person is on", () => {
@@ -214,11 +223,11 @@ describe("response emails (slice 4b)", () => {
     expect(thankYouQuestion(withMail(["m1"], { on: true, questionId: "q1" }))).toBeNull();
   });
 
-  it("on Free the thank-you stops, the owner's email stays, and both are back on a paid plan", () => {
+  it("on Free the owner's email and the thank-you stop, and both are back on a paid plan", () => {
     const def = withMail(["m1"], { on: true, message: "Thanks!" });
     expect(withPlan(def, "starter")).toBe(def);
     const free = withPlan(def, "free");
-    expect(settingsOf(free)).toMatchObject({ notify: true, thankYou: {} });
+    expect(settingsOf(free)).toMatchObject({ notify: false, thankYou: {} });
     expect(thankYouQuestion(free)).toBeNull();
     expect(publishProblems(def, "form", "free")).toEqual([]);
   });

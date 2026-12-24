@@ -1,7 +1,7 @@
-import { can, type Decision, type PlanKey } from "@papertwig/core";
 import { planOf } from "@papertwig/core/billing";
-import { hasFeature } from "@papertwig/core/plans";
-import { and, asc, eq, exists, type SQL, sql } from "drizzle-orm";
+import { canCreateWorkspace, type Decision } from "@papertwig/core/entitlements";
+import { hasFeature, type PlanKey } from "@papertwig/core/plans";
+import { and, asc, eq, exists, inArray, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { uuidv7 } from "uuidv7";
 import { type EntitlementRow, entitlementColumns, entitlementOf } from "./billing.ts";
@@ -80,6 +80,21 @@ export async function userPlan(db: Db | Tx, userId: string): Promise<PlanKey> {
     .where(eq(subscription.userId, userId))
     .limit(1);
   return planFrom(row);
+}
+
+/** userPlan for many people at once; one without a subscription is on Free. */
+export async function userPlans(
+  db: Db | Tx,
+  userIds: readonly string[],
+): Promise<Map<string, PlanKey>> {
+  const plans = new Map<string, PlanKey>(userIds.map((id) => [id, "free"]));
+  if (userIds.length === 0) return plans;
+  const rows = await db
+    .select({ userId: subscription.userId, ...entitlementColumns })
+    .from(subscription)
+    .where(inArray(subscription.userId, [...userIds]));
+  for (const { userId, ...row } of rows) plans.set(userId, planFrom(row));
+  return plans;
 }
 
 // The workspace this login has open (`sessionId`), if the user still belongs to it; else
@@ -166,7 +181,7 @@ export async function listWorkspaces(db: Db | Tx, userId: string): Promise<Membe
 
 const ownedBy = (userId: string) => and(eq(member.userId, userId), eq(member.role, "owner"));
 
-/** Workspaces the user owns, which is what the plan's workspace limit counts. */
+/** Workspaces the user owns, which is what the workspace limit counts. */
 export async function ownedWorkspaceCount(db: Db | Tx, userId: string): Promise<number> {
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
@@ -176,8 +191,8 @@ export async function ownedWorkspaceCount(db: Db | Tx, userId: string): Promise<
 }
 
 /**
- * A new workspace owned by the user, if their own plan has room (Phase 6b slice 2). After a
- * downgrade the extra workspaces stay; only making another is refused.
+ * A new workspace owned by the user, if they own fewer than the most one account may
+ * (MAX_WORKSPACES; the same on every plan: owner, 2026-12-24).
  */
 export async function createWorkspace(
   db: Db,
@@ -186,11 +201,7 @@ export async function createWorkspace(
 ): Promise<{ ok: true; id: string } | Extract<Decision, { ok: false }>> {
   return db.transaction(async (tx) => {
     await lockUser(tx, userId);
-    const decision = can(
-      await userPlan(tx, userId),
-      "workspace.create",
-      await ownedWorkspaceCount(tx, userId),
-    );
+    const decision = canCreateWorkspace(await ownedWorkspaceCount(tx, userId));
     if (!decision.ok) return decision;
     return { ok: true as const, id: await insertWorkspace(tx, userId, name) };
   });

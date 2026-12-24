@@ -302,8 +302,8 @@ export type RestoreResult = { restored: number; overQuota: number };
 
 /**
  * Moves the form's Spam responses among `ids` back. One never counted (the honeypot's)
- * is counted now, in this month, and past the plan's cap is kept hidden as `over_quota`,
- * as if it had just arrived; one already counted goes back to the Inbox without counting
+ * is counted now, in this month, and past `responsesLimit` (core lockedPast) is kept hidden
+ * as `over_quota`, as if it had just arrived; one already counted goes back to the Inbox without counting
  * again. Locked first, so two restores of the same response count it once.
  */
 export async function restoreSubmissions(
@@ -311,7 +311,7 @@ export async function restoreSubmissions(
   db: Db,
   formId: string,
   ids: string[],
-  rules: { responsesLimit: number; now: Date },
+  rules: { responsesLimit: number | null; now: Date },
 ): Promise<RestoreResult> {
   if (ids.length === 0) return { restored: 0, overQuota: 0 };
   return db.transaction(async (tx) => {
@@ -359,7 +359,8 @@ export async function restoreSubmissions(
         fresh.length;
       const before = month - fresh.length;
       // The k-th newly counted response is number before + k this month.
-      overQuota = fresh.filter((_, k) => before + k + 1 > rules.responsesLimit);
+      const limit = rules.responsesLimit;
+      overQuota = limit === null ? [] : fresh.filter((_, k) => before + k + 1 > limit);
     }
     const accepted = [...recounted, ...fresh.filter((id) => !overQuota.includes(id))];
     const scope = and(eq(submission.workspaceId, workspaceId), eq(submission.formId, formId));

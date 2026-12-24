@@ -1,7 +1,8 @@
 import type { Plan } from "@papertwig/core/plans";
 import { cn } from "@papertwig/ui/lib/utils";
 import { Check, Minus } from "lucide-react";
-import { linesOf } from "@/lib/plan-compare.ts";
+import Link from "next/link";
+import { EXTRAS_LINE, linesOf } from "@/lib/plan-compare.ts";
 
 /** What a plan includes, row by row in the same order for every plan, so cards compare. */
 export function PlanLines({ plan }: { plan: Plan }) {
@@ -28,5 +29,21 @@ export function PlanLines({ plan }: { plan: Plan }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** Under the cards on both pages: what more costs, and where the rest is written down. */
+export function PlanExtras() {
+  return (
+    <p className="px-0.5 text-[0.8125rem] text-muted-foreground">
+      {EXTRAS_LINE}{" "}
+      <Link
+        href="/fair-use"
+        className="rounded-sm text-tool-ink underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        See fair use
+      </Link>{" "}
+      for what happens past a limit.
+    </p>
   );
 }

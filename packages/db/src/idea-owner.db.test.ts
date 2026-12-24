@@ -103,8 +103,12 @@ async function waitingVote(db: Db, slug: string, ideaId: string, email: string) 
   return hash;
 }
 
-/** A confirmed vote; the voter's id. */
+/** A confirmed vote; the voter's id. A second vote waits for a newer link, so the last is aged. */
 async function counted(slug: string, ideaId: string, email: string): Promise<string> {
+  await db
+    .update(voter)
+    .set({ sentAt: new Date(Date.now() - 3600_000) })
+    .where(eq(voter.emailCanonical, email));
   const hash = await waitingVote(db, slug, ideaId, email);
   const done = await confirmVoter(db, key, { projectSlug: slug, tokenHash: hash, now: new Date() });
   if (!done) throw new Error("not confirmed");

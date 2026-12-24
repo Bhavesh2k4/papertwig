@@ -167,11 +167,10 @@ describe("exportFileName", () => {
 });
 
 describe("workspaceLimitMessage", () => {
-  it("names the limit and how many are owned", () => {
-    expect(workspaceLimitMessage(1, 1)).toBe(
-      "Your plan allows 1 workspace and you own 1. Delete one, or change your plan, to make another.",
+  it("names the limit, not a plan: every plan has the same", () => {
+    expect(workspaceLimitMessage(20)).toBe(
+      "You can own up to 20 workspaces. Delete one to make another.",
     );
-    expect(workspaceLimitMessage(3, 5)).toContain("allows 3 workspaces and you own 5.");
   });
 });
 

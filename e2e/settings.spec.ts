@@ -138,8 +138,20 @@ test("the tabs: Plan and usage shows the plan, what is used and the plans to com
   await expect(card("Free").getByRole("button")).toHaveCount(0);
   await expect(card("Starter").getByRole("button", { name: "Upgrade to Starter" })).toBeVisible();
   await expect(card("Pro").getByRole("button", { name: "Upgrade to Pro" })).toBeVisible();
-  await expect(card("Free")).toContainText("Always shown");
-  await expect(card("Pro")).toContainText("Removable");
+  // The owner's nine rows (2026-12-24), what more costs, and the rest a click away.
+  await expect(card("Free").getByRole("term")).toHaveCount(9);
+  await expect(card("Pro")).toContainText("25,000");
+  await expect(main).toContainText(
+    "Another teammate is $3 a month or $25 a year (Starter and Pro).",
+  );
+  await expect(main.getByRole("link", { name: "See fair use" })).toHaveAttribute(
+    "href",
+    "/fair-use",
+  );
+  await expect(main.getByRole("region", { name: "Fair use" })).toContainText(
+    "Page views this month",
+  );
+  await expect(main.getByText("Emails this month")).toHaveCount(0);
   // No billing account before a first checkout, so no Manage billing.
   await expect(main.getByRole("button", { name: "Manage billing" })).toHaveCount(0);
   // Who takes the money, and the policies an upgrade agrees to (Phase 6 slice 3).
@@ -149,6 +161,9 @@ test("the tabs: Plan and usage shows the plan, what is used and the plans to com
     "href",
     "/refunds",
   );
+
+  await page.setViewportSize({ width: 1440, height: 1500 });
+  await page.screenshot({ path: "test-results/plan-1440.png" });
 
   // Monthly by keyboard.
   await page.getByRole("radio", { name: "Annual" }).focus();
@@ -161,6 +176,7 @@ test("the tabs: Plan and usage shows the plan, what is used and the plans to com
   // On a phone the plans stack, with nothing wider than the screen.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(card("Pro").getByRole("button", { name: "Upgrade to Pro" })).toBeVisible();
+  await page.screenshot({ path: "test-results/plan-390.png", fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -292,7 +308,7 @@ test("an upgrade waiting for its payment, and one whose payment failed", async (
   );
   // Pro's limits at once, and no other switch until the payment settles.
   await expect(card("Pro").getByText("Current plan")).toBeVisible();
-  await expect(main.getByText("0 / 100,000", { exact: true })).toBeVisible();
+  await expect(main.getByText("0 / 25,000", { exact: true })).toBeVisible();
   await expect(main.getByText(/Your last change is waiting for its payment/)).toBeVisible();
   await page.getByRole("radio", { name: "Annual" }).check({ force: true });
   await expect(

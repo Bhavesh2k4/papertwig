@@ -1,4 +1,4 @@
-export { type Action, can, type Decision, isLocked } from "./entitlements.ts";
+export { type Action, can, canCreateWorkspace, type Decision, isLocked } from "./entitlements.ts";
 export {
   checkFileLink,
   FILE_LINK_SECONDS,
@@ -101,8 +101,10 @@ export {
   POSITIONS_NUDGE,
   POSITIONS_NUDGE_DELAY_S,
   PositionsNudge,
+  RELEASE_NOW,
   RESPONSE_DIGEST_CRON,
   RESPONSE_EMAILS_PER_HOUR,
+  ReleaseTask,
   ResponseDigestPayload,
   ResponseEmailPayload,
   SnapshotDeletePayload,
@@ -124,6 +126,10 @@ export {
 export {
   currentPeriod,
   type Limits,
+  lockedPast,
+  locksExtra,
+  MAX_WORKSPACES,
+  nextPlan,
   PERIOD_PATTERN,
   PLANS,
   type Plan,

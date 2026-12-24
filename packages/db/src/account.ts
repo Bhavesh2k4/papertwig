@@ -39,7 +39,12 @@ export async function lockAccount(tx: Tx, workspaceId: string, what: string): Pr
   );
 }
 
-type AccountMetric = "responses" | "emails";
+/** The workspaces the person owns (their account), as SQL to use after `in`. */
+export const workspacesOf = (userId: SQL | string): SQL =>
+  sql`(select owned.organization_id from member as owned where owned.role = 'owner' and owned.user_id = ${ref(userId)})`;
+
+/** Views are summed from stats_daily instead; `emails` rows are from before 2026-12-24. */
+type AccountMetric = "responses";
 
 /**
  * Adds `amount` to the account's month and returns its new total; null for a workspace
@@ -62,34 +67,6 @@ export async function addAccountUsage(
     returning count`);
   const row = rows.rows[0];
   return row ? Number(row.count) : null;
-}
-
-/**
- * Takes one from the account's month if it is under `limit`: "taken", "full", or "alone"
- * for a workspace without an owner. One statement, so two at once can't both take the last.
- */
-export async function takeAccountUsage(
-  tx: Db | Tx,
-  workspaceId: string,
-  metric: AccountMetric,
-  period: string,
-  limit: number,
-): Promise<"taken" | "full" | "alone"> {
-  const rows = await tx.execute<{ owner: string | null; count: number | null }>(sql`
-    with owner as (select ${ownerOf(workspaceId)} as user_id),
-    taken as (
-      insert into account_usage (user_id, metric, period, count, updated_at)
-      select user_id, ${metric}, ${period}, 1, now() from owner
-      where user_id is not null and ${limit} >= 1
-      on conflict (user_id, metric, period)
-      do update set count = account_usage.count + 1, updated_at = now()
-      where account_usage.count < ${limit}
-      returning count
-    )
-    select (select user_id from owner) as owner, (select count from taken) as count`);
-  const row = rows.rows[0];
-  if (!row?.owner) return "alone";
-  return row.count === null ? "full" : "taken";
 }
 
 /** The account's month so far (0 for a month with no row or a workspace without owner). */

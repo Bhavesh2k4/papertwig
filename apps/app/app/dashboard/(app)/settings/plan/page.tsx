@@ -5,12 +5,13 @@ import {
   EXTRA_FIELD,
   hasLiveSubscription,
 } from "@papertwig/core/billing";
-import { type ExtraKind, extraPriceOf } from "@papertwig/core/plans";
+import { type ExtraKind, extraPriceOf, locksExtra } from "@papertwig/core/plans";
 import {
   getBillingCustomer,
   getSubscriptionDetails,
   type SubscriptionDetails,
 } from "@papertwig/db/billing";
+import { extraResponses } from "@papertwig/db/extra-responses";
 import { accountProjectCount } from "@papertwig/db/project";
 import { accountMonth } from "@papertwig/db/usage";
 import { monthViews } from "@papertwig/db/usage-views";
@@ -24,6 +25,8 @@ import { longDate, money, sameChoice } from "@/lib/billing/manage.ts";
 import { noticeOf } from "@/lib/billing/notice.ts";
 import { PROCESSOR_NOTE } from "@/lib/billing/processor.ts";
 import { billing, sellsExtras, withWorkspace } from "@/lib/server.ts";
+import { PlanExtras } from "../../../../plan-lines";
+import { MoreLink } from "../../../more-link";
 import { Group, Row } from "../rows";
 import { Extras } from "./extras";
 import { ManageBilling } from "./manage-billing";
@@ -123,7 +126,7 @@ export default async function PlanPage({
   const params = await searchParams;
   const billingOn = billing() !== null;
   const now = new Date();
-  const { workspace, projects, responses, views, emails, hasCustomer, sub } = await withWorkspace(
+  const { workspace, projects, responses, held, views, hasCustomer, sub } = await withWorkspace(
     async ({ db, workspace, user }) => {
       // Billing is the signed-in person's, and only the owner's billing sets this
       // workspace's plan.
@@ -132,8 +135,8 @@ export default async function PlanPage({
         workspace,
         projects: await accountProjectCount(workspace.id, db),
         responses: await accountMonth(workspace.id, db, "responses", currentPeriod(new Date())),
+        held: await extraResponses(db, workspace.id, workspace.plan),
         views: await monthViews(workspace.id, db, currentPeriod(new Date())),
-        emails: await accountMonth(workspace.id, db, "emails", currentPeriod(new Date())),
         hasCustomer: owner && (await getBillingCustomer(user.id, db)) !== null,
         sub: owner ? await getSubscriptionDetails(user.id, db) : null,
       };
@@ -142,6 +145,7 @@ export default async function PlanPage({
   // The plan is the owner's to see and change (Phase 6b slice 3a); a member goes to General.
   if (!canManageWorkspace(workspace.role)) redirect("/dashboard/settings");
   const plan = PLANS[workspace.plan];
+  const locks = locksExtra(workspace.plan);
   const billed = billedLine(sub);
   const extras = [extrasOf(sub, "seats"), extrasOf(sub, "domains")].flatMap((e) => (e ? [e] : []));
 
@@ -167,21 +171,40 @@ export default async function PlanPage({
         <Row title="Projects">
           <Meter label="Projects" used={projects} limit={plan.limits.projects} />
         </Row>
-        <Row title="Responses this month">
+        <Row
+          title="Responses this month"
+          description={
+            locks
+              ? "Waitlist signups included. Past the limit, new ones are locked until you upgrade."
+              : "Waitlist signups included. Past the limit, you still see every new one."
+          }
+        >
           <Meter label="Responses this month" used={responses} limit={plan.limits.responses} />
         </Row>
-        <Row
-          title="Page views this month"
-          description="Forms and pages, updated hourly. Past the limit they keep working."
-        >
-          <Meter label="Page views this month" used={views} limit={plan.limits.views} />
-        </Row>
-        <Row
-          title="Emails this month"
-          description="Waitlist confirmations, response emails, thank-yous and shipped-idea emails. Past the limit they are not sent."
-        >
-          <Meter label="Emails this month" used={emails} limit={plan.limits.emails} />
-        </Row>
+        {held.extra > 0 ? (
+          <Row
+            title={locks ? "Locked responses" : "Past this month’s limit"}
+            description={
+              <>
+                {held.stopped
+                  ? "At the limit: your forms are closed to new responses."
+                  : "At the limit, your forms stop accepting responses."}
+                {locks ? null : (
+                  <>
+                    {" "}
+                    <MoreLink plan={workspace.plan} />
+                  </>
+                )}
+              </>
+            }
+          >
+            <Meter
+              label={locks ? "Locked responses" : "Past this month’s limit"}
+              used={held.extra}
+              limit={plan.limits.extraResponses}
+            />
+          </Row>
+        ) : null}
         {extras.map((e) => (
           <Row key={e.kind} title={e.title} description={e.description}>
             <Extras
@@ -193,6 +216,14 @@ export default async function PlanPage({
             />
           </Row>
         ))}
+      </Group>
+      <Group label="Fair use">
+        <Row
+          title="Page views this month"
+          description="Forms and pages, updated hourly. Past the limit they keep working."
+        >
+          <Meter label="Page views this month" used={views} limit={plan.limits.views} />
+        </Row>
       </Group>
       <section aria-labelledby="plans-heading" className="grid gap-3">
         <h2
@@ -206,6 +237,7 @@ export default async function PlanPage({
           billingOn={billingOn}
           subscribed={subscribedOf(sub, billingOn, now)}
         />
+        <PlanExtras />
         <p className="px-0.5 text-[0.8125rem] text-muted-foreground">
           {PROCESSOR_NOTE} By upgrading or switching you agree to our{" "}
           <Link href="/terms" className="text-tool-ink underline underline-offset-4">

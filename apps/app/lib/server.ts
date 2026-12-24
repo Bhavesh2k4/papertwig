@@ -2,7 +2,7 @@ import { env, waitUntil } from "cloudflare:workers";
 import { type BillingConfig, parseBillingConfig } from "@papertwig/billing/config";
 import { createDodoProvider, dodoApi } from "@papertwig/billing/dodo";
 import type { WebhookDeps } from "@papertwig/billing/webhook";
-import { webhookStore } from "@papertwig/billing/webhook-store";
+import { withWebhookStore } from "@papertwig/billing/webhook-store";
 import {
   importFileLinkKey,
   importSealKey,
@@ -12,6 +12,7 @@ import {
   POSITIONS_NUDGE_DELAY_S,
   parsePagesUrl,
   parseSignupEmails,
+  RELEASE_NOW,
 } from "@papertwig/core";
 import type { BillingProvider } from "@papertwig/core/billing";
 import type { ExtraKind } from "@papertwig/core/plans";
@@ -165,8 +166,8 @@ export function billingWebhookDeps(): WebhookDeps {
   return {
     provider,
     transaction: (work) =>
-      withDb(env.HYPERDRIVE, waitUntil, (db) =>
-        db.transaction(async (tx) => work(webhookStore(tx, provider.name, await outboxKey()))),
+      withDb(env.HYPERDRIVE, waitUntil, async (db) =>
+        withWebhookStore(db, provider.name, await outboxKey(), planSaved, work),
       ),
   };
 }
@@ -214,6 +215,18 @@ export async function nudgePositions(): Promise<void> {
     await env.QUEUE.send(POSITIONS_NUDGE, { delaySeconds: POSITIONS_NUDGE_DELAY_S });
   } catch (err) {
     log.warn("positions.nudge", { error: err instanceof Error ? err.name : "unknown" });
+  }
+}
+
+/**
+ * Tells the jobs Worker that a plan was saved, so what the old one's limits held back shows
+ * right away (Phase 9 slice 5). Its next check run looks anyway, so a failure is logged.
+ */
+export async function planSaved(): Promise<void> {
+  try {
+    await env.QUEUE.send(RELEASE_NOW);
+  } catch (err) {
+    log.warn("limits.release", { error: err instanceof Error ? err.name : "unknown" });
   }
 }
 

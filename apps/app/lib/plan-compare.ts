@@ -1,7 +1,8 @@
 import type { BillingInterval, PlanChoice } from "@papertwig/core/billing";
 import {
-  FEATURE_NAMES,
-  PAID_FEATURES,
+  type ExtraKind,
+  extraPriceOf,
+  type PaidFeature,
   PLANS,
   type Plan,
   type PlanKey,
@@ -27,11 +28,11 @@ function dollars(cents: number): string {
   return `$${(cents / 100).toFixed(whole ? 0 : 2)}`;
 }
 
-function size(bytes: number): string {
+export function size(bytes: number): string {
   return bytes >= GB ? `${number.format(bytes / GB)} GB` : `${number.format(bytes / MB)} MB`;
 }
 
-const count = (n: number) => (n === 0 ? "None" : number.format(n));
+export const count = (n: number) => (n === 0 ? "None" : number.format(n));
 
 export type Price = { amount: string; per: string; note: string | null };
 
@@ -48,53 +49,51 @@ export function priceOf(plan: Plan, interval: BillingInterval): Price {
   };
 }
 
-/** A count, and what more of it costs when the plan sells more: "3, then $3 a month…". */
-function countOrMore(n: number, more: Plan["extraSeatPrice"]): string {
-  if (!more) return count(n);
-  return `${count(n)}, then ${dollars(more.monthly)} a month or ${dollars(more.yearly)} a year each`;
-}
-
-/** What every plan has, Free too (owner, 2026-12-23), listed beside what only some have. */
-const ON_EVERY_PLAN = ["Password on a form", "QR code design", "Email on every response"];
+/** Shown as one row: the badge, these form features and an AI's connection come together. */
+const BRANDING: readonly PaidFeature[] = ["redirect", "previewImage", "favicon", "mcp"];
 
 export type Line = { label: string; value: string; included: boolean };
 
-/** The rows every plan card shows, in the same order, so they can be compared. */
+/**
+ * The rows every plan card shows, in the same order, so they can be compared; the owner's
+ * list (2026-12-24). Everything else a plan limits or adds is on the fair use page
+ * (fair-use.ts).
+ */
 export function linesOf(plan: Plan): Line[] {
   const l = plan.limits;
+  const branding = plan.badgeRemovable && BRANDING.every((f) => plan.features.includes(f));
+  const counted = (label: string, n: number) => ({ label, value: count(n), included: n > 0 });
   return [
-    { label: "Workspaces", value: count(l.workspaces), included: true },
-    { label: "Projects", value: count(l.projects), included: true },
-    {
-      label: "People you invite",
-      value: countOrMore(l.invites, plan.extraSeatPrice),
-      included: l.invites > 0,
-    },
-    { label: "Responses a month", value: count(l.responses), included: true },
-    { label: "Page and widget views a month", value: count(l.views), included: true },
-    { label: "Emails a month", value: count(l.emails), included: true },
-    { label: "Testimonials", value: count(l.testimonials), included: true },
-    {
-      label: "Custom domains",
-      value: countOrMore(l.customDomains, plan.extraDomainPrice),
-      included: l.customDomains > 0,
-    },
-    { label: "Webhooks", value: count(l.webhooks), included: true },
+    counted("Projects", l.projects),
+    counted("Responses a month, signups included", l.responses),
+    counted("Testimonials", l.testimonials),
     { label: "File storage", value: size(l.storageBytes), included: true },
     { label: "Largest file", value: size(l.fileBytes), included: true },
-    ...ON_EVERY_PLAN.map((label) => ({ label, value: "Included", included: true })),
+    counted("Teammates", l.invites),
+    counted("Custom domains", l.customDomains),
+    counted("Webhooks", l.webhooks),
     {
-      label: "“Made with papertwig” badge",
-      value: plan.badgeRemovable ? "Removable" : "Always shown",
-      included: plan.badgeRemovable,
+      label: "Remove badge, own branding (redirect, share image, favicon), MCP",
+      value: branding ? "Yes" : "No",
+      included: branding,
     },
-    ...PAID_FEATURES.map((feature) => {
-      const has = plan.features.includes(feature);
-      return {
-        label: FEATURE_NAMES[feature],
-        value: has ? "Included" : "Not included",
-        included: has,
-      };
-    }),
   ];
 }
+
+/** "Another teammate is $3 a month or $25 a year (Starter and Pro)." */
+function extraLine(kind: ExtraKind, what: string): string {
+  const sold = PLAN_ORDER.flatMap((key) => {
+    const price = extraPriceOf(key, kind);
+    return price ? [{ name: PLANS[key].name, price }] : [];
+  });
+  const [first] = sold;
+  if (!first) return "";
+  const on = sold.length === 1 ? `${first.name} only` : sold.map((s) => s.name).join(" and ");
+  return `Another ${what} is ${dollars(first.price.monthly)} a month or ${dollars(first.price.yearly)} a year (${on}).`;
+}
+
+/** The line under the cards: what more of something costs. */
+export const EXTRAS_LINE = [
+  extraLine("seats", "teammate"),
+  extraLine("domains", "custom domain"),
+].join(" ");

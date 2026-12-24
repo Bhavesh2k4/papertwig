@@ -39,7 +39,6 @@ plan at launch; prices in `docs/research/microeconomics.md` section 3)
 - [x] **Extra domains and extra people on sale in production:** four live add-ons in Dodo
       (owner), their ids on the app and jobs Workers (2026-12-24). On sale from the next
       production deploy; nobody can pay before Dodo has verified the business.
-- [ ] The same for the email pack (Phase 9 slice 6).
 - [ ] **Customers' own domains in production:** set up the `papertwig.link` zone (COMMANDS.md
       "Custom domains") and the jobs Worker's two `CUSTOM_HOSTNAMES_` values (blank since
       2026-12-23, so a domain added there stays waiting).

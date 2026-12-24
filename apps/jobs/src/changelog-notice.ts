@@ -22,11 +22,9 @@ import { logSendFailure } from "./send-failure.ts";
 export type ChangelogNoticeDeps = {
   from: string;
   plan: (tx: Tx, workspaceId: string) => Promise<PlanKey>;
-  takeEmail: (tx: Tx, workspaceId: string) => Promise<boolean>;
   /** db takeNoticeBatch: locks the post until the job's transaction ends. */
   noticeBatch: (tx: Tx, workspaceId: string, postId: string, limit: number) => Promise<NoticeBatch>;
   recordNotices: (tx: Tx, workspaceId: string, postId: string, voterIds: string[]) => Promise<void>;
-  stopNotices: (tx: Tx, workspaceId: string, postId: string) => Promise<void>;
   /** Writes the next `changelog.notify` row in `tx`; its id. */
   queueNotice: (tx: Tx, workspaceId: string, payload: ChangelogNotifyPayload) => Promise<string>;
   sendBatch: (
@@ -38,11 +36,10 @@ export type ChangelogNoticeDeps = {
 };
 
 // A published changelog post's emails to the voters of the ideas it shipped (Phase 7 slice
-// 7; DECISIONS 2026-12-22): on paid plans, from the month's allowance, once per voter per
-// post. Each job sends one batch of up to NOTICE_BATCH and queues the next while more are
-// left, so a run stays within a Worker's subrequests. Before the post's `notify_after` it
-// queues itself for then; a post unpublished meanwhile sends nothing. With the allowance
-// gone it stops and the owner sees it; the rest are not sent later.
+// 7; DECISIONS 2026-12-22): on paid plans, once per voter per post. Each job sends one batch
+// of up to NOTICE_BATCH and queues the next while more are left, so a run stays within a
+// Worker's subrequests. Before the post's `notify_after` it queues itself for then; a post
+// unpublished meanwhile sends nothing.
 export function changelogNoticeHandlers(
   deps: ChangelogNoticeDeps,
 ): Pick<OutboxHandlers, "changelog.notify"> {
@@ -60,20 +57,11 @@ export function changelogNoticeHandlers(
         deps.later({ id }, batch.seconds);
         return;
       }
-      const taken: typeof batch.recipients = [];
-      let stopped = false;
-      for (const r of batch.recipients) {
-        if (!(await deps.takeEmail(tx, workspaceId))) {
-          stopped = true;
-          break;
-        }
-        taken.push(r);
-      }
-      if (taken.length > 0) {
+      if (batch.recipients.length > 0) {
         const key = await deps.voterKey();
         const postUrl = new URL(`/changelog/${batch.post.slug}`, site).href;
         const messages: BatchMessage[] = [];
-        for (const r of taken) {
+        for (const r of batch.recipients) {
           const page = await unsubscribeUrl(key, site, r.voterId);
           const oneClick = await unsubscribeUrl(key, site, r.voterId, UNSUBSCRIBE_CONFIRM_PATH);
           const content = shippedEmail({
@@ -104,13 +92,8 @@ export function changelogNoticeHandlers(
           tx,
           workspaceId,
           postId,
-          taken.map((r) => r.voterId),
+          batch.recipients.map((r) => r.voterId),
         );
-      }
-      if (stopped) {
-        log.info("changelog.notify.over_allowance", { jobId: job.id });
-        await deps.stopNotices(tx, workspaceId, postId);
-        return;
       }
       if (batch.recipients.length === NOTICE_BATCH) {
         const id = await deps.queueNotice(tx, workspaceId, parsed.data);

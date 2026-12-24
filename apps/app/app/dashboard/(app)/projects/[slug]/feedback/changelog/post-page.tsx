@@ -1,9 +1,8 @@
-import { canManageWorkspace, currentPeriod, PLANS, pagesHost } from "@papertwig/core";
+import { canManageWorkspace, pagesHost } from "@papertwig/core";
 import { hasFeature } from "@papertwig/core/plans";
 import { getPost } from "@papertwig/db/changelog";
 import { type NoticeStatus, noticeStatus, postIdeaIds } from "@papertwig/db/changelog-ideas";
 import { getBoard, listIdeas } from "@papertwig/db/feedback";
-import { accountMonth } from "@papertwig/db/usage";
 import { Badge } from "@papertwig/ui/components/badge";
 import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
 import Link from "next/link";
@@ -26,27 +25,17 @@ const at = new Intl.DateTimeFormat("en-GB", {
   timeZoneName: "short",
 });
 const on = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
-const count = new Intl.NumberFormat("en-GB");
 
 function voters(n: number): string {
   return `${n} ${n === 1 ? "voter" : "voters"}`;
 }
 
 /** The line under the ideas about the voters' emails. */
-function noticeText(
-  status: NoticeStatus | null,
-  published: boolean,
-  emailsLeft: number,
-  now: Date,
-): string {
+function noticeText(status: NoticeStatus | null, published: boolean, now: Date): string {
   const how = "Publishing emails each confirmed voter of these ideas once, 10 minutes later.";
   if (!status) return how;
   if (!published) {
-    return `${how} The saved ideas have ${voters(status.waiting)}; ${count.format(emailsLeft)} emails left this month.`;
-  }
-  const total = status.sent + status.waiting;
-  if (status.stoppedAt) {
-    return `Emailed ${status.sent} of ${voters(total)}: this month's emails ran out.`;
+    return `${how} The saved ideas have ${voters(status.waiting)}.`;
   }
   if (status.notifyAfter && status.notifyAfter > now && status.waiting > 0) {
     return `Emails ${voters(status.waiting)} at ${at.format(status.notifyAfter)}. Unpublish before then to cancel.`;
@@ -71,7 +60,7 @@ export async function PostEditorPage({
   justSaved: boolean;
 }) {
   const now = new Date();
-  const { project, post, ideas, linked, status, canEmail, owner, emailsLeft } = await withProject(
+  const { project, post, ideas, linked, status, canEmail, owner } = await withProject(
     slug,
     async ({ db, workspace, project }) => {
       const board = await getBoard(workspace.id, db, project.id);
@@ -79,9 +68,6 @@ export async function PostEditorPage({
       const post = postId ? await getPost(workspace.id, db, project.id, postId) : null;
       if (postId && !post) notFound();
       const canEmail = hasFeature(workspace.plan, "shippedEmails");
-      const used = canEmail
-        ? await accountMonth(workspace.id, db, "emails", currentPeriod(now))
-        : 0;
       return {
         project,
         post,
@@ -90,7 +76,6 @@ export async function PostEditorPage({
         status: post && canEmail ? await noticeStatus(workspace.id, db, post.id) : null,
         canEmail,
         owner: canManageWorkspace(workspace.role),
-        emailsLeft: Math.max(0, PLANS[workspace.plan].limits.emails - used),
       };
     },
   );
@@ -112,7 +97,7 @@ export async function PostEditorPage({
     <p className="text-sm text-muted-foreground" data-testid="shipped-notice">
       {canEmail ? (
         // With nothing linked or sent yet, only how it works.
-        noticeText(linked.length > 0 || status?.sent ? status : null, published, emailsLeft, now)
+        noticeText(linked.length > 0 || status?.sent ? status : null, published, now)
       ) : (
         <>
           Paid plans email each voter when their idea ships.{" "}

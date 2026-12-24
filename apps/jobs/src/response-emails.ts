@@ -31,7 +31,6 @@ export type ResponseEmailDeps = {
   appUrl: string;
   owners: (tx: Tx, workspaceId: string) => Promise<{ userId: string; email: string }[]>;
   plan: (tx: Tx, workspaceId: string) => Promise<PlanKey>;
-  takeEmail: (tx: Tx, workspaceId: string) => Promise<boolean>;
   readResponse: (
     tx: Tx,
     workspaceId: string,
@@ -69,10 +68,9 @@ type Ready = {
 
 // The instant email to the owners and the thank-you to the responder (Phase 6 slice 4b,
 // DECISIONS 2026-12-17). Both read the response under the row's workspace (never the
-// payload's), check the plan and the form's settings again, stop past 100 accepted
-// responses to the form in the hour before, and take one email of the month per email
-// sent: with none left it is skipped, not sent later. A failed send rolls the count back
-// with the job's transaction; a retry is not sent twice (key: job, and owner).
+// payload's), check the plan (both are paid) and the form's settings again, and stop past
+// 100 accepted responses to the form in the hour before. A retry is not sent twice (key: job,
+// and owner).
 export function responseEmailHandlers(
   deps: ResponseEmailDeps,
 ): Pick<OutboxHandlers, "response.notify" | "response.thank_you"> {
@@ -87,10 +85,6 @@ export function responseEmailHandlers(
       let sent = 0;
       let refused: string | null = null;
       for (const to of await deps.owners(tx, ready.workspaceId)) {
-        if (!(await deps.takeEmail(tx, ready.workspaceId))) {
-          log.info("response.notify.over_allowance", { jobId: job.id });
-          break;
-        }
         const result = await deps.send(
           { from: deps.from, to: to.email, ...content },
           `response-notify/${job.id}/${to.userId}`,
@@ -127,10 +121,6 @@ export function responseEmailHandlers(
       });
       if (repeat) {
         log.info("response.thank_you.repeat", { jobId: job.id });
-        return;
-      }
-      if (!(await deps.takeEmail(tx, ready.workspaceId))) {
-        log.info("response.thank_you.over_allowance", { jobId: job.id });
         return;
       }
       const content = thankYouEmail({

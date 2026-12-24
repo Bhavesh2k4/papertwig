@@ -4,7 +4,7 @@
 // referrals are doing. No Zod import: the pages Worker and client code both use it.
 
 import { shareLinks } from "./form-access.ts";
-import { VERIFY_PATH } from "./waitlist.ts";
+import { VERIFY_PATH, VERIFY_TOKEN_PATTERN } from "./waitlist.ts";
 
 /**
  * The query name that carries the link's token. Cloudflare's invocation logs blank values
@@ -15,6 +15,12 @@ export const LINK_TOKEN_PARAM = "token";
 /** `https://acme.papertwig.link/verify?token=…`: the person's confirm and status link. */
 export function statusLink(origin: string, token: string): string {
   return `${origin}${VERIFY_PATH}?${new URLSearchParams({ [LINK_TOKEN_PARAM]: token })}`;
+}
+
+/** The token of an emailed link (statusLink, or a vote's: core vote.ts voteLink), or null. */
+export function linkToken(url: string): string | null {
+  const token = new URL(url).searchParams.get(LINK_TOKEN_PARAM) ?? "";
+  return VERIFY_TOKEN_PATTERN.test(token) ? token : null;
 }
 
 /** The waitlist's address with the person's own code, for friends to join through. */

@@ -189,9 +189,10 @@ test("a vote counts once its emailed link is opened; that browser then votes in 
   await expect(button).toHaveAccessibleName("Voted for Dark mode, 1 vote");
   await expect(button).toHaveAttribute("aria-pressed", "true");
 
-  // Used once: the same link no longer works.
+  // Opened again, the same link still says so; it never asks for a new email.
   await visitor.goto(link);
-  await expect(visitor.getByRole("heading", { name: "This link no longer works" })).toBeVisible();
+  await expect(visitor).toHaveURL(`${board}?voted=1`);
+  expect(await votes()).toEqual([{ confirmed: true }]);
 
   // Remembered: taken back and given again in one click each, no email.
   await visitor.goto(board, { waitUntil: "networkidle" });

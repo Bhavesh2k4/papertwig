@@ -1,4 +1,4 @@
-import { type Limits, PLANS, type PlanKey } from "./plans.ts";
+import { type Limits, MAX_WORKSPACES, PLANS, type PlanKey } from "./plans.ts";
 
 // can(): may a workspace on this plan do this, given how much it has used? Pure: the
 // caller counts (rows, or the usage counter for this month) and must hold whatever lock
@@ -9,21 +9,17 @@ export type Action =
   | "project.create"
   | "response.accept"
   | "view.count"
-  | "email.send"
   | "testimonial.create"
   | "domain.add"
-  | "webhook.create"
-  | "workspace.create";
+  | "webhook.create";
 
 const LIMIT_OF: Readonly<Record<Action, keyof Limits>> = {
   "project.create": "projects",
   "response.accept": "responses",
   "view.count": "views",
-  "email.send": "emails",
   "testimonial.create": "testimonials",
   "domain.add": "customDomains",
   "webhook.create": "webhooks",
-  "workspace.create": "workspaces",
 };
 
 /**
@@ -41,7 +37,15 @@ export type Decision =
   | { ok: false; reason: "limit_reached"; limit: number; used: number };
 
 export function can(plan: PlanKey, action: Action, used: number): Decision {
+  return under(PLANS[plan].limits[LIMIT_OF[action]], used);
+}
+
+/** May someone who owns `owned` workspaces make another? The same on every plan. */
+export function canCreateWorkspace(owned: number): Decision {
+  return under(MAX_WORKSPACES, owned);
+}
+
+function under(limit: number, used: number): Decision {
   if (!Number.isSafeInteger(used) || used < 0) throw new RangeError("used must be a count");
-  const limit = PLANS[plan].limits[LIMIT_OF[action]];
   return used < limit ? { ok: true } : { ok: false, reason: "limit_reached", limit, used };
 }

@@ -1,5 +1,5 @@
 import { BoardVerifyPayload, importSealKey, unseal } from "@papertwig/core";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
@@ -117,6 +117,19 @@ async function votesOf(ideaId: string) {
   return db.select().from(vote).where(eq(vote.ideaId, ideaId));
 }
 
+/** The idea's votes and the project's voters as they'd be `days` later: links sent then. */
+async function aged(projectId: string, ideaId: string, days: number) {
+  const old = new Date(Date.now() - days * 24 * 60 * 60_000);
+  await db.update(vote).set({ createdAt: old }).where(eq(vote.ideaId, ideaId));
+  await db
+    .update(voter)
+    .set({
+      createdAt: old,
+      sentAt: sql`case when ${voter.sentAt} is not null then ${old}::timestamptz end`,
+    })
+    .where(eq(voter.projectId, projectId));
+}
+
 async function shownVotes(slug: string, ideaId: string) {
   const built = await readBoardOfSlug(db, slug);
   return built?.snapshot.ideas.find((i) => i.id === ideaId)?.votes;
@@ -212,11 +225,30 @@ describe("the emailed link", () => {
     expect(await shownVotes(p.slug, ideaId)).toBe(1);
     expect(await shownVotes(p.slug, other)).toBe(1);
     expect((await listIdeas(ws, db, p.id, "public")).map((i) => i.votes)).toEqual([1, 1]);
+  });
 
-    // Used: it works no more.
-    expect(
-      await confirmVoter(db, key, { projectSlug: p.slug, tokenHash: hash, now: now() }),
-    ).toBeNull();
+  it("works again until it expires: a second press, a second browser, a later vote", async () => {
+    const { ws, p, boardId, idea: ideaId } = await board1();
+    const other = await approved(ws, p, "Exports");
+    const hash = tokenHash();
+    const open = () => confirmVoter(db, key, { projectSlug: p.slug, tokenHash: hash, now: now() });
+    await byEmail(p.slug, ideaId, "twice@example.test", hash);
+    await taken(boardId);
+    // The page posting by itself and a press of its button, at once.
+    const [a, b] = await Promise.all([open(), open()]);
+    expect(a?.voterId).toBeDefined();
+    expect(b?.voterId).toBe(a?.voterId);
+    // It counted once, so one of them rebuilds the board.
+    expect([a?.jobIds.length, b?.jobIds.length].sort()).toEqual([0, 1]);
+    expect(await shownVotes(p.slug, ideaId)).toBe(1);
+
+    // Voting from a browser not remembered: no second email, and the same link confirms it.
+    expect(await byEmail(p.slug, other, "twice@example.test")).toMatchObject({
+      state: "sent_already",
+    });
+    expect((await votesOf(other))[0]?.confirmedAt).toBeNull();
+    expect((await open())?.voterId).toBe(a?.voterId);
+    expect((await votesOf(other))[0]?.confirmedAt).not.toBeNull();
   });
 
   it("stops working after 7 days, or once a newer link replaced it", async () => {
@@ -392,9 +424,7 @@ describe("the hourly cleanup", () => {
     const { p, idea: ideaId } = await board1();
     const keptVoter = await confirmed(p.slug, ideaId, "k@example.test");
     await byEmail(p.slug, ideaId, "l@example.test");
-    const old = new Date(Date.now() - 31 * 24 * 60 * 60_000);
-    await db.update(vote).set({ createdAt: old }).where(eq(vote.ideaId, ideaId));
-    await db.update(voter).set({ createdAt: old }).where(eq(voter.projectId, p.id));
+    await aged(p.id, ideaId, 31);
 
     const cleared = await deletePendingVotes(db, now());
     expect(cleared.votes).toBeGreaterThanOrEqual(1);
@@ -406,6 +436,40 @@ describe("the hourly cleanup", () => {
     ]);
     const rows = await votesOf(ideaId);
     expect(rows.map((r) => r.voterId)).toEqual([keptVoter]);
+  });
+
+  it("keeps an old vote while its voter's latest link works", async () => {
+    const { p, idea: ideaId } = await board1();
+    for (const who of ["linked", "neither"]) {
+      await byEmail(p.slug, ideaId, `${who}@example.test`);
+    }
+    await aged(p.id, ideaId, 31);
+    const of = (email: string) => and(eq(voter.projectId, p.id), eq(voter.emailCanonical, email));
+    const daysAgo = (n: number) => new Date(Date.now() - n * 24 * 60 * 60_000);
+    // Sent a fresh link six days ago, by a second vote: it works for a week.
+    await db
+      .update(voter)
+      .set({ sentAt: daysAgo(6) })
+      .where(of("linked@example.test"));
+    const waiting = async () => {
+      const rows = await db
+        .select({ email: voter.emailCanonical })
+        .from(vote)
+        .innerJoin(voter, eq(voter.id, vote.voterId))
+        .where(eq(vote.ideaId, ideaId));
+      return rows.map((r) => r.email).sort();
+    };
+    await deletePendingVotes(db, now());
+    expect(await waiting()).toEqual(["linked@example.test"]);
+
+    // The link ran out unused.
+    await db
+      .update(voter)
+      .set({ sentAt: daysAgo(8) })
+      .where(of("linked@example.test"));
+    await deletePendingVotes(db, now());
+    expect(await waiting()).toEqual([]);
+    expect(await db.select().from(voter).where(of("linked@example.test"))).toEqual([]);
   });
 });
 

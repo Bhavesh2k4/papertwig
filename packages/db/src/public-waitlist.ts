@@ -1,14 +1,12 @@
 import type { WaitlistVerifyPayload } from "@papertwig/core";
 import { VERIFY_LINK_TTL_MS, VERIFY_RESEND_AFTER_MS } from "@papertwig/core/waitlist";
 import { canonicalEmail, newRefCode, referralOutcome } from "@papertwig/core/waitlist-referral";
-import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
-import { takeAccountUsage } from "./account.ts";
 import { type Db, insertResolvedOutbox, type Tx } from "./outbox.ts";
 import { form } from "./schema/form.ts";
 import { project } from "./schema/project.ts";
 import { submissionKey } from "./schema/submission.ts";
-import { usageCounter } from "./schema/usage.ts";
 import { waitlist, waitlistEntry } from "./schema/waitlist.ts";
 
 // Waitlist entries as the pages Worker writes them (Phase 4 slice 2). Like
@@ -27,6 +25,10 @@ import { waitlist, waitlistEntry } from "./schema/waitlist.ts";
 //
 // Status (slice 5): confirming keeps the link's token, so the emailed link is then the
 // person's status page (public-waitlist-status.ts).
+//
+// Two other ways in, for the jobs Worker (Phase 9 slice 5): release.ts lists a signup that
+// was stored locked, and held-email.ts then sends its link. A new link or
+// a confirm here takes the entry's `verify_held_at` mark off.
 
 /** A waitlist response's email and its confirmation link, made by the submit handler. */
 export type WaitlistJoin = {
@@ -105,7 +107,7 @@ export async function rejoin(
   if (!due) return { keyTaken: false, jobId: null };
   await tx
     .update(waitlistEntry)
-    .set({ verifyTokenHash: input.join.tokenHash, verifySentAt: input.now })
+    .set({ verifyTokenHash: input.join.tokenHash, verifySentAt: input.now, verifyHeldAt: null })
     .where(
       and(
         eq(waitlistEntry.workspaceId, workspaceId),
@@ -249,7 +251,7 @@ export async function verifyEntry(
     if (!row) return null;
     await tx
       .update(waitlistEntry)
-      .set({ verifiedAt: now, verifySentAt: null })
+      .set({ verifiedAt: now, verifySentAt: null, verifyHeldAt: null })
       .where(and(eq(waitlistEntry.workspaceId, row.workspaceId), eq(waitlistEntry.id, row.id)));
     if (row.referredBy)
       await countReferral(tx, { ...row, referredBy: row.referredBy }, now, isDisposable);
@@ -309,33 +311,4 @@ async function countReferral(
   } catch (err) {
     if (!isUniqueViolation(err, "waitlist_entry_counted_unique")) throw err;
   }
-}
-
-/**
- * Takes one email from the monthly allowance of the workspace's account, in the job's
- * transaction, if there is one left: true when taken. One statement, so two jobs at once
- * cannot both take the last one. The workspace is the outbox row's. A rolled-back send
- * gives it back.
- */
-export async function takeEmail(
-  tx: Tx,
-  workspaceId: string,
-  period: string,
-  limit: number,
-): Promise<boolean> {
-  if (limit < 1) return false;
-  // The allowance is the account's (all of the owner's workspaces); the workspace's own
-  // count goes up beside it. Without an owner row the workspace counts alone.
-  const account = await takeAccountUsage(tx, workspaceId, "emails", period, limit);
-  if (account === "full") return false;
-  const rows = await tx
-    .insert(usageCounter)
-    .values({ workspaceId, metric: "emails", period, count: 1 })
-    .onConflictDoUpdate({
-      target: [usageCounter.workspaceId, usageCounter.metric, usageCounter.period],
-      set: { count: sql`${usageCounter.count} + 1`, updatedAt: new Date() },
-      setWhere: account === "alone" ? lt(usageCounter.count, limit) : undefined,
-    })
-    .returning({ count: usageCounter.count });
-  return rows.length > 0;
 }

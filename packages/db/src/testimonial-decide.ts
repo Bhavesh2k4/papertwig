@@ -4,6 +4,7 @@ import { and, arrayContains, count, eq, inArray, ne, not, sql } from "drizzle-or
 import { type Db, insertOutbox } from "./outbox.ts";
 import { testimonial } from "./schema/testimonial.ts";
 import type { WorkspaceId } from "./tenant.ts";
+import { releaseTestimonials } from "./testimonial-release.ts";
 import { queueProjectWalls } from "./wall-build.ts";
 
 // Tenant repository for Dandelion Testimonials' approval queue (Phase 8 slice 3) and tags
@@ -14,6 +15,17 @@ import { queueProjectWalls } from "./wall-build.ts";
 //
 // Slice 7: a change that can alter what a wall shows queues a rebuild of the project's walls
 // in the same transaction (db wall-build.ts); its job ids are returned, for the queue.
+//
+// A testimonial hidden past the plan's (`over_quota`, Phase 9 slice 5) reads as not there.
+
+/** The project's testimonials among `ids` that the owner can see. */
+const seen = (workspaceId: WorkspaceId, projectId: string, ids: readonly string[]) =>
+  and(
+    eq(testimonial.workspaceId, workspaceId),
+    eq(testimonial.projectId, projectId),
+    inArray(testimonial.id, [...ids]),
+    ne(testimonial.status, "over_quota"),
+  );
 
 /**
  * Approves or rejects the project's testimonials among `ids` (either way; none goes back
@@ -34,14 +46,7 @@ export async function setTestimonialStatus(
     const rows = await tx
       .update(testimonial)
       .set({ status })
-      .where(
-        and(
-          eq(testimonial.workspaceId, workspaceId),
-          eq(testimonial.projectId, projectId),
-          inArray(testimonial.id, [...ids]),
-          ne(testimonial.status, status),
-        ),
-      )
+      .where(and(seen(workspaceId, projectId, ids), ne(testimonial.status, status)))
       .returning({ id: testimonial.id });
     if (rows.length === 0) return { changed: 0, jobIds: [] };
     const jobIds = await queueProjectWalls(tx, key, workspaceId, projectId);
@@ -51,8 +56,9 @@ export async function setTestimonialStatus(
 
 /**
  * Deletes the project's testimonials among `ids`, whatever their status; their places
- * under the plan's cap are free again. Those with a photo get one files.delete job in the
- * same transaction, so the files go once the rows have; approved ones, a rebuild of the
+ * under the plan's cap are free again, first for the account's hidden ones
+ * (testimonial-release.ts). Those with a photo get one files.delete job in the same
+ * transaction, so the files go once the rows have; approved ones, a rebuild of the
  * project's walls. The job ids are returned, for the queue.
  */
 export async function deleteTestimonials(
@@ -71,13 +77,7 @@ export async function deleteTestimonials(
         status: testimonial.status,
       })
       .from(testimonial)
-      .where(
-        and(
-          eq(testimonial.workspaceId, workspaceId),
-          eq(testimonial.projectId, projectId),
-          inArray(testimonial.id, [...ids]),
-        ),
-      )
+      .where(seen(workspaceId, projectId, ids))
       .for("update");
     if (rows.length === 0) return { deleted: 0, jobIds: [] };
     const avatars = rows
@@ -100,6 +100,7 @@ export async function deleteTestimonials(
     if (rows.some((r) => r.status === "approved")) {
       jobIds.push(...(await queueProjectWalls(tx, key, workspaceId, projectId)));
     }
+    await releaseTestimonials(tx, workspaceId);
     return { deleted: rows.length, jobIds };
   });
 }
@@ -120,13 +121,7 @@ export async function setTestimonialTags(
     const rows = await tx
       .update(testimonial)
       .set({ tags: [...tags] })
-      .where(
-        and(
-          eq(testimonial.workspaceId, workspaceId),
-          eq(testimonial.projectId, projectId),
-          eq(testimonial.id, id),
-        ),
-      )
+      .where(seen(workspaceId, projectId, [id]))
       .returning({ status: testimonial.status });
     const [row] = rows;
     if (!row) return { saved: false, jobIds: [] };
@@ -151,11 +146,7 @@ export async function addTestimonialTag(
   tag: string,
 ): Promise<{ tagged: number; full: number; found: number; jobIds: string[] }> {
   if (ids.length === 0) return { tagged: 0, full: 0, found: 0, jobIds: [] };
-  const chosen = and(
-    eq(testimonial.workspaceId, workspaceId),
-    eq(testimonial.projectId, projectId),
-    inArray(testimonial.id, [...ids]),
-  );
+  const chosen = seen(workspaceId, projectId, ids);
   const lacking = not(arrayContains(testimonial.tags, [tag]));
   return db.transaction(async (tx) => {
     const tagged = await tx
@@ -191,13 +182,7 @@ export async function chosenTestimonials(
       approved: sql<number>`(count(*) filter (where ${testimonial.status} = 'approved'))::int`,
     })
     .from(testimonial)
-    .where(
-      and(
-        eq(testimonial.workspaceId, workspaceId),
-        eq(testimonial.projectId, projectId),
-        inArray(testimonial.id, [...ids]),
-      ),
-    );
+    .where(seen(workspaceId, projectId, ids));
   return { found: row?.found ?? 0, approved: row?.approved ?? 0 };
 }
 
@@ -219,14 +204,7 @@ export async function removeTestimonialTag(
     const untagged = await tx
       .update(testimonial)
       .set({ tags: sql`array_remove(${testimonial.tags}, ${tag}::text)` })
-      .where(
-        and(
-          eq(testimonial.workspaceId, workspaceId),
-          eq(testimonial.projectId, projectId),
-          inArray(testimonial.id, [...ids]),
-          arrayContains(testimonial.tags, [tag]),
-        ),
-      )
+      .where(and(seen(workspaceId, projectId, ids), arrayContains(testimonial.tags, [tag])))
       .returning({ status: testimonial.status });
     const jobIds = untagged.some((r) => r.status === "approved")
       ? await queueProjectWalls(tx, key, workspaceId, projectId)

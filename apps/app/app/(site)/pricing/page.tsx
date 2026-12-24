@@ -3,7 +3,7 @@ import { buttonVariants } from "@papertwig/ui/components/button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PLAN_ORDER, priceOf } from "@/lib/plan-compare.ts";
-import { PlanLines } from "../../plan-lines";
+import { PlanExtras, PlanLines } from "../../plan-lines";
 import { Inline } from "../legal";
 
 // The public price list (Phase 6 slice 3): Dodo Payments' review wants prices and billing
@@ -49,6 +49,7 @@ export default function Pricing() {
           );
         })}
       </div>
+      <PlanExtras />
       <div className="grid gap-2 text-sm text-muted-foreground">
         <p>
           Prices are in US dollars. Sales tax or VAT is added at checkout where it applies. Paid

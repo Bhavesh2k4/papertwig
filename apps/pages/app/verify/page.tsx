@@ -22,8 +22,8 @@ export const dynamic = "force-dynamic";
 // person's status page (slice 5). Before confirming, the page posts its form to
 // /verify/confirm by itself once it runs in a browser (owner, 2026-12-13), so opening the
 // link confirms; fetching it without running the page, as mail scanners do, changes
-// nothing, and without JavaScript the button does it. It tries once: after a failed or
-// refused try it waits for the button. Once confirmed, the same link shows their place, their own link and their referrals, for good.
+// nothing. It tries once, and shows no button (owner, 2026-12-24) unless that try failed or
+// was refused, or there is no JavaScript. Once confirmed, the same link shows their place, their own link and their referrals, for good.
 // The token is in the address (as `token`, which Cloudflare's logs blank), so the page is
 // never indexed or stored, and sends only its origin as referrer: never the token, while the
 // button's post keeps the Origin header the confirm route checks ("no-referrer" would make
@@ -79,34 +79,54 @@ export default async function VerifyPage({ searchParams }: Search) {
       />
     );
   }
-  const auto = status === null;
+  if (status === null) {
+    return (
+      <Frame title="Confirming your email…">
+        <form method="post" action="/verify/confirm" className="grid gap-3">
+          <input type="hidden" name={LINK_TOKEN_PARAM} value={token} />
+          <AutoConfirm />
+          <noscript>
+            <ConfirmButton />
+          </noscript>
+        </form>
+        <noscript>
+          <NotYou token={token} />
+        </noscript>
+      </Frame>
+    );
+  }
   return (
     <Frame title="Confirm your email">
       <p className="text-lg text-muted-foreground">
-        {auto
-          ? `Confirming your spot on ${found.link.formName}… If nothing happens, press the button.`
-          : `Press the button to keep your spot on ${found.link.formName}.`}
+        Press the button to keep your spot on {found.link.formName}.
       </p>
       <form method="post" action="/verify/confirm" className="grid gap-3">
         <input type="hidden" name={LINK_TOKEN_PARAM} value={token} />
-        {auto ? <AutoConfirm /> : null}
-        {status === "busy" ? (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            Too many tries. Wait a minute, then try again.
-          </p>
-        ) : status === "failed" ? (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            That didn't go through. Press the button to try again.
-          </p>
-        ) : null}
-        <Button type="submit" size="lg" className="justify-self-start">
-          Confirm my email
-        </Button>
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {status === "busy"
+            ? "Too many tries. Wait a minute, then try again."
+            : "That didn't go through. Press the button to try again."}
+        </p>
+        <ConfirmButton />
       </form>
-      <p className="text-sm text-muted-foreground">
-        Didn't sign up? <LeaveLink token={token}>Remove this email</LeaveLink>
-      </p>
+      <NotYou token={token} />
     </Frame>
+  );
+}
+
+function ConfirmButton() {
+  return (
+    <Button type="submit" size="lg" className="justify-self-start">
+      Confirm my email
+    </Button>
+  );
+}
+
+function NotYou({ token }: { token: string }) {
+  return (
+    <p className="text-sm text-muted-foreground">
+      Didn't sign up? <LeaveLink token={token}>Remove this email</LeaveLink>
+    </p>
   );
 }
 

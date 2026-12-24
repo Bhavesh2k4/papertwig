@@ -1,24 +1,27 @@
 // The only place plan prices and limits live (AGENTS.md). Numbers approved by the owner on
-// 2026-12-23 (Phase 9); why they are what they are: docs/research/microeconomics.md and
-// PRODUCT.md "Plans". No Zod here, so client components may import it.
+// 2026-12-23 and 24 (Phase 9); why they are what they are: docs/research/microeconomics.md
+// and PRODUCT.md "Plans". No Zod here, so client components may import it. No plan limits
+// emails (owner, 2026-12-24).
 
 export type PlanKey = "free" | "starter" | "pro";
 
 // The account pays, not the workspace (owner, 2026-12-16): these limits cover all of a
-// person's workspaces together. Workspaces and invites are counted per account too:
-// workspaces the person owns (Phase 6b slice 2), and people in them or invited (slice 3b).
+// person's workspaces together, people in them or invited included (Phase 6b slice 3b).
 export type Limits = {
-  /** Workspaces the account may own. */
-  workspaces: number;
   /** People the account may invite, across all its workspaces. More are an add-on. */
   invites: number;
   projects: number;
   /** Per calendar month (UTC). Waitlist signups are responses. */
   responses: number;
+  /**
+   * Responses past the month's that are still taken (owner, 2026-12-24); with this many the
+   * account's forms close. Where a larger plan exists they are locked, counted over all
+   * months, until an upgrade; on the largest they show, and the count is the month's
+   * (locksExtra).
+   */
+  extraResponses: number;
   /** Per calendar month (UTC). Loads of public pages and widget content. */
   views: number;
-  /** Per calendar month (UTC). Verification and instant emails; not digests or sign-in. */
-  emails: number;
   testimonials: number;
   customDomains: number;
   webhooks: number;
@@ -40,15 +43,16 @@ export type Limits = {
 /**
  * Features only paid plans have (owner, 2026-12-12: Starter and up). Form features;
  * emailing an idea's voters when a changelog post ships it (Phase 7 slice 7) or weekly
- * (slice 8); and connecting an AI (Phase 8b). The server checks these at publish and before
- * each email; the public page drops a form feature the workspace no longer has
- * (form-access.ts withPlan). Form passwords, QR designs and an email on every response are
- * on every plan (owner, 2026-12-23).
+ * (slice 8); an email to the owners on every response (owner, 2026-12-24); and connecting an
+ * AI (Phase 8b). The server checks these at publish and before each email; the public page
+ * drops a form feature the workspace no longer has (form-access.ts withPlan). Form passwords
+ * and QR designs are on every plan (owner, 2026-12-23).
  */
 export const PAID_FEATURES = [
   "redirect",
   "previewImage",
   "favicon",
+  "responseAlert",
   "thankYouEmail",
   "shippedEmails",
   "feedbackDigest",
@@ -60,6 +64,7 @@ export const FEATURE_NAMES: Readonly<Record<PaidFeature, string>> = {
   redirect: "Redirect after submitting",
   previewImage: "Share image",
   favicon: "Favicon",
+  responseAlert: "Email on every response",
   thankYouEmail: "Thank-you email to responders",
   shippedEmails: "Email voters when their idea ships",
   feedbackDigest: "Weekly email to voters",
@@ -75,8 +80,6 @@ export type Plan = {
   badgeRemovable: boolean;
   /** The paid features this plan has. */
   features: readonly PaidFeature[];
-  /** Add-on, not on sale yet (Phase 9 slice 6): more emails per month, in US cents. */
-  emailPack: { emails: number; price: number } | null;
   /**
    * Add-on (Phase 6 slice 6, owner 2026-12-16): US cents per custom domain above the
    * included number, per billing period of the plan it is added to.
@@ -108,7 +111,11 @@ export const MAX_EXTRA_SEATS = 20;
 
 const EXTRA_SEAT_PRICE = { monthly: 300, yearly: 2_500 };
 
-const EMAIL_PACK = { emails: 5_000, price: 1_000 };
+/**
+ * The most workspaces one account may own, on every plan (owner, 2026-12-24): a bound on
+ * abuse, not something a plan sells.
+ */
+export const MAX_WORKSPACES = 20;
 
 const MB = 1024 * 1024;
 const GB = 1024 * MB;
@@ -119,12 +126,11 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
     name: "Free",
     price: { monthly: 0, yearly: 0 },
     limits: {
-      workspaces: 1,
       invites: 0,
       projects: 1,
       responses: 1_000,
+      extraResponses: 5_000,
       views: 50_000,
-      emails: 250,
       testimonials: 15,
       customDomains: 0,
       webhooks: 1,
@@ -136,7 +142,6 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
     },
     badgeRemovable: false,
     features: [],
-    emailPack: null,
     extraDomainPrice: null,
     extraSeatPrice: null,
   },
@@ -145,12 +150,11 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
     name: "Starter",
     price: { monthly: 1_200, yearly: 12_000 },
     limits: {
-      workspaces: 3,
       invites: 3,
       projects: 3,
       responses: 10_000,
+      extraResponses: 25_000,
       views: 250_000,
-      emails: 5_000,
       testimonials: 1_000,
       customDomains: 1,
       webhooks: 3,
@@ -163,7 +167,6 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
     },
     badgeRemovable: true,
     features: PAID_FEATURES,
-    emailPack: EMAIL_PACK,
     extraDomainPrice: null,
     extraSeatPrice: EXTRA_SEAT_PRICE,
   },
@@ -172,12 +175,11 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
     name: "Pro",
     price: { monthly: 2_900, yearly: 29_000 },
     limits: {
-      workspaces: 5,
       invites: 10,
       projects: 20,
-      responses: 100_000,
+      responses: 25_000,
+      extraResponses: 50_000,
       views: 1_000_000,
-      emails: 10_000,
       testimonials: 10_000,
       customDomains: 5,
       webhooks: 5,
@@ -189,11 +191,29 @@ export const PLANS: Readonly<Record<PlanKey, Plan>> = {
     },
     badgeRemovable: true,
     features: PAID_FEATURES,
-    emailPack: EMAIL_PACK,
     extraDomainPrice: { monthly: 300, yearly: 2_500 },
     extraSeatPrice: EXTRA_SEAT_PRICE,
   },
 };
+
+/** The plan above this one, to offer as the upgrade; null for the largest. */
+export function nextPlan(plan: PlanKey): Plan | null {
+  if (plan === "free") return PLANS.starter;
+  return plan === "starter" ? PLANS.pro : null;
+}
+
+/**
+ * Whether responses past the month's are locked until an upgrade. The largest plan has none
+ * above it, so there they show, with a note to contact us (owner, 2026-12-24).
+ */
+export function locksExtra(plan: PlanKey): boolean {
+  return nextPlan(plan) !== null;
+}
+
+/** Responses a month before new ones are locked; null on the plan that locks none. */
+export function lockedPast(plan: PlanKey): number | null {
+  return locksExtra(plan) ? PLANS[plan].limits.responses : null;
+}
 
 export function hasFeature(plan: PlanKey, feature: PaidFeature): boolean {
   return PLANS[plan].features.includes(feature);
@@ -206,7 +226,7 @@ export function lowestPlanWith(feature: PaidFeature): Plan {
 }
 
 /** Monthly metrics kept in the usage counter. Others are counted from their own rows. */
-export const USAGE_METRICS = ["responses", "views", "emails"] as const;
+export const USAGE_METRICS = ["responses", "views"] as const;
 export type UsageMetric = (typeof USAGE_METRICS)[number];
 
 /** The usage period a moment falls in: its calendar month in UTC, as "2026-12". */

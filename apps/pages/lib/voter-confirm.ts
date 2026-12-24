@@ -8,7 +8,7 @@ import { type HostSite, projectOfHost } from "./host.ts";
 
 // POST /feedback/verify/confirm: the link emailed for a vote (Phase 7 slice 1b). As for the
 // waitlist (lib/verify.ts), the link's page posts here by itself once it runs in a browser,
-// or by its button without JavaScript; fetching the link alone, as mail scanners do,
+// or by its button without JavaScript; the link works again until it expires; fetching the link alone, as mail scanners do,
 // confirms nothing. Confirming counts the voter's waiting votes and posts their waiting
 // comments (slice 4), remembers this browser (the signed `pt_voter` cookie, host-only),
 // then goes back to the board, or to the idea of the newest comment it posted. The token is never
@@ -62,7 +62,7 @@ export async function handleVoterConfirm(
   const ip = request.headers.get("cf-connecting-ip");
   if (!(await deps.allow(`voter:${ip ?? "local"}`))) return back("busy", token);
   const confirmed = await deps.confirm(projectSlug, await hashVerifyToken(token));
-  // Not confirmed: used already, replaced or expired; the link's page says so, and stops
+  // Not confirmed: replaced or expired; the link's page says so, and stops
   // posting by itself.
   if (!confirmed) return back("failed", token);
   await deps.rebuild(confirmed.jobIds);

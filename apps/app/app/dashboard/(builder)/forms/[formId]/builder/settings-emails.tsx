@@ -12,9 +12,9 @@ import { PlanTag, SelectField, SettingsCard, SwitchField, TextField } from "./co
 type ThankYou = ReturnType<typeof settingsOf>["thankYou"];
 
 // Settings › Emails (Phase 6 slice 4b): an email to the owners on every response, and a
-// thank-you to the address the responder typed in an Email question (paid plans; what is set
-// stays after a downgrade, unused). Both take one email of the month each and stop past 100
-// responses to the form in an hour. Waitlists send their own confirmation, so they have no
+// thank-you to the address the responder typed in an Email question. Both are on paid plans;
+// what is set stays after a downgrade, unused. Both stop past 100 responses to the form in an
+// hour. Waitlists send their own confirmation, so they have no
 // thank-you. Takes effect when the form is published.
 export function EmailSettings({
   draft,
@@ -28,6 +28,7 @@ export function EmailSettings({
   kind: FormKind;
 }) {
   const s = settingsOf(draft);
+  const alertOn = hasFeature(plan, "responseAlert");
   const thanksOn = hasFeature(plan, "thankYouEmail");
   const setThanks = (patch: Partial<ThankYou>) =>
     edit((d) => {
@@ -39,9 +40,15 @@ export function EmailSettings({
     <SettingsCard title="Emails">
       <SwitchField
         label="Email me on every response"
-        checked={s.notify}
+        tag={alertOn ? undefined : <PlanTag feature="responseAlert" />}
+        checked={alertOn && s.notify}
+        disabled={!alertOn}
         onChange={(on) => edit((d) => setSettings(d, { notify: on || undefined }))}
-        hint="Each owner gets an email with a link to the response. Each counts against your monthly emails; the daily summary does not."
+        hint={
+          alertOn
+            ? "Each owner gets an email with a link to the response."
+            : "Upgrade to get an email for each response. The daily summary comes on every plan."
+        }
       />
       {kind === "waitlist" ? (
         <p className="flex items-center text-[0.8125rem] text-muted-foreground">
@@ -82,7 +89,7 @@ function ThankYouSettings({
             ? "Upgrade to thank people by email. Sent to the answer of an Email question."
             : emails.length === 0
               ? "Add an Email question first: the email goes to its answer."
-              : "Sent to the address they typed, at most once a day per address. Each counts against your monthly emails."
+              : "Sent to the address they typed, at most once a day per address."
         }
       />
       {on && t.on ? (

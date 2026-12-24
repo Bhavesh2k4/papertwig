@@ -153,13 +153,16 @@ describe("deleteTestimonials", () => {
     const ids: string[] = [];
     for (let i = 0; i < 15; i++) ids.push(await sent(p)); // Free's 15
     await setTestimonialStatus(ws, db, key, p.id, ids.slice(0, 2), "approved");
-    await expect(sent(p)).rejects.toThrow("full");
+    // One more waits hidden, so it takes the first of the freed places.
+    const hidden = await sent(p);
+    expect(await statusOf(hidden)).toBe("over_quota");
     expect(await deleteTestimonials(ws, db, key, p.id, ids.slice(0, 3))).toEqual({
       deleted: 3,
       jobIds: [],
     });
-    expect((await testimonialOverview(ws, db, p.id))?.total).toBe(12);
-    await sent(p);
+    expect(await statusOf(hidden)).toBe("pending");
+    expect((await testimonialOverview(ws, db, p.id))?.total).toBe(13);
+    expect(await statusOf(await sent(p))).toBe("pending");
   });
 
   it("queues one files.delete job naming only those with a photo, none without", async () => {

@@ -13,6 +13,7 @@ import type { PlanKey } from "@papertwig/core/plans";
 import type { QrStyle } from "@papertwig/core/qr-rules";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { publishFormAction, saveDraftAction } from "../../../../(app)/forms/actions";
+import { formState } from "../../../../status-dot";
 import { type BuilderTab, FormBar, tabHref } from "../form-bar";
 import { BuildTab } from "./build-tab";
 import { FilesProvider } from "./files";
@@ -38,6 +39,7 @@ export function Builder({
   url,
   filesOrigin,
   published,
+  stopped,
   problems: initialProblems,
   plan,
   hasPassword,
@@ -53,6 +55,8 @@ export function Builder({
   /** Where the form's pictures are served: its project's pages host. */
   filesOrigin: string;
   published: Live;
+  /** The account's locked responses closed its forms. */
+  stopped: boolean;
   problems: FormProblem[];
   plan: PlanKey;
   hasPassword: boolean;
@@ -123,7 +127,7 @@ export function Builder({
           formId={id}
           name={doc.name}
           kind={kind}
-          live={live !== null}
+          state={formState(live !== null, stopped)}
           current={tab}
           onTab={setTab}
         >
@@ -183,7 +187,14 @@ export function Builder({
               openHref={`/dashboard/forms/${id}/open`}
               name={doc.name}
               live={live !== null}
-              status={<LiveStatus url={url} openHref={`/dashboard/forms/${id}/open`} live={live} />}
+              status={
+                <LiveStatus
+                  url={url}
+                  openHref={`/dashboard/forms/${id}/open`}
+                  live={live}
+                  stopped={stopped}
+                />
+              }
               embedSites={settingsOf(doc.draft).embedSites}
               qrStyle={qrStyle}
             />

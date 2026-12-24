@@ -52,6 +52,7 @@
     "./project-rules": "./src/project-rules.ts",
     "./qr": "./src/qr.ts",
     "./qr-rules": "./src/qr-rules.ts",
+    "./release": "./src/release.ts",
     "./response-export": "./src/response-export.ts",
     "./self-visit": "./src/self-visit.ts",
     "./submit": "./src/submit.ts",

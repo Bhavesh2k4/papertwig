@@ -295,16 +295,17 @@ describe("the hourly cleanup", () => {
     // Ivy never confirmed: her waiting comment goes, and then her voter row. Hal's stays.
     const old = new Date(Date.now() - 31 * 24 * 60 * 60_000);
     await db.update(comment).set({ createdAt: old }).where(eq(comment.ideaId, a));
+    const ivys = and(eq(voter.projectId, p.id), eq(voter.emailCanonical, "ivy@example.test"));
     await db.update(voter).set({ createdAt: old }).where(eq(voter.projectId, p.id));
+    // While her link still works, it waits too.
+    await deletePendingVotes(db, new Date());
+    expect(await db.select().from(comment).where(eq(comment.ideaId, a))).toHaveLength(2);
+    await db.update(voter).set({ sentAt: old }).where(ivys);
     const cleared = await deletePendingVotes(db, new Date());
     expect(cleared.comments).toBeGreaterThanOrEqual(1);
     const left = await db.select({ body: comment.body }).from(comment).where(eq(comment.ideaId, a));
     expect(left).toEqual([{ body: "Kept" }]);
-    const ivy = await db
-      .select()
-      .from(voter)
-      .where(and(eq(voter.projectId, p.id), eq(voter.emailCanonical, "ivy@example.test")));
-    expect(ivy).toEqual([]);
+    expect(await db.select().from(voter).where(ivys)).toEqual([]);
   });
 });
 

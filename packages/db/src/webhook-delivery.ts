@@ -28,13 +28,25 @@ import { olderActiveEndpoints } from "./webhook.ts";
  * owner's workspaces, whatever forms they receive). Running it twice adds nothing. Returns
  * how many were added.
  */
-export async function fanOutWebhooks(
+export function fanOutWebhooks(
   tx: Tx,
   workspaceId: string,
-  response: { submissionId: string; createdAt: Date },
+  response: NewResponse,
   limit: number,
 ): Promise<number> {
-  if (limit <= 0) return 0;
+  return fanOutResponses(tx, workspaceId, [response], limit);
+}
+
+type NewResponse = { submissionId: string; createdAt: Date };
+
+/** fanOutWebhooks for several responses of one workspace at once (release.ts). */
+export async function fanOutResponses(
+  tx: Tx,
+  workspaceId: string,
+  responses: readonly NewResponse[],
+  limit: number,
+): Promise<number> {
+  if (limit <= 0 || responses.length === 0) return 0;
   const sending = await tx
     .select({ id: webhookEndpoint.id, allForms: webhookEndpoint.allForms })
     .from(webhookEndpoint)
@@ -51,22 +63,24 @@ export async function fanOutWebhooks(
   const receiving =
     chosen.length === 0
       ? new Set<string>()
-      : await endpointsChoosingForm(tx, workspaceId, response, chosen);
-  const endpoints = sending.filter((e) => e.allForms || receiving.has(e.id));
-  if (endpoints.length === 0) return 0;
-  const rows = await tx
-    .insert(webhookDelivery)
-    .values(
-      endpoints.map((e) => ({
+      : await endpointsChoosingForm(tx, workspaceId, responses, chosen);
+  const deliveries = responses.flatMap((r) =>
+    sending
+      .filter((e) => e.allForms || receiving.has(`${e.id}/${r.submissionId}`))
+      .map((e) => ({
         id: uuidv7(),
         workspaceId,
         endpointId: e.id,
         event: WEBHOOK_EVENT,
-        submissionId: response.submissionId,
-        submissionCreatedAt: response.createdAt,
+        submissionId: r.submissionId,
+        submissionCreatedAt: r.createdAt,
         nextAttemptAt: sql`now()`,
       })),
-    )
+  );
+  if (deliveries.length === 0) return 0;
+  const rows = await tx
+    .insert(webhookDelivery)
+    .values(deliveries)
     .onConflictDoNothing({
       target: [webhookDelivery.endpointId, webhookDelivery.submissionId, webhookDelivery.event],
     })
@@ -74,16 +88,16 @@ export async function fanOutWebhooks(
   return rows.length;
 }
 
-// Of `endpointIds` (all_forms off), those that chose the response's form. A response
-// deleted meanwhile has no form, so none of them.
+// Of `endpointIds` (all_forms off), those that chose each response's form, as
+// `<endpoint>/<response>`. A response deleted meanwhile has no form, so none of them.
 async function endpointsChoosingForm(
   tx: Tx,
   workspaceId: string,
-  response: { submissionId: string; createdAt: Date },
+  responses: readonly NewResponse[],
   endpointIds: string[],
 ): Promise<Set<string>> {
   const rows = await tx
-    .select({ id: webhookEndpointForm.endpointId })
+    .select({ id: webhookEndpointForm.endpointId, submissionId: submission.id })
     .from(webhookEndpointForm)
     .innerJoin(
       submission,
@@ -96,11 +110,17 @@ async function endpointsChoosingForm(
       and(
         eq(webhookEndpointForm.workspaceId, workspaceId),
         inArray(webhookEndpointForm.endpointId, endpointIds),
-        eq(submission.createdAt, response.createdAt),
-        eq(submission.id, response.submissionId),
+        inArray(
+          submission.createdAt,
+          responses.map((r) => r.createdAt),
+        ),
+        inArray(
+          submission.id,
+          responses.map((r) => r.submissionId),
+        ),
       ),
     );
-  return new Set(rows.map((r) => r.id));
+  return new Set(rows.map((r) => `${r.id}/${r.submissionId}`));
 }
 
 export type ClaimedDelivery = {
