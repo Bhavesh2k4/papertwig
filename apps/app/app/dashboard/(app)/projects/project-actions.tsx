@@ -24,6 +24,7 @@ import { Label } from "@papertwig/ui/components/label";
 import { EllipsisIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
+import { copyText } from "../../copy-button";
 import { Field } from "../../field";
 import { FormError } from "../../form-error";
 import { type FormState, initialState } from "../../form-state";
@@ -103,9 +104,13 @@ function DeleteForm({ id, name, setOpen }: Props & { setOpen: (open: boolean) =>
   );
 }
 
-// The ⋯ menu of one project card: rename and delete, each in its dialog. Delete is the
-// owner's (`canDelete`); the action checks again.
-export function ProjectActions({ canDelete, ...props }: Props & { canDelete: boolean }) {
+// The ⋯ menu of one project card: its address (`url`), then rename and delete, each in its
+// dialog. Delete is the owner's (`canDelete`); the action checks again.
+export function ProjectActions({
+  canDelete,
+  url,
+  ...props
+}: Props & { url: string; canDelete: boolean }) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   return (
@@ -119,6 +124,11 @@ export function ProjectActions({ canDelete, ...props }: Props & { canDelete: boo
           <EllipsisIcon aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-40">
+          <DropdownMenuItem render={<a href={url} target="_blank" rel="noopener noreferrer" />}>
+            View site<span className="sr-only"> (opens in a new tab)</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => copyText(url)}>Copy address</DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => setRenameOpen(true)}>Rename</DropdownMenuItem>
           {canDelete ? (
             <>

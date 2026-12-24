@@ -1,5 +1,15 @@
 import { expect, type Page, type Request, test } from "@playwright/test";
-import { openNewProject, projectAddress, projectName, subscribe } from "./form-helpers";
+import {
+  addQuestion,
+  addResponses,
+  formIdOf,
+  newForm,
+  openNewProject,
+  projectAddress,
+  projectName,
+  publish,
+  subscribe,
+} from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
 // Phase 2 slices 2 and 3: workspace on first sign-in, project create, rename, delete, and
@@ -19,7 +29,7 @@ async function signIn(page: Page): Promise<void> {
 
 const newSlug = () => `e2e-${crypto.randomUUID().slice(0, 8)}`;
 
-// An empty workspace's page is the create form; later, "New project" opens it in a dialog.
+// A new workspace's page has the new card open; later, "New project" opens it among the others.
 async function create(page: Page, name: string, slug: string): Promise<void> {
   await openNewProject(page);
   await projectName(page).fill(name);
@@ -143,7 +153,7 @@ test("Starter: at the limit the page says so, and another create is refused", as
   await expect(page.getByText("3 of 3 projects on Starter")).toBeVisible();
   await expect(page.getByText("Need another project?")).toBeVisible();
   await expect(page.getByText("Starter includes 3.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("button", { name: "New project" })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("link", { name: "New project" })).toHaveCount(0);
   // Upgrade leads to the plans (Phase 6), where Starter is current and Pro is offered.
   await expect(page.getByRole("main").getByRole("link", { name: "Upgrade" })).toHaveAttribute(
     "href",
@@ -152,7 +162,7 @@ test("Starter: at the limit the page says so, and another create is refused", as
   // The sidebar's + (Projects?new=1) opens nothing at the limit.
   await page.goto(`${PROJECTS}?new=1`);
   await expect(rows(page)).toHaveCount(3);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("form", { name: "New project" })).toHaveCount(0);
 
   // The server refuses a fourth project even when the create is sent again directly.
   const fourth = newSlug();
@@ -167,6 +177,26 @@ test("Starter: at the limit the page says so, and another create is refused", as
   await page.reload();
   await expect(rows(page)).toHaveCount(3);
   await expect(list(page)).not.toContainText(fourth);
+});
+
+test("New project opens a card in the list, and Escape puts it away", async ({ page }) => {
+  await signIn(page);
+  await subscribe(page, "starter");
+  await made(page, "First", newSlug());
+  const card = page.getByRole("form", { name: "New project" });
+  await openNewProject(page);
+  await expect(page).toHaveURL(`${PROJECTS}?new=1`);
+  await expect(projectName(page)).toBeFocused();
+  await page.keyboard.type("Second");
+  await expect(projectAddress(page)).toHaveValue("second");
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+  const tile = page.getByRole("main").getByRole("link", { name: "New project" });
+  await expect(tile).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(card).toBeVisible();
+  await card.getByRole("link", { name: "Cancel" }).click();
+  await expect(card).toHaveCount(0);
 });
 
 test("rename and delete through the card menu and their dialogs", async ({ page }) => {
@@ -203,6 +233,52 @@ test("rename and delete through the card menu and their dialogs", async ({ page 
   await confirm.fill("New name");
   await del.getByRole("button", { name: "Delete project" }).click();
   await expect(firstProject(page)).toBeVisible();
+});
+
+test("a card counts the last 30 days and what waits, and its menu has the address", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: app });
+  await signIn(page);
+  const slug = newSlug();
+  await made(page, "Harbor", slug);
+  const card = list(page).getByRole("listitem").filter({ hasText: "Harbor" });
+  await expect(card).toContainText("0 responses in 30 days");
+  await expect(card).toContainText("Make its first form");
+
+  await page.getByRole("button", { name: "More actions for Harbor" }).click();
+  await expect(page.getByRole("menuitem", { name: "View site" })).toHaveAttribute(
+    "href",
+    `http://${slug}.localhost:4302`,
+  );
+  await page.getByRole("menuitem", { name: "Copy address" }).click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe(`http://${slug}.localhost:4302`);
+});
+
+test("a card's count follows its forms: a draft waits, spam does not count", async ({ page }) => {
+  await signIn(page);
+  const { formUrl } = await newForm(page, "Survey");
+  await page.goto(PROJECTS);
+  const card = list(page).getByRole("listitem").first();
+  await expect(card).toContainText("1 waiting for you");
+
+  await page.goto(formUrl);
+  await addQuestion(page, "Short text", "Your name");
+  await publish(page);
+  const form = formIdOf(formUrl);
+  await addResponses(form, 2, 3);
+  await addResponses(form, 40, 2);
+  await addResponses(form, 2, 5, "spam");
+  await page.goto(PROJECTS);
+  await expect(card).toContainText("3 responses in 30 days");
+  await expect(card).toContainText("50% more than the period before");
+  await expect(card).toContainText("All caught up");
+  // The whole card opens its project.
+  await card.click({ position: { x: 20, y: 200 } });
+  await expect(page.getByRole("region", { name: "Numbers" })).toBeVisible();
 });
 
 test("a Server Action posted from another site is refused", async ({ page }) => {

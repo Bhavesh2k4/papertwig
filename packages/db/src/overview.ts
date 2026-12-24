@@ -9,8 +9,8 @@ import { submission } from "./schema/submission.ts";
 import { testimonial } from "./schema/testimonial.ts";
 import type { WorkspaceId } from "./tenant.ts";
 
-// Read-only tenant repository for a project's Overview (Phase 10): what came in per UTC day
-// and what is newest, from every tool. Core overview.ts adds it up. Only what the owner can
+// Read-only tenant repository for a project's Overview and card (Phase 10): what came in per
+// UTC day and what is newest, from every tool. Core overview.ts adds it up. Only what the owner can
 // see counts: Inbox responses (activity.ts), and testimonials not hidden past the plan's.
 
 /** The UTC day of a time, YYYY-MM-DD. */
@@ -223,4 +223,51 @@ export async function latestActivity(
     ...testimonials.map((t) => ({ ...t, kind: "testimonial" as const })),
   ];
   return items.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, limit);
+}
+
+export type ProjectDay = DayCount & { projectId: string };
+
+/** Inbox responses of each of the workspace's projects per day, from `fromDay` on. */
+export async function workspaceResponseDays(
+  workspaceId: WorkspaceId,
+  db: Db,
+  fromDay: string,
+): Promise<ProjectDay[]> {
+  const day = dayOf(submission.createdAt);
+  return db
+    .select({ projectId: form.projectId, day, n: count() })
+    .from(submission)
+    .innerJoin(form, and(eq(form.workspaceId, workspaceId), eq(form.id, submission.formId)))
+    .where(
+      and(
+        eq(submission.workspaceId, workspaceId),
+        eq(submission.status, "accepted"),
+        gte(submission.createdAt, startOf(fromDay)),
+      ),
+    )
+    .groupBy(form.projectId, day);
+}
+
+/** Ideas and testimonials waiting for the owner's decision, by project; none: not in it. */
+export async function workspaceWaiting(
+  workspaceId: WorkspaceId,
+  db: Db,
+): Promise<Map<string, number>> {
+  // One after the other: they share one connection.
+  const ideas = await db
+    .select({ projectId: board.projectId, n: count() })
+    .from(idea)
+    .innerJoin(board, and(eq(board.workspaceId, workspaceId), eq(board.id, idea.boardId)))
+    .where(and(eq(idea.workspaceId, workspaceId), eq(idea.status, "pending")))
+    .groupBy(board.projectId);
+  const testimonials = await db
+    .select({ projectId: testimonial.projectId, n: count() })
+    .from(testimonial)
+    .where(and(eq(testimonial.workspaceId, workspaceId), eq(testimonial.status, "pending")))
+    .groupBy(testimonial.projectId);
+  const waiting = new Map<string, number>();
+  for (const r of [...ideas, ...testimonials]) {
+    waiting.set(r.projectId, (waiting.get(r.projectId) ?? 0) + r.n);
+  }
+  return waiting;
 }

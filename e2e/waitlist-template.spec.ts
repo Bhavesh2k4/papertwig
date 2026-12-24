@@ -34,29 +34,26 @@ test("start the project's waitlist from Overview by keyboard, publish it and joi
 
   // Forms offers no waitlist (Phase 5b): its empty state has one button, no templates.
   await page.goto(FORMS);
-  await expect(page.getByRole("button", { name: "New form", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Waitlist/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "New form", exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: /waitlist/i })).toHaveCount(0);
 
-  // Overview's "New waitlist": a click until hydrated, then the keyboard.
-  const dialog = await openNewWaitlist(page, project);
+  // Overview's "New waitlist" opens it in Forms. Escape closes it and leaves "New form" in
+  // focus; the Back button would have closed it too.
+  const row = await openNewWaitlist(page, project);
+  await expect(page).toHaveURL(`${app}/dashboard/projects/${project}/forms?new=waitlist`);
+  await expect(row.getByLabel("Name", { exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
-  // Closing ends by putting focus back on the button, as a keyboard user expects; Enter
-  // pressed before then, while the dialog finishes closing, is lost (CI, 2026-12-22).
-  await expect(page.getByRole("button", { name: "New waitlist" })).toBeFocused();
+  await expect(row).toBeHidden();
+  await expect(page.getByRole("link", { name: "New form", exact: true })).toBeFocused();
+  await page.goBack();
+  await page.getByRole("link", { name: "New waitlist" }).focus();
   await page.keyboard.press("Enter");
-  await expect(dialog).toBeVisible();
+  await expect(row).toBeVisible();
 
   // The name is suggested and focused; the address under it follows what is typed.
-  const name = dialog.getByLabel("Name", { exact: true });
-  const address = dialog.locator("#form-address");
-  await expect(name)
-    .toBeFocused()
-    .catch(async (error: unknown) => {
-      // Say where focus went: this failed on CI only (PR #56), never locally.
-      const active = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 200));
-      throw new Error(`Focus is on ${active ?? "nothing"}`, { cause: error });
-    });
+  const name = row.getByLabel("Name", { exact: true });
+  const address = row.locator("#form-address");
+  await expect(name).toBeFocused();
   await expect(name).toHaveValue("Waitlist");
   await expect(address).toContainText(`${project}.localhost:4302/waitlist`);
   await name.fill("Launch list");
@@ -70,8 +67,8 @@ test("start the project's waitlist from Overview by keyboard, publish it and joi
   await expect(order.getByRole("listitem")).toHaveCount(2);
   await expect(order.getByRole("listitem").first()).toContainText("What's your email?");
   await expect(order.getByRole("listitem").nth(1)).toContainText("What's your name?");
-  const [row] = await query<{ kind: string }>("select kind from form where id = $1", [formId]);
-  expect(row?.kind).toBe("waitlist");
+  const [stored] = await query<{ kind: string }>("select kind from form where id = $1", [formId]);
+  expect(stored?.kind).toBe("waitlist");
 
   // Overview now opens it instead of offering another: a draft in the builder.
   const overview = `${app}/dashboard/projects/${project}`;
@@ -79,7 +76,7 @@ test("start the project's waitlist from Overview by keyboard, publish it and joi
   const builder = page.url();
   await page.goto(overview);
   await expect(button).toHaveAttribute("href", `/dashboard/forms/${formId}`);
-  await expect(page.getByRole("button", { name: "New waitlist" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "New waitlist" })).toHaveCount(0);
   await page.goto(builder);
 
   // It publishes as it is, and a visitor on a phone joins and sees the thank-you page.
@@ -99,7 +96,7 @@ test("start the project's waitlist from Overview by keyboard, publish it and joi
     .getByRole("table", { name: "Forms" })
     .getByRole("row", { name: /Launch list/ });
   await expect(listed.getByText("Waitlist", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "New form", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "New form", exact: true })).toBeVisible();
   await page.goto(overview);
   await button.click();
   await expect(page).toHaveURL(`${FORMS}/${formId}/waitlist`);
@@ -141,19 +138,19 @@ test("New form: ?new=1 opens it, and the address follows the name past a taken o
   const pagesHost = new URL(host).host;
 
   await page.goto(`${FORMS}?new=1`);
-  const dialog = page.getByRole("dialog", { name: "New form" });
-  await expect(dialog).toBeVisible();
-  const name = dialog.getByLabel("Name", { exact: true });
-  const address = dialog.locator("#form-address");
+  const row = page.getByRole("form", { name: "New form" });
+  await expect(row).toBeVisible();
+  const name = row.getByLabel("Name", { exact: true });
+  const address = row.locator("#form-address");
   await expect(name).toBeFocused();
   await expect(name).toHaveValue("");
-  await expect(address).toContainText(`${pagesHost}/contact-us`); // the placeholder's
+  await expect(address).toContainText(`${pagesHost}/untitled`);
   await name.fill("Contact");
   await expect(address).toContainText(`${pagesHost}/contact-2`);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));
-  const [row] = await query<{ slug: string }>("select slug from form where id = $1", [
+  const [stored] = await query<{ slug: string }>("select slug from form where id = $1", [
     formIdOf(page.url()),
   ]);
-  expect(row?.slug).toBe("contact-2");
+  expect(stored?.slug).toBe("contact-2");
 });

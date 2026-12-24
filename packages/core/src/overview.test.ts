@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { chartTop, figureChange, lastDays, projectOverview } from "./overview.ts";
+import {
+  chartTop,
+  countFigure,
+  figureChange,
+  formFigures,
+  lastDays,
+  projectOverview,
+} from "./overview.ts";
 
 const now = new Date("2026-12-24T01:30:00Z");
 const forms = [
@@ -76,6 +83,47 @@ describe("projectOverview", () => {
     const empty = projectOverview({ now, days: 30, forms: [], ...none });
     expect([empty.visits.now, empty.responses.now, empty.completion.now]).toEqual([0, 0, null]);
     expect(empty.rows).toEqual([]);
+  });
+});
+
+describe("countFigure", () => {
+  it("adds up both periods and leaves out older days", () => {
+    const rows = [
+      { day: "2026-12-24", n: 2 },
+      { day: "2026-12-22", n: 1 },
+      { day: "2026-12-21", n: 4 },
+      { day: "2026-12-18", n: 9 },
+    ];
+    expect(countFigure(now, 3, rows)).toEqual({
+      now: 3,
+      before: 4,
+      days: [1, 0, 2],
+      previous: [0, 0, 4],
+    });
+  });
+});
+
+describe("formFigures", () => {
+  it("counts one form only, and only the last days' visits", () => {
+    const visit = { views: 10, starts: 4, completions: 3 };
+    const data = {
+      responses: [
+        { formId: "a", day: "2026-12-24", n: 2 },
+        { formId: "a", day: "2026-12-21", n: 1 },
+        { formId: "b", day: "2026-12-24", n: 9 },
+      ],
+      visits: [
+        { formId: "a", day: "2026-12-23", ...visit },
+        { formId: "a", day: "2026-12-21", ...visit },
+        { formId: "b", day: "2026-12-23", ...visit },
+      ],
+    };
+    expect(formFigures(now, 3, "a", data)).toEqual({
+      responses: { now: 2, before: 1, days: [0, 0, 2], previous: [0, 0, 1] },
+      visits: 10,
+      completion: 75,
+    });
+    expect(formFigures(now, 3, "c", data).completion).toBeNull();
   });
 });
 

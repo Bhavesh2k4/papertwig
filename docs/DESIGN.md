@@ -274,6 +274,12 @@ lands in that tool after sign-in.
   bar for each one's share, what waits for the owner, and the latest. No list of tools: the tabs
   show them. Until a form's first visit, three first steps instead of zeros (make a form, publish it,
   wait for a visitor; the first two tick themselves).
+- All projects (owner's pick, 2026-12-24): a card per project, three across. Its colour square,
+  name and address; the 30-day count with its change; the line from edge to edge, with no axis as
+  the count says it; then a paper strip with what waits. New project is a plain tile the same size.
+- Forms list (owner's pick, 2026-12-24): one frame, the statuses as cells and the search along its
+  top, then a row per form with a small line and its numbers, each named under it, so no visible
+  header row. "Live" is not written, as its address says it; Closed and Draft are.
 - Charts: hand-drawn SVG, 2px lines, a pale wash under a line shown alone, three grid lines, one scale. The tool's
   blue, `orange-400` for a second part, the waitlist (its bar in the forms list is `orange-100`; two
   blues were too close, and `orange-500` too bright). Every line is its own count
@@ -284,14 +290,12 @@ lands in that tool after sign-in.
 - Usage meter: white, orange from 70% of the month's limit, red when it is used up.
 - Pointer and hover: every enabled button shows the pointer (a base rule in theme.css;
   Tailwind 4 leaves the arrow). Sidebar rows fade their hover fill in over 150ms.
-- New form: laid out like New project, with as little text as it can. Left: the title,
-  Name (focused on open), its Link (`project.papertwig.link/slug`, worked out as the
-  server does; the host gives way first when it is too long), Create and Cancel. Right
-  (768px and up): a live preview of the form's page, "Draft · only you can see it", its
-  name and a Next button (a waitlist shows its two questions). Enter creates it.
-- A box holding a preview (project cards, New project, New form, the first-project
-  card) has the same corners as the preview (owner, 2026-12-16), now 4px. No templates in Forms for now; "New waitlist" is on Overview
-  and becomes "Waitlist" once the project has one.
+- New form, New waitlist and New project open in the list, not in a dialog (owner's pick,
+  2026-12-24): a pale blue (`blue-50`) row at the top of the forms, or a card in the last place
+  among the projects. The name is typed straight in at 20px with no box, its address below it; the
+  rest of the list fades to 45% until pointed at. The address of the page holds it (`?new=1`), so
+  Back closes it, as do Escape and ✕. A new workspace shows the same card alone. No templates in
+  Forms for now; "New waitlist" is on Overview and becomes "Waitlist" once the project has one.
 - Responsive: as designed from 1280px; 1024 to 1279px tighter; under 1024px the sidebar
   is hidden and opens over the page; under 768px a drawer, 16px padding, table rows as
   stacked cards.

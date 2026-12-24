@@ -1,41 +1,34 @@
 import { canManageWorkspace, formUrl, pagesHost } from "@papertwig/core";
 import { timeAgo } from "@papertwig/core/dashboard";
+import { formFigures, lastDays } from "@papertwig/core/overview";
 import { formResponseStats } from "@papertwig/db/activity";
 import { extraResponses } from "@papertwig/db/extra-responses";
 import { listForms } from "@papertwig/db/form";
-import { Badge } from "@papertwig/ui/components/badge";
-import { Button } from "@papertwig/ui/components/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@papertwig/ui/components/table";
+import { projectResponseDays, projectVisitDays } from "@papertwig/db/overview";
+import { buttonVariants } from "@papertwig/ui/components/button";
+import { Table, TableBody, TableHead, TableHeader, TableRow } from "@papertwig/ui/components/table";
 import { cn } from "@papertwig/ui/lib/utils";
 import { PlantMark } from "@papertwig/ui/marks";
 import { PlusIcon, SearchIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { pagesSite } from "@/lib/server.ts";
-import { CopyButton } from "../../../../copy-button";
-import { projectHref } from "../../../../nav";
+import { NEW_FORM_LINK, projectHref } from "../../../../nav";
 import { PageFrame } from "../../../../page-frame";
 import { withProject } from "../../../../project-context";
-import { FORM_STATES, type FormState, formState, StatusDot } from "../../../../status-dot";
-import { FormRowActions } from "../../../forms/form-row-actions";
-import { NewFormDialog } from "../../../forms/new-form-dialog";
+import { FORM_STATES, type FormState, formState } from "../../../../status-dot";
+import { NewFormRow } from "../../../forms/new-form-row";
+import { FormRow, ROW_DAYS } from "./form-row";
 
 export const metadata: Metadata = { title: "Pitcher Forms" };
 export const dynamic = "force-dynamic";
 
 type Filter = "all" | FormState;
 
-const number = new Intl.NumberFormat("en-GB");
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
 
-// One project's forms (Pitcher Forms): status filter, a name filter and the table.
+// One project's forms (Pitcher Forms): the statuses as cells and a name filter along the top of
+// the frame, then a row per form.
 export default async function FormsPage({
   params: route,
   searchParams,
@@ -46,13 +39,19 @@ export default async function FormsPage({
   const { slug } = await route;
   const params = await searchParams;
   const q = one(params.q).trim().slice(0, 100);
-  const { forms, project, stats, owner, stopped } = await withProject(
+  const now = new Date();
+  const from = lastDays(now, ROW_DAYS * 2)[0] ?? "";
+  const { forms, project, stats, days, owner, stopped } = await withProject(
     slug,
     async ({ db, workspace, project }) => ({
       owner: canManageWorkspace(workspace.role),
       forms: (await listForms(workspace.id, db)).filter((f) => f.projectId === project.id),
       project,
       stats: await formResponseStats(workspace.id, db),
+      days: {
+        responses: await projectResponseDays(workspace.id, db, project.id, from),
+        visits: await projectVisitDays(workspace.id, db, project.id, from),
+      },
       // Too many extra responses close every published form at once, so Closed takes Live's place.
       stopped: (await extraResponses(db, workspace.id, workspace.plan)).stopped,
     }),
@@ -62,13 +61,14 @@ export default async function FormsPage({
   const stateOf = (f: { status: string }) => formState(f.status === "published", stopped);
   const base = projectHref(project.slug, "/forms");
   const site = pagesSite();
-  const now = new Date();
-  const dialog = {
-    project: { id: project.id, name: project.name },
-    host: pagesHost(site, project.slug),
-    taken: forms.map((f) => f.slug),
-    defaultOpen: params.new === "1",
-  };
+  const host = pagesHost(site, project.slug);
+  // ?new=1 or ?new=waitlist opens the new row; a project has one waitlist.
+  const opens =
+    params.new === "1"
+      ? "blank"
+      : params.new === "waitlist" && !forms.some((f) => f.kind === "waitlist")
+        ? "waitlist"
+        : null;
 
   const countOf = (f: Filter) =>
     f === "all" ? forms.length : forms.filter((form) => stateOf(form) === f).length;
@@ -86,20 +86,25 @@ export default async function FormsPage({
     return s ? `${base}?${s}` : base;
   };
 
-  const newButton = (
-    <Button size="sm">
+  const newLink = (size: "sm" | "default", className?: string) => (
+    <Link
+      id={NEW_FORM_LINK}
+      href={`${base}?new=1`}
+      scroll={false}
+      className={cn(buttonVariants({ size }), className)}
+    >
       <PlusIcon aria-hidden strokeWidth={2.2} />
-      <span className="max-sm:sr-only">New form</span>
-    </Button>
+      <span className={cn(size === "sm" && "max-sm:sr-only")}>New form</span>
+    </Link>
   );
 
   return (
     <PageFrame
       // With no forms yet, the empty state's button is the way to start.
-      actions={forms.length > 0 ? <NewFormDialog {...dialog} trigger={newButton} /> : null}
+      actions={forms.length > 0 ? newLink("sm") : null}
     >
       <div data-tool="forms" className="grid gap-6">
-        {forms.length === 0 ? (
+        {forms.length === 0 && !opens ? (
           <div className="mt-12 flex flex-col items-center text-center">
             <PlantMark plant="pitcher" size={128} />
             <h2 className="mt-5 font-display text-2xl font-extrabold tracking-[-0.03em]">
@@ -107,163 +112,112 @@ export default async function FormsPage({
             </h2>
             <p className="mt-2 max-w-sm text-sm text-pretty text-muted-foreground">
               Build one, publish it and share its link. Each form gets its own address on{" "}
-              <span className="font-mono text-[0.8125rem] text-foreground">{dialog.host}</span>.
+              <span className="font-medium text-foreground">{host}</span>.
             </p>
-            <NewFormDialog
-              {...dialog}
-              trigger={
-                <Button className="mt-6">
-                  <PlusIcon aria-hidden strokeWidth={2.2} />
-                  New form
-                </Button>
-              }
-            />
+            {newLink("default", "mt-6")}
           </div>
         ) : (
-          <>
-            <div className="flex flex-wrap items-center gap-3">
-              <nav
-                aria-label="Filter by status"
-                className="flex gap-0.5 rounded-[9px] border border-border bg-card p-[3px]"
-              >
+          <div className="overflow-hidden rounded-sm border border-border bg-card">
+            <div className="flex border-b border-border bg-background">
+              <nav aria-label="Filter by status" className="flex">
                 {filters.map((f) => (
                   <Link
                     key={f}
                     href={href(f)}
                     aria-current={filter === f ? "page" : undefined}
                     className={cn(
-                      "inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-[0.8125rem] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-10",
-                      filter === f && "bg-muted font-semibold text-foreground",
+                      "inline-flex h-11 items-center gap-1.5 border-r border-border px-3.5 text-[0.8125rem] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-[18px]",
+                      // The open one covers the line below it.
+                      filter === f &&
+                        "bg-card font-medium text-foreground shadow-[0_1px_0_var(--card)]",
                     )}
                   >
-                    {f === "all" ? "All" : FORM_STATES[f]}
-                    <span className="font-medium text-subtle-foreground tabular-nums">
-                      {countOf(f)}
-                    </span>
+                    {f === "all" ? "All" : f === "draft" ? "Drafts" : FORM_STATES[f]}
+                    <span className="text-subtle-foreground tabular-nums">{countOf(f)}</span>
                   </Link>
                 ))}
               </nav>
-              <search className="w-full sm:ml-auto sm:w-[220px]">
-                <form action={base} className="relative">
+              <search className="ml-auto min-w-0 max-sm:flex-1">
+                <form action={base} className="relative h-full">
                   {filter !== "all" ? <input type="hidden" name="status" value={filter} /> : null}
                   <label htmlFor="form-filter" className="sr-only">
-                    Filter forms
+                    Find a form
                   </label>
                   <SearchIcon
                     aria-hidden
-                    className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-subtle-foreground"
+                    className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-subtle-foreground"
                   />
                   <input
                     id="form-filter"
                     name="q"
                     type="search"
                     defaultValue={q}
-                    placeholder="Filter forms"
-                    className="h-9 w-full rounded-lg border border-input bg-card pr-2.5 pl-8 text-[0.8125rem] outline-none placeholder:text-subtle-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-muted pointer-coarse:h-11"
+                    placeholder="Find a form"
+                    className="h-full w-full bg-transparent pr-3 pl-8.5 text-[0.8125rem] outline-none placeholder:text-subtle-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:w-48"
                   />
                 </form>
               </search>
             </div>
-
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
-              {shown.length === 0 ? (
-                <p className="px-[18px] py-8 text-center text-sm text-muted-foreground">
-                  No forms match.
-                </p>
-              ) : (
-                <Table aria-label="Forms">
-                  <TableHeader className="max-md:hidden">
-                    <TableRow className="border-divider bg-background hover:bg-background">
-                      <TableHead className="h-auto px-[18px] py-2.5 font-medium text-xs text-subtle-foreground">
-                        Form
-                      </TableHead>
-                      <TableHead className="h-auto px-[18px] py-2.5 font-medium text-xs text-subtle-foreground">
-                        Status
-                      </TableHead>
-                      <TableHead className="h-auto px-[18px] py-2.5 font-medium text-xs text-subtle-foreground">
-                        Responses
-                      </TableHead>
-                      <TableHead className="h-auto px-[18px] py-2.5 font-medium text-xs text-subtle-foreground">
-                        Last response
-                      </TableHead>
-                      <TableHead className="h-auto px-[18px] py-2.5 font-medium text-xs text-subtle-foreground">
-                        Link
-                      </TableHead>
-                      <TableHead className="h-auto w-11 px-[18px] py-2.5 text-xs text-subtle-foreground">
-                        <span className="sr-only">Actions</span>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {shown.map((f) => {
-                      const live = f.status === "published";
-                      const s = stats.get(f.id);
-                      const responses = s?.responses ?? 0;
-                      const last = s?.lastAt ? timeAgo(s.lastAt, now) : "—";
-                      const url = live ? formUrl(site, f.projectSlug, f.slug) : null;
-                      return (
-                        <TableRow
-                          key={f.id}
-                          className="border-divider hover:bg-background max-md:grid max-md:grid-cols-[1fr_auto] max-md:px-4 max-md:py-3"
-                        >
-                          <TableCell className="whitespace-normal px-[18px] py-3.5 max-md:p-0">
-                            <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-                              <Link
-                                href={`/dashboard/forms/${f.id}`}
-                                className="min-w-0 truncate font-semibold underline-offset-4 hover:underline"
-                              >
-                                {f.name}
-                              </Link>
-                              {f.kind === "waitlist" ? (
-                                <Badge variant="tool">Waitlist</Badge>
-                              ) : null}
-                              <span className="md:hidden">
-                                <StatusDot state={stateOf(f)} />
-                              </span>
-                            </span>
-                            <span className="mt-1 block text-[0.8125rem] text-subtle-foreground md:hidden">
-                              {number.format(responses)}{" "}
-                              {responses === 1 ? "response" : "responses"} · {last}
-                            </span>
-                          </TableCell>
-                          <TableCell className="whitespace-normal px-[18px] py-3.5 max-md:hidden">
-                            <StatusDot state={stateOf(f)} />
-                          </TableCell>
-                          <TableCell className="whitespace-normal px-[18px] py-3.5 font-semibold tabular-nums max-md:hidden">
-                            <Link
-                              href={`/dashboard/forms/${f.id}/responses`}
-                              className="underline-offset-4 hover:underline"
-                            >
-                              {number.format(responses)}
-                              <span className="sr-only"> responses to {f.name}</span>
-                            </Link>
-                          </TableCell>
-                          <TableCell className="whitespace-normal px-[18px] py-3.5 text-muted-foreground max-md:hidden">
-                            {last}
-                          </TableCell>
-                          <TableCell className="whitespace-normal px-[18px] py-3.5 max-md:hidden">
-                            {url ? (
-                              <span className="flex items-center gap-0.5">
-                                <span className="font-mono text-[0.8125rem] text-muted-foreground">
-                                  /{f.slug}
-                                </span>
-                                <CopyButton value={url} label={`Copy link to ${f.name}`} />
-                              </span>
-                            ) : (
-                              <span className="text-subtle-foreground">—</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="whitespace-normal px-[18px] py-3.5 max-md:row-span-2 max-md:p-0">
-                            <FormRowActions id={f.id} name={f.name} url={url} canDelete={owner} />
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              )}
-            </div>
-          </>
+            {opens ? (
+              <NewFormRow
+                key={opens}
+                projectId={project.id}
+                host={host}
+                taken={forms.map((f) => f.slug)}
+                template={opens}
+                closeHref={href(filter)}
+              />
+            ) : null}
+            {forms.length === 0 ? null : shown.length === 0 ? (
+              <p className="px-[18px] py-8 text-center text-sm text-muted-foreground">
+                No forms match.
+              </p>
+            ) : (
+              <Table aria-label="Forms">
+                <TableHeader className="sr-only">
+                  <TableRow>
+                    <TableHead>Form</TableHead>
+                    <TableHead>Last {ROW_DAYS} days</TableHead>
+                    <TableHead>Responses</TableHead>
+                    <TableHead>Finished</TableHead>
+                    <TableHead>Last response</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody
+                  // Out of the way while a new form is named, and back when pointed at.
+                  className={cn(
+                    opens &&
+                      "opacity-45 transition-opacity focus-within:opacity-100 hover:opacity-100",
+                  )}
+                >
+                  {shown.map((f) => {
+                    const { responses, completion } = formFigures(now, ROW_DAYS, f.id, days);
+                    const lastAt = stats.get(f.id)?.lastAt;
+                    return (
+                      <FormRow
+                        key={f.id}
+                        form={f}
+                        state={stateOf(f)}
+                        link={
+                          f.status === "published"
+                            ? {
+                                host,
+                                url: formUrl(site, f.projectSlug, f.slug),
+                              }
+                            : null
+                        }
+                        responses={responses}
+                        completion={completion}
+                        last={lastAt ? timeAgo(lastAt, now) : null}
+                        canDelete={owner}
+                      />
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </div>
         )}
       </div>
     </PageFrame>

@@ -62,10 +62,14 @@ No plan limits how many emails go out in a month.
 
 ## Projects
 
-- **All projects:** one card per project with a preview of its pages host, its forms count
-  and created date. The ⋯ menu renames or deletes. Free allows **1 project**, Starter 3, Pro
+- **All projects:** one card per project: its address (its own domain once that is active), its
+  responses over the last 30 days with their line and the change from the 30 days before, and how
+  many things wait for the owner (ideas and testimonials to approve, drafts to publish). The card
+  opens the project; its ⋯ menu views the site, copies the address, renames or deletes. A project
+  past the plan's limit says it is locked. Free allows **1 project**, Starter 3, Pro
   20; at the limit the page says so, offers Upgrade and refuses another.
-- **New project:** a name and an address (`acme` → `acme.papertwig.link`). The address
+- **New project:** opens a card among the others; type a name and, if you like, change the
+  address (`acme` → `acme.papertwig.link`). Escape, ✕ or the Back button puts it away. The address
   cannot be changed later. Bad, reserved or taken addresses show an error and keep what
   was typed.
 - **Delete project:** type its name to confirm. It deletes its forms; the address becomes
@@ -88,10 +92,14 @@ No plan limits how many emails go out in a month.
 
 ## Forms (Pitcher Forms)
 
-- **Forms page:** the project's forms with All / Live / Draft and a name filter. Each row:
-  status, responses, the link (copy), a ⋯ menu (delete). Empty: one **New form** button.
-- **New form:** a name; the dialog shows the link it will get
-  (`acme.papertwig.link/contact-us`; `-2` when taken) and a preview. The link never changes,
+- **Forms page:** the project's forms with All / Live / Drafts and a name filter. A live form's
+  row: its address, the last 30 days' responses with their line and change, how many who started
+  it finished, and its newest response; pointing at it shows copy and open. The number opens the
+  responses, the rest of the row the form. A draft's has **Finish and publish**, which opens the
+  builder. The ⋯ menu edits, opens the responses or deletes. Empty: one **New form** button.
+- **New form:** opens a row at the top of the list; type a name, and under it is the link it will
+  get (`acme.papertwig.link/contact-us`; `-2` when taken). **New waitlist** on the Overview opens
+  the same row, already named. The link never changes,
   even after a rename. **Create form** opens the builder.
 - **Builder tabs:** Build, Logic, Settings, Share, Responses, Analytics (and Waitlist for a
   waitlist).

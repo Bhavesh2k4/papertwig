@@ -60,6 +60,58 @@ const percent = (part: number, whole: number) =>
 
 const total = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
 
+/** Both periods' days in `all` as one row of counts; days outside them are left out. */
+function series<R extends { day: string }>(
+  all: readonly string[],
+  rows: readonly R[],
+  n: (row: R) => number,
+): number[] {
+  const at = new Map(all.map((day, i) => [day, i]));
+  const out = all.map(() => 0);
+  for (const row of rows) {
+    const i = at.get(row.day);
+    if (i !== undefined) out[i] = (out[i] ?? 0) + n(row);
+  }
+  return out;
+}
+
+/** A row of counts over both periods, `days` long each, as a figure. */
+const counted = (values: number[], days: number): Figure => ({
+  now: total(values.slice(days)),
+  before: total(values.slice(0, days)),
+  days: values.slice(days),
+  previous: values.slice(0, days),
+});
+
+/** One count over the last `days` days beside the days before: a project's card. */
+export const countFigure = (now: Date, days: number, rows: readonly DayCount[]): Figure =>
+  counted(
+    series(lastDays(now, days * 2), rows, (r) => r.n),
+    days,
+  );
+
+/** One form's last `days` days: responses beside the days before, visits, and how many finished. */
+export function formFigures(
+  now: Date,
+  days: number,
+  formId: string,
+  data: { responses: readonly FormDay[]; visits: readonly FormVisitsDay[] },
+): { responses: Figure; visits: number; completion: number | null } {
+  const shown = lastDays(now, days);
+  const mine = data.visits.filter((v) => v.formId === formId);
+  const sum = (key: "views" | "starts" | "completions") =>
+    total(series(shown, mine, (v) => v[key]));
+  return {
+    responses: countFigure(
+      now,
+      days,
+      data.responses.filter((r) => r.formId === formId),
+    ),
+    visits: sum("views"),
+    completion: percent(sum("completions"), sum("starts")),
+  };
+}
+
 export function projectOverview(input: {
   now: Date;
   days: number;
@@ -71,48 +123,20 @@ export function projectOverview(input: {
 }): Overview {
   const { days, forms } = input;
   const all = lastDays(input.now, days * 2);
-  const at = new Map(all.map((day, i) => [day, i]));
-  /** Both periods' days as one row of counts; days outside them are left out. */
-  const series = <R extends { day: string }>(rows: readonly R[], n: (row: R) => number) => {
-    const out = all.map(() => 0);
-    for (const row of rows) {
-      const i = at.get(row.day);
-      if (i !== undefined) out[i] = (out[i] ?? 0) + n(row);
-    }
-    return out;
-  };
-  const counted = (values: number[]): Figure => ({
-    now: total(values.slice(days)),
-    before: total(values.slice(0, days)),
-    days: values.slice(days),
-    previous: values.slice(0, days),
-  });
 
   const waitlists = new Set(forms.filter((f) => f.waitlist).map((f) => f.id));
   const n = (row: { n: number }) => row.n;
-  const part = (rows: FormDay[]) => counted(series(rows, n));
-  const starts = series(input.visits, (v) => v.starts);
-  const completions = series(input.visits, (v) => v.completions);
+  const part = (rows: readonly DayCount[]) => counted(series(all, rows, n), days);
+  const starts = series(all, input.visits, (v) => v.starts);
+  const completions = series(all, input.visits, (v) => v.completions);
   const rates = all.map((_, i) => percent(completions[i] ?? 0, starts[i] ?? 0));
   const rate = (from: number, to: number) =>
     percent(total(completions.slice(from, to)), total(starts.slice(from, to)));
 
   const rows = forms
     .map((f): FormRow => {
-      const mine = input.visits.filter((v) => v.formId === f.id);
-      const sum = (key: "views" | "starts" | "completions") =>
-        total(series(mine, (v) => v[key]).slice(days));
-      return {
-        ...f,
-        visits: sum("views"),
-        responses: total(
-          series(
-            input.responses.filter((r) => r.formId === f.id),
-            n,
-          ).slice(days),
-        ),
-        completion: percent(sum("completions"), sum("starts")),
-      };
+      const { responses, visits, completion } = formFigures(input.now, days, f.id, input);
+      return { ...f, visits, responses: responses.now ?? 0, completion };
     })
     .filter((f) => f.live || f.visits > 0 || f.responses > 0)
     .sort(
@@ -122,8 +146,11 @@ export function projectOverview(input: {
 
   return {
     dates: all.slice(days),
-    visits: counted(series(input.visits, (v) => v.views)),
-    responses: counted(series(input.responses, n)),
+    visits: counted(
+      series(all, input.visits, (v) => v.views),
+      days,
+    ),
+    responses: part(input.responses),
     forms: part(input.responses.filter((r) => !waitlists.has(r.formId))),
     waitlist: part(input.responses.filter((r) => waitlists.has(r.formId))),
     completion: {
@@ -132,8 +159,8 @@ export function projectOverview(input: {
       days: rates.slice(days),
       previous: rates.slice(0, days),
     },
-    ideas: counted(series(input.ideas, n)),
-    testimonials: counted(series(input.testimonials, n)),
+    ideas: part(input.ideas),
+    testimonials: part(input.testimonials),
     rows,
   };
 }

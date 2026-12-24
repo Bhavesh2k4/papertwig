@@ -37,33 +37,29 @@ export async function openWith(trigger: Locator, opened: Locator): Promise<void>
 /** Opens the "New project" card on the projects page, unless it is open already. */
 export async function openNewProject(page: Page): Promise<void> {
   const name = projectName(page);
-  const button = page.getByRole("button", { name: "New project" });
-  // An empty workspace's page is the form itself; otherwise "New project" opens it.
-  await expect(name.or(button).first()).toBeVisible();
+  const link = page.getByRole("main").getByRole("link", { name: "New project" });
+  // A new workspace's page has the card open; otherwise "New project" opens it.
+  await expect(name.or(link).first()).toBeVisible();
   if (await name.isVisible()) return;
-  await openWith(button, name);
+  await openWith(link, name);
 }
 
 /**
- * Opens the "New form" dialog on the forms page and returns it: from the header button,
- * or from the empty state's button while the project has no form (one of them shows).
+ * Opens the "New form" row on the forms page and returns it: from the header's link, or from
+ * the empty state's while the project has no form (one of them shows).
  */
 export async function openNewForm(page: Page): Promise<Locator> {
-  const dialog = page.getByRole("dialog", { name: "New form" });
-  await openWith(page.getByRole("button", { name: "New form", exact: true }), dialog);
-  return dialog;
+  const row = page.getByRole("form", { name: "New form" });
+  await openWith(page.getByRole("link", { name: "New form", exact: true }), row);
+  return row;
 }
 
-/**
- * Opens "New waitlist" on the project's Overview and returns it. The Overview is loaded
- * afresh: the one the create-project redirect lands on renders again about 200ms later,
- * which would close a dialog opened on it.
- */
+/** Opens "New waitlist" from the project's Overview, in its Forms, and returns it. */
 export async function openNewWaitlist(page: Page, project: string): Promise<Locator> {
   await page.goto(`${app}/dashboard/projects/${project}`);
-  const dialog = page.getByRole("dialog", { name: "New waitlist" });
-  await openWith(page.getByRole("button", { name: "New waitlist" }), dialog);
-  return dialog;
+  const row = page.getByRole("form", { name: "New waitlist" });
+  await openWith(page.getByRole("link", { name: "New waitlist" }), row);
+  return row;
 }
 
 /** A new project and a form in it called `name`; ends in the builder. */
@@ -199,4 +195,35 @@ export async function humanChecked(visitor: Page): Promise<void> {
   await expect(visitor.locator("input[name=cf-turnstile-response]")).toHaveValue(/.+/, {
     timeout: 15_000,
   });
+}
+
+/** The UTC day `ago` days before today. */
+export const day = (ago: number) =>
+  new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+
+/** `n` responses at noon UTC, `ago` days before today. */
+export async function addResponses(formId: string, ago: number, n: number, status = "accepted") {
+  await query(
+    `insert into submission (id, workspace_id, created_at, form_id, version_id, answers, hidden,
+       status, counted, alerted_at)
+     select gen_random_uuid(), f.workspace_id, $2::timestamptz + g * interval '1 second', f.id,
+       f.published_version_id, '{}', '{}', $4, true, now()
+     from form f, generate_series(1, $3::int) g where f.id = $1`,
+    [formId, `${day(ago)}T12:00:00Z`, n, status],
+  );
+}
+
+/** One day's visits, as the hourly rollup would store them. */
+export async function addVisits(
+  formId: string,
+  ago: number,
+  views: number,
+  starts: number,
+  done: number,
+) {
+  await query(
+    `insert into stats_daily (workspace_id, resource_type, resource_id, day, views, starts, completions, questions)
+     select workspace_id, 'form', id, $2, $3, $4, $5, '{}' from form where id = $1`,
+    [formId, day(ago), views, starts, done],
+  );
 }

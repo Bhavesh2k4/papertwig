@@ -1,10 +1,9 @@
 "use client";
 
 import type { Figure } from "@papertwig/core/overview";
-import { figureChange } from "@papertwig/core/overview";
 import { cn } from "@papertwig/ui/lib/utils";
-import { ArrowDownRightIcon, ArrowUpRightIcon, MinusIcon } from "lucide-react";
 import { useState } from "react";
+import { FigureChange } from "../../../figure-change";
 import { OverviewChart, type Part } from "./overview-chart";
 
 const number = new Intl.NumberFormat("en-GB");
@@ -62,7 +61,7 @@ export function OverviewNumbers({
               <span className="text-2xl leading-tight font-semibold tracking-[-0.02em]">
                 {f.now === null ? "—" : `${number.format(f.now)}${f.percent ? "%" : ""}`}
               </span>
-              <Change figure={f} />
+              <FigureChange figure={f} percent={f.percent} />
             </span>
             <span className="mt-1 block text-xs text-subtle-foreground">{f.note}</span>
           </button>
@@ -73,19 +72,5 @@ export function OverviewNumbers({
         <OverviewChart key={open.label} dates={dates} figure={open} />
       ) : null}
     </section>
-  );
-}
-
-/** "↗ 48%": how a figure moved since the period before; for a share, 69% to 72% is 3%. */
-function Change({ figure }: { figure: NumbersFigure }) {
-  const change = figureChange(figure, figure.percent);
-  if (change === null) return null;
-  const Icon = change > 0 ? ArrowUpRightIcon : change < 0 ? ArrowDownRightIcon : MinusIcon;
-  return (
-    <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
-      <Icon aria-hidden className={cn("size-3", change > 0 && "text-success")} />
-      {number.format(Math.abs(change))}%
-      <span className="sr-only">{change < 0 ? " less" : " more"} than the period before</span>
-    </span>
   );
 }

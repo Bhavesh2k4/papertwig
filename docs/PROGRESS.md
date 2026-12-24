@@ -39,6 +39,17 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: All projects, the Forms list and creating in them, 2026-12-24
+
+- Both picked live by the owner, each from three: a card per project with its last 30 days, and a
+  row per form with the same line, how many finished and the newest response. New form, New waitlist
+  and New project then lost their dialogs: they open as a row or card in those lists. Why: DECISIONS.
+  No schema change or dependency.
+- Looked at with made-up rows in a local test account, at 390px and 1440px. Not looked at: a card
+  with its own active domain, and a Closed form's row.
+- Known: a form's all-time count is not shown anywhere now.
+- `pnpm test` 2,476, `pnpm test:db` 759, full `pnpm e2e` 210 passed.
+
 ## Phase 10: a project's Overview, 2026-12-24
 
 - Picked live by the owner in two rounds: five figures with a chart (7, 30 or 90 days beside the
