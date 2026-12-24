@@ -8,11 +8,11 @@ ChatGPT runs wait for the owner.
 
 ## Slices
 
-1. **Competitor prices.** Done 2026-12-23: 29 tools, `docs/research/microeconomics.md`
-   section 2.
+1. **Competitor prices.** Done 2026-12-23: 29 tools. The owner removed the research
+   files on 2026-12-24; they are in git's history (`docs/research/`).
 
-2. **Costs and limits.** Done 2026-12-23: the same file, sections 3 to 10. The owner approved
-   its table the same day.
+2. **Costs and limits.** Done 2026-12-23, in the same files. The owner approved the table the
+   same day.
 
 3. **New prices and limits.** Built 2026-12-23 (DECISIONS): `plans.ts`, the pricing page, the
    Plan page and PRODUCT.md "Plans". Form passwords and QR code design are on every plan; Free
@@ -46,7 +46,7 @@ ChatGPT runs wait for the owner.
          its checks (DMARC). Send yourself a sign-in link afterwards: it arrives, and Gmail's
          "Show original" says DMARC PASS.
    - [ ] **Daily limit.** Manage account › Settings › Limits. Our busiest day at 100 users is
-         about 1,000 emails (microeconomics.md section 5). Below that, choose Request increase.
+         about 1,000 emails. Below that, choose Request increase.
    - If Cloudflare won't allow about 1,000 a day by launch: Resend at $20 a month.
 
 5. **Release what a limit held back.** Built 2026-12-24 (PRODUCT.md "Past a limit",

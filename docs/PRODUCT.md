@@ -152,9 +152,8 @@ disposable email domains.
 
 ## Plans
 
-Prices set by the owner on 2026-12-23, limits on 2026-12-24 (Phase 9; DECISIONS), from
-`docs/research/microeconomics.md`: 29 rivals' prices, what each event costs us, and 1 to
-10,000 users. To change one, change `plans.ts` and this table; a price also changes on its
+Prices set by the owner on 2026-12-23, limits on 2026-12-24 (Phase 9; DECISIONS).
+To change one, change `plans.ts` and this table; a price also changes on its
 product in Dodo, and people already paying keep the price they bought at (DECISIONS
 2026-12-23).
 
