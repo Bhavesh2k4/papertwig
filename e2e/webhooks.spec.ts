@@ -252,6 +252,14 @@ test("a webhook sends all forms or only those chosen, from either page", async (
   await page.goto(WEBHOOKS);
   await expect(card.getByTestId("webhook-events")).toHaveText("Form responses (no forms chosen)");
 
+  // Two more: one off for the workspace, so its line stays dashed, one with no forms chosen.
+  await query(
+    `insert into webhook_endpoint (id, workspace_id, url, secret, active, all_forms)
+     values (gen_random_uuid(), $1, 'https://old.example.com/in', $2::jsonb, false, true),
+            (gen_random_uuid(), $1, 'https://hooks.example.com/crm', $2::jsonb, true, false)`,
+    [ws, SEALED],
+  );
+
   // Back to all forms; then leaving Alpha out from its settings keeps Beta.
   await card.getByRole("button", { name: "Choose events" }).click();
   await dialog.getByRole("switch", { name: /All forms/ }).click();
@@ -264,7 +272,15 @@ test("a webhook sends all forms or only those chosen, from either page", async (
       name: "Webhooks",
     })
     .click();
-  await expect(page.getByText("Sends all forms.", { exact: false })).toBeVisible();
+  const row = page.getByRole("listitem").filter({ hasText: "/papertwig" });
+  await expect(row.getByText("All forms", { exact: true })).toBeVisible();
+  const old = page.getByRole("switch", { name: "https://old.example.com/in" });
+  await expect(old).toBeChecked();
+  await expect(old).toHaveAccessibleDescription(/^Not sending/);
+  await expect(
+    page.getByRole("switch", { name: "https://hooks.example.com/crm" }),
+  ).not.toBeChecked();
+  await page.screenshot({ path: "test-results/form-webhooks-wired-1440.png" });
   await page.setViewportSize(PHONE);
   await page.screenshot({ path: "test-results/form-webhooks-390.png" });
   await page.setViewportSize({ width: 1440, height: 900 });

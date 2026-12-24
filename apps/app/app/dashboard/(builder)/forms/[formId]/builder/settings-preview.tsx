@@ -5,20 +5,19 @@ import { settingsOf } from "@papertwig/core/form-access";
 import { setSettings } from "@papertwig/core/form-edit";
 import { FORM_LIMITS as L } from "@papertwig/core/form-rules";
 import { hasFeature, type PlanKey } from "@papertwig/core/plans";
-import { Input } from "@papertwig/ui/components/input";
-import { Label } from "@papertwig/ui/components/label";
-import { Textarea } from "@papertwig/ui/components/textarea";
-import { ImageIcon } from "lucide-react";
-import { useId } from "react";
+import { cn } from "@papertwig/ui/lib/utils";
+import { GlobeIcon } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
 import type { Edit } from "./builder";
 import { HelpTip } from "./controls";
 import { pictureUrl, useBuilderFiles } from "./files";
 import { UploadRow } from "./picture-slot";
+import { fieldLook } from "./setting-row";
 import { UpgradeTag } from "./upgrade-tag";
 
-// Settings › Link preview (owner's builder mockups): what a shared link shows in chats and
-// social posts, with the card it makes beside it. The share image and favicon need
-// paid plans. Takes effect when the form is published.
+// Settings › Link preview (owner's pick, 2026-12-25): what a shared link shows, set on one side,
+// with the card and the browser tab it makes on the other. The share image and favicon need a
+// paid plan, so without one the preview leaves them out, as the live page does.
 export function PreviewSettings({
   name,
   draft,
@@ -40,105 +39,192 @@ export function PreviewSettings({
   const image = hasFeature(plan, "previewImage");
   const favicon = hasFeature(plan, "favicon");
   const title = p.title || name;
+  const host = hostOf(url);
   const id = useId();
-  const field = "border-input/50 text-[0.8125rem] md:text-[0.8125rem]";
   return (
-    <section aria-labelledby={`${id}-h`} className="grid gap-2.5">
-      <h3 id={`${id}-h`} className="text-[0.9375rem] font-semibold">
-        Link preview
-      </h3>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="rounded-xl border border-border bg-card py-1">
-          <div className="grid gap-2 px-5 pt-3.5 pb-1.5">
-            <Label htmlFor={`${id}-t`} className="inline-flex items-center gap-1.5">
-              Title
-              <HelpTip label="Title">Leave empty to use the form's name.</HelpTip>
-            </Label>
-            <Input
-              id={`${id}-t`}
-              value={p.title ?? ""}
-              placeholder={name}
-              maxLength={L.previewTitleChars}
-              className={`h-9 ${field}`}
-              onChange={(e) =>
-                set({ title: e.target.value.trim() === "" ? undefined : e.target.value })
-              }
-            />
-          </div>
-          <div className="grid gap-2 px-5 pt-1.5 pb-3.5">
-            <Label htmlFor={`${id}-d`}>Description</Label>
-            <Textarea
-              id={`${id}-d`}
-              value={p.description ?? ""}
-              placeholder="Optional"
-              maxLength={L.previewDescriptionChars}
-              className={`min-h-[72px] ${field}`}
-              onChange={(e) =>
-                set({ description: e.target.value.trim() === "" ? undefined : e.target.value })
-              }
-            />
-          </div>
-          <div className="border-t border-border px-5 py-2.5">
-            <UploadRow
-              label="Share image"
-              tag={
-                <>
-                  {image ? null : <UpgradeTag feature="share image" />}
-                  <HelpTip label="Share image">1200 × 630 pixels looks best.</HelpTip>
-                </>
-              }
-              imageId={p.imageId}
-              disabled={!image}
-              onChange={(imageId) => set({ imageId })}
-            />
-          </div>
-          <div className="border-t border-border px-5 py-2.5">
-            <UploadRow
-              label="Favicon"
-              tag={
-                <>
-                  {favicon ? null : <UpgradeTag feature="favicon" />}
-                  <HelpTip label="Favicon">A square picture, shown in the browser tab.</HelpTip>
-                </>
-              }
-              imageId={p.faviconId}
-              disabled={!favicon}
-              onChange={(faviconId) => set({ faviconId })}
-            />
-          </div>
+    <div className="grid overflow-hidden rounded-sm border border-border bg-card @3xl:grid-cols-2">
+      <section aria-labelledby={`${id}-details`}>
+        <Head id={`${id}-details`}>Details</Head>
+        <div className={row}>
+          <label htmlFor={`${id}-t`} className="text-sm font-medium">
+            Title
+          </label>
+          <TitleInput
+            id={`${id}-t`}
+            title={title}
+            onChange={(t) => set({ title: t.trim() === "" || t === name ? undefined : t })}
+          />
         </div>
-        <figure
-          aria-label="How the link looks"
-          className="m-0 overflow-hidden rounded-xl border border-border bg-card"
-        >
-          {p.imageId ? (
-            <img
-              src={pictureUrl(files, p.imageId)}
-              alt=""
-              className="h-[178px] w-full border-b border-border object-cover"
-            />
-          ) : (
-            <div
-              aria-hidden
-              className="grid h-[178px] place-items-center border-b border-border bg-sidebar text-subtle-foreground"
-            >
-              <ImageIcon className="size-6" />
-            </div>
-          )}
-          <figcaption className="grid gap-0.5 px-4 py-3.5">
-            <span className="truncate text-[11px] tracking-[0.04em] text-subtle-foreground uppercase">
-              {hostOf(url)}
-            </span>
-            <span className="mt-0.5 truncate text-base font-semibold">{title}</span>
-            {p.description ? (
-              <span className="line-clamp-2 text-[0.8125rem] text-muted-foreground">
-                {p.description}
-              </span>
-            ) : null}
-          </figcaption>
-        </figure>
+        <div className={row}>
+          <label htmlFor={`${id}-d`} className="text-sm font-medium">
+            Description
+          </label>
+          <textarea
+            id={`${id}-d`}
+            value={p.description ?? ""}
+            maxLength={L.previewDescriptionChars}
+            placeholder="Optional"
+            onChange={(e) =>
+              set({ description: e.target.value.trim() === "" ? undefined : e.target.value })
+            }
+            className={cn(fieldLook, "field-sizing-content h-auto min-h-[62px] resize-none py-2")}
+          />
+        </div>
+        <div className={row}>
+          <UploadRow
+            label={<span className="font-medium">Share image</span>}
+            tag={
+              <>
+                <HelpTip label="Share image">1200 × 630 pixels looks best.</HelpTip>
+                {image ? null : <UpgradeTag feature="share image" />}
+              </>
+            }
+            imageId={p.imageId}
+            thumbnail={false}
+            disabled={!image}
+            onChange={(imageId) => set({ imageId })}
+          />
+        </div>
+        <div className={row}>
+          <UploadRow
+            label={<span className="font-medium">Favicon</span>}
+            tag={
+              <>
+                <HelpTip label="Favicon">The small square picture in the browser tab.</HelpTip>
+                {favicon ? null : <UpgradeTag feature="favicon" />}
+              </>
+            }
+            imageId={p.faviconId}
+            thumbnail={false}
+            disabled={!favicon}
+            onChange={(faviconId) => set({ faviconId })}
+          />
+        </div>
+      </section>
+      <section
+        aria-labelledby={`${id}-preview`}
+        className="flex flex-col border-border @max-3xl:border-t @3xl:border-l"
+      >
+        <Head id={`${id}-preview`}>Preview</Head>
+        <div className="grid flex-1 content-center justify-items-center gap-5 bg-background p-6 *:w-full *:max-w-[380px]">
+          <LinkCard
+            host={host}
+            title={title}
+            description={p.description}
+            image={image && p.imageId ? pictureUrl(files, p.imageId) : undefined}
+          />
+          <BrowserTab
+            host={host}
+            title={title}
+            favicon={favicon && p.faviconId ? pictureUrl(files, p.faviconId) : undefined}
+          />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+const row = "grid gap-2 border-border px-5 py-4 not-last:border-b";
+
+function Head({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <h3
+      id={id}
+      className="flex min-h-12 items-center border-b border-border bg-background px-5 text-sm font-semibold"
+    >
+      {children}
+    </h3>
+  );
+}
+
+/** Starts as the form's name, and goes back to it when left empty. */
+function TitleInput({
+  id,
+  title,
+  onChange,
+}: {
+  id: string;
+  title: string;
+  onChange: (title: string) => void;
+}) {
+  const [typing, setTyping] = useState<string | null>(null);
+  return (
+    <input
+      id={id}
+      value={typing ?? title}
+      maxLength={L.previewTitleChars}
+      onChange={(e) => {
+        setTyping(e.target.value);
+        onChange(e.target.value);
+      }}
+      onBlur={() => setTyping(null)}
+      className={cn(fieldLook, "w-full")}
+    />
+  );
+}
+
+/** The card a chat or a post makes of the link; the picture on top, if there is one. */
+function LinkCard({
+  host,
+  title,
+  description,
+  image,
+}: {
+  host: string;
+  title: string;
+  description: string | undefined;
+  image: string | undefined;
+}) {
+  return (
+    <div className="overflow-hidden rounded-sm border border-border bg-card">
+      {image ? (
+        <img
+          src={image}
+          alt="Shown with the link"
+          className="aspect-[1200/630] w-full border-b border-border object-cover"
+        />
+      ) : null}
+      <div className="grid gap-0.5 px-3.5 py-3">
+        <span className="truncate text-xs text-subtle-foreground">{host}</span>
+        <span className="line-clamp-2 text-sm font-semibold break-words">{title}</span>
+        {description ? (
+          <span className="line-clamp-2 text-[0.8125rem] break-words text-muted-foreground">
+            {description}
+          </span>
+        ) : null}
       </div>
-    </section>
+    </div>
+  );
+}
+
+/** The top of a browser window with the form open. */
+function BrowserTab({
+  host,
+  title,
+  favicon,
+}: {
+  host: string;
+  title: string;
+  favicon: string | undefined;
+}) {
+  return (
+    <div aria-hidden className="overflow-hidden rounded-sm border border-border bg-muted">
+      <div className="px-2 pt-2">
+        <div className="flex h-8 w-fit max-w-[210px] items-center gap-2 rounded-t-sm border border-b-0 border-border bg-card px-3 text-xs">
+          {favicon ? (
+            <img src={favicon} alt="" className="size-4 shrink-0 rounded-[3px] object-cover" />
+          ) : (
+            <GlobeIcon className="size-4 shrink-0 text-subtle-foreground" />
+          )}
+          <span className="truncate">{title}</span>
+        </div>
+      </div>
+      <div className="border-t border-border bg-card px-3 py-2">
+        <div className="truncate rounded-sm bg-muted px-2.5 py-1 text-xs text-muted-foreground">
+          {host}
+        </div>
+      </div>
+    </div>
   );
 }
 

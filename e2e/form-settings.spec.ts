@@ -10,6 +10,7 @@ import {
   publish,
   saved,
   signIn,
+  subscribe,
   visit,
 } from "./form-helpers";
 
@@ -199,6 +200,63 @@ test("on a phone the settings are a list with no sideways scroll", async ({ page
     Math.max(...[...el.querySelectorAll("*")].map((e) => e.getBoundingClientRect().right)),
   );
   expect(right).toBeLessThanOrEqual(PHONE.width);
+});
+
+// Settings › Link preview (Phase 10): what is set shows beside it and in the live page's head.
+test("the link preview is what the live page tells other sites", async ({ page, context }) => {
+  await signIn(page);
+  await subscribe(page);
+  const { host } = await newForm(page, "Visit");
+  await addQuestion(page, "Short text", "Your name");
+  await openTab(page, "Settings");
+  await page.getByRole("button", { name: "Link preview" }).click();
+  const preview = page.getByRole("region", { name: "Preview", exact: true });
+
+  // The title starts as the form's name, and goes back to it when left empty.
+  const title = page.getByRole("textbox", { name: "Title" });
+  await expect(title).toHaveValue("Visit");
+  await title.fill("");
+  await expect(title).toHaveValue("");
+  await title.blur();
+  await expect(title).toHaveValue("Visit");
+  await title.fill("How was your visit?");
+  await page.getByRole("textbox", { name: "Description" }).fill("Four short questions.");
+  await expect(preview).toContainText("How was your visit?");
+  await expect(preview).toContainText("Four short questions.");
+
+  // Real pictures: a wide one and a square one, drawn by the browser.
+  const art = await context.newPage();
+  await art.setContent('<body style="background: linear-gradient(tan 60%, darkolivegreen 60%)">');
+  await art.setViewportSize({ width: 1200, height: 630 });
+  const wide = await art.screenshot();
+  await art.setViewportSize({ width: 64, height: 64 });
+  const square = await art.screenshot();
+  await art.close();
+  const files = page.locator("input[type=file]");
+  await files.nth(0).setInputFiles({ name: "wide.png", mimeType: "image/png", buffer: wide });
+  await files.nth(1).setInputFiles({ name: "icon.png", mimeType: "image/png", buffer: square });
+  await expect(preview.locator("img")).toHaveCount(2);
+  for (const img of await preview.locator("img").all()) {
+    await expect
+      .poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBeGreaterThan(0);
+  }
+  await saved(page);
+  await page.screenshot({ path: "test-results/form-link-preview-1440.png" });
+  await page.setViewportSize(PHONE);
+  await page.screenshot({ path: "test-results/form-link-preview-390.png", fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await publish(page);
+
+  const visitor = await visit(context, `${host}/visit`);
+  await expect(visitor).toHaveTitle("How was your visit?");
+  const meta = (key: string) =>
+    visitor.locator(`meta[property="${key}"], meta[name="${key}"]`).first();
+  await expect(meta("og:description")).toHaveAttribute("content", "Four short questions.");
+  await expect(meta("og:image")).toHaveAttribute("content", /\/files\/[0-9a-f-]{36}$/);
+  await expect(meta("twitter:card")).toHaveAttribute("content", "summary_large_image");
+  await expect(visitor.locator('link[rel="icon"]').first()).toHaveAttribute("href", /\/files\//);
+  await visitor.close();
 });
 
 // Settings › Hidden fields & variables (Phase 10): the link made from a typed value, and both

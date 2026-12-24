@@ -73,11 +73,7 @@ export function SettingsTab(props: {
           aria-label={label}
           className={cn(
             "grid grid-cols-[minmax(0,1fr)] content-start gap-7 px-10 pt-7 pb-16 max-md:px-4 max-md:pt-5",
-            section === "general"
-              ? "mx-auto max-w-[1100px]"
-              : section === "emails" || section === "access" || section === "fields"
-                ? "max-w-[1040px]"
-                : "max-w-[820px]",
+            section === "general" ? "mx-auto max-w-[1100px]" : "max-w-[1040px]",
           )}
         >
           {section === "general" ? (
@@ -107,7 +103,7 @@ export function SettingsTab(props: {
           ) : section === "fields" ? (
             <FieldSettings draft={draft} edit={edit} url={props.url} onLogic={props.onLogic} />
           ) : section === "webhooks" ? (
-            <WebhookSettings formId={props.formId} webhooks={props.webhooks} />
+            <WebhookSettings formId={props.formId} name={props.name} webhooks={props.webhooks} />
           ) : (
             <PreviewSettings
               name={props.name}

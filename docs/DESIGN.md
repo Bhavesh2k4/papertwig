@@ -319,6 +319,9 @@ lands in that tool after sign-in.
   "Visitors" and "Embedding". Sides and columns stack when narrow, and a control goes under its note when it
   does not fit beside it. Hidden fields & variables is one frame in two sides, each with its (?) by
   the heading, a one-line example, then a row per field; a hidden field's row makes the link to share.
+  Link preview is one frame in two sides, "Details" and "Preview": the link's card and the browser
+  tab, drawn as they will be. Webhooks is this form's "New response" wired to each webhook's box:
+  a solid line sends, a dashed one does not; on a phone the boxes hang under it.
 - A setting the plan lacks has a small "Upgrade" link to Settings › Plan and usage, never a plan's
   name (owner, 2026-12-25); a member, who cannot change the plan, reads "Paid plans". What is not
   built yet says "Coming soon".

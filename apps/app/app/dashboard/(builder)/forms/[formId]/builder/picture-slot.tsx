@@ -190,12 +190,15 @@ export function UploadRow({
   onChange,
   disabled,
   tag,
+  thumbnail = true,
 }: {
   label: React.ReactNode;
   imageId: string | undefined;
   onChange: (imageId: string | undefined) => void;
   disabled?: boolean;
   tag?: React.ReactNode;
+  /** Off where the picture already shows beside the row. */
+  thumbnail?: boolean;
 }) {
   const { files, input, busy, message, messageId, fileInput } = usePicture(onChange);
   const labelId = useId();
@@ -207,7 +210,7 @@ export function UploadRow({
           {tag}
         </span>
         <span className="flex items-center gap-2">
-          {imageId ? (
+          {thumbnail && imageId ? (
             <img
               src={pictureUrl(files, imageId)}
               alt=""

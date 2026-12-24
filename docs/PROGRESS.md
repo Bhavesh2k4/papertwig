@@ -39,6 +39,16 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: Settings › Link preview and Webhooks, 2026-12-25
+
+- Each picked live by the owner from three. Nothing they do changed, except that Link preview's
+  title starts as the form's name. That finishes a form's Settings. Why: DECISIONS. No migration or
+  dependency.
+- Looked at at 390px and 1440px. New browser test: the live page's title, description, share image
+  and favicon are what was set.
+- `pnpm test` 2,503 and full `pnpm e2e` 218 passed; `pnpm test:db` 761 before these two, which
+  change no query.
+
 ## Phase 10: Settings › Hidden fields & variables, 2026-12-25
 
 - Picked live by the owner from three. A hidden field's row makes the link to share; a variable's
@@ -47,7 +57,8 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
   (`submission.variables`, default `{}`), **applied locally only**. No dependency or env variable.
 - Looked at at 390px and 1440px.
 - `pnpm test` 2,503 (five timed out beside the type check and passed on their own), `pnpm test:db`
-  761. The new browser test passes; the full `pnpm e2e` on this version was still running at the commit.
+  761. Full `pnpm e2e` 216 of 217: `feedback-webhooks` failed once and passed 3 of 3 when run again;
+  its message was not kept, so the cause is not known.
 
 ## Phase 10: the thank-you email's editor, 2026-12-25
 

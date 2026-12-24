@@ -2,6 +2,18 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-25: A form's Link preview and Webhooks settings (Phase 10)
+
+- **Owner's pick of three, live, for each.** Link preview: what you set beside how the link and the
+  browser tab will look. Webhooks: the form wired to each webhook, so what sends and what does not
+  shows without reading.
+- The preview shows only what the live page will: no picture box when there is no share image, and
+  none for one the plan no longer includes.
+- The title starts as the form's name instead of an empty box that means it (an empty field never
+  stands for a setting).
+- A webhook that is on for this form but off for the workspace, or over the plan, has a dashed
+  line and says "Not sending".
+
 ## 2026-12-25: Hidden fields and variables, and scores are kept (Phase 10)
 
 - **Owner's pick of three, live:** hidden fields on one side, variables on the other, each with a small
