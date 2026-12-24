@@ -1,0 +1,160 @@
+// A project's Overview (Phase 10): figures and daily series over the last 7, 30 or 90 days,
+// beside the same number of days before. Days are UTC, as in a form's analytics. Pure: the
+// counts come from db overview.ts. "Responses" is every form's, waitlist signups included, as
+// in the plan's limit; visits, starts and completions come from stats_daily (approximate).
+
+export type FormDay = { formId: string; day: string; n: number };
+export type FormVisitsDay = {
+  formId: string;
+  day: string;
+  views: number;
+  starts: number;
+  completions: number;
+};
+export type DayCount = { day: string; n: number };
+export type OverviewForm = { id: string; name: string; waitlist: boolean; live: boolean };
+
+/** One figure: its total now and before (null: nothing to work it out from), and each day. */
+export type Figure = {
+  now: number | null;
+  before: number | null;
+  days: (number | null)[];
+  previous: (number | null)[];
+};
+
+export type FormRow = OverviewForm & {
+  visits: number;
+  responses: number;
+  completion: number | null;
+};
+
+export type Overview = {
+  /** The days shown (YYYY-MM-DD), oldest first; `previous` in a figure lines up with them. */
+  dates: string[];
+  visits: Figure;
+  responses: Figure;
+  /** The two parts of `responses`; they add up to it. */
+  forms: Figure;
+  waitlist: Figure;
+  /** Completions out of starts, in whole percent. */
+  completion: Figure;
+  ideas: Figure;
+  testimonials: Figure;
+  /** Forms that are live or had visits or responses, most responses first. */
+  rows: FormRow[];
+};
+
+const DAY = 86_400_000;
+
+/** `count` UTC days (YYYY-MM-DD) ending today, oldest first. */
+export function lastDays(now: Date, count: number): string[] {
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return Array.from({ length: count }, (_, i) =>
+    new Date(today - (count - 1 - i) * DAY).toISOString().slice(0, 10),
+  );
+}
+
+/** `part` of `whole` in whole percent, at most 100 (blocked events can skew it). */
+const percent = (part: number, whole: number) =>
+  whole === 0 ? null : Math.min(100, Math.round((part / whole) * 100));
+
+const total = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+
+export function projectOverview(input: {
+  now: Date;
+  days: number;
+  forms: readonly OverviewForm[];
+  responses: readonly FormDay[];
+  visits: readonly FormVisitsDay[];
+  ideas: readonly DayCount[];
+  testimonials: readonly DayCount[];
+}): Overview {
+  const { days, forms } = input;
+  const all = lastDays(input.now, days * 2);
+  const at = new Map(all.map((day, i) => [day, i]));
+  /** Both periods' days as one row of counts; days outside them are left out. */
+  const series = <R extends { day: string }>(rows: readonly R[], n: (row: R) => number) => {
+    const out = all.map(() => 0);
+    for (const row of rows) {
+      const i = at.get(row.day);
+      if (i !== undefined) out[i] = (out[i] ?? 0) + n(row);
+    }
+    return out;
+  };
+  const counted = (values: number[]): Figure => ({
+    now: total(values.slice(days)),
+    before: total(values.slice(0, days)),
+    days: values.slice(days),
+    previous: values.slice(0, days),
+  });
+
+  const waitlists = new Set(forms.filter((f) => f.waitlist).map((f) => f.id));
+  const n = (row: { n: number }) => row.n;
+  const part = (rows: FormDay[]) => counted(series(rows, n));
+  const starts = series(input.visits, (v) => v.starts);
+  const completions = series(input.visits, (v) => v.completions);
+  const rates = all.map((_, i) => percent(completions[i] ?? 0, starts[i] ?? 0));
+  const rate = (from: number, to: number) =>
+    percent(total(completions.slice(from, to)), total(starts.slice(from, to)));
+
+  const rows = forms
+    .map((f): FormRow => {
+      const mine = input.visits.filter((v) => v.formId === f.id);
+      const sum = (key: "views" | "starts" | "completions") =>
+        total(series(mine, (v) => v[key]).slice(days));
+      return {
+        ...f,
+        visits: sum("views"),
+        responses: total(
+          series(
+            input.responses.filter((r) => r.formId === f.id),
+            n,
+          ).slice(days),
+        ),
+        completion: percent(sum("completions"), sum("starts")),
+      };
+    })
+    .filter((f) => f.live || f.visits > 0 || f.responses > 0)
+    .sort(
+      (a, b) =>
+        b.responses - a.responses || b.visits - a.visits || a.name.localeCompare(b.name, "en"),
+    );
+
+  return {
+    dates: all.slice(days),
+    visits: counted(series(input.visits, (v) => v.views)),
+    responses: counted(series(input.responses, n)),
+    forms: part(input.responses.filter((r) => !waitlists.has(r.formId))),
+    waitlist: part(input.responses.filter((r) => waitlists.has(r.formId))),
+    completion: {
+      now: rate(days, days * 2),
+      before: rate(0, days),
+      days: rates.slice(days),
+      previous: rates.slice(0, days),
+    },
+    ideas: counted(series(input.ideas, n)),
+    testimonials: counted(series(input.testimonials, n)),
+    rows,
+  };
+}
+
+/**
+ * How a count moved, in percent; null with none before, when no percentage is honest. A
+ * `share` is in percent already: its change is the difference.
+ */
+export function figureChange(
+  { now, before }: Pick<Figure, "now" | "before">,
+  share = false,
+): number | null {
+  if (now === null || before === null) return null;
+  if (share) return now - before;
+  if (before === 0) return null;
+  return Math.round(((now - before) / before) * 100);
+}
+
+/** The top of a chart's scale: a round number at or above `n` whose half is whole too. */
+export function chartTop(n: number): number {
+  if (n <= 10) return Math.max(2, Math.ceil(n / 2) * 2);
+  const step = 10 ** Math.floor(Math.log10(n));
+  return ([1, 1.6, 2, 3, 4, 5, 6, 8, 10].find((s) => s * step >= n) ?? 10) * step;
+}

@@ -1,34 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseHomeRange, rangeStart, timeAgo } from "./dashboard.ts";
-
-describe("parseHomeRange", () => {
-  it("keeps a known range and falls back to week", () => {
-    expect(parseHomeRange("month")).toBe("month");
-    expect(parseHomeRange("all")).toBe("all");
-    expect(parseHomeRange("year")).toBe("week");
-    expect(parseHomeRange(undefined)).toBe("week");
-    expect(parseHomeRange(["month"])).toBe("week");
-  });
-});
-
-describe("rangeStart", () => {
-  // Wednesday 2026-12-09 15:30 UTC.
-  const now = new Date("2026-12-09T15:30:00Z");
-  it("starts a week on Monday 00:00 UTC", () => {
-    expect(rangeStart("week", now)?.toISOString()).toBe("2026-12-07T00:00:00.000Z");
-    expect(rangeStart("week", new Date("2026-12-07T00:00:00Z"))?.toISOString()).toBe(
-      "2026-12-07T00:00:00.000Z",
-    );
-    // Sunday belongs to the week that began six days earlier, across a month end.
-    expect(rangeStart("week", new Date("2026-11-01T10:00:00Z"))?.toISOString()).toBe(
-      "2026-10-26T00:00:00.000Z",
-    );
-  });
-  it("starts a month on the 1st and has no start for all", () => {
-    expect(rangeStart("month", now)?.toISOString()).toBe("2026-12-01T00:00:00.000Z");
-    expect(rangeStart("all", now)).toBeNull();
-  });
-});
+import { timeAgo } from "./dashboard.ts";
 
 describe("timeAgo", () => {
   const now = new Date("2026-12-09T15:30:00Z");

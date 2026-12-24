@@ -39,6 +39,21 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: a project's Overview, 2026-12-24
+
+- Picked live by the owner in two rounds: five figures with a chart (7, 30 or 90 days beside the
+  days before), forms compared, what waits, the latest; first steps until a form's first visit.
+  Why, and what "Responses" counts: DECISIONS and HOW-IT-WORKS. No schema change or dependency.
+- Looked at with made-up rows in a local test account, at 390px and 1440px. Not looked at with
+  real data; there is none locally.
+- `pnpm test` 2,472, `pnpm test:db` 758; every app builds. Full `pnpm e2e` on the final code: 205
+  passed, 1 failed (`feedback.spec.ts`, a visitor's comment). Run five more times it failed once.
+- Open, from before this slice: on a Feedback idea's page, "Post comment" clicked before the page's
+  script has loaded reloads the page, loses the comment and puts its text in the address. That is
+  what the test hits. Not fixed here.
+- `held-back.spec.ts` looked for the old Overview's "1 closed · 0 drafts"; it now checks the "forms
+  are closed" banner there.
+
 ## Phase 10: dashboard sidebar, top bar and menus, 2026-12-24
 
 - Picked live by the owner, in rounds: the ink sidebar with sign-in's lines, the framed top bar

@@ -25,6 +25,7 @@
     "./form-qr": "./src/form-qr.ts",
     "./form-stats": "./src/form-stats.ts",
     "./outbox": "./src/outbox.ts",
+    "./overview": "./src/overview.ts",
     "./project": "./src/project.ts",
     "./board-build": "./src/board-build.ts",
     "./wall-build": "./src/wall-build.ts",

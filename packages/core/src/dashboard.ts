@@ -1,28 +1,5 @@
-// Small, framework-free helpers for the dashboard's summaries (UI refresh): the Overview time
-// range, relative times and initials. No Zod, so client components may import it.
-
-export const HOME_RANGES = [
-  { key: "week", label: "this week" },
-  { key: "month", label: "this month" },
-  { key: "all", label: "since you started" },
-] as const;
-
-export type HomeRange = (typeof HOME_RANGES)[number]["key"];
-
-/** The range in a URL query, or "week" for anything else. */
-export function parseHomeRange(value: unknown): HomeRange {
-  return HOME_RANGES.some((r) => r.key === value) ? (value as HomeRange) : "week";
-}
-
-/** Start of the range in UTC: Monday 00:00 for a week, the 1st for a month, null for all. */
-export function rangeStart(range: HomeRange, now: Date): Date | null {
-  if (range === "all") return null;
-  const y = now.getUTCFullYear();
-  const m = now.getUTCMonth();
-  if (range === "month") return new Date(Date.UTC(y, m, 1));
-  const sinceMonday = (now.getUTCDay() + 6) % 7;
-  return new Date(Date.UTC(y, m, now.getUTCDate() - sinceMonday));
-}
+// Small, framework-free helpers for the dashboard's summaries (UI refresh): relative
+// times and initials. No Zod, so client components may import it.
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
