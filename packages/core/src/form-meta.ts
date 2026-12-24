@@ -11,6 +11,7 @@ import { TESTIMONIAL_PATHS } from "./testimonial.ts";
 export const FORM_ERRORS = {
   notFound: "That form no longer exists.",
   projectNotFound: "That project no longer exists.",
+  waitlistExists: "This project already has a waitlist.",
   conflict: "This form was changed in another tab or by someone else. Reload to see it.",
   invalid: "This draft could not be saved. Undo your last change and try again.",
 } as const;

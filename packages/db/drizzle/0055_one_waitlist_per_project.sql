@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "form_project_waitlist_unique" ON "form" USING btree ("project_id") WHERE "form"."kind" = 'waitlist';

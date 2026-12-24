@@ -94,9 +94,9 @@ test("a new user gets a workspace and can create a project", async ({ page }) =>
 
   const slug = newSlug();
   await create(page, "Launch page", ` ${slug.toUpperCase()} `);
-  // A new project opens on its Overview.
+  // A new project opens on its Overview, titled with its name.
   await expect(page).toHaveURL(`${PROJECTS}/${slug}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Overview");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Launch page");
   await page.goto(PROJECTS);
   await expect(rows(page)).toHaveCount(1);
   await expect(list(page)).toContainText("Launch page");

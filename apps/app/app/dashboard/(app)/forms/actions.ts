@@ -62,6 +62,14 @@ export async function createFormAction(_prev: FormState, formData: FormData): Pr
       projectId,
       ...templateForm(template),
     });
+    if (!result.ok && result.error === "waitlist_exists") {
+      return {
+        status: "error",
+        message: FORM_ERRORS.waitlistExists,
+        waitlistId: result.id,
+        values,
+      };
+    }
     if (!result.ok)
       return { status: "error", fields: { projectId: FORM_ERRORS.projectNotFound }, values };
     return result.id;

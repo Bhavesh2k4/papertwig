@@ -7,6 +7,7 @@ import { Button } from "@papertwig/ui/components/button";
 import { DialogClose, DialogTitle } from "@papertwig/ui/components/dialog";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
+import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { FormError } from "../../form-error";
 import { initialState } from "../../form-state";
@@ -74,7 +75,14 @@ export function CreateForm({
         <DialogTitle className="font-display text-2xl leading-none font-extrabold tracking-[-0.03em]">
           {waitlist ? "New waitlist" : "New form"}
         </DialogTitle>
-        <FormError message={state.message ?? state.fields?.projectId} />
+        <FormError message={state.message ?? state.fields?.projectId}>
+          {state.waitlistId ? (
+            <>
+              {" "}
+              <Link href={`/dashboard/forms/${state.waitlistId}`}>Open it</Link>
+            </>
+          ) : null}
+        </FormError>
         <input type="hidden" name="projectId" value={project.id} />
         <input type="hidden" name="template" value={template} />
         <div className="grid gap-2">

@@ -6,7 +6,8 @@ import { listForms } from "@papertwig/db/form";
 import { listProjects } from "@papertwig/db/project";
 import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { Button, buttonVariants } from "@papertwig/ui/components/button";
-import { ExternalLinkIcon, ListOrderedIcon, PlusIcon } from "lucide-react";
+import { cn } from "@papertwig/ui/lib/utils";
+import { ArrowUpRightIcon, ListOrderedIcon, PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { pagesSite } from "@/lib/server.ts";
@@ -22,6 +23,9 @@ export const metadata: Metadata = { title: "Overview" };
 export const dynamic = "force-dynamic";
 
 const number = new Intl.NumberFormat("en-GB");
+
+// The top bar's actions: plain words, no boxes (owner's pick, Phase 10).
+const quiet = "px-2.5 font-medium text-muted-foreground hover:text-foreground";
 
 const card = "rounded-xl border border-border bg-card";
 
@@ -70,31 +74,32 @@ export default async function ProjectOverview({
   const busiest = forms
     .map((f) => ({ id: f.id, name: f.name, n: data.stats.get(f.id)?.responses ?? 0 }))
     .sort((a, b) => b.n - a.n)[0];
-  // One waitlist per project (owner, Phase 5b): once there is one, the button opens it.
+  // One waitlist per project (the database refuses a second).
   const waitlist = forms.find((f) => f.kind === "waitlist");
 
   return (
     <PageFrame
       actions={
-        <>
+        <div className="flex items-center gap-1">
+          {/* The host shows a placeholder until a project can have a site (Phase 11). */}
           <a
             href={`${site.protocol}//${host}`}
             target="_blank"
             rel="noreferrer"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
+            className={cn(buttonVariants({ variant: "ghost" }), quiet)}
           >
-            <ExternalLinkIcon aria-hidden />
-            <span className="sr-only">Visit </span>
-            <span className="font-mono text-[0.8125rem] font-normal max-sm:sr-only">{host}</span>
+            <span className="max-sm:sr-only">View site</span>
             <span className="sr-only"> (opens in a new tab)</span>
+            <ArrowUpRightIcon aria-hidden />
           </a>
           {waitlist ? (
             <Link
-              href={`/dashboard/forms/${waitlist.id}`}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
+              // A draft opens in the builder, a live one on its signups; both are tabs there.
+              href={`/dashboard/forms/${waitlist.id}${waitlist.status === "published" ? "/waitlist" : ""}`}
+              className={cn(buttonVariants({ variant: "ghost" }), quiet)}
             >
               <ListOrderedIcon aria-hidden />
-              <span className="max-sm:sr-only">Open waitlist</span>
+              <span className="max-sm:sr-only">Waitlist</span>
             </Link>
           ) : (
             <NewFormDialog
@@ -103,14 +108,14 @@ export default async function ProjectOverview({
               taken={forms.map((f) => f.slug)}
               template="waitlist"
               trigger={
-                <Button size="sm">
-                  <PlusIcon aria-hidden strokeWidth={2.2} />
+                <Button variant="ghost" className={quiet}>
+                  <PlusIcon aria-hidden />
                   <span className="max-sm:sr-only">New waitlist</span>
                 </Button>
               }
             />
           )}
-        </>
+        </div>
       }
     >
       {data.locked ? (

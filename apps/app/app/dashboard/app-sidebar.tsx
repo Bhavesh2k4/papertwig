@@ -2,54 +2,35 @@
 
 import type { PlanKey } from "@papertwig/core";
 import { Progress } from "@papertwig/ui/components/progress";
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarHeader,
-  SidebarTrigger,
-  useSidebar,
-} from "@papertwig/ui/components/sidebar";
+import { Sidebar, SidebarTrigger, useSidebar } from "@papertwig/ui/components/sidebar";
 import { cn } from "@papertwig/ui/lib/utils";
-import { LogoMark } from "@papertwig/ui/marks";
-import {
-  ArrowRightIcon,
-  ChevronRightIcon,
-  LogOutIcon,
-  PlusIcon,
-  SearchIcon,
-  StarIcon,
-} from "lucide-react";
+import { Logo } from "@papertwig/ui/marks";
+import { LayoutGridIcon, PlusIcon, SearchIcon, StarIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { PolicyLinks } from "../site-footer";
 import { starProjectAction } from "./(app)/projects/actions";
+import { AccountMenu } from "./account-menu";
 import {
-  ACCOUNT_HREF,
   arrangeProjects,
-  isActive,
   meterLevel,
   PROJECTS_HREF,
   parseRecent,
   projectHref,
-  projectPages,
   projectRoute,
   RECENT_COOKIE,
   recentCookie,
 } from "./nav";
-import { ProjectTile } from "./project-tile";
 import { useSearch } from "./search-palette";
 import { rowHover } from "./sidebar-styles";
 import { UpgradeButton } from "./upgrade-button";
-import { UserAvatar } from "./user-avatar";
 import { WorkspaceMenu } from "./workspace-menu";
 
 export type ShellProject = {
   id: string;
   name: string;
   slug: string;
-  /** Forms in the project, beside "Forms". */
+  /** Forms in the project, beside its Forms tab. */
   forms: number;
 };
 
@@ -91,100 +72,71 @@ export function focusFirst(selector: string) {
   document.querySelector<HTMLElement>(selector)?.focus();
 }
 
+// A small square of colour per project, from its id, so it stays when the name changes.
+const SWATCHES = ["bg-blue-400", "bg-yellow-200", "bg-pink-300", "bg-orange-400"];
+
+export function swatch(id: string): string | undefined {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return SWATCHES[h % SWATCHES.length];
+}
+
+const row = "flex h-9 items-center gap-2.5 px-2.5 text-sm pointer-coarse:h-11";
+const quiet = "text-muted-foreground hover:text-foreground";
+
 function ProjectRow({
   project,
-  open,
+  here,
   starred,
   onStar,
-  pathname,
 }: {
   project: ShellProject;
-  open: boolean;
+  here: boolean;
   starred: boolean;
   onStar: () => void;
-  pathname: string;
 }) {
   const { closeOverlays } = useSidebar();
-  const route = projectRoute(pathname);
-  const here = route?.slug === project.slug;
   return (
-    <li>
-      <div className="group/row flex items-center rounded-lg hover:bg-foreground/5">
-        <Link
-          href={projectHref(project.slug)}
-          onClick={closeOverlays}
-          title={project.name}
-          className="flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded-lg pr-1 pl-1.5 outline-hidden focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
-        >
-          <ChevronRightIcon
-            aria-hidden
-            strokeWidth={2.6}
-            className={cn(
-              "size-3 shrink-0 text-subtle-foreground transition-transform",
-              open && "rotate-90",
-            )}
-          />
-          <ProjectTile id={project.id} name={project.name} />
-          <span
-            className={cn(
-              "min-w-0 flex-1 truncate text-sm",
-              here ? "font-semibold text-foreground" : "font-medium text-foreground/80",
-            )}
-          >
-            {project.name}
-          </span>
-        </Link>
-        <button
-          type="button"
-          onClick={onStar}
-          aria-pressed={starred}
-          aria-label={`Star ${project.name}`}
+    <li
+      className={cn(
+        "group/row flex items-center transition-colors duration-150",
+        here ? "bg-foreground/14" : "hover:bg-foreground/10",
+      )}
+    >
+      <Link
+        href={projectHref(project.slug)}
+        onClick={closeOverlays}
+        title={project.name}
+        aria-current={here ? "true" : undefined}
+        className={cn(
+          row,
+          "focus-control min-w-0 flex-1 rounded-sm pr-1",
+          here ? "font-semibold" : "text-muted-foreground group-hover/row:text-foreground",
+        )}
+      >
+        <span aria-hidden className={cn("mx-[3px] size-2.5 rounded-[2px]", swatch(project.id))} />
+        <span className="truncate">{project.name}</span>
+      </Link>
+      <button
+        type="button"
+        onClick={onStar}
+        aria-pressed={starred}
+        aria-label={`Star ${project.name}`}
+        className={cn(
+          "focus-control mr-1 inline-flex size-7 shrink-0 items-center justify-center rounded-sm transition-opacity focus-visible:opacity-100 pointer-coarse:size-11",
+          starred
+            ? "opacity-100"
+            : "opacity-0 group-hover/row:opacity-100 pointer-coarse:opacity-100",
+        )}
+      >
+        <StarIcon
+          aria-hidden
           className={cn(
-            "mr-[3px] inline-flex size-7 shrink-0 items-center justify-center rounded-md outline-hidden transition-opacity focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring active:scale-90 pointer-coarse:size-11",
-            starred
-              ? "opacity-100"
-              : "opacity-0 group-hover/row:opacity-100 pointer-coarse:opacity-100",
+            "size-3.5",
+            starred ? "fill-yellow-400 text-yellow-400" : "text-subtle-foreground",
           )}
-        >
-          <StarIcon
-            aria-hidden
-            className={cn(
-              "size-3.5",
-              starred ? "fill-yellow-400 text-yellow-500" : "text-subtle-foreground",
-            )}
-          />
-        </button>
-      </div>
-      {open ? (
-        <ul className="mt-px mb-1.5 ml-[21px] grid gap-px border-l border-border pl-2.5">
-          {projectPages.map((page) => {
-            const current = here && route?.page.path === page.path;
-            return (
-              <li key={page.path}>
-                <Link
-                  href={projectHref(project.slug, page.path)}
-                  onClick={closeOverlays}
-                  aria-current={current ? "page" : undefined}
-                  className={cn(
-                    "flex h-8 items-center rounded-[7px] px-2 text-[0.8125rem] pointer-coarse:h-10",
-                    rowHover,
-                    current
-                      ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
-                      : "font-medium text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <span className="flex-1">{page.label}</span>
-                  {page.path === "/forms" ? (
-                    <span className="text-xs font-medium text-subtle-foreground tabular-nums">
-                      {number.format(project.forms)}
-                    </span>
-                  ) : null}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+        />
+      </button>
     </li>
   );
 }
@@ -206,12 +158,10 @@ function Projects({ data }: { data: ShellData }) {
     setRecent(readRecent());
   }, [current]);
 
-  // Off project pages the last project opened stays open, to find the way back.
-  const openId = current?.id ?? recent.find((id) => data.projects.some((p) => p.id === id));
-  const { groups, more } = arrangeProjects(data.projects, {
+  const { groups } = arrangeProjects(data.projects, {
     starred: stars,
     recent,
-    currentId: openId,
+    currentId: current?.id,
   });
 
   const toggleStar = (id: string) => {
@@ -223,34 +173,27 @@ function Projects({ data }: { data: ShellData }) {
     });
   };
 
-  const allActive = isActive(PROJECTS_HREF, pathname) && !current;
   return (
     <>
-      <div className="flex items-center justify-between pt-5 pr-1.5 pb-1 pl-2.5">
-        <h2 className="text-xs font-semibold text-muted-foreground">Projects</h2>
+      <div className="ink-rule flex shrink-0 items-center justify-between pt-3 pr-3.5 pl-5">
+        <h2 className="text-[0.8125rem] font-semibold">Projects</h2>
         <Link
           href={`${PROJECTS_HREF}?new=1`}
           onClick={closeOverlays}
           aria-label="New project"
           title="New project"
           className={cn(
-            "inline-flex size-6 items-center justify-center rounded-md text-subtle-foreground hover:text-foreground pointer-coarse:size-10",
             rowHover,
+            quiet,
+            "inline-flex size-7 items-center justify-center pointer-coarse:size-11",
           )}
         >
-          <PlusIcon aria-hidden className="size-[15px]" />
+          <PlusIcon aria-hidden className="size-4" />
         </Link>
       </div>
-      <nav aria-label="Projects" className="grid gap-px">
+      <nav aria-label="Projects" className="min-h-0 flex-1 overflow-y-auto px-2.5 pt-1 pb-3">
         {data.projects.length === 0 ? (
-          <Link
-            href={PROJECTS_HREF}
-            onClick={closeOverlays}
-            className={cn(
-              "mx-0.5 mt-1 flex h-9 items-center gap-2 rounded-lg border border-dashed border-input px-2.5 text-[0.8125rem] font-medium text-muted-foreground hover:text-foreground",
-              rowHover,
-            )}
-          >
+          <Link href={PROJECTS_HREF} onClick={closeOverlays} className={cn(rowHover, quiet, row)}>
             <PlusIcon aria-hidden className="size-4" />
             Create your first project
           </Link>
@@ -258,43 +201,22 @@ function Projects({ data }: { data: ShellData }) {
           groups.map((g) => (
             <div key={g.label ?? "all"}>
               {g.label ? (
-                <h3 className="px-2.5 pt-2 pb-[3px] text-[0.6875rem] font-medium text-subtle-foreground">
-                  {g.label}
-                </h3>
+                <h3 className="px-2.5 pt-2 pb-1 text-xs text-subtle-foreground">{g.label}</h3>
               ) : null}
-              <ul className="grid gap-px">
+              <ul className="grid gap-0.5">
                 {g.items.map((p) => (
                   <ProjectRow
                     key={p.id}
                     project={p}
-                    open={p.id === openId}
+                    here={p.id === current?.id}
                     starred={stars.includes(p.id)}
                     onStar={() => toggleStar(p.id)}
-                    pathname={pathname}
                   />
                 ))}
               </ul>
             </div>
           ))
         )}
-        {data.projects.length > 0 ? (
-          <Link
-            href={PROJECTS_HREF}
-            onClick={closeOverlays}
-            aria-current={allActive ? "page" : undefined}
-            className={cn(
-              "mt-1 flex h-8 items-center gap-2 rounded-lg pr-2.5 pl-[26px] text-[0.8125rem] font-medium text-muted-foreground hover:text-foreground aria-[current=page]:text-foreground pointer-coarse:h-10",
-              rowHover,
-            )}
-          >
-            <span className="flex-1">
-              {more > 0
-                ? `${number.format(more)} more ${more === 1 ? "project" : "projects"}`
-                : "All projects"}
-            </span>
-            <ArrowRightIcon aria-hidden className="size-[13px]" />
-          </Link>
-        ) : null}
       </nav>
     </>
   );
@@ -305,34 +227,30 @@ function Usage({ data }: { data: ShellData }) {
   const { used, limit } = data.responses;
   const level = meterLevel(used, limit);
   return (
-    <div className="grid gap-[7px] px-2.5 pt-2.5 pb-3">
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="font-medium text-muted-foreground">Responses</span>
-        <span
-          className={cn(
-            "text-subtle-foreground tabular-nums",
-            level === "over" && "font-medium text-destructive",
-          )}
-        >
-          {number.format(used)} / {number.format(limit)}
-          {data.workspace.plan === "pro" || !data.workspace.owner ? null : (
-            <>
-              {" · "}
-              <UpgradeButton owner variant="link" onClick={closeOverlays} />
-            </>
-          )}
+    <div className="grid gap-2 px-2.5 pt-3.5 pb-3">
+      <p className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+        <span className={cn("tabular-nums", level === "over" && "font-medium text-destructive")}>
+          {number.format(used)} of {number.format(limit)} responses
         </span>
-      </div>
+        {data.workspace.plan === "pro" ? null : (
+          <UpgradeButton
+            owner={data.workspace.owner}
+            variant="link"
+            onClick={closeOverlays}
+            className="focus-control text-foreground underline decoration-foreground/40 underline-offset-3 hover:decoration-foreground"
+          />
+        )}
+      </p>
       <Progress
         value={Math.min(100, (used / Math.max(1, limit)) * 100)}
         aria-label="Responses this month"
         getAriaValueText={() =>
           `${number.format(used)} of ${number.format(limit)}${level === "over" ? ", limit reached" : ""}`
         }
+        className="[&_[data-slot=progress-track]]:h-0.5"
         indicatorClassName={cn(
-          "min-w-1.5 rounded-full",
-          level === "ok" && "bg-success",
-          level === "warn" && "bg-orange-600",
+          level === "ok" && "bg-foreground",
+          level === "warn" && "bg-orange-400",
           level === "over" && "bg-destructive",
         )}
       />
@@ -347,7 +265,7 @@ export function AppSidebar({ data }: { data: ShellData }) {
   const { open: openSearch } = useSearch();
   const { closeOverlays, isMobile } = useSidebar();
   const pathname = usePathname();
-  const accountActive = isActive(ACCOUNT_HREF, pathname);
+  const all = pathname === PROJECTS_HREF;
   // Opening or making a workspace lands on Projects by a redirect, not a link the sheet
   // closes for, so the phone's sheet closes when the open workspace changes.
   const openWorkspace = useRef(data.workspace.id);
@@ -357,31 +275,23 @@ export function AppSidebar({ data }: { data: ShellData }) {
     closeOverlays();
   }, [data.workspace.id, closeOverlays]);
   return (
-    <Sidebar>
-      <SidebarHeader className="gap-0 p-3 pb-0">
-        {/* Papertwig / workspace, then the button that hides the sidebar (owner: inside it). */}
-        <div className="flex min-w-0 items-center gap-0.5">
+    // Its own ink, not the page's stone (owner's pick, Phase 10), framed by sign-in's guide
+    // lines. The open project's pages are tabs in the top bar.
+    <Sidebar className="group-data-[side=left]:border-r-0">
+      <div className="ink-panel ink-frame flex h-full min-h-0 flex-col bg-sidebar text-foreground">
+        {/* The hide button's icon sits over the menu's arrows below it. */}
+        <div className="flex h-17 shrink-0 items-center justify-between pt-1 pr-[13px] pl-5">
           <Link
             href={PROJECTS_HREF}
             onClick={closeOverlays}
             aria-label="Papertwig, all projects"
-            // A flex box, so the mark is centred, not set on a text line's baseline.
-            className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", rowHover)}
+            className="focus-control rounded-sm"
           >
-            <LogoMark size={24} />
+            <Logo size={23} />
           </Link>
-          <span
-            aria-hidden="true"
-            className="flex h-8 items-center text-sm leading-none text-subtle-foreground"
-          >
-            /
-          </span>
-          {/* Keyed by the open workspace: making or opening one starts the menu afresh, so
-              the New workspace dialog does not stay open over the workspace it made. */}
-          <WorkspaceMenu key={data.workspace.id} data={data} />
           <SidebarTrigger
             data-sidebar-hide=""
-            className="size-8 shrink-0 pointer-coarse:size-11"
+            className="size-8 shrink-0 hover:bg-foreground/10 hover:text-foreground hover:aria-expanded:bg-foreground/10 pointer-coarse:size-11"
             label={isMobile ? "Close menu" : "Hide sidebar"}
             // On desktop this button slides away with the sidebar: focus goes to the top
             // bar's "Show sidebar" instead of being lost.
@@ -390,66 +300,48 @@ export function AppSidebar({ data }: { data: ShellData }) {
             }}
           />
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            closeOverlays();
-            openSearch();
-          }}
-          className="mt-2 flex h-9 items-center gap-2 rounded-[9px] bg-card px-2.5 text-[0.8125rem] text-muted-foreground shadow-xs ring-1 ring-border outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
-        >
-          <SearchIcon aria-hidden className="size-[15px]" />
-          <span className="flex-1 text-left">Search</span>
-          <kbd className="rounded-[5px] bg-muted px-1.5 py-0.5 font-sans text-[0.6875rem] font-medium text-muted-foreground max-md:hidden">
-            ⌘K
-          </kbd>
-        </button>
-      </SidebarHeader>
-      <SidebarContent className="gap-0 px-3">
-        <Projects data={data} />
-      </SidebarContent>
-      <SidebarFooter className="gap-0 p-3 pt-0">
-        <Usage data={data} />
-        <div className="grid gap-px border-t border-border pt-1.5">
+        <div className="ink-rule shrink-0 px-2.5 pb-3">
+          {/* Keyed by the open workspace: making or opening one starts the menu afresh, so
+              the New workspace dialog does not stay open over the workspace it made. */}
+          <WorkspaceMenu key={data.workspace.id} data={data} />
+          <button
+            type="button"
+            onClick={() => {
+              closeOverlays();
+              openSearch();
+            }}
+            className={cn(rowHover, quiet, row, "w-full rounded-none")}
+          >
+            <SearchIcon aria-hidden className="size-4" />
+            <span className="flex-1 text-left">Search</span>
+            <kbd className="font-sans text-xs max-md:hidden">⌘K</kbd>
+          </button>
           <Link
-            href={ACCOUNT_HREF}
+            href={PROJECTS_HREF}
             onClick={closeOverlays}
-            data-testid="sidebar-account"
-            title={
-              data.user.name === data.user.email
-                ? data.user.email
-                : `${data.user.name} (${data.user.email})`
-            }
-            aria-current={accountActive ? "page" : undefined}
+            aria-current={all ? "page" : undefined}
             className={cn(
-              "flex h-9 min-w-0 items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium text-foreground/80 aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:ring-1 aria-[current=page]:ring-border pointer-coarse:h-11",
               rowHover,
+              row,
+              "rounded-none",
+              all ? "bg-foreground/14 font-semibold hover:bg-foreground/14" : quiet,
             )}
           >
-            <UserAvatar src={data.user.avatar} size={22} className="size-[22px]" />
-            <span className="min-w-0 truncate">
-              <span className="sr-only">Account: </span>
-              {data.user.name}
-            </span>
-          </Link>
-          {/* A plain form post: /sign-out refuses posts from other sites. */}
-          <form method="post" action="/sign-out">
-            <button
-              type="submit"
-              className={cn(
-                "flex h-9 w-full items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium text-foreground/80 pointer-coarse:h-11",
-                rowHover,
-              )}
-            >
-              <span className="flex w-[22px] justify-center">
-                <LogOutIcon aria-hidden className="size-[15px]" />
+            <LayoutGridIcon aria-hidden className="size-4" />
+            <span className="flex-1">All projects</span>
+            {data.projects.length > 0 ? (
+              <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                {number.format(data.projects.length)}
               </span>
-              Log out
-            </button>
-          </form>
+            ) : null}
+          </Link>
         </div>
-        <PolicyLinks className="px-2 pt-2 text-[0.6875rem] text-subtle-foreground" />
-      </SidebarFooter>
+        <Projects data={data} />
+        <div className="ink-rule shrink-0 px-2.5 pb-2.5">
+          <Usage data={data} />
+          <AccountMenu user={data.user} />
+        </div>
+      </div>
     </Sidebar>
   );
 }

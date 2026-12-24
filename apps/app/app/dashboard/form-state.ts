@@ -22,6 +22,8 @@ export type FormState = {
   /** An error about the whole form, such as a project that no longer exists. */
   message?: string;
   fields?: Fields | undefined;
+  /** The waitlist the project already has, when a second one was refused. */
+  waitlistId?: string;
   /** What the person typed, put back after an error (React resets the form). */
   values?: {
     name?: string;

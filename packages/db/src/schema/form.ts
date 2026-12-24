@@ -10,6 +10,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { organization } from "./auth.ts";
@@ -71,6 +72,8 @@ export const form = pgTable(
     }),
     unique("form_project_slug_unique").on(t.projectId, t.slug),
     unique("form_workspace_id_unique").on(t.workspaceId, t.id),
+    // One waitlist per project (owner, 2026-12-24): it becomes the project's site (Phase 11).
+    uniqueIndex("form_project_waitlist_unique").on(t.projectId).where(sql`${t.kind} = 'waitlist'`),
     index("form_workspace_created_idx").on(t.workspaceId, t.createdAt),
     check("form_kind", sql`${t.kind} in ('form', 'waitlist')`),
     check("form_status", sql`${t.status} in ('draft', 'published')`),

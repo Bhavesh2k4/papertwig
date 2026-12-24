@@ -2,7 +2,7 @@ import type { ToolName } from "@papertwig/ui/marks";
 
 // Dashboard navigation. Everything a project holds lives under its address:
 // /dashboard/projects/<slug> (Overview), /forms, /feedback, /testimonials and /settings.
-// Plain names in the sidebar (`label`), plant names in the breadcrumb, page headings and tab
+// Plain names on the top bar's tabs (`label`), plant names in page headings and browser tab
 // titles (`title`); plain words in the routes (AGENTS.md, DECISIONS 2026-12-12).
 
 export const PROJECTS_HREF = "/dashboard/projects";
@@ -10,7 +10,7 @@ export const SETTINGS_HREF = "/dashboard/settings";
 export const ACCOUNT_HREF = "/dashboard/account";
 
 export type ProjectPage = {
-  /** The sidebar's name. */
+  /** The tab's name. */
   label: string;
   /** The page's name: breadcrumb, heading and tab title. */
   title: string;
@@ -57,8 +57,8 @@ export function isActive(href: string, pathname: string): boolean {
 export type Crumb = { label: string; href?: string; tool?: ToolName };
 
 /**
- * The top bar's trail. On a project page: the project, then the page (a plant name for a
- * tool). Elsewhere: the page's own name. The last crumb is the current page.
+ * Where a page is. On a project page: the project, then the page (a plant name for a tool).
+ * Elsewhere: the page's own name. The last one is the current page, the top bar's title.
  */
 export function crumbsFor(pathname: string, projects: { slug: string; name: string }[]): Crumb[] {
   const route = projectRoute(pathname);

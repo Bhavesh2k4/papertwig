@@ -85,6 +85,8 @@ test.describe("dashboard shell (signed in)", () => {
   // Each test signs in its own user (form-helpers), so projects and stars do not leak
   // between tests.
   const projectsNav = (page: Page) => page.getByRole("navigation", { name: "Projects" });
+  const projectTabs = (page: Page, project: string) =>
+    page.getByRole("navigation", { name: `${project} pages` });
   const crumbs = (page: Page) => page.getByRole("navigation", { name: "Breadcrumb" });
   const open = (page: Page, path: string) =>
     page.goto(`${prod}${path}`, { waitUntil: "networkidle" });
@@ -97,7 +99,8 @@ test.describe("dashboard shell (signed in)", () => {
     await projectAddress(page).fill(slug);
     await page.getByRole("button", { name: "Create project" }).click();
     await expect(page).toHaveURL(`${prod}/dashboard/projects/${slug}`);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Overview");
+    // The Overview goes by the project's name.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
     return slug;
   }
 
@@ -115,23 +118,29 @@ test.describe("dashboard shell (signed in)", () => {
     await signIn(page);
     await expect(page).toHaveURL(`${prod}/dashboard/projects`);
     await expect(page).toHaveTitle("Projects · Papertwig");
-    // The top bar's last crumb is the page's one h1; the body repeats no title.
+    // The top bar holds the page's one h1; the body repeats no title.
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("All projects");
     await expect(
       page.getByRole("heading", { level: 2, name: "Create your first project" }),
     ).toBeVisible();
-    await expect(crumbs(page)).toHaveText("All projects");
+    await expect(crumbs(page)).toHaveCount(0);
     await expect(projectsNav(page).getByRole("link")).toHaveText(["Create your first project"]);
   });
 
-  test("a project's pages: the tree, the breadcrumb, one h1 and the tab title", async ({
+  test("a project's pages: the tabs, the breadcrumb, one h1 and the tab title", async ({
     page,
   }) => {
     await signIn(page);
     const slug = await newProject(page, "Acme");
-    const nav = projectsNav(page);
+    // The sidebar lists projects only; the open one's pages are tabs in the top bar.
+    await expect(projectsNav(page).getByRole("link")).toHaveText(["Acme"]);
+    await expect(projectsNav(page).getByRole("link", { name: "Acme" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    const tabs = projectTabs(page, "Acme");
     const pages = [
-      { label: "Overview", path: "", h1: "Overview", tool: null, empty: null },
+      { label: "Overview", path: "", h1: "Acme", tool: null, empty: null },
       { label: "Forms", path: "/forms", h1: "Pitcher Forms", tool: "forms", empty: "No forms yet" },
       {
         label: "Feedback",
@@ -149,29 +158,30 @@ test.describe("dashboard shell (signed in)", () => {
       },
       { label: "Settings", path: "/settings", h1: "Project settings", tool: null, empty: null },
     ];
-    await expect(nav.getByRole("link")).toHaveText([
-      /^A\s*Acme$/, // the tile's letter, hidden from screen readers, then the name
+    await expect(tabs.getByRole("link")).toHaveText([
       "Overview",
-      /^Forms\s*0$/,
+      "Forms",
       "Feedback",
       "Testimonials",
       "Settings",
-      "All projects",
     ]);
     for (const p of pages) {
-      await nav.getByRole("link", { name: new RegExp(`^${p.label}`) }).click();
+      await tabs.getByRole("link", { name: new RegExp(`^${p.label}`) }).click();
       await expect(page).toHaveURL(`${prod}/dashboard/projects/${slug}${p.path}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(p.h1);
       // Only in the top bar: nothing in the page repeats it as a heading.
       await expect(page.getByRole("heading", { name: p.h1, exact: true })).toHaveCount(1);
-      await expect(page).toHaveTitle(`${p.h1} · Papertwig`);
-      await expect(crumbs(page)).toHaveText(`Acme/${p.h1}`);
-      const current = nav.locator('[aria-current="page"]');
+      await expect(page).toHaveTitle(`${p.path ? p.h1 : "Overview"} · Papertwig`);
+      // Beside the title, the project; the Overview's title is the project itself.
+      if (p.path) await expect(crumbs(page)).toHaveText("Acme");
+      else await expect(crumbs(page)).toHaveCount(0);
+      const current = tabs.locator('[aria-current="page"]');
       await expect(current).toHaveCount(1);
       await expect(current).toHaveText(new RegExp(`^${p.label}`));
-      // The current row is a filled chip.
-      const bg = await current.evaluate((el) => getComputedStyle(el).backgroundColor);
-      expect(bg).not.toBe("rgba(0, 0, 0, 0)");
+      // The current tab is a white cell.
+      await expect
+        .poll(() => current.evaluate((el) => getComputedStyle(el).backgroundColor))
+        .toBe("rgb(255, 255, 255)");
       if (p.tool) await expect(page.locator(`main [data-tool="${p.tool}"]`).first()).toBeVisible();
       if (p.empty) await expect(page.getByRole("heading", { name: p.empty })).toBeVisible();
     }
@@ -212,9 +222,9 @@ test.describe("dashboard shell (signed in)", () => {
     await newProject(page, "One");
     await newProject(page, "Two");
     await newProject(page, "Three");
-    const rows = projectsNav(page).locator("li > div a");
-    // Opened most recently first; each link starts with its tile's letter.
-    await expect(rows).toHaveText([/Three$/, /Two$/, /One$/]);
+    const rows = projectsNav(page).getByRole("link");
+    // Opened most recently first.
+    await expect(rows).toHaveText(["Three", "Two", "One"]);
     const star = page.getByRole("button", { name: "Star One" });
     await expect(star).toHaveAttribute("aria-pressed", "false");
     // The star shows at once; wait for the server to save it before reloading.
@@ -223,9 +233,9 @@ test.describe("dashboard shell (signed in)", () => {
     await star.click();
     await save;
     await expect(star).toHaveAttribute("aria-pressed", "true");
-    await expect(rows).toHaveText([/One$/, /Three$/, /Two$/]);
+    await expect(rows).toHaveText(["One", "Three", "Two"]);
     await page.reload();
-    await expect(rows).toHaveText([/One$/, /Three$/, /Two$/]);
+    await expect(rows).toHaveText(["One", "Three", "Two"]);
     save = saved();
     await page.getByRole("button", { name: "Star One" }).click();
     await save;
@@ -234,7 +244,7 @@ test.describe("dashboard shell (signed in)", () => {
       "false",
     );
     await page.reload();
-    await expect(rows).toHaveText([/Three$/, /Two$/, /One$/]);
+    await expect(rows).toHaveText(["Three", "Two", "One"]);
   });
 
   test("the workspace menu: settings links, invites, a new workspace", async ({ page }) => {
@@ -296,11 +306,11 @@ test.describe("dashboard shell (signed in)", () => {
     const slug = await newProject(page, "Meter");
     const meter = page.getByRole("progressbar", { name: "Responses this month" });
     const fill = page.locator('[data-slot="progress-indicator"]');
-    await expect(fill).toHaveClass(/bg-success/);
+    await expect(fill).toHaveClass(/bg-foreground/);
     const set = (n: number) => setResponses(slug, n);
     await set(7_000);
     await page.reload();
-    await expect(fill).toHaveClass(/bg-orange-600/);
+    await expect(fill).toHaveClass(/bg-orange-400/);
     await set(10_000);
     await page.reload();
     await expect(fill).toHaveClass(/bg-destructive/);
@@ -308,20 +318,21 @@ test.describe("dashboard shell (signed in)", () => {
     await expect(page.getByText("This month’s responses are used up.")).toBeVisible();
   });
 
-  test("keyboard reaches the project's pages with a visible focus ring", async ({ page }) => {
+  test("keyboard reaches the project's tabs with a visible focus outline", async ({ page }) => {
     await signIn(page);
-    await newProject(page, "Keys");
+    const slug = await newProject(page, "Keys");
+    // A fresh load, so focus starts at the top of the page and meets the tabs in order.
+    await open(page, `/dashboard/projects/${slug}`);
     const seen: string[] = [];
-    // Focus starts wherever creating the project left it, so allow a lap of the whole page.
     for (let i = 0; i < 60 && seen.length < 5; i++) {
       await page.keyboard.press("Tab");
       const info = await page.evaluate(() => {
         const el = document.activeElement;
-        if (!el?.closest('nav[aria-label="Projects"] ul ul')) return null;
-        return { text: el.textContent ?? "", shadow: getComputedStyle(el).boxShadow };
+        if (!el?.closest('nav[aria-label="Keys pages"]')) return null;
+        return { text: el.textContent ?? "", outline: getComputedStyle(el).outlineStyle };
       });
       if (info) {
-        expect(info.shadow).not.toBe("none");
+        expect(info.outline).toBe("solid");
         seen.push(info.text.replace(/\d+$/, ""));
       }
     }
@@ -380,7 +391,7 @@ test.describe("dashboard shell (signed in)", () => {
     const trigger = page.getByRole("button", { name: "Open menu" });
     await trigger.click();
     await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible();
-    await expect(projectsNav(page).getByRole("link", { name: "Feedback" })).toBeVisible();
+    await expect(projectsNav(page).getByRole("link", { name: "Phone" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(trigger).toBeFocused();
@@ -388,9 +399,16 @@ test.describe("dashboard shell (signed in)", () => {
     await trigger.click();
     await page.getByRole("dialog").getByRole("button", { name: "Close menu" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    // Choosing a page closes the sheet.
+    // Choosing a project closes the sheet.
+    await open(page, `/dashboard/projects/${slug}/settings`);
+    // The open page's tab, last in the row, is scrolled into view.
+    const tabs = projectTabs(page, "Phone");
+    await expect(tabs.getByRole("link", { name: "Settings" })).toBeInViewport({ ratio: 1 });
     await trigger.click();
-    await projectsNav(page).getByRole("link", { name: "Feedback" }).click();
+    await projectsNav(page).getByRole("link", { name: "Phone" }).click();
+    await expect(page).toHaveURL(`${prod}/dashboard/projects/${slug}`);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await tabs.getByRole("link", { name: "Feedback" }).click();
     await expect(page).toHaveURL(`${prod}/dashboard/projects/${slug}/feedback`);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Acorn Feedback");

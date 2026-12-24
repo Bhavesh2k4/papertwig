@@ -26,7 +26,7 @@ describe("project routes", () => {
     expect(projectRoute("/dashboard/forms")).toBeNull();
   });
 
-  it("uses plain names in the sidebar and plant names as tool titles", () => {
+  it("uses plain names on the tabs and plant names as tool titles", () => {
     expect(projectPages.map((p) => p.label)).toEqual([
       "Overview",
       "Forms",

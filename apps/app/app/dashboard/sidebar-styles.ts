@@ -1,3 +1,7 @@
-// Rows: an 8px-radius fill on hover; the current page is a white chip with an edge.
+// Rows in the ink sidebar: a pale fill on hover, sign-in's focus outline.
 export const rowHover =
-  "outline-hidden transition-colors duration-150 hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring";
+  "rounded-sm focus-control transition-colors duration-150 hover:bg-foreground/10";
+
+/** Rows of the sidebar's menus (workspace, account). */
+export const menuItem =
+  "h-9 cursor-pointer gap-2.5 px-2.5 text-[0.8125rem] font-medium pointer-coarse:h-11";
