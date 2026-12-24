@@ -190,7 +190,7 @@ test("the owner sees the list and top referrers, removes someone and exports CSV
   expect((await pageB.request.get(`${waitlistUrl}/export`)).status()).toBe(404);
   // A soft 404 (the loading boundary has started streaming; form-builder.spec).
   await pageB.goto(waitlistUrl);
-  await expect(pageB.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
+  await expect(pageB.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await expect(pageB.getByText(ada)).toHaveCount(0);
   await other.close();
 });
@@ -203,5 +203,5 @@ test("a plain form has no Waitlist tab, page or export", async ({ page }) => {
   await expect(nav.getByRole("link", { name: "Waitlist" })).toHaveCount(0);
   expect((await page.request.get(`${formUrl}/waitlist/export`)).status()).toBe(404);
   await page.goto(`${formUrl}/waitlist`);
-  await expect(page.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });

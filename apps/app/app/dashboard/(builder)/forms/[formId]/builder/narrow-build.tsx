@@ -65,7 +65,7 @@ export function Tile({ item, size }: { item: Item; size: "sm" | "md" }) {
 
 /** The panel's white sheet: rounded top, a soft shadow upwards, and a grab bar. */
 export const sheet =
-  "rounded-t-2xl border-t border-border bg-card shadow-[0_-10px_30px_-20px_rgb(40_30_10/0.4)]";
+  "rounded-t-xl border-t border-border bg-card shadow-[0_-10px_30px_-20px_rgb(40_30_10/0.4)]";
 export const grab = (
   <div aria-hidden className="flex shrink-0 justify-center pt-2">
     <span className="h-1 w-9 rounded-full bg-border" />

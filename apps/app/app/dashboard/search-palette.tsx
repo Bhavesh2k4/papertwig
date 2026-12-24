@@ -253,7 +253,7 @@ export function SearchProvider({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           showCloseButton={false}
-          className="top-[12dvh] translate-y-0 gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[588px]"
+          className="top-[12dvh] translate-y-0 gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[588px]"
         >
           <DialogTitle className="sr-only">Search</DialogTitle>
           {open ? <Palette items={items} onClose={() => setOpen(false)} /> : null}

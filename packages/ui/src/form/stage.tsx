@@ -4,9 +4,12 @@
 // container, so the builder's Mobile preview gets the phone layout on a wide screen:
 // `@xl:` (36rem of stage width) switches to the wide layout.
 
-/** The whole form or ending: fills its parent, white, ink text. */
+/**
+ * The whole form or ending: fills its parent, white, ink text. `customer-look` (tokens.css)
+ * keeps the app's own look off it in the builder's preview; popups from it carry it too.
+ */
 export const stage =
-  "@container relative flex min-h-full flex-1 flex-col bg-card text-foreground antialiased";
+  "customer-look @container relative flex min-h-full flex-1 flex-col bg-card text-foreground antialiased";
 
 /** One column: full width on a phone, 560px centred on a wide stage. */
 export const column = "m-auto w-full max-w-[560px]";

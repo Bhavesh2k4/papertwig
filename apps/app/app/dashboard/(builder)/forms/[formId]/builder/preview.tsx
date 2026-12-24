@@ -94,7 +94,7 @@ export function Preview({
   // The draft's theme on the frame too, so an empty form shows its background.
   const theme = themeStyle(draft);
   const frame =
-    "h-full overflow-y-auto bg-card shadow-[0_0_0_1px_var(--color-border),0_12px_30px_-18px_rgb(40_30_10/0.35)]";
+    "customer-look h-full overflow-y-auto bg-card shadow-[0_0_0_1px_var(--color-border),0_12px_30px_-18px_rgb(40_30_10/0.35)]";
 
   if (bare)
     return (

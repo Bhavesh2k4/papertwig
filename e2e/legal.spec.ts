@@ -96,9 +96,12 @@ test("pricing shows every plan's monthly and yearly price", async ({ page }) => 
 
 test("sign-in links the policies, and the pages fit a phone", async ({ page }) => {
   await page.goto(`${app}/sign-in`);
-  const policies = page.getByRole("navigation", { name: "Policies" });
-  await expect(policies.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
-  await expect(policies.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+  // Each once, in the card's own sentence. Refunds is not on this page (owner, 2026-12-24).
+  await expect(page.locator('a[href="/refunds"]')).toHaveCount(0);
+  for (const path of ["/terms", "/privacy"]) {
+    await expect(page.locator(`a[href="${path}"]`)).toHaveCount(1);
+    await expect(page.locator(`a[href="${path}"]`)).toBeVisible();
+  }
   await page.setViewportSize(PHONE);
   for (const path of ["/sign-in", "/", "/fair-use", ...PAGES.map((p) => p.path)]) {
     await page.goto(`${app}${path}`);

@@ -12,8 +12,9 @@ Resend's free plan sends 100 a day for all customers together.
 
 - Secrets: set on the app, pages, jobs and mcp Workers on 23 December (owner asked), and
   checked against each Worker's config; the owner's four live `DODO_ADDON_*` ids (app, jobs) on
-  24 December. Blank on purpose until launch (Phase 12): the two `CUSTOM_HOSTNAMES_*` values
-  (jobs).
+  24 December, and the two `CUSTOM_HOSTNAMES_*` values (jobs) the same day, with the
+  `papertwig.link` zone set up for customers' domains (fallback active). Not tested: a real
+  customer's domain in production.
 - `papertwig-mcp` is deployed but switched off, with no address of its own until Phase 12.
 - The Dodo keys can read webhooks (owner, 24 December), so the billing check has nothing to
   email about: run by hand with each key, it finds our webhook on, with every event it needs.
@@ -37,6 +38,54 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 **Phase order** (owner, 2026-12-23; DECISIONS): 9 pricing check, 10 UI (a full revamp, item by
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
+
+## Phase 10: shared parts, slice 3 (cards and panels), 2026-12-24
+
+- Lists, menus, dialogs, the side sheet and toasts share the torn card's soft shadow
+  (`shadow-float`). Dialogs lost the thick ink line and grey footer. Titles of dialogs, cards,
+  sheets and empty states are set as on sign-in. Error boxes have sign-in's pale red.
+- Empty states have a thin solid edge, not a dashed one.
+- Checked: lists and calendars opened from a customer's form look the same as before.
+- Full `pnpm e2e`: 203 passed, 1 failed (`feedback.spec.ts`, posting a comment), then 2 of 2 on
+  a rerun. It clicked Send before the page's script had loaded, so the browser submitted the form
+  itself: nothing was posted and the comment's text went into the address. Not fixed; a visitor
+  on a slow connection could meet it.
+
+## Phase 10: shared parts, slice 2 (buttons and fields), 2026-12-24
+
+- Buttons, badges, fields, checkboxes, switches and tabs have sign-in's flat 1px edges and its
+  focus: a 2px ink outline 3px away, or a heavier ink edge on a field. A wrong field has one
+  solid red edge. Sizes did not change.
+- The differences are variables in `tokens.css`; two utilities in `theme.css` use them
+  (`focus-control`, `field-focus`). `field-hover` works only under the app's `data-look`.
+- Checked: every control on `/dev/form`, a form, a themed form, a board and sign-in has the same
+  computed style as before at rest, hovered, focused, pressed and in error, and their pictures
+  are pixel-identical at 390 and 1440px. Every Tab stop on `/dev/ui` shows its focus.
+
+## Phase 10: shared parts, slice 1 (paper and corners), 2026-12-24
+
+- The whole app is on sign-in's stone paper with neutral edges and 4px corners. Plan and next
+  slices (buttons and fields; cards and panels): `docs/phases/10-ui.md`.
+- Customers' pages did not change: a form, a themed form, board, idea, roadmap, changelog and two
+  walls are pixel-identical before and after, at 390px and 1440px. So are sign-in and the 404.
+- The contrast test now checks both looks.
+
+## Phase 10: sign-in fixes and guide lines, 2026-12-24
+
+- From a design review of `/sign-in` (DECISIONS): keyboard focus shows on the buttons; a likely
+  typo is asked about once; past the link limit the page says "Try again in N min"; an expired
+  link fills in the last address; a second link brings up the support address; an AI app is
+  named and its request survives a reload. Thin guide lines replace the dot grid. The card is the
+  owner's pick of six: torn across a pressed "hello", 4px corners, no Refunds link.
+- Browser tests run for every spec this touched (sign-in, 404, forms, feedback, members, legal,
+  MCP); the full `pnpm e2e` is still to run before the pull request. Untested: naming the AI app
+  with a real signed request, a real screen reader, a real phone.
+- The last design review's open points are in `apps/app/.impeccable/` and
+  `packages/ui/.impeccable/` (not in git); the owner took only the dashboard 404 from it.
+- **Everything else now follows the sign-in look** (DESIGN.md, "The standard"): dashboard,
+  marketing, docs site, emails, one slice at a time.
+- The 404 on both hosts is the same card with "lost" (owner's pick of four), in plain words.
+  In the app, someone signed in gets "Go to your dashboard".
 
 ## Phase 9 slice 5: what a limit held back comes back, and simpler limits, 2026-12-24
 

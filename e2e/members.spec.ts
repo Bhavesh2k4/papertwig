@@ -157,7 +157,7 @@ test("a member's links reach only his own workspace, and nothing once removed", 
       const status = (await sam.goto(url))?.status();
       // Analytics is a soft 404: its loading boundary has started streaming (waitlist-owner.spec).
       expect(status, url).toBe(url.endsWith("/analytics") ? 200 : 404);
-      await expect(sam.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
+      await expect(sam.getByRole("heading", { name: "Page not found" })).toBeVisible();
       await expect(sam.getByText(hidden)).toHaveCount(0);
     }
     const open = await sam.request.get(`${urls[2]}/open`, { maxRedirects: 0 });
@@ -245,7 +245,7 @@ test("a member reaches his workspace's testimonials and walls, never another's",
   // Ola's: every page and link is "not found", and shows none of it.
   for (const url of [base(olaSlug), `${base(olaSlug)}/walls`, olas.wall]) {
     expect((await sam.goto(url))?.status(), url).toBe(404);
-    await expect(sam.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
+    await expect(sam.getByRole("heading", { name: "Page not found" })).toBeVisible();
     await expect(sam.getByText(/Ola (says|wall)/)).toHaveCount(0);
   }
   for (const path of [

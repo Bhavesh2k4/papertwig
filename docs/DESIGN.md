@@ -1,22 +1,63 @@
 # Design system
 
-**Direction: bold, playful, product-first. One kit, two volumes.**
+**Direction: the sign-in page leads. Everything else is made to match it, never the other way
+round** (owner, 2026-12-24).
 
-Two owner references, one per volume. Both share fonts, ink, cream paper and the logo.
+One look for all of it: the dashboard, settings, billing, the builder, marketing and tool
+pages, the docs site and our emails. Stone paper, white cards, ink, thin lines, 4px corners.
+The live sign-in page and 404 are the reference; when this file, an older screen or an old
+design file disagrees with them, they win. A new idea is tried on sign-in's terms (its corners,
+type, lines and paper), and sign-in is not changed to suit another screen.
 
-- **Quiet** (the app, sign-in, 404, settings, billing): `docs/design/ui-refresh/` (the
-  owner's UI refresh, December 2026; open the HTML files in a browser, read its
-  `README.md`). 8px buttons and inputs, 12px cards, 1px edges, no hard shadows, no pills,
-  no tilt. Display type only for page titles. People work here for hours. This is the
-  default look of every component.
-- **Loud** (marketing pages and their tool pages): `docs/design/landing-reference.html`
-  (see `docs/design/README.md`). Pill calls to action, ink edges, offset shadows, tilt,
-  full-colour stacked sections, stickers, huge display type, a marquee. It opts in with
-  explicit pieces (`Card variant="loud"`, `Sticker`, `Section`, `Button size="xl"`,
-  `shadow-hard*`).
+- Only a customer's own pages differ: their form, board or wall wears their theme and brand
+  colour (see Public pages).
+- `docs/design/ui-refresh/` (dashboard) and `docs/design/landing-reference.html` (home page)
+  now count only for what goes on a page and in what order, not for how it looks. Never paste
+  their markup or inline styles. Their copy is a draft.
 
-Rebuild the reference as components in `packages/ui`. Never paste its markup or inline
-styles. Its copy is a draft.
+## The standard (owner, 2026-12-24)
+
+| | Standard | In code |
+|---|---|---|
+| Page | stone, not cream | `stone-page` (`--stone` `#f7f6f4`) |
+| Surfaces | white cards on it; the sheet behind a tear is darker stone | `bg-card`, `--torn-edge` `#dedbd4` |
+| Ink | text and the main button, on every page | `--foreground`, `bg-primary` |
+| Colour | small and quiet, one tool's at a time (see Colour) | `--tool-*` |
+| Edges | 1px, neutral grey, never cream | `border-border`, `border-input` inside `stone-page` |
+| Corners | 4px on everything: cards, fields, buttons, chips, alerts, menus, previews. No pills | `rounded-sm` |
+| Depth | one soft shadow under a card that floats; buttons and fields are flat. No hard shadows, glow or tilt | `torn-card`; `shadow-float` on lists, menus, dialogs |
+| Titles | Bricolage Grotesque 750, tracking -0.03em, left-aligned; 34px on a card (30px on short windows), larger on marketing pages | `font-display font-[750]` |
+| Text | Inter 15px, 14px labels in 600, 13px notes. No serif accent word | `text-[0.9375rem]`, `text-sm`, `text-[0.8125rem]` |
+| Controls | 48px on a page with one form; dense dashboard screens keep 36px and 40px | `h-12` |
+| Focus | 2px ink outline, 3px away; a field gets a heavier ink edge, red when wrong | `focus-control`; `Input` and the other fields have theirs |
+| Lines | thin, neutral, 1px (see Lines) | `<GuideLines>`, `border-border` |
+| Pressed word | one short word in the paper, no ink, no outline: "hello", "sent", "lost" | `<TornBand>` |
+| Motion | one entrance, then only what an action causes; nothing loops | see Sign-in |
+| Words | plain and short; say what happened and what to do next | |
+
+### Lines
+
+The same thin lines run through every page; how many depends on the page.
+
+- **One card** (signed out, 404, a big empty state): the full set, with crosses, ticks, dashed
+  lines and the tear.
+- **Marketing pages:** the lines frame and divide the sections, with a cross where two meet.
+- **Working screens** (dashboard, settings, builder): plain 1px lines between parts. No tear,
+  pressed word, ticks or crosses there, and never a line behind a table, a list or text.
+- The ink dash runs along a line once when a one-card page opens, and when something is sent.
+
+### Not moved over yet
+
+Each screen moves at its turn (Phase 10; marketing pages when built, Phase 12). The whole app
+is on stone with 4px corners (`data-look="stone"` on `<html>`, values in `tokens.css`). Still
+old: each screen's hand-made boxes and controls (their own corner sizes and focus rings; use
+`focus-control` when a screen moves); pills, hard shadows, tilt and stickers in the loud
+marketing pieces; cream paper on the docs site; 24px cards and 12px buttons in emails. Never
+copy those into anything new.
+
+**Customers' pages never get the app's look.** The pages Worker does not set `data-look`, and a
+form shown inside the app (the builder's preview, and lists or calendars opened from it)
+carries `customer-look`, which puts the customer's values back.
 
 ## Older references
 
@@ -30,17 +71,23 @@ Read for ideas only. Never copy their colours, artwork, words or layout.
 
 ## Colour
 
-Each tool owns one colour family. Everything else is ink, cream and white. In the quiet
-volume a tool's colour shows only as a pale tile behind its icon (`bg-tool-tint`:
-Forms `#e1e5ff`, Feedback `#fff1b8`, Testimonials `#ffdcee`); the loud volume uses the full family.
+Stone, white and ink do most of the work on every page. Colour is welcome while it stays quiet
+and sits well on stone (owner, 2026-12-24):
+
+- One tool's colour per screen. Where all three tools appear together (home, Projects), each
+  shows only on its own small tile or mark.
+- Use it small: the pale tile behind an icon (`bg-tool-tint`: Forms `#e1e5ff`, Feedback
+  `#fff1b8`, Testimonials `#ffdcee`), a chip, a chart, a link. No full-colour sections, no
+  coloured buttons, no two strong colours side by side.
+- If a colour fights the stone or another colour, use its paler step or ink.
 
 | Where | Family | Base |
 |---|---|---|
 | Pitcher Forms (dashboard, `/forms`, `/waitlist`) | blue | `--blue-600` `#3447ff` |
 | Acorn Feedback (`/feedback`) | yellow | `--yellow-200` `#f9d44d` |
 | Dandelion Testimonials (`/testimonials`) | pink | `--pink-300` `#ff9acd` |
-| Home, account, billing, settings | none (ink) | yellow only as the highlight and "Start free" accent |
-| Marketing only (pricing section) | orange | `--orange-500` `#ee6746` |
+| Home, account, billing, settings | none (ink) | yellow only as a small highlight |
+| Marketing only (pricing), a small accent | orange | `--orange-500` `#ee6746` |
 
 - Each family is a 50 to 900 scale (OKLCH ramp anchored on the base) in
   `packages/ui/theme.css`. `/dev/ui` shows every step with its best text colour and ratio.
@@ -48,47 +95,45 @@ Forms `#e1e5ff`, Feedback `#fff1b8`, Testimonials `#ffdcee`); the loud volume us
   `--tool` (strong fill), `--tool-foreground` (text on it), `--tool-soft` (selected row,
   active nav), `--tool-muted` (faint wash), `--tool-border` and `--tool-ink` (tool-coloured
   text and links on paper). With no `data-tool` they are ink and neutral.
-- **Main buttons stay ink in every tool.** In the loud volume the tool colour goes on
-  accents: chips, charts, soft surfaces. In the quiet volume active nav and selected tabs
-  are neutral (white or `bg-muted`), not tool-coloured.
+- **Main buttons stay ink everywhere,** marketing included. Active nav and selected tabs are
+  neutral (white or `bg-muted`), not tool-coloured.
 - Yellow and pink are light: text on them is ink, and tool-coloured text uses the dark
   steps (`--tool-ink`). A test checks every pair at 4.5:1.
 - Red (`--destructive`) is for errors and deleting only.
 - Customer-facing pages (a published form or wall) use the customer's own brand colour,
   not ours (see Public pages).
 
-Neutrals: paper `#fcfaf3` (background), sidebar `#f6f3ea`, ink `#0b0b0c` (text,
+Neutrals in the app: page `#f7f6f4`, sidebar `#f1f0ee`, quiet fills `#eeedea`, builder backdrop
+`#e9e7e4`, edges `#d2d2d2`, row dividers `#e4e3e1`, input edges `#7e7e7e`. Customers' pages and
+the docs site keep the older cream set: paper `#fcfaf3` (background), sidebar `#f6f3ea`, ink `#0b0b0c` (text,
 primary), white cards, `#f1ede2` muted fills (selected tab, chips), `#5c5a54` muted text,
 `#6e6a62` subtle text (counts, times, hints), `#e4dfd2` card edges, `#ece7db` row
 dividers, `#8f897b` input edges. The handoff's lighter greys (`#8a867c`, `#9a968c` for
 text, `#ddd7c8` for inputs) fail AGENTS.md's 4.5:1 and WCAG 1.4.11's 3:1, so the nearest
-passing values are used (DECISIONS 2026-12-12). Focus: ink ring, or on inputs an ink
-edge with a soft halo. Light theme only in V1.
+passing values are used (DECISIONS 2026-12-12). Focus on customers'
+pages: a thick ink ring, or on inputs an ink edge with a soft halo; in the app, as in the table above. Light theme only in V1.
 
 ## Type
 
 - Display: **Bricolage Grotesque** (`@fontsource-variable/bricolage-grotesque`), weight
-  800, tight tracking. Headlines, tool names, card titles.
-- Accent: **Instrument Serif** italic (`@fontsource/instrument-serif`). One or two words
-  inside a headline (`<Accent>`).
+  750, tracking -0.03em, as on sign-in. Headlines, tool names, card titles.
+- No second display font: the Instrument Serif accent (`<Accent>`) is not used in new work.
 - Body and UI: **Inter** (`@fontsource-variable/inter`).
 - Tokens: `text-hero`, `text-display`, `text-h2`, `text-h3` (marketing, scale with the
-  viewport), `text-lead` (marketing body), `text-title` (app page title: 30px, tracking
-  -0.035em; 24px on phones). App body is Inter `text-sm` (14/20); addresses and links in
+  viewport), `text-lead` (marketing body), `text-title` (app page title: 30px; 24px
+  on phones). App body is Inter `text-sm` (14/20); addresses and links in
   monospace. Lines at most about 65 characters.
 - Fonts are self-hosted. Never load them from Google.
 
 ## Shape and depth
 
-- Quiet (default): buttons and inputs 8px (`rounded-lg`), cards and dialogs 12px
-  (`rounded-xl`), edges 1px. Buttons 36px and inputs 40px tall, 44px or more on touch
-  screens (`pointer-coarse:`). Menus and dialogs get one soft shadow; no hard shadows.
-- Loud: pill calls to action, 2px ink edges (3px on loud cards), hard ink offsets
-  (`shadow-hard-sm`, `shadow-hard`, `shadow-hard-lg`), the soft `shadow-lift` on big
-  buttons. Framed demos and stacked sections use `rounded-2xl` to `rounded-4xl`.
-- Card variants: `default` and `flat` (both 1px `border` edge) for the app, `loud` for
-  marketing.
-- Tilt (a few degrees) only in the loud volume: stickers, demo frames, pricing cards.
+- Corners 4px (`rounded-sm`), edges 1px, everywhere. A box and the preview inside it share
+  the same 4px.
+- Buttons 36px and inputs 40px tall on dense screens, 44px or more on touch screens
+  (`pointer-coarse:`).
+- Cards that float, menus and dialogs get one soft shadow. No hard shadows, no tilt.
+- Card variants: `default` and `flat` (both 1px `border` edge). `loud`, `Sticker` and
+  `shadow-hard*` are from the old marketing look: not for new work.
 
 ## Logo and plant marks
 
@@ -101,7 +146,7 @@ edge with a soft halo. Light theme only in V1.
 - **Logo**: the lowercase wordmark "papertwig" with a leaf for the dot of the i
   (`<Logo>`), and the Sprout app icon, the i with two leaves on an ink tile
   (`<LogoMark>`, also the favicon), in `@papertwig/ui/marks`. Owner's design; files in
-  `docs/design/brand/` (ink and cream wordmark, Sprout, favicon, torn-paper 404).
+  `docs/design/brand/` (ink and cream wordmark, Sprout, favicon).
 - **Plant marks**: line drawings of a pitcher plant (Forms), an acorn (Feedback) and a
   dandelion (Testimonials), `<PlantMark>` in `@papertwig/ui/marks`, drawn after the
   owner's references (2026-12-15). One SVG for every size: from 12px in tool tiles to
@@ -120,52 +165,63 @@ edge with a soft halo. Light theme only in V1.
   `textarea`, `select`, `checkbox`, `switch`, `tabs`, `dialog`, `dropdown-menu`,
   `tooltip`, `alert`, `skeleton`, `separator`, `label`, `sonner`.
 - Papertwig pieces: `typography` (`Display`, `Accent`, `Highlight`, `Eyebrow`),
-  `sticker` (loud badge), `section` (stacked marketing band).
-- Build page-level pieces (flock selector, pricing table, FAQ, marquee, demo frame) as
+  `sticker` and `section` (the old marketing look, to be replaced with the landing page).
+- Build page-level pieces (flock selector, pricing table, FAQ, demo frame) as
   components when their page is built, from these parts.
 
 ## Sign-in
 
 The owner's sign-in design (`docs/design/ui-refresh/signin-v2.html` and
-`signin-v2-states.html`, DECISIONS 2026-12-14) is the one exception to the quiet shape:
+`signin-v2-states.html`, DECISIONS 2026-12-14), in the standard's finish (Phase 10):
 
-- One white card (28px corners, `shadow-auth-card`) on the paper with a faint dot grid, a
-  tile of paper sheets at its top, then the form. "Check your inbox" is a state of the
-  same card.
-- Fields and buttons 52px tall with 12px corners; the main button is ink with
-  `shadow-auth-button`, green (`bg-success`) only for "Link sent".
+- One white card on the stone page (`stone-page`: `--stone`, neutral edges), then the form.
+  "Check your inbox" is a state of the same card, which closes around it.
+- The card is torn across a big "hello" pressed into the sheet behind it, without ink; it reads
+  "sent" once the link goes out (`<TornBand>`, `torn-card.css`; owner's pick, 2026-12-24).
+- Corners are 4px (`rounded-sm`) on the card, fields and buttons. No glow under buttons.
+- Terms and Privacy are linked in the card's own sentence; the foot of the page has only our
+  address. Refunds is not on this page (owner, 2026-12-24).
+- Thin guide lines frame the card and run on to the window's edges, with a small cross where
+  they meet, ruler ticks and two dashed lines further out on each side (`<GuideLines>`; owner's
+  picks, 2026-12-24). Every signed-out page has them.
+- The 404 (`<NotFoundPage>`, both hosts) is the same card with "lost" on the sheet: the title,
+  the address asked for, what probably happened and one button home (owner's pick, 2026-12-24).
+  In the app, someone signed in gets "Go to your dashboard" instead.
+- Fields and buttons are 48px tall, 46px on short windows; the main button is ink, green
+  (`bg-success`) only for "Link sent".
 - Every message sits in one fixed line under the field, so nothing below it moves. Red
   only for errors, green (`--success`) only for success.
-- The whole page fits the window: on short windows (`short:`, `tiny:`) the tile shrinks or
-  goes and the gaps tighten.
-- Motion: one entrance when the page opens, state changes and one shake on an error.
-  Nothing loops.
+- The whole page fits the window: on short windows (`short:`, `tiny:`) the band and the gaps
+  get smaller, and an error shrinks the band further.
+- Motion: when the page opens, the tear opens and a short ink dash runs out along the lines,
+  once. When a link is sent the dash runs out twice and the crosses turn. State changes, one
+  shake on an error. Nothing loops.
 
 ## Emails
 
 The sign-in email (`docs/design/ui-refresh/signin-email.html`, DECISIONS 2026-12-14) sets
-the look for our emails: a white card with 24px corners on the muted paper, the logo PNG,
-a bold title, one full-width ink button with 12px corners, quiet grey text, the link in a
-cream box to paste, and a centred footer with the grey logo, who it was sent to and
+the layout of our emails: a white card on stone, the logo PNG, a bold title, one full-width ink
+button, 4px corners on both, quiet grey text, the link in a stone box to paste, and a centred footer with the grey logo, who it was sent to and
 `support@papertwig.com`. Tables and inline styles only; colours copied from `theme.css` in
 `packages/email`, system fonts, images as PNGs attached inside the email (`cid:`).
 
 ## Page checklist (every page must pass)
 
-- [ ] One main action per screen, an ink pill (or yellow on the ink header)
-- [ ] Every tool colour comes from `--tool-*` or its scale; no raw hex in components
+- [ ] Beside the sign-in page it looks like the same product: paper, corners, type, lines
+- [ ] One main action per screen: a flat ink button with 4px corners
+- [ ] One tool colour at most, used small; every tool colour comes from `--tool-*` or its scale; no raw hex in components
 - [ ] Text contrast at least 4.5:1; focus visible on every control
-- [ ] Motion only on hover, tap, the marquee or a one-time entrance; everything stops for
+- [ ] Motion only on hover, tap, sending or a one-time entrance; nothing loops; everything stops for
       reduced motion
 - [ ] Works at 390px, 768px and 1440px with no sideways scroll; tap targets 44px
-- [ ] Dashboard pages: no tilt, no full-colour sections
+- [ ] No tilt, pills, hard shadows or full-colour sections
 
 ## Home page
 
-Follows the reference: hero with tool stickers, how it works (blue), the flock (tool
-selector above the panel it changes), tool spotlights once a tool is live, pricing
-(orange), questions, marquee, final call to action (yellow), footer with the big
-wordmark. Content rules still apply:
+The order comes from the reference, the look from sign-in: stone page, white cards, thin lines
+between the sections. Hero, how it works, the flock (tool selector above the panel it
+changes), tool spotlights once a tool is live, pricing, questions, final call to action,
+footer with the big wordmark. No marquee (nothing loops). Content rules:
 
 - Customer quotes only when real and permitted. Until then show none (the reference's
   "Sample customer" cards are placeholders).
@@ -175,7 +231,7 @@ wordmark. Content rules still apply:
 ## Tool landing pages
 
 `/forms`, `/feedback`, `/testimonials` share one template driven by a content object,
-each with its tool's colour as the hero: hero, live demo, three benefits, short
+each with its tool's colour as a small accent: hero, live demo, three benefits, short
 comparison, pricing, questions, then "also included". Publish a page only when its tool
 works. `/waitlist` is an extra entry page for Pitcher Forms showing the waitlist template.
 Their "Start free" links carry the tool, for example `?start=waitlist`, so the person
@@ -183,7 +239,7 @@ lands in that tool after sign-in.
 
 ## Dashboard
 
-- Quiet volume. A fixed-height 272px sidebar (owner's sidebar design, 2026-12-15): a
+- A fixed-height 272px sidebar (owner's sidebar design, 2026-12-15): a
   header row with the Papertwig mark, "/", the workspace menu (its DiceBear Sprouts
   picture and name) and the button that hides the sidebar; Search (⌘K), then Projects
   as a tree (the open project expands to Overview, Forms, Feedback, Testimonials,
@@ -210,7 +266,7 @@ lands in that tool after sign-in.
   (768px and up): a live preview of the form's page, "Draft · only you can see it", its
   name and a Next button (a waitlist shows its two questions). Enter creates it.
 - A box holding a preview (project cards, New project, New form, the first-project
-  card) has the same corner radius as the preview: `rounded-xl` (owner, 2026-12-16). No templates in Forms for now; "New waitlist" is on Overview
+  card) has the same corners as the preview (owner, 2026-12-16), now 4px. No templates in Forms for now; "New waitlist" is on Overview
   and becomes "Open waitlist" once the project has one.
 - Responsive: as designed from 1280px; 1024 to 1279px tighter; under 1024px the sidebar
   is hidden and opens over the page; under 768px a drawer, 16px padding, table rows as
@@ -239,8 +295,8 @@ lands in that tool after sign-in.
 
 ## Customer docs (docs.papertwig.com)
 
-- Starlight's layout (`apps/docs`): sidebar of sections, "On this page", search. Quiet
-  volume, light only: the page is cream paper, text ink, links and the current page in
+- Starlight's layout (`apps/docs`): sidebar of sections, "On this page", search. Light
+  only: stone page, text ink, links and the current page in
   Pitcher blue (blue-700 text, blue-100 tint), the same tokens as the app
   (`packages/ui/tokens.css`). Inter for text, Bricolage Grotesque for headings.
 - Header: the wordmark and a small "Docs" tag. Code blocks wrap on phones.

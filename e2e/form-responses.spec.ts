@@ -149,7 +149,7 @@ test("past the monthly cap, responses are counted but not shown", async ({ page,
   ]);
   // A soft 404 (the dashboard's loading boundary has started streaming; form-builder.spec).
   await page.goto(`${formUrl}/responses/${row?.id}`);
-  await expect(page.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
 });
 
 test("on a phone the owner opens a response's file; other workspaces see nothing", async ({
@@ -203,7 +203,7 @@ test("on a phone the owner opens a response's file; other workspaces see nothing
   await signIn(stranger);
   for (const url of [`${formUrl}/responses`, `${formUrl}/responses/${row?.id}`]) {
     await stranger.goto(url);
-    await expect(stranger.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
+    await expect(stranger.getByRole("heading", { name: "Page not found" })).toBeVisible();
     // Exact: the random ids in the address can contain "ada".
     await expect(stranger.getByText("Ada", { exact: true })).toHaveCount(0);
   }

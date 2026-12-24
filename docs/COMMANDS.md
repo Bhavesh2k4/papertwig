@@ -233,6 +233,10 @@ an unknown path there.
   values in a temporary JSON file (`cf build --mode <mode>`, then `cf deploy --prebuilt --mode
   <mode> --secrets-file <file>`), and delete the file. JSON, not dotenv: there, a value already
   in the shell's environment wins over the file's.
+- `papertwig.link` needs a proxied `AAAA` record `*` → `100::`, by hand: it sends every
+  project's address, production's and preview's, to the pages Workers. **Never delete it:**
+  without it every form, waitlist, board and wall is offline (it was, for a short while, on
+  2026-12-24).
 - Custom domains (Cloudflare for SaaS; why and how in `docs/CUSTOM-DOMAINS.md`), once per
   environment on its own zone:
   `papertwig.link` for production, `papertwigstg.page` for preview (registered at name.com

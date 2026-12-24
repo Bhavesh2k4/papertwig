@@ -129,7 +129,7 @@ test("the owner opens a board; an idea waits for approval, then shows without it
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("The board is closed")).toBeVisible();
   await visitor.goto(board);
-  await expect(visitor.getByRole("heading", { name: "Nothing's nested here." })).toBeVisible();
+  await expect(visitor.getByRole("heading", { name: "Page not found" })).toBeVisible();
   const refused = await visitor.request.post(`http://${slug}.localhost:4302/feedback/submit`, {
     data: { title: "Another", email: "visitor@example.com", turnstileToken: "x" },
     headers: { origin: `http://${slug}.localhost:4302` },

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
 // Phase 2 slice 1: sign-in on the local build. Email is not sent here; links come from
@@ -134,10 +134,14 @@ test("390px: sign-in fits and every control is labelled", async ({ page }) => {
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Email", { exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeFocused();
+  const send = page.getByRole("button", { name: "Email me a sign-in link" });
+  await expect(send).toBeFocused();
+  await expect(send).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeFocused();
-  // Phones get 52px fields and buttons.
+  const google = page.getByRole("button", { name: "Continue with Google" });
+  await expect(google).toBeFocused();
+  await expect(google).toHaveCSS("outline-style", "solid");
+  // Tall enough to tap.
   for (const control of [
     page.getByLabel("Email", { exact: true }),
     page.getByRole("button", { name: "Continue with Google" }),
@@ -169,7 +173,7 @@ test("the field explains what is wrong, offers a fix and never moves the page", 
   const hint = page.locator("#email-hint > [data-on]");
   const send = page.getByRole("button", { name: "Email me a sign-in link" });
   await expect(page.locator("form[data-ready]")).toHaveCount(1);
-  await expect(hint).toHaveText("We’ll send you a magic link.");
+  await expect(hint).toHaveCount(0);
   // The entrance has finished before measuring.
   await page.waitForFunction(() =>
     document.getAnimations().every((a) => a.playState !== "running"),
@@ -186,18 +190,81 @@ test("the field explains what is wrong, offers a fix and never moves the page", 
   await field.fill("maya@acme");
   await expect(hint).toHaveText("That address looks incomplete. Check for typos.");
   await field.fill("maya@acme.co");
-  await expect(hint).toHaveText("We’ll send you a magic link.");
+  await expect(hint).toHaveCount(0);
   await expect(field).not.toHaveAttribute("aria-invalid");
   expect(await send.boundingBox()).toEqual(before);
 
-  // A common domain typo gets a one-tap fix on leaving the field; it never blocks sending.
+  // A common domain typo gets a one-tap fix on leaving the field.
   await field.fill("maya@gmial.com");
   await field.press("Tab");
   await expect(hint).toHaveText("Did you mean maya@gmail.com?");
   await page.getByRole("button", { name: "maya@gmail.com" }).click();
   await expect(field).toHaveValue("maya@gmail.com");
   await expect(field).toBeFocused();
-  await expect(hint).toHaveText("We’ll send you a magic link.");
+  await expect(hint).toHaveCount(0);
+});
+
+// The sends below are answered here, so they need no outbox and count no server limit.
+async function answerSends(page: Page): Promise<() => number> {
+  let sends = 0;
+  await page.route("**/sign-in/email", (route) => {
+    sends += 1;
+    return route.fulfill({ json: { ok: true } });
+  });
+  return () => sends;
+}
+
+test("a likely typo is asked about once before a link is sent", async ({ page }) => {
+  const sends = await answerSends(page);
+  await page.goto(`${app}/sign-in`);
+  await expect(page.locator("form[data-ready]")).toHaveCount(1);
+  const field = page.getByLabel("Email", { exact: true });
+  await field.fill("maya@gmial.com");
+  await field.press("Enter");
+  await expect(page.locator("#email-hint > [data-on]")).toHaveText("Did you mean maya@gmail.com?");
+  expect(sends()).toBe(0);
+  // Sending it again means it: the address goes as typed.
+  await field.press("Enter");
+  await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+  await expect(page.locator("strong", { hasText: "maya@gmial.com" })).toBeVisible();
+  expect(sends()).toBe(1);
+});
+
+test("the third link brings a longer wait and our address; a failed link fills the field", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const sends = await answerSends(page);
+  await page.goto(`${app}/sign-in`);
+  await expect(page.locator("form[data-ready]")).toHaveCount(1);
+  await page.getByLabel("Email", { exact: true }).fill("maya@acme.test");
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect.poll(sends).toBe(1);
+  await page.clock.runFor(2_000);
+  await expect(page.getByRole("heading", { name: "Check your inbox" })).toBeVisible();
+  // Nothing says a second link was sent before one was.
+  await expect(page.getByRole("status")).toBeEmpty();
+  await expect(page.getByText("Still nothing? Email")).toHaveCount(0);
+
+  for (const count of [2, 3]) {
+    await page.clock.runFor(31_000);
+    await page.getByRole("button", { name: "Resend link" }).click();
+    await expect.poll(sends).toBe(count);
+    await expect(page.getByRole("status")).toHaveText("A fresh link is on its way.");
+  }
+  await expect(page.getByRole("button", { name: /^Try again in 1\d min$/ })).toBeDisabled();
+  await expect(page.getByText("Still nothing? Email support@papertwig.com")).toBeVisible();
+
+  // The form keeps to the same wait.
+  await page.getByRole("link", { name: "Use a different email" }).click();
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.locator("#email-hint > [data-on]")).toHaveText(/^Try again in 1\d min\.$/);
+  expect(sends()).toBe(3);
+
+  // An expired link opens in a new tab, with the address already there.
+  const tab = await page.context().newPage();
+  await tab.goto(`${app}/sign-in?via=link&error=INVALID_TOKEN`);
+  await expect(tab.getByLabel("Email", { exact: true })).toHaveValue("maya@acme.test");
 });
 
 test("Use a different email goes back to the form with the address", async ({ page }) => {

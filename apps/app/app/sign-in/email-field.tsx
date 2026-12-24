@@ -2,8 +2,8 @@ import { cn } from "@papertwig/ui/lib/utils";
 import { CheckIcon, CircleAlertIcon, MailIcon } from "lucide-react";
 import { HintLayer } from "./card-parts";
 
-// The sign-in email field (owner's field states sheet): hairline edge, ink edge and halo on
-// focus, red with a ring on an error, a green tick once the address looks right, read-only
+// The sign-in email field (owner's field states sheet): grey edge, a heavier ink edge on
+// focus and a red one on an error, a green tick once the address looks right, read-only
 // on a muted fill while the link sends. Every message sits in one slot under it.
 export function EmailField({
   email,
@@ -38,9 +38,9 @@ export function EmailField({
       <div
         ref={fieldRef}
         className={cn(
-          "group relative h-[52px] rounded-xl border border-input bg-card shadow-xs transition-[border-color,box-shadow,background-color] duration-200 ease-soft hover:border-foreground/70 focus-within:border-foreground focus-within:ring-4 focus-within:ring-foreground/8",
+          "group relative h-12 rounded-sm border border-input bg-card short:h-11.5 transition-[border-color,box-shadow,background-color] duration-200 ease-soft hover:border-foreground/70 focus-within:border-foreground focus-within:ring-1 focus-within:ring-foreground",
           error &&
-            "border-destructive ring-4 ring-destructive/12 hover:border-destructive focus-within:border-destructive focus-within:ring-destructive/12",
+            "border-destructive ring-1 ring-destructive hover:border-destructive focus-within:border-destructive focus-within:ring-destructive",
           busy && "border-border bg-muted hover:border-border",
         )}
       >
@@ -68,13 +68,13 @@ export function EmailField({
           aria-describedby="email-hint"
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
-          className="size-full rounded-xl bg-transparent pr-11 pl-[46px] text-base text-foreground outline-none placeholder:text-muted-foreground read-only:text-muted-foreground"
+          className="size-full rounded-sm bg-transparent pr-11 pl-[46px] text-base text-foreground outline-none placeholder:text-muted-foreground read-only:text-muted-foreground"
         />
         <span
           aria-hidden
           className={cn(
             "pointer-events-none absolute top-1/2 right-3.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-full bg-success text-primary-foreground transition-[opacity,scale] duration-500 ease-spring",
-            valid && !error ? "scale-100 opacity-100" : "scale-40 opacity-0",
+            valid && !error && !suggestion ? "scale-100 opacity-100" : "scale-40 opacity-0",
           )}
         >
           <CheckIcon className="size-2.5" strokeWidth={3.5} />
@@ -84,11 +84,8 @@ export function EmailField({
       <div
         id="email-hint"
         aria-live="polite"
-        className="mt-2.5 grid min-h-5 text-[0.84375rem] leading-5 font-medium"
+        className="mt-1.5 grid min-h-5 text-[0.84375rem] leading-5 font-medium"
       >
-        <HintLayer on={hint === "helper"} className="text-muted-foreground">
-          We’ll send you a magic link.
-        </HintLayer>
         <HintLayer on={hint === "error"} className="text-destructive">
           <CircleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>{error}</span>

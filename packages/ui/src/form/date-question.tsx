@@ -57,7 +57,7 @@ export default function DateQuestion({
           <CalendarIcon aria-hidden />
           {selected ? shown.format(selected) : "Pick a date"}
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start" style={usePopupTheme()}>
+        <PopoverContent className="customer-look w-auto p-0" align="start" style={usePopupTheme()}>
           <Calendar
             mode="single"
             selected={selected}

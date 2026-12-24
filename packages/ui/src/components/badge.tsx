@@ -5,7 +5,7 @@ import { cn } from "cn";
 
 // Quiet status chips for the dashboard. The loud, tilted version is Sticker.
 const badgeVariants = cva(
-  "group/badge inline-flex h-6 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border border-transparent px-2 text-xs font-semibold whitespace-nowrap transition-all focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&>svg]:pointer-events-none [&>svg]:size-3!",
+  "group/badge focus-control inline-flex h-6 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border border-transparent px-2 text-xs font-semibold whitespace-nowrap transition-all has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&>svg]:pointer-events-none [&>svg]:size-3!",
   {
     variants: {
       variant: {
@@ -14,7 +14,7 @@ const badgeVariants = cva(
         tool: "bg-tool-soft text-tool-ink",
         highlight: "bg-highlight text-foreground",
         destructive: "bg-destructive/10 text-destructive",
-        outline: "border-foreground bg-card text-foreground",
+        outline: "border-border bg-card text-foreground",
         ghost: "hover:bg-muted",
         link: "text-tool-ink underline-offset-4 hover:underline",
       },

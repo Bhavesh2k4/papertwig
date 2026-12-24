@@ -31,7 +31,9 @@ function resolve(scope: Map<string, string>, name: string, depth = 0): string {
   return raw;
 }
 
-const rootDecls = declarations(/:root\s*{([^}]*)}/);
+const rootDecls = declarations(/:root,\s*\.customer-look\s*{([^}]*)}/);
+// The app's look (html data-look="stone"): these over :root's.
+const stoneDecls = declarations(/:root\[data-look="stone"\]\s*{([^}]*)}/);
 // Colour tokens only (radius and the like are skipped).
 const isColour = (name: string): boolean => {
   try {
@@ -41,22 +43,24 @@ const isColour = (name: string): boolean => {
     return false;
   }
 };
-const theme = new Map(
-  [...rootDecls.keys()].filter(isColour).map((name) => [name, resolve(rootDecls, name)]),
-);
+const colours = (scope: Map<string, string>) =>
+  new Map([...rootDecls.keys()].filter(isColour).map((name) => [name, resolve(scope, name)]));
 
-function token(name: string): string {
-  const value = theme.get(name);
-  if (!value) throw new Error(`Token --${name} missing`);
-  return value;
-}
+// Every check runs on both looks: customers' pages (:root) and the app's stone.
+const looks = [
+  { look: "pages", scope: rootDecls },
+  { look: "app", scope: new Map([...rootDecls, ...stoneDecls]) },
+];
 
 const tools = ["forms", "feedback", "testimonials"] as const;
 
 // Tokens as seen inside [data-tool="..."]: the tool block overrides :root.
-function toolScope(tool: (typeof tools)[number]): (name: string) => string {
+function toolScope(
+  tool: (typeof tools)[number],
+  look: Map<string, string>,
+): (name: string) => string {
   const own = declarations(new RegExp(`\\[data-tool="${tool}"\\]\\s*{([^}]*)}`));
-  const scope = new Map([...rootDecls, ...own]);
+  const scope = new Map([...look, ...own]);
   return (name) => resolve(scope, name);
 }
 
@@ -81,10 +85,19 @@ describe("contrastRatio", () => {
   });
 });
 
-describe("theme tokens", () => {
+describe.each(looks)("theme tokens, $look", ({ scope }) => {
+  const theme = colours(scope);
+  const token = (name: string): string => {
+    const value = theme.get(name);
+    if (!value) throw new Error(`Token --${name} missing`);
+    return value;
+  };
+
   it("parses the colour tokens", () => {
     expect(theme.size).toBeGreaterThan(50);
     expect(rootDecls.get("radius")).toBeDefined();
+    // The app's look only changes tokens that exist.
+    for (const name of stoneDecls.keys()) expect(rootDecls.has(name)).toBe(true);
   });
 
   const surfaces = ["background", "card", "muted", "sidebar"];
@@ -183,27 +196,30 @@ describe("theme tokens", () => {
 });
 
 // Each tool's accents, checked as they resolve inside its data-tool scope.
-describe.each(tools)("tool %s", (tool) => {
-  const t = toolScope(tool);
-  const text: [string, string][] = [
-    ["tool-foreground", "tool"],
-    ["tool-ink", "background"],
-    ["tool-ink", "card"],
-    ["tool-ink", "tool-muted"],
-    ["tool-ink", "tool-soft"],
-    ["foreground", "tool"],
-    ["foreground", "tool-soft"],
-    ["foreground", "tool-muted"],
-    ["muted-foreground", "tool-muted"],
-    ["muted-foreground", "tool-soft"],
-    ["foreground", "tool-tint"],
-    ["tool-ink", "tool-tint"],
-  ];
-  it.each(text)("%s on %s is at least 4.5:1", (fg, bg) => {
-    if (fg === "foreground" && bg === "tool" && t("tool-foreground") !== t("foreground")) return;
-    expect(contrastRatio(t(fg), t(bg))).toBeGreaterThanOrEqual(4.5);
-  });
-});
+describe.each(looks.flatMap((l) => tools.map((tool) => ({ ...l, tool }))))(
+  "tool $tool, $look",
+  ({ tool, scope }) => {
+    const t = toolScope(tool, scope);
+    const text: [string, string][] = [
+      ["tool-foreground", "tool"],
+      ["tool-ink", "background"],
+      ["tool-ink", "card"],
+      ["tool-ink", "tool-muted"],
+      ["tool-ink", "tool-soft"],
+      ["foreground", "tool"],
+      ["foreground", "tool-soft"],
+      ["foreground", "tool-muted"],
+      ["muted-foreground", "tool-muted"],
+      ["muted-foreground", "tool-soft"],
+      ["foreground", "tool-tint"],
+      ["tool-ink", "tool-tint"],
+    ];
+    it.each(text)("%s on %s is at least 4.5:1", (fg, bg) => {
+      if (fg === "foreground" && bg === "tool" && t("tool-foreground") !== t("foreground")) return;
+      expect(contrastRatio(t(fg), t(bg))).toBeGreaterThanOrEqual(4.5);
+    });
+  },
+);
 
 // Light only in V1: no dark: classes, and dark: cannot follow the system setting.
 describe("light only", () => {

@@ -90,10 +90,7 @@ export default async function ConnectPage({
 
   return (
     <AuthShell>
-      <form
-        action={consentAction}
-        className="grid w-full max-w-[460px] animate-card-in gap-5 rounded-[28px] border border-border bg-card p-6 shadow-auth-card sm:p-8"
-      >
+      <form action={consentAction} className="torn-card grid w-full gap-5 p-6 sm:p-8">
         <input type="hidden" name="oauth_query" value={oauthQuery} />
         <div className="grid gap-2">
           <p className="text-sm text-muted-foreground">An AI app wants to connect to Papertwig</p>
@@ -130,8 +127,8 @@ export default async function ConnectPage({
               key={c.id}
               className={
                 c.allowed
-                  ? "flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
-                  : "flex items-start gap-3 rounded-xl border border-border p-3 text-muted-foreground"
+                  ? "flex cursor-pointer items-start gap-3 rounded-sm border border-border p-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                  : "flex items-start gap-3 rounded-sm border border-border p-3 text-muted-foreground"
               }
             >
               <input

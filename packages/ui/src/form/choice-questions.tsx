@@ -203,7 +203,7 @@ export function Dropdown({
       >
         <SelectValue placeholder="Pick one" />
       </SelectTrigger>
-      <SelectContent style={usePopupTheme()}>
+      <SelectContent className="customer-look" style={usePopupTheme()}>
         {items.map((i) => (
           <SelectItem key={i.value} value={i.value}>
             {i.label}

@@ -3,8 +3,8 @@
  * Components use the Tailwind names mapped below (bg-background, text-tool-ink, ...),
  * never raw colours. Light theme only in V1. Contrast is checked by src/contrast.test.ts.
  *
- * Two volumes. Quiet (the app, sign-in, 404; docs/design/ui-refresh/) is the default:
- * 8px controls, 12px cards, 1px edges, no hard shadows. Loud (marketing) opts in with
+ * Two volumes. Quiet (the app, sign-in, 404) is the default: 1px edges, no hard shadows, and
+ * 4px corners in the app (customers' pages: 8px controls, 12px cards; tokens.css). Loud (marketing) opts in with
  * explicit pieces: Card variant="loud", Sticker, Section, Button size="xl", shadow-hard.
  * Each tool owns one colour family. Set data-tool="forms" | "feedback" | "testimonials"
  * on a page or section and the --tool-* tokens switch; with no data-tool they are ink.
@@ -17,6 +17,7 @@
 @import "@fontsource/instrument-serif/400.css";
 @import "@fontsource/instrument-serif/400-italic.css";
 @import "./tokens.css";
+@import "./torn-card.css";
 
 @source "./src";
 
@@ -135,15 +136,12 @@
   --shadow-hard-lg: 10px 10px 0 0 var(--foreground);
   --shadow-lift: 0 14px 28px -10px rgb(11 11 12 / 0.45);
 
-  /* The sign-in card (Phase 5b, owner's sign-in design): soft depth only. */
+  /* The one soft shadow on what floats: lists, menus, dialogs, sheets, toasts. */
+  --shadow-float: var(--float-shadow);
+
+  /* Soft depth for the dashboard's previews and project cards. */
   --shadow-auth-card: 0 1px 2px rgb(11 11 12 / 0.04), 0 24px 56px -24px rgb(11 11 12 / 0.22);
   --shadow-auth-sheet: 0 1px 2px rgb(11 11 12 / 0.1), 0 14px 28px -12px rgb(11 11 12 / 0.3);
-  --shadow-auth-button:
-    inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(11 11 12 / 0.2),
-    0 10px 24px -10px rgb(11 11 12 / 0.5);
-  --shadow-auth-success:
-    inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(21 128 61 / 0.3),
-    0 10px 24px -10px rgb(21 128 61 / 0.55);
 
   /* A spring that overshoots a little, and a soft ease-out (state changes, entrances). */
   --ease-spring: linear(
@@ -198,82 +196,39 @@
     0.998,
     1
   );
-  /* One entrance when a page opens (sign-in). Nothing loops. */
-  --animate-rise: pt-rise 0.9s
-    linear(
-      0,
-      0.1,
-      0.322,
-      0.576,
-      0.801,
-      0.968,
-      1.07,
-      1.117,
-      1.122,
-      1.103,
-      1.072,
-      1.041,
-      1.015,
-      0.997,
-      0.986,
-      0.983,
-      0.983,
-      0.986,
-      0.99,
-      0.994,
-      0.997,
-      0.999,
-      1
-    )
-    both;
-  --animate-card-in: pt-card-in 1s
-    linear(
-      0,
-      0.1,
-      0.322,
-      0.576,
-      0.801,
-      0.968,
-      1.07,
-      1.117,
-      1.122,
-      1.103,
-      1.072,
-      1.041,
-      1.015,
-      0.997,
-      0.986,
-      0.983,
-      0.983,
-      0.986,
-      0.99,
-      0.994,
-      0.997,
-      0.999,
-      1
-    )
-    both;
-
-  @keyframes pt-rise {
-    from {
-      opacity: 0;
-      transform: translateY(14px);
-    }
-  }
-  @keyframes pt-card-in {
-    from {
-      opacity: 0;
-      transform: translateY(28px) scale(0.97);
-    }
-  }
 
   --radius-sm: calc(var(--radius) * 0.45);
-  --radius-md: calc(var(--radius) * 0.7);
-  --radius-lg: var(--radius);
-  --radius-xl: 0.75rem; /* cards and dialogs */
+  --radius-md: var(--corner-md); /* these three are all 4px in the app (tokens.css) */
+  --radius-lg: var(--corner-lg);
+  --radius-xl: var(--corner-xl);
   --radius-2xl: 2rem; /* framed demos, pricing cards */
   --radius-3xl: 2.5rem;
   --radius-4xl: 3.5rem; /* overlapping page sections */
+}
+
+/* Keyboard focus for anything that is not a field. Sizes differ between customers' pages and
+   the app (tokens.css). */
+@utility focus-control {
+  @apply outline-none focus-visible:ring-(length:--focus-ring) focus-visible:ring-ring focus-visible:ring-offset-(length:--focus-gap) focus-visible:ring-offset-background focus-visible:outline-(length:--focus-line) focus-visible:outline-offset-3 focus-visible:outline-ring focus-visible:outline-solid;
+}
+
+/* The same for fields that open or grow (select, textarea). */
+@utility field-focus {
+  @apply focus-visible:border-ring focus-visible:ring-(length:--field-ring) focus-visible:ring-ring focus-visible:ring-offset-(length:--field-gap) focus-visible:ring-offset-background;
+}
+
+/* A field's edge darkens under the pointer, as on sign-in. In the app only. */
+@utility field-hover {
+  :root[data-look="stone"]
+    &:hover:not(
+      :focus-visible,
+      :disabled,
+      [aria-invalid="true"],
+      [data-checked],
+      .customer-look *
+    ) {
+    border-color: color-mix(in oklab, var(--foreground) 70%, transparent);
+  }
 }
 
 @layer base {

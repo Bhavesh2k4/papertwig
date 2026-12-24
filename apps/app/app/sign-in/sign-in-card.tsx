@@ -3,19 +3,22 @@
 import { type SignupSource, withSignupSource } from "@papertwig/core/badge";
 import { EMAIL_PROBLEMS, emailProblem, suggestEmail } from "@papertwig/core/email-hint";
 import { withOAuthQuery } from "@papertwig/core/mcp";
+import { linkWaitText } from "@papertwig/core/sign-in-links";
 import { cn } from "@papertwig/ui/lib/utils";
+import { TornBand } from "@papertwig/ui/torn-card";
 import { LoaderCircleIcon } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SheetsTile } from "./auth-art";
 import { GoogleG } from "./auth-shell";
-import { type Phase, PrimaryButton, Rise } from "./card-parts";
+import { type Phase, PrimaryButton } from "./card-parts";
 import { EmailField } from "./email-field";
 import { SentPane } from "./sent-pane";
+import { useSentLinks } from "./use-sent-links";
 
-/** sessionStorage key for the address this tab sent a link to (resend, the sent state). */
-const LAST_EMAIL_KEY = "papertwig:sign-in-email";
-const RESEND_SECONDS = 30;
 const SENT_MS = 750;
+
+const policy =
+  "rounded-sm text-foreground underline decoration-foreground/30 underline-offset-3 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
 export type SendError = "email" | "rate" | "send";
 
@@ -26,18 +29,24 @@ export type SendError = "email" | "rate" | "send";
 export function SignInCard({
   source,
   oauthQuery,
+  connecting,
   initialSent,
   initialError,
   alert,
+  linkFailed,
   messages,
   minutes,
 }: {
   source: SignupSource | null;
   /** An AI app's signed sign-in request (Phase 8b), sent with both forms so it continues. */
   oauthQuery: string | null;
+  /** That app's host, once its request is checked. */
+  connecting: string | null;
   initialSent: boolean;
   initialError: string | null;
   alert: string | null;
+  /** A sign-in link was expired or used: fill in the address it went to. */
+  linkFailed: boolean;
   messages: Record<SendError, string>;
   minutes: number;
 }) {
@@ -48,8 +57,9 @@ export function SignInCard({
   const [serverError, setServerError] = useState(initialError);
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [scripted, setScripted] = useState(false);
-  const [countdown, setCountdown] = useState(initialSent ? RESEND_SECONDS : 0);
+  const { countdown, restore, record, waitFor, pause } = useSentLinks();
   const [resent, setResent] = useState(false);
+  const [askedAgain, setAskedAgain] = useState(false);
   const [resendError, setResendError] = useState<string | null>(null);
   const [google, setGoogle] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -59,6 +69,8 @@ export function SignInCard({
   // Set when the panes swap by a person's action; focus follows once the new pane is no
   // longer inert (after React renders it), not on a page that opens already sent.
   const moveFocus = useRef(false);
+  // The address already questioned ("Did you mean…?"): sending it again sends it as typed.
+  const questioned = useRef<string | null>(null);
 
   const signInPath = withOAuthQuery(withSignupSource("/sign-in", source), oauthQuery);
   const error = problem ? EMAIL_PROBLEMS[problem] : serverError;
@@ -72,13 +84,8 @@ export function SignInCard({
     // An address typed before the script took over (a slow connection) is kept.
     const typed = inputRef.current?.value;
     if (typed) setEmail(typed);
-    if (initialSent) {
-      try {
-        setSentTo(sessionStorage.getItem(LAST_EMAIL_KEY));
-      } catch {
-        setSentTo(null);
-      }
-    }
+    if (initialSent) setSentTo(restore());
+    if (linkFailed && !typed) setEmail(restore() ?? "");
     // A page restored from the back-forward cache gets its buttons back.
     const onPageShow = () => setGoogle(false);
     window.addEventListener("pageshow", onPageShow);
@@ -86,7 +93,7 @@ export function SignInCard({
       window.removeEventListener("pageshow", onPageShow);
       clearTimeout(timer.current);
     };
-  }, [initialSent]);
+  }, [initialSent, linkFailed, restore]);
 
   useEffect(() => {
     if (!moveFocus.current) return;
@@ -97,12 +104,6 @@ export function SignInCard({
       inputRef.current?.select();
     }
   }, [phase]);
-
-  useEffect(() => {
-    if (countdown <= 0) return;
-    const id = setTimeout(() => setCountdown((c) => c - 1), 1000);
-    return () => clearTimeout(id);
-  }, [countdown]);
 
   const shake = useCallback(() => {
     inputRef.current?.focus();
@@ -151,7 +152,21 @@ export function SignInCard({
       return;
     }
     setEmail(address);
+    const meant = suggestEmail(address);
+    if (meant && questioned.current !== address) {
+      questioned.current = address;
+      setSuggestion(meant);
+      shake();
+      return;
+    }
     setSuggestion(null);
+    // Past the limit the server sends nothing and does not say so; a short wait still sends.
+    const wait = waitFor(address);
+    if (wait >= 60) {
+      setServerError(`${linkWaitText(wait)}.`);
+      shake();
+      return;
+    }
     setServerError(null);
     setPhase("sending");
     const failed = await post(address);
@@ -161,38 +176,42 @@ export function SignInCard({
       shake();
       return;
     }
-    try {
-      sessionStorage.setItem(LAST_EMAIL_KEY, address);
-    } catch {
-      // Storage can be off; resending then goes back through the form.
-    }
+    record(address);
     setSentTo(address);
+    setAskedAgain(false);
     setPhase("done");
     timer.current = setTimeout(() => {
       setPhase("sent");
-      setCountdown(RESEND_SECONDS);
       setResent(false);
       setResendError(null);
-      window.history.replaceState(null, "", withSignupSource("/sign-in?sent=1", source));
+      window.history.replaceState(
+        null,
+        "",
+        withOAuthQuery(withSignupSource("/sign-in?sent=1", source), oauthQuery),
+      );
       moveFocus.current = true;
     }, SENT_MS);
   }
 
   async function resend() {
     if (!sentTo || countdown > 0) return;
-    setCountdown(RESEND_SECONDS);
+    pause(Date.now() + 30_000);
     setResent(false);
     setResendError(null);
     const failed = await post(sentTo);
-    if (failed) setResendError(messages[failed]);
-    else setResent(true);
+    setAskedAgain(true);
+    if (failed) {
+      setResendError(messages[failed]);
+      return;
+    }
+    record(sentTo);
+    setResent(true);
   }
 
   function backToForm(event: React.MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
     clearTimeout(timer.current);
     setPhase("form");
-    setCountdown(0);
     setResent(false);
     setProblem(null);
     setServerError(null);
@@ -202,121 +221,122 @@ export function SignInCard({
   }
 
   return (
-    <div className="w-full max-w-[460px] animate-card-in rounded-[28px] border border-border bg-card p-2.5 shadow-auth-card">
-      <SheetsTile sent={phase === "done" || sent} />
+    <div className="torn-card">
+      <TornBand word="hello" after="sent" turned={phase === "done" || sent} />
 
-      <div className="grid px-6.5 pt-6.5 pb-6 short:pt-5 short:pb-5 max-sm:px-4">
+      <div className="grid px-10 pt-3.5 pb-8 short:pt-2 short:pb-5.5 max-sm:px-6 tiny:pb-4.5">
         <section
           aria-hidden={sent}
           inert={sent}
           className={cn(
-            "col-start-1 row-start-1",
+            "col-start-1 row-start-1 min-w-0",
+            // Sent, the form gives up its height, so the card closes around the message.
             sent
-              ? "invisible -translate-y-2.5 opacity-0 transition-[opacity,translate,visibility] duration-300 ease-soft"
+              ? "invisible h-0 overflow-hidden -translate-y-2.5 opacity-0 transition-[opacity,translate,visibility] duration-300 ease-soft"
               : "visible transition-[opacity,translate] duration-500 ease-spring",
           )}
         >
-          <Rise delay={200}>
-            <h1 className="font-display text-[40px] leading-[1.05] font-extrabold tracking-[-0.035em] short:text-[34px]">
-              Sign in
-            </h1>
-          </Rise>
-          <Rise delay={260}>
-            <p className="mt-2.5 mb-6 text-base leading-normal text-muted-foreground short:mt-2 short:mb-5">
-              New here? Signing in creates your account.
-            </p>
-          </Rise>
+          <h1 className="font-display text-[34px] leading-[1.05] font-[750] tracking-[-0.03em] tiny:text-[30px]">
+            Sign in
+          </h1>
+          <p className="mt-2 mb-6 text-[0.9375rem] leading-normal text-pretty text-muted-foreground short:mb-4 tiny:mb-3">
+            {connecting ? (
+              <>
+                Sign in to connect{" "}
+                <strong className="font-semibold break-words text-foreground">{connecting}</strong>{" "}
+                to Papertwig.{" "}
+              </>
+            ) : null}
+            We’ll email you a link, so there’s no password.{" "}
+            <span className="block">New here? It creates your account too.</span>
+          </p>
 
           {alert ? (
             <div
               data-slot="alert"
               role="alert"
-              className="mb-5 rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-sm leading-snug text-destructive"
+              className="mb-5 rounded-sm border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-sm leading-snug text-destructive"
             >
               {alert}
             </div>
           ) : null}
+          <form
+            method="post"
+            action="/sign-in/email"
+            noValidate={scripted}
+            data-ready={scripted ? "" : undefined}
+            onSubmit={onSubmit}
+          >
+            {source ? <input type="hidden" name="from" value={source} /> : null}
+            {oauthQuery ? <input type="hidden" name="oauth_query" value={oauthQuery} /> : null}
+            <EmailField
+              email={email}
+              error={error}
+              valid={valid}
+              busy={busy}
+              suggestion={suggestion}
+              hint={hint}
+              inputRef={inputRef}
+              fieldRef={fieldRef}
+              onChange={(v) => {
+                setEmail(v);
+                setSuggestion(null);
+                setServerError(null);
+                if (problem) setProblem(emailProblem(v));
+              }}
+              onBlur={() => {
+                if (!problem) setSuggestion(suggestEmail(email));
+              }}
+              onPickSuggestion={() => {
+                if (suggestion) setEmail(suggestion);
+                setSuggestion(null);
+                inputRef.current?.focus();
+              }}
+            />
 
-          <Rise delay={320}>
-            <form
-              method="post"
-              action="/sign-in/email"
-              noValidate={scripted}
-              data-ready={scripted ? "" : undefined}
-              onSubmit={onSubmit}
+            <PrimaryButton phase={phase} ready={valid && phase === "form"} />
+          </form>
+          <div
+            aria-hidden
+            className="my-4 flex items-center gap-4 text-[0.8125rem] text-subtle-foreground short:my-3"
+          >
+            <span className="h-px flex-1 bg-border" />
+            or
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <form method="post" action="/sign-in/google" onSubmit={() => setGoogle(true)}>
+            {source ? <input type="hidden" name="from" value={source} /> : null}
+            {oauthQuery ? <input type="hidden" name="oauth_query" value={oauthQuery} /> : null}
+            <button
+              type="submit"
+              disabled={google}
+              aria-busy={google}
+              className="flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-sm border border-foreground/26 bg-card text-base font-semibold text-foreground transition-[border-color,scale] duration-200 ease-soft outline-none hover:border-foreground short:h-11.5 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-3 focus-visible:outline-ring active:scale-[0.985] disabled:cursor-progress"
             >
-              {source ? <input type="hidden" name="from" value={source} /> : null}
-              {oauthQuery ? <input type="hidden" name="oauth_query" value={oauthQuery} /> : null}
-              <EmailField
-                email={email}
-                error={error}
-                valid={valid}
-                busy={busy}
-                suggestion={suggestion}
-                hint={hint}
-                inputRef={inputRef}
-                fieldRef={fieldRef}
-                onChange={(v) => {
-                  setEmail(v);
-                  setSuggestion(null);
-                  setServerError(null);
-                  if (problem) setProblem(emailProblem(v));
-                }}
-                onBlur={() => {
-                  if (!problem) setSuggestion(suggestEmail(email));
-                }}
-                onPickSuggestion={() => {
-                  if (suggestion) setEmail(suggestion);
-                  setSuggestion(null);
-                  inputRef.current?.focus();
-                }}
-              />
-
-              <PrimaryButton phase={phase} ready={valid && phase === "form"} />
-            </form>
-          </Rise>
-
-          <Rise delay={440}>
-            <div
-              aria-hidden
-              className="my-5.5 flex items-center gap-4 text-[0.8125rem] text-subtle-foreground short:my-4"
-            >
-              <span className="h-px flex-1 bg-border" />
-              or
-              <span className="h-px flex-1 bg-border" />
-            </div>
-          </Rise>
-
-          <Rise delay={500}>
-            <form method="post" action="/sign-in/google" onSubmit={() => setGoogle(true)}>
-              {source ? <input type="hidden" name="from" value={source} /> : null}
-              {oauthQuery ? <input type="hidden" name="oauth_query" value={oauthQuery} /> : null}
-              <button
-                type="submit"
-                disabled={google}
-                aria-busy={google}
-                className="flex h-[52px] w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-border bg-card text-base font-semibold text-foreground shadow-xs transition-[border-color,box-shadow,scale] duration-200 ease-soft outline-none hover:border-input hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring active:scale-[0.985] disabled:cursor-progress"
-              >
-                {google ? (
-                  <>
-                    <LoaderCircleIcon aria-hidden className="size-[18px] animate-spin" />
-                    Opening Google…
-                  </>
-                ) : (
-                  <>
-                    <GoogleG />
-                    Continue with Google
-                  </>
-                )}
-              </button>
-            </form>
-          </Rise>
-
-          <Rise delay={560}>
-            <p className="mt-5 text-center text-[0.8125rem] leading-normal text-muted-foreground short:mt-4">
-              By continuing, you agree to the Terms and Privacy Policy.
-            </p>
-          </Rise>
+              {google ? (
+                <>
+                  <LoaderCircleIcon aria-hidden className="size-[18px] animate-spin" />
+                  Opening Google…
+                </>
+              ) : (
+                <>
+                  <GoogleG />
+                  Continue with Google
+                </>
+              )}
+            </button>
+          </form>
+          <p className="mt-4.5 text-center text-[0.8125rem] leading-normal text-pretty text-muted-foreground short:mt-3.5">
+            By continuing, you agree to the{" "}
+            <Link href="/terms" className={policy}>
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" className={policy}>
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </section>
 
         <SentPane
@@ -326,6 +346,7 @@ export function SignInCard({
           countdown={countdown}
           resent={resent}
           resendError={resendError}
+          askedAgain={askedAgain}
           signInPath={signInPath}
           headingRef={sentHeadingRef}
           onResend={resend}

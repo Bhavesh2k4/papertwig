@@ -90,7 +90,7 @@ export function Address({
                 >
                   <SelectValue placeholder="Pick a country" />
                 </SelectTrigger>
-                <SelectContent style={popupTheme}>
+                <SelectContent className="customer-look" style={popupTheme}>
                   {COUNTRIES.map((c) => (
                     <SelectItem key={c.value} value={c.value}>
                       {c.label}

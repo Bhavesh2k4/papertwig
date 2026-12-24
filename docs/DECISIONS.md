@@ -2,6 +2,49 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-24: Sign-in fixes after a design review (Phase 10)
+
+- **Owner: past the limit the page says "Try again in 12 min",** never how many links are
+  allowed. The server still answers the same past 3 links per address per 15 minutes and sends
+  nothing, so the page works the wait out from this browser's own sends (core `sign-in-links`,
+  the same limit). Known gap: links asked for on another device are not counted, so there the
+  old "on its way" can still show. Would change: people reporting that.
+- **The addresses a link went to are kept in localStorage** (was this tab's sessionStorage), and
+  used for an hour: a link opens in a new tab, and an expired one now finds its address filled
+  in. They stay in that browser until the next visit to the page after the hour.
+- **Owner: thin guide lines around the card** in place of the dot grid, picked live from three
+  (the others: hatched stripes down both sides, slanted pinstripes in the tools' colours). Invite
+  and AI app pages share the lines.
+- **Owner: the paper sheets at the card's top looked AI-made; a torn top replaces them,** picked
+  live from three (the others: the three plant marks with the tools' names, and no picture but
+  the Sprout). It uses the 404's paper, so it is ours, and shows on laptop windows, where the
+  sheets were left out.
+- **Owner: that card still looked "vibe coded"; it is now squarer and calmer.** Picked live from
+  six versions of the same card, after three rounds of new ideas (a paper form, a parcel label and
+  others) were turned down: "hello" pressed into stone-coloured paper, 4px corners, flat buttons
+  and a cleaner tear. The invite and AI app pages share it.
+- **Owner: no Refunds on the sign-in page.** Terms and Privacy are links in "By continuing…" (the
+  2026-12-14 entry waited for those pages) and the foot has our address. Dodo wants the policies
+  linked from every page: check this before the launch review. Would change: Dodo asking for it.
+- **Owner: the 404 is the sign-in card's twin,** with "lost" pressed into the sheet, picked live
+  from four (the others: "404" on the same card, across a wide card, and across the whole
+  window). It replaces the torn "404" drawing, and "Nothing's nested here." is now "Page not
+  found" in plain words. The old drawing stays in `docs/design/brand/`.
+- **Owner: this look is the standard for the whole app from now on** (fonts, corners, colours,
+  lines): DESIGN.md, "The standard". **Everything else matches sign-in, not the other way round,**
+  marketing pages, docs site and emails too, so the loud marketing look (pills, tilt, hard
+  shadows, full-colour sections, serif accent, marquee) is dropped. Colour stays, small and one
+  tool's at a time. Screens move over one at a time in Phase 10, marketing pages when they are
+  built in Phase 12. A customer's own pages keep the customer's theme.
+- **Owner: a little motion and more lines,** picked live from three: a dash leaves along the guide
+  lines when a link is sent. The others: lines that draw themselves, and a sheet that slides shut
+  over "hello".
+- The line under the email field that repeated the button is gone; the intro says there is no
+  password.
+- A likely typo ("gmial.com") stops the first send and asks; sending again sends it as typed.
+- An AI app's host is named on the page only once its signed request is checked, as on the
+  consent screen, and a reload after sending keeps the request.
+
 ## 2026-12-24: Cloudflare's email moves to the launch phase
 
 - **Owner: turning on Cloudflare's email and sending through it happen just before launch,** so
