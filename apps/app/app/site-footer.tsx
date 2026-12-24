@@ -2,7 +2,7 @@ import Link from "next/link";
 
 // The policy pages (Phase 6 slice 3). Dodo Payments reviews the live site before approving
 // live payments and wants them linked from one place on every page: the footer of the public
-// pages, a line under the sign-in card, and the dashboard sidebar.
+// pages, a line under the signed-out cards, and the dashboard's account menu.
 
 export const SUPPORT_EMAIL = "support@papertwig.com";
 export const PRIVACY_EMAIL = "privacy@papertwig.com";
@@ -49,7 +49,7 @@ export function SiteFooter() {
   );
 }
 
-/** One line of policy links, for the signed-out pages and the dashboard sidebar. */
+/** One line of policy links, for the signed-out pages. */
 export function PolicyLinks({ className }: { className?: string }) {
   return (
     <nav aria-label="Policies" className={className}>

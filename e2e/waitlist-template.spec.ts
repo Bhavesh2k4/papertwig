@@ -73,6 +73,15 @@ test("start the project's waitlist from Overview by keyboard, publish it and joi
   const [row] = await query<{ kind: string }>("select kind from form where id = $1", [formId]);
   expect(row?.kind).toBe("waitlist");
 
+  // Overview now opens it instead of offering another: a draft in the builder.
+  const overview = `${app}/dashboard/projects/${project}`;
+  const button = page.getByRole("link", { name: "Waitlist", exact: true });
+  const builder = page.url();
+  await page.goto(overview);
+  await expect(button).toHaveAttribute("href", `/dashboard/forms/${formId}`);
+  await expect(page.getByRole("button", { name: "New waitlist" })).toHaveCount(0);
+  await page.goto(builder);
+
   // It publishes as it is, and a visitor on a phone joins and sees the thank-you page.
   await publish(page);
   const visitor = await visit(context, `http://${project}.localhost:4302/launch-list`, PHONE);
@@ -84,19 +93,44 @@ test("start the project's waitlist from Overview by keyboard, publish it and joi
   await expect(visitor.getByRole("heading", { name: "You're on the waitlist!" })).toBeVisible();
   await expect(visitor.getByRole("link", { name: /LinkedIn/ })).toBeVisible();
 
-  // The list tags it, and Overview now opens it instead of offering another.
+  // The list tags it, and Overview now opens its signups.
   await page.goto(FORMS);
   const listed = page
     .getByRole("table", { name: "Forms" })
     .getByRole("row", { name: /Launch list/ });
   await expect(listed.getByText("Waitlist", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "New form", exact: true })).toBeVisible();
-  await page.goto(`${app}/dashboard/projects/${project}`);
-  await expect(page.getByRole("link", { name: "Open waitlist" })).toHaveAttribute(
-    "href",
-    `/dashboard/forms/${formId}`,
-  );
-  await expect(page.getByRole("button", { name: "New waitlist" })).toHaveCount(0);
+  await page.goto(overview);
+  await button.click();
+  await expect(page).toHaveURL(`${FORMS}/${formId}/waitlist`);
+});
+
+test("a second waitlist from another tab is refused, with a link to the first", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  const project = `e2e-${crypto.randomUUID().slice(0, 8)}`;
+  await page.goto(`${app}/dashboard/projects`);
+  await openNewProject(page);
+  await projectName(page).fill("Tabs");
+  await projectAddress(page).fill(project);
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page).toHaveURL(`${app}/dashboard/projects/${project}`);
+
+  // Both tabs offer "New waitlist"; the first one to create wins.
+  const other = await context.newPage();
+  const late = await openNewWaitlist(other, project);
+  await (await openNewWaitlist(page, project))
+    .getByRole("button", { name: "Create waitlist" })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));
+  const formId = formIdOf(page.url());
+
+  await late.getByRole("button", { name: "Create waitlist" }).click();
+  await expect(late.getByRole("alert")).toContainText("This project already has a waitlist.");
+  await late.getByRole("link", { name: "Open it" }).click();
+  await expect(other).toHaveURL(`${FORMS}/${formId}`);
 });
 
 test("New form: ?new=1 opens it, and the address follows the name past a taken one", async ({

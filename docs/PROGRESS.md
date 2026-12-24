@@ -39,6 +39,17 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: dashboard sidebar, top bar and menus, 2026-12-24
+
+- Picked live by the owner, in rounds: the ink sidebar with sign-in's lines, the framed top bar
+  with a project's pages as tabs, and its quiet title row. The workspace and account menus are in
+  the same ink. Why and what was turned down: DECISIONS. The screens inside are untouched.
+- Known: "View site" opens the project's bare address, which still shows the "Papertwig pages"
+  placeholder (Phase 11, slice 1). A click on a menu before the page's script has loaded does nothing.
+- One waitlist per project, kept by the database (migration 0055), and the Overview's "Waitlist"
+  button. The migration stops with an error if a project already has two; the owner does not
+  think any has on preview or production, but neither was checked.
+
 ## Phase 10: shared parts, slice 3 (cards and panels), 2026-12-24
 
 - Lists, menus, dialogs, the side sheet and toasts share the torn card's soft shadow

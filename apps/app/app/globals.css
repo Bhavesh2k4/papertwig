@@ -5,3 +5,41 @@
    scrolling (Phase 5b). */
 @custom-variant short (@media (max-height: 859px));
 @custom-variant tiny (@media (max-height: 719px));
+
+/* Sign-in's guide lines, drawn quietly on the dashboard's sidebar (Phase 10): two lines down
+   its sides that fade towards the ends, one across above each part, a small cross where they
+   meet. */
+@layer components {
+  .ink-frame {
+    position: relative;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0 10px;
+      border-inline: 1px solid var(--guide);
+      mask-image: linear-gradient(transparent, black 68px calc(100% - 56px), transparent);
+      pointer-events: none;
+    }
+  }
+
+  .ink-rule {
+    --cross: linear-gradient(var(--guide-cross), var(--guide-cross));
+    position: relative;
+    border-top: 1px solid var(--guide);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -7px 4px auto;
+      height: 13px;
+      background:
+        var(--cross) left / 13px 1px,
+        var(--cross) left 6px top / 1px 13px,
+        var(--cross) right / 13px 1px,
+        var(--cross) right 6px top / 1px 13px;
+      background-repeat: no-repeat;
+      pointer-events: none;
+    }
+  }
+}

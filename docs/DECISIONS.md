@@ -2,6 +2,46 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-24: One waitlist and one site per project (Phases 10 and 11)
+
+- **Owner: the database allows one waitlist per project** (a unique index, migration 0055). Before,
+  only the dashboard's button kept the rule: two tabs, or an AI app, could make a second. Now a
+  second is refused with "This project already has a waitlist" and a link to it.
+- **Owner: the Overview has one button for each.** "View site" is what visitors see; "Waitlist" is
+  where the owner runs it: the builder while it is a draft, the signups once it is live or closed
+  (Build and Analytics are tabs there). Without one it says "New waitlist".
+- **Owner: a project's site is one of our templates with the waitlist in it, or the customer's own
+  website with our embed,** which `project.papertwig.link` then sends visitors to. It can be
+  edited or changed later in project Settings, without touching the waitlist or its signups.
+  Built with the templates in Phase 11; until then View site stays, on the placeholder page, so
+  it is not forgotten.
+- Would change: customers asking for two waitlists in one project.
+
+## 2026-12-24: The dashboard's sidebar, top bar and menus (Phase 10)
+
+- **Owner: the sidebar is ink (black), with the workspace and account menus in the same ink.**
+  Picked live from four; the others were a white index with a letter tab per project, a torn paper
+  sheet, and no sidebar but two bars across the top. The old one "looks like AI generated slop".
+- **Owner: sign-in's lines frame it, faint, with dimmer crosses** and more room around the
+  wordmark and hide button. Picked live from three; the others were plain rules between the parts,
+  and one thread down the side. This is the one working screen with crosses.
+- **A project's pages moved from the sidebar's tree to tabs in the top bar,** part of the look the
+  owner picked. The sidebar then lists projects only. Log out and the policy links moved into the
+  menu under your name: one more click for each.
+- **Owner: the top bar is framed by the sidebar's lines, its tabs are cells in the frame.** The
+  first version (underlined tabs under "test / Overview") was "still bad": it said the page's name
+  twice. Picked live from three; the others were everything on one line, and the sidebar's ink
+  carried across with the open tab cut from the paper. No crosses, clear lines. A project's
+  Overview is titled with the project's name.
+- **Owner: the title is set like a sidebar row, and the Overview's two boxed buttons are plain
+  words.** The large display type did not match the sidebar, and the address in a box and "Open
+  waitlist" did not say what they did: now "View site" and "Waitlist". Picked live from
+  three; the others were the actions as cells in the frame, and the address under the name. The
+  first letter of a project's name shows as a capital there; the stored name does not change (so
+  "iPhone app" shows as "IPhone app"). Settings' tab got a mark too (owner).
+- Would change: people not finding a project's pages, or Dodo wanting the policy links in plain
+  sight on every page (checked before the launch review).
+
 ## 2026-12-24: Sign-in fixes after a design review (Phase 10)
 
 - **Owner: past the limit the page says "Try again in 12 min",** never how many links are

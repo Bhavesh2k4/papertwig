@@ -42,20 +42,23 @@ No plan limits how many emails go out in a month.
 6. A new account gets a workspace called "My workspace" on **Free**. The account pays, not
    the workspace: a workspace is on Starter or Pro while its owner has an active
    subscription (Phase 6).
-7. Signed out, any dashboard address goes to the sign-in page. **Log out** (sidebar,
-   bottom) signs out and goes to the sign-in page.
+7. Signed out, any dashboard address goes to the sign-in page. **Log out** (the menu
+   under your name, at the sidebar's foot) signs out and goes to the sign-in page.
 
 ## The dashboard
 
-- **Sidebar:** the Papertwig mark (All projects), the workspace menu, the hide-sidebar
-  button, Search (⌘K), the projects tree (the open project shows Overview, Forms,
-  Feedback, Testimonials, Settings), the responses meter (green; orange from 70% of the
-  month's limit; red when used up; Upgrade), your name (Account) and Log out.
-- **Workspace menu:** Settings, Plan and usage, Webhooks; Switch workspace, invite and
-  similar items say they are coming.
+- **Sidebar:** the Papertwig mark (All projects), the hide-sidebar button, the workspace
+  menu, Search (⌘K), All projects, the projects, the responses meter (white; orange from 70%
+  of the month's limit; red when used up; Upgrade) and your name, whose menu has Account, Log
+  out and the policy pages.
+- **Workspace menu:** your workspaces, to switch; New workspace; then Invite people, Workspace
+  settings, and Plan and usage for the open one (a member sees only its settings).
+- **A project's pages** (Overview, Forms, Feedback, Testimonials, Settings) are tabs in the top
+  bar.
 - **Search (⌘K):** finds a project or a form by name and opens it.
 - **Stars:** a star keeps a project at the top of the sidebar.
-- Each page's name is in the top bar (the breadcrumb); its main actions are on the right.
+- Each page's title is in the top bar, with links to the pages above it (a project's Overview
+  has the project's name); its main actions are on the right.
 
 ## Projects
 
@@ -68,8 +71,9 @@ No plan limits how many emails go out in a month.
 - **Delete project:** type its name to confirm. It deletes its forms; the address becomes
   free for anyone.
 - **Overview:** responses over a chosen range, forms count, busiest form, latest
-  activity, tools. Top right: the pages host (opens it) and **New waitlist**, which turns
-  into **Open waitlist** once the project has one.
+  activity, tools. Top right: **View site** (the pages host; a placeholder until Phase 11) and
+  **New waitlist**, which turns into **Waitlist** once the project has one: a draft opens in
+  its builder, a live one on its signups. A project has one waitlist; a second is refused.
 - **Testimonials:** see Testimonials (Dandelion Testimonials) below. Feedback (Acorn
   Feedback, Phase 7) is not described here yet.
 

@@ -197,3 +197,32 @@ export function Logo({
     </Frame>
   );
 }
+
+// Eight round petals about a centre: a flower that reads as a settings cog.
+const cogPetals = `M${Array.from({ length: 8 }, (_, i) => {
+  const a = ((i * 45 - 67.5) * Math.PI) / 180;
+  return `${(12 + 7 * Math.cos(a)).toFixed(2)} ${(12 + 7 * Math.sin(a)).toFixed(2)}`;
+}).join(
+  " A2.8 2.8 0 0 1 ",
+)} A2.8 2.8 0 0 1 ${(12 + 7 * Math.cos((-67.5 * Math.PI) / 180)).toFixed(2)} ${(12 + 7 * Math.sin((-67.5 * Math.PI) / 180)).toFixed(2)} Z`;
+
+/** Settings' mark, drawn like the plants, for beside them in a row. Always decorative. */
+export function SettingsMark({ size = 24, className }: { size?: number; className?: string }) {
+  return (
+    <Frame className={className} style={{ width: size, height: size }}>
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        strokeWidth={1.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d={cogPetals} stroke="var(--plant-clay)" />
+        <circle cx="12" cy="12" r="2.8" stroke="var(--plant-leaf)" />
+      </svg>
+    </Frame>
+  );
+}

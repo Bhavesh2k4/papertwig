@@ -105,7 +105,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 |---|---|
 | `project` | workspace_id, name, slug (globally unique, used as subdomain, fixed once created), testimonials_open (Phase 8 slice 1: the collection form takes testimonials; default off), branding (added when pages use it) |
 | `custom_domain` | workspace_id, project_id (unique: one per project; cascade), hostname (unique per workspace, and among rows past `pending`: the first to prove a name keeps it), token (the TXT ownership value), status (pending, connecting, active, paused), provider_id (Cloudflare's custom hostname id), detail (a short code from the last check), checked_at, connected_at |
-| `form` | workspace_id, project_id, kind (form, waitlist), name, slug, status (draft, published), draft_schema, draft_revision, published_version_id (one of its own versions), password_hash, qr_style (the Share tab's QR code design, jsonb, not versioned; null for the plain code) |
+| `form` | workspace_id, project_id, kind (form, waitlist; one waitlist per project, a partial unique index), name, slug, status (draft, published), draft_schema, draft_revision, published_version_id (one of its own versions), password_hash, qr_style (the Share tab's QR code design, jsonb, not versioned; null for the plain code) |
 | `form_version` | workspace_id, form_id, number (1, 2, 3 per form), schema; immutable (trigger) |
 | `submission` | primary key (workspace_id, created_at, id); form_id, version_id (the version the visitor answered), answers and hidden (jsonb), email (null until the waitlist), status (accepted, over_quota, spam), counted (added to the monthly usage; only spam may be false), alerted_at (taken by the owners' daily summary; set at insert for spam and over_quota, cleared when a hidden one is shown), join_ref (only while hidden: the friend's code a waitlist signup came with) |
 | `upload` | workspace_id, form_id, purpose (answer, picture), question_id (answers only), name, size, content type (from the bytes), submission_id and submission_created_at (null until submitted; together a foreign key to `submission`'s key, no cascade); R2 key `w/<workspace>/f/<form>/<id>`; storage used is the sum of `size` |
@@ -488,8 +488,8 @@ retries at the lower price. Checkout registers Indian-card mandates at ₹25,000
 **Public pages and policies** (Phase 6 slice 3): the app's `(site)` route group serves `/`,
 `/pricing`, `/terms`, `/privacy`, `/refunds`, `/acceptable-use` and `/subprocessors` on
 papertwig.com, static server components with one footer (`site-footer.tsx`) linking them all,
-support email and the merchant-of-record line. The sign-in page and the dashboard sidebar
-show the Terms, Privacy and Refunds links; the Plan page says who processes payments and what
+support email and the merchant-of-record line. The sign-in card links Terms and Privacy,
+and the dashboard's account menu Terms, Privacy and Refunds; the Plan page says who processes payments and what
 an upgrade agrees to. `/pricing` and the Plan page share `lib/plan-compare.ts` and
 `plan-lines.tsx`, so both read plans.ts. The seller and governing law are one constant
 (`(site)/legal.tsx`). The policies are drafts until the Phase 12 review.

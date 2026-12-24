@@ -194,3 +194,25 @@
   --field-glow: var(--ring);
   --field-error: var(--destructive);
 }
+
+/* The dashboard's sidebar and the menus it opens: the main button's ink as a surface (owner's
+   pick, Phase 10). The usual names turned over, so the shared components follow. */
+.ink-panel {
+  --sidebar: #0b0b0c;
+  --background: #0b0b0c;
+  --foreground: #ffffff;
+  --card: #232324;
+  --popover: #19191a;
+  --popover-foreground: #ffffff;
+  --muted: #333334;
+  --muted-foreground: #c6c4be;
+  --subtle-foreground: #b1afa8;
+  --accent: #2f2f30;
+  --accent-foreground: #ffffff;
+  --destructive: #ff9d94;
+  --border: #383839;
+  --input: #6f6f70;
+  --ring: #ffffff;
+  --guide: #272728;
+  --guide-cross: #6d6d6e;
+}

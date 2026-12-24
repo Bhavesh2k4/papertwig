@@ -1,5 +1,12 @@
 import { expect, type Page, type Request, test } from "@playwright/test";
-import { openNewProject, projectAddress, projectName, query, subscribe } from "./form-helpers";
+import {
+  openNewProject,
+  openWith,
+  projectAddress,
+  projectName,
+  query,
+  subscribe,
+} from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
 // Phase 2 slice 5: profile name (Account since Phase 5b item 5), workspace name, export (JSON), delete workspace,
@@ -73,13 +80,14 @@ test("profile and workspace names save, show in the sidebar and survive a reload
 }) => {
   const email = await signIn(page);
   const account = page.getByTestId("sidebar-account");
-  await account.click();
+  const toAccount = page.getByRole("menuitem", { name: "Account" });
+  await openWith(account, toAccount);
+  await toAccount.click();
   await expect(page).toHaveURL(ACCOUNT);
   await expect(page).toHaveTitle("Account · Papertwig");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Account");
   await expect(page.getByText("You have signed in with this address.")).toBeVisible();
-  await expect(account).toHaveAttribute("aria-current", "page");
-  // A magic-link account has no name yet, so the account link shows the email.
+  // A magic-link account has no name yet, so the account menu shows the email.
   await expect(account).toHaveAttribute("title", email);
   await expect(account).toHaveText(`Account: ${email}`);
 

@@ -43,7 +43,8 @@ The same thin lines run through every page; how many depends on the page.
   lines and the tear.
 - **Marketing pages:** the lines frame and divide the sections, with a cross where two meet.
 - **Working screens** (dashboard, settings, builder): plain 1px lines between parts. No tear,
-  pressed word, ticks or crosses there, and never a line behind a table, a list or text.
+  pressed word, ticks or crosses there, and never a line behind a table, a list or text. One
+  exception (owner, 2026-12-24): the ink sidebar's faint frame, with a dim cross at each corner.
 - The ink dash runs along a line once when a one-card page opens, and when something is sent.
 
 ### Not moved over yet
@@ -239,25 +240,36 @@ lands in that tool after sign-in.
 
 ## Dashboard
 
-- A fixed-height 272px sidebar (owner's sidebar design, 2026-12-15): a
-  header row with the Papertwig mark, "/", the workspace menu (its DiceBear Sprouts
-  picture and name) and the button that hides the sidebar; Search (⌘K), then Projects
-  as a tree (the open project expands to Overview, Forms, Feedback, Testimonials,
-  Settings), the responses meter, your name (to Account) and Log out. Each page draws a sticky
-  top bar: the breadcrumb on the left, the page's actions on the right, and a sidebar
-  button only while the sidebar is hidden or off-screen. Only the main area scrolls;
-  every page sits in one centred column of at most 1120px. Built on the shadcn sidebar.
-  Each tool's area sets its `data-tool`.
+- A fixed-height 240px sidebar in ink (`.ink-panel`; owner's pick, 2026-12-24), the main
+  button's black as a surface, with the menus it opens in the same ink. From the top: the
+  wordmark (to all projects) and the hide button; the workspace menu, Search (⌘K) and All
+  projects; the projects; the responses meter and your name. Your name opens Account, Log out
+  and the policy pages. The workspace menu switches first, then lists the open workspace's links.
+- Its lines are sign-in's, drawn quietly (`.ink-frame`, `.ink-rule`): one down each side, one
+  across above each part, and a small dim cross where they meet.
+- Each page draws a top bar framed like the sidebar (owner's pick, 2026-12-24), in 1px
+  `border` lines on the stone: one down each side, 10px in, and one across, level with the
+  sidebar's first. No crosses here. On the left the title, set like a sidebar row (Inter 600,
+  16px; the plant mark on a tool's page, the project's colour square on its Overview) and the
+  pages above it as quiet links; on the right the page's actions. The Overview's are plain
+  words, no boxes: "View site", "Waitlist". A
+  sidebar button shows only while the sidebar is hidden or off-screen.
+- In a project its pages are tabs below (Overview, Forms, Feedback, Testimonials, Settings):
+  cells in the frame, the tools with their plant marks, Settings with a
+  flower shaped like a cog (`SettingsMark`), the open one white. Only the tabs stay
+  when the page scrolls. On a phone the row scrolls sideways and keeps the open tab in view.
+- Only the main area scrolls; every page sits in one centred column of at most 1120px. Built on
+  the shadcn sidebar. Each tool's area sets its `data-tool`.
 - Projects in the sidebar: up to five in one list, starred first; past five, Starred and
-  Recent (only projects this browser opened) up to five together, then "N more projects".
-  Each project has a letter tile tinted from its id.
-- Names: the sidebar uses plain names (Forms, Feedback, Testimonials, Settings). The
-  breadcrumb uses the page's name: the tool's plant name with its tile for a tool, else
-  Overview, Project settings, All projects, Settings, Account. Its last crumb is
+  Recent (only projects this browser opened) up to five together; All projects has the rest.
+  Each has a small square of colour from its id.
+- Names: the tabs use plain names (Forms, Feedback, Testimonials, Settings). The
+  title uses the page's name: the tool's plant name for a tool, the project's name for its
+  Overview, else Project settings, All projects, Settings, Account. It is
   the page's one h1; the body repeats no title (owner, 2026-12-15) and starts with the
   content. Main actions sit at the right of the top bar; under 640px they show their icon
   only, with the label kept for screen readers.
-- Usage meter: green, orange from 70% of the month's limit, red when it is used up.
+- Usage meter: white, orange from 70% of the month's limit, red when it is used up.
 - Pointer and hover: every enabled button shows the pointer (a base rule in theme.css;
   Tailwind 4 leaves the arrow). Sidebar rows fade their hover fill in over 150ms.
 - New form: laid out like New project, with as little text as it can. Left: the title,
@@ -267,7 +279,7 @@ lands in that tool after sign-in.
   name and a Next button (a waitlist shows its two questions). Enter creates it.
 - A box holding a preview (project cards, New project, New form, the first-project
   card) has the same corners as the preview (owner, 2026-12-16), now 4px. No templates in Forms for now; "New waitlist" is on Overview
-  and becomes "Open waitlist" once the project has one.
+  and becomes "Waitlist" once the project has one.
 - Responsive: as designed from 1280px; 1024 to 1279px tighter; under 1024px the sidebar
   is hidden and opens over the page; under 768px a drawer, 16px padding, table rows as
   stacked cards.

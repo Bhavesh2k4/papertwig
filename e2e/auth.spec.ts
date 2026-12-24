@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openWith } from "./form-helpers";
 import { app, magicLinkFor, requestLink, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 
 // Phase 2 slice 1: sign-in on the local build. Email is not sent here; links come from
@@ -49,7 +50,9 @@ test("magic link: request, sign in, sign out", async ({ page }) => {
   await page.goto(`${app}/sign-in`);
   await expect(page).toHaveURL(`${app}/dashboard/projects`);
 
-  await page.getByRole("button", { name: "Log out" }).click();
+  const logOut = page.getByRole("menuitem", { name: "Log out" });
+  await openWith(page.getByTestId("sidebar-account"), logOut);
+  await logOut.click();
   await expect(page).toHaveURL(`${app}/sign-in`);
   await page.goto(`${app}/dashboard`);
   await expect(page).toHaveURL(`${app}/sign-in`);

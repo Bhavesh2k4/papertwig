@@ -108,7 +108,10 @@ export default async function DashboardLayout({
 
   return (
     <SearchProvider items={search}>
-      <SidebarProvider defaultOpen={defaultOpen}>
+      <SidebarProvider
+        defaultOpen={defaultOpen}
+        style={{ "--sidebar-width": "15rem" } as React.CSSProperties}
+      >
         <AppSidebar data={shell} />
         <SidebarInset>
           <ExtraBanner {...held} plan={shell.workspace.plan} owner={shell.workspace.owner} />
@@ -116,7 +119,7 @@ export default async function DashboardLayout({
             <UsageBanner level={viewsLevel} {...views} owner={shell.workspace.owner} />
           ) : null}
           {/* Each page draws its own top bar and column (PageFrame), to hold its actions. */}
-          <TopBarProvider projects={search.projects}>{children}</TopBarProvider>
+          <TopBarProvider projects={shell.projects}>{children}</TopBarProvider>
         </SidebarInset>
       </SidebarProvider>
     </SearchProvider>
