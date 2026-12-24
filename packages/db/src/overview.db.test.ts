@@ -15,6 +15,8 @@ import {
   projectTestimonialDays,
   projectVisitDays,
   projectVisited,
+  workspaceResponseDays,
+  workspaceWaiting,
 } from "./overview.ts";
 import { createProject } from "./project.ts";
 import { submitIdea } from "./public-board.ts";
@@ -208,6 +210,42 @@ describe("a project's Overview", () => {
     expect(await latestActivity(ws, db, p.id, 1)).toHaveLength(1);
   });
 
+  it("counts responses and what waits for every project of the workspace", async () => {
+    const ws = await workspace();
+    const a = await newProject(ws);
+    const b = await newProject(ws);
+    const quiet = await newProject(ws);
+    await openBoard(ws, db, key, a.id);
+    const one = await liveForm(ws, a.id, "Survey");
+    const two = await liveForm(ws, a.id, "Contact");
+    const other = await liveForm(ws, b.id, "Survey");
+    await store(one, "2026-11-30T12:00:00Z"); // the day before
+    await store(one, "2026-12-01T12:00:00Z");
+    await store(two, "2026-12-01T13:00:00Z");
+    await store(two, "2026-12-01T14:00:00Z", { spam: true });
+    await store(other, "2026-12-02T12:00:00Z");
+    await suggest(a, "Dark mode", "2026-12-02T10:00:00Z");
+    await said(ws, a.id, "2026-12-03T10:00:00Z");
+    await said(ws, b.id, "2026-12-03T10:00:00Z");
+    await said(ws, b.id, "2026-12-03T10:00:00Z", { status: "approved" });
+    await said(ws, b.id, "2026-12-03T10:00:00Z", { status: "over_quota" });
+
+    const rows = await workspaceResponseDays(ws, db, FROM);
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { projectId: a.id, day: "2026-12-01", n: 2 },
+        { projectId: b.id, day: "2026-12-02", n: 1 },
+      ]),
+    );
+    const waiting = await workspaceWaiting(ws, db);
+    expect([waiting.get(a.id), waiting.get(b.id), waiting.get(quiet.id)]).toEqual([
+      2,
+      1,
+      undefined,
+    ]);
+  });
+
   it("shows another workspace nothing of this one's project", async () => {
     const wsA = await workspace();
     const wsB = await workspace();
@@ -237,5 +275,7 @@ describe("a project's Overview", () => {
     expect(await projectTestimonialDays(wsB, db, p.id, FROM)).toEqual([]);
     expect(await pendingTestimonials(wsB, db, p.id)).toBe(0);
     expect(await latestActivity(wsB, db, p.id, 5)).toEqual([]);
+    expect(await workspaceResponseDays(wsB, db, FROM)).toEqual([]);
+    expect((await workspaceWaiting(wsB, db)).size).toBe(0);
   });
 });

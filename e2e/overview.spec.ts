@@ -1,6 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
   addQuestion,
+  addResponses,
+  addVisits,
   FORMS,
   formIdOf,
   newForm,
@@ -14,28 +16,6 @@ import { app } from "./sign-in-helpers";
 
 // Phase 10: a project's Overview. Its responses and visits are put in with SQL: that a real
 // submission is stored, and the hourly rollup of visits, have their own tests.
-
-const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
-
-async function addVisits(formId: string, ago: number, views: number, starts: number, done: number) {
-  await query(
-    `insert into stats_daily (workspace_id, resource_type, resource_id, day, views, starts, completions, questions)
-     select workspace_id, 'form', id, $2, $3, $4, $5, '{}' from form where id = $1`,
-    [formId, day(ago), views, starts, done],
-  );
-}
-
-/** `n` responses at noon UTC, `ago` days before today. */
-async function addResponses(formId: string, ago: number, n: number, status = "accepted") {
-  await query(
-    `insert into submission (id, workspace_id, created_at, form_id, version_id, answers, hidden,
-       status, counted, alerted_at)
-     select gen_random_uuid(), f.workspace_id, $2::timestamptz + g * interval '1 second', f.id,
-       f.published_version_id, '{}', '{}', $4, true, now()
-     from form f, generate_series(1, $3::int) g where f.id = $1`,
-    [formId, `${day(ago)}T12:00:00Z`, n, status],
-  );
-}
 
 /** The button of one figure: its name, number, change and note. */
 const figure = (page: Page, label: string) =>

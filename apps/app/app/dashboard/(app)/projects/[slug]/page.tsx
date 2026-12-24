@@ -14,7 +14,7 @@ import {
 } from "@papertwig/db/overview";
 import { listProjects } from "@papertwig/db/project";
 import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
-import { Button, buttonVariants } from "@papertwig/ui/components/button";
+import { buttonVariants } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
 import { ArrowUpRightIcon, ListOrderedIcon, PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
@@ -24,7 +24,6 @@ import { projectHref } from "../../../nav";
 import { PageFrame } from "../../../page-frame";
 import { withProject } from "../../../project-context";
 import { UpgradeButton } from "../../../upgrade-button";
-import { NewFormDialog } from "../../forms/new-form-dialog";
 import { type NumbersFigure, OverviewNumbers } from "./overview-numbers";
 import { FirstSteps, FormsPanel, LatestPanel, type Waiting, WaitingPanel } from "./overview-panels";
 
@@ -134,18 +133,13 @@ export default async function ProjectOverview({
               <span className="max-sm:sr-only">Waitlist</span>
             </Link>
           ) : (
-            <NewFormDialog
-              project={{ id: project.id, name: project.name }}
-              host={host}
-              taken={forms.map((f) => f.slug)}
-              template="waitlist"
-              trigger={
-                <Button variant="ghost" className={quiet}>
-                  <PlusIcon aria-hidden />
-                  <span className="max-sm:sr-only">New waitlist</span>
-                </Button>
-              }
-            />
+            <Link
+              href={`${projectHref(project.slug, "/forms")}?new=waitlist`}
+              className={cn(buttonVariants({ variant: "ghost" }), quiet)}
+            >
+              <PlusIcon aria-hidden />
+              <span className="max-sm:sr-only">New waitlist</span>
+            </Link>
           )}
         </div>
       }

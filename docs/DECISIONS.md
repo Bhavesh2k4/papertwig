@@ -35,6 +35,32 @@ Newest first. Format: date, decision, why, what would make us change it.
 - The chart is our own SVG, not a library: it is a few lines and washes.
 - Not shown: countries and traffic sources. We do not record them.
 
+## 2026-12-24: All projects shows each project's responses (Phase 10)
+
+- **Owner: a card per project with its last 30 days drawn along the bottom.** Picked live from
+  three; the others were one list of rows, and a sheet cut into cells. The old card's picture of a
+  browser window said nothing about the project.
+- The count and what waits are the Overview's own, so the two pages agree.
+- Copying the address and opening the site moved into the card's ⋯ menu. The created date and the
+  number of forms are gone from the card.
+
+## 2026-12-24: New form and New project open in the list (Phase 10)
+
+- **Owner: no dialog; a new row or card opens where the thing will live, and is typed into.**
+  Picked live in a second round, with the pale blue and the rest faded. Turned down first: a small
+  dialog, a wide one with a preview, and sign-in's torn card ("none of these feel good"). Beside it
+  in the second round: the name as a big title, and one frame of cells on black.
+- The browser preview beside the fields is gone: it showed grey bars, not the owner's page.
+- "New waitlist" goes to the project's Forms, as the Overview has no list to open a row in.
+
+## 2026-12-24: The Forms list is rows with numbers (Phase 10)
+
+- **Owner: a row per form with its last 30 days drawn in it, with the pale wash.** Picked live from
+  three; the others were cards like All projects', and a list with the open form beside it.
+- Counts are now the last 30 days, not all time, so they match the Overview and the cards. A
+  form's all-time count is no longer shown anywhere.
+- Added after the pick: "in 30 days" under the count, which had no name in the preview.
+
 ## 2026-12-24: The dashboard's sidebar, top bar and menus (Phase 10)
 
 - **Owner: the sidebar is ink (black), with the workspace and account menus in the same ink.**

@@ -174,3 +174,7 @@ export function meterLevel(used: number, limit: number): "ok" | "warn" | "over" 
   if (limit <= 0 || used >= limit) return "over";
   return used / limit >= 0.7 ? "warn" : "ok";
 }
+
+/** Ids of the links that open a new row or card (create-in-place.tsx), for focus afterwards. */
+export const NEW_FORM_LINK = "new-form";
+export const NEW_PROJECT_LINK = "new-project";

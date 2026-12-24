@@ -7,7 +7,7 @@ import { MenuIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useRef } from "react";
-import { focusFirst, type ShellProject, swatch } from "./app-sidebar";
+import { focusFirst, type ShellProject } from "./app-sidebar";
 import {
   type Crumb,
   crumbsFor,
@@ -16,6 +16,7 @@ import {
   projectPages,
   projectRoute,
 } from "./nav";
+import { swatch } from "./swatch";
 
 type Projects = ShellProject[];
 

@@ -1,31 +1,24 @@
 import { canManageWorkspace, isLocked, PLANS, pagesHost } from "@papertwig/core";
+import { countFigure, lastDays } from "@papertwig/core/overview";
 import { listDomains } from "@papertwig/db/custom-domain";
 import { listForms } from "@papertwig/db/form";
+import { workspaceResponseDays, workspaceWaiting } from "@papertwig/db/overview";
 import { accountProjectCount, listProjects } from "@papertwig/db/project";
-import { Badge } from "@papertwig/ui/components/badge";
-import { ExternalLinkIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { pagesSite, withWorkspace } from "@/lib/server.ts";
-import { CopyButton } from "../../../copy-button";
-import { projectHref } from "../../../nav";
+import { NEW_PROJECT_LINK, PROJECTS_HREF } from "../../../nav";
 import { PageFrame } from "../../../page-frame";
 import { UpgradeButton } from "../../../upgrade-button";
-import { CreateProjectForm } from "../create-project-form";
 import { NewProject } from "../new-project";
-import { ProjectActions } from "../project-actions";
-import { SitePreview } from "../site-preview";
+import { CARD_DAYS, ProjectCard } from "../project-card";
 
 export const metadata: Metadata = { title: "Projects" };
 export const dynamic = "force-dynamic";
 
-const created = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
-
-const iconLink =
-  "inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11";
-
-// Projects: a card per project with a small preview of its address, then "New project"
-// while the plan has room, or a note at the limit with Upgrade (a placeholder until
-// billing). With no project yet, the page is the create form with a live preview.
+// Projects: a card per project with its last 30 days of responses and what waits, then
+// "New project" while the plan has room, or a note at the limit with Upgrade. With no project yet, the page is the new card alone.
 // Projects past the plan's limit (after a downgrade) are marked Locked: the plan's projects
 // are the account's, so each counts the older ones in all of the owner's workspaces
 // (DECISIONS 2026-12-16, Phase 6b slice 1).
@@ -35,12 +28,16 @@ export default async function ProjectsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const { projects, used, forms, domains, plan, owner } = await withWorkspace(
+  const now = new Date();
+  const from = lastDays(now, CARD_DAYS * 2)[0] ?? "";
+  const { projects, used, forms, domains, responses, waiting, plan, owner } = await withWorkspace(
     async ({ db, workspace }) => ({
       projects: await listProjects(workspace.id, db),
       used: await accountProjectCount(workspace.id, db),
       forms: await listForms(workspace.id, db),
       domains: await listDomains(workspace.id, db),
+      responses: await workspaceResponseDays(workspace.id, db, from),
+      waiting: await workspaceWaiting(workspace.id, db),
       plan: PLANS[workspace.plan],
       owner: canManageWorkspace(workspace.role),
     }),
@@ -51,21 +48,18 @@ export default async function ProjectsPage({
   if (projects.length === 0) {
     return (
       <PageFrame>
-        <div className="w-full rounded-xl border border-border bg-card p-2.5 shadow-auth-card md:mt-4">
-          <CreateProjectForm
-            suffix={site.hostSuffix}
-            title={
-              <h2 className="font-display text-[1.75rem] leading-[1.1] font-extrabold tracking-[-0.03em] md:text-3xl">
-                Create your first project
-              </h2>
-            }
-          />
+        <div className="mx-auto mt-8 grid w-full max-w-[380px] gap-5">
+          <h2 className="font-display text-[1.75rem] leading-[1.1] font-[750] tracking-[-0.03em]">
+            Create your first project
+          </h2>
+          <NewProject suffix={site.hostSuffix} closeHref={null} />
         </div>
       </PageFrame>
     );
   }
 
-  const count = (projectId: string) => forms.filter((f) => f.projectId === projectId).length;
+  const room = used < limit;
+  const opens = room && params.new === "1";
   const noun = (n: number) => (n === 1 ? "project" : "projects");
   return (
     <PageFrame
@@ -78,56 +72,50 @@ export default async function ProjectsPage({
       <div className="@container grid gap-6">
         <ul aria-label="Projects" className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
           {projects.map((p) => {
-            const locked = isLocked(p.older, limit);
             const domain = domains.find((d) => d.projectId === p.id && d.status === "active");
             const host = pagesHost(site, p.slug);
-            const url = `${site.protocol}//${host}`;
-            const n = count(p.id);
+            const mine = forms.filter((f) => f.projectId === p.id);
+            const drafts = mine.filter((f) => f.status !== "published").length;
             return (
-              <li
+              <ProjectCard
                 key={p.id}
-                className="group/card rounded-xl border border-border bg-card p-2 transition-[translate,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-auth-card motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-              >
-                <SitePreview
-                  size="sm"
-                  name={p.name}
-                  slug={p.slug}
-                  suffix={site.hostSuffix}
-                  className="h-40"
-                  href={projectHref(p.slug)}
-                  actions={
-                    <>
-                      <CopyButton value={url} label={`Copy address of ${p.name}`} />
-                      <a
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Open ${host} in a new tab`}
-                        className={iconLink}
-                      >
-                        <ExternalLinkIcon aria-hidden className="size-3.5" />
-                      </a>
-                    </>
-                  }
-                />
-                <div className="flex items-center justify-between gap-2 pt-2 pr-0.5 pl-2">
-                  <p className="flex min-w-0 items-center gap-2 text-[0.8125rem] text-muted-foreground tabular-nums">
-                    {locked ? <Badge variant="secondary">Locked</Badge> : null}
-                    <span className="truncate">
-                      {domain ? `${domain.hostname} · ` : null}
-                      {n === 1 ? "1 form" : `${n} forms`} · Created {created.format(p.createdAt)}
-                    </span>
-                  </p>
-                  <ProjectActions id={p.id} name={p.name} host={host} canDelete={owner} />
-                </div>
-              </li>
+                id={p.id}
+                name={p.name}
+                slug={p.slug}
+                host={host}
+                address={
+                  domain
+                    ? { label: domain.hostname, url: `https://${domain.hostname}` }
+                    : { label: host, url: `${site.protocol}//${host}` }
+                }
+                responses={countFigure(
+                  now,
+                  CARD_DAYS,
+                  responses.filter((r) => r.projectId === p.id),
+                )}
+                waiting={(waiting.get(p.id) ?? 0) + drafts}
+                empty={mine.length === 0}
+                locked={isLocked(p.older, limit)}
+                canDelete={owner}
+                faded={opens}
+              />
             );
           })}
           <li>
-            {used < limit ? (
-              <NewProject suffix={site.hostSuffix} startOpen={params.new === "1"} />
+            {opens ? (
+              <NewProject suffix={site.hostSuffix} closeHref={PROJECTS_HREF} />
+            ) : room ? (
+              <Link
+                id={NEW_PROJECT_LINK}
+                href={`${PROJECTS_HREF}?new=1`}
+                scroll={false}
+                className="flex h-full min-h-44 w-full flex-col items-center justify-center gap-2 rounded-sm border border-border text-sm font-semibold outline-none transition-colors hover:bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              >
+                <PlusIcon aria-hidden className="size-4" />
+                New project
+              </Link>
             ) : (
-              <div className="flex h-full min-h-28 flex-col items-center justify-center gap-1 rounded-xl border border-border bg-sidebar p-6 text-center @xl:min-h-52">
+              <div className="flex h-full min-h-44 flex-col items-center justify-center gap-1 rounded-sm border border-border p-6 text-center">
                 <p className="text-sm font-semibold">Need another project?</p>
                 <p className="text-[0.8125rem] text-muted-foreground">
                   {plan.name} includes {limit}.
