@@ -16,13 +16,20 @@
 // bottom. The step counter is read out but not shown; the builder shows it above the stage.
 
 import { Progress } from "@base-ui/react/progress";
-import type { FormDefinition } from "@papertwig/core";
+import type { FormDefinition, Question } from "@papertwig/core";
 import { settingsOf } from "@papertwig/core/form-access";
 import { validAnswers } from "@papertwig/core/form-check";
 import { clampPage, pageProblems, pagesOf, progress } from "@papertwig/core/form-flow";
 import { walk } from "@papertwig/core/form-logic";
+import { pictureOf } from "@papertwig/core/form-picture";
 import { recall } from "@papertwig/core/form-recall";
-import { FORM_LIMITS, jsonBytes } from "@papertwig/core/form-rules";
+import {
+  FORM_LIMITS,
+  jsonBytes,
+  otherText,
+  UNCONFIRMED_MESSAGE,
+  WELCOME_ID,
+} from "@papertwig/core/form-rules";
 import { Button } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
 import { ArrowLeftIcon, CheckIcon } from "lucide-react";
@@ -36,16 +43,43 @@ import {
   useState,
 } from "react";
 import { arrowStep } from "./arrow-keys";
+import { click } from "./click";
 import { CornerArrows } from "./corner-arrows";
+import { EmailCode, EmailTypo } from "./email-step";
 import { EndingScreen } from "./ending-screen";
+import { PageFrame, type PageTools, QuestionPicture } from "./page-picture";
 import { QuestionField } from "./question";
-import { column, FormLogo, indent, StageFoot, stage } from "./stage";
+import {
+  buttonLook,
+  column,
+  heading,
+  indent,
+  pageMotion,
+  StageFoot,
+  stage,
+  stageLook,
+} from "./stage";
 import { ThemeProvider } from "./theme";
 import { themeStyle } from "./theme-style";
-import type { FormProgress, Submit, SubmitResult, Upload } from "./types";
+import type { EmailCodes, FormProgress, SavedAnswers, Submit, SubmitResult, Upload } from "./types";
+import { useEmailStep } from "./use-email-step";
+import { useLetterKeys } from "./use-letter-keys";
+import { useSavedAnswers } from "./use-saved-answers";
+import { WelcomeScreen } from "./welcome-screen";
 
-export { MadeWith } from "./stage";
-export type { FormProgress, Submit, SubmitResult, Upload, UploadResult } from "./types";
+export { click } from "./click";
+export type { PageTools } from "./page-picture";
+export { Backdrop } from "./page-picture";
+export { LogoPicture, MadeWith } from "./stage";
+export type {
+  EmailCodes,
+  FormProgress,
+  SavedAnswers,
+  Submit,
+  SubmitResult,
+  Upload,
+  UploadResult,
+} from "./types";
 
 type Props = {
   definition: FormDefinition;
@@ -55,10 +89,17 @@ type Props = {
   upload?: Upload;
   /** URL of a picture-choice image by upload id (slice 6 serves them from the pages domain). */
   imageUrl?: (imageId: string) => string;
-  /** Shown on the last page above the submit button: the live page's bot check. */
+  /** Emails the codes an email question may ask for; without it they are not asked for. */
+  codes?: EmailCodes;
+  /**
+   * Shown above the button on the last page, and on one that sends a code: the live page's bot
+   * check.
+   */
   beforeSubmit?: ReactNode;
   /** Starting answers: the page reads them from the link with core's prefillFromLink. */
   initial?: Record<string, unknown>;
+  /** Keeps unfinished answers for a later visit; only the live page passes it. */
+  saved?: SavedAnswers;
   /** The form's public address, for an ending's share buttons. */
   shareUrl?: string;
   /**
@@ -76,11 +117,14 @@ type Props = {
 };
 
 export type Editing = {
-  /** The question or ending selected in the builder, brought into view. */
+  /** The question, ending or welcome page (WELCOME_ID) selected in the builder, brought into view. */
   selected: string | null;
   onSelect: (id: string) => void;
   onQuestion: (id: string, patch: { label?: string; help?: string }) => void;
   onEnding: (id: string, patch: { title?: string; body?: string }) => void;
+  onWelcome: (patch: { title?: string; body?: string }) => void;
+  /** Controls for the selected page's logo and picture. */
+  tools?: PageTools;
 };
 
 /** In steps, choosing one of these moves on by itself when auto-advance is on. */
@@ -104,8 +148,10 @@ export function FormRenderer({
   onSubmit,
   upload,
   imageUrl,
+  codes,
   beforeSubmit,
   initial,
+  saved,
   shareUrl,
   badgeHref,
   editing,
@@ -117,6 +163,8 @@ export function FormRenderer({
   const logo = logoId && imageUrl ? imageUrl(logoId) : null;
   const [raw, setRaw] = useState<Record<string, unknown>>(() => initial ?? {});
   const [page, setPage] = useState(0);
+  const [back, setBack] = useState(false);
+  const [started, setStarted] = useState(!def.welcome);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState("");
   const [status, setStatus] = useState<"filling" | "sending" | "sent">("filling");
@@ -162,6 +210,21 @@ export function FormRenderer({
   }, [selected]);
   useEffect(() => () => clearTimeout(advance.current), []);
 
+  const keep = useSavedAnswers(
+    saved,
+    def,
+    { raw, page: index, sent: status === "sent" },
+    (kept) => {
+      // What they typed counts for more than what the link filled in.
+      setRaw((r) => ({ ...r, ...kept.answers }));
+      setPage(kept.page);
+      setStarted(true);
+    },
+  );
+  const email = useEmailStep(editing ? undefined : codes);
+  const welcome = editing ? selected === WELCOME_ID : !started;
+  useLetterKeys(formRef, !editing && status === "filling" && !welcome);
+
   // Analytics: each question reported once as seen and once as passed, and one start.
   const report = onProgress && !editing ? onProgress : undefined;
   const reported = useRef({ start: false, seen: new Set<string>(), passed: new Set<string>() });
@@ -173,21 +236,22 @@ export function FormRenderer({
     report({ kind, questions: fresh });
   };
   const onScreen =
-    status === "filling" ? (current?.questions.map((q) => q.id).join(" ") ?? "") : "";
+    status === "filling" && !welcome ? (current?.questions.map((q) => q.id).join(" ") ?? "") : "";
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the questions shown change
   useEffect(() => {
     if (onScreen) reportQuestions("seen", onScreen.split(" "));
   }, [onScreen]);
 
-  // After Next or Back, put focus on the new page's first control (not on first render).
+  // After Start, Next or Back, put focus on the new page's first control (not on first render).
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the page changes
   useEffect(() => {
     if (!moved.current) return;
     moved.current = false;
     pageRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-  }, [index]);
+  }, [index, started]);
 
   const setAnswer = (id: string, value: unknown) => {
+    keep.touch();
     setRaw((r) => ({ ...r, [id]: value }));
     if (report && !reported.current.start) {
       reported.current.start = true;
@@ -196,7 +260,10 @@ export function FormRenderer({
     // A fixed answer clears its message; new messages wait for Next or Submit.
     setErrors(({ [id]: _, ...rest }) => rest);
     const q = current?.questions.find((x) => x.id === id);
-    const oneTap = q && (ONE_TAP.has(q.type) || (q.type === "picture_choice" && !q.multiple));
+    // "Other" still waits for its words.
+    const other = typeof value === "string" && otherText(value) !== null;
+    const oneTap =
+      q && !other && (ONE_TAP.has(q.type) || (q.type === "picture_choice" && !q.multiple));
     if (settings.autoAdvance && def.layout === "steps" && oneTap && value != null) {
       clearTimeout(advance.current);
       advance.current = setTimeout(() => {
@@ -208,7 +275,9 @@ export function FormRenderer({
   const go = (to: number) => {
     clearTimeout(advance.current);
     moved.current = true;
+    keep.seen();
     setErrors({});
+    setBack(to < index);
     setPage(to);
     // The builder's list and settings follow the preview to its new page.
     const first = pages[to]?.questions[0];
@@ -222,20 +291,60 @@ export function FormRenderer({
       document.getElementById(`q-${first}`)?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
   };
 
+  const unconfirmed = (q: Question) => email.needsCode(q, raw);
+  // Answers a question has yet to keep, such as a signature just drawn. Next keeps them, then
+  // runs again: this render's answers are without them.
+  const unsaved = useRef(new Map<string, () => Promise<boolean>>());
+  const goOn = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once the answers kept are in
+  useEffect(() => {
+    if (!goOn.current || status !== "filling") return;
+    goOn.current = false;
+    formRef.current?.requestSubmit();
+  }, [status, raw]);
   const next = async (e: FormEvent) => {
     e.preventDefault();
     if (status !== "filling") return;
+    const keeps = (current?.questions ?? []).flatMap((q) => unsaved.current.get(q.id) ?? []);
+    if (keeps.length > 0) {
+      setStatus("sending");
+      const kept = await Promise.all(keeps.map((save) => save()));
+      goOn.current = kept.every(Boolean);
+      return setStatus("filling");
+    }
     const problems = pageProblems(current, raw);
     if (Object.keys(problems).length > 0) return showProblems(problems);
+    const asked = current?.questions ?? [];
+    let proofs = email.proofs();
+    if (email.holds(asked, raw)) {
+      setStatus("sending");
+      setFailure("");
+      const step = await email.run(asked, raw);
+      setStatus("filling");
+      if (!("confirmed" in step)) {
+        if (Object.keys(step.problems).length > 0) showProblems(step.problems);
+        return;
+      }
+      proofs = email.proofs(step.confirmed);
+    }
+    if (settings.theme.sound) click();
     reportQuestions("passed", current?.questions.map((q) => q.id) ?? []);
     if (!last) return go(index + 1);
     if (jsonBytes(route.answers) > FORM_LIMITS.answerBytes)
       return setFailure("Your answers are too long to send. Shorten one and try again.");
+    // An email on an earlier page still without its code, as after a reload.
+    const early = pages.findIndex((p) => p !== current && p.questions.some(unconfirmed));
+    const missed = pages[early]?.questions.find(unconfirmed);
+    if (missed) {
+      go(early);
+      return setErrors({ [missed.id]: UNCONFIRMED_MESSAGE });
+    }
     setStatus("sending");
     setFailure("");
     const result: SubmitResult = await onSubmit({
       answers: route.answers,
       hidden: route.hidden,
+      confirmed: proofs,
     }).catch(() => ({
       ok: false as const,
       message: "Your answers could not be sent. Check your connection and try again.",
@@ -250,6 +359,7 @@ export function FormRenderer({
       const at = pages.findIndex((p) => p.questions.some((q) => result.problems?.[q.id]));
       if (at >= 0 && at !== index) go(at);
       setErrors(result.problems);
+      email.forget(Object.keys(result.problems));
     }
   };
 
@@ -292,9 +402,65 @@ export function FormRenderer({
     e.currentTarget.requestSubmit();
   };
 
+  const emailStep = (q: Question) => {
+    const fix = email.suggestion(q, raw);
+    const to = email.waiting(q, raw);
+    return (
+      <>
+        {fix && !to ? (
+          <EmailTypo
+            email={fix}
+            onFix={() =>
+              setAnswer(q.id, q.type === "contact" ? { ...Object(raw[q.id]), email: fix } : fix)
+            }
+          />
+        ) : null}
+        {to ? (
+          <EmailCode
+            key={to}
+            email={to}
+            code={email.code}
+            problem={email.problem}
+            note={codes?.note}
+            onCode={email.setCode}
+            onAgain={() => email.again(q.id, to)}
+          />
+        ) : null}
+      </>
+    );
+  };
+  const coded = current?.questions.some((q) => email.waiting(q, raw) !== null) ?? false;
+
+  const text = (t: string) => (editing ? t : recall(t, def, route));
+  if (welcome && def.welcome) {
+    return (
+      <ThemeProvider value={theme}>
+        <WelcomeScreen
+          style={theme}
+          logo={logo}
+          welcome={def.welcome}
+          title={text(def.welcome.title)}
+          body={text(def.welcome.body ?? "")}
+          theme={settings.theme}
+          tools={editing?.tools}
+          imageUrl={imageUrl}
+          badge={settings.badge}
+          badgeHref={badgeHref}
+          privacyUrl={settings.privacyUrl}
+          onStart={() => {
+            const first = def.questions[0];
+            if (editing) return first && editing.onSelect(first.id);
+            if (settings.theme.sound) click();
+            moved.current = true;
+            setStarted(true);
+          }}
+          onEdit={editing?.onWelcome}
+        />
+      </ThemeProvider>
+    );
+  }
   if (status === "sent" || selectedEnding) {
     const ending = selectedEnding ?? def.endings?.find((x) => x.id === route.ending);
-    const text = (t: string) => (editing ? t : recall(t, def, route));
     return (
       <ThemeProvider value={theme}>
         <EndingScreen
@@ -305,8 +471,11 @@ export function FormRenderer({
           body={
             ending?.body ? text(ending.body) : editing && ending ? "" : "Your answers were sent."
           }
+          theme={settings.theme}
+          tools={editing?.tools}
           imageUrl={imageUrl}
           shareUrl={shareUrl}
+          shareText={settings.preview?.title}
           badgeHref={badgeHref}
           badge={settings.badge}
           privacyUrl={settings.privacyUrl}
@@ -320,11 +489,18 @@ export function FormRenderer({
     ? def.sections?.find((s) => s.id === current.section)
     : undefined;
   const errorCount = Object.keys(errors).length;
+  // A page of one question already says what is wrong under it; screen readers still hear this.
+  const only = current?.questions.length === 1 ? current.questions[0] : undefined;
+  const saidAbove = !failure && errorCount === 1 && only !== undefined && only.id in errors;
   // A one-question page may name its own button (steps); otherwise Next or Submit.
   const label =
     def.layout === "steps" && current?.questions.length === 1 ? current.questions[0]?.button : "";
   const arrows = paged && settings.arrows && pages.length > 1 && !skipped;
   const several = (current?.questions.length ?? 0) > 1;
+  // One question a page: its picture is laid out on the page. Otherwise each sits above its own.
+  const alone = def.layout === "steps" ? current?.questions[0] : undefined;
+  const picture = alone && pictureOf(alone);
+  const address = (p: typeof picture) => (p && imageUrl ? imageUrl(p.imageId) : null);
 
   return (
     <ThemeProvider value={theme}>
@@ -337,6 +513,7 @@ export function FormRenderer({
         onSubmit={next}
         onKeyDown={onKeyDown}
         data-ready={ready || undefined}
+        {...stageLook(settings.theme)}
         className={cn(stage, "outline-none")}
       >
         {paged && settings.progressBar && pages.length > 1 && !skipped ? (
@@ -349,99 +526,171 @@ export function FormRenderer({
             </Progress.Track>
           </Progress.Root>
         ) : null}
-        <FormLogo src={logo} />
-        <div className="flex flex-1 px-6 py-10 @xl:px-16 @xl:py-14">
-          <div ref={pageRef} className={cn(column, "grid gap-10")}>
-            {skipped ? (
-              <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground @xl:ml-[2.875rem]">
-                The answers so far skip this question. Visitors see it only on a path that reaches
-                it.
-              </p>
-            ) : null}
-            {section ? (
-              <header className={cn("grid gap-2", indent)}>
-                <h2 className="text-[1.375rem] font-semibold tracking-[-0.015em] @xl:text-[1.75rem]">
-                  {section.title}
-                </h2>
-                {section.description ? (
-                  <p className="whitespace-pre-line text-muted-foreground">{section.description}</p>
-                ) : null}
-              </header>
-            ) : null}
-            {(current?.questions ?? []).map((q) => (
-              <QuestionField
-                key={q.id}
-                question={q}
-                number={def.questions.indexOf(q) + 1}
-                label={editing ? q.label : recall(q.label, def, route)}
-                help={editing ? q.help : q.help ? recall(q.help, def, route) : undefined}
-                error={errors[q.id]}
-                value={raw[q.id]}
-                onChange={(v) => setAnswer(q.id, v)}
-                upload={upload}
-                imageUrl={imageUrl}
-                editing={
-                  editing && {
-                    selected: several && editing.selected === q.id,
-                    onSelect: () => editing.onSelect(q.id),
-                    onEdit: (patch) => editing.onQuestion(q.id, patch),
-                  }
-                }
-              />
-            ))}
-            {last && beforeSubmit ? <div className={indent}>{beforeSubmit}</div> : null}
-            <div className={cn("-mt-4 grid gap-3", indent)}>
-              <p role="alert" className="text-sm font-medium text-destructive empty:hidden">
-                {failure ||
-                  (errorCount > 0
-                    ? `${errorCount === 1 ? "One answer needs" : `${errorCount} answers need`} attention.`
-                    : "")}
-              </p>
-              <div className="flex items-center gap-3">
-                {paged && index > 0 && !arrows ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-11 rounded-lg px-4 text-[0.9375rem] @xl:h-10"
-                    onClick={() => go(index - 1)}
-                  >
-                    <ArrowLeftIcon aria-hidden /> Back
-                  </Button>
-                ) : null}
-                <Button
-                  type="submit"
-                  disabled={!ready || status === "sending"}
-                  className="h-11 flex-1 gap-2 rounded-lg px-[18px] text-[0.9375rem] font-semibold @xl:h-10 @xl:flex-none"
+        <PageFrame
+          picture={picture}
+          src={address(picture)}
+          logo={logo}
+          theme={settings.theme}
+          imageUrl={imageUrl}
+          tools={editing?.tools}
+        >
+          <div className="flex flex-1 px-6 py-10 @xl:px-16 @xl:py-14">
+            <div
+              key={index}
+              ref={pageRef}
+              className={cn(column, "grid gap-10", pageMotion(settings.theme, back))}
+            >
+              {skipped ? (
+                <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground @xl:ml-[2.875rem]">
+                  The answers so far skip this question. Visitors see it only on a path that reaches
+                  it.
+                </p>
+              ) : null}
+              {keep.found ? (
+                <p
+                  role="status"
+                  className={cn("flex flex-wrap gap-x-2 text-sm text-muted-foreground", indent)}
                 >
-                  {status === "sending" ? "Sending…" : label || (last ? "Submit" : "OK")}
-                  {status !== "sending" && !last ? (
-                    <CheckIcon aria-hidden className="size-4" strokeWidth={2.4} />
+                  Your answers from last time are still here.
+                  <button
+                    type="button"
+                    onClick={() => {
+                      keep.forget();
+                      setRaw(initial ?? {});
+                      go(0);
+                    }}
+                    className="rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Start over
+                  </button>
+                </p>
+              ) : null}
+              {section ? (
+                <header className={cn("grid gap-2 centred:text-center", indent)}>
+                  <h2
+                    className={cn(
+                      heading,
+                      "text-[calc(1.375rem*var(--text-scale,1))] font-semibold tracking-[-0.015em] @xl:text-[calc(1.75rem*var(--text-scale,1))]",
+                    )}
+                  >
+                    {section.title}
+                  </h2>
+                  {section.description ? (
+                    <p className="whitespace-pre-line text-muted-foreground">
+                      {section.description}
+                    </p>
                   ) : null}
-                </Button>
-                {paged && !last ? (
-                  <span className="hidden text-xs text-muted-foreground @xl:inline">
-                    press <b className="font-semibold">Enter ↵</b>
-                  </span>
-                ) : null}
+                </header>
+              ) : null}
+              {(current?.questions ?? []).map((q) => {
+                const own = alone ? undefined : pictureOf(q);
+                const src = address(own);
+                return (
+                  <div key={q.id} className="min-w-0">
+                    {own && src ? (
+                      <QuestionPicture
+                        picture={own}
+                        src={src}
+                        tools={editing?.selected === q.id ? editing.tools?.picture : undefined}
+                      />
+                    ) : null}
+                    <QuestionField
+                      // The builder shows the choices in the order of its own list.
+                      question={editing && "shuffle" in q ? { ...q, shuffle: undefined } : q}
+                      number={def.questions.indexOf(q) + 1}
+                      label={text(q.label)}
+                      help={q.help === undefined ? undefined : text(q.help)}
+                      error={errors[q.id]}
+                      after={editing ? undefined : emailStep(q)}
+                      value={raw[q.id]}
+                      onChange={(v) => setAnswer(q.id, v)}
+                      upload={upload}
+                      imageUrl={imageUrl}
+                      onUnsaved={(save) => {
+                        if (save) unsaved.current.set(q.id, save);
+                        else unsaved.current.delete(q.id);
+                      }}
+                      editing={
+                        editing && {
+                          selected: several && editing.selected === q.id,
+                          onSelect: () => editing.onSelect(q.id),
+                          onEdit: (patch) => editing.onQuestion(q.id, patch),
+                        }
+                      }
+                    />
+                  </div>
+                );
+              })}
+              {(last || current?.questions.some(unconfirmed)) && beforeSubmit ? (
+                <div className={indent}>{beforeSubmit}</div>
+              ) : null}
+              <div className={cn("-mt-4 grid gap-3", indent)}>
+                <p
+                  role="alert"
+                  className={cn(
+                    "text-sm font-medium text-destructive empty:hidden centred:text-center",
+                    saidAbove && "sr-only",
+                  )}
+                >
+                  {failure ||
+                    (errorCount > 0
+                      ? `${errorCount === 1 ? "One answer needs" : `${errorCount} answers need`} attention.`
+                      : "")}
+                </p>
+                <div className="flex items-center gap-3 centred:justify-center">
+                  {paged && index > 0 && !arrows ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-11 rounded-lg px-4 text-[0.9375rem] @xl:h-10"
+                      onClick={() => go(index - 1)}
+                    >
+                      <ArrowLeftIcon aria-hidden /> Back
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="submit"
+                    disabled={!ready || status === "sending"}
+                    className={cn(
+                      "h-11 flex-1 gap-2 rounded-lg px-[18px] text-[0.9375rem] font-semibold @xl:h-10",
+                      !settings.theme.buttonWide && "@xl:flex-none",
+                      buttonLook(settings.theme),
+                    )}
+                  >
+                    {status === "sending"
+                      ? coded
+                        ? "Checking…"
+                        : "Sending…"
+                      : label || (last ? "Submit" : "OK")}
+                    {status !== "sending" && !last ? (
+                      <CheckIcon aria-hidden className="size-4" strokeWidth={2.4} />
+                    ) : null}
+                  </Button>
+                  {paged && !last && !settings.theme.buttonWide ? (
+                    <span className="hidden text-xs text-muted-foreground @xl:inline">
+                      press <b className="font-semibold">Enter ↵</b>
+                    </span>
+                  ) : null}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-        <div className="flex shrink-0 items-end justify-between gap-3 px-4 pb-4 @xl:px-6 @xl:pb-5">
-          <StageFoot
-            badge={settings.badge}
-            badgeHref={badgeHref}
-            privacyUrl={settings.privacyUrl}
-          />
-          {arrows ? (
-            <CornerArrows
-              atStart={index === 0}
-              last={last}
-              disabled={!ready || status === "sending"}
-              onBack={() => go(index - 1)}
+          <div className="flex shrink-0 items-end justify-between gap-3 px-4 pb-4 @xl:px-6 @xl:pb-5">
+            <StageFoot
+              badge={settings.badge}
+              badgeHref={badgeHref}
+              privacyUrl={settings.privacyUrl}
             />
-          ) : null}
-        </div>
+            {arrows ? (
+              <CornerArrows
+                atStart={index === 0}
+                last={last}
+                disabled={!ready || status === "sending"}
+                onBack={() => go(index - 1)}
+              />
+            ) : null}
+          </div>
+        </PageFrame>
       </form>
     </ThemeProvider>
   );

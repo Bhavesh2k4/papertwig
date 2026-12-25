@@ -33,6 +33,13 @@ describe("arrowStep", () => {
     }
   });
 
+  it("goes up and down from a one-line title that is a text area", () => {
+    const title = el("TEXTAREA", { "data-one-line": "" });
+    expect(
+      ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].map((k) => arrowStep(k, title)),
+    ).toEqual([1, -1, 0, 0]);
+  });
+
   it("leaves every arrow to controls that use them", () => {
     const own = [
       el("INPUT", { type: "radio" }),

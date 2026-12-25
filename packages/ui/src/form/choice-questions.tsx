@@ -1,5 +1,6 @@
 "use client";
 
+import { OTHER_ID, otherAnswer, otherText } from "@papertwig/core/form-rules";
 import { Checkbox } from "@papertwig/ui/components/checkbox";
 import { Label } from "@papertwig/ui/components/label";
 import {
@@ -9,34 +10,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@papertwig/ui/components/select";
-import { cn } from "cn";
+import { cn } from "@papertwig/ui/lib/utils";
 import { CheckIcon } from "lucide-react";
+import { lazy, useMemo, useState } from "react";
+import {
+  ChoiceRow,
+  choiceList,
+  cover,
+  keyBox,
+  OtherRow,
+  optionRow,
+  PickHint,
+  useLimits,
+} from "./choice-rows";
 import { Radio } from "./radio";
+import { lineTrigger } from "./stage";
 import { usePopupTheme } from "./theme";
 import type { QuestionProps } from "./types";
+import { useShuffled } from "./use-shuffled";
 
-/**
- * A whole row a visitor can tap: 48px on a phone, 44px on a wide stage (owner's builder
- * mockups; DESIGN.md asks 44px at least). The focus ring goes round the row.
- */
-export const optionRow =
-  "group/opt relative flex min-h-12 cursor-pointer items-center gap-2.5 rounded-lg border border-input/40 bg-muted/30 px-3 py-2 text-[0.9375rem] leading-snug font-normal transition-colors hover:bg-muted/70 has-checked:border-foreground has-checked:bg-muted/70 has-data-checked:border-foreground has-data-checked:bg-muted/70 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 @xl:min-h-11 @xl:text-base";
-
-/** The real radio or checkbox: invisible, stretched over the whole row, so a tap anywhere hits it. */
-const cover = "absolute inset-0 m-0 size-full cursor-pointer rounded-lg opacity-0";
-
-/** The letter box at the start of a choice row, filled ink when picked. */
-const keyBox =
-  "inline-flex size-[22px] shrink-0 items-center justify-center rounded border border-input/60 bg-card text-xs font-semibold text-muted-foreground group-has-checked/opt:border-foreground group-has-checked/opt:bg-foreground group-has-checked/opt:text-card group-has-data-checked/opt:border-foreground group-has-data-checked/opt:bg-foreground group-has-data-checked/opt:text-card";
-
-const pickedMark =
-  "ml-auto hidden size-4 shrink-0 group-has-checked/opt:block group-has-data-checked/opt:block";
-
-/** A, B, C… then numbers past Z. */
-const keyOf = (i: number) => (i < 26 ? String.fromCharCode(65 + i) : String(i + 1));
-
-/** Choices in one column: the phone's width, 360px on a wide stage. */
-const choiceList = "grid gap-2 @xl:max-w-[360px]";
+const SearchSelect = lazy(() => import("./search-select"));
 
 const asList = (v: unknown) =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
@@ -46,78 +39,6 @@ function toggle(list: string[], id: string, on: boolean): string[] {
 }
 
 type Option = { id: string; label: string };
-
-function Radios({
-  name,
-  options,
-  value,
-  onChange,
-  invalid,
-  required,
-}: {
-  name: string;
-  options: readonly Option[];
-  value: unknown;
-  onChange: (v: unknown) => void;
-  invalid: boolean;
-  required: boolean;
-}) {
-  return (
-    <div className={choiceList}>
-      {options.map((o, i) => (
-        <Label key={o.id} className={optionRow}>
-          <Radio
-            name={name}
-            value={o.id}
-            picked={value === o.id}
-            onPick={() => onChange(o.id)}
-            invalid={invalid}
-            required={required}
-            className={cover}
-          />
-          <span aria-hidden className={keyBox}>
-            {keyOf(i)}
-          </span>
-          {o.label}
-          <CheckIcon aria-hidden className={pickedMark} strokeWidth={2.2} />
-        </Label>
-      ))}
-    </div>
-  );
-}
-
-function Checks({
-  options,
-  value,
-  onChange,
-  describedBy,
-}: {
-  options: readonly Option[];
-  value: unknown;
-  onChange: (v: unknown) => void;
-  describedBy: string | undefined;
-}) {
-  const list = asList(value);
-  return (
-    <div className={choiceList}>
-      {options.map((o, i) => (
-        <Label key={o.id} className={optionRow}>
-          <Checkbox
-            checked={list.includes(o.id)}
-            onCheckedChange={(on) => onChange(toggle(list, o.id, on))}
-            aria-describedby={describedBy}
-            className={cover}
-          />
-          <span aria-hidden className={keyBox}>
-            {keyOf(i)}
-          </span>
-          {o.label}
-          <CheckIcon aria-hidden className={pickedMark} strokeWidth={2.2} />
-        </Label>
-      ))}
-    </div>
-  );
-}
 
 /**
  * A testimonial permission (Phase 8 slice 5a): the question's title is the statement; one
@@ -157,15 +78,41 @@ export function SingleChoice({
   inputId,
   invalid,
 }: QuestionProps<"single_choice">) {
-  return (
-    <Radios
+  const options = useShuffled<Option>(q.options, q.shuffle === true, q.id);
+  const typed = q.other && typeof value === "string" ? otherText(value) : null;
+  // What was typed is still there after trying another choice.
+  const [kept, setKept] = useState(typed ?? "");
+  const radio = (id: string, picked: boolean, answer: string, label?: string) => (
+    <Radio
       name={inputId}
-      options={q.options}
-      value={value}
-      onChange={onChange}
+      value={id}
+      picked={picked}
+      onPick={() => onChange(answer)}
       invalid={invalid}
       required={q.required}
+      label={label}
+      className={cover}
     />
+  );
+  return (
+    <div className={choiceList} data-letters>
+      {options.map((o, i) => (
+        <ChoiceRow key={o.id} index={i} control={radio(o.id, value === o.id, o.id)}>
+          {o.label}
+        </ChoiceRow>
+      ))}
+      {q.other ? (
+        <OtherRow
+          index={options.length}
+          typed={typed}
+          onType={(t) => {
+            setKept(t);
+            onChange(otherAnswer(t));
+          }}
+          control={(label) => radio(OTHER_ID, typed !== null, otherAnswer(kept), label)}
+        />
+      ) : null}
+    </div>
   );
 }
 
@@ -173,10 +120,61 @@ export function MultipleChoice({
   question: q,
   value,
   onChange,
+  inputId,
   describedBy,
 }: QuestionProps<"multiple_choice">) {
-  return <Checks options={q.options} value={value} onChange={onChange} describedBy={describedBy} />;
+  const options = useShuffled<Option>(q.options, q.shuffle === true, q.id);
+  const list = asList(value);
+  const other = q.other ? list.find((id) => otherText(id) !== null) : undefined;
+  const typed = other === undefined ? null : otherText(other);
+  const [kept, setKept] = useState(typed ?? "");
+  const limits = useLimits(q, list.length, inputId, describedBy);
+  const box = (picked: boolean, id: string, label?: string) => (
+    <Checkbox
+      checked={picked}
+      disabled={limits.full && !picked}
+      onCheckedChange={(on) => onChange(toggle(list, id, on))}
+      aria-label={label}
+      aria-describedby={limits.describedBy}
+      className={cover}
+    />
+  );
+  return (
+    <div>
+      <PickHint id={limits.hintId} question={q} />
+      <div className={choiceList} data-letters>
+        {options.map((o, i) => {
+          const picked = list.includes(o.id);
+          return (
+            <ChoiceRow
+              key={o.id}
+              index={i}
+              control={box(picked, o.id)}
+              faded={limits.full && !picked}
+            >
+              {o.label}
+            </ChoiceRow>
+          );
+        })}
+        {q.other ? (
+          <OtherRow
+            index={options.length}
+            typed={typed}
+            onType={(t) => {
+              setKept(t);
+              onChange(list.map((id) => (id === other ? otherAnswer(t) : id)));
+            }}
+            control={(label) => box(typed !== null, other ?? otherAnswer(kept), label)}
+            faded={limits.full && typed === null}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
 }
+
+/** From this many, a list is searched instead of scrolled. */
+const SEARCH_FROM = 11;
 
 export function Dropdown({
   question: q,
@@ -187,7 +185,23 @@ export function Dropdown({
   describedBy,
   invalid,
 }: QuestionProps<"dropdown">) {
-  const items = q.options.map((o) => ({ value: o.id, label: o.label }));
+  const items = useMemo(() => q.options.map((o) => ({ value: o.id, label: o.label })), [q.options]);
+  const theme = usePopupTheme();
+  if (items.length >= SEARCH_FROM)
+    return (
+      <SearchSelect
+        id={inputId}
+        items={items}
+        value={typeof value === "string" ? value : null}
+        onChange={(v) => onChange(v ?? undefined)}
+        placeholder="Pick one"
+        search="Search"
+        className="max-w-sm"
+        aria-labelledby={`${labelId} ${inputId}`}
+        aria-describedby={describedBy}
+        aria-invalid={invalid || undefined}
+      />
+    );
   return (
     <Select
       items={items}
@@ -196,14 +210,14 @@ export function Dropdown({
     >
       <SelectTrigger
         id={inputId}
-        className="h-11 w-full max-w-sm"
+        className={cn(lineTrigger, "max-w-sm")}
         aria-labelledby={`${labelId} ${inputId}`}
         aria-describedby={describedBy}
         aria-invalid={invalid || undefined}
       >
         <SelectValue placeholder="Pick one" />
       </SelectTrigger>
-      <SelectContent className="customer-look" style={usePopupTheme()}>
+      <SelectContent className="customer-look" style={theme} alignItemWithTrigger={false}>
         {items.map((i) => (
           <SelectItem key={i.value} value={i.value}>
             {i.label}
@@ -240,7 +254,15 @@ export function PictureChoice({
   // narrow column on a wide screen. Cards of 10 to 12rem (the cap is on the card: auto-fill
   // counts columns by a fixed maximum): one in the preview, two on a phone, three on a
   // wide page.
-  const grid = "grid grid-cols-[repeat(auto-fill,minmax(min(10rem,100%),1fr))] gap-2 *:max-w-48";
+  // Large: two on a wide page, one on a phone.
+  const grid = cn(
+    "grid w-full gap-2 centred:justify-center",
+    q.size === "large"
+      ? "grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))]"
+      : "grid-cols-[repeat(auto-fill,minmax(min(10rem,100%),1fr))] *:max-w-48",
+  );
+  const picked = asList(value);
+  const limits = useLimits(q, picked.length, inputId, describedBy);
 
   if (!q.multiple) {
     return (
@@ -264,22 +286,28 @@ export function PictureChoice({
       </div>
     );
   }
-  const picked = asList(value);
   return (
-    <div className={grid}>
-      {q.options.map((o) => (
-        <Label key={o.id} className={card}>
-          {picture(o.imageId)}
-          <span className="flex min-w-0 items-center gap-2 wrap-break-word">
-            <Checkbox
-              checked={picked.includes(o.id)}
-              onCheckedChange={(on) => onChange(toggle(picked, o.id, on))}
-              aria-describedby={describedBy}
-            />
-            {o.label}
-          </span>
-        </Label>
-      ))}
+    <div>
+      <PickHint id={limits.hintId} question={q} />
+      <div className={grid}>
+        {q.options.map((o) => {
+          const off = limits.full && !picked.includes(o.id);
+          return (
+            <Label key={o.id} className={cn(card, off && "cursor-not-allowed opacity-50")}>
+              {picture(o.imageId)}
+              <span className="flex min-w-0 items-center gap-2 wrap-break-word">
+                <Checkbox
+                  checked={picked.includes(o.id)}
+                  disabled={off}
+                  onCheckedChange={(on) => onChange(toggle(picked, o.id, on))}
+                  aria-describedby={limits.describedBy}
+                />
+                {o.label}
+              </span>
+            </Label>
+          );
+        })}
+      </div>
     </div>
   );
 }

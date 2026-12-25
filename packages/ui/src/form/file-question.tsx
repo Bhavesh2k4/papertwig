@@ -5,16 +5,22 @@
 // Worker checks them again, and the type from the file's own bytes (slice 6). `accept`
 // is only a hint to the file picker. SVG and HTML are never offered.
 import type { FileKind } from "@papertwig/core/form-rules";
-import { Button, buttonVariants } from "@papertwig/ui/components/button";
-import { cn } from "cn";
+import { Button } from "@papertwig/ui/components/button";
+import { cn } from "@papertwig/ui/lib/utils";
 import { FileIcon, UploadIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { QuestionProps } from "./types";
 
 const ACCEPT: Record<FileKind, string> = {
   image: "image/png,image/jpeg,image/gif,image/webp",
   pdf: "application/pdf",
   document: ".doc,.docx,.odt,.rtf,.txt",
+};
+
+const NAMES: Record<FileKind, string> = {
+  image: "PNG, JPG, GIF, WebP",
+  pdf: "PDF",
+  document: "DOC, DOCX, ODT, RTF, TXT",
 };
 
 const MB = 2 ** 20;
@@ -35,9 +41,24 @@ export default function FileQuestion({
   const ids = Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];
   const [names, setNames] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [over, setOver] = useState(false);
   const [message, setMessage] = useState("");
+  const rulesId = `${inputId}-rules`;
   const files: Stored[] = ids.map((id, i) => ({ id, name: names[id] ?? `File ${i + 1}` }));
   const room = q.maxFiles - files.length;
+
+  // A file dropped beside the box would open in the tab, and the answers be gone.
+  useEffect(() => {
+    const stay = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+    };
+    window.addEventListener("dragover", stay);
+    window.addEventListener("drop", stay);
+    return () => {
+      window.removeEventListener("dragover", stay);
+      window.removeEventListener("drop", stay);
+    };
+  }, []);
 
   const add = async (picked: File[]) => {
     const problems: string[] = [];
@@ -90,15 +111,33 @@ export default function FileQuestion({
         </ul>
       ) : null}
       {room > 0 ? (
+        // The label is the drop zone; its input is what the keyboard reaches.
         <label
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setOver(false);
+            void add(Array.from(e.dataTransfer.files));
+          }}
           className={cn(
-            buttonVariants({ variant: "outline" }),
-            "h-11 cursor-pointer justify-self-start has-focus-visible:ring-3 has-focus-visible:ring-ring has-focus-visible:ring-offset-2",
+            "grid cursor-pointer justify-items-center gap-1.5 rounded-xl border-2 border-dashed border-input/60 bg-muted/30 px-4 py-7 text-center transition-colors hover:border-input hover:bg-muted/70 has-focus-visible:ring-3 has-focus-visible:ring-ring has-focus-visible:ring-offset-2",
+            over && "border-foreground bg-muted",
             busy && "pointer-events-none opacity-60",
           )}
         >
-          <UploadIcon aria-hidden />
-          {busy ? "Uploading…" : files.length > 0 ? "Add another file" : "Choose a file"}
+          <UploadIcon aria-hidden className="size-5" />
+          <span className="font-medium">
+            {busy ? "Uploading…" : files.length > 0 ? "Add another file" : "Choose a file"}
+          </span>
+          <span className="text-sm text-muted-foreground pointer-coarse:hidden">
+            or drop it here
+          </span>
           <input
             id={inputId}
             type="file"
@@ -106,7 +145,7 @@ export default function FileQuestion({
             multiple={room > 1}
             accept={q.kinds.map((k) => ACCEPT[k]).join(",")}
             disabled={busy}
-            aria-describedby={describedBy}
+            aria-describedby={[describedBy, rulesId].filter(Boolean).join(" ")}
             aria-invalid={invalid || undefined}
             onChange={(e) => {
               const picked = Array.from(e.target.files ?? []);
@@ -116,8 +155,9 @@ export default function FileQuestion({
           />
         </label>
       ) : null}
-      <p className="text-sm text-muted-foreground">
-        Up to {q.maxFiles} file{q.maxFiles === 1 ? "" : "s"}, {size(q.maxFileBytes)} each.
+      <p id={rulesId} className="text-sm text-muted-foreground">
+        {q.kinds.map((k) => NAMES[k]).join(", ")}. Up to {q.maxFiles} file
+        {q.maxFiles === 1 ? "" : "s"}, {size(q.maxFileBytes)} each.
       </p>
       <p aria-live="polite" className="text-sm text-destructive">
         {message}

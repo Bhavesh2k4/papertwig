@@ -2,14 +2,16 @@
 
 // Loaded only on forms with a signature question (ARCHITECTURE.md, performance budgets).
 // The answer is an upload id: the drawing is saved as a PNG through the upload prop
-// (slice 6 stores it). Typing a name draws it on the pad, so the question also works by
-// keyboard alone.
+// (slice 6 stores it), on its own when the visitor goes on or leaves the page (owner,
+// 2026-12-26: a signature drawn and not saved was lost). Typing a name draws it on the pad, so
+// the question also works by keyboard alone.
 import { Button } from "@papertwig/ui/components/button";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
 import { CheckIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import SignaturePad from "signature_pad";
+import { linePart } from "./stage";
 import type { QuestionProps } from "./types";
 
 type State = { kind: "empty" | "drawn" | "saving" | "saved" } | { kind: "error"; message: string };
@@ -26,6 +28,7 @@ export default function SignatureQuestion({
   labelId,
   describedBy,
   upload,
+  onUnsaved,
 }: QuestionProps<"signature">) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const pad = useRef<SignaturePad | null>(null);
@@ -33,11 +36,42 @@ export default function SignatureQuestion({
     kind: typeof value === "string" ? "saved" : "empty",
   });
   const [typed, setTyped] = useState("");
-  // The pad lives as long as the question; a new onChange from the parent must not reset it.
-  const change = useRef(onChange);
+
+  /** Uploads what the canvas shows: strokes, or a typed name. */
+  const save = async (el: HTMLCanvasElement): Promise<boolean> => {
+    if (!upload) {
+      setState({ kind: "error", message: "Signatures cannot be saved here yet." });
+      return false;
+    }
+    setState({ kind: "saving" });
+    const blob = await canvasBlob(el);
+    const result = blob
+      ? await upload(q.id, new File([blob], "signature.png", { type: "image/png" }))
+      : { ok: false as const, message: "Could not read the signature. Try again." };
+    if (!result.ok) {
+      setState({ kind: "error", message: result.message });
+      return false;
+    }
+    unsaved.current = false;
+    now.current.onUnsaved?.(null);
+    now.current.onChange(result.id);
+    setState({ kind: "saved" });
+    return true;
+  };
+
+  // The pad lives as long as the question; new props from the parent must not reset it.
+  const now = useRef({ onChange, onUnsaved, save });
   useEffect(() => {
-    change.current = onChange;
-  }, [onChange]);
+    now.current = { onChange, onUnsaved, save };
+  });
+  const unsaved = useRef(false);
+  const signed = (el: HTMLCanvasElement) => {
+    unsaved.current = true;
+    setState({ kind: "drawn" });
+    now.current.onChange(undefined);
+    now.current.onUnsaved?.(() => now.current.save(el));
+  };
+  const signedNow = useRef(signed);
 
   useEffect(() => {
     const el = canvas.current;
@@ -48,41 +82,23 @@ export default function SignatureQuestion({
     el.height = el.offsetHeight * ratio;
     el.getContext("2d")?.scale(ratio, ratio);
     const p = new SignaturePad(el, { penColor: getComputedStyle(el).color });
-    const drawn = () => {
-      setState({ kind: "drawn" });
-      change.current(undefined);
-    };
+    const drawn = () => signedNow.current(el);
     p.addEventListener("endStroke", drawn);
     pad.current = p;
     return () => {
       p.removeEventListener("endStroke", drawn);
       p.off();
+      // Going back to an earlier question keeps it too.
+      if (unsaved.current) void now.current.save(el);
     };
   }, []);
 
   const clear = () => {
     pad.current?.clear();
+    unsaved.current = false;
+    onUnsaved?.(null);
     setState({ kind: "empty" });
     onChange(undefined);
-  };
-
-  /** Upload what the canvas shows now: strokes, or a typed name. */
-  const save = async () => {
-    const el = canvas.current;
-    if (!el) return;
-    if (!upload) {
-      setState({ kind: "error", message: "Signatures cannot be saved here yet." });
-      return;
-    }
-    setState({ kind: "saving" });
-    const blob = await canvasBlob(el);
-    const result = blob
-      ? await upload(q.id, new File([blob], "signature.png", { type: "image/png" }))
-      : { ok: false as const, message: "Could not read the signature. Try again." };
-    if (result.ok) {
-      onChange(result.id);
-      setState({ kind: "saved" });
-    } else setState({ kind: "error", message: result.message });
   };
 
   const signTyped = () => {
@@ -97,42 +113,45 @@ export default function SignatureQuestion({
     ctx.textBaseline = "middle";
     ctx.fillText(name, 16, el.offsetHeight / 2, el.offsetWidth - 32);
     ctx.restore();
-    void save();
+    signed(el);
   };
 
   return (
-    <div className="grid max-w-md gap-3">
-      <canvas
-        ref={canvas}
-        role="img"
-        aria-labelledby={labelId}
-        aria-describedby={describedBy}
-        className="h-40 w-full touch-none rounded-xl border-2 border-input bg-card font-serif text-foreground"
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" className="h-11" onClick={clear}>
-          Clear
-        </Button>
-        <Button
-          type="button"
-          className="h-11"
-          disabled={state.kind === "empty" || state.kind === "saving" || state.kind === "saved"}
-          onClick={() => void save()}
-        >
-          {state.kind === "saving" ? "Saving…" : "Use this signature"}
-        </Button>
-        {state.kind === "saved" ? (
-          <span className="flex items-center gap-1 text-sm">
-            <CheckIcon aria-hidden className="size-4" /> Signature saved
+    <div className="grid max-w-md gap-5">
+      <div className="grid gap-2">
+        <canvas
+          ref={canvas}
+          role="img"
+          aria-labelledby={labelId}
+          aria-describedby={describedBy}
+          className="h-40 w-full touch-none rounded-xl border-2 border-input bg-card font-serif text-foreground"
+        />
+        <div className="flex min-h-11 items-center justify-between gap-3 text-sm">
+          <span role="status" className="flex items-center gap-1 text-muted-foreground">
+            {state.kind === "saving" ? (
+              "Saving…"
+            ) : state.kind === "saved" || state.kind === "drawn" ? (
+              <>
+                <CheckIcon aria-hidden className="size-4" /> Signed
+              </>
+            ) : (
+              "Draw your signature above."
+            )}
           </span>
-        ) : null}
+          {state.kind === "empty" ? null : (
+            <Button type="button" variant="link" className="h-11 px-0" onClick={clear}>
+              Clear
+            </Button>
+          )}
+        </div>
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor={`${inputId}-typed`}>Or type your name to sign</Label>
-        <div className="flex gap-2">
+        <div className="flex items-end gap-3">
           <Input
             id={`${inputId}-typed`}
             autoComplete="name"
+            className={linePart}
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
           />
@@ -147,7 +166,7 @@ export default function SignatureQuestion({
           </Button>
         </div>
       </div>
-      <p aria-live="polite" className="text-sm text-destructive">
+      <p aria-live="polite" className="text-sm text-destructive empty:hidden">
         {state.kind === "error" ? state.message : ""}
       </p>
     </div>

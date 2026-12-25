@@ -4,7 +4,7 @@ import type { Question } from "@papertwig/core";
 import { Skeleton } from "@papertwig/ui/components/skeleton";
 import { cn } from "@papertwig/ui/lib/utils";
 import { ArrowRightIcon } from "lucide-react";
-import { lazy, Suspense } from "react";
+import { lazy, type ReactNode, Suspense } from "react";
 import {
   Dropdown,
   MultipleChoice,
@@ -16,6 +16,7 @@ import { Matrix, Ranking } from "./grid-questions";
 import { InlineText } from "./inline-text";
 import { Address, Contact } from "./parts-questions";
 import { Nps, OpinionScale, Rating, SliderQuestion } from "./scale-questions";
+import { heading as headingLook } from "./stage";
 import { LongText, NumberQuestion, ShortText } from "./text-questions";
 import type { QuestionProps } from "./types";
 
@@ -93,14 +94,16 @@ export type QuestionEditing = {
 
 // Owner's builder mockups: "2 →" beside a 28px title on a wide stage, above a 22px one on a
 // phone; the help text under it; the answer 32px below.
-const title = "text-[1.375rem] leading-tight font-medium tracking-[-0.015em] @xl:text-[1.75rem]";
-const helpText = "mt-2 text-[0.9375rem] text-muted-foreground @xl:text-[1.0625rem]";
-const answer = "mt-5 @xl:mt-8";
+const title = `${headingLook} text-[calc(1.375rem*var(--text-scale,1))] leading-tight font-medium tracking-[-0.015em] @xl:text-[calc(1.75rem*var(--text-scale,1))] centred:text-center`;
+const helpText =
+  "mt-2 text-[calc(0.9375rem*var(--text-scale,1))] text-muted-foreground @xl:text-[calc(1.0625rem*var(--text-scale,1))] centred:text-center";
+const answer = "mt-5 text-answer @xl:mt-8 centred:*:mx-auto";
 
 export function QuestionField({
   label,
   help,
   error,
+  after,
   editing,
   number,
   ...props
@@ -111,6 +114,8 @@ export function QuestionField({
   label: string;
   help: string | undefined;
   error: string | undefined;
+  /** Under the answer: an email's suggested fix or code. */
+  after?: ReactNode;
   editing?: QuestionEditing;
 }) {
   const q = props.question;
@@ -151,24 +156,25 @@ export function QuestionField({
         </Suspense>
       </div>
       {error ? (
-        <p id={ids.error} className="mt-3 text-sm font-medium text-destructive">
+        <p id={ids.error} className="mt-3 text-sm font-medium text-destructive centred:text-center">
           {error}
         </p>
       ) : null}
+      {after}
     </>
   );
   const body = editing ? (
     <>
-      <div id={ids.label} className={cn("flex min-w-0 items-baseline", title)}>
+      <div
+        id={ids.label}
+        className={cn("flex min-w-0 items-baseline centred:justify-center", title)}
+      >
         <InlineText
           label="Question title"
           value={label}
           placeholder="Type a question"
           onChange={(v) => editing.onEdit({ label: v })}
-          className={cn(
-            title,
-            "min-w-0 supports-[field-sizing:content]:w-auto supports-[field-sizing:content]:field-sizing-content",
-          )}
+          className={cn(title, "min-w-0 supports-[field-sizing:content]:w-auto")}
         />
         {required}
       </div>
@@ -204,10 +210,10 @@ export function QuestionField({
     </>
   );
   const inner = (
-    <div className="flex flex-col gap-1.5 @xl:flex-row @xl:items-baseline @xl:gap-2.5">
+    <div className="flex flex-col gap-1.5 @xl:flex-row @xl:items-baseline @xl:gap-2.5 centred:flex-col centred:items-stretch">
       <span
         aria-hidden
-        className="inline-flex shrink-0 items-center gap-1 text-[0.8125rem] font-semibold @xl:w-9 @xl:justify-end @xl:text-sm"
+        className="inline-flex shrink-0 items-center gap-1 text-[0.8125rem] font-semibold text-question @xl:w-9 @xl:justify-end @xl:text-sm centred:w-full centred:justify-center"
       >
         {number}
         <ArrowRightIcon className="size-3" strokeWidth={2.4} />
