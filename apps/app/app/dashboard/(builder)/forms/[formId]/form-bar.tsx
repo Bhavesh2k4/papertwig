@@ -18,7 +18,8 @@ import { FORM_STATES, type FormState } from "../../../status-dot";
 // Draft, Live or Closed badge, the tabs, and the page's own actions on the right. The builder's
 // tabs switch in place (onTab) so unsaved edits stay; Waitlist (waitlist forms only, Phase
 // 4 slice 6), Responses and Analytics (Phase 5 slice 7) are their own pages. Laid out as in the owner's handoff: tabs
-// centred from 1280px, at the right on tablets, and in a ⋯ menu on phones.
+// centred from 1280px, at the right from 1024px, and in a ⋯ menu on tablets and phones, where the
+// actions take the room.
 
 export type Tab = "build" | "logic" | "settings" | "share" | "waitlist" | "responses" | "analytics";
 export type BuilderTab = Exclude<Tab, "waitlist" | "responses" | "analytics">;
@@ -92,7 +93,7 @@ export function FormBar({
       </span>
       <nav
         aria-label="Form"
-        className="ml-auto flex gap-0.5 max-md:hidden xl:absolute xl:left-1/2 xl:ml-0 xl:-translate-x-1/2"
+        className="ml-auto flex gap-0.5 max-lg:hidden xl:absolute xl:left-1/2 xl:ml-0 xl:-translate-x-1/2"
       >
         {tabs.map(({ tab, label }) => {
           const here = tab === current;
@@ -123,7 +124,7 @@ export function FormBar({
                   ? "Logic, settings, share, waitlist, responses and analytics"
                   : "Logic, settings, share, responses and analytics"
               }
-              className="ml-auto size-10 md:hidden"
+              className="ml-auto size-10 lg:hidden"
             />
           }
         >
@@ -142,7 +143,7 @@ export function FormBar({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <div className="flex shrink-0 items-center gap-2.5 md:ml-1.5 xl:ml-auto">{children}</div>
+      <div className="flex shrink-0 items-center gap-2.5 lg:ml-1.5 xl:ml-auto">{children}</div>
     </header>
   );
 }

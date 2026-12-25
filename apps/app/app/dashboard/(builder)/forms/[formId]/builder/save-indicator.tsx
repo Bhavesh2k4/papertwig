@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@papertwig/ui/components/button";
+import { cn } from "@papertwig/ui/lib/utils";
 import { CheckIcon } from "lucide-react";
 import type { SaveStatus } from "./use-autosave";
 
@@ -19,7 +20,15 @@ export function SaveIndicator({ status, compact }: { status: SaveStatus; compact
   const bad =
     status.state === "invalid" || status.state === "stopped" || status.state === "offline";
   return (
-    <div className="flex items-center gap-2">
+    <div
+      className={cn(
+        "flex items-center gap-2",
+        // A sentence and a button: under the bar, where the tabs are not in its way.
+        compact &&
+          status.state === "stopped" &&
+          "absolute top-full right-3 mt-2 max-w-[min(26rem,calc(100vw-1.5rem))] gap-3 rounded-sm border border-destructive bg-card py-2 pr-2 pl-3 shadow-float",
+      )}
+    >
       <p
         role="status"
         data-state={status.state}

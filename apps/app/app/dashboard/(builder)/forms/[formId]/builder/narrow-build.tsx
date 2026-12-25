@@ -1,7 +1,7 @@
 "use client";
 
 import type { FormDefinition, FormProblem, Question } from "@papertwig/core";
-import { FORM_LIMITS } from "@papertwig/core/form-rules";
+import { FORM_LIMITS, WELCOME_ID } from "@papertwig/core/form-rules";
 import { Button } from "@papertwig/ui/components/button";
 import {
   Sheet,
@@ -15,6 +15,7 @@ import {
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  HandIcon,
   ListIcon,
   TriangleAlertIcon,
 } from "lucide-react";
@@ -39,17 +40,28 @@ export type NarrowProps = {
 };
 
 export type Ending = NonNullable<FormDefinition["endings"]>[number];
-export type Item = { kind: "question"; q: Question } | { kind: "ending"; e: Ending };
+export type Welcome = NonNullable<FormDefinition["welcome"]>;
+export type Item =
+  | { kind: "welcome"; w: Welcome }
+  | { kind: "question"; q: Question }
+  | { kind: "ending"; e: Ending };
 
 export const items = (draft: FormDefinition): Item[] => [
+  ...(draft.welcome ? [{ kind: "welcome" as const, w: draft.welcome }] : []),
   ...draft.questions.map((q) => ({ kind: "question" as const, q })),
   ...(draft.endings ?? []).map((e) => ({ kind: "ending" as const, e })),
 ];
-export const idOf = (i: Item) => (i.kind === "question" ? i.q.id : i.e.id);
+export const idOf = (i: Item) =>
+  i.kind === "question" ? i.q.id : i.kind === "ending" ? i.e.id : WELCOME_ID;
 
 /** The question's type tile, or the ending's check. */
 export function Tile({ item, size }: { item: Item; size: "sm" | "md" }) {
-  const Icon = item.kind === "question" ? TYPE_ICONS[item.q.type] : CheckIcon;
+  const Icon =
+    item.kind === "question"
+      ? TYPE_ICONS[item.q.type]
+      : item.kind === "ending"
+        ? CheckIcon
+        : HandIcon;
   return (
     <span
       className={cn(
@@ -125,13 +137,20 @@ export function TabletBuild(props: NarrowProps) {
           <p className="min-w-0 flex-1 truncate text-[0.8125rem] font-semibold" aria-live="polite">
             {item?.kind === "question" ? (
               <>
-                <span className="font-medium text-subtle-foreground">{at + 1}</span>
+                <span className="font-medium text-subtle-foreground">
+                  {draft.questions.indexOf(item.q) + 1}
+                </span>
                 &nbsp; {item.q.label}
               </>
             ) : item?.kind === "ending" ? (
               <>
                 <span className="font-medium text-subtle-foreground">Ending</span>
                 &nbsp; {item.e.title}
+              </>
+            ) : item ? (
+              <>
+                <span className="font-medium text-subtle-foreground">Welcome</span>
+                &nbsp; {item.w.title}
               </>
             ) : (
               <span className="font-medium text-muted-foreground">Nothing selected</span>
@@ -163,7 +182,7 @@ export function TabletBuild(props: NarrowProps) {
         {props.panel("tablet")}
       </section>
       <Sheet open={drawer} onOpenChange={setDrawer}>
-        <SheetContent side="left" className="gap-0 overflow-y-auto bg-sidebar p-0">
+        <SheetContent side="left" className="gap-0 overflow-y-auto bg-card p-0">
           <SheetHeader className="sr-only">
             <SheetTitle>Questions and endings</SheetTitle>
             <SheetDescription>Pick one to edit it, or drag to reorder.</SheetDescription>

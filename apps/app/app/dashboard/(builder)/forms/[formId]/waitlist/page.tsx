@@ -2,6 +2,7 @@ import { canManageWorkspace, FormId } from "@papertwig/core";
 import { SEARCH_MAX } from "@papertwig/core/inbox";
 import { WAITLIST_PAGE_SIZE, WaitlistQuery } from "@papertwig/core/waitlist-owner";
 import { extraResponses } from "@papertwig/db/extra-responses";
+import { closedForms } from "@papertwig/db/form";
 import { readWaitlistPage } from "@papertwig/db/waitlist-owner";
 import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
 import { buttonVariants } from "@papertwig/ui/components/button";
@@ -40,18 +41,21 @@ export default async function WaitlistPage({
   if (!parsed.success) notFound();
   const search = await searchParams;
   const { page: at, q } = WaitlistQuery.parse(search);
-  const { page, extra, stopped, plan, owner } = await withWorkspace(async ({ db, workspace }) => ({
-    page: await readWaitlistPage(workspace.id, db, {
-      formId: parsed.data,
-      skip: (at - 1) * WAITLIST_PAGE_SIZE,
-      q,
-      limit: WAITLIST_PAGE_SIZE,
+  const { page, extra, stopped, closed, plan, owner } = await withWorkspace(
+    async ({ db, workspace }) => ({
+      page: await readWaitlistPage(workspace.id, db, {
+        formId: parsed.data,
+        skip: (at - 1) * WAITLIST_PAGE_SIZE,
+        q,
+        limit: WAITLIST_PAGE_SIZE,
+      }),
+      ...(await extraResponses(db, workspace.id, workspace.plan)),
+      closed: (await closedForms(workspace.id, db)).has(parsed.data),
+      plan: workspace.plan,
+      // Export and Remove are the owner's (core canManageWorkspace); the routes check again.
+      owner: canManageWorkspace(workspace.role),
     }),
-    ...(await extraResponses(db, workspace.id, workspace.plan)),
-    plan: workspace.plan,
-    // Export and Remove are the owner's (core canManageWorkspace); the routes check again.
-    owner: canManageWorkspace(workspace.role),
-  }));
+  );
   if (!page) notFound();
 
   const base = `/dashboard/forms/${page.form.id}/waitlist`;
@@ -130,7 +134,7 @@ export default async function WaitlistPage({
         formId={page.form.id}
         name={page.form.name}
         kind="waitlist"
-        state={formState(page.form.live, stopped)}
+        state={formState(page.form.live, stopped || closed)}
         current="waitlist"
       />
       <div className="mx-auto grid w-full max-w-[1120px] grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pt-6 pb-16 md:px-8 md:pt-8">

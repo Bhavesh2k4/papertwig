@@ -10,12 +10,15 @@ export type Live = { number: number; upToDate: boolean } | null;
 
 type Publish = (input: { id: string; revision: number }) => Promise<PublishActionResult>;
 
+/** A publish just made, for the Share tab to greet: the form's first, or one after it. */
+export type JustPublished = "first" | "again" | null;
+
 /** The live version, and whether the saved draft differs from it. */
-export function LiveStatus({ live, stopped }: { live: Live; stopped: boolean }) {
+export function LiveStatus({ live, closed }: { live: Live; closed: boolean }) {
   if (!live) return null;
   return (
     <p className="flex flex-wrap items-center gap-2 text-xs text-subtle-foreground">
-      {stopped ? "Closed" : "Live"} · version {live.number}
+      {closed ? "Closed" : "Live"} · version {live.number}
       {live.upToDate ? null : <Badge variant="highlight">Unpublished changes</Badge>}
     </p>
   );

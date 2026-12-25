@@ -13,11 +13,10 @@ import { cn } from "@papertwig/ui/lib/utils";
 import { CopyIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import type { Edit, Selection } from "./builder";
-import { endingGoes } from "./delete-words";
+import { endingGoes, questionGoes } from "./delete-words";
 import { ConfirmDelete } from "./row-menu";
 
-// Duplicate and Delete for the selected question or ending: in the panel's header from
-// 1280px, beside "Question N | Design" on tablets and phones (owner's mockups).
+// Duplicate and Delete for the selected question or ending on tablets and phones, beside "Question N | Design" (owner's mockups). On a wide screen they are in the list's ⋯ menu.
 export function ItemActions({
   draft,
   selected,
@@ -80,11 +79,7 @@ export function ItemActions({
         open={deleting}
         title={`Delete this ${what}?`}
         description={
-          question
-            ? `“${question.label}” goes. Rules that use its answer stay, for you to fix before you publish.`
-            : ending
-              ? endingGoes(draft, ending)
-              : ""
+          question ? questionGoes(draft, question) : ending ? endingGoes(draft, ending) : ""
         }
         action={`Delete ${what}`}
         onCancel={() => setDeleting(false)}

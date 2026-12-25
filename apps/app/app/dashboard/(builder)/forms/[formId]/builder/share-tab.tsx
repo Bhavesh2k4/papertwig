@@ -4,16 +4,21 @@ import type { FormDefinition } from "@papertwig/core";
 import { DOCS_LINKS } from "@papertwig/core/docs-links";
 import { embedSnippets } from "@papertwig/core/embed-snippet";
 import { settingsOf } from "@papertwig/core/form-access";
+import type { FormKind } from "@papertwig/core/form-templates";
 import type { PlanKey } from "@papertwig/core/plans";
 import type { QrStyle } from "@papertwig/core/qr-rules";
 import { statusShareLinks } from "@papertwig/core/waitlist-status";
-import { Button, buttonVariants } from "@papertwig/ui/components/button";
+import { buttonVariants } from "@papertwig/ui/components/button";
+import { Confetti } from "@papertwig/ui/confetti";
 import { cn } from "@papertwig/ui/lib/utils";
-import { CheckIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { ShareMark } from "@papertwig/ui/share-mark";
+import { CheckIcon, ExternalLinkIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { CopyWords } from "../../../../copy-button";
 import type { Edit } from "./builder";
 import { HelpTip } from "./controls";
 import { LinkPreview } from "./link-preview";
+import type { JustPublished } from "./publish";
 import { QrPanel, useQr } from "./qr-designer";
 import { fieldLook } from "./setting-row";
 
@@ -34,6 +39,9 @@ export function ShareTab({
   openHref,
   name,
   live,
+  kind,
+  closed,
+  justPublished,
   status,
   draft,
   edit,
@@ -45,6 +53,10 @@ export function ShareTab({
   openHref: string;
   name: string;
   live: boolean;
+  kind: FormKind;
+  /** Published, but takes no responses now. */
+  closed: boolean;
+  justPublished: JustPublished;
   /** The live version, and whether the draft has unpublished changes. */
   status: ReactNode;
   draft: FormDefinition;
@@ -83,6 +95,10 @@ export function ShareTab({
           aria-label={SECTIONS.find((s) => s.key === section)?.label}
           className="grid max-w-[1040px] grid-cols-[minmax(0,1fr)] content-start gap-4 px-10 pt-7 pb-16 max-md:px-4 max-md:pt-5"
         >
+          {justPublished ? (
+            <Published first={justPublished === "first"} kind={kind} closed={closed} />
+          ) : null}
+          {justPublished === "first" && !closed ? <Confetti /> : null}
           {section === "link" ? (
             <>
               <div className={box}>
@@ -91,9 +107,9 @@ export function ShareTab({
                     <span className={cn(fieldLook, "flex min-w-0 flex-[1_1_14rem] items-center")}>
                       <span className="truncate">{url.replace(/^https?:\/\//, "")}</span>
                     </span>
-                    <Copy value={url} label="Copy the form's link" main>
+                    <CopyWords value={url} label="Copy the form's link" main>
                       Copy link
-                    </Copy>
+                    </CopyWords>
                     <Out href={openHref} label="Open the form (opens in a new tab)">
                       Open <ExternalLinkIcon aria-hidden />
                     </Out>
@@ -104,7 +120,7 @@ export function ShareTab({
                     <div className="flex flex-wrap items-center gap-2 @3xl:min-h-9">
                       {statusShareLinks(url, name).map((s) => (
                         <Out key={s.network} href={s.href} label={`Send with ${s.network}`}>
-                          {s.network}
+                          <ShareMark network={s.network} />
                         </Out>
                       ))}
                     </div>
@@ -135,6 +151,37 @@ export function ShareTab({
             <QrPanel qr={qr} />
           )}
         </section>
+      </div>
+    </div>
+  );
+}
+
+/** What a publish leads to: it worked, and here is where to send it from. */
+function Published({ first, kind, closed }: { first: boolean; kind: FormKind; closed: boolean }) {
+  const what = kind === "waitlist" ? "waitlist" : "form";
+  return (
+    <div
+      role="status"
+      className="flex items-center gap-4 rounded-sm border border-border bg-card px-5 py-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2"
+    >
+      <span className="grid size-11 shrink-0 place-items-center rounded-sm bg-success-soft text-success">
+        <CheckIcon aria-hidden className="size-5" />
+      </span>
+      <div className="grid gap-0.5">
+        <h2 className="font-heading text-xl leading-tight font-[750] tracking-[-0.03em]">
+          {closed
+            ? "Published, but closed"
+            : first
+              ? `Your ${what} is live`
+              : "Your changes are live"}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {closed
+            ? "It takes no responses now. Open it again in Settings › Access."
+            : first
+              ? "Copy the link, or add it to your site."
+              : "Anyone who opens the link sees them now."}
+        </p>
       </div>
     </div>
   );
@@ -183,9 +230,9 @@ function Snippet({ code, label, children }: { code: string; label: string; child
         <code>{code}</code>
       </pre>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Copy value={code} label={label}>
+        <CopyWords value={code} label={label}>
           Copy code
-        </Copy>
+        </CopyWords>
         {children}
       </div>
     </>
@@ -199,45 +246,6 @@ function Row({ name, children }: { name: ReactNode; children: ReactNode }) {
       <h3 className="flex h-fit items-center gap-1.5 text-sm font-medium @3xl:min-h-9">{name}</h3>
       <div className="grid min-w-0 content-start gap-3">{children}</div>
     </div>
-  );
-}
-
-/** A copy button in words, which says "Copied" for two seconds (to screen readers too). */
-function Copy({
-  value,
-  label,
-  main = false,
-  children,
-}: {
-  value: string;
-  label: string;
-  main?: boolean;
-  children: string;
-}) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(t);
-  }, [copied]);
-  return (
-    <Button
-      type="button"
-      variant={main ? "default" : "outline"}
-      size="sm"
-      className="w-fit"
-      aria-label={label}
-      onClick={async () => {
-        await navigator.clipboard.writeText(value);
-        setCopied(true);
-      }}
-    >
-      {copied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
-      {copied ? "Copied" : children}
-      <span role="status" className="sr-only">
-        {copied ? "Copied" : ""}
-      </span>
-    </Button>
   );
 }
 

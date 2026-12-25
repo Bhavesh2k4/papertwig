@@ -9,8 +9,9 @@ import {
 import { effectiveQrStyle } from "@papertwig/core/qr";
 import { WEBHOOK_EVENT } from "@papertwig/core/webhook-rules";
 import { extraResponses } from "@papertwig/db/extra-responses";
-import { getForm } from "@papertwig/db/form";
+import { closedForms, getForm } from "@papertwig/db/form";
 import { getQrStyle } from "@papertwig/db/form-qr";
+import { listThemes } from "@papertwig/db/form-theme";
 import { listPeople } from "@papertwig/db/members";
 import { listWebhookEndpoints } from "@papertwig/db/webhook";
 import { listWebhookForms } from "@papertwig/db/webhook-forms";
@@ -18,6 +19,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { pagesSite, withWorkspace } from "@/lib/server.ts";
 import { Builder } from "./builder/builder";
+import { SavedThemes } from "./builder/saved-themes";
 import type { FormWebhooks } from "./builder/settings-webhooks";
 import type { BuilderTab } from "./form-bar";
 
@@ -67,6 +69,7 @@ export default async function FormBuilderPage({
       canManage: canManageWorkspace(workspace.role),
     };
     const { stopped } = await extraResponses(db, workspace.id, workspace.plan);
+    const closed = stopped || (await closedForms(workspace.id, db)).has(form.id);
     const people = (await listPeople(workspace.id, db)).map(({ userId, name, email }) => ({
       userId,
       name,
@@ -77,34 +80,37 @@ export default async function FormBuilderPage({
       plan: workspace.plan,
       qrStyle,
       webhooks,
-      stopped,
+      closed,
       people,
+      themes: await listThemes(workspace.id, db),
       owner: canManageWorkspace(workspace.role),
     };
   });
   if (!found) notFound();
-  const { form, plan, qrStyle, webhooks, stopped, people, owner } = found;
+  const { form, plan, qrStyle, webhooks, closed, people, themes, owner } = found;
   const site = pagesSite();
   const asked = (await searchParams).tab;
   const tab = TABS.find((t) => t === asked) ?? "build";
 
   return (
-    <Builder
-      id={form.id}
-      kind={form.kind}
-      initial={{ name: form.name, draft: form.draft, revision: form.revision }}
-      url={formUrl(site, form.projectSlug, form.slug)}
-      filesOrigin={`${site.protocol}//${pagesHost(site, form.projectSlug)}`}
-      published={form.published}
-      stopped={stopped}
-      problems={formProblems(form.draft)}
-      plan={plan}
-      hasPassword={form.hasPassword}
-      qrStyle={qrStyle}
-      webhooks={webhooks}
-      owner={owner}
-      people={{ projectName: form.projectName, people }}
-      tab={tab}
-    />
+    <SavedThemes initial={themes}>
+      <Builder
+        id={form.id}
+        kind={form.kind}
+        initial={{ name: form.name, draft: form.draft, revision: form.revision }}
+        url={formUrl(site, form.projectSlug, form.slug)}
+        filesOrigin={`${site.protocol}//${pagesHost(site, form.projectSlug)}`}
+        published={form.published}
+        closed={closed}
+        problems={formProblems(form.draft)}
+        plan={plan}
+        hasPassword={form.hasPassword}
+        qrStyle={qrStyle}
+        webhooks={webhooks}
+        owner={owner}
+        people={{ projectName: form.projectName, people }}
+        tab={tab}
+      />
+    </SavedThemes>
   );
 }

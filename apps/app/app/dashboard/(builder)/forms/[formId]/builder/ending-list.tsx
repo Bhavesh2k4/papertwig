@@ -38,8 +38,8 @@ export function EndingList({
   };
 
   return (
-    <div className="px-2 pb-3">
-      <div className="mt-3.5 flex h-10 items-center border-t border-border pr-0.5 pl-2">
+    <div className="border-t border-border px-2 pb-3">
+      <div className="flex h-11 items-center pr-0.5 pl-2">
         <h2 className="text-[0.8125rem] font-semibold">Endings</h2>
         <Button
           variant="ghost"
@@ -64,7 +64,7 @@ export function EndingList({
               <li
                 key={e.id}
                 data-selected={here || undefined}
-                className="group flex h-10 items-center gap-2.5 rounded-lg pr-2 pl-2.5 text-[0.8125rem] text-foreground/85 hover:bg-muted data-selected:bg-card data-selected:font-semibold data-selected:text-foreground data-selected:ring-1 data-selected:ring-border"
+                className="group flex h-10 items-center gap-2.5 rounded-lg pr-2 pl-2.5 text-[0.8125rem] text-foreground/85 hover:bg-muted data-selected:bg-muted data-selected:font-semibold data-selected:text-foreground data-selected:ring-1 data-selected:ring-border"
               >
                 <span aria-hidden className="w-4 shrink-0" />
                 <button

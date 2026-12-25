@@ -8,6 +8,7 @@
 
 import type { FormDefinition, FormProblem } from "@papertwig/core";
 import { withPlan } from "@papertwig/core/form-access";
+import { WELCOME_ID } from "@papertwig/core/form-rules";
 import type { FormKind } from "@papertwig/core/form-templates";
 import type { PlanKey } from "@papertwig/core/plans";
 import type { QrStyle } from "@papertwig/core/qr-rules";
@@ -17,22 +18,24 @@ import { formState } from "../../../../status-dot";
 import { type BuilderTab, FormBar, tabHref } from "../form-bar";
 import { BuildTab } from "./build-tab";
 import { FilesProvider } from "./files";
+import { emptyHistory, type History, moveOn, remember, step } from "./history";
 import { LogicTab } from "./logic-tab";
 import { PreviewDialog } from "./preview-dialog";
 import type { Place } from "./problems";
-import { type Live, LiveStatus, PublishButton } from "./publish";
+import { type JustPublished, type Live, LiveStatus, PublishButton } from "./publish";
 import { SaveIndicator } from "./save-indicator";
 import { SettingsTab } from "./settings-tab";
 import type { FormWebhooks } from "./settings-webhooks";
 import { ShareTab } from "./share-tab";
 import type { EmailPeople } from "./thank-you-email";
+import { UndoButtons, type Way } from "./undo-buttons";
 import { OwnerProvider } from "./upgrade-tag";
 import { useAutosave } from "./use-autosave";
 
 export type Doc = { name: string; draft: FormDefinition };
 export type Edit = (fn: (draft: FormDefinition) => FormDefinition) => void;
-/** What the builder has open: a question or an ending (their ids never collide). */
-export type Selection = { kind: "question" | "ending"; id: string } | null;
+/** What the builder has open: the welcome page, a question or an ending (their ids never collide). */
+export type Selection = { kind: "question" | "ending" | "welcome"; id: string } | null;
 
 export function Builder({
   id,
@@ -41,7 +44,7 @@ export function Builder({
   url,
   filesOrigin,
   published,
-  stopped,
+  closed,
   problems: initialProblems,
   plan,
   hasPassword,
@@ -59,8 +62,8 @@ export function Builder({
   /** Where the form's pictures are served: its project's pages host. */
   filesOrigin: string;
   published: Live;
-  /** The account's locked responses closed its forms. */
-  stopped: boolean;
+  /** Published, but takes no responses now. */
+  closed: boolean;
   problems: FormProblem[];
   plan: PlanKey;
   hasPassword: boolean;
@@ -87,22 +90,49 @@ export function Builder({
     saveDraftAction,
   );
   const [live, setLive] = useState<Live>(published);
+  const [justPublished, setJustPublished] = useState<JustPublished>(null);
   // Problems only the publish check finds (an empty form, a file over the plan, a paid
   // feature); cleared by the next edit, which the next save checks again.
   const [refused, setRefused] = useState<FormProblem[] | null>(null);
   const shown = refused ?? problems ?? initialProblems;
 
-  const commit = useCallback(
-    (next: Doc) => {
-      if (next === current.current) return;
+  const history = useRef<History<Doc>>(emptyHistory);
+  const [can, setCan] = useState<Record<Way, boolean>>({ undo: false, redo: false });
+  /** Counts undos and redos: Settings' boxes start again from the draft. */
+  const [turns, setTurns] = useState(0);
+  const track = useCallback((next: History<Doc>) => {
+    history.current = next;
+    setCan({ undo: next.past.length > 0, redo: next.future.length > 0 });
+  }, []);
+  const show = useCallback(
+    (next: Doc, past: History<Doc>) => {
+      track(past);
       current.current = next;
       setDoc(next);
       change(next);
       setRefused(null);
       setLive((l) => (l ? { ...l, upToDate: false } : l));
     },
-    [change],
+    [change, track],
   );
+  const commit = useCallback(
+    (next: Doc) => {
+      const before = current.current;
+      if (next !== before) show(next, remember(history.current, before, Date.now()));
+    },
+    [show],
+  );
+  const onStep = (way: Way) => {
+    const to = step(history.current, current.current, way);
+    if (!to) return;
+    show(to.doc, to.history);
+    setTurns((n) => n + 1);
+    // What was open may be gone.
+    if (selected && !isThere(to.doc.draft, selected)) {
+      const q = to.doc.draft.questions[0];
+      setSelected(q ? { kind: "question", id: q.id } : null);
+    }
+  };
   const edit: Edit = useCallback(
     (fn) => {
       const draft = fn(current.current.draft);
@@ -110,20 +140,28 @@ export function Builder({
     },
     [commit],
   );
+  const open = (next: Selection) => {
+    setSelected(next);
+    if (next?.id === selected?.id) return;
+    // Adding a page opens it and deleting one closes it: that edit can still be undone.
+    const before = history.current.past.at(-1)?.draft;
+    const added = before && next && !isThere(before, next);
+    const deleted = selected && !isThere(current.current.draft, selected);
+    track(moveOn(history.current, Boolean(added || deleted)));
+  };
   const rename = useCallback((name: string) => commit({ ...current.current, name }), [commit]);
 
   // The address follows the tab, so a reload or a shared link opens the same one.
-  const setTab = useCallback(
-    (t: BuilderTab) => {
-      setTabState(t);
-      window.history.replaceState(window.history.state, "", tabHref(id, t));
-    },
-    [id],
-  );
+  const setTab = (t: BuilderTab) => {
+    if (t !== tab) track(emptyHistory);
+    setTabState(t);
+    setJustPublished(null);
+    window.history.replaceState(window.history.state, "", tabHref(id, t));
+  };
   const onPlace = (place: Place) => {
     if (!place) return;
     if (!("id" in place)) return setTab(place.kind);
-    setSelected(place);
+    open(place);
     setTab("build");
   };
   const files = useMemo(() => ({ formId: id, filesOrigin }), [id, filesOrigin]);
@@ -136,10 +174,11 @@ export function Builder({
             formId={id}
             name={doc.name}
             kind={kind}
-            state={formState(live !== null, stopped)}
+            state={formState(live !== null, closed)}
             current={tab}
             onTab={setTab}
           >
+            <UndoButtons can={can} onStep={onStep} />
             <SaveIndicator status={status} compact />
             <PreviewDialog draft={withPlan(doc.draft, plan)} name={doc.name} url={url} />
             <PublishButton
@@ -148,7 +187,11 @@ export function Builder({
               revision={savedRevision}
               live={live}
               publish={publishFormAction}
-              onPublished={(number) => setLive({ number, upToDate: true })}
+              onPublished={(number) => {
+                setLive({ number, upToDate: true });
+                setTab("share");
+                setJustPublished(live ? "again" : "first");
+              }}
               onProblems={(p) => {
                 setRefused(p);
                 setTab("build");
@@ -161,11 +204,12 @@ export function Builder({
                 draft={doc.draft}
                 edit={edit}
                 selected={selected}
-                onSelect={setSelected}
+                onSelect={open}
                 onPlace={onPlace}
                 onLogic={() => setTab("logic")}
                 problems={shown}
                 plan={plan}
+                kind={kind}
                 url={url}
               />
             ) : tab === "logic" ? (
@@ -173,7 +217,7 @@ export function Builder({
                 draft={doc.draft}
                 edit={edit}
                 selected={selected?.kind === "question" ? selected.id : null}
-                onSelect={(qid) => setSelected({ kind: "question", id: qid })}
+                onSelect={(qid) => open({ kind: "question", id: qid })}
                 problems={shown}
               />
             ) : tab === "settings" ? (
@@ -189,6 +233,7 @@ export function Builder({
                 url={url}
                 webhooks={webhooks}
                 people={people}
+                turns={turns}
                 onLogic={() => setTab("logic")}
               />
             ) : (
@@ -197,7 +242,10 @@ export function Builder({
                 openHref={`/dashboard/forms/${id}/open`}
                 name={doc.name}
                 live={live !== null}
-                status={<LiveStatus live={live} stopped={stopped} />}
+                kind={kind}
+                closed={closed}
+                justPublished={justPublished}
+                status={<LiveStatus live={live} closed={closed} />}
                 draft={doc.draft}
                 edit={edit}
                 plan={plan}
@@ -209,4 +257,10 @@ export function Builder({
       </FilesProvider>
     </OwnerProvider>
   );
+}
+
+function isThere(draft: FormDefinition, { kind, id }: NonNullable<Selection>): boolean {
+  if (kind === "welcome") return draft.welcome !== undefined && id === WELCOME_ID;
+  const list = kind === "question" ? draft.questions : (draft.endings ?? []);
+  return list.some((x) => x.id === id);
 }

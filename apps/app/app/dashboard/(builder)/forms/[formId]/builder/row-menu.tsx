@@ -20,7 +20,7 @@ import { EllipsisIcon } from "lucide-react";
 
 /**
  * A row's ⋯ menu: shown on hover, when the row is selected or focused, and always on touch
- * screens (or always, with `always`). An item without onClick is disabled.
+ * screens (or always, with `always`); until then the row's title has its room. An item without onClick is disabled.
  */
 export function RowMenu({
   label,
@@ -42,7 +42,7 @@ export function RowMenu({
             className={
               always
                 ? "text-subtle-foreground"
-                : "opacity-0 group-hover:opacity-100 group-data-selected:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
+                : "not-group-hover:not-group-data-selected:not-focus-visible:not-aria-expanded:not-pointer-coarse:-ml-2.5 not-group-hover:not-group-data-selected:not-focus-visible:not-aria-expanded:not-pointer-coarse:w-0 not-group-hover:not-group-data-selected:not-focus-visible:not-aria-expanded:not-pointer-coarse:opacity-0"
             }
           />
         }

@@ -1,11 +1,12 @@
 "use client";
 
 import type { FormDefinition, FormProblem } from "@papertwig/core";
+import { WELCOME_ID } from "@papertwig/core/form-rules";
 import { TriangleAlertIcon } from "lucide-react";
 
 /** What a problem opens: a question, an ending, or the Settings or Share tab. */
 export type Place =
-  | { kind: "question" | "ending"; id: string }
+  | { kind: "question" | "ending" | "welcome"; id: string }
   | { kind: "settings" | "share" }
   | null;
 
@@ -26,11 +27,18 @@ export function placeOf(
     const e = draft.endings?.[index];
     return { where: `Ending ${index + 1}`, place: e ? { kind: "ending", id: e.id } : null };
   }
+  if (head === "welcome")
+    return { where: "Welcome page", place: { kind: "welcome", id: WELCOME_ID } };
   if (head === "name") return { where: "Form name", place: { kind: "settings" } };
   if (head === "sections") return { where: "Pages", place: { kind: "settings" } };
   if (head === "variables" || head === "hiddenFields")
     return { where: "Hidden fields & variables", place: { kind: "settings" } };
   if (head === "settings") {
+    // The logo is on every page: open the first.
+    if (path[1] === "theme") {
+      const first = draft.questions[0];
+      return { where: "Design", place: first ? { kind: "question", id: first.id } : null };
+    }
     if (path[1] === "preview") return { where: "Link preview", place: { kind: "share" } };
     return { where: "Settings", place: { kind: "settings" } };
   }

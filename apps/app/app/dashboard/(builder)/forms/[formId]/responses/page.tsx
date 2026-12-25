@@ -8,6 +8,7 @@ import {
   SEARCH_MAX,
 } from "@papertwig/core/inbox";
 import { extraResponses } from "@papertwig/db/extra-responses";
+import { closedForms } from "@papertwig/db/form";
 import { getSubmission, listSubmissions } from "@papertwig/db/submission";
 import { responseTestimonial } from "@papertwig/db/testimonial-from-response";
 import { buttonVariants } from "@papertwig/ui/components/button";
@@ -46,7 +47,7 @@ export default async function ResponsesPage({
   const formId = parsed.data;
   const query = InboxQuery.parse(await searchParams);
   const { view, q, page: at, as } = query;
-  const { page, opened, made, extra, stopped, plan, owner } = await withWorkspace(
+  const { page, opened, made, extra, stopped, closed, plan, owner } = await withWorkspace(
     async ({ db, workspace }) => {
       const page = await listSubmissions(workspace.id, db, {
         formId,
@@ -67,6 +68,7 @@ export default async function ResponsesPage({
         opened,
         made: opened ? await responseTestimonial(workspace.id, db, formId, opened.id) : null,
         ...(await extraResponses(db, workspace.id, workspace.plan)),
+        closed: (await closedForms(workspace.id, db)).has(formId),
         plan: workspace.plan,
         // Export and Delete are the owner's (core canManageWorkspace); both check again.
         owner: canManageWorkspace(workspace.role),
@@ -252,7 +254,7 @@ export default async function ResponsesPage({
         formId={page.form.id}
         name={page.form.name}
         kind={page.form.kind}
-        state={formState(page.form.live !== null, stopped)}
+        state={formState(page.form.live !== null, stopped || closed)}
         current="responses"
       />
       <div className="mx-auto grid w-full max-w-[1120px] grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pt-6 pb-16 md:px-8 md:pt-8">

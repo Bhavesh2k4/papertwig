@@ -10,18 +10,24 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@papertwig/ui/components/dialog";
-import { FormRenderer, type Submit, type Upload } from "@papertwig/ui/form";
+import { type EmailCodes, FormRenderer, type Submit, type Upload } from "@papertwig/ui/form";
 import { EyeIcon } from "lucide-react";
 import { useState } from "react";
 import { pictureUrl, useBuilderFiles } from "./files";
 
 const submit: Submit = async () => ({ ok: true });
-const upload: Upload = async () => ({
-  ok: false,
-  message: "Uploads work once the form is published.",
-});
+const codes: EmailCodes = {
+  send: async () => ({ ok: true, id: "preview" }),
+  check: async () => ({ ok: true }),
+  note: "In the preview nothing is sent, and any 6 digits work.",
+};
+// Taken but sent nowhere, so files and signatures can be tried too.
+const upload: Upload = async () => ({ ok: true, id: crypto.randomUUID() });
 
-/** The draft as a visitor sees it, nothing editable, from any tab. Answers are not saved. */
+/**
+ * The draft as a visitor sees it, nothing editable, from any tab. Answers are not saved. It fills
+ * the window but for one thin bar, so the form is about the size it has on its own page.
+ */
 export function PreviewDialog({
   draft,
   name,
@@ -46,11 +52,11 @@ export function PreviewDialog({
       >
         <EyeIcon aria-hidden /> <span className="max-xl:sr-only">Preview</span>
       </DialogTrigger>
-      <DialogContent className="flex h-[min(88dvh,820px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
-        <DialogHeader className="border-b border-border px-5 py-3 pr-12">
-          <DialogTitle className="text-sm font-semibold">{name}</DialogTitle>
-          <DialogDescription className="text-xs">
-            A preview of the draft. Answers here are not saved.
+      <DialogContent className="top-0 left-0 flex h-dvh max-w-none translate-none flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:max-w-none">
+        <DialogHeader className="h-11 flex-row items-center gap-3 border-b border-border pr-12 pl-4">
+          <DialogTitle className="truncate pr-0 text-sm font-semibold">{name}</DialogTitle>
+          <DialogDescription className="shrink-0 text-xs">
+            Preview. Answers are not saved.
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -59,6 +65,7 @@ export function PreviewDialog({
               definition={draft}
               onSubmit={submit}
               upload={upload}
+              codes={codes}
               shareUrl={url}
               imageUrl={(imageId) => pictureUrl(files, imageId)}
             />
