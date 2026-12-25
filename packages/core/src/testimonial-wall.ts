@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { embedSiteSource } from "./embed-sites.ts";
-import { type FormTheme, THEME_PRESETS } from "./form-theme.ts";
+import { THEME_PRESETS } from "./form-look.ts";
+import type { FormTheme } from "./form-theme.ts";
 import { NAME_MAX, SLUG_PATTERN } from "./project-rules.ts";
 import type { AvatarType } from "./testimonial.ts";
 import { splitTags, TAGS_MAX, testimonialTag } from "./testimonial-organise.ts";
@@ -35,13 +36,15 @@ export const WALL_CARDS_MAX = 100;
 export const WALL_SITES_MAX = 20;
 export const WALL_SLUG_MAX = 40;
 
-/** "plain" is the site's own look; the others are the forms' presets (core form-theme.ts). */
-export const WALL_THEMES = ["plain", ...THEME_PRESETS.map((p) => p.key)] as const;
+/** The form themes a wall can take (form-look.ts): its first four, which are colours and a font. */
+export const WALL_PRESETS = THEME_PRESETS.slice(0, 4);
+
+/** "plain" is the site's own look. */
+export const WALL_THEMES = ["plain", ...WALL_PRESETS.map((p) => p.key)] as const;
 
 /** The form theme a wall's look stands for; undefined for the plain look. */
 export function wallTheme(key: string): FormTheme | undefined {
-  const preset = THEME_PRESETS.find((p) => p.key === key);
-  return preset && { background: preset.background, button: preset.button, font: preset.font };
+  return WALL_PRESETS.find((p) => p.key === key)?.look;
 }
 
 export const WALL_ERRORS = {
