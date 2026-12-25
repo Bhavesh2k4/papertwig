@@ -5,7 +5,8 @@ import type { FormDefinition } from "./form.ts";
 import { buildAnswerValidator, readAnswers } from "./form-answers.ts";
 import { answerProblem, validAnswers } from "./form-check.ts";
 import type { Question } from "./form-questions.ts";
-import { REQUIRED_MESSAGE } from "./form-rules.ts";
+import { jsonBytes, FORM_LIMITS as L, REQUIRED_MESSAGE } from "./form-rules.ts";
+import { checkSubmission } from "./form-submission.ts";
 
 /** A phone number as people type it: "+44 2079460000". */
 const spaced = (v: unknown): unknown => {
@@ -66,6 +67,23 @@ describe("form-check agrees with the server's Zod validator", () => {
       }),
       { numRuns: 300 },
     );
+  });
+});
+
+describe("more answers than one response holds", () => {
+  const texts = Array.from({ length: 7 }, (_, k) => `t${k}`);
+  const def = {
+    layout: "steps",
+    questions: texts.map((id) => ({ id, type: "long_text", label: id, required: false })),
+  } as FormDefinition;
+  const full = Object.fromEntries(texts.map((id) => [id, "x".repeat(L.longAnswerChars)]));
+
+  it("are refused by the server, and never turned into none on the way", () => {
+    expect(jsonBytes(full)).toBeGreaterThan(L.answerBytes);
+    // The visitor's browser keeps them all, so it can say what is wrong.
+    expect(validAnswers(def, full)).toEqual(full);
+    expect(checkSubmission(def, { answers: full }).success).toBe(false);
+    expect(checkSubmission(def, { answers: { ...full, t0: "short" } }).success).toBe(true);
   });
 });
 

@@ -3,7 +3,7 @@
 // The form builder (Phase 3 slice 4; builder refresh, DECISIONS 2026-12-12): full screen,
 // with a top bar and four tabs that switch in place (Build, Logic, Settings, Share), so
 // unsaved edits never leave the page. Client code: it uses core's Zod-free modules
-// (form-edit, form-graph, form-rules, form-access); the server checks every save with
+// (form-edit, form-reach, form-rules, form-access); the server checks every save with
 // FormDraft and returns the problems that would stop a publish.
 
 import type { FormDefinition, FormProblem } from "@papertwig/core";
@@ -175,7 +175,6 @@ export function Builder({
                 selected={selected?.kind === "question" ? selected.id : null}
                 onSelect={(qid) => setSelected({ kind: "question", id: qid })}
                 problems={shown}
-                onSettings={() => setTab("settings")}
               />
             ) : tab === "settings" ? (
               <SettingsTab

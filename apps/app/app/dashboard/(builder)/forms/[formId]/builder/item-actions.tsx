@@ -80,7 +80,7 @@ export function ItemActions({
         title={`Delete this ${what}?`}
         description={
           question
-            ? `“${question.label}” goes, with any rule, condition or recall that uses its answer.`
+            ? `“${question.label}” goes. Rules that use its answer stay, for you to fix before you publish.`
             : `“${ending?.title}” goes, with any rule that leads to it.`
         }
         action={`Delete ${what}`}

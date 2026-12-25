@@ -61,6 +61,20 @@ describe("waitlistProblems", () => {
     });
   });
 
+  it("allows a rule over it that nobody's answers can use", () => {
+    const never: FormDefinition["questions"][number] = {
+      ...name,
+      required: true,
+      rules: [
+        {
+          when: { match: "all", conditions: [{ left: { answer: "n" }, op: "not_answered" }] },
+          jump: { question: "o" },
+        },
+      ],
+    };
+    expect(waitlistProblems(def([never, email, other]))).toEqual([]);
+  });
+
   it("allows jumps that land on the email question or start after it", () => {
     const onto = { ...name, rules: [{ jump: { question: "m" } }] };
     const after = { ...email, rules: [{ jump: { question: "o2" } }] };

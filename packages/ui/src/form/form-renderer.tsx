@@ -22,6 +22,7 @@ import { validAnswers } from "@papertwig/core/form-check";
 import { clampPage, pageProblems, pagesOf, progress } from "@papertwig/core/form-flow";
 import { walk } from "@papertwig/core/form-logic";
 import { recall } from "@papertwig/core/form-recall";
+import { FORM_LIMITS, jsonBytes } from "@papertwig/core/form-rules";
 import { Button } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
 import { ArrowLeftIcon, CheckIcon } from "lucide-react";
@@ -134,6 +135,10 @@ export function FormRenderer({
   const index = clampPage(page, pages);
   const last = index >= pages.length - 1;
   const paged = def.layout !== "single";
+  const lastNow = useRef(last);
+  useEffect(() => {
+    lastNow.current = last;
+  }, [last]);
 
   // Editing: the selected question's page; one the answers so far skip is shown alone.
   const selected = editing?.selected ?? null;
@@ -192,9 +197,11 @@ export function FormRenderer({
     setErrors(({ [id]: _, ...rest }) => rest);
     const q = current?.questions.find((x) => x.id === id);
     const oneTap = q && (ONE_TAP.has(q.type) || (q.type === "picture_choice" && !q.multiple));
-    if (settings.autoAdvance && def.layout === "steps" && !last && oneTap && value != null) {
+    if (settings.autoAdvance && def.layout === "steps" && oneTap && value != null) {
       clearTimeout(advance.current);
-      advance.current = setTimeout(() => formRef.current?.requestSubmit(), ADVANCE_MS);
+      advance.current = setTimeout(() => {
+        if (!lastNow.current) formRef.current?.requestSubmit();
+      }, ADVANCE_MS);
     }
   };
 
@@ -222,6 +229,8 @@ export function FormRenderer({
     if (Object.keys(problems).length > 0) return showProblems(problems);
     reportQuestions("passed", current?.questions.map((q) => q.id) ?? []);
     if (!last) return go(index + 1);
+    if (jsonBytes(route.answers) > FORM_LIMITS.answerBytes)
+      return setFailure("Your answers are too long to send. Shorten one and try again.");
     setStatus("sending");
     setFailure("");
     const result: SubmitResult = await onSubmit({

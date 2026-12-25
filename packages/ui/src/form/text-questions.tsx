@@ -71,7 +71,9 @@ export function NumberQuestion({
   describedBy,
   invalid,
 }: QuestionProps<"number">) {
-  const [text, setText] = useState(() => (typeof value === "number" ? String(value) : ""));
+  const [text, setText] = useState(() =>
+    value === undefined || value === null ? "" : String(value),
+  );
   return (
     <Input
       id={inputId}

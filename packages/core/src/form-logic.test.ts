@@ -257,6 +257,43 @@ describe("conditions", () => {
     expect(one(text("a"), { left: { var: "v" }, op: "equals", value: 3 }, "")).toBe(true);
   });
 
+  it("find a phone number however the rule spells it", () => {
+    const phone = q("a", { type: "phone" });
+    const c = (op: Condition["op"], value: string): Condition => ({
+      left: { answer: "a" },
+      op,
+      value,
+    });
+    const answer = "+442079460000";
+    for (const typed of ["+442079460000", "+44 20 7946 0000", "+44 2079-460-000"])
+      expect(one(phone, c("equals", typed), answer), typed).toBe(true);
+    expect(one(phone, c("not_equals", "+44 20 7946 0000"), answer)).toBe(false);
+    expect(one(phone, c("contains", "20 7946"), answer)).toBe(true);
+    expect(one(phone, c("equals", "+44 20 7946 0001"), answer)).toBe(false);
+    // Only phone numbers: in other text a space counts.
+    expect(one(text("a"), c("equals", "a b"), "ab")).toBe(false);
+  });
+
+  it("compare decimals as people write them", () => {
+    const passes = (op: Condition["op"], value: number) => {
+      const set = [0.1, 0.7].map((n) => ({ var: "v", op: "add" as const, value: n }));
+      const def = parse({
+        layout: "steps",
+        variables: [{ id: "v", initial: 0 }],
+        questions: [
+          text("a", { rules: [{ set }] }),
+          text("b", { showIf: { match: "all", conditions: [{ left: { var: "v" }, op, value }] } }),
+        ],
+      });
+      return walk(def, {}).path.includes("b");
+    };
+    expect(0.1 + 0.7).toBeLessThan(0.8); // what a computer makes of it
+    expect(passes("gte", 0.8)).toBe(true);
+    expect(passes("equals", 0.8)).toBe(true);
+    expect(passes("lt", 0.8)).toBe(false);
+    expect(passes("gte", 0.81)).toBe(false);
+  });
+
   it("match picked options", () => {
     const multi = q("a", {
       type: "multiple_choice",

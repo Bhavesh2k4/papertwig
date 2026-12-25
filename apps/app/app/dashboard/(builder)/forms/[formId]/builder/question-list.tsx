@@ -169,7 +169,7 @@ export function QuestionList({ draft, edit, selected, onSelect, problems }: Prop
       <ConfirmDelete
         open={deleting !== null}
         title="Delete this question?"
-        description={`“${deleting?.label ?? ""}” goes, with any rule, condition or recall that uses its answer.`}
+        description={`“${deleting?.label ?? ""}” goes. Rules that use its answer stay, for you to fix before you publish.`}
         action="Delete question"
         onCancel={() => setDeleting(null)}
         onConfirm={() => {

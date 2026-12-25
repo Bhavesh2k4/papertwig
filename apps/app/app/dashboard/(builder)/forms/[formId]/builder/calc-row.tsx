@@ -9,9 +9,9 @@ import {
 } from "@papertwig/ui/components/dropdown-menu";
 import { ChevronDownIcon } from "lucide-react";
 import { ExprParts, ExprSelect, exprChoices, exprKey, pickExpr } from "./expression-editor";
-import { CompactNumber, CompactSelect, Keyword, RemoveButton } from "./logic-controls";
+import { CompactNumber, CompactSelect, RemoveButton } from "./logic-controls";
 
-// One calculation in a line (owner's Logic mockups): "Also [Add] [10] [to score]". The words
+// One calculation in a line : "[Add] [10] [to score]". The words
 // follow the operation, so it reads as a sentence: "Add 10 to score", "Subtract 2 from
 // score", "Multiply score by 2", "Set score to 0". The value is a number by default; its
 // menu swaps in an answer, a variable or an operation, whose parts go under the line.
@@ -30,7 +30,6 @@ export function CalcRow({
   name,
   self,
   last,
-  keyword,
   onChange,
   onRemove,
 }: {
@@ -42,11 +41,8 @@ export function CalcRow({
   self: string;
   /** Index of the last question the value may use. */
   last: number;
-  /** "Also" on a card's first calculation; nothing (indented) after it. */
-  keyword?: string;
   onChange: (c: Calc) => void;
-  /** Left out when the calculation may not go (it is all its rule does). */
-  onRemove: (() => void) | undefined;
+  onRemove: () => void;
 }) {
   const vars = draft.variables ?? [];
   const valueLabel = `${name}: value`;
@@ -59,15 +55,15 @@ export function CalcRow({
         <CompactNumber
           label={`${name}: number`}
           value={c.value}
-          onChange={(n) => onChange({ ...c, value: n ?? 0 })}
-          className="w-[52px] rounded-r-none"
+          onChange={(n) => n !== undefined && onChange({ ...c, value: n })}
+          className="w-16 rounded-r-none"
         />
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label={`${name}: use an answer, a variable or a formula`}
-            className="-ml-px inline-flex h-[30px] w-5 items-center justify-center rounded-r-[7px] border border-input/50 bg-card text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 pointer-coarse:w-8"
+            className="-ml-px inline-flex h-9 w-7 items-center justify-center rounded-r-sm border border-input/50 bg-card text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 pointer-coarse:w-8"
           >
-            <ChevronDownIcon aria-hidden className="size-3" />
+            <ChevronDownIcon aria-hidden className="size-3.5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56">
             {choices
@@ -90,7 +86,7 @@ export function CalcRow({
       value={c.var}
       invalid={!vars.some((v) => v.id === c.var)}
       onChange={(v) => onChange({ ...c, var: v })}
-      className="max-w-[8.5rem]"
+      className="max-w-40"
     >
       {vars.some((v) => v.id === c.var) ? null : (
         <option value={c.var}>
@@ -106,7 +102,7 @@ export function CalcRow({
       ))}
     </CompactSelect>
   );
-  const word = (text: string) => <span className="text-[0.78125rem]">{text}</span>;
+  const word = (text: string) => <span className="text-sm">{text}</span>;
   const parts =
     c.op === "add" ? (
       <>
@@ -129,11 +125,6 @@ export function CalcRow({
   return (
     <div className="grid gap-1.5">
       <div className="flex items-start gap-1.5">
-        {keyword === undefined ? null : (
-          <span className="flex h-[30px] items-center pointer-coarse:h-11">
-            <Keyword>{keyword}</Keyword>
-          </span>
-        )}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           <CompactSelect
             label={`${name}: change`}
@@ -148,25 +139,21 @@ export function CalcRow({
           </CompactSelect>
           {parts}
         </div>
-        <span className="flex h-[30px] items-center pointer-coarse:h-11">
-          <RemoveButton
-            label={`Remove ${name.toLowerCase()}`}
-            onClick={() => onRemove?.()}
-            disabled={!onRemove}
-          />
-        </span>
+        <RemoveButton
+          className="mt-1 pointer-coarse:mt-0"
+          label={`Remove ${name.toLowerCase()}`}
+          onClick={onRemove}
+        />
       </div>
       {typeof c.value !== "number" && "op" in c.value ? (
-        <div className={keyword === undefined ? "" : "pl-[50px]"}>
-          <ExprParts
-            label={valueLabel}
-            value={c.value}
-            draft={draft}
-            last={last}
-            self={self}
-            onChange={(value) => onChange({ ...c, value })}
-          />
-        </div>
+        <ExprParts
+          label={valueLabel}
+          value={c.value}
+          draft={draft}
+          last={last}
+          self={self}
+          onChange={(value) => onChange({ ...c, value })}
+        />
       ) : null}
     </div>
   );

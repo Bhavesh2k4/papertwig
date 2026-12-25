@@ -1,117 +1,110 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import type { Rule } from "./form-logic.ts";
-import {
-  addAlwaysCalc,
-  addCard,
-  alwaysCalcs,
-  canAddAlwaysCalc,
-  duplicateRule,
-  jumpNeverUsed,
-  removeCalc,
-  ruleSlots,
-  setFallback,
-  swapRules,
-  updateCalc,
-} from "./form-logic-view.ts";
+import { answersFor } from "./form.arbitraries.ts";
+import { FormDefinition } from "./form.ts";
+import { hiddenValues, logicForm } from "./form-logic.arbitraries.ts";
+import { type Rule, walk } from "./form-logic.ts";
+import { ANY, canGoTo, readLogic, tidy, writeLogic } from "./form-logic-view.ts";
+import type { Question } from "./form-questions.ts";
 
-const when = {
-  match: "all" as const,
-  conditions: [{ left: { answer: "a" }, op: "answered" as const }],
-};
-const card = (q: string): Rule => ({ when, jump: { question: q } });
-const calc = (value: number) => ({ var: "score", op: "add" as const, value });
-
-describe("ruleSlots", () => {
-  it("sorts rules into cards, the fallback and calculations that always run", () => {
-    const rules: Rule[] = [
-      card("c"),
-      { set: [calc(1)] },
-      { jump: { ending: "bye" } },
-      { when, set: [calc(2)] },
-    ];
-    expect(ruleSlots(rules)).toEqual({ cards: [0, 3], fallback: 2, onAnswer: [1] });
-  });
-
-  it("only the first unconditional jump is the fallback; a later one never jumps", () => {
-    const rules: Rule[] = [{ jump: { question: "c" } }, { jump: { question: "d" } }];
-    expect(ruleSlots(rules)).toEqual({ cards: [1], fallback: 0, onAnswer: [] });
-    expect(jumpNeverUsed(rules, 1)).toBe(true);
-    expect(jumpNeverUsed(rules, 0)).toBe(false);
-  });
-
-  it("a card after the fallback never jumps, even with conditions", () => {
-    const rules: Rule[] = [
-      card("b"),
-      { jump: { ending: "bye" } },
-      card("c"),
-      { when, set: [calc(1)] },
-    ];
-    expect(jumpNeverUsed(rules, 0)).toBe(false);
-    expect(jumpNeverUsed(rules, 2)).toBe(true);
-    expect(jumpNeverUsed(rules, 3)).toBe(false);
-  });
+const options = ["a", "b", "c"].map((id) => ({ id, label: id.toUpperCase() }));
+const one = { id: "q", type: "single_choice", label: "Q", required: true, options } as Question;
+const many = { ...one, type: "multiple_choice" } as Question;
+const text = { id: "q", type: "short_text", label: "Q", required: false } as Question;
+const pick = (...value: string[]): Rule["when"] => ({
+  match: "all",
+  conditions: [{ left: { answer: "q" }, op: "any_of", value }],
 });
+const add = (n: number, v = "score") => ({ var: v, op: "add" as const, value: n });
 
-describe("rule edits", () => {
-  it("a new card goes before the fallback, so it is checked first", () => {
-    const rules: Rule[] = [{ set: [calc(1)] }, { jump: { ending: "bye" } }];
-    expect(addCard(rules, card("c"))).toEqual([{ set: [calc(1)] }, card("c"), rules[1]]);
-    expect(addCard([], card("c"))).toEqual([card("c")]);
+describe("one question's rules, as the Logic tab shows them", () => {
+  it("keeps what every generated form does", () => {
+    // A rule that both adds and jumps is written as two, sums first. That only matters when a
+    // jump checks a variable the same question changes, so those are left out here.
+    const plain = logicForm.filter((def) =>
+      def.questions.every((q) =>
+        (q.rules ?? []).every((r) => !r.jump || !r.when?.conditions.some((c) => "var" in c.left)),
+      ),
+    );
+    fc.assert(
+      fc.property(
+        plain.chain((def) => fc.tuple(fc.constant(def), answersFor(def), hiddenValues)),
+        ([def, answers, hidden]) => {
+          const next = { ...def, questions: def.questions.map(tidy) };
+          expect(walk(next, answers, hidden)).toEqual(walk(def, answers, hidden));
+          expect(next.questions.map(tidy)).toEqual(next.questions);
+          expect(FormDefinition.safeParse(next).error).toBeUndefined();
+        },
+      ),
+    );
   });
 
-  it("sets, changes and clears where all other cases go", () => {
-    const set = setFallback([card("c")], { ending: "bye" });
-    expect(set).toEqual([card("c"), { jump: { ending: "bye" } }]);
-    expect(setFallback(set, { question: "d" })).toEqual([card("c"), { jump: { question: "d" } }]);
-    expect(setFallback(set, null)).toEqual([card("c")]);
-    expect(setFallback([card("c")], null)).toEqual([card("c")]);
+  it("reads points per answer, and gives answers with the same points one rule", () => {
+    const q = writeLogic(one, {
+      points: { a: { score: 5 }, b: { score: 5 }, c: { score: 0 } },
+      sums: [],
+      gos: [],
+    });
+    expect(q.rules).toEqual([{ when: pick("a", "b"), set: [add(5)] }]);
+    expect(readLogic(q).points).toEqual({ a: { score: 5 }, b: { score: 5 } });
   });
 
-  it("clearing a fallback that calculates keeps its calculations", () => {
-    const rules: Rule[] = [{ set: [calc(1)], jump: { ending: "bye" } }];
-    expect(setFallback(rules, null)).toEqual([{ set: [calc(1)] }]);
-    expect(alwaysCalcs(rules)).toEqual([{ rule: 0, calc: 0 }]);
+  it("picking two answers adds both, so there each has its own rule", () => {
+    const points = { a: { score: 5 }, b: { score: 5 } };
+    const q = writeLogic(many, { points, sums: [], gos: [] });
+    expect(q.rules).toHaveLength(2);
+    expect(readLogic(q).points).toEqual(points);
+    // "A or B: 5" adds once, which points cannot say: it stays a calculation.
+    const either = { when: pick("a", "b"), set: [add(5)] };
+    expect(readLogic({ ...many, rules: [either] } as Question)).toMatchObject({
+      points: {},
+      sums: [either],
+    });
   });
 
-  it("lists calculations that always run, in the order they run", () => {
+  it("gives points for any answer to a question without options", () => {
+    const q = writeLogic(text, { points: { [ANY]: { score: 2 } }, sums: [], gos: [] });
+    expect(q.rules?.[0]?.when?.conditions).toEqual([{ left: { answer: "q" }, op: "answered" }]);
+    expect(readLogic(q).points).toEqual({ [ANY]: { score: 2 } });
+  });
+
+  it("keeps every other rule: several conditions, sums, and points after a sum", () => {
     const rules: Rule[] = [
-      { set: [calc(1), calc(2)] },
-      card("c"),
-      { set: [calc(3)], jump: { ending: "bye" } },
+      { when: pick("a"), set: [add(1)] },
+      { set: [{ var: "total", op: "multiply", value: 2 }] },
+      { when: pick("b"), set: [add(1, "total")] },
+      {
+        when: {
+          match: "any",
+          conditions: [
+            { left: { answer: "q" }, op: "any_of", value: ["a"] },
+            { left: { hidden: "ref" }, op: "equals", value: "ad" },
+          ],
+        },
+        jump: { ending: "e" },
+      },
+      { jump: { question: "z" } },
     ];
-    expect(alwaysCalcs(rules)).toEqual([
-      { rule: 0, calc: 0 },
-      { rule: 0, calc: 1 },
-      { rule: 2, calc: 0 },
-    ]);
+    const q = { ...one, rules } as Question;
+    const l = readLogic(q);
+    expect(l.sums).toHaveLength(2);
+    expect(l.other).toEqual({ question: "z" });
+    expect(tidy(q)).toEqual(q);
   });
 
-  it("adds a calculation to the last calculations-only rule, or a new rule when full", () => {
-    expect(addAlwaysCalc([card("c")], calc(1), 10)).toEqual([card("c"), { set: [calc(1)] }]);
-    expect(addAlwaysCalc([{ set: [calc(1)] }], calc(2), 10)).toEqual([{ set: [calc(1), calc(2)] }]);
-    expect(addAlwaysCalc([{ set: [calc(1)] }], calc(2), 1)).toEqual([
-      { set: [calc(1)] },
-      { set: [calc(2)] },
-    ]);
-    expect(canAddAlwaysCalc([{ set: [calc(1)] }], 1, 1)).toBe(false);
-    expect(canAddAlwaysCalc([{ set: [calc(1)] }], 1, 2)).toBe(true);
-    expect(canAddAlwaysCalc([card("c")], 2, 1)).toBe(true);
+  it("keeps a rule that is not finished, and drops one that can never decide", () => {
+    const half: Rule = { when: pick("a") };
+    expect(tidy({ ...one, rules: [half] } as Question).rules).toEqual([half]);
+    const late = { when: pick("b"), jump: { ending: "e" } };
+    const always = { jump: { ending: "f" } };
+    expect(tidy({ ...one, rules: [always, late] } as Question).rules).toEqual([always]);
   });
 
-  it("removing a calculation drops a rule left with nothing to do, and keeps the rest", () => {
-    expect(removeCalc([{ set: [calc(1)] }], 0, 0)).toEqual([]);
-    expect(removeCalc([{ set: [calc(1)], jump: { ending: "bye" } }], 0, 0)).toEqual([
-      { jump: { ending: "bye" } },
-    ]);
-    expect(removeCalc([{ set: [calc(1), calc(2)] }], 0, 0)).toEqual([{ set: [calc(2)] }]);
-    expect(updateCalc([{ set: [calc(1)] }], 0, 0, calc(5))).toEqual([{ set: [calc(5)] }]);
-  });
-
-  it("moves and duplicates cards without touching the others", () => {
-    const rules = [card("c"), { set: [calc(1)] }, card("d")];
-    expect(swapRules(rules, 0, 2)).toEqual([card("d"), { set: [calc(1)] }, card("c")]);
-    const copy = duplicateRule(rules, 0);
-    expect(copy).toEqual([card("c"), card("c"), { set: [calc(1)] }, card("d")]);
-    expect(copy[1]).not.toBe(copy[0]);
+  it("only goes to later questions, and with Pages to the first of a page", () => {
+    const questions = ["1", "1", "2", "2"].map((s, i) => ({ ...text, id: `q${i}`, section: s }));
+    const def = (layout: string) => ({ layout, questions }) as FormDefinition;
+    const to = (layout: string) => [0, 1, 2, 3].filter((n) => canGoTo(def(layout), 0, n));
+    expect(to("steps")).toEqual([1, 2, 3]);
+    expect(to("sections")).toEqual([2]);
   });
 });

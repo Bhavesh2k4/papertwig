@@ -10,7 +10,6 @@ import type { Question } from "./form-questions.ts";
 import {
   compactPhone,
   isWhole,
-  jsonBytes,
   FORM_LIMITS as L,
   PHONE_PATTERN,
   REQUIRED_MESSAGE,
@@ -60,7 +59,7 @@ export function answerProblem(q: Question, raw: unknown): string | null {
  * readAnswers. The renderer walks the logic with this.
  */
 export function validAnswers(def: FormDefinition, input: unknown): Record<string, unknown> {
-  if (!isRecord(input) || jsonBytes(input) > L.answerBytes) return {};
+  if (!isRecord(input)) return {};
   const out: [string, unknown][] = [];
   for (const q of def.questions) {
     const value = cleanAnswer(Object.hasOwn(input, q.id) ? input[q.id] : undefined);

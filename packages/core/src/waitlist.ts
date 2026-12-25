@@ -4,14 +4,14 @@
 // Workers, browsers and Node all have.
 
 import type { FormDefinition, FormProblem } from "./form.ts";
-import { logicGraph } from "./form-graph.ts";
 import type { Question } from "./form-questions.ts";
+import { linesOf, reach } from "./form-reach.ts";
 
 export const WAITLIST_ERRORS = {
   noEmail:
     "A waitlist needs a required email question that is always shown. Add one, make it " +
     "required, or remove its show-if rule.",
-  skipped: "A jump can skip this waitlist's email question. Change the jump or move the question.",
+  skipped: "A rule can skip this waitlist's email question. Change the rule or move the question.",
 } as const;
 
 /** A confirmation link works this long after it is sent. */
@@ -29,17 +29,14 @@ export function waitlistEmailQuestion(def: FormDefinition): Question | undefined
   return def.questions.find((q) => q.type === "email" && q.required && q.showIf === undefined);
 }
 
-/** Questions a forward jump from an earlier question can pass over (to a question or ending). */
+/** Whether some answers go past the question, to a later one or an ending. */
 function skippable(def: FormDefinition, id: string): boolean {
-  const index = new Map(def.questions.map((q, i) => [`q:${q.id}`, i]));
-  const at = index.get(`q:${id}`);
-  if (at === undefined) return false;
-  return logicGraph(def).edges.some((e) => {
-    if (e.kind !== "jump" || e.ignored) return false;
-    const from = index.get(e.from);
-    const to = index.get(e.to) ?? Number.POSITIVE_INFINITY; // an ending is past everything
-    return from !== undefined && from < at && to > at;
-  });
+  const index = new Map(def.questions.map((q, i) => [q.id, i]));
+  const at = index.get(id) ?? 0;
+  return linesOf(def, reach(def)).some(
+    (l) =>
+      l.used && (index.get(l.from) ?? 0) < at && (index.get(l.to) ?? Number.POSITIVE_INFINITY) > at, // an ending is past everything
+  );
 }
 
 /**

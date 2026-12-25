@@ -1,6 +1,7 @@
 "use client";
 
 import type { Expr, FormDefinition } from "@papertwig/core";
+import { questionName } from "@papertwig/core/form-edit";
 import { kindOf } from "@papertwig/core/form-logic";
 import { FORM_LIMITS as L } from "@papertwig/core/form-rules";
 import type * as React from "react";
@@ -11,15 +12,24 @@ import { CompactNumber, CompactSelect } from "./logic-controls";
 // an operation; an operation's parts are menus again, indented under it, down to the cap.
 
 const OPS = {
-  add: "plus…",
-  subtract: "minus…",
-  multiply: "times…",
-  divide: "divided by…",
-  min: "smaller of…",
-  max: "larger of…",
+  add: "a sum…",
+  subtract: "a difference…",
+  multiply: "a product…",
+  divide: "a division…",
+  min: "the smaller of…",
+  max: "the larger of…",
   round: "rounded…",
 } as const;
 type Op = keyof typeof OPS;
+/** What stands between an operation's two parts. */
+const BETWEEN: Record<Exclude<Op, "round">, string> = {
+  add: "plus",
+  subtract: "minus",
+  multiply: "times",
+  divide: "divided by",
+  min: "and",
+  max: "and",
+};
 
 export function exprKey(e: Expr): string {
   if (typeof e === "number") return "number";
@@ -49,10 +59,7 @@ export function exprChoices(
     ...numeric.map((q) => ({
       group: "Answer" as const,
       key: `answer:${q.id}`,
-      text:
-        q.id === self
-          ? "This answer"
-          : `Answer ${draft.questions.indexOf(q) + 1} · ${q.label || "Untitled"}`,
+      text: q.id === self ? "This answer" : `${draft.questions.indexOf(q) + 1}. ${questionName(q)}`,
     })),
     ...(draft.variables ?? []).map((v) => ({
       group: "Variable" as const,
@@ -99,7 +106,7 @@ export function ExprSelect({
       value={value}
       onChange={onChange}
       invalid={!known}
-      className="max-w-[9.5rem]"
+      className="max-w-44"
     >
       {known ? null : <option value={value}>Not available here</option>}
       {groups.map((g) => {
@@ -150,7 +157,7 @@ export function ExpressionEditor({ label, value, onChange, draft, last, self, de
           <CompactNumber
             label={`${label}: number`}
             value={value}
-            onChange={(n) => onChange(n ?? 0)}
+            onChange={(n) => n !== undefined && onChange(n)}
           />
         ) : null}
       </div>
@@ -190,6 +197,7 @@ export function ExprParts({ label, value, onChange, draft, last, self, depth = 1
     parts = (
       <>
         {part("first part", a, (x) => onChange({ op, args: [x, b] }))}
+        <span className="text-[0.8125rem] text-muted-foreground">{BETWEEN[op]}</span>
         {part("second part", b, (x) => onChange({ op, args: [a, x] }))}
       </>
     );

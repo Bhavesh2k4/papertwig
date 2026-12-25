@@ -297,7 +297,8 @@ test("a value in the link and a score are kept with the response", async ({ page
   // Straight to Logic, where answering adds 1.
   await variables.getByRole("button", { name: "Add a rule" }).click();
   const logic = page.getByRole("region", { name: "Logic for question 1" });
-  await logic.getByRole("button", { name: "On answer: add calculation" }).click();
+  await logic.getByRole("button", { name: "Add to a score" }).click();
+  await logic.getByLabel("when answered: points").fill("1");
   await saved(page);
   await openTab(page, "Settings");
   await page.getByRole("button", { name: "Hidden fields & variables" }).click();

@@ -337,6 +337,10 @@ lands in that tool after sign-in.
   tile, in two columns when there is room. Table: the person stays put while the questions scroll,
   and a response opens in a side panel. On a phone the list and the opened one take turns, and
   Columns and CSV are icons.
+- A form's Logic tab (owner's pick, 2026-12-25): the map on the builder backdrop, the picked question's
+  rules and the variables in frames in a 420px panel; under 1024px the panel goes below the map. Forms'
+  blue marks the picked card, its lines and the pressed answers. Grey means nobody gets there; a
+  problem is red text on its own rule and card.
 - A form's Analytics tab (owner's pick, 2026-12-25) is the same frame: the period in the strip, then
   two sides. Left, 300px that stay in view: Visits, Started and Finished, each a number, its change,
   what share it is, and its days as a line to the edges. Right, a row per question, filled pale blue
