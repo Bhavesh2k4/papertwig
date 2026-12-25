@@ -1,6 +1,9 @@
 import { cn } from "@papertwig/ui/lib/utils";
 
-/** `closed`: published, but the account's locked responses stopped it (db locked.ts). */
+/**
+ * `closed`: published, but takes no responses: switched off, past its closing time or full (db
+ * closedForms), or the account has as many extra responses as its plan takes (extraResponses).
+ */
 export type FormState = "live" | "closed" | "draft";
 export const FORM_STATES: Readonly<Record<FormState, string>> = {
   live: "Live",
@@ -8,8 +11,8 @@ export const FORM_STATES: Readonly<Record<FormState, string>> = {
   draft: "Draft",
 };
 
-export const formState = (published: boolean, stopped: boolean): FormState =>
-  published ? (stopped ? "closed" : "live") : "draft";
+export const formState = (published: boolean, closed: boolean): FormState =>
+  published ? (closed ? "closed" : "live") : "draft";
 
 // The form's state with a dot; the word carries the meaning, the dot is decoration.
 export function StatusDot({ state }: { state: FormState }) {

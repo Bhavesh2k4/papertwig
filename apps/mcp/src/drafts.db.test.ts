@@ -85,11 +85,20 @@ describe("the write scope", () => {
 });
 
 describe("form drafts", () => {
-  it("creates a draft from a template, flagged as not publishable yet", async () => {
+  it("creates a draft from a template, and flags an empty draft as not publishable", async () => {
     const r = await h.call("create_form_draft", { project: ids.board, name: "Survey" }, WRITE);
     expect(r.isError, r.text).toBe(false);
     expect(r.data).toMatchObject({
       form: { name: "Survey", kind: "form", revision: 0 },
+      blocksPublishing: [],
+    });
+
+    const empty = await h.call(
+      "create_form_draft",
+      { project: ids.board, name: "Empty", draft: { layout: "steps", questions: [] } },
+      WRITE,
+    );
+    expect(empty.data).toMatchObject({
       blocksPublishing: [{ path: [], message: PUBLISH_ERRORS.empty }],
     });
   });

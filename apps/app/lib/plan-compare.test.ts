@@ -61,7 +61,12 @@ describe("linesOf", () => {
       ["Teammates", "None", "3", "10"],
       ["Custom domains", "None", "1", "5"],
       ["Webhooks", "1", "3", "5"],
-      ["Remove badge, own branding (redirect, share image, favicon), MCP", "No", "Yes", "Yes"],
+      [
+        "Remove badge, own branding (logo, button, redirect, share image, favicon), MCP",
+        "No",
+        "Yes",
+        "Yes",
+      ],
     ]);
   });
 
