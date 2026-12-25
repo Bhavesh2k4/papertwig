@@ -1,243 +1,167 @@
 "use client";
 
 import type { FormDefinition } from "@papertwig/core";
-import { settingsOf } from "@papertwig/core/form-access";
-import { setSettings } from "@papertwig/core/form-edit";
-import {
-  buttonAdjusted,
-  COLOUR_PROBLEM,
-  FORM_FONT_KEYS,
-  FORM_FONTS,
-  type FormFont,
-  type FormTheme,
-  HEX_COLOUR,
-  THEME_DEFAULTS,
-  THEME_PRESETS,
-} from "@papertwig/core/form-theme";
-import { Button } from "@papertwig/ui/components/button";
-import { Input } from "@papertwig/ui/components/input";
+import { type FormLook, sameLook, THEME_PRESETS } from "@papertwig/core/form-look";
+import { FORM_FONTS } from "@papertwig/core/form-theme";
+import type { PlanKey } from "@papertwig/core/plans";
+import { themeStyleOf } from "@papertwig/ui/form-theme";
 import { cn } from "@papertwig/ui/lib/utils";
-import { CheckIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Edit } from "./builder";
-import { Group, HelpTip, SelectField } from "./controls";
-import { UploadRow } from "./picture-slot";
+import { BackgroundPart, backgroundKind } from "./design-background";
+import {
+  AnswersPart,
+  ButtonsPart,
+  type Design,
+  drawn,
+  LayoutPart,
+  MotionPart,
+  TextPart,
+  useDesign,
+} from "./design-parts";
+import { pictureUrl, useBuilderFiles } from "./files";
+import { Themes, useSavedThemes } from "./saved-themes";
 
-// The Build tab's Design panel (Phase 5 slice 6): a preset, the background and button
-// colours, a font and a logo, free on every plan. Every other colour (text, quiet text,
-// edges, the error red) is worked out so it stays readable (core form-theme.ts). Saved with
-// the draft and live from the next publish, like the questions; the preview shows it now.
-export function DesignSettings({ draft, edit }: { draft: FormDefinition; edit: Edit }) {
-  const theme = settingsOf(draft).theme;
-  // Patches the theme as it is in the latest draft, so quick edits never undo each other.
-  const set = (patch: Partial<FormTheme>) =>
-    edit((d) => setSettings(d, { theme: { ...settingsOf(d).theme, ...patch } }));
-  const isDefault = !theme.background && !theme.button && !theme.font;
-  const current = THEME_PRESETS.find(
-    (p) => p.background === theme.background && p.button === theme.button && p.font === theme.font,
-  );
-  const id = useId();
+const PARTS = [
+  ["theme", "Theme", Themes],
+  ["background", "Background", BackgroundPart],
+  ["text", "Text", TextPart],
+  ["answers", "Answers", AnswersPart],
+  ["buttons", "Buttons", ButtonsPart],
+  ["layout", "Layout", LayoutPart],
+  ["motion", "Motion", MotionPart],
+] as const;
+type Part = (typeof PARTS)[number][0];
 
-  return (
-    <div className="grid">
-      <Group
-        title="Theme"
-        action={
-          isDefault ? null : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={() => set({ background: undefined, button: undefined, font: undefined })}
-            >
-              Back to default
-            </Button>
-          )
-        }
-      >
-        <fieldset className="m-0 grid grid-cols-2 gap-2 border-0 p-0">
-          <legend className="sr-only">Theme</legend>
-          <Swatch
-            name={`${id}-preset`}
-            label="Default"
-            background={THEME_DEFAULTS.background}
-            button={THEME_DEFAULTS.button}
-            checked={isDefault}
-            onPick={() => set({ background: undefined, button: undefined, font: undefined })}
-          />
-          {THEME_PRESETS.map((p) => (
-            <Swatch
-              key={p.key}
-              name={`${id}-preset`}
-              label={p.name}
-              background={p.background}
-              button={p.button}
-              checked={current?.key === p.key}
-              onPick={() => set({ background: p.background, button: p.button, font: p.font })}
-            />
-          ))}
-        </fieldset>
-      </Group>
-      <Group title="Colours">
-        <ColourField
-          label="Background"
-          value={theme.background}
-          fallback={THEME_DEFAULTS.background}
-          onChange={(background) => set({ background })}
-        />
-        <ColourField
-          label="Buttons"
-          value={theme.button}
-          fallback={THEME_DEFAULTS.button}
-          onChange={(button) => set({ button })}
-        />
-        <p className="mt-1 text-xs text-muted-foreground">
-          Text colours are picked for you, so they stay easy to read on your background.
-        </p>
-        {buttonAdjusted(theme) ? (
-          <p role="status" className="mt-1 text-xs text-muted-foreground">
-            The button colour is adjusted slightly so its text stays readable.
-          </p>
-        ) : null}
-      </Group>
-      <Group title="Font">
-        <SelectField
-          label="Font"
-          hideLabel
-          value={theme.font ?? "inter"}
-          onChange={(font) => set({ font: font === "inter" ? undefined : (font as FormFont) })}
-        >
-          {FORM_FONT_KEYS.map((key) => (
-            <option key={key} value={key}>
-              {FORM_FONTS[key].name}
-            </option>
-          ))}
-        </SelectField>
-      </Group>
-      <Group title="Logo">
-        <UploadRow
-          label="Logo"
-          tag={
-            <HelpTip label="Logo">
-              Shown above the questions on every page. Wide logos work too.
-            </HelpTip>
-          }
-          imageId={theme.logoId}
-          onChange={(logoId) => set({ logoId })}
-        />
-      </Group>
-    </div>
-  );
-}
+const themeName = ({ theme }: Design, saved: readonly { name: string; look: FormLook }[]) =>
+  sameLook(theme, {})
+    ? "Default"
+    : ([...saved, ...THEME_PRESETS].find((p) => sameLook(theme, p.look))?.name ?? "Your own");
 
-/** One preset: a radio styled as a tile with its background and a button. */
-function Swatch({
-  name,
-  label,
-  background,
-  button,
-  checked,
-  onPick,
-}: {
-  name: string;
-  label: string;
-  background: string;
-  button: string;
-  checked: boolean;
-  onPick: () => void;
-}) {
-  return (
-    <label className="group relative grid cursor-pointer gap-1.5">
-      <input
-        type="radio"
-        name={name}
-        checked={checked}
-        onChange={onPick}
-        className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0"
-      />
-      <span
-        aria-hidden
-        // Colours from core's presets, drawn as the form would show them.
-        style={{ background }}
-        className="flex h-12 items-end rounded-lg border border-border p-2 peer-checked:border-foreground peer-checked:ring-1 peer-checked:ring-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2"
-      >
-        <span style={{ background: button }} className="h-3 w-8 rounded-sm" />
-      </span>
-      <span className="flex items-center gap-1 text-xs font-medium">
-        {label}
-        {checked ? <CheckIcon aria-hidden className="size-3" /> : null}
-      </span>
-    </label>
-  );
+const dot = "size-5 rounded-full border border-border";
+
+/** What a part is set to now, at the end of its row. */
+function Now({ part, design }: { part: Part; design: Design }): ReactNode {
+  const { theme } = design;
+  const files = useBuilderFiles();
+  const saved = useSavedThemes();
+  const font = (key = theme.font) => FORM_FONTS[key ?? "inter"];
+  switch (part) {
+    case "theme":
+      return themeName(design, saved.themes);
+    case "background":
+      return theme.picture ? (
+        <img
+          crossOrigin="anonymous"
+          src={pictureUrl(files, theme.picture.imageId)}
+          alt="Yours"
+          className="h-5 w-8 rounded-[3px] object-cover"
+        />
+      ) : (
+        <span
+          className={dot}
+          style={{
+            background: `linear-gradient(${drawn(theme, "background")}, ${
+              backgroundKind(theme) === "gradient"
+                ? drawn(theme, "gradient")
+                : drawn(theme, "background")
+            })`,
+          }}
+        />
+      );
+    case "text":
+      return (
+        <span style={{ fontFamily: font(theme.headingFont ?? theme.font).family }}>
+          {font(theme.headingFont ?? theme.font).name}
+        </span>
+      );
+    case "answers":
+      return theme.answers === "box" ? "Box" : "Line";
+    case "buttons":
+      return (
+        <span style={themeStyleOf(theme)} className="customer-look rounded-sm bg-card p-1">
+          <span
+            className={cn(
+              "block rounded-md border px-2 py-0.5 text-[0.6875rem] leading-none font-semibold",
+              theme.buttonStyle === "outline"
+                ? "border-button-ink text-button-ink"
+                : "border-transparent bg-primary text-primary-foreground",
+            )}
+          >
+            OK
+          </span>
+        </span>
+      );
+    case "layout":
+      return `${theme.align === "centre" ? "Centre" : "Left"}, ${theme.corners ?? "soft"}`;
+    case "motion":
+      return { none: "None", fade: "Fade", slide: "Slide" }[theme.motion ?? "none"];
+  }
 }
 
 /**
- * A colour: the browser's picker and the same colour as text (#rrggbb), each changing the
- * other. Typed text is saved once it is a full colour.
+ * The Build tab's Design panel (Phase 5 slice 6, made over in Phase 10): a short list of what
+ * there is and what it is set to, each row opening its own page (design-parts.tsx). Saved with
+ * the draft and live from the next publish, like the questions; the preview shows it now.
  */
-function ColourField({
-  label,
-  value,
-  fallback,
-  onChange,
+export function DesignSettings({
+  draft,
+  edit,
+  plan,
 }: {
-  label: string;
-  value: string | undefined;
-  /** What the form shows while no colour is chosen. */
-  fallback: string;
-  onChange: (value: string) => void;
+  draft: FormDefinition;
+  edit: Edit;
+  plan: PlanKey;
 }) {
-  const id = useId();
-  const shown = value ?? fallback;
-  const [typed, setTyped] = useState<string | null>(null);
-  const text = typed ?? shown;
-  const normal = (t: string) => {
-    const s = t.trim().toLowerCase();
-    return s.startsWith("#") ? s : `#${s}`;
-  };
-  const invalid = typed !== null && !HEX_COLOUR.test(normal(typed));
-  return (
-    <div className="grid gap-1 py-1">
-      <div className="flex items-center justify-between gap-3">
-        <label htmlFor={`${id}-text`} className="text-sm">
-          {label}
-        </label>
-        <span className="flex items-center gap-2">
-          <input
-            type="color"
-            aria-label={`${label} colour picker`}
-            value={shown}
-            onChange={(e) => {
-              setTyped(null);
-              onChange(e.target.value.toLowerCase());
-            }}
-            className="size-8 cursor-pointer rounded-md border border-input/50 bg-card p-0.5 outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2"
-          />
-          <Input
-            id={`${id}-text`}
-            value={text}
-            maxLength={7}
-            spellCheck={false}
-            autoComplete="off"
-            aria-invalid={invalid || undefined}
-            aria-describedby={invalid ? `${id}-error` : undefined}
-            className={cn("h-8 w-[92px] px-2 font-mono text-[0.8125rem] md:text-[0.8125rem]")}
-            onChange={(e) => {
-              setTyped(e.target.value);
-              const next = normal(e.target.value);
-              if (HEX_COLOUR.test(next)) onChange(next);
-            }}
-            onBlur={() => {
-              if (!invalid) setTyped(null);
-            }}
-          />
-        </span>
+  const design = useDesign(draft, edit, plan);
+  const [open, setOpen] = useState<Part | null>(null);
+  const left = useRef<Part | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  // Focus follows into the page, and back to the row it came from.
+  useEffect(() => {
+    const at = open ? "[data-back]" : left.current && `[data-row="${left.current}"]`;
+    if (at) box.current?.querySelector<HTMLElement>(at)?.focus();
+    left.current = open;
+  }, [open]);
+  const part = PARTS.find(([key]) => key === open);
+  if (part) {
+    const [key, name, Body] = part;
+    return (
+      <div ref={box} key={key} className="-mt-3">
+        <button
+          type="button"
+          data-back
+          onClick={() => setOpen(null)}
+          className="flex h-12 w-full items-center gap-1.5 border-b border-border px-3 text-left text-sm font-semibold outline-none hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        >
+          <ChevronLeftIcon aria-hidden className="size-4" />
+          <span className="sr-only">Back to Design from </span>
+          {name}
+        </button>
+        <div className="grid gap-1.5 p-4 animate-in fade-in slide-in-from-right-2 duration-200 motion-reduce:animate-none">
+          <Body design={design} />
+        </div>
       </div>
-      {invalid ? (
-        <p id={`${id}-error`} className="text-xs text-destructive">
-          {COLOUR_PROBLEM}
-        </p>
-      ) : null}
+    );
+  }
+  return (
+    <div ref={box} className="-mt-3">
+      {PARTS.map(([key, name]) => (
+        <button
+          key={key}
+          type="button"
+          data-row={key}
+          onClick={() => setOpen(key)}
+          className="flex h-13 w-full items-center gap-2 border-b border-border px-4 text-left text-sm outline-none hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        >
+          <span className="font-medium">{name}</span>
+          <span className="ml-auto flex min-w-0 items-center text-[0.8125rem] text-muted-foreground">
+            <Now part={key} design={design} />
+          </span>
+          <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </button>
+      ))}
     </div>
   );
 }

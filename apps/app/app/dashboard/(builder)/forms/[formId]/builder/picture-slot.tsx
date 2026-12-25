@@ -2,7 +2,7 @@
 
 import { FORM_LIMITS as L } from "@papertwig/core/form-rules";
 import { Button } from "@papertwig/ui/components/button";
-import { ImageIcon, LoaderIcon, UploadIcon } from "lucide-react";
+import { ImageIcon, LoaderIcon } from "lucide-react";
 import type * as React from "react";
 import { useId, useRef, useState } from "react";
 import { pictureUrl, uploadPicture, useBuilderFiles } from "./files";
@@ -10,11 +10,10 @@ import { pictureUrl, uploadPicture, useBuilderFiles } from "./files";
 const MB = 1024 * 1024;
 
 /**
- * An option's picture: a thumbnail that is also the button to upload or change it. The app
- * checks the file's bytes, size and the workspace's storage; the browser checks only the
- * size, to save a wasted upload. Messages are announced.
+ * Picks and uploads a picture. The app checks the file's bytes, size and the workspace's
+ * storage; the browser checks only the size, to save a wasted upload.
  */
-function usePicture(onUploaded: (imageId: string) => void) {
+export function usePicture(onUploaded: (imageId: string) => void) {
   const files = useBuilderFiles();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -51,6 +50,7 @@ function usePicture(onUploaded: (imageId: string) => void) {
   return { files, input, busy, message, messageId, fileInput, pick };
 }
 
+/** An option's picture: a thumbnail that is also the button to upload or change it. */
 export function PictureSlot({
   label,
   imageId,
@@ -77,7 +77,12 @@ export function PictureSlot({
         {busy ? (
           <LoaderIcon aria-hidden className="animate-spin" />
         ) : imageId ? (
-          <img src={pictureUrl(files, imageId)} alt="" className="size-full object-cover" />
+          <img
+            crossOrigin="anonymous"
+            src={pictureUrl(files, imageId)}
+            alt=""
+            className="size-full object-cover"
+          />
         ) : (
           <ImageIcon aria-hidden />
         )}
@@ -91,88 +96,6 @@ export function PictureSlot({
             ? "absolute top-full left-0 z-10 mt-1 w-56 rounded-md bg-popover p-2 text-xs text-destructive shadow"
             : "sr-only"
         }
-      >
-        {busy ? "Uploading picture" : message}
-      </p>
-    </div>
-  );
-}
-
-/**
- * An ending's cover (owner's builder mockups): a dashed box to click or drop a picture on;
- * once there, the picture with Change and Remove.
- */
-export function CoverDrop({
-  label,
-  imageId,
-  onChange,
-}: {
-  label: string;
-  imageId: string | undefined;
-  onChange: (imageId: string | undefined) => void;
-}) {
-  const { files, input, busy, message, messageId, fileInput, pick } = usePicture(onChange);
-  const [over, setOver] = useState(false);
-  return (
-    <div className="grid gap-2">
-      {imageId ? (
-        <div className="flex items-center gap-3">
-          <img
-            src={pictureUrl(files, imageId)}
-            alt=""
-            className="h-16 w-[100px] rounded-lg border border-border object-cover"
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            aria-label={`Change ${label.toLowerCase()}`}
-            onClick={() => input.current?.click()}
-          >
-            Change
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label={`Remove ${label.toLowerCase()}`}
-            onClick={() => onChange(undefined)}
-          >
-            Remove
-          </Button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          disabled={busy}
-          aria-describedby={message ? messageId : undefined}
-          onClick={() => input.current?.click()}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setOver(false);
-            void pick(e.dataTransfer.files[0]);
-          }}
-          className={`flex h-16 items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-dashed bg-card text-[0.8125rem] font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring ${over ? "border-foreground" : "border-input/50"}`}
-        >
-          {busy ? (
-            <LoaderIcon aria-hidden className="size-4 animate-spin" />
-          ) : (
-            <UploadIcon aria-hidden className="size-4" />
-          )}
-          {busy ? "Uploading…" : "Upload image"}
-        </button>
-      )}
-      {fileInput}
-      <p
-        id={messageId}
-        role="status"
-        className={message && !busy ? "text-xs text-destructive" : "sr-only"}
       >
         {busy ? "Uploading picture" : message}
       </p>
@@ -212,6 +135,7 @@ export function UploadRow({
         <span className="flex items-center gap-2">
           {thumbnail && imageId ? (
             <img
+              crossOrigin="anonymous"
               src={pictureUrl(files, imageId)}
               alt=""
               className="size-8 rounded-md border border-border object-cover"
