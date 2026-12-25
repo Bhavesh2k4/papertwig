@@ -159,8 +159,14 @@ No plan limits how many emails go out in a month.
 
 ## Responses
 
-- **Responses tab:** Inbox and Spam; search; open one for every answer and its files;
-  move to Spam, restore, delete; **Download CSV** (all responses, safe to open in Excel).
+- **Responses tab:** Inbox and Spam, each with its count; search; 25 a page.
+- **List** shows people, with one opened beside it: every question, its answer and files, and any
+  variables and hidden fields. A row is their email with their name under it. Without an
+  email it is their name, else their first answer, and one more answer. On a phone the list and the opened one take turns.
+- **Table** has a column per question; **Columns** hides some, in that browser only. Opening a
+  row shows the response over the table.
+- Tick some, or open one, to move to Spam, restore or delete (the owner only); **CSV** downloads the
+  whole Inbox, safe to open in Excel.
 - New responses appear in the next daily summary email.
 
 ## Waitlist
@@ -174,12 +180,16 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
    new link at most every 10 minutes and looks the same as a first join.
 3. After confirming, the same link becomes their **status page** for good: their place in
    line, their own referral link (`?ref=`), share buttons and how many they referred.
-4. **Referrals** count only when the invited person confirms. Each confirmed referral moves
-   the referrer up 5 places by default (the owner can set 0 to 100). Self-referral and
-   disposable email domains do not count. Places are recalculated within about a minute.
+4. **Referrals** count only when the invited person confirms. **Whoever brings the most friends
+   gets in first;** a tie goes to whoever joined first. The owner can switch to plain "First
+   come" instead. Self-referral and disposable email domains do not count. Places are
+   recalculated within about a minute.
 5. **Leaving:** the status page has a leave link; it asks before removing them.
-6. **Owner (Waitlist tab):** the list with places and referrals, top referrers, remove
-   someone, export CSV.
+6. **Owner (Waitlist tab):** the list in order, with when each person joined, who invited them
+   and how many friends they brought; open one to see whom they invited; find an email; export
+   CSV. **Remove** deletes one person for good, and can take the people they invited too (off
+   unless ticked; it names them), for someone who invited their own fake addresses. Without it,
+   those people keep their places.
 
 ## Testimonials (Dandelion Testimonials)
 
@@ -283,8 +293,11 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
 
 ## Analytics (Analytics tab)
 
-- Views, starts, completions, completion rate and drop-off per question, for 7, 30 or 90
-  days. Counted from the live page only, not previews. Opening the live page from the
+- **Visits, Started, Finished** for the last 7, 30 or 90 days, each with its change from the
+  period before. **Who got how far** has the form's questions in order: how many saw each, and how
+  many left there; the ones most people left at are marked. The first question's count includes those
+  who opened the form and never started. A question since deleted is listed last.
+- Counted from the live page only, not previews. Opening the live page from the
   dashboard marks that browser as the owner's, so the owner's own visits do not count.
 - Numbers are rolled up **once an hour**, so new visits show up to an hour later.
 

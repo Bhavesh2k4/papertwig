@@ -18,14 +18,14 @@ import { app, sealedLinkFor, uniqueEmail } from "./sign-in-helpers";
 // Phase 4 slice 5: once confirmed, the emailed link is the person's status page: their
 // place, their own `?ref=` link to copy and share, and how their referrals are doing. The
 // jobs Worker does not run under e2e, so one SQL statement stands in for the positions job
-// (same ranking: join_seq minus boost times counted referrals, then join_seq).
+// (same ranking: most counted friends first, then join_seq).
 
 const placeEveryone = (formId: string) =>
   query(
     `update waitlist_entry e set position = r.p
      from (
        select c.id, row_number() over (
-         order by c.join_seq - w.referral_boost * (
+         order by case when w.referral_boost = 0 then 0 else -1 end * (
            select count(*) from waitlist_entry i
            where i.form_id = c.form_id and i.referred_by = c.id
              and i.referral_counted_at is not null
@@ -93,7 +93,9 @@ test("the confirmed link shows the place, the own link, shares and referrals", a
   ).toBeVisible();
   await expect(reader.getByText("No friends have joined through your link yet.")).toBeVisible();
   await expect(
-    reader.getByText("Each friend who joins and confirms moves you up 5 places."),
+    reader.getByText(
+      "Whoever brings the most friends gets in first. A friend counts once they confirm.",
+    ),
   ).toBeVisible();
   const [row] = await query<{ code: string }>(
     "select ref_code as code from waitlist_entry where form_id = $1",
@@ -133,9 +135,7 @@ test("the confirmed link shows the place, the own link, shares and referrals", a
   await reader.goto(adaLink);
   await expect(reader.getByRole("heading", { level: 1, name: "You're #1" })).toBeVisible();
   await expect(reader.getByText("That's your place on the Launch waitlist.")).toBeVisible();
-  await expect(
-    reader.getByText("1 friend joined through your link: you moved up 5 places."),
-  ).toBeVisible();
+  await expect(reader.getByText("1 friend joined through your link.")).toBeVisible();
   await expect(reader.getByText("1 friend joined but hasn't confirmed yet.")).toBeVisible();
   await noSidewaysScroll(reader);
   await reader.screenshot({ path: "test-results/waitlist-status-placed-390.png", fullPage: true });

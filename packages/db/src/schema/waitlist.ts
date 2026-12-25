@@ -1,4 +1,3 @@
-import { DEFAULT_REFERRAL_BOOST, MAX_REFERRAL_BOOST } from "@papertwig/core/waitlist-position";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -18,7 +17,8 @@ import { submission } from "./submission.ts";
 
 // A waitlist's own state (Phase 4 slice 4; ARCHITECTURE.md, Waitlist position): one row per
 // form of kind `waitlist`, made by its first join. `next_seq` is the last `join_seq` given
-// out; `referral_boost` the places a counted referral is worth (core waitlist-position.ts).
+// out; `referral_boost` who gets in first: 0 whoever joined first, else whoever brought the most
+// friends (waitlist-order.ts).
 // Positions are recalculated by a job, at most once a minute: anything that can move them
 // adds one to `positions_version` (a confirm, here; deleting a confirmed entry, by the
 // trigger in migration 0013), and the jobs Worker (nudged, or at a check run) queues a job
@@ -32,7 +32,7 @@ export const waitlist = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
     nextSeq: integer("next_seq").notNull().default(0),
-    referralBoost: integer("referral_boost").notNull().default(DEFAULT_REFERRAL_BOOST),
+    referralBoost: integer("referral_boost").notNull().default(5),
     positionsVersion: integer("positions_version").notNull().default(0),
     positionsQueuedVersion: integer("positions_queued_version").notNull().default(0),
     positionsQueuedAt: timestamp("positions_queued_at", { withTimezone: true }),
@@ -54,10 +54,7 @@ export const waitlist = pgTable(
       .on(t.formId)
       .where(sql`${t.positionsVersion} <> ${t.positionsQueuedVersion}`),
     check("waitlist_next_seq", sql`${t.nextSeq} >= 0`),
-    check(
-      "waitlist_referral_boost",
-      sql`${t.referralBoost} between 0 and ${sql.raw(String(MAX_REFERRAL_BOOST))}`,
-    ),
+    check("waitlist_referral_boost", sql`${t.referralBoost} between 0 and 100`),
   ],
 );
 

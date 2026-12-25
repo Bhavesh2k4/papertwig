@@ -211,7 +211,6 @@ export function registerFormTools(server: McpServer, ctx: ToolContext): void {
       const page = await readWaitlistPage(workspace.id, db, {
         formId: args.form,
         limit: 0,
-        leaders: 0,
       });
       if (!page) return notFound("waitlist");
       const days = await readFormStats(
@@ -249,7 +248,6 @@ export function registerFormTools(server: McpServer, ctx: ToolContext): void {
         formId: args.form,
         after: args.after,
         limit: args.limit,
-        leaders: 0,
       });
       if (!page) return notFound("waitlist");
       return result({

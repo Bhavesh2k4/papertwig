@@ -1,5 +1,5 @@
 import type { WaitlistPositionsPayload } from "@papertwig/core";
-import { POSITIONS_EVERY_MS, rankEntries } from "@papertwig/core/waitlist-position";
+import { orderOf, POSITIONS_EVERY_MS, rankEntries } from "@papertwig/core/waitlist-position";
 import { and, eq, sql } from "drizzle-orm";
 import { type Db, insertResolvedOutbox, type Tx } from "./outbox.ts";
 import { waitlist, waitlistEntry } from "./schema/waitlist.ts";
@@ -101,7 +101,7 @@ export async function recalculatePositions(
       referredBy: r.referredBy,
       counted: r.referralCountedAt !== null,
     })),
-    state.boost,
+    orderOf(state.boost),
   );
   const changed = rows.flatMap((r) => {
     const pos = ranked.get(r.id) ?? null;

@@ -143,9 +143,9 @@ async function addStats(formId: string, day: string, counts: Record<string, unkn
   );
 }
 
-/** The figure under a label in the totals (its first <dd>). */
-const figure = (page: Page, label: string) =>
-  page.locator(`dl div:has(> dt:text-is("${label}")) > dd`).first();
+/** What stands under a label among the numbers: the count, its change and its share. */
+const total = (page: Page, label: string) =>
+  page.locator(`dl div:has(> dt:text-is("${label}"))`).first();
 
 test("the Analytics tab shows the funnel for 7, 30 or 90 days", async ({ page }) => {
   await signIn(page);
@@ -184,19 +184,18 @@ test("the Analytics tab shows the funnel for 7, 30 or 90 days", async ({ page })
   await expect(page.locator('nav[aria-label="Period"] [aria-current="page"]')).toHaveText(
     "30 days",
   );
-  await expect(figure(page, "Views")).toHaveText("8");
-  await expect(figure(page, "Starts")).toHaveText("5");
-  await expect(figure(page, "Completions")).toHaveText("2");
-  await expect(figure(page, "Completion rate")).toHaveText("40%");
-  const table = page.getByRole("table", { name: "Drop-off by question" });
-  const rows = table.getByRole("row");
-  await expect(rows).toHaveCount(4);
-  await expect(rows.nth(1)).toContainText("Your name");
-  await expect(rows.nth(1)).toContainText("1 · 20%");
-  await expect(rows.nth(2)).toContainText("Your city");
-  await expect(rows.nth(2)).toContainText("2 · 50%");
-  await expect(rows.nth(3)).toContainText("Removed question");
-  await expect(rows.nth(3)).toContainText("3 · 100%");
+  // The older day is in the 30 days before these: 100 visits then, 8 now.
+  await expect(total(page, "Visits")).toContainText(/^Visits8.*92% less than the period before/);
+  await expect(total(page, "Started")).toContainText("63% of visits");
+  await expect(total(page, "Finished")).toContainText("40% of those who started");
+  const steps = page.getByRole("list", { name: "Who got how far" });
+  const rows = steps.getByRole("listitem");
+  await expect(rows).toHaveText([
+    /^1\. Your name5 people1 left here, 20%$/,
+    /^2\. Your city4 people2 left here, 50%$/,
+    /^Finished2 people$/,
+    /^Removed question3 people3 left here, 100%$/,
+  ]);
 
   // 90 days, by keyboard: the older day counts too.
   const ninety = page.getByRole("link", { name: "90 days" });
@@ -206,17 +205,17 @@ test("the Analytics tab shows the funnel for 7, 30 or 90 days", async ({ page })
   expect(await ninety.evaluate((e) => getComputedStyle(e).boxShadow)).not.toBe("none");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(`${formUrl}/analytics?days=90`);
-  await expect(figure(page, "Views")).toHaveText("108");
-  await expect(figure(page, "Completion rate")).toHaveText("49%");
-  await expect(rows.nth(1)).toContainText("1 · 2%");
+  await expect(total(page, "Visits")).toContainText(/^Visits108/);
+  await expect(total(page, "Finished")).toContainText("49% of those who started");
+  await expect(rows.first()).toContainText("1 left here, 2%");
 
   await page.getByRole("link", { name: "7 days" }).click();
   await expect(page).toHaveURL(`${formUrl}/analytics?days=7`);
-  await expect(figure(page, "Views")).toHaveText("8");
+  await expect(total(page, "Visits")).toContainText(/^Visits8/);
 
   for (const size of [PHONE, { width: 1440, height: 900 }]) {
     await page.setViewportSize(size);
-    await expect(table).toBeVisible();
+    await expect(steps).toBeVisible();
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width).toBeLessThanOrEqual(size.width);
   }

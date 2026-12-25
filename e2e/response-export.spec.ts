@@ -66,6 +66,15 @@ test("the Inbox downloads as one CSV across batches, formula-safe", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: "test-results/response-export-1440.png" });
 
+  // 25 a page.
+  const people = page.getByRole("list", { name: "Responses" }).getByRole("link");
+  const pages = page.getByRole("navigation", { name: "Pages" });
+  await expect(people).toHaveCount(25);
+  await expect(pages).toContainText(/^1–25 of 1,\d{3}/);
+  await pages.getByRole("link", { name: "Next" }).click();
+  await expect(pages).toContainText(/^26–50 of 1,\d{3}/);
+  await expect(people).toHaveCount(25);
+
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("link", { name: "Export CSV" }).click(),

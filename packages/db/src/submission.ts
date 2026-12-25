@@ -1,4 +1,4 @@
-import { currentPeriod, type FormDefinition } from "@papertwig/core";
+import { currentPeriod, type FormDefinition, type Question } from "@papertwig/core";
 import type { FormKind } from "@papertwig/core/form-templates";
 import type { InboxView } from "@papertwig/core/inbox";
 import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
@@ -17,13 +17,22 @@ import type { WorkspaceId } from "./tenant.ts";
 // the plan's cap (`over_quota`) are hidden (PRODUCT.md): never listed, opened, moved or
 // deleted here, only counted. Visitors' responses are stored by public-submission.ts.
 
-export type InboxRow = { id: string; createdAt: Date; answers: Record<string, unknown> };
+export type InboxRow = {
+  id: string;
+  createdAt: Date;
+  answers: Record<string, unknown>;
+  /** The questions of the version they answered. */
+  questions: Question[];
+};
 
 export type InboxPage = {
   form: { id: string; name: string; kind: FormKind; live: FormDefinition | null };
   rows: InboxRow[];
   /** The id to pass as `before` for the next page, or null on the last one. */
   next: string | null;
+  /** How many the search finds in this view; all of the view's without one. */
+  matched: number;
+  counts: Record<InboxView, number>;
   /** Responses kept past the plan's cap, which the owner cannot see. */
   hidden: number;
 };
@@ -33,6 +42,7 @@ export type InboxQueryInput = {
   view: InboxView;
   q: string;
   before?: string | undefined;
+  skip?: number;
   limit: number;
 };
 
@@ -40,8 +50,9 @@ const STATUS: Record<InboxView, "accepted" | "spam"> = { inbox: "accepted", spam
 
 /**
  * One page of a form's responses, newest first. `q` matches the text of any answer or
- * hidden field (choice answers match their option ids, not their labels). `before` is the
- * last id of the previous page; an id that is gone (deleted meanwhile) gives an empty page.
+ * hidden field (choice answers match their option ids, not their labels). `before` (AI apps) is
+ * the last id of the previous page; an id that is gone (deleted meanwhile) gives an empty page.
+ * `skip` (the tab's numbered pages) leaves out that many of the newest.
  * Null when the form is not the workspace's.
  */
 export async function listSubmissions(
@@ -76,18 +87,38 @@ export async function listSubmissions(
           select s.created_at, s.id from submission s
           where s.workspace_id = ${workspaceId} and s.form_id = ${found.id} and s.id = ${input.before})`;
 
+  const shown = and(mine, eq(submission.status, STATUS[input.view]), search);
   const rows = await db
-    .select({ id: submission.id, createdAt: submission.createdAt, answers: submission.answers })
+    .select({
+      id: submission.id,
+      createdAt: submission.createdAt,
+      answers: submission.answers,
+      versionId: submission.versionId,
+    })
     .from(submission)
-    .where(and(mine, eq(submission.status, STATUS[input.view]), search, after))
+    .where(and(shown, after))
     .orderBy(desc(submission.createdAt), desc(submission.id))
+    .offset(input.skip ?? 0)
     .limit(input.limit + 1);
-  const [hidden] = await db
-    .select({ n: count() })
+  const byStatus = await db
+    .select({ status: submission.status, n: count() })
     .from(submission)
-    .where(and(mine, eq(submission.status, "over_quota")));
+    .where(mine)
+    .groupBy(submission.status);
+  const total = (status: string) => byStatus.find((s) => s.status === status)?.n ?? 0;
+  const counts = { inbox: total(STATUS.inbox), spam: total(STATUS.spam) };
 
   const page = rows.slice(0, input.limit);
+  const versionIds = [...new Set(page.map((r) => r.versionId))];
+  const versions = versionIds.length
+    ? await db
+        .select({ id: formVersion.id, schema: formVersion.schema })
+        .from(formVersion)
+        .where(and(eq(formVersion.workspaceId, workspaceId), inArray(formVersion.id, versionIds)))
+    : [];
+  const questions = new Map(
+    versions.map((v) => [v.id, (v.schema as FormDefinition).questions] as const),
+  );
   return {
     form: {
       id: found.id,
@@ -95,9 +126,15 @@ export async function listSubmissions(
       kind: found.kind,
       live: (found.live as FormDefinition | null) ?? null,
     },
-    rows: page.map((r) => ({ ...r, answers: r.answers as Record<string, unknown> })),
+    rows: page.map(({ versionId, ...r }) => ({
+      ...r,
+      answers: r.answers as Record<string, unknown>,
+      questions: questions.get(versionId) ?? [],
+    })),
     next: rows.length > input.limit ? (page.at(-1)?.id ?? null) : null,
-    hidden: hidden?.n ?? 0,
+    matched: search ? await db.$count(submission, shown) : counts[input.view],
+    counts,
+    hidden: total("over_quota"),
   };
 }
 

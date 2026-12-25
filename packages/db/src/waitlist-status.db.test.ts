@@ -141,7 +141,7 @@ describe("the link", () => {
       published: true,
       position: null,
       refCode: code,
-      boost: 5,
+      order: "friends",
       counted: 0,
       pending: 0,
     });
@@ -192,16 +192,16 @@ describe("the link", () => {
 });
 
 describe("referral counts", () => {
-  it("count confirmed friends and those still to confirm, at the waitlist's boost", async () => {
+  it("count confirmed friends and those still to confirm, and the waitlist's order", async () => {
     const f = await liveWaitlist(wsA);
     const ada = await member(f, "ada@example.test");
     await member(f, "bo@example.test", ada.code);
     await member(f, "cy@example.test", ada.code);
     await join(f, "di@example.test", ada.code);
     await join(f, "ed@example.test"); // joined without the code
-    await db.update(waitlist).set({ referralBoost: 7 }).where(eq(waitlist.formId, f.id));
+    await db.update(waitlist).set({ referralBoost: 0 }).where(eq(waitlist.formId, f.id));
     expect(await link(f.projectSlug, ada.token)).toMatchObject({
-      boost: 7,
+      order: "joined",
       counted: 2,
       pending: 1,
     });

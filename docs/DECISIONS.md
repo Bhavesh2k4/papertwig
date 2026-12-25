@@ -2,6 +2,60 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-25: A form's Analytics tab (Phase 10)
+
+- **Owner's pick, live:** visits, starts and finishes on the left, each with its days as a line and
+  the change from the period before; on the right the form itself, each question filled as far as the
+  people who saw it, with how many left there. Not a chart per number, nor a column per step.
+- "Completion rate" is gone as a name (the owner had asked what it was): it is written under
+  Finished as "60% of those who started". AI apps still get it as `completionRate`.
+- The bars are out of the visits, not the starts: whoever opens the form sees its first question, so
+  those who never start are counted as leaving there.
+- The questions most people left at are marked: three at most, and at most a third of them, or a
+  form with three questions would have them all marked.
+- Days are still UTC days, as the hourly count is kept per day, not per hour. No dates are on the
+  tab, so it is not mentioned there. Change if: owners compare days with their own records.
+
+## 2026-12-25: A form's Responses tab, a list or a table (Phase 10)
+
+- **Owner's pick, live, for forms with 20 or 30 questions:** the people in a list with one response
+  opened beside it, its answers in two columns. **Owner: with a switch to a table,** one column per
+  question, where a response opens in a panel over it.
+- **Owner: a row shows the email first, whenever there is one,** with the name under it. Without an
+  email it is the name, else the first answer, and under it the next answer in the form's order. The
+  name is Contact details' or a short text question's that asks for one, going by its wording: "name",
+  "Who are you?", "Who is this?" or "What should we call you?" (English only).
+- Every question of the version they answered is shown. One without an answer says "No answer", not
+  "Skipped": the form's logic may never have shown it to them.
+- Columns hidden in the table are kept in that browser, not in the database: it is a way of looking,
+  not a setting of the form. Change if: owners ask to share a view.
+- Pages are counted (`?page=2`), 25 each, like the waitlist's. AI apps keep their cursor.
+- A response's old address opens it in the list: the project's Overview
+  links to it, and bookmarks keep working.
+
+## 2026-12-25: A waitlist's order, and its Waitlist tab (Phase 10)
+
+- **Owner: whoever brings the most friends gets in first,** ties to whoever joined first. Before, each
+  friend moved you up 5 places, which nobody could explain, and which a number from 0 to 100 would
+  have made harder. That number had no setting on screen; now it will not get one.
+- **Owner: or plain first come, first served,** a switch on the tab, saved at once. The status page then
+  no longer says friends help.
+- Kept in the existing `referral_boost` column (0 first come, else most friends), so no migration. An
+  existing waitlist takes the new order at its next confirm, removal or switch, not at the deploy.
+- **Owner: Remove can also take the people someone invited,** for fakes made to climb. The box names
+  them and starts unticked: a real person's friends are usually real. Nobody who joined after the page
+  was opened is taken.
+- **Owner's pick, live:** the list with one person opened beside it, the day joined on each row, who
+  invited them, and a search. Top referrers is dropped: with this order, it is the top of the list.
+- **Owner: times in the reader's zone, not UTC,** here and wherever the dashboard printed a UTC time:
+  responses, webhook deliveries, invites, the changelog's email time and the weekly email. Only the
+  browser knows the zone, so the time appears once the page is live. The database stays in UTC.
+- **Owner: not everything at once,** on screen or in loading. The waitlist and Responses load 25 at a
+  time, not 50; the waitlist says "1–25 of 59" with Previous and Next. Its pages are counted
+  (`?page=2`), not a cursor: every page sorts the whole list anyway, so going back costs nothing more.
+- Not now: letting people in (many at once, and marking who is in). Change if: people game the order
+  with friends who confirm but are not real.
+
 ## 2026-12-25: A form's Share tab, and a logo as the whole QR code (Phase 10)
 
 - **Owner's pick, live:** Settings' own look, with Link, Embed and QR code in the list on the left.

@@ -208,7 +208,7 @@ function Status({
       </p>
       <section aria-labelledby="move-up" className="grid gap-4">
         <h2 id="move-up" className="text-lg font-medium">
-          {entry.boost > 0 ? "Move up the list" : "Invite friends"}
+          {entry.order === "friends" ? "Move up the list" : "Invite friends"}
         </h2>
         <ul className="grid gap-1 text-base">
           {progressLines(entry).map((line) => (

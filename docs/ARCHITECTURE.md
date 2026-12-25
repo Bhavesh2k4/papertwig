@@ -111,7 +111,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `upload` | workspace_id, form_id, purpose (answer, picture), question_id (answers only), name, size, content type (from the bytes), submission_id and submission_created_at (null until submitted; together a foreign key to `submission`'s key, no cascade); R2 key `w/<workspace>/f/<form>/<id>`; storage used is the sum of `size` |
 | `submission_key` | workspace_id; primary key (form_id, idempotency_key); points at its submission; stops duplicates, survives later partitioning |
 | `waitlist_entry` | workspace_id; unique (form_id, email_normalised: trimmed, lower case); form_id and the submission it came from (foreign keys within the workspace, cascade); verified_at; verify_token_hash (SHA-256 of the emailed token, unique; kept after confirming, as the status link) and verify_sent_at (the link's start, cleared on confirming); verify_held_at (an unlocked signup whose email hasn't gone yet; What a limit held back). Referrals (slice 3): ref_code (unique), referred_by (an entry of the same form; cleared if it goes), email_canonical (the inbox, for counting), referral_counted_at (unique per form and email_canonical while set). Positions (slice 4): join_seq (unique per form, from its `waitlist` row, which must exist), position (confirmed entries only) |
-| `waitlist` | one per waitlist form (made by its first join; cascades with the form); workspace_id, form_id (primary key), next_seq (the last join_seq given out), referral_boost (0 to 100, default 5), positions_version and positions_queued_version, positions_queued_at |
+| `waitlist` | one per waitlist form (made by its first join; cascades with the form); workspace_id, form_id (primary key), next_seq (the last join_seq given out), referral_boost (who gets in first: 0 whoever joined first, anything else, 5 by default, whoever brought the most friends; the 0 to 100 is from before 2026-12-25), positions_version and positions_queued_version, positions_queued_at |
 | `board` | Acorn Feedback (Phase 7): one per project, made when the owner opens it; workspace_id, project_id (unique; cascade), enabled (off: its page is not found), allow_new_ideas, snapshot_queued_at (a rebuild waiting, so bursts make one); changelog_due (slice 6: the changelog's KV copy needs writing); from slice 8: digests_on (the weekly email; paid plans), digest_week (the Monday of the week last queued), digest_cursor (the last person emailed that week), digest_sent; digest_stopped_at (unused since 2026-12-24, to drop) |
 | `idea_category` | workspace_id, board_id (cascade), name (unique per board, whatever the case), position; at most 20 a board |
 | `voter` | workspace_id, project_id (cascade), email_normalised, email_canonical (unique per project: one voter per inbox), name (optional, shown publicly; the last one given), confirmed_at; from slice 1b: token_hash and sent_at (the emailed link, as the waitlist's), unsubscribed_at (slice 7: set by the unsubscribe link; no more update emails from that project, verification emails still go). A voter the owner added for a customer (slice 3) is an unconfirmed voter like any other: nothing emails them, so no column marks them |
@@ -283,9 +283,10 @@ with them, as counts are never stored (slice 4 works them out).
 **Waitlist position** (Phase 4 slice 4). A new entry takes `join_seq` from its waitlist's
 `next_seq`, in the submit transaction (an upsert of the `waitlist` row, whose lock makes
 joins to one waitlist take turns; a rolled-back join gives its number back). Only
-confirmed entries have a position: rank by `join_seq - referral_boost * counted
-referrals`, then `join_seq` (core `rankEntries`); a counted referral moves its referrer up
-even before the referrer confirms. A confirm adds one to the waitlist's
+confirmed entries have a position: most counted referrals first, then `join_seq`; or
+`join_seq` alone when the owner picked "First come" (core `rankEntries`; db
+`waitlist-order.ts`, which adds one to `positions_version` when the order changes). Referrals
+count for a referrer even before the referrer confirms. A confirm adds one to the waitlist's
 `positions_version`, in its transaction; so does deleting confirmed entries (a statement
 trigger, so cascades from a response or form count too). A join does not, as an
 unconfirmed entry moves no one. The confirm, the member's leave and the owner's remove
@@ -304,18 +305,20 @@ status link, with no expiry once confirmed (core `waitlist-status.ts`; db `findE
 looked up by hash on the host's project only). It shows their position (or "working out
 your place" until the job has run), their own link (the form's address plus `?ref=`), share
 links (X, LinkedIn, Facebook, WhatsApp, email; plain links, no network scripts) and the
-phone's own share sheet, and their referrals: counted, still to confirm, and the places
-each is worth. The two counts come from one query on the referrer index, for this entry
+phone's own share sheet, and their referrals: counted, still to confirm, and, unless the
+order is "First come", that most friends gets in first. The two counts come from one query on the referrer index, for this entry
 only; the page shows no total of the list. An unpublished form keeps the position and drops
 the link to share. The page is `no-store`, noindex and sends only its origin as referrer.
 Entries confirmed before migration 0014 had their token cleared and have no status link.
 
 **Waitlist owner view** (Phase 4 slice 6). A Waitlist tab on waitlist forms (core and db
-`waitlist-owner.ts`): counts, the top 10 referrers (counted, then still to confirm, then the
-earlier entry id), and everyone in the order they get in (placed by place, then by join
-number), 50 a page with a join-number cursor. Remove deletes the response the entry came
-from (files detached as for any deleted response); the cascade and the delete trigger do
-the rest. Export is a GET (`/dashboard/forms/<id>/waitlist/export`), streamed in joining
+`waitlist-owner.ts`): counts, and everyone in the order they get in (placed by place, then by
+join number), 25 a page (the database reads only that page), or only those with some text in
+their email. AI apps page with a join-number cursor instead. Each row has who invited them and the first 20 people they invited. Remove deletes the
+response the entry came from (files detached as for any deleted response); the cascade and the
+delete trigger do the rest. With `friendsUpTo` (a join number) it also deletes the people who
+joined through their link up to that one, in the same transaction, so nobody who joined after
+the owner opened the page goes unseen. Export is a GET (`/dashboard/forms/<id>/waitlist/export`), streamed in joining
 order like the responses export below. Every query is scoped by
 workspace, form and kind `waitlist`. None joins `waitlist_entry` to itself: friends are
 counted on the referrer index and matched to referrers in code, so a table with no

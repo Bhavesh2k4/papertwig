@@ -68,9 +68,11 @@ test("a visitor gives or withholds permission to publish as a testimonial", asyn
 
   // The owner reads it as ticked; the other one has no answer to that question.
   await page.goto(`${FORMS}/${formId}/responses/${rows[0]?.id}`);
-  const answers = page.getByRole("definition");
-  await expect(page.getByRole("term").filter({ hasText: STATEMENT })).toBeVisible();
-  await expect(answers.filter({ hasText: "Ticked" })).toBeVisible();
+  const permission = page
+    .getByRole("list", { name: "Answers" })
+    .getByRole("listitem")
+    .filter({ hasText: STATEMENT });
+  await expect(permission).toContainText("Ticked");
   await page.goto(`${FORMS}/${formId}/responses/${rows[1]?.id}`);
-  await expect(page.getByRole("term").filter({ hasText: STATEMENT })).toHaveCount(0);
+  await expect(permission).toContainText("No answer");
 });

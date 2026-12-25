@@ -1,19 +1,9 @@
 import type { FormDefinition } from "@papertwig/core";
-import type { ExportEntry } from "@papertwig/core/waitlist-owner";
-import { DEFAULT_REFERRAL_BOOST } from "@papertwig/core/waitlist-position";
-import {
-  type AnyColumn,
-  and,
-  asc,
-  desc,
-  eq,
-  gt,
-  inArray,
-  isNotNull,
-  type SQL,
-  sql,
-} from "drizzle-orm";
+import { type ExportEntry, FRIENDS_SHOWN } from "@papertwig/core/waitlist-owner";
+import { orderOf, type WaitlistOrder } from "@papertwig/core/waitlist-position";
+import { type AnyColumn, and, asc, eq, gt, ilike, inArray, lte, type SQL, sql } from "drizzle-orm";
 import { heldEntry } from "./held-email.ts";
+import { likePattern } from "./like.ts";
 import type { Db } from "./outbox.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { submission } from "./schema/submission.ts";
@@ -22,10 +12,10 @@ import { dropSubmissions } from "./submission.ts";
 import type { WorkspaceId } from "./tenant.ts";
 
 // Tenant repository for the owner's view of a waitlist (Phase 4 slice 6; ARCHITECTURE.md,
-// Waitlist owner view): the list in waitlist order, the referral leaderboard, the export
-// (in batches, Phase 5 slice 3) and removing an entry. Every statement is scoped by the workspace and the form, and only
-// a form of kind `waitlist` is found, so another workspace's form, or a plain form, reads
-// as not found and changes nothing.
+// Waitlist owner view): the list in waitlist order, the export (in batches, Phase 5 slice 3)
+// and removing an entry. Every statement is scoped by the workspace and the form, and only a
+// form of kind `waitlist` is found, so another workspace's form, or a plain form, reads as not
+// found and changes nothing.
 
 /** The list's order: placed entries by place, then everyone else in joining order. */
 const SEQ_MAX = 2_147_483_647;
@@ -47,11 +37,30 @@ export type WaitlistRow = {
   position: number | null;
   joinedAt: Date;
   joinSeq: number;
-  counted: number;
-  pending: number;
+  /** The email of whoever's link they joined through, if that person is still listed. */
+  referredBy: string | null;
+} & Friends;
+
+/** One of the people someone invited; `refused`: confirmed, but never counts (own inbox, disposable). */
+export type Friend = {
+  email: string;
+  place: number | null;
+  state: "counted" | "to_confirm" | "refused";
 };
 
-export type Leader = { id: string; email: string; counted: number; pending: number };
+/** The people who joined through someone's link. */
+export type Friends = {
+  /** Confirmed, and counted for them. */
+  counted: number;
+  pending: number;
+  /** Everyone, refused ones included. */
+  invited: number;
+  /** The first of them (FRIENDS_SHOWN), in joining order. */
+  friends: Friend[];
+  /** The last one's join number, or 0. */
+  lastSeq: number;
+};
+const NO_FRIENDS: Friends = { counted: 0, pending: 0, invited: 0, friends: [], lastSeq: 0 };
 
 export type WaitlistPage = {
   form: WaitlistForm;
@@ -61,9 +70,10 @@ export type WaitlistPage = {
   held: number;
   /** Signups past the plan's responses, not on the list until they show (release.ts). */
   hidden: number;
-  /** Places one counted referral is worth on this waitlist. */
-  boost: number;
-  leaders: Leader[];
+  /** Who gets in first. */
+  order: WaitlistOrder;
+  /** Everyone the search matches; all who joined without one. */
+  matched: number;
   rows: WaitlistRow[];
   /** The join number to pass as `after` for the next page, or null on the last one. */
   next: number | null;
@@ -73,7 +83,7 @@ async function findWaitlistForm(
   workspaceId: WorkspaceId,
   db: Db,
   formId: string,
-): Promise<{ form: WaitlistForm; boost: number } | null> {
+): Promise<{ form: WaitlistForm; order: WaitlistOrder } | null> {
   const [row] = await db
     .select({
       id: form.id,
@@ -105,7 +115,7 @@ async function findWaitlistForm(
       live: row.live !== null,
       definition: (row.live ?? row.draft) as FormDefinition,
     },
-    boost: row.boost ?? DEFAULT_REFERRAL_BOOST,
+    order: orderOf(row.boost),
   };
 }
 
@@ -117,18 +127,29 @@ const pendingSql = sql<number>`count(*) filter (where ${waitlistEntry.verifiedAt
 // Friends are counted on the referrer index alone; names and order are joined up here.
 
 /**
- * Friends who joined through each of `referrers`' codes: counted, and not confirmed yet.
- * A refused referral is in neither.
+ * Friends who joined through each of `referrers`' codes: counted, and not confirmed yet (a
+ * refused referral is in neither), and who they are.
  */
-async function friendCounts(
+async function friendsOf(
   workspaceId: WorkspaceId,
   db: Db,
   formId: string,
   referrers: string[],
-): Promise<Map<string, { counted: number; pending: number }>> {
+): Promise<Map<string, Friends>> {
   if (referrers.length === 0) return new Map();
   const rows = await db
-    .select({ referrer: waitlistEntry.referredBy, counted: countedSql, pending: pendingSql })
+    .select({
+      referrer: waitlistEntry.referredBy,
+      counted: countedSql,
+      pending: pendingSql,
+      invited: sql<number>`count(*)::int`,
+      friends: sql<Friend[]>`(array_agg(jsonb_build_object(
+        'email', ${waitlistEntry.emailNormalised}, 'place', ${waitlistEntry.position},
+        'state', case when ${waitlistEntry.verifiedAt} is null then 'to_confirm'
+          when ${waitlistEntry.referralCountedAt} is null then 'refused' else 'counted' end
+      ) order by ${waitlistEntry.joinSeq}))[1:${sql.raw(String(FRIENDS_SHOWN))}]`,
+      lastSeq: sql<number>`max(${waitlistEntry.joinSeq})`,
+    })
     .from(waitlistEntry)
     .where(
       and(
@@ -139,59 +160,54 @@ async function friendCounts(
     )
     .groupBy(waitlistEntry.referredBy);
   return new Map(
-    rows.flatMap((r) =>
-      r.referrer ? [[r.referrer, { counted: r.counted, pending: r.pending }]] : [],
-    ),
+    rows.flatMap(({ referrer, ...friends }) => (referrer ? [[referrer, friends]] : [])),
   );
 }
 
-/**
- * The referrers with the most friends counted, then still to confirm, then who joined
- * first (entry ids are UUIDv7, in the order they were made). `mine`: the waitlist's entries.
- */
-async function topReferrers(db: Db, mine: SQL | undefined, limit: number): Promise<Leader[]> {
-  const top = await db
-    .select({ id: waitlistEntry.referredBy, counted: countedSql, pending: pendingSql })
+/** The emails of these entries of the waitlist (`mine`), by id. */
+async function emailsOf(
+  db: Db,
+  mine: SQL | undefined,
+  ids: (string | null)[],
+): Promise<Map<string, string>> {
+  const wanted = [...new Set(ids.flatMap((id) => (id ? [id] : [])))];
+  if (wanted.length === 0) return new Map();
+  const rows = await db
+    .select({ id: waitlistEntry.id, email: waitlistEntry.emailNormalised })
     .from(waitlistEntry)
-    .where(and(mine, isNotNull(waitlistEntry.referredBy)))
-    .groupBy(waitlistEntry.referredBy)
-    .having(sql`${countedSql} > 0 or ${pendingSql} > 0`)
-    .orderBy(desc(countedSql), desc(pendingSql), asc(waitlistEntry.referredBy))
-    .limit(limit);
-  const ids = top.flatMap((t) => (t.id ? [t.id] : []));
-  if (ids.length === 0) return [];
-  const emails = new Map(
-    (
-      await db
-        .select({ id: waitlistEntry.id, email: waitlistEntry.emailNormalised })
-        .from(waitlistEntry)
-        .where(and(mine, inArray(waitlistEntry.id, ids)))
-    ).map((r) => [r.id, r.email]),
-  );
-  return top.flatMap(({ id, counted, pending }) => {
-    const email = id ? emails.get(id) : undefined;
-    return id && email ? [{ id, email, counted, pending }] : [];
-  });
+    .where(and(mine, inArray(waitlistEntry.id, wanted)));
+  return new Map(rows.map((r) => [r.id, r.email]));
 }
 
 /**
- * One page of a waitlist for its owner: the counts, the leaderboard (most counted
- * referrals, then most still to confirm, then who joined first) and up to `limit` entries
- * after the one with join number `after`. An `after` that is gone gives an empty page.
+ * One page of a waitlist for its owner: the counts and up to `limit` entries
+ * after the one with join number `after` (AI apps) or after the first `skip`
+ * (the tab's pages), only those with `q` in their email when it is given. An
+ * `after` that is gone gives an empty page.
  * Null when the form is not one of the workspace's waitlists.
  */
 export async function readWaitlistPage(
   workspaceId: WorkspaceId,
   db: Db,
-  input: { formId: string; after?: number | undefined; limit: number; leaders: number },
+  input: {
+    formId: string;
+    after?: number | undefined;
+    skip?: number;
+    q?: string;
+    limit: number;
+  },
 ): Promise<WaitlistPage | null> {
   const found = await findWaitlistForm(workspaceId, db, input.formId);
   if (!found) return null;
   const formId = found.form.id;
   const mine = and(eq(waitlistEntry.workspaceId, workspaceId), eq(waitlistEntry.formId, formId));
 
+  const match = input.q ? ilike(waitlistEntry.emailNormalised, likePattern(input.q)) : undefined;
   const [totals] = await db
     .select({
+      matched: match
+        ? sql<number>`(count(*) filter (where ${match}))::int`
+        : sql<number>`count(*)::int`,
       joined: sql<number>`count(*)::int`,
       confirmed: sql<number>`count(${waitlistEntry.verifiedAt})::int`,
       held: sql<number>`(count(*) filter (where ${heldEntry(new Date())}))::int`,
@@ -206,7 +222,6 @@ export async function readWaitlistPage(
       eq(submission.status, "over_quota"),
     ),
   );
-  const leaders = await topReferrers(db, mine, input.leaders);
 
   const after: SQL | undefined =
     input.after === undefined
@@ -223,17 +238,24 @@ export async function readWaitlistPage(
       position: waitlistEntry.position,
       joinedAt: waitlistEntry.createdAt,
       joinSeq: waitlistEntry.joinSeq,
+      referrer: waitlistEntry.referredBy,
     })
     .from(waitlistEntry)
-    .where(and(mine, after))
+    .where(and(mine, after, match))
     .orderBy(placeKey(waitlistEntry.position), asc(waitlistEntry.joinSeq))
+    .offset(input.skip ?? 0)
     .limit(input.limit + 1);
   const page = rows.slice(0, input.limit);
-  const friends = await friendCounts(
+  const friends = await friendsOf(
     workspaceId,
     db,
     formId,
     page.map((r) => r.id),
+  );
+  const invitedBy = await emailsOf(
+    db,
+    mine,
+    page.map((r) => r.referrer),
   );
 
   return {
@@ -242,9 +264,13 @@ export async function readWaitlistPage(
     confirmed: totals?.confirmed ?? 0,
     held: totals?.held ?? 0,
     hidden,
-    boost: found.boost,
-    leaders,
-    rows: page.map((r) => ({ ...r, ...(friends.get(r.id) ?? { counted: 0, pending: 0 }) })),
+    order: found.order,
+    matched: totals?.matched ?? 0,
+    rows: page.map(({ referrer, ...r }) => ({
+      ...r,
+      referredBy: referrer ? (invitedBy.get(referrer) ?? null) : null,
+      ...(friends.get(r.id) ?? NO_FRIENDS),
+    })),
     next: rows.length > input.limit ? (page.at(-1)?.joinSeq ?? null) : null,
   };
 }
@@ -301,30 +327,25 @@ export async function readWaitlistExportBatch(
     .limit(limit + 1);
   const batch = rows.slice(0, limit);
 
-  const friends = await friendCounts(
+  const friends = await friendsOf(
     workspaceId,
     db,
     formId,
     batch.map((r) => r.id),
   );
-  const referrers = [...new Set(batch.flatMap((r) => (r.referrer ? [r.referrer] : [])))];
-  const emailOf = new Map(
-    referrers.length === 0
-      ? []
-      : (
-          await db
-            .select({ id: waitlistEntry.id, email: waitlistEntry.emailNormalised })
-            .from(waitlistEntry)
-            .where(and(mine, inArray(waitlistEntry.id, referrers)))
-        ).map((r) => [r.id, r.email]),
+  const invitedBy = await emailsOf(
+    db,
+    mine,
+    batch.map((r) => r.referrer),
   );
 
   return {
     entries: batch.map(({ id, joinSeq: _, answers, referrer, ...r }) => ({
       ...r,
-      referredBy: referrer ? (emailOf.get(referrer) ?? null) : null,
+      referredBy: referrer ? (invitedBy.get(referrer) ?? null) : null,
       answers: answers as Record<string, unknown>,
-      ...(friends.get(id) ?? { counted: 0, pending: 0 }),
+      counted: friends.get(id)?.counted ?? 0,
+      pending: friends.get(id)?.pending ?? 0,
     })),
     next: rows.length > limit ? (batch.at(-1)?.joinSeq ?? null) : null,
   };
@@ -334,8 +355,10 @@ export async function readWaitlistExportBatch(
  * Removes one entry of the workspace's waitlist by deleting the response it came from
  * (its files are detached, as for any deleted response), so the person can join again.
  * The cascade takes the entry; the delete trigger moves the waitlist's positions version,
- * so the positions job re-ranks it; their friends stay, with no referrer. False when the
- * entry is not on this waitlist (gone already, another form's or another workspace's).
+ * so the positions job re-ranks it. Their friends stay, with no referrer, unless
+ * `friendsUpTo` is given: then those with a join number up to it go too. Returns how many
+ * people went: 0 when the entry is not on this waitlist (gone already, another form's or
+ * another workspace's).
  * No lock on the entry: deleting the response locks it, in the same order as a delete from
  * Responses, and an entry gone in between deletes nothing.
  */
@@ -344,7 +367,8 @@ export async function removeWaitlistEntry(
   db: Db,
   formId: string,
   entryId: string,
-): Promise<boolean> {
+  friendsUpTo?: number,
+): Promise<number> {
   return db.transaction(async (tx) => {
     const [entry] = await tx
       .select({ submissionId: waitlistEntry.submissionId })
@@ -361,7 +385,22 @@ export async function removeWaitlistEntry(
           eq(form.kind, "waitlist"),
         ),
       );
-    if (!entry) return false;
-    return (await dropSubmissions(workspaceId, tx, formId, [entry.submissionId])) > 0;
+    if (!entry) return 0;
+    const friends =
+      friendsUpTo === undefined
+        ? []
+        : await tx
+            .select({ submissionId: waitlistEntry.submissionId })
+            .from(waitlistEntry)
+            .where(
+              and(
+                eq(waitlistEntry.workspaceId, workspaceId),
+                eq(waitlistEntry.formId, formId),
+                eq(waitlistEntry.referredBy, entryId),
+                lte(waitlistEntry.joinSeq, friendsUpTo),
+              ),
+            );
+    const ids = [entry, ...friends].map((e) => e.submissionId);
+    return dropSubmissions(workspaceId, tx, formId, ids);
   });
 }

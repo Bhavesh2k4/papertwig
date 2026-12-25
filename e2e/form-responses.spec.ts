@@ -13,7 +13,7 @@ import {
 } from "./form-helpers";
 import { app } from "./sign-in-helpers";
 
-// Phase 3 slice 8: the owner reads responses in the inbox: table, search, detail, Spam,
+// Phase 3 slice 8: the owner reads responses in the inbox: list, search, table, Spam,
 // restore and delete. Visitors submit through the real page (Turnstile test keys).
 
 /** A visitor answers the one short-text question `label` and submits. */
@@ -43,7 +43,10 @@ async function usageOf(formId: string): Promise<number> {
   return row?.count ?? 0;
 }
 
-const table = (page: Page) => page.getByRole("table");
+const list = (page: Page) => page.getByRole("list", { name: /^(Responses|Spam)$/ });
+const people = (page: Page) => list(page).getByRole("link");
+const opened = (page: Page) => page.getByRole("region", { name: "Response", exact: true });
+const selected = (page: Page) => page.getByRole("region", { name: "Selected responses" });
 
 test("the owner searches, opens, moves to Spam, restores and deletes responses", async ({
   page,
@@ -61,61 +64,92 @@ test("the owner searches, opens, moves to Spam, restores and deletes responses",
   await answer(context, `${host}/feedback-form`, "Your name", "Buy pills", true);
   expect(await usageOf(formId)).toBe(2);
 
-  // From the builder to the table: the answers, newest first; spam is not here.
+  // From the builder to the list, newest first and the first one open; spam is not here.
   await page
     .getByRole("navigation", { name: "Form" })
     .getByRole("link", { name: "Responses" })
     .click();
   await expect(page).toHaveURL(`${formUrl}/responses`);
-  await expect(table(page).getByRole("columnheader", { name: "Your name" })).toBeVisible();
-  const names = table(page).locator("tbody tr td:nth-child(3)");
-  await expect(names).toHaveText(["Grace Hopper", "Ada Lovelace"]);
+  await expect(people(page)).toHaveText([/^Grace Hopper/, /^Ada Lovelace/]);
+  await expect(opened(page).getByRole("heading", { name: "Grace Hopper" })).toBeVisible();
 
   // Search on the server; the empty result says so and can be cleared.
-  await page.getByRole("searchbox", { name: "Search answers" }).fill("lovelace");
-  await page.getByRole("button", { name: "Search" }).click();
-  await expect(names).toHaveText(["Ada Lovelace"]);
-  await page.getByRole("searchbox", { name: "Search answers" }).fill("50%_off");
-  await page.getByRole("button", { name: "Search" }).click();
-  await expect(page.getByRole("heading", { name: "No responses match" })).toBeVisible();
+  const search = page.getByRole("searchbox", { name: "Search answers" });
+  await search.fill("lovelace");
+  await search.press("Enter");
+  await expect(people(page)).toHaveText([/^Ada Lovelace/]);
+  await search.fill("50%_off");
+  await search.press("Enter");
+  await expect(page.getByText("Nothing matches “50%_off”.")).toBeVisible();
   await page.getByRole("link", { name: "Clear search" }).click();
-  await expect(names).toHaveCount(2);
+  await expect(people(page)).toHaveCount(2);
 
-  // The detail page, then to Spam from there.
-  await table(page).getByRole("row").filter({ hasText: "Ada Lovelace" }).getByRole("link").click();
-  await expect(page.getByRole("heading", { name: "Response to Feedback" })).toBeVisible();
-  await expect(page.getByRole("definition")).toHaveText("Ada Lovelace");
-  await page.getByRole("button", { name: "Move to Spam" }).click();
+  // Open the next one from the pane, then to Spam from there.
+  await opened(page).getByRole("link", { name: "Next response" }).click();
+  await expect(opened(page).getByRole("heading", { name: "Ada Lovelace" })).toBeVisible();
+  await expect(opened(page).getByText("1 of 1 answered")).toBeVisible();
+  await opened(page).getByRole("button", { name: "Move to Spam" }).click();
   await expect(page.getByRole("status")).toHaveText("Moved 1 response to Spam.");
-  await expect(page.locator("[data-slot=badge]", { hasText: "Spam" })).toBeVisible();
+  await expect(people(page)).toHaveText([/^Grace Hopper/]);
   expect(await usageOf(formId)).toBe(2);
 
   // Spam has the honeypot's response and Ada. Restoring the bot's counts it, once.
-  await page.getByRole("link", { name: "Spam" }).click();
-  await expect(names).toHaveText(["Buy pills", "Ada Lovelace"]);
-  await page.getByRole("checkbox", { name: "Select all on this page" }).check();
-  await page.getByRole("button", { name: "Selected are not spam" }).click();
-  // Spam is now empty, so its empty state replaces the table (and the message with it).
+  const folders = page.getByRole("navigation", { name: "Folders" });
+  await folders.getByRole("link", { name: "Spam 2" }).click();
+  await expect(people(page)).toHaveText([/^Buy pills/, /^Ada Lovelace/]);
+  await page.getByRole("checkbox", { name: "Select Buy pills" }).check();
+  await selected(page).getByRole("button", { name: "Select all 2" }).click();
+  await selected(page).getByRole("button", { name: "Not spam" }).click();
   await expect(page.getByRole("heading", { name: "No spam" })).toBeVisible();
   expect(await usageOf(formId)).toBe(3);
 
   // Delete one from the Inbox after confirming; the month's count stays.
-  await page
-    .getByRole("navigation", { name: "Folders" })
-    .getByRole("link", { name: "Inbox" })
-    .click();
-  await expect(names).toHaveCount(3);
-  await table(page)
-    .getByRole("row")
-    .filter({ hasText: "Grace Hopper" })
-    .getByRole("checkbox")
-    .check();
-  await page.getByRole("button", { name: "Delete selected" }).click();
+  await folders.getByRole("link", { name: "Inbox 3" }).click();
+  await expect(people(page)).toHaveCount(3);
+  await page.getByRole("checkbox", { name: "Select Grace Hopper" }).check();
+  await selected(page).getByRole("button", { name: "Delete" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("status")).toHaveText("Deleted 1 response.");
-  await expect(names).toHaveText(["Buy pills", "Ada Lovelace"]);
+  await expect(people(page)).toHaveText([/^Buy pills/, /^Ada Lovelace/]);
   expect(await query("select id from submission where form_id = $1", [formId])).toHaveLength(2);
   expect(await usageOf(formId)).toBe(3);
+});
+
+test("the table shows every question, hides columns and opens a response over it", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  const { host, formUrl } = await newForm(page, "Feedback");
+  await addQuestion(page, "Short text", "Your name");
+  await publish(page);
+  await answer(context, `${host}/feedback-form`, "Your name", "Ada Lovelace");
+
+  await page.goto(`${formUrl}/responses`);
+  await page
+    .getByRole("navigation", { name: "Layout" })
+    .getByRole("link", { name: "Table" })
+    .click();
+  const table = page.getByRole("table", { name: "Responses" });
+  const column = table.getByRole("columnheader", { name: "Your name" });
+  await expect(column).toBeVisible();
+  await expect(table.getByRole("cell")).toHaveText(["Ada Lovelace"]);
+
+  // A hidden column stays hidden in this browser.
+  await page.getByRole("button", { name: /^Columns/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Your name" }).click();
+  await expect(column).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Columns 0" })).toBeVisible();
+  await expect(column).toHaveCount(0);
+
+  // Opened over the table; closing it leaves the table where it was.
+  await table.getByRole("link", { name: /^Ada Lovelace/ }).click();
+  const panel = page.getByRole("dialog", { name: "Response" });
+  await expect(panel.getByRole("heading", { name: "Ada Lovelace" })).toBeVisible();
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel).toBeHidden();
+  await expect(page).toHaveURL(`${formUrl}/responses?as=table`);
 });
 
 test("past the monthly cap, responses are counted but not shown", async ({ page, context }) => {
@@ -177,22 +211,25 @@ test("on a phone the owner opens a response's file; other workspaces see nothing
 
   await page.setViewportSize(PHONE);
   await page.goto(`${formUrl}/responses`);
-  await expect(table(page).locator("tbody tr")).toHaveCount(1);
-  await expect(table(page).locator("tbody tr")).toContainText("1 file");
-  // The page itself never scrolls sideways; a wide table scrolls inside its own box.
+  await expect(people(page)).toHaveText([/^Ada.*1 file$/]);
+  // The list alone, until one is opened; the page never scrolls sideways.
+  await expect(opened(page)).toBeHidden();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(PHONE.width);
 
-  await table(page).getByRole("link").click();
+  await people(page).click();
   const link = page.getByRole("link", { name: "cv.pdf" });
   await expect(link).toBeVisible();
+  await expect(list(page)).toBeHidden();
   const href = (await link.getAttribute("href")) ?? "";
-  const opened = await page.request.get(`${app}${href}`, { maxRedirects: 0 });
-  expect(opened.status()).toBe(303);
-  expect(opened.headers().location ?? "").toMatch(new RegExp(`^${host}/files/`));
+  const file = await page.request.get(`${app}${href}`, { maxRedirects: 0 });
+  expect(file.status()).toBe(303);
+  expect(file.headers().location ?? "").toMatch(new RegExp(`^${host}/files/`));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     PHONE.width,
   );
+  await opened(page).getByRole("link", { name: "Inbox" }).click();
+  await expect(people(page)).toBeVisible();
 
   // Another signed-in owner gets the not-found page for the list and the response.
   const [row] = await query<{ id: string }>("select id from submission where form_id = $1", [

@@ -1,6 +1,8 @@
 import { nextDigestAt } from "@papertwig/core/feedback-digest";
 import { hasFeature, type PlanKey } from "@papertwig/core/plans";
 import type { BoardSettings } from "@papertwig/db/feedback";
+import type { ReactNode } from "react";
+import { LocalTime } from "../../../../local-time";
 import { UpgradeButton } from "../../../../upgrade-button";
 import { DigestForm } from "./feedback-forms";
 
@@ -9,7 +11,6 @@ import { DigestForm } from "./feedback-forms";
 // on Free the switch is off with Upgrade, and one left on from a paid plan can be switched
 // off.
 
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const count = new Intl.NumberFormat("en-GB");
 
 function people(n: number): string {
@@ -17,10 +18,14 @@ function people(n: number): string {
 }
 
 /** How the last week went, or null before any was sent. */
-function lastLine(digest: BoardSettings["digest"]): string | null {
+function lastLine(digest: BoardSettings["digest"]): ReactNode {
   if (!digest.week || digest.sent === 0) return null;
-  const sent = day.format(new Date(`${digest.week}T08:00:00Z`));
-  return `Last sent ${sent} to ${people(digest.sent)}.`;
+  return (
+    <>
+      Last sent <LocalTime at={new Date(`${digest.week}T08:00:00Z`)} show="day" /> to{" "}
+      {people(digest.sent)}.
+    </>
+  );
 }
 
 export function DigestSettings({
@@ -39,9 +44,14 @@ export function DigestSettings({
   const allowed = hasFeature(plan, "feedbackDigest");
   const last = lastLine(digest);
   const followers = `${people(digest.followers)} ${digest.followers === 1 ? "follows" : "follow"} your ideas.`;
-  const next = digest.on
-    ? `Next: Monday ${day.format(nextDigestAt(now))}, 08:00 UTC, if anything happened that week. ${followers}`
-    : followers;
+  const next = digest.on ? (
+    <>
+      Next: <LocalTime at={nextDigestAt(now)} show="weekday" />, if anything happened that week.{" "}
+      {followers}
+    </>
+  ) : (
+    followers
+  );
   const note = (
     <div className="grid gap-1 text-sm text-muted-foreground" data-testid="digest-note">
       {allowed ? (

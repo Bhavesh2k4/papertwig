@@ -61,6 +61,7 @@
     "./responses-notice": "./src/responses-notice.ts",
     "./views-notice": "./src/views-notice.ts",
     "./waitlist-owner": "./src/waitlist-owner.ts",
+    "./waitlist-order": "./src/waitlist-order.ts",
     "./waitlist-position": "./src/waitlist-position.ts",
     "./invite": "./src/invite.ts",
     "./invite-accept": "./src/invite-accept.ts",

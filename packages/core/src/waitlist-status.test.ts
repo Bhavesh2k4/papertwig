@@ -65,31 +65,31 @@ describe("statusShareLinks", () => {
 });
 
 describe("progressLines", () => {
+  const rule = "Whoever brings the most friends gets in first. A friend counts once they confirm.";
+
   it("invites the first referral", () => {
-    expect(progressLines({ boost: 5, counted: 0, pending: 0 })).toEqual([
+    expect(progressLines({ order: "friends", counted: 0, pending: 0 })).toEqual([
       "No friends have joined through your link yet.",
-      "Each friend who joins and confirms moves you up 5 places.",
+      rule,
     ]);
   });
 
-  it("counts places moved and friends still to confirm", () => {
-    expect(progressLines({ boost: 5, counted: 2, pending: 1 })).toEqual([
-      "2 friends joined through your link: you moved up 10 places.",
+  it("counts friends, and those still to confirm", () => {
+    expect(progressLines({ order: "friends", counted: 2, pending: 1 })).toEqual([
+      "2 friends joined through your link.",
       "1 friend joined but hasn't confirmed yet.",
-      "Each friend who joins and confirms moves you up 5 places.",
+      rule,
     ]);
-    expect(progressLines({ boost: 1, counted: 1, pending: 3 })).toEqual([
-      "1 friend joined through your link: you moved up 1 place.",
+    expect(progressLines({ order: "friends", counted: 1, pending: 3 })).toEqual([
+      "1 friend joined through your link.",
       "3 friends joined but haven't confirmed yet.",
-      "Each friend who joins and confirms moves you up 1 place.",
+      rule,
     ]);
   });
 
-  it("promises no places when the boost is off", () => {
-    const lines = progressLines({ boost: 0, counted: 3, pending: 0 });
-    expect(lines).toEqual(["3 friends joined through your link."]);
-    expect(progressLines({ boost: 0, counted: 0, pending: 0 })).toEqual([
-      "No friends have joined through your link yet.",
+  it("promises nothing when it is first come, first served", () => {
+    expect(progressLines({ order: "joined", counted: 3, pending: 0 })).toEqual([
+      "3 friends joined through your link.",
     ]);
   });
 });

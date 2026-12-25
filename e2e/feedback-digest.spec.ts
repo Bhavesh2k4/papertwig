@@ -15,6 +15,9 @@ import { app } from "./sign-in-helpers";
 // the ideas. No jobs Worker runs here, so the Monday run and the sending are covered by the
 // database and unit tests (feedback-digest.db.test.ts, apps/jobs feedback-digest.test.ts).
 
+// 08:00 UTC, when it goes, is 13:30 there: times show in the reader's zone.
+test.use({ timezoneId: "Asia/Kolkata" });
+
 test("the weekly email: paid plans switch it on, and see when it goes", async ({ page }) => {
   test.slow();
   await signIn(page);
@@ -72,7 +75,7 @@ test("the weekly email: paid plans switch it on, and see when it goes", async ({
   await page.reload({ waitUntil: "networkidle" });
   await expect(toggle).toBeChecked();
   await expect(section.getByTestId("digest-note")).toContainText(
-    /Next: Monday \d{1,2} \w{3}, 08:00 UTC, if anything happened that week\. 1 person follows/,
+    /Next: Monday,? \d{1,2} \w{3}, 13:30, if anything happened that week\. 1 person follows/,
   );
   const [row] = await query<{ on: boolean }>("select digests_on as on from board where id = $1", [
     b.board,

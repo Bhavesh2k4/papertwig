@@ -39,6 +39,33 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: a form's Analytics tab, 2026-12-25
+
+- Picked live by the owner: visits, starts and finishes beside the form's own questions, each filled as
+  far as people got, with where most of them left. The same counts as before. Why: DECISIONS. No
+  migration and no dependency.
+- Looked at at 390px, 900px and 1440px with 62 days of made-up visits to 21 questions.
+- **Not tested:** real visits counted by the hourly job and read here (it runs only when deployed).
+
+## Phase 10: a form's Responses tab, 2026-12-25
+
+- Picked live by the owner: a list with one response opened beside it, or a table with every question
+  and a Columns menu. Inbox and Spam show their counts; 25 a page with Previous and Next. Why:
+  DECISIONS. No migration and no dependency.
+- Looked at at 390px and 1440px with 389 made-up responses, 60 of them to 21 questions.
+
+## Phase 10: a waitlist's Waitlist tab, 2026-12-25
+
+- Picked live by the owner: the people in order with one opened beside them, a search, and who
+  invited each. Most friends gets in first, or first come; the "places per friend" number is gone.
+  Remove can also take the people someone invited. Top referrers is gone: the list itself is in that
+  order. Why: DECISIONS. No migration and no dependency.
+- The waitlist and Responses load 25 at a time (50 before); the waitlist has Previous and Next.
+- Times across the dashboard are in the reader's own zone, not UTC (`LocalTime`).
+- Looked at at 390px and 1440px with 59 made-up people.
+- **Not tested:** the jobs Worker putting a real list in the new order while the app runs. The
+  ranking, the switch and the job's database work are tested; the browser tests set the places in SQL.
+
 ## Phase 10: a form's Share tab, 2026-12-25
 
 - Picked live by the owner: Link, Embed and QR code as sections in Settings' look. A logo can now be

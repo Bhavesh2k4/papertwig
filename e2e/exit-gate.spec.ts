@@ -54,12 +54,13 @@ test("exit gate: sign up, create, publish, submit on a phone, read", async ({ pa
     .getByRole("link", { name: "Responses" })
     .click();
   await expect(page).toHaveURL(`${formUrl}/responses`);
-  const rows = page.getByRole("table").locator("tbody tr");
+  const rows = page.getByRole("list", { name: "Responses" }).getByRole("link");
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("ada@example.com");
-  await rows.getByRole("link").click();
-  await expect(page.getByText("Planning a launch")).toBeVisible();
-  await expect(page.getByText("ada@example.com")).toBeVisible();
+  await rows.click();
+  const answers = page.getByRole("list", { name: "Answers" });
+  await expect(answers.getByText("Planning a launch")).toBeVisible();
+  await expect(answers.getByText("ada@example.com")).toBeVisible();
 });
 
 test("exit gate: a branching form with a file upload takes the right path; the owner opens the file", async ({
@@ -112,8 +113,14 @@ test("exit gate: a branching form with a file upload takes the right path; the o
   expect(Object.keys(row?.answers ?? {}).sort()).toEqual(["q1", "q3"]);
 
   await page.goto(`${formUrl}/responses`);
-  await page.getByRole("table").getByRole("link").click();
-  await expect(page.getByText("Why not?")).toHaveCount(0);
+  await page.getByRole("list", { name: "Responses" }).getByRole("link").click();
+  // The question their path never reached.
+  await expect(
+    page
+      .getByRole("list", { name: "Answers" })
+      .getByRole("listitem")
+      .filter({ hasText: "Why not?" }),
+  ).toContainText("No answer");
   const link = page.getByRole("link", { name: "cv.pdf" });
   const opened = await page.request.get(`${app}${(await link.getAttribute("href")) ?? ""}`, {
     maxRedirects: 0,

@@ -2,7 +2,12 @@ import { importSealKey } from "@papertwig/core";
 import { isDisposableEmail } from "@papertwig/core/disposable-email";
 import { templateForm } from "@papertwig/core/form-templates";
 import { hashVerifyToken, newVerifyToken } from "@papertwig/core/waitlist";
-import { type RankedEntry, rankEntries } from "@papertwig/core/waitlist-position";
+import {
+  orderOf,
+  type RankedEntry,
+  rankEntries,
+  type WaitlistOrder,
+} from "@papertwig/core/waitlist-position";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
@@ -19,12 +24,13 @@ import { waitlist, waitlistEntry } from "./schema/waitlist.ts";
 import { deleteSubmissions } from "./submission.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { createTestDatabase } from "./test-database.ts";
+import { setWaitlistOrder } from "./waitlist-order.ts";
 import { queueDuePositions, recalculatePositions } from "./waitlist-position.ts";
 import { ensureWorkspace } from "./workspace.ts";
 
 // Phase 4 slice 4: join_seq from the waitlist's counter, the ranking (positions written
 // out by hand, and core rankEntries over whole waitlists), the debounced job, deletions,
-// ties, boosts, workspaces kept apart, and 10,000 entries. Fixtures as in
+// ties, orders, workspaces kept apart, and 10,000 entries. Fixtures as in
 // waitlist-referral.db.test.ts.
 
 const key = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(7))));
@@ -134,7 +140,7 @@ async function positions(formId: string) {
 /** What core rankEntries says the stored positions should be. */
 async function expected(formId: string): Promise<Map<string, number>> {
   const rows = await entries(formId);
-  const boost = (await state(formId))?.referralBoost ?? 0;
+  const order = orderOf((await state(formId))?.referralBoost ?? null);
   const ranked: RankedEntry[] = rows.map((r) => ({
     id: r.id,
     joinSeq: r.joinSeq,
@@ -142,7 +148,7 @@ async function expected(formId: string): Promise<Map<string, number>> {
     referredBy: r.referredBy,
     counted: r.referralCountedAt !== null,
   }));
-  return rankEntries(ranked, boost);
+  return rankEntries(ranked, order);
 }
 
 async function stored(formId: string): Promise<Map<string, number>> {
@@ -213,27 +219,43 @@ describe("positions", () => {
     expect((await entry(f, "r@example.test")).position).toBe(7);
     await confirm(f, invitee.token);
     await recalc(wsA, f.id);
-    // r: 7 - 5 = 2, a tie with b, who joined first.
-    expect(await positions(f.id)).toEqual({ a: 1, b: 2, c: 4, d: 5, e: 6, f: 7, r: 3, i: 8 });
+    expect(await positions(f.id)).toEqual({ r: 1, a: 2, b: 3, c: 4, d: 5, e: 6, f: 7, i: 8 });
     expect(await stored(f.id)).toEqual(await expected(f.id));
   });
 
-  it("follow the waitlist's boost, 0 to 100", async () => {
+  it("follow the waitlist's order, whichever way it is switched", async () => {
     const f = await liveWaitlist(wsA);
     for (const n of ["a", "b", "c"]) await member(f, `${n}@example.test`);
     const r = await member(f, "r@example.test");
     await member(f, "i@example.test", r.ref);
-    const boost = async (n: number) => {
-      await db.update(waitlist).set({ referralBoost: n }).where(eq(waitlist.formId, f.id));
+    const placeWith = async (order: WaitlistOrder) => {
+      const before = (await state(f.id))?.positionsVersion ?? 0;
+      expect(await setWaitlistOrder(wsA, db, f.id, order)).toBe(true);
+      const after = (await state(f.id))?.positionsVersion ?? 0;
       await recalc(wsA, f.id);
-      return (await entry(f, "r@example.test")).position;
+      return [(await entry(f, "r@example.test")).position, after - before];
     };
-    expect(await boost(0)).toBe(4);
-    expect(await boost(1)).toBe(4); // 4 - 1 = 3, a tie with c, who joined first
-    expect(await boost(2)).toBe(3);
-    expect(await boost(100)).toBe(1); // a score below zero
-    await expect(boost(101)).rejects.toThrow();
-    await expect(boost(-1)).rejects.toThrow();
+    expect(await placeWith("joined")).toEqual([4, 1]); // marked as changed, for the job
+    expect(await placeWith("friends")).toEqual([1, 1]);
+    expect(await placeWith("friends")).toEqual([1, 0]); // the same again: nothing to do
+  });
+
+  it("keep an order chosen before anyone joined", async () => {
+    const f = await liveWaitlist(wsA);
+    expect(await setWaitlistOrder(wsA, db, f.id, "joined")).toBe(true);
+    await member(f, "a@example.test");
+    const r = await member(f, "r@example.test");
+    await member(f, "i@example.test", r.ref);
+    await recalc(wsA, f.id);
+    expect(await positions(f.id)).toEqual({ a: 1, r: 2, i: 3 });
+  });
+
+  it("cannot be switched from another workspace", async () => {
+    const f = await liveWaitlist(wsA);
+    await member(f, "a@example.test");
+    const before = await state(f.id);
+    expect(await setWaitlistOrder(wsB, db, f.id, "joined")).toBe(false);
+    expect(await state(f.id)).toEqual(before);
   });
 
   it("do not count refused referrals (own inbox)", async () => {
@@ -343,13 +365,13 @@ describe("changes and the debounced job", () => {
     expect(await positions(f.id)).toEqual({ a: 1, b: 2 });
   });
 
-  it("deleting a confirmed invitee's response takes their boost away", async () => {
+  it("deleting a confirmed invitee's response takes their referrer's place away", async () => {
     const f = await liveWaitlist(wsA);
     for (const n of ["a", "b", "c", "d", "e", "f"]) await member(f, `${n}@example.test`);
     const r = await member(f, "r@example.test");
     const i = await member(f, "i@example.test", r.ref);
     await recalc(wsA, f.id);
-    expect((await entry(f, "r@example.test")).position).toBe(3);
+    expect((await entry(f, "r@example.test")).position).toBe(1);
     const before = (await state(f.id))?.positionsVersion ?? 0;
     expect(await deleteSubmissions(wsA, db, f.id, [i.submissionId])).toBe(1);
     expect((await state(f.id))?.positionsVersion).toBe(before + 1); // the trigger

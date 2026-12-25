@@ -183,8 +183,7 @@ describe("an unlocked signup's email", () => {
   it("carries one link, which confirms it, and the owner sees it wait until then", async () => {
     const { userId, ws } = await person();
     const f = await liveWaitlist(ws);
-    const held = async () =>
-      (await readWaitlistPage(ws, db, { formId: f.id, limit: 10, leaders: 5 }))?.held;
+    const held = async () => (await readWaitlistPage(ws, db, { formId: f.id, limit: 10 }))?.held;
     await unlocked(f, userId, "ada@example.test");
     expect(await held()).toBe(1);
     expect(await due(userId)).toBe(true);
@@ -222,7 +221,7 @@ describe("an unlocked signup's email", () => {
     await joinedAt(daysAgo(HELD_EMAIL_DAYS + 1));
     expect(await due(userId)).toBe(false);
     expect(await send(userId)).toBeNull();
-    expect((await readWaitlistPage(ws, db, { formId: f.id, limit: 10, leaders: 5 }))?.held).toBe(0);
+    expect((await readWaitlistPage(ws, db, { formId: f.id, limit: 10 }))?.held).toBe(0);
   });
 });
 

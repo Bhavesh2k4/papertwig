@@ -5,6 +5,7 @@
 
 import { shareLinks } from "./form-access.ts";
 import { VERIFY_PATH, VERIFY_TOKEN_PATTERN } from "./waitlist.ts";
+import type { WaitlistOrder } from "./waitlist-position.ts";
 
 /**
  * The query name that carries the link's token. Cloudflare's invocation logs blank values
@@ -48,8 +49,8 @@ export function statusShareLinks(url: string, text: string) {
 }
 
 export type ReferralProgress = {
-  /** Places a counted referral is worth on this waitlist (0 turns it off). */
-  boost: number;
+  /** Whether friends move people up on this waitlist, or it is first come, first served. */
+  order: WaitlistOrder;
   /** Friends who joined through the link and counted (confirmed, not refused). */
   counted: number;
   /** Friends who joined through the link and have not confirmed yet. */
@@ -57,21 +58,18 @@ export type ReferralProgress = {
 };
 
 const friends = (n: number) => (n === 1 ? "1 friend" : `${n} friends`);
-const places = (n: number) => (n === 1 ? "1 place" : `${n} places`);
 
 /** The status page's lines about referrals, in order; none is empty. */
-export function progressLines({ boost, counted, pending }: ReferralProgress): string[] {
+export function progressLines({ order, counted, pending }: ReferralProgress): string[] {
   const lines: string[] = [];
   if (counted === 0) lines.push("No friends have joined through your link yet.");
-  else if (boost === 0) lines.push(`${friends(counted)} joined through your link.`);
-  else
-    lines.push(
-      `${friends(counted)} joined through your link: you moved up ${places(boost * counted)}.`,
-    );
+  else lines.push(`${friends(counted)} joined through your link.`);
   if (pending > 0)
     lines.push(
       `${friends(pending)} joined but ${pending === 1 ? "hasn't" : "haven't"} confirmed yet.`,
     );
-  if (boost > 0) lines.push(`Each friend who joins and confirms moves you up ${places(boost)}.`);
+  if (order === "friends") {
+    lines.push("Whoever brings the most friends gets in first. A friend counts once they confirm.");
+  }
   return lines;
 }

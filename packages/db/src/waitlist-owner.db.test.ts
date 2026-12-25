@@ -2,7 +2,7 @@ import { importSealKey } from "@papertwig/core";
 import { isDisposableEmail } from "@papertwig/core/disposable-email";
 import { templateForm } from "@papertwig/core/form-templates";
 import { hashVerifyToken, newVerifyToken } from "@papertwig/core/waitlist";
-import { type ExportEntry, LEADERBOARD_SIZE } from "@papertwig/core/waitlist-owner";
+import { type ExportEntry, FRIENDS_SHOWN } from "@papertwig/core/waitlist-owner";
 import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
@@ -29,8 +29,8 @@ import {
 import { recalculatePositions } from "./waitlist-position.ts";
 import { ensureWorkspace } from "./workspace.ts";
 
-// Phase 4 slice 6: the owner's list (waitlist order, paged), counts, the referral
-// leaderboard, the export and removing an entry. A plain form and another workspace's
+// Phase 4 slice 6: the owner's list (waitlist order, paged), counts, the
+// export and removing an entry. A plain form and another workspace's
 // waitlist read as not found. Fixtures as in waitlist-status.db.test.ts.
 
 const key = await importSealKey(btoa(String.fromCharCode(...new Uint8Array(32).fill(7))));
@@ -117,7 +117,7 @@ async function member(f: Live, email: string, ref: string | null = null, name = 
 
 const recalc = (f: Live) => db.transaction((tx) => recalculatePositions(tx, f.ws, f.id));
 const page = (ws: WorkspaceId, formId: string, after?: number, limit = 50) =>
-  readWaitlistPage(ws, db, { formId, after, limit, leaders: LEADERBOARD_SIZE });
+  readWaitlistPage(ws, db, { formId, after, limit });
 
 async function version(f: Live): Promise<number> {
   const [row] = await db
@@ -150,7 +150,12 @@ describe("the list", () => {
     await recalc(f);
 
     const first = await page(wsA, f.id, undefined, 3);
-    expect(first).toMatchObject({ joined: 5, confirmed: 3, boost: 5, form: { live: true } });
+    expect(first).toMatchObject({
+      joined: 5,
+      confirmed: 3,
+      order: "friends",
+      form: { live: true },
+    });
     expect(first?.rows.map((r) => [r.email, r.position, r.counted, r.pending])).toEqual([
       ["ada@example.test", 1, 1, 1],
       ["cy@example.test", 2, 0, 0],
@@ -163,6 +168,38 @@ describe("the list", () => {
       ["di@example.test", null, null],
     ]);
     expect(second?.next).toBeNull();
+  });
+
+  it("finds people by part of their email, in the same order and a page at a time", async () => {
+    const f = await liveForm(wsA);
+    await member(f, "ann@example.test");
+    const bo = await member(f, "bo_1@example.test");
+    await member(f, "annie@example.test", bo.code);
+    await join(f, "joann@example.test");
+    await recalc(f);
+    const find = async (q: string, after?: number, limit = 50, ws = wsA) => {
+      const p = await readWaitlistPage(ws, db, { formId: f.id, after, q, limit });
+      return p && { emails: p.rows.map((r) => r.email), next: p.next, joined: p.joined };
+    };
+    const first = await find("ANN", undefined, 2);
+    // Places are the whole list's (bo is first), and the counts still say how many joined.
+    expect(first).toMatchObject({
+      emails: ["ann@example.test", "annie@example.test"],
+      joined: 4,
+    });
+    expect(await find("ANN", first?.next ?? undefined, 2)).toMatchObject({
+      emails: ["joann@example.test"],
+      next: null,
+    });
+    // The tab's pages: past the first `skip`, with how many match in all.
+    const second = await readWaitlistPage(wsA, db, { formId: f.id, skip: 2, q: "ann", limit: 2 });
+    expect(second).toMatchObject({ matched: 3, joined: 4, next: null });
+    expect(second?.rows.map((r) => r.email)).toEqual(["joann@example.test"]);
+    expect((await page(wsA, f.id))?.matched).toBe(4);
+    expect((await find("o_1"))?.emails).toEqual(["bo_1@example.test"]);
+    expect((await find("n_"))?.emails).toEqual([]); // not a wildcard
+    expect((await find("%"))?.emails).toEqual([]);
+    expect(await find("ann", undefined, 50, wsB)).toBeNull();
   });
 
   it("puts confirmed but not yet placed entries with the waiting, in joining order", async () => {
@@ -180,7 +217,7 @@ describe("the list", () => {
 
   it("gives an empty page after an entry that is gone, and one for an empty waitlist", async () => {
     const f = await liveForm(wsA);
-    expect(await page(wsA, f.id)).toMatchObject({ joined: 0, confirmed: 0, rows: [], leaders: [] });
+    expect(await page(wsA, f.id)).toMatchObject({ joined: 0, confirmed: 0, rows: [] });
     expect(await page(wsA, f.id, 99)).toMatchObject({ rows: [], next: null });
   });
 
@@ -193,43 +230,6 @@ describe("the list", () => {
     expect(await findWaitlistExport(wsA, db, theirs.id)).toBeNull();
     expect(await findWaitlistExport(wsA, db, plain.id)).toBeNull();
     expect((await readWaitlistExportBatch(wsA, db, theirs.id, 0, 10)).entries).toEqual([]);
-  });
-});
-
-describe("the leaderboard", () => {
-  it("ranks by counted, then still to confirm, then who joined first", async () => {
-    const f = await liveForm(wsA);
-    const ada = await member(f, "ada@example.test");
-    const bo = await member(f, "bo@example.test");
-    const cy = await member(f, "cy@example.test");
-    const di = await member(f, "di@example.test");
-    await member(f, "ada1@example.test", ada.code);
-    await member(f, "bo1@example.test", bo.code);
-    await member(f, "bo2@example.test", bo.code);
-    await member(f, "cy1@example.test", cy.code); // tie with ada on counted
-    await join(f, "cy2@example.test", cy.code); // cy also has one to confirm
-    await member(f, "di+again@example.test", di.code); // di's own inbox: refused
-    const p = await page(wsA, f.id);
-    expect(p?.leaders.map((l) => [l.email, l.counted, l.pending])).toEqual([
-      ["bo@example.test", 2, 0],
-      ["cy@example.test", 1, 1],
-      ["ada@example.test", 1, 0],
-    ]);
-    expect(p?.rows.find((r) => r.email === "di@example.test")).toMatchObject({
-      counted: 0,
-      pending: 0,
-    });
-  });
-
-  it("stops at its size", async () => {
-    const f = await liveForm(wsA);
-    for (let i = 0; i < LEADERBOARD_SIZE + 2; i++) {
-      const r = await member(f, `r${i}@example.test`);
-      await join(f, `f${i}@example.test`, r.code);
-    }
-    const p = await page(wsA, f.id);
-    expect(p?.leaders).toHaveLength(LEADERBOARD_SIZE);
-    expect(p?.leaders[0]?.email).toBe("r0@example.test");
   });
 });
 
@@ -287,7 +287,7 @@ describe("removing an entry", () => {
     await recalc(f);
     const before = await version(f);
 
-    expect(await removeWaitlistEntry(wsA, db, f.id, bo.id)).toBe(true);
+    expect(await removeWaitlistEntry(wsA, db, f.id, bo.id)).toBe(1);
     expect(await version(f)).toBeGreaterThan(before);
     const left = await db
       .select({ id: submission.id })
@@ -308,25 +308,75 @@ describe("removing an entry", () => {
       .from(waitlistEntry)
       .where(eq(waitlistEntry.id, cy.id));
     expect(cyRow?.by).toBeNull();
-    expect(p?.leaders).toEqual([]);
 
     // The same email can join again, as a new entry at the back.
     const again = await join(f, "bo@example.test");
     expect(again.id).not.toBe(bo.id);
   });
 
-  it("is false the second time, and for another form's or workspace's entry", async () => {
+  it("is 0 the second time, and for another form's or workspace's entry", async () => {
     const f = await liveForm(wsA);
     const other = await liveForm(wsA);
     const theirs = await liveForm(wsB);
     const ada = await member(f, "ada@example.test");
     const bea = await member(theirs, "bea@example.test");
-    expect(await removeWaitlistEntry(wsA, db, other.id, ada.id)).toBe(false);
-    expect(await removeWaitlistEntry(wsA, db, theirs.id, bea.id)).toBe(false);
-    expect(await removeWaitlistEntry(wsA, db, f.id, bea.id)).toBe(false);
+    expect(await removeWaitlistEntry(wsA, db, other.id, ada.id)).toBe(0);
+    expect(await removeWaitlistEntry(wsA, db, theirs.id, bea.id)).toBe(0);
+    expect(await removeWaitlistEntry(wsA, db, f.id, bea.id)).toBe(0);
     expect((await page(wsB, theirs.id))?.joined).toBe(1);
-    expect(await removeWaitlistEntry(wsA, db, f.id, ada.id)).toBe(true);
-    expect(await removeWaitlistEntry(wsA, db, f.id, ada.id)).toBe(false);
+    expect(await removeWaitlistEntry(wsA, db, f.id, ada.id)).toBe(1);
+    expect(await removeWaitlistEntry(wsA, db, f.id, ada.id)).toBe(0);
+  });
+
+  it("takes the people they invited too when asked, but nobody who joined since", async () => {
+    const f = await liveForm(wsA);
+    const ada = await member(f, "ada@example.test");
+    const ravi = await member(f, "ravi@example.test", ada.code);
+    const meera = await member(f, "meera@example.test", ravi.code);
+    await join(f, "ravi+2@example.test", ravi.code); // his own inbox: refused, still his
+    await member(f, "sam@example.test", meera.code); // invited by Meera, not by Ravi
+    await recalc(f);
+    const shown = (await page(wsA, f.id))?.rows.find((r) => r.id === ravi.id);
+    expect(shown).toMatchObject({
+      referredBy: "ada@example.test",
+      invited: 2,
+      counted: 1,
+      friends: [
+        { email: "meera@example.test", place: 3, state: "counted" },
+        { email: "ravi+2@example.test", place: null, state: "to_confirm" },
+      ],
+    });
+    await member(f, "late@example.test", ravi.code); // joined after the page was opened
+
+    expect(await removeWaitlistEntry(wsB, db, f.id, ravi.id, shown?.lastSeq)).toBe(0);
+    expect(await removeWaitlistEntry(wsA, db, f.id, ravi.id, shown?.lastSeq)).toBe(3);
+    await recalc(f);
+    const p = await page(wsA, f.id);
+    expect(p?.rows.map((r) => [r.email, r.position, r.referredBy])).toEqual([
+      ["ada@example.test", 1, null],
+      ["sam@example.test", 2, null],
+      ["late@example.test", 3, null],
+    ]);
+  });
+
+  it("shows only the first few of many friends", async () => {
+    const f = await liveForm(wsA);
+    const ada = await member(f, "ada@example.test");
+    for (let i = 0; i < FRIENDS_SHOWN + 2; i++) await join(f, `f${i}@example.test`, ada.code);
+    const row = (await page(wsA, f.id))?.rows.find((r) => r.id === ada.id);
+    expect(row?.invited).toBe(FRIENDS_SHOWN + 2);
+    expect(row?.friends).toHaveLength(FRIENDS_SHOWN);
+    expect(row?.friends[0]).toEqual({ email: "f0@example.test", place: null, state: "to_confirm" });
+  });
+
+  it("says which friends never count: a second address of the same inbox", async () => {
+    const f = await liveForm(wsA);
+    const di = await member(f, "di@example.test");
+    await member(f, "di+again@example.test", di.code);
+    await recalc(f);
+    const row = (await page(wsA, f.id))?.rows.find((r) => r.id === di.id);
+    expect(row).toMatchObject({ counted: 0, pending: 0, invited: 1 });
+    expect(row?.friends).toEqual([{ email: "di+again@example.test", place: 2, state: "refused" }]);
   });
 
   it("works when the response was moved to Spam", async () => {
@@ -334,7 +384,7 @@ describe("removing an entry", () => {
     const ada = await member(f, "ada@example.test");
     expect(await markSubmissionsSpam(wsA, db, f.id, [ada.submissionId])).toBe(1);
     expect((await page(wsA, f.id))?.joined).toBe(1);
-    expect(await removeWaitlistEntry(wsA, db, f.id, ada.id)).toBe(true);
+    expect(await removeWaitlistEntry(wsA, db, f.id, ada.id)).toBe(1);
     expect((await page(wsA, f.id))?.joined).toBe(0);
   });
 });
@@ -381,7 +431,6 @@ describe("10,000 entries", () => {
     );
     expect(first).toMatchObject({ joined: 10000, confirmed: 9000 });
     expect(first?.rows).toHaveLength(50);
-    expect(first?.leaders).toHaveLength(LEADERBOARD_SIZE);
     expect(middle?.rows).toHaveLength(50);
     expect(out.entries).toHaveLength(10000);
     expect(new Set(out.entries.map((e) => e.refCode)).size).toBe(10000);
