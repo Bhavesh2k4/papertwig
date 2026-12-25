@@ -111,6 +111,11 @@
   --tool-ink: var(--foreground); /* tool-coloured text and links on paper */
   --tool-tint: var(--muted); /* quiet tile behind a tool's icon, only there */
 
+  /* A customer's form only (core form-theme.ts): what its owner may colour apart. */
+  --question: var(--foreground); /* questions and titles */
+  --answer: var(--foreground); /* what visitors type and pick */
+  --button-ink: var(--primary); /* an outline button's edge and words */
+
   /* Fixed artwork colours, used only where named. */
   --stone: #f7f6f4; /* the signed-out pages and the 404: the page (torn-card.css) */
   --torn-edge: #dedbd4; /* there too: the sheet behind the torn card */
@@ -165,7 +170,9 @@
 
 /* The app's look (DESIGN.md, "The standard"): sign-in's stone paper, neutral edges and 4px
    corners. The app's <html> asks for it; the pages Worker never does, so customers' published
-   pages keep the values above. */
+   pages keep the values above. The builder's controls on a customer's form carry
+   "customer-look app-look": the first drops the form's own colours, the second is this. */
+.app-look,
 :root[data-look="stone"] {
   --background: var(--stone);
   --secondary: #eeedea;

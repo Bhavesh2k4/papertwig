@@ -24,6 +24,9 @@
 /* Light only in V1. dark: utilities apply only under a .dark class we never set, so the
    visitor's system dark mode cannot restyle components (a test bans dark: classes too). */
 @custom-variant dark (&:where(.dark, .dark *));
+/* A customer's form with typed answers in boxes, or everything centred (ui form/stage.tsx). */
+@custom-variant boxed (&:where([data-answers="box"] *));
+@custom-variant centred (&:where([data-align="centre"] *));
 
 @theme inline {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
@@ -88,6 +91,9 @@
   --color-tool-border: var(--tool-border);
   --color-tool-ink: var(--tool-ink);
   --color-tool-tint: var(--tool-tint);
+  --color-question: var(--question);
+  --color-answer: var(--answer);
+  --color-button-ink: var(--button-ink);
 
   --color-blue-50: var(--blue-50);
   --color-blue-100: var(--blue-100);
@@ -261,11 +267,3 @@
   }
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: see above */
-
-/* An ending's confetti (src/form/confetti.tsx): falls past the bottom of the screen. */
-@keyframes pt-confetti {
-  to {
-    transform: translate(var(--drift), 110vh) rotate(var(--spin));
-    opacity: 0.6;
-  }
-}

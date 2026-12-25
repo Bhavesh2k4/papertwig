@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { FORM_FONT_KEYS, FORM_FONTS, THEME_PRESETS } from "@papertwig/core/form-theme";
+import { THEME_PRESETS } from "@papertwig/core/form-look";
+import { FORM_FONT_KEYS, FORM_FONTS, type FormTheme } from "@papertwig/core/form-theme";
 import { describe, expect, it } from "vitest";
-import { themeStyle } from "./theme-style";
+import { themeStyle, themeStyleOf } from "./theme-style";
 
 const uiRoot = join(import.meta.dirname, "..", "..");
 const repoRoot = join(uiRoot, "..", "..");
@@ -17,13 +18,16 @@ const themeCss = ["tokens.css", "theme.css"]
 const firstFamily = (family: string) => family.split(",")[0]?.trim().replaceAll('"', "") ?? "";
 const base = { layout: "single" as const, questions: [] };
 
+/** Loaded by theme.css, for the site itself. */
+const SITE_FONTS: string[] = ["inter", "bricolage-grotesque"];
+
 describe("form fonts", () => {
   // Each choice's family must be the one its @fontsource package declares, or the browser
   // silently falls back to a system font.
   it.each(FORM_FONT_KEYS)("%s names the family its CSS declares", (key) => {
     const family = firstFamily(FORM_FONTS[key].family);
     const pkg = `@fontsource-variable/${key}`;
-    const imported = key === "inter" ? themeCss : formFontsCss;
+    const imported = SITE_FONTS.includes(key) ? themeCss : formFontsCss;
     expect(imported).toContain(`@import "${pkg}";`);
     const css = readFileSync(require.resolve(`${pkg}/index.css`), "utf8");
     expect(css).toContain(`font-family: '${family}'`);
@@ -32,7 +36,7 @@ describe("form fonts", () => {
   it("form-fonts.css imports only the listed fonts, never from Google", () => {
     const imports = [...formFontsCss.matchAll(/@import "([^"]+)";/g)].map((m) => m[1]);
     expect(imports.sort()).toEqual(
-      FORM_FONT_KEYS.filter((k) => k !== "inter")
+      FORM_FONT_KEYS.filter((k) => !SITE_FONTS.includes(k))
         .map((k) => `@fontsource-variable/${k}`)
         .sort(),
     );
@@ -48,7 +52,7 @@ describe("themeStyle", () => {
   });
 
   it("sets theme.css's custom properties and the font", () => {
-    const p = THEME_PRESETS[0];
+    const p = THEME_PRESETS[0]?.look;
     if (!p) throw new Error("no presets");
     const style = themeStyle({
       ...base,
@@ -75,6 +79,33 @@ describe("themeStyle", () => {
 
 // form-theme.ts keeps the error red readable on every surface but not on its own soft
 // fills, so a themed page must not draw any (the destructive button and badge).
+describe("what a theme sets besides colours", () => {
+  const styleOf = (theme: FormTheme) => (themeStyleOf(theme) ?? {}) as Record<string, string>;
+
+  it("runs a gradient from the background, and none under a picture", () => {
+    const theme = { background: "#ffe3d1", gradient: "#ffc2b0" };
+    expect(styleOf(theme).backgroundImage).toBe("linear-gradient(170deg, #ffe3d1, #ffc2b0)");
+    const picture = { imageId: crypto.randomUUID() };
+    expect(styleOf({ ...theme, picture }).backgroundImage).toBeUndefined();
+  });
+
+  it("gives titles a font of their own only when it differs", () => {
+    expect(styleOf({ headingFont: "lora" })["--heading-font"]).toBe(FORM_FONTS.lora.family);
+    expect(styleOf({ font: "lora", headingFont: "lora" })["--heading-font"]).toBeUndefined();
+    expect(styleOf({ headingFont: "inter" })["--heading-font"]).toBeUndefined();
+    // Inter titles over another font still say so.
+    expect(styleOf({ font: "lora", headingFont: "inter" })["--heading-font"]).toBe(
+      FORM_FONTS.inter.family,
+    );
+  });
+
+  it("sets corners tokens.css has, and the text size", () => {
+    for (const corners of ["sharp", "round"] as const)
+      for (const name of Object.keys(styleOf({ corners }))) expect(themeCss).toContain(`${name}:`);
+    expect(styleOf({ size: "lg" })["--text-scale"]).toBe("1.175");
+  });
+});
+
 describe("themed pages draw no red fills", () => {
   const dirs = [
     join(uiRoot, "src", "form"),
