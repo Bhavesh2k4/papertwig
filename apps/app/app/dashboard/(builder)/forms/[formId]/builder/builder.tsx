@@ -7,7 +7,7 @@
 // FormDraft and returns the problems that would stop a publish.
 
 import type { FormDefinition, FormProblem } from "@papertwig/core";
-import { settingsOf, withPlan } from "@papertwig/core/form-access";
+import { withPlan } from "@papertwig/core/form-access";
 import type { FormKind } from "@papertwig/core/form-templates";
 import type { PlanKey } from "@papertwig/core/plans";
 import type { QrStyle } from "@papertwig/core/qr-rules";
@@ -122,7 +122,7 @@ export function Builder({
   );
   const onPlace = (place: Place) => {
     if (!place) return;
-    if (place.kind === "settings") return setTab("settings");
+    if (!("id" in place)) return setTab(place.kind);
     setSelected(place);
     setTab("build");
   };
@@ -198,15 +198,10 @@ export function Builder({
                 openHref={`/dashboard/forms/${id}/open`}
                 name={doc.name}
                 live={live !== null}
-                status={
-                  <LiveStatus
-                    url={url}
-                    openHref={`/dashboard/forms/${id}/open`}
-                    live={live}
-                    stopped={stopped}
-                  />
-                }
-                embedSites={settingsOf(doc.draft).embedSites}
+                status={<LiveStatus live={live} stopped={stopped} />}
+                draft={doc.draft}
+                edit={edit}
+                plan={plan}
                 qrStyle={qrStyle}
               />
             )}

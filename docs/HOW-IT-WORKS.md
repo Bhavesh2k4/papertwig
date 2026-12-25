@@ -115,14 +115,15 @@ No plan limits how many emails go out in a month.
     Pro; the owner writes the thank-you: sender's name, who gets replies, subject and text, with @
     for the form's name or an answer), Access (accept responses, close on a date, limit responses; password, one response per
     person; embedding on any website or only those listed), Hidden fields
-    (type a value, copy the link that carries it) and variables (numbers the answers change), Link preview (title, share image, favicon), Webhooks (which webhooks
+    (type a value, copy the link that carries it) and variables (numbers the answers change), Webhooks (which webhooks
     send this form).
   - **Publish:** checks the draft; problems are listed and stop it. Publishing makes the
     page live at its link. Editing after that changes only the draft until you publish
     again; old responses keep the version they answered.
-  - **Share:** the link (copy, open), inline and popup embed code with **How embedding
-    works** (opens the docs in a new tab), the QR code (download SVG or PNG; a designer for
-    colours, logo and caption).
+  - **Share:** three sections. Link (copy, open, send with X, LinkedIn, Facebook, WhatsApp or
+    Email, and its preview: title, description, share image, favicon), Embed (the code for the form in the page or behind a button, with **How embedding
+    works**, which opens the docs in a new tab) and QR code (download as PNG or SVG; ready-made
+    designs, shapes, colours, a caption, and a logo in the middle or as the whole code).
 - **Deleting a form** takes its page down and deletes its responses and files.
 
 ## A visitor filling in a form

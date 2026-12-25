@@ -3,8 +3,11 @@
 import type { FormDefinition, FormProblem } from "@papertwig/core";
 import { TriangleAlertIcon } from "lucide-react";
 
-/** What a problem opens: a question, an ending, or the Settings tab. */
-export type Place = { kind: "question" | "ending"; id: string } | { kind: "settings" } | null;
+/** What a problem opens: a question, an ending, or the Settings or Share tab. */
+export type Place =
+  | { kind: "question" | "ending"; id: string }
+  | { kind: "settings" | "share" }
+  | null;
 
 /** Where a problem is, in words, and what to open to fix it. */
 export function placeOf(
@@ -28,8 +31,8 @@ export function placeOf(
   if (head === "variables" || head === "hiddenFields")
     return { where: "Hidden fields & variables", place: { kind: "settings" } };
   if (head === "settings") {
-    const where = path[1] === "preview" ? "Link preview" : "Settings";
-    return { where, place: { kind: "settings" } };
+    if (path[1] === "preview") return { where: "Link preview", place: { kind: "share" } };
+    return { where: "Settings", place: { kind: "settings" } };
   }
   return { where: "Form", place: null };
 }

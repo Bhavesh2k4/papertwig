@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { type Download, expect, type Page, test } from "@playwright/test";
 import {
   PLAIN_QR,
+  QR_CELLS,
   QR_CORNERS,
   QR_DOTS,
   QR_PRESETS,
@@ -65,6 +66,38 @@ async function downloaded(download: Download): Promise<Buffer> {
 
 const preview = (page: Page) => page.getByRole("img", { name: /^QR code for / });
 
+/** The Share tab's QR code section. */
+async function openQr(page: Page) {
+  await page
+    .getByRole("navigation", { name: "Share" })
+    .getByRole("button", { name: "QR code" })
+    .click();
+}
+
+/** A made-up round badge on a see-through background, in two colours. */
+const badge = (page: Page) =>
+  page.evaluate((size) => {
+    const c = document.createElement("canvas");
+    c.width = size * 4;
+    c.height = size * 4;
+    const x = c.getContext("2d");
+    if (!x) throw new Error("no canvas");
+    x.scale(size / 24, size / 24);
+    x.fillStyle = "#1d5fd0";
+    x.beginPath();
+    x.arc(48, 48, 46, 0, 7);
+    x.fill();
+    x.fillStyle = "#ffb300";
+    x.fillRect(30, 26, 36, 44);
+    const small = document.createElement("canvas");
+    small.width = size;
+    small.height = size;
+    const s = small.getContext("2d");
+    if (!s) throw new Error("no canvas");
+    s.drawImage(c, 0, 0, size, size);
+    return { data: c.toDataURL("image/png"), cells: [...s.getImageData(0, 0, size, size).data] };
+  }, QR_CELLS);
+
 test("every design the designer offers scans, with and without a logo or caption", async ({
   page,
 }) => {
@@ -112,45 +145,55 @@ test("every design the designer offers scans, with and without a logo or caption
   expect(failed).toEqual([]);
 });
 
+test("a logo as the whole code scans, in every shape it offers", async ({ page }) => {
+  const scan = await decoder(page);
+  const { data, cells } = await badge(page);
+  const url = "https://acme-studio.papertwig.link/early-access-waitlist-2027";
+  const failed: string[] = [];
+  for (const dots of ["square", "dots"] as const) {
+    for (const corners of QR_CORNERS) {
+      for (const pixels of [300, 1024, 2048]) {
+        const style = { ...PLAIN_QR, dots, corners, logoFill: true, caption: "Scan me" };
+        const { svg } = renderQrSvg(url, style, { logo: data, cells, pixels });
+        if ((await scan(svgSrc(svg))) !== url) failed.push(`${dots}/${corners}/${pixels}`);
+      }
+    }
+  }
+  expect(failed).toEqual([]);
+});
+
 test("a published form's Share tab has a plain QR code to download as SVG and PNG", async ({
   page,
 }) => {
   await signIn(page);
-  const { host, formUrl: builder } = await newForm(page, "QR form");
+  const { host } = await newForm(page, "QR form");
   await addQuestion(page, "Email", "Your email");
   await openTab(page, "Share");
+  await openQr(page);
   await expect(page.getByText("Publish the form to get a QR code for its link.")).toBeVisible();
   await expect(preview(page)).toHaveCount(0);
 
   await publish(page);
-  // "Open the form" goes through the app (Phase 5 slice 7); the code holds the live address.
   const formUrl = `${host}/qr-form`;
-  await expect(page.getByRole("link", { name: /^Open the form/ })).toHaveAttribute(
-    "href",
-    `${new URL(builder).pathname}/open`,
-  );
   await expect(preview(page)).toHaveAttribute("alt", `QR code for ${formUrl}`);
   // The plain code, with the designer next to it.
   await expect(page.getByRole("button", { name: "Save design" })).toBeDisabled();
   await expect(page.getByLabel("Dot colour")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to plain" })).toHaveCount(0);
 
   const scan = await decoder(page);
   expect(await scan((await preview(page).getAttribute("src")) ?? "")).toBe(formUrl);
 
-  const [svgFile] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: "Download SVG" }).click(),
-  ]);
+  const download = page.getByRole("button", { name: "Download", exact: true });
+  await page.getByLabel("File", { exact: true }).selectOption("svg");
+  const [svgFile] = await Promise.all([page.waitForEvent("download"), download.click()]);
   expect(svgFile.suggestedFilename()).toBe("qr-form-qr.svg");
   const svg = (await downloaded(svgFile)).toString("utf8");
   expect(svg).toContain('fill="#000000"');
   expect(await scan(svgSrc(svg))).toBe(formUrl);
 
-  await page.getByLabel("PNG size").selectOption("2048");
-  const [pngFile] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: "Download PNG" }).click(),
-  ]);
+  await page.getByLabel("File", { exact: true }).selectOption("png-2048");
+  const [pngFile] = await Promise.all([page.waitForEvent("download"), download.click()]);
   expect(pngFile.suggestedFilename()).toBe("qr-form-qr.png");
   const png = await downloaded(pngFile);
   expect(png.subarray(1, 4).toString("ascii")).toBe("PNG");
@@ -158,13 +201,10 @@ test("a published form's Share tab has a plain QR code to download as SVG and PN
   expect(await scan(`data:image/png;base64,${png.toString("base64")}`)).toBe(formUrl);
 
   // By keyboard, with a visible focus ring.
-  await page.getByRole("button", { name: "Download SVG" }).focus();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Download PNG" })).toBeFocused();
-  await expect(page.getByRole("button", { name: "Download PNG" })).not.toHaveCSS(
-    "box-shadow",
-    "none",
-  );
+  await page.getByLabel("File", { exact: true }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(download).toBeFocused();
+  await expect(download).not.toHaveCSS("box-shadow", "none");
 
   for (const [name, size] of [
     ["phone", PHONE],
@@ -187,6 +227,7 @@ test("a saved design is drawn, and Back to plain undoes it", async ({ page }) =>
     JSON.stringify(ink),
   ]);
   await page.goto(`${builder}?tab=share`);
+  await openQr(page);
   const src = async () => decodeURIComponent((await preview(page).getAttribute("src")) ?? "");
   expect(await src()).toContain("#111679");
   await page.getByRole("button", { name: "Back to plain" }).click();
@@ -196,6 +237,49 @@ test("a saved design is drawn, and Back to plain undoes it", async ({ page }) =>
       query<{ s: unknown }>("select qr_style as s from form where id = $1", [formIdOf(builder)]),
     )
     .toEqual([{ s: null }]);
+});
+
+test("a logo fills the whole code, in its own colour, and is saved that way", async ({ page }) => {
+  await signIn(page);
+  const { host, formUrl: builder } = await newForm(page, "Badge");
+  await addQuestion(page, "Email", "Your email");
+  await publish(page);
+  await openTab(page, "Share");
+  await openQr(page);
+  const { data } = await badge(page);
+  const buffer = Buffer.from(data.split(",")[1] ?? "", "base64");
+  const picker = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Upload logo" }).click();
+  await (await picker).setFiles({ name: "badge.png", mimeType: "image/png", buffer });
+  const src = async () => decodeURIComponent((await preview(page).getAttribute("src")) ?? "");
+  await expect.poll(src).toContain("<image ");
+  await page.getByRole("button", { name: "Whole code" }).click();
+  // The dots over a logo are square or round; the code takes the badge's blue.
+  await expect(page.getByRole("button", { name: "Classy" })).toHaveCount(0);
+  await expect(page.getByLabel("Dot colour")).not.toHaveValue("#000000");
+  const scan = await decoder(page);
+  expect(await scan((await preview(page).getAttribute("src")) ?? "")).toBe(`${host}/badge`);
+
+  // The design stays while another section is open, and after saving and a reload.
+  await page
+    .getByRole("navigation", { name: "Share" })
+    .getByRole("button", { name: "Link" })
+    .click();
+  await openQr(page);
+  await page.getByRole("button", { name: "Save design" }).click();
+  await expect(page.getByText("Design saved.")).toBeVisible();
+  const [row] = await query<{ fill: boolean }>(
+    "select (qr_style->>'logoFill')::boolean as fill from form where id = $1",
+    [formIdOf(builder)],
+  );
+  expect(row?.fill).toBe(true);
+  await page.reload();
+  await openQr(page);
+  await expect(page.getByRole("button", { name: "Whole code" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect.poll(src).toContain("<image ");
 });
 
 test("a waitlist's Share tab has its QR code too", async ({ page }) => {
@@ -218,6 +302,7 @@ test("a waitlist's Share tab has its QR code too", async ({ page }) => {
     "href",
     `${new URL(page.url()).pathname}/open`,
   );
+  await openQr(page);
   const scan = await decoder(page);
   expect(await scan((await preview(page).getAttribute("src")) ?? "")).toBe(formUrl);
 });

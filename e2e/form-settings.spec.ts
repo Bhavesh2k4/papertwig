@@ -202,14 +202,13 @@ test("on a phone the settings are a list with no sideways scroll", async ({ page
   expect(right).toBeLessThanOrEqual(PHONE.width);
 });
 
-// Settings › Link preview (Phase 10): what is set shows beside it and in the live page's head.
+// Share › Link, the link preview (Phase 10): what is set shows beside it and in the live page's head.
 test("the link preview is what the live page tells other sites", async ({ page, context }) => {
   await signIn(page);
   await subscribe(page);
   const { host } = await newForm(page, "Visit");
   await addQuestion(page, "Short text", "Your name");
-  await openTab(page, "Settings");
-  await page.getByRole("button", { name: "Link preview" }).click();
+  await openTab(page, "Share");
   const preview = page.getByRole("region", { name: "Preview", exact: true });
 
   // The title starts as the form's name, and goes back to it when left empty.
