@@ -2,6 +2,7 @@
 
 import { Button, buttonVariants } from "@papertwig/ui/components/button";
 import { Input } from "@papertwig/ui/components/input";
+import { ShareMark } from "@papertwig/ui/share-mark";
 import { useEffect, useId, useState } from "react";
 
 // The person's own link on their status page (Phase 4 slice 5): the address to copy, the
@@ -81,20 +82,21 @@ export function SharePanel({ url, text, links }: Props) {
             <a
               key={l.network}
               href={l.href}
+              aria-label="Share by email"
               className={buttonVariants({ variant: "outline", size: "lg" })}
             >
-              Share by email
+              <ShareMark network="Email" />
             </a>
           ) : (
             <a
               key={l.network}
               href={l.href}
               target="_blank"
+              aria-label={`Share on ${l.network} (opens in a new tab)`}
               rel="noopener noreferrer"
               className={buttonVariants({ variant: "outline", size: "lg" })}
             >
-              Share on {l.network}
-              <span className="sr-only"> (opens in a new tab)</span>
+              <ShareMark network={l.network} />
             </a>
           ),
         )}
