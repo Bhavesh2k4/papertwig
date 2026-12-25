@@ -1,25 +1,43 @@
 "use client";
 
+import type { FormDefinition } from "@papertwig/core";
 import { DOCS_LINKS } from "@papertwig/core/docs-links";
 import { embedSnippets } from "@papertwig/core/embed-snippet";
-import { shareLinks } from "@papertwig/core/form-access";
+import { settingsOf } from "@papertwig/core/form-access";
+import type { PlanKey } from "@papertwig/core/plans";
 import type { QrStyle } from "@papertwig/core/qr-rules";
-import { buttonVariants } from "@papertwig/ui/components/button";
-import { ExternalLinkIcon } from "lucide-react";
-import type { ReactNode } from "react";
-import { CopyButton } from "../../../../copy-button";
-import { Group } from "./controls";
-import { QrCode } from "./qr-designer";
+import { statusShareLinks } from "@papertwig/core/waitlist-status";
+import { Button, buttonVariants } from "@papertwig/ui/components/button";
+import { cn } from "@papertwig/ui/lib/utils";
+import { CheckIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
+import type { Edit } from "./builder";
+import { HelpTip } from "./controls";
+import { LinkPreview } from "./link-preview";
+import { QrPanel, useQr } from "./qr-designer";
+import { fieldLook } from "./setting-row";
 
-// The Share tab (builder refresh): the form's link, to copy, open or post, and the HTML to
-// embed it on a site (Phase 5 slice 1), and its QR code (slice 5). Forms and waitlists alike.
+type Section = "link" | "embed" | "qr";
+const SECTIONS: readonly { key: Section; label: string }[] = [
+  { key: "link", label: "Link" },
+  { key: "embed", label: "Embed" },
+  { key: "qr", label: "QR code" },
+];
+
+const box = "overflow-hidden rounded-sm border border-border bg-card";
+
+// The Share tab, in Settings' own look (owner's picks, 2026-12-25): the form's link to copy, open
+// or send and what it shows there, the HTML to embed it on a site (Phase 5 slice 1), and its QR code (slice 5). Forms and
+// waitlists alike.
 export function ShareTab({
   url,
   openHref,
   name,
   live,
   status,
-  embedSites,
+  draft,
+  edit,
+  plan,
   qrStyle,
 }: {
   url: string;
@@ -27,70 +45,97 @@ export function ShareTab({
   openHref: string;
   name: string;
   live: boolean;
-  /** The draft's allowed sites for embedding; empty means any site. */
-  embedSites: readonly string[];
-  /** Live or draft, the version, and whether the draft has unpublished changes. */
+  /** The live version, and whether the draft has unpublished changes. */
   status: ReactNode;
+  draft: FormDefinition;
+  edit: Edit;
+  plan: PlanKey;
   qrStyle: QrStyle;
 }) {
-  const address = url.replace(/^https?:\/\//, "");
+  const [section, setSection] = useState<Section>("link");
+  // Here, so a design being made is still there after a look at another section.
+  const qr = useQr(url, qrStyle);
   return (
-    <div className="mx-auto grid w-full max-w-2xl content-start gap-4 p-4 md:p-8">
-      <h2 className="font-display text-lg font-bold">Share</h2>
-      <Group title="Link">
-        {status}
-        {live ? null : (
-          <p className="text-sm text-muted-foreground">
-            The link works once you publish. Until then it shows “Page not found”.
-          </p>
-        )}
-        <div className="flex min-w-0 items-center gap-1 rounded-lg border border-input bg-background px-3 py-2">
-          <span className="min-w-0 flex-1 truncate font-mono text-sm">{address}</span>
-          <CopyButton value={url} label="Copy the form's link" />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <a
-            href={openHref}
-            target="_blank"
-            rel="noopener"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
+    <div className="flex h-full min-h-0 max-md:flex-col">
+      <nav
+        aria-label="Share"
+        className="flex shrink-0 border-border max-md:overflow-x-auto max-md:border-b md:w-[216px] md:flex-col md:border-r"
+      >
+        {SECTIONS.map((s) => (
+          <button
+            key={s.key}
+            type="button"
+            onClick={() => setSection(s.key)}
+            aria-current={s.key === section ? "true" : undefined}
+            className={cn(
+              "h-11 shrink-0 border-border px-4 text-left text-[0.8125rem] whitespace-nowrap text-muted-foreground outline-none hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-md:border-r md:border-b md:px-5",
+              // The open one covers the line beside it.
+              s.key === section &&
+                "bg-card font-semibold text-foreground md:shadow-[1px_0_0_var(--card)]",
+            )}
           >
-            Open the form <ExternalLinkIcon aria-hidden />
-            <span className="sr-only">(opens in a new tab)</span>
-          </a>
-          {live
-            ? shareLinks(url, name).map((s) => (
-                <a
-                  key={s.network}
-                  href={s.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={buttonVariants({ variant: "ghost", size: "sm" })}
-                >
-                  Post on {s.network}
-                </a>
-              ))
-            : null}
-        </div>
-      </Group>
-      <Group title="Embed on a site">
-        {live ? (
-          <Embed url={url} name={name} sites={embedSites} />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Publish the form to get the code for your site.
-          </p>
-        )}
-      </Group>
-      <Group title="QR code">
-        {live ? (
-          <QrCode url={url} saved={qrStyle} />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Publish the form to get a QR code for its link.
-          </p>
-        )}
-      </Group>
+            {s.label}
+          </button>
+        ))}
+      </nav>
+      <div className="@container min-w-0 flex-1 overflow-y-auto">
+        <section
+          aria-label={SECTIONS.find((s) => s.key === section)?.label}
+          className="grid max-w-[1040px] grid-cols-[minmax(0,1fr)] content-start gap-4 px-10 pt-7 pb-16 max-md:px-4 max-md:pt-5"
+        >
+          {section === "link" ? (
+            <>
+              <div className={box}>
+                <Row name="Link">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={cn(fieldLook, "flex min-w-0 flex-[1_1_14rem] items-center")}>
+                      <span className="truncate">{url.replace(/^https?:\/\//, "")}</span>
+                    </span>
+                    <Copy value={url} label="Copy the form's link" main>
+                      Copy link
+                    </Copy>
+                    <Out href={openHref} label="Open the form (opens in a new tab)">
+                      Open <ExternalLinkIcon aria-hidden />
+                    </Out>
+                  </div>
+                </Row>
+                {live ? (
+                  <Row name="Send with">
+                    <div className="flex flex-wrap items-center gap-2 @3xl:min-h-9">
+                      {statusShareLinks(url, name).map((s) => (
+                        <Out key={s.network} href={s.href} label={`Send with ${s.network}`}>
+                          {s.network}
+                        </Out>
+                      ))}
+                    </div>
+                  </Row>
+                ) : null}
+              </div>
+              {live ? (
+                status
+              ) : (
+                <p className="text-xs text-subtle-foreground">
+                  The link works once you publish. Until then it shows “Page not found”.
+                </p>
+              )}
+              <LinkPreview name={name} draft={draft} edit={edit} plan={plan} url={url} />
+              <p className="text-xs text-subtle-foreground">
+                The link preview changes when you publish.
+              </p>
+            </>
+          ) : !live ? (
+            <p className={cn(box, "px-5 py-4 text-sm")}>
+              {section === "embed"
+                ? "Publish the form to get the code for your site."
+                : "Publish the form to get a QR code for its link."}
+            </p>
+          ) : section === "embed" ? (
+            <Embed url={url} name={name} sites={settingsOf(draft).embedSites} />
+          ) : (
+            <QrPanel qr={qr} />
+          )}
+        </section>
+      </div>
     </div>
   );
 }
@@ -99,47 +144,113 @@ export function ShareTab({
 function Embed({ url, name, sites }: { url: string; name: string; sites: readonly string[] }) {
   const { inline, popup } = embedSnippets(url, name);
   return (
-    <div className="grid gap-4">
-      <p className="text-sm text-muted-foreground">
-        Paste one of these into your site's HTML. The form keeps its own height.{" "}
-        {sites.length === 0
-          ? "Any site can show it."
-          : `Only these sites can show it: ${sites.join(", ")}.`}{" "}
-        Change this in Settings › Access.{" "}
-        <DocsLink href={DOCS_LINKS.embed}>How embedding works</DocsLink>
-      </p>
-      <Snippet title="In the page" code={inline} />
-      <Snippet title="As a button that opens it" code={popup} />
+    <div className={box}>
+      <Row
+        name={
+          <>
+            In the page
+            <HelpTip label="embedding">
+              Paste it into your site's HTML. The form keeps its own height.{" "}
+              {sites.length === 0 ? "Any site can show it." : `Only on ${sites.join(", ")}.`} Change
+              this in Settings › Access.
+            </HelpTip>
+          </>
+        }
+      >
+        <Snippet code={inline} label="Copy the code: in the page">
+          <a
+            href={DOCS_LINKS.embed}
+            target="_blank"
+            rel="noopener"
+            className="inline-flex items-center gap-1 text-[0.8125rem] font-medium underline underline-offset-4"
+          >
+            How embedding works <ExternalLinkIcon aria-hidden className="size-3.5" />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        </Snippet>
+      </Row>
+      <Row name="Button">
+        <Snippet code={popup} label="Copy the code: button" />
+      </Row>
     </div>
   );
 }
 
-function Snippet({ title, code }: { title: string; code: string }) {
+function Snippet({ code, label, children }: { code: string; label: string; children?: ReactNode }) {
   return (
-    <div className="grid gap-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium">{title}</span>
-        <CopyButton value={code} label={`Copy the code: ${title.toLowerCase()}`} />
-      </div>
-      <pre className="overflow-x-auto rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs leading-relaxed">
+    <>
+      <pre className="overflow-x-auto rounded-sm border border-border bg-background px-3 py-2.5 font-mono text-xs leading-relaxed">
         <code>{code}</code>
       </pre>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Copy value={code} label={label}>
+          Copy code
+        </Copy>
+        {children}
+      </div>
+    </>
+  );
+}
+
+/** One thing to share, its name on the left. */
+function Row({ name, children }: { name: ReactNode; children: ReactNode }) {
+  return (
+    <div className="grid gap-x-6 gap-y-2.5 border-border px-5 py-5 not-last:border-b @3xl:grid-cols-[150px_minmax(0,1fr)]">
+      <h3 className="flex h-fit items-center gap-1.5 text-sm font-medium @3xl:min-h-9">{name}</h3>
+      <div className="grid min-w-0 content-start gap-3">{children}</div>
     </div>
   );
 }
 
-/** A link to the customer docs, in a new tab. */
-function DocsLink({ href, children }: { href: string; children: ReactNode }) {
+/** A copy button in words, which says "Copied" for two seconds (to screen readers too). */
+function Copy({
+  value,
+  label,
+  main = false,
+  children,
+}: {
+  value: string;
+  label: string;
+  main?: boolean;
+  children: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+  return (
+    <Button
+      type="button"
+      variant={main ? "default" : "outline"}
+      size="sm"
+      className="w-fit"
+      aria-label={label}
+      onClick={async () => {
+        await navigator.clipboard.writeText(value);
+        setCopied(true);
+      }}
+    >
+      {copied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+      {copied ? "Copied" : children}
+      <span role="status" className="sr-only">
+        {copied ? "Copied" : ""}
+      </span>
+    </Button>
+  );
+}
+
+function Out({ href, label, children }: { href: string; label: string; children: ReactNode }) {
   return (
     <a
       href={href}
       target="_blank"
-      rel="noopener"
-      className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4"
+      rel="noopener noreferrer"
+      aria-label={label}
+      className={buttonVariants({ variant: "outline", size: "sm" })}
     >
       {children}
-      <ExternalLinkIcon aria-hidden className="size-3.5 shrink-0" />
-      <span className="sr-only">(opens in a new tab)</span>
     </a>
   );
 }

@@ -10,7 +10,6 @@ import { AccessSettings } from "./settings-access";
 import { EmailSettings } from "./settings-emails";
 import { FieldSettings } from "./settings-fields";
 import { GeneralSettings } from "./settings-general";
-import { PreviewSettings } from "./settings-preview";
 import { type FormWebhooks, WebhookSettings } from "./settings-webhooks";
 import type { EmailPeople } from "./thank-you-email";
 
@@ -19,7 +18,6 @@ const SECTIONS = [
   { key: "emails", label: "Emails" },
   { key: "access", label: "Access" },
   { key: "fields", label: "Hidden fields & variables" },
-  { key: "preview", label: "Link preview" },
   { key: "webhooks", label: "Webhooks" },
 ] as const;
 type Section = (typeof SECTIONS)[number]["key"];
@@ -102,16 +100,8 @@ export function SettingsTab(props: {
             />
           ) : section === "fields" ? (
             <FieldSettings draft={draft} edit={edit} url={props.url} onLogic={props.onLogic} />
-          ) : section === "webhooks" ? (
-            <WebhookSettings formId={props.formId} name={props.name} webhooks={props.webhooks} />
           ) : (
-            <PreviewSettings
-              name={props.name}
-              draft={draft}
-              edit={edit}
-              plan={props.plan}
-              url={props.url}
-            />
+            <WebhookSettings formId={props.formId} name={props.name} webhooks={props.webhooks} />
           )}
           <p
             className={cn(

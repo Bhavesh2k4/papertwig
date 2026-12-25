@@ -4,7 +4,7 @@ description: Show a Pitcher Forms form inside your own site, in the page or as a
 ---
 
 You can show any published form on your own site. Copy the code from the form's
-**Share** tab, under **Embed on a site**, and paste it into your page's HTML.
+**Share** tab, under **Embed**, and paste it into your page's HTML.
 
 ## In the page
 

@@ -39,6 +39,17 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: a form's Share tab, 2026-12-25
+
+- Picked live by the owner: Link, Embed and QR code as sections in Settings' look. A logo can now be
+  the whole QR code, and there are two more shapes and designs. Why, and the scan tests: DECISIONS.
+  Link preview moved here from Settings (owner). No migration (`qr_style` gains `logoFill`, false when missing) and no dependency.
+- Looked at at 390px and 1440px.
+- **Not tested:** scanning with an Android phone or from paper, and really sending by WhatsApp or Email.
+- `pnpm test` 2,519 passed. Full `pnpm e2e` 219 of 220: the Forms list test failed as it did in CI on
+  `main` after #126 (which also skipped that deploy to preview). It expected "2 days ago", which is
+  only true after noon UTC; the test is fixed and passed on its own.
+
 ## Phase 10: Settings › Link preview and Webhooks, 2026-12-25
 
 - Each picked live by the owner from three. Nothing they do changed, except that Link preview's

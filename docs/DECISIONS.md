@@ -2,6 +2,27 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-25: A form's Share tab, and a logo as the whole QR code (Phase 10)
+
+- **Owner's pick, live:** Settings' own look, with Link, Embed and QR code in the list on the left.
+  Link and Embed are rows; the QR code has the code on one side and its design on the other. No
+  preview beside it and no pop-ups. Turned down on the way: a narrow column in the middle ("not
+  utilizing the width"), everything at once ("too jumbled"), and content stretched across the
+  screen ("too wide and AI type").
+- **Owner: the link preview moved here from Settings,** under the link: it is about how the link
+  looks when shared. It still goes live only when the form is published.
+- The link can also be sent with WhatsApp and Email, using the status page's links.
+- **Owner: a logo can be the whole QR code,** not only sit in its middle. This is the picture-style
+  code left out on 2026-12-14. It is on every plan, like the rest of the design.
+- Each module is a small dot over the logo in the logo's own colour, darkened to the same 7:1 the
+  other codes keep, or in the background colour. Corners, timing and alignment patterns stay whole.
+  A dark dot is 0.7 of a module (0.8 when round): the smallest that Apple's reader took in every test.
+- Tested on made-up logos, small, blurred, dimmed and tilted: Apple's Vision reader read 180 of 180.
+  jsQR, the tests' reader, misses dimmed pictures, and misses them for a plain black code too. **An
+  Android phone has not been tried.** Change if: one fails; make the dots larger.
+- The code takes the logo's main colour when the logo is made the whole code; the owner can change it.
+- Two dot and corner shapes more (bars, leaf) and two more ready-made designs (Leaf, Bars).
+
 ## 2026-12-25: A form's Link preview and Webhooks settings (Phase 10)
 
 - **Owner's pick of three, live, for each.** Link preview: what you set beside how the link and the
@@ -2345,7 +2366,7 @@ Partly replaced the same day (above): Pro, the waiting emails.
 - Owner approved: a plain QR code on every plan (the phase asks for one per published
   form); designing it (presets, shapes, colours, caption, logo) on Starter and up, a new
   `qrStyle` paid feature. Forms and waitlists alike (both use the builder's Share tab).
-  Not built: picture-style codes that blend a photo in, gradients, scan counts.
+  Not built: picture-style codes that blend a photo in (built 2026-12-25), gradients, scan counts.
 - Our own SVG renderer on `qrcode`'s encoder (`lib/core/qrcode.js`, typed from
   `@types/qrcode`), not `qr-code-styling`: it needs the browser's DOM, so it cannot run in
   core or be unit tested, and does not check contrast. The main `qrcode` entry loads file

@@ -3,9 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { contrastRatio, relativeLuminance } from "./contrast.ts";
 import { checkQrSave, effectiveQrStyle, QrStyle, SaveQrStyleInput } from "./qr.ts";
 import {
+  colourOfLogo,
   colourProblem,
   isLogoData,
   PLAIN_QR,
+  QR_CELLS,
   QR_CORNERS,
   QR_DOTS,
   QR_ERRORS,
@@ -78,6 +80,11 @@ describe("QrStyle", () => {
     expect(QrStyle.safeParse({ ...PLAIN_QR, caption: "x".repeat(24) }).success).toBe(true);
     expect(QrStyle.safeParse({ ...PLAIN_QR, caption: "x".repeat(25) }).success).toBe(false);
     expect(QrStyle.safeParse({ ...PLAIN_QR, caption: "a\nb" }).success).toBe(false);
+  });
+
+  it("reads a design saved before a logo could fill the code", () => {
+    const { logoFill: _, ...old } = PLAIN_QR;
+    expect(QrStyle.parse(old)).toEqual(PLAIN_QR);
   });
 
   it("takes a picture id or null for the logo", () => {
@@ -262,5 +269,82 @@ describe("renderQrSvg", () => {
     const long = renderQrSvg(`https://acme.papertwig.link/${"a".repeat(200)}`, PLAIN_QR).svg;
     const side = (s: string) => Number(s.match(/viewBox="0 0 (\d+) /)?.[1]);
     expect(side(long)).toBeGreaterThan(side(short));
+  });
+});
+
+/** A logo's cells: `inside` is the colour of a centred square, see-through around it. */
+function logoCells(inside: readonly [number, number, number], share = 0.8) {
+  const cells = new Uint8ClampedArray(QR_CELLS * QR_CELLS * 4);
+  const edge = (QR_CELLS * (1 - share)) / 2;
+  const within = (v: number) => v >= edge && v < QR_CELLS - edge;
+  for (let y = 0; y < QR_CELLS; y++) {
+    for (let x = 0; x < QR_CELLS; x++) {
+      if (within(x) && within(y)) cells.set([...inside, 255], (y * QR_CELLS + x) * 4);
+    }
+  }
+  return cells;
+}
+
+describe("a logo as the whole code", () => {
+  const style = { ...PLAIN_QR, logoFill: true, dotColor: "#123456", cornerColor: "#654321" };
+  const draw = (cells = logoCells([240, 120, 20]), patch = {}) =>
+    renderQrSvg(URL_, { ...style, ...patch }, { logo: PNG, cells }).svg;
+  const fills = (svg: string) =>
+    [...svg.matchAll(/<path d="[^"]+" fill="(#[0-9a-f]{6})"/g)].map((m) => m[1] ?? "");
+
+  it("draws the picture once, under dots dark enough to scan or as light as the background", () => {
+    const svg = draw();
+    expect(svg.match(/<image /g)?.length).toBe(1);
+    expect(svg.indexOf("<image ")).toBeLessThan(svg.indexOf('<path d="'));
+    expect(svg).not.toMatch(/NaN|undefined/);
+    const used = fills(svg);
+    // The logo's own orange, darkened; the dot colour where the logo is see-through.
+    expect(used).toContain("#ffffff");
+    expect(used).toContain("#123456");
+    expect(used.length).toBeGreaterThan(2);
+    for (const fill of used.filter((f) => f !== "#ffffff")) {
+      expect(contrastRatio(fill, "#ffffff"), fill).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it("scans for any logo colour: every dark dot is 7:1 on the background", () => {
+    const byte = fc.integer({ min: 0, max: 255 });
+    fc.assert(
+      fc.property(byte, byte, byte, (r, g, b) =>
+        fills(draw(logoCells([r, g, b], 1))).every(
+          (f) => f === "#ffffff" || contrastRatio(f, "#ffffff") >= 7,
+        ),
+      ),
+      { numRuns: 40 },
+    );
+  });
+
+  it("draws round dots when the dots are round", () => {
+    expect(draw()).not.toMatch(/<path d="M[^"]*a0\.4 0\.4/);
+    expect(draw(undefined, { dots: "dots" })).toMatch(/<path d="M[^"]*a0\.4 0\.4/);
+  });
+
+  it("is the usual code until the logo has loaded, and without one", () => {
+    const plain = renderQrSvg(URL_, { ...style, logoFill: false }).svg;
+    expect(renderQrSvg(URL_, style).svg).toBe(plain);
+    expect(renderQrSvg(URL_, style, { cells: logoCells([0, 0, 0]) }).svg).toBe(plain);
+  });
+});
+
+describe("colourOfLogo", () => {
+  it("gives the largest colour, dark enough for the background", () => {
+    const colour = colourOfLogo(logoCells([29, 95, 208]), "#ffffff");
+    expect(colour).not.toBeNull();
+    expect(colourProblem(colour ?? "", "#ffffff")).toBeNull();
+    const blue = Number.parseInt((colour ?? "").slice(5, 7), 16);
+    const red = Number.parseInt((colour ?? "").slice(1, 3), 16);
+    expect(blue).toBeGreaterThan(red);
+  });
+
+  it("gives black for a black logo, and nothing for grey, white or a speck", () => {
+    expect(colourOfLogo(logoCells([10, 10, 10]), "#ffffff")).toBe("#0a0a0a");
+    expect(colourOfLogo(logoCells([128, 128, 128]), "#ffffff")).toBeNull();
+    expect(colourOfLogo(logoCells([255, 255, 255]), "#ffffff")).toBeNull();
+    expect(colourOfLogo(logoCells([255, 0, 0], 0.1), "#ffffff")).toBeNull();
   });
 });

@@ -73,7 +73,8 @@ async function publishedForm(page: Page) {
   await addQuestion(page, "Short text", "Your name");
   await publish(page);
   await openTab(page, "Share");
-  const embed = page.getByRole("region", { name: "Embed on a site" });
+  await page.getByRole("button", { name: "Embed", exact: true }).click();
+  const embed = page.getByRole("region", { name: "Embed" });
   const [inline, popup] = await embed.locator("pre").allInnerTexts();
   expect(inline).toBe(
     `<div data-papertwig-form="contact"></div>\n<script src="${host}/w.js" async></script>`,
@@ -345,9 +346,9 @@ test("allowed sites: only the listed sites can show the form", async ({ page, co
   const hosted = await page.request.get(`${host}/contact`);
   expect(hosted.status()).toBe(200);
   await openTab(page, "Share");
-  await expect(
-    page.getByText("Only these sites can show it: example.com, *.example.org."),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Embed", exact: true }).click();
+  await page.getByRole("button", { name: "About embedding" }).hover();
+  await expect(page.getByText("Only on example.com, *.example.org.")).toBeVisible();
 
   // Add the customer's site (local testing may use http): now it shows there.
   await (await field()).fill("example.com\ncustomer.localhost:4399");

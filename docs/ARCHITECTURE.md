@@ -424,7 +424,10 @@ quiet zone, timing and alignment modules always square, and a logo forces error 
 H and covers at most 22% of the width (the dots under it are left out). The logo is one of
 the form's own pictures (checked on save); the browser reads it from the pages host (CORS,
 above), redraws it as PNG and embeds it in the SVG, so the download stands alone. Without a
-saved design it is the plain black-on-white code.
+saved design it is the plain black-on-white code. With `logoFill` the logo is the whole code
+(`qr-picture.ts`): the browser also reads its colours, 96 by 96, and each module is a dot over the
+picture, dark ones at 7:1 or more, with the corners, timing and alignment modules whole. Designs
+saved before it have no `logoFill` and read as false.
 
 **Themes** (Phase 5 slice 6). A form's `settings.theme` (in the definition, so it is
 versioned and goes live at the next publish) holds an optional background and button colour

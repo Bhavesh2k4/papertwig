@@ -12,9 +12,12 @@
 /// <reference path="./qrcode-core.d.ts" />
 import { create } from "qrcode/lib/core/qrcode.js";
 import { contrastRatio, relativeLuminance } from "./contrast.ts";
+import { logoColour, pictureDots, type QrCells } from "./qr-picture.ts";
 
-export const QR_DOTS = ["square", "rounded", "dots", "classy"] as const;
-export const QR_CORNERS = ["square", "rounded", "circle"] as const;
+export { QR_CELLS, type QrCells } from "./qr-picture.ts";
+
+export const QR_DOTS = ["square", "rounded", "dots", "classy", "bars"] as const;
+export const QR_CORNERS = ["square", "rounded", "circle", "leaf"] as const;
 export type QrDots = (typeof QR_DOTS)[number];
 export type QrCorners = (typeof QR_CORNERS)[number];
 
@@ -46,6 +49,8 @@ export type QrStyle = {
   caption: string;
   /** One of the form's own pictures (upload purpose `picture`), or null. */
   logoId: string | null;
+  /** The logo is the whole code, not a small box in its middle. */
+  logoFill: boolean;
 };
 
 /** Why a colour fails on this background, or null when it scans. */
@@ -64,6 +69,7 @@ export const PLAIN_QR: QrStyle = {
   background: "#ffffff",
   caption: "",
   logoId: null,
+  logoFill: false,
 };
 
 /** Starting points, from the theme's palette (packages/ui theme.css). */
@@ -102,7 +108,32 @@ export const QR_PRESETS: readonly { name: string; style: QrStyle }[] = [
       caption: "Scan me",
     },
   },
+  {
+    name: "Leaf",
+    style: {
+      ...PLAIN_QR,
+      dots: "rounded",
+      corners: "leaf",
+      dotColor: "#0b4a32",
+      cornerColor: "#0b4a32",
+      background: "#f1f8ee",
+    },
+  },
+  {
+    name: "Bars",
+    style: {
+      ...PLAIN_QR,
+      dots: "bars",
+      corners: "rounded",
+      dotColor: "#7a1220",
+      cornerColor: "#7a1220",
+    },
+  },
 ];
+
+/** The logo's main colour, for the dots and corners; null when it has none. */
+export const colourOfLogo = (cells: QrCells, background: string) =>
+  logoColour(cells, background, MIN_CONTRAST);
 
 /** Only an image the browser read itself; never SVG, which can carry scripts. */
 const LOGO_DATA = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
@@ -149,6 +180,15 @@ function modulePath(x: number, y: number, round: [boolean, boolean, boolean, boo
   );
 }
 
+/** One module of an upright bar: a little narrower, round where the bar ends. */
+function barPath(x: number, y: number, top: boolean, bottom: boolean) {
+  const arc = (dx: number, dy: number) => `a0.4 0.4 0 0 1 ${dx * 0.4} ${dy * 0.4}`;
+  return (
+    `M${x + 0.1} ${top ? y + 0.4 : y}${top ? `${arc(1, -1)}${arc(1, 1)}` : "h0.8"}` +
+    `V${bottom ? y + 0.6 : y + 1}${bottom ? `${arc(-1, 1)}${arc(-1, -1)}` : "h-0.8"}z`
+  );
+}
+
 function dotsPath(g: Grid, dots: QrDots, skip: (r: number, c: number) => boolean): string {
   const parts: string[] = [];
   for (let r = 0; r < g.size; r++) {
@@ -178,11 +218,38 @@ function dotsPath(g: Grid, dots: QrDots, skip: (r: number, c: number) => boolean
           free[1] = false;
           free[3] = false;
         }
+        if (dots === "bars") {
+          parts.push(barPath(x, y, !up, !down));
+          continue;
+        }
         parts.push(modulePath(x, y, free));
       }
     }
   }
   return parts.join("");
+}
+
+/** A square with its top-left and bottom-right corners round. */
+const leaf = (x: number, y: number, w: number, r: number) =>
+  `M${x + r} ${y}h${w - r}v${w - r}a${r} ${r} 0 0 1 ${-r} ${r}h${r - w}v${r - w}a${r} ${r} 0 0 1 ${r} ${-r}z`;
+
+/** Under the corners when a picture fills the code: light, with a paler edge around them. */
+function cornerPlates(size: number, shape: QrCorners, colour: string): string {
+  const round = shape === "circle" ? 3.5 : shape === "rounded" ? 2 : 0;
+  return [
+    [0, 0],
+    [size - 7, 0],
+    [0, size - 7],
+  ]
+    .map(([col = 0, row = 0]) => {
+      const x = col + QUIET;
+      const y = row + QUIET;
+      return (
+        `<rect x="${x - 1}" y="${y - 1}" width="9" height="9" rx="${round ? round + 1 : 0}" fill="${colour}" opacity="0.75"/>` +
+        `<rect x="${x}" y="${y}" width="7" height="7" rx="${round}" fill="${colour}"/>`
+      );
+    })
+    .join("");
 }
 
 /** The three finder patterns ("eyes"): a ring of 7 modules and a centre of 3. */
@@ -202,6 +269,12 @@ function corners(size: number, shape: QrCorners, colour: string): string {
           `<circle cx="${x + 3.5}" cy="${y + 3.5}" r="1.5" fill="${colour}"/>`
         );
       }
+      if (shape === "leaf") {
+        return (
+          `<path d="${leaf(x + 0.5, y + 0.5, 6, 2.5)}" fill="none" stroke="${colour}" stroke-width="1"/>` +
+          `<path d="${leaf(x + 2, y + 2, 3, 1.25)}" fill="${colour}"/>`
+        );
+      }
       const outer = shape === "rounded" ? 1.5 : 0;
       const inner = shape === "rounded" ? 0.75 : 0;
       return (
@@ -217,12 +290,13 @@ export type QrSvg = { svg: string; width: number; height: number };
 /**
  * Draws the code as a standalone SVG document. `logo` is a data URL the browser read from
  * the form's own picture (`isLogoData`); anything else draws no logo. Sizes are in modules;
+ * With `style.logoFill`, `cells` are the logo's colours (QR_CELLS a side) and it fills the code.
  * `pixels` sets the width of the picture (the height grows with a caption).
  */
 export function renderQrSvg(
   url: string,
   style: QrStyle,
-  opts: { logo?: string | null; pixels?: number } = {},
+  opts: { logo?: string | null; cells?: QrCells | null; pixels?: number } = {},
 ): QrSvg {
   const logo = opts.logo && isLogoData(opts.logo) ? opts.logo : null;
   const g = grid(url, logo !== null);
@@ -240,14 +314,34 @@ export function renderQrSvg(
   const underLogo = (r: number, c: number) =>
     logo !== null && r >= start && r < start + box && c >= start && c < start + box;
 
+  const fill = logo !== null && style.logoFill && opts.cells ? opts.cells : null;
   const body: string[] = [
     `<rect width="${width}" height="${height}" rx="${caption ? 2 : 0}" fill="${style.background}"/>`,
-    `<path d="${dotsPath(g, style.dots, underLogo)}" fill="${style.dotColor}"${
-      style.dots === "square" ? ' shape-rendering="crispEdges"' : ""
-    }/>`,
-    corners(g.size, style.corners, style.cornerColor),
   ];
-  if (logo) {
+  if (logo && fill) {
+    const { size } = g;
+    const corner = (r: number, c: number) =>
+      (r < 8 && c < 8) || (r < 8 && c >= size - 8) || (r >= size - 8 && c < 8);
+    body.push(
+      `<image href="${escapeXml(logo)}" x="${QUIET}" y="${QUIET}" width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet"/>`,
+      pictureDots({ ...g, corner }, fill, {
+        round: style.dots === "dots",
+        dotColor: style.dotColor,
+        background: style.background,
+        ratio: MIN_CONTRAST,
+        quiet: QUIET,
+      }),
+      cornerPlates(size, style.corners, style.background),
+    );
+  } else {
+    body.push(
+      `<path d="${dotsPath(g, style.dots, underLogo)}" fill="${style.dotColor}"${
+        style.dots === "square" ? ' shape-rendering="crispEdges"' : ""
+      }/>`,
+    );
+  }
+  body.push(corners(g.size, style.corners, style.cornerColor));
+  if (logo && !fill) {
     const pad = 0.5;
     body.push(
       `<image href="${escapeXml(logo)}" x="${start + QUIET + pad}" y="${start + QUIET + pad}" width="${box - pad * 2}" height="${box - pad * 2}" preserveAspectRatio="xMidYMid meet"/>`,

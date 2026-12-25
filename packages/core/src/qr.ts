@@ -32,6 +32,8 @@ export const QrStyle: z.ZodType<QrStyleShape> = z
       .regex(/^[^\p{Cc}]*$/u, "The caption cannot have line breaks."),
     /** One of the form's own pictures (upload purpose `picture`), or null. */
     logoId: z.uuid().nullable(),
+    /** Designs saved before it existed have the logo in the middle. */
+    logoFill: z.boolean().default(false),
   })
   .superRefine((s, ctx) => {
     // Zod 4 runs this even when a colour already failed its own check.

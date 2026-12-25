@@ -15,10 +15,10 @@ import { UploadRow } from "./picture-slot";
 import { fieldLook } from "./setting-row";
 import { UpgradeTag } from "./upgrade-tag";
 
-// Settings › Link preview (owner's pick, 2026-12-25): what a shared link shows, set on one side,
-// with the card and the browser tab it makes on the other. The share image and favicon need a
+// Share › Link (owner, 2026-12-25; it was a section of Settings): what the link shows, set on one
+// side, with the card and the browser tab it makes on the other. The share image and favicon need a
 // paid plan, so without one the preview leaves them out, as the live page does.
-export function PreviewSettings({
+export function LinkPreview({
   name,
   draft,
   edit,
@@ -44,7 +44,7 @@ export function PreviewSettings({
   return (
     <div className="grid overflow-hidden rounded-sm border border-border bg-card @3xl:grid-cols-2">
       <section aria-labelledby={`${id}-details`}>
-        <Head id={`${id}-details`}>Details</Head>
+        <Head id={`${id}-details`}>Link preview</Head>
         <div className={row}>
           <label htmlFor={`${id}-t`} className="text-sm font-medium">
             Title

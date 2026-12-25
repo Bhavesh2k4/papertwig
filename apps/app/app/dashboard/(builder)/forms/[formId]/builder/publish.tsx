@@ -3,7 +3,6 @@
 import type { FormProblem } from "@papertwig/core";
 import { Badge } from "@papertwig/ui/components/badge";
 import { Button } from "@papertwig/ui/components/button";
-import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 import type { PublishActionResult } from "../../../../(app)/forms/actions";
 
@@ -11,44 +10,12 @@ export type Live = { number: number; upToDate: boolean } | null;
 
 type Publish = (input: { id: string; revision: number }) => Promise<PublishActionResult>;
 
-/**
- * Where the form is, or will be, and whether the saved draft differs from what is live. The
- * address opens through `openHref` (the app's /open route), so the owner's visit is not
- * counted in analytics.
- */
-export function LiveStatus({
-  url,
-  openHref,
-  live,
-  stopped,
-}: {
-  url: string;
-  openHref: string;
-  live: Live;
-  /** The account's locked responses closed its forms. */
-  stopped: boolean;
-}) {
-  const address = url.replace(/^https?:\/\//, "");
-  if (!live) {
-    return (
-      <p className="truncate text-sm text-muted-foreground">Draft · will publish at {address}</p>
-    );
-  }
+/** The live version, and whether the saved draft differs from it. */
+export function LiveStatus({ live, stopped }: { live: Live; stopped: boolean }) {
+  if (!live) return null;
   return (
-    <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-      <span>
-        {stopped ? "Closed" : "Live"} · version {live.number} at
-      </span>
-      <a
-        href={openHref}
-        target="_blank"
-        rel="noopener"
-        className="inline-flex min-w-0 items-center gap-1 truncate font-semibold text-foreground underline-offset-4 hover:underline"
-      >
-        {address}
-        <ExternalLinkIcon aria-hidden className="size-3.5 shrink-0" />
-        <span className="sr-only">(opens in a new tab)</span>
-      </a>
+    <p className="flex flex-wrap items-center gap-2 text-xs text-subtle-foreground">
+      {stopped ? "Closed" : "Live"} · version {live.number}
       {live.upToDate ? null : <Badge variant="highlight">Unpublished changes</Badge>}
     </p>
   );

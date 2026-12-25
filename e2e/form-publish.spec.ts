@@ -82,10 +82,9 @@ test("publish, open the live page, edit, republish; old versions stay as they we
   await expect(page.getByRole("button", { name: "Published" })).toBeVisible();
   await expect(page.getByText("Live", { exact: true })).toBeVisible(); // the bar's badge
   await openTab(page, "Share");
-  await expect(page.getByText("Live · version 1 at")).toBeVisible();
-  const link = page.getByRole("link", {
-    name: new RegExp(`${project}\\.localhost:4302/wait-list`),
-  });
+  await expect(page.getByText("Live · version 1")).toBeVisible();
+  await expect(page.getByText(`${project}.localhost:4302/wait-list`)).toBeVisible();
+  const link = page.getByRole("link", { name: /^Open the form/ });
   // Through the app's /open route, which keeps the owner's visit out of analytics (Phase 5
   // slice 7); followed at the end, since it sets the pages host's own cookie.
   await expect(link).toHaveAttribute("href", `${new URL(page.url()).pathname}/open`);
@@ -120,7 +119,7 @@ test("publish, open the live page, edit, republish; old versions stay as they we
   await publishButton(page).click();
   await expect(page.getByRole("button", { name: "Published" })).toBeVisible();
   await openTab(page, "Share");
-  await expect(page.getByText("Live · version 2 at")).toBeVisible();
+  await expect(page.getByText("Live · version 2")).toBeVisible();
   await expect(page.getByText("Unpublished changes")).toHaveCount(0);
   await visitor.reload();
   await expect(visitor.getByLabel("Work email")).toBeVisible();
@@ -130,11 +129,11 @@ test("publish, open the live page, edit, republish; old versions stay as they we
   // version 2 is live and up to date.
   await page.reload();
   await expect(page).toHaveURL(/\?tab=share$/);
-  await expect(page.getByText("Live · version 2 at")).toBeVisible();
+  await expect(page.getByText("Live · version 2")).toBeVisible();
   // The address opens the live page through the app's /open route.
   const [opened] = await Promise.all([
     context.waitForEvent("page"),
-    page.getByRole("link", { name: new RegExp(`${project}\\.localhost:4302/wait-list`) }).click(),
+    page.getByRole("link", { name: /^Open the form/ }).click(),
   ]);
   await expect(opened).toHaveURL(live);
   await expect(opened.getByLabel("Work email")).toBeVisible();
