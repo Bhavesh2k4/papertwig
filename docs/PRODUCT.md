@@ -59,8 +59,12 @@ variables and calculations, quiz scoring and different endings chosen by rules. 
 only moves forward, so a form can never loop. The builder also shows the logic as a
 flowchart.
 
-**Look:** themes and a short list of fonts, logo, colours; custom domains and badge
-removal on paid plans.
+**Look:** themes (ready-made and the workspace's own), 14 fonts, colours, gradients, a picture on
+any page or behind the form, and a loading screen, on every plan. On paid plans the logo, the owner's
+own logo on the loading screen, custom domains and badge removal.
+
+**Filling in:** on paid plans a visitor's unfinished answers wait in their browser for a week, and an
+Email question can ask for a code sent to the address.
 
 **Templates:** the waitlist template plus a small set of ready-made forms.
 
@@ -170,7 +174,7 @@ What the plan cards show, on `/pricing` and Settings › Plan and usage:
 | Teammates (people invited, across all workspaces) | none | 3 | 10 |
 | Custom domains | none | 1 | 5 |
 | Webhooks | 1 | 3 | 5 |
-| Remove badge, own branding (redirect, share image, favicon), MCP | no | yes | yes |
+| Remove badge, own branding (logo, loading logo, button, redirect, share image, favicon), saved answers, verify email, MCP | no | yes | yes |
 
 One line under the cards: another teammate is $3 a month or $25 a year (Starter and Pro, up
 to 20); another custom domain is $3 a month or $25 a year (Pro only, up to 20, one per
@@ -205,6 +209,7 @@ of one. What differs is who gets which:
 | The owner: daily summary | yes | yes | yes |
 | The owner: an email on every response (per form, off at first) | no | yes | yes |
 | The person: thank-you (forms with an Email question, not waitlists) | no | yes | yes |
+| The person: a code that confirms their email (per Email question, not waitlists) | no | yes | yes |
 | Voters: their idea shipped, and the board's weekly update | no | yes | yes |
 
 What stops spam instead: the bot check and tries per minute on every form; a new

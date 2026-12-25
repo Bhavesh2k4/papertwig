@@ -107,6 +107,8 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `custom_domain` | workspace_id, project_id (unique: one per project; cascade), hostname (unique per workspace, and among rows past `pending`: the first to prove a name keeps it), token (the TXT ownership value), status (pending, connecting, active, paused), provider_id (Cloudflare's custom hostname id), detail (a short code from the last check), checked_at, connected_at |
 | `form` | workspace_id, project_id, kind (form, waitlist; one waitlist per project, a partial unique index), name, slug, status (draft, published), draft_schema, draft_revision, published_version_id (one of its own versions), password_hash, qr_style (the Share tab's QR code design, jsonb, not versioned; null for the plain code) |
 | `form_version` | workspace_id, form_id, number (1, 2, 3 per form), schema; immutable (trigger) |
+| `form_theme` | workspace_id, name (1 to 40 characters), look (jsonb: colours, fonts and shapes; never the logo or a picture); at most 30 a workspace |
+| `email_code` | workspace_id, form_id (cascade), email, code_hash, tries (up to 5), sent_at, confirmed_at; deleted a day after it was sent |
 | `submission` | primary key (workspace_id, created_at, id); form_id, version_id (the version the visitor answered), answers and hidden (jsonb), variables (jsonb: what the form's variables came to, worked out by the server; empty on responses from before migration 0056), email (null until the waitlist), status (accepted, over_quota, spam), counted (added to the monthly usage; only spam may be false), alerted_at (taken by the owners' daily summary; set at insert for spam and over_quota, cleared when a hidden one is shown), join_ref (only while hidden: the friend's code a waitlist signup came with) |
 | `upload` | workspace_id, form_id, purpose (answer, picture), question_id (answers only), name, size, content type (from the bytes), submission_id and submission_created_at (null until submitted; together a foreign key to `submission`'s key, no cascade); R2 key `w/<workspace>/f/<form>/<id>`; storage used is the sum of `size` |
 | `submission_key` | workspace_id; primary key (form_id, idempotency_key); points at its submission; stops duplicates, survives later partitioning |
@@ -433,17 +435,34 @@ picture, dark ones at 7:1 or more, with the corners, timing and alignment module
 saved before it have no `logoFill` and read as false.
 
 **Themes** (Phase 5 slice 6). A form's `settings.theme` (in the definition, so it is
-versioned and goes live at the next publish) holds an optional background and button colour
-(`#rrggbb`), a font from a fixed list and a logo (one of the form's own pictures, checked at
-publish like the others). Free on every plan. Core `themeColours` (`form-theme.ts`, no Zod)
-works out every other colour from the two: text is ink, white or black, whichever reads; quiet
+versioned and goes live at the next publish) holds optional colours (background, the gradient's
+other end, button, button text, question, answer; `#rrggbb`), two fonts from a fixed list, sizes and
+shapes, a picture behind the form and a logo (both the form's own pictures, checked at publish like
+the others). The logo is a paid feature, the rest is on every plan. A workspace's saved themes are
+rows of `form_theme`; picking one copies its look into the draft, so deleting one changes no form.
+Core `themeColours` (`form-theme.ts`, no Zod) works out every colour left alone: text is ink, white or black, whichever reads; quiet
 text, edges, fills and the error red step towards the text colour until they meet 4.5:1
 (edges 3:1); a button colour whose text would fall under 4.5:1 at rest or on hover moves just
 enough, and the builder says so. Nothing is refused. ui `themeStyle` writes them as theme.css's
 custom properties plus the font in an inline style on the form, its page's `<main>` and the
 builder's preview frame; select lists and the date picker take it from context, because they
 open in a portal. Fonts are `@fontsource-variable` packages declared in `form-fonts.css`; a
-browser downloads only the font the page's text uses. No theme keeps theme.css's look.
+browser downloads only the font the page's text uses. No theme keeps theme.css's look. Under
+a picture `leastFade` is how much of the background colour must lie over it for text to reach 4.5:1
+on any picture.
+
+**Loading screen.** `form-loading.tsx` (pages) is server-drawn paper over the form, hosted and
+embedded, lifted by a small script once the form is ready, or by CSS alone after 5 seconds.
+`withPlan` drops the owner's own logo on Free.
+
+**Verify email** (paid; core `email-code.ts`, pages `lib/email-code.ts`). `POST /verify/code?form=`
+checks the origin, rate limit, version, form password, plan and Turnstile, then writes an
+`email_code` row (the code only as a hash) and a sealed `form.email_code` outbox row in one
+transaction. `POST /verify/code/check` takes a guess; five, or 10 minutes, end a code. The submit
+route looks up the confirmed row again. Rows are deleted a day later.
+
+**Unfinished answers** (paid) stay in the visitor's `localStorage` for a week, for that version of
+the form, and are never sent to us before Submit.
 
 **Billing.** `BillingProvider` (core `billing.ts`) offers createCustomer, createCheckout,
 createPortal, verifyWebhook, getSubscription, subscriptionOfPayment, previewChange,

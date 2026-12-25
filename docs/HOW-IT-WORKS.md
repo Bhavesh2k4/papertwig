@@ -20,6 +20,7 @@ sends twice.
 | Daily summary | Your daily summary: *n* responses | 08:00 UTC, if the workspace had new responses since the last one | Everyone in the workspace, owner and members (verified addresses) | Every |
 | Email on every response | New response to *form name* | Each response, if **Every response** (a waitlist: **Every signup**) is on in the form's Settings › Emails (off at first), up to 100 responses to it in an hour and the plan's responses in the month | The workspace's owners | Starter, Pro |
 | Thank-you | The owner's, at first Thanks for your response to *form name* | Each response, if it is on for the form (not waitlists), at most once a day per address and 100 an hour per form; never to a known throwaway address. From "*project or chosen name* via Papertwig"; replies go to the owner or the member they picked | The address typed in the form's Email question | Starter, Pro |
+| Code for an email question | *code* is your code for *form name* | A visitor reaches an Email question with **Verify email** on and goes on; at most every 30 seconds and five an hour to an address, 1,000 an hour for a form. The code works for 10 minutes | The address they typed | Starter, Pro |
 | Responses at 80% or 100% | You’ve used 80% of this month’s responses, or You’ve reached this month’s responses | Once a month each, checked hourly | The workspace's owners | Every |
 | Forms closed | Your forms stopped accepting responses | Once, when the account has as many extra responses as its plan takes, checked hourly | The workspace's owners | Every |
 
@@ -103,9 +104,12 @@ No plan limits how many emails go out in a month.
   even after a rename. **Create form** opens the builder.
 - **Builder tabs:** Build, Logic, Settings, Share, Responses, Analytics (and Waitlist for a
   waitlist).
-  - **Build:** questions (20 types), endings, design (theme, fonts, logo, pictures).
-    Changes save by themselves; the indicator says "Saved". A save from an older tab is
-    refused, not merged.
+  - **Build:** an optional welcome page, questions (20 types) and endings; a page's words, pictures
+    and their place are changed on the page itself. Design has parts: Theme (ready-made ones, and the
+    workspace's own with **Save as theme**), Background (a colour, a gradient or a picture), Text,
+    Answers, Buttons, Layout (with the logo, paid) and Motion. Undo and redo are for the open page.
+    **Preview** opens the whole form full screen, to fill in; it sends nothing. Changes save by
+    themselves; the indicator says "Saved". A save from an older tab is refused, not merged.
   - **Logic:** a map of the form (drag to move, pinch to zoom, reset); pick a question to say where its answers lead (if, else if,
     else, always to a later question or an ending), with "and" or "or" over this answer, earlier ones, variables
     and hidden fields. Answers can add points or run a calculation; variables are
@@ -113,16 +117,17 @@ No plan limits how many emails go out in a month.
     why, and an unfinished or broken rule is saved but stops a publish. Deleting a question,
     a variable or a hidden field leaves the rules that use it unfinished.
   - **Settings:** General (name, layout, progress bar, navigation, privacy notice
-    link, Anonymous: no question may ask who someone is, and each page's title and text when the
+    link, loading screen with your own logo on paid plans,
+    Anonymous: no question may ask who someone is, and each page's title and text when the
     layout is Pages), Emails (to the team and to visitors, with those that always
     go out; on every response and a thank-you are on Starter and
     Pro; the owner writes the thank-you: sender's name, who gets replies, subject and text, with @
     for the form's name or an answer), Access (accept responses, close on a date, limit responses; password, one response per
-    person; embedding on any website or only those listed), Hidden fields
+    person, keeping unfinished answers (paid); embedding on any website or only those listed), Hidden fields
     (type a value, copy the link that carries it) and variables (numbers the answers change), Webhooks (which webhooks
     send this form).
   - **Publish:** checks the draft; problems are listed and stop it. Publishing makes the
-    page live at its link. Editing after that changes only the draft until you publish
+    page live at its link and opens Share. Editing after that changes only the draft until you publish
     again; old responses keep the version they answered.
   - **Share:** three sections. Link (copy, open, send with X, LinkedIn, Facebook, WhatsApp or
     Email, and its preview: title, description, share image, favicon), Embed (the code for the form in the page or behind a button, with **How embedding
@@ -137,6 +142,12 @@ No plan limits how many emails go out in a month.
 - One question per step, one page, or sections, as set. Answers can be recalled in later
   labels; hidden fields come from the link (`?name=Ada`). Hidden fields and variables, such as a
   quiz score, are kept with the response.
+- **Loading screen**, if on: a sheet of paper with papertwig's name, or the owner's logo, that tears
+  open once the form has loaded; in embeds too.
+- **Coming back:** on paid plans, answers not sent yet are still there for a week, in the same browser.
+- **Keys:** Enter goes on, and a choice's letter (A, B, C) picks it.
+- **Email questions:** a likely typo ("gmial.com") gets a "Did you mean" to press. With **Verify email**
+  on, the visitor types the 6-digit code we email them before going on.
 - **Submit:** Turnstile checks for bots (invisible for most people). A double click or a
   replay stores one response. A filled honeypot is stored as spam and not counted.
 - **Ending:** the thank-you screen chosen by the rules (confetti and share buttons if set).

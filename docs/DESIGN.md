@@ -304,7 +304,16 @@ lands in that tool after sign-in.
   workspace; owner, 2026-12-15), never one that pretends to work.
 - Lists use the shadcn table on cards. Empty states show the tool's plant and offer the
   main action.
-- Form builder: three panes (questions, live preview, settings). On mobile, tabs.
+- A form's Build tab (owner's pick, 2026-12-25): three loose sheets on the builder's backdrop, the
+  list, the page and the settings, the page in the middle as visitors get it, its words typed straight
+  on it. The page's own tools (picture, its place, the logo's corner) stand on the page and show when
+  the pointer or a key reaches it, always on touch. Design is a list of parts, each with what it is
+  set to, opening its own page; a choice of two or three is joined boxes with small drawings. Tablets
+  have a picker above the page and the settings below it; phones a strip of pages and an Edit sheet.
+  Undo and redo are in the top bar. Under 1024px the form's tabs are in its ⋯ menu.
+- A form's loading screen (owner, 2026-12-26): a sheet of our paper that tears in two across it
+  when the form is ready, at least 1.1 seconds, "pitcher forms" on it, or the owner's logo on a
+  paid plan. With reduced motion it fades. Settings › General draws it in the sketch.
 - A form's Settings (owner's pick, 2026-12-25): the sections are a sidebar cut like the project's
   tabs, the open one white; on a phone a row that scrolls sideways. General is a sketch of the form
   in its own theme, with each setting beside it and a 1px line with a dot to the part it changes.
