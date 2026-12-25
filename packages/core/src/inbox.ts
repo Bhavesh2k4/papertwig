@@ -4,26 +4,28 @@
 // question still shows, as plain text, rather than breaking the page.
 
 import { z } from "zod";
-import type { FormDefinition } from "./form.ts";
 import type { Question } from "./form-questions.ts";
 import type { AddressPart, ContactPart } from "./form-rules.ts";
+import { asksName } from "./testimonial-from-response.ts";
 
 /** Responses on one page of the inbox. */
 export const INBOX_PAGE_SIZE = 25;
 /** Longest search; longer input is cut, not refused, so a pasted paragraph still searches. */
 export const SEARCH_MAX = 200;
-/** Columns of answers in the inbox table, after the date. */
-export const INBOX_COLUMNS = 3;
 
 export const INBOX_VIEWS = ["inbox", "spam"] as const;
 export type InboxView = (typeof INBOX_VIEWS)[number];
+/** One person at a time beside the list, or every question as a column. */
+export const INBOX_LAYOUTS = ["list", "table"] as const;
+export type InboxLayout = (typeof INBOX_LAYOUTS)[number];
+const PAGE_MAX = 1_000_000;
 
 const first = (v: unknown) => (Array.isArray(v) ? v[0] : v);
 
 /**
  * The inbox page's search params. Anything unexpected falls back to the default (the
  * newest responses in the Inbox) instead of an error page: these come from links and
- * address bars. `before` is the id of the last response on the previous page.
+ * address bars. `page` counts from 1; `open` is the response being read.
  */
 export const InboxQuery = z.object({
   view: z.preprocess(first, z.enum(INBOX_VIEWS).catch("inbox")),
@@ -34,7 +36,9 @@ export const InboxQuery = z.object({
       .transform((s) => s.trim().slice(0, SEARCH_MAX))
       .catch(""),
   ),
-  before: z.preprocess(first, z.uuid().optional().catch(undefined)),
+  page: z.preprocess(first, z.coerce.number().int().min(1).max(PAGE_MAX).catch(1)),
+  as: z.preprocess(first, z.enum(INBOX_LAYOUTS).catch("list")),
+  open: z.preprocess(first, z.uuid().optional().catch(undefined)),
 });
 export type InboxQuery = z.infer<typeof InboxQuery>;
 
@@ -64,11 +68,6 @@ export function actionMessage(action: ResponseAction, count: number): string {
   if (action === "delete") return `Deleted ${n}.`;
   if (action === "spam") return `Moved ${n} to Spam.`;
   return `Moved ${n} to the Inbox.`;
-}
-
-/** The questions shown as table columns: the first few of the form's live version. */
-export function inboxColumns(def: FormDefinition | null): Question[] {
-  return def ? def.questions.slice(0, INBOX_COLUMNS) : [];
 }
 
 export type AnswerView =
@@ -180,4 +179,32 @@ export function answerSummary(q: Question, value: unknown): string {
   if (view.kind === "lines") return view.lines.map((l) => l.text).join(", ");
   if (q.type === "signature") return "Signed";
   return view.ids.length === 1 ? "1 file" : `${view.ids.length} files`;
+}
+
+/**
+ * A response's two lines in the list. Who sent it: their email (Contact details, or an Email
+ * question), else their name (Contact details, or a question that asks it), else their first
+ * answer. Then their name if the email is above it, else the next answer in the form's order.
+ * Null for a line there is nothing for.
+ */
+export function responseLines(
+  questions: readonly Question[],
+  answers: Readonly<Record<string, unknown>>,
+): { who: string | null; next: string | null } {
+  const said = questions.flatMap((q) => {
+    const text = answerSummary(q, answers[q.id]);
+    return text === "" ? [] : [{ q, text }];
+  });
+  const part = (key: ContactPart) => {
+    for (const { q } of said) {
+      const v = answers[q.id];
+      if (q.type === "contact" && isRecord(v) && typeof v[key] === "string" && v[key] !== "")
+        return { q, text: v[key] };
+    }
+  };
+  const email = part("email") ?? said.find(({ q }) => q.type === "email");
+  const name = part("name") ?? said.find(({ q }) => asksName(q));
+  const who = email ?? name ?? said[0];
+  const next = (email && name) ?? said.find(({ q }) => q.id !== who?.q.id);
+  return { who: who?.text ?? null, next: next?.text ?? null };
 }

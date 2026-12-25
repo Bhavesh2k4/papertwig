@@ -159,8 +159,14 @@ No plan limits how many emails go out in a month.
 
 ## Responses
 
-- **Responses tab:** Inbox and Spam; search; open one for every answer and its files;
-  move to Spam, restore, delete; **Download CSV** (all responses, safe to open in Excel).
+- **Responses tab:** Inbox and Spam, each with its count; search; 25 a page.
+- **List** shows people, with one opened beside it: every question, its answer and files, and any
+  variables and hidden fields. A row is their email with their name under it. Without an
+  email it is their name, else their first answer, and one more answer. On a phone the list and the opened one take turns.
+- **Table** has a column per question; **Columns** hides some, in that browser only. Opening a
+  row shows the response over the table.
+- Tick some, or open one, to move to Spam, restore or delete (the owner only); **CSV** downloads the
+  whole Inbox, safe to open in Excel.
 - New responses appear in the next daily summary email.
 
 ## Waitlist

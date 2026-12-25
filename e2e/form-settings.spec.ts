@@ -320,10 +320,7 @@ test("a value in the link and a score are kept with the response", async ({ page
   expect(head.split(",").slice(2)).toEqual(["Capital of France?", "source", "score1"]);
   expect(line.split(",").slice(2)).toEqual(["Paris", "news letter", "10"]);
 
-  await page
-    .getByRole("link", { name: /Paris|UTC|2026/ })
-    .first()
-    .click();
+  // The newest one is open already.
   await expect(page.getByRole("heading", { name: "Variables" })).toBeVisible();
   await expect(page.getByRole("definition").filter({ hasText: /^10$/ })).toBeVisible();
   await expect(page.getByRole("definition").filter({ hasText: "news letter" })).toBeVisible();

@@ -2,6 +2,23 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-25: A form's Responses tab, a list or a table (Phase 10)
+
+- **Owner's pick, live, for forms with 20 or 30 questions:** the people in a list with one response
+  opened beside it, its answers in two columns. **Owner: with a switch to a table,** one column per
+  question, where a response opens in a panel over it.
+- **Owner: a row shows the email first, whenever there is one,** with the name under it. Without an
+  email it is the name, else the first answer, and under it the next answer in the form's order. The
+  name is Contact details' or a short text question's that asks for one, going by its wording: "name",
+  "Who are you?", "Who is this?" or "What should we call you?" (English only).
+- Every question of the version they answered is shown. One without an answer says "No answer", not
+  "Skipped": the form's logic may never have shown it to them.
+- Columns hidden in the table are kept in that browser, not in the database: it is a way of looking,
+  not a setting of the form. Change if: owners ask to share a view.
+- Pages are counted (`?page=2`), 25 each, like the waitlist's. AI apps keep their cursor.
+- A response's old address opens it in the list: the project's Overview
+  links to it, and bookmarks keep working.
+
 ## 2026-12-25: A waitlist's order, and its Waitlist tab (Phase 10)
 
 - **Owner: whoever brings the most friends gets in first,** ties to whoever joined first. Before, each

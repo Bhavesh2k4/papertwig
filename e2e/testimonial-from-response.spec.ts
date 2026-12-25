@@ -58,7 +58,7 @@ test("a ticked response becomes a testimonial once; an unticked one cannot", asy
 
   // Unticked: the card says so, with nothing to press.
   await page.goto(`${FORMS}/${formId}/responses/${no?.id}`);
-  const card = page.getByRole("heading", { name: "Testimonial" });
+  const card = page.getByRole("heading", { name: "Testimonial", exact: true });
   await expect(card).toBeVisible();
   await expect(
     page.getByText("They did not give permission to publish this as a testimonial."),

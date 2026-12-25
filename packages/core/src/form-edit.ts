@@ -94,8 +94,14 @@ export function nextId(prefix: string, taken: Iterable<string>): string {
 const opts = (...labels: string[]) => labels.map((label, i) => ({ id: `o${i + 1}`, label }));
 
 /** A new question of `type` that passes its schema as it is. */
+const UNTITLED = "Untitled question";
+
+/** What the owner calls a question: its label, or its type until they give it one. */
+export const questionName = (q: { type: QuestionType; label: string }): string =>
+  q.label === UNTITLED ? TYPE_NAMES[q.type] : q.label;
+
 export function blankQuestion(type: BuilderType, id: string): Question {
-  const base = { id, label: "Untitled question", required: false };
+  const base = { id, label: UNTITLED, required: false };
   switch (type) {
     case "short_text":
     case "long_text":

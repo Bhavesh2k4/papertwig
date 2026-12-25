@@ -30,9 +30,15 @@ export type ResponseFields = {
   guess: Partial<Record<ResponseField, string>>;
 };
 
-const NAME_LABEL = /\bname\b/i;
+// "Your name", or the common ways to ask without the word. "Who are you with?" asks a company.
+const NAME_LABEL =
+  /\bname\b|\bwho are you\W*$|\bwho(['’]s| is) this\W*$|\bwhat (should|can|do|may) (we|i) call you\b/i;
 const NOT_A_PERSON = /\b(compan|business|organi[sz]ation|product|brand)/i;
 const ROLE_LABEL = /\b(role|job|title|position|company)\b/i;
+
+/** A text question that asks a person's name, going by its wording. */
+export const asksName = (q: { type?: string; label: string }): boolean =>
+  q.type === "short_text" && NAME_LABEL.test(q.label) && !NOT_A_PERSON.test(q.label);
 
 const textOf = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
@@ -82,12 +88,7 @@ export function responseFields(
   const typeOf = (id: string) => def.questions.find((q) => q.id === id)?.type;
   const longTexts = choices.text.filter((c) => typeOf(c.questionId) === "long_text");
   const contacts = choices.name.filter((c) => typeOf(c.questionId) === "contact");
-  const named = choices.name.find(
-    (c) =>
-      typeOf(c.questionId) === "short_text" &&
-      NAME_LABEL.test(c.label) &&
-      !NOT_A_PERSON.test(c.label),
-  );
+  const named = choices.name.find((c) => asksName({ type: typeOf(c.questionId), label: c.label }));
   const role = choices.role.find(
     (c) => ROLE_LABEL.test(c.label) && c.questionId !== named?.questionId,
   );

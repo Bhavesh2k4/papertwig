@@ -331,6 +331,12 @@ lands in that tool after sign-in.
   day they joined and "via" whoever invited them, and how many friends they brought when any),
   with the one picked opened on the right. When narrow it opens under its row. 25 a page, with
   "1–25 of 59", Previous and Next at the foot.
+- A form's Responses tab (owner's pick, 2026-12-25) is the same frame. The strip has Inbox and Spam
+  with their counts, the search, List or Table, and CSV; ticking rows swaps it for what can be done
+  with them. List: 340px of rows, and the opened response beside it, each question with its type's
+  tile, in two columns when there is room. Table: the person stays put while the questions scroll,
+  and a response opens in a side panel. On a phone the list and the opened one take turns, and
+  Columns and CSV are icons.
 - A setting the plan lacks has a small "Upgrade" link to Settings › Plan and usage, never a plan's
   name (owner, 2026-12-25); a member, who cannot change the plan, reads "Paid plans". What is not
   built yet says "Coming soon".

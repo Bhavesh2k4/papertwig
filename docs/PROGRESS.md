@@ -39,6 +39,13 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: a form's Responses tab, 2026-12-25
+
+- Picked live by the owner: a list with one response opened beside it, or a table with every question
+  and a Columns menu. Inbox and Spam show their counts; 25 a page with Previous and Next. Why:
+  DECISIONS. No migration and no dependency.
+- Looked at at 390px and 1440px with 389 made-up responses, 60 of them to 21 questions.
+
 ## Phase 10: a waitlist's Waitlist tab, 2026-12-25
 
 - Picked live by the owner: the people in order with one opened beside them, a search, and who

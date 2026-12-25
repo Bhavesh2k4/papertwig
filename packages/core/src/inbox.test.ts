@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { FormDefinition } from "./form.ts";
 import type { Question } from "./form-questions.ts";
 import {
   actionMessage,
@@ -7,8 +6,8 @@ import {
   answerView,
   INBOX_PAGE_SIZE,
   InboxQuery,
-  inboxColumns,
   ResponsesInput,
+  responseLines,
   SEARCH_MAX,
 } from "./inbox.ts";
 
@@ -23,24 +22,22 @@ const q = <T extends Question["type"]>(type: T, extra: object = {}) =>
   ({ id: "q", label: "Q", required: false, type, ...extra }) as Extract<Question, { type: T }>;
 
 describe("InboxQuery", () => {
-  it("defaults to the newest responses in the Inbox", () => {
-    expect(InboxQuery.parse({})).toEqual({ view: "inbox", q: "", before: undefined });
+  const none = { view: "inbox", q: "", page: 1, as: "list", open: undefined };
+
+  it("defaults to the newest responses in the Inbox, as a list", () => {
+    expect(InboxQuery.parse({})).toEqual(none);
   });
 
-  it("reads the view, a trimmed search and a cursor", () => {
-    expect(InboxQuery.parse({ view: "spam", q: "  ann ", before: ID })).toEqual({
-      view: "spam",
-      q: "ann",
-      before: ID,
-    });
+  it("reads the view, a trimmed search, the page, the table and the open response", () => {
+    expect(
+      InboxQuery.parse({ view: "spam", q: "  ann ", page: "3", as: "table", open: ID }),
+    ).toEqual({ view: "spam", q: "ann", page: 3, as: "table", open: ID });
   });
 
   it("falls back instead of failing on bad or repeated params", () => {
-    expect(InboxQuery.parse({ view: "trash", before: "1 or 1=1", q: ["x", "y"] })).toEqual({
-      view: "inbox",
-      q: "x",
-      before: undefined,
-    });
+    expect(
+      InboxQuery.parse({ view: "trash", open: "1 or 1=1", q: ["x", "y"], page: "0", as: "map" }),
+    ).toEqual({ ...none, q: "x" });
   });
 
   it("cuts a long search", () => {
@@ -77,14 +74,61 @@ describe("actionMessage", () => {
   });
 });
 
-describe("inboxColumns", () => {
-  it("takes the first three questions of the live version, or none", () => {
-    const def = {
-      layout: "single",
-      questions: ["a", "b", "c", "d"].map((id) => ({ ...q("short_text"), id })),
-    } as FormDefinition;
-    expect(inboxColumns(def).map((x) => x.id)).toEqual(["a", "b", "c"]);
-    expect(inboxColumns(null)).toEqual([]);
+describe("responseLines", () => {
+  const ask = (type: Question["type"], label: string, id: string) => ({ ...q(type), label, id });
+  const form = [
+    ask("short_text", "Company name", "co"),
+    ask("email", "Email", "mail"),
+    ask("short_text", "What's your name?", "name"),
+    ask("long_text", "Anything else?", "more"),
+  ];
+  it("says who by email, with their name under it", () => {
+    const all = { co: "Oakline", mail: "ann@example.test", name: "Ann", more: "Hi" };
+    expect(responseLines(form, all)).toEqual({ who: "ann@example.test", next: "Ann" });
+    expect(responseLines(form, { ...all, name: undefined })).toEqual({
+      who: "ann@example.test",
+      next: "Oakline",
+    });
+  });
+  it("without an email, says who by name, else the first answer; then the next answer", () => {
+    expect(responseLines(form, { co: "Oakline", name: "Ann" })).toEqual({
+      who: "Ann",
+      next: "Oakline",
+    });
+    expect(responseLines(form, { co: "Oakline", more: "Hi" })).toEqual({
+      who: "Oakline",
+      next: "Hi",
+    });
+  });
+  it("takes both from Contact details", () => {
+    const contact = [...form, ask("contact", "You", "c")];
+    const c = { name: "Bo Ek", email: "bo@example.test" };
+    expect(responseLines(contact, { c, co: "Oakline" })).toEqual({
+      who: "bo@example.test",
+      next: "Bo Ek",
+    });
+    expect(responseLines(contact, { c: { name: c.name } }).who).toBe("Bo Ek");
+  });
+  it("knows the common ways to ask for a name", () => {
+    const who = (label: string) =>
+      responseLines([ask("short_text", "Topic", "t"), ask("short_text", label, "a")], {
+        t: "Pricing",
+        a: "Ann",
+      }).who;
+    for (const label of [
+      "Full name",
+      "Who are you?",
+      "Hi! Who are you",
+      "Who's this?",
+      "Who is this?",
+      "What should we call you?",
+    ])
+      expect(who(label), label).toBe("Ann");
+    for (const label of ["Who are you with?", "Company name", "Can we call you?", "Username"])
+      expect(who(label), label).toBe("Pricing");
+  });
+  it("has nothing to say for a response with no answers", () => {
+    expect(responseLines(form, {})).toEqual({ who: null, next: null });
   });
 });
 

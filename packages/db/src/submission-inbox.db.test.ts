@@ -143,7 +143,13 @@ async function file(f: Live): Promise<string> {
 const list = (
   ws: WorkspaceId,
   formId: string,
-  over: { view?: "inbox" | "spam"; q?: string; before?: string; limit?: number } = {},
+  over: {
+    view?: "inbox" | "spam";
+    q?: string;
+    before?: string;
+    skip?: number;
+    limit?: number;
+  } = {},
 ) => listSubmissions(ws, db, { formId, view: "inbox", q: "", limit: 50, ...over });
 
 async function rowsOf(ids: string[]) {
@@ -198,6 +204,8 @@ describe("listSubmissions", () => {
     expect(inbox?.rows.map((r) => r.id)).toEqual([newer.id, older.id]);
     expect(inbox?.hidden).toBe(1);
     expect(inbox?.next).toBeNull();
+    expect(inbox).toMatchObject({ matched: 2, counts: { inbox: 2, spam: 1 } });
+    expect(inbox?.rows[0]?.questions).toEqual(def.questions);
     expect(inbox?.form).toEqual({ id: f.id, name: "Apply", kind: "form", live: def });
     expect((await list(ws, f.id, { view: "spam" }))?.rows.map((r) => r.id)).toEqual([spam.id]);
   });
@@ -236,6 +244,10 @@ describe("listSubmissions", () => {
     const src = await store(f, { answers: { name: "Bo" }, hidden: { src: "Newsletter" } });
     const ids = async (q: string) => (await list(wsA, f.id, { q }))?.rows.map((r) => r.id).sort();
     expect(await ids("ann")).toEqual([ann.id]);
+    // Numbered pages, and how many match in all.
+    const second = await list(wsA, f.id, { q: "10", skip: 1, limit: 1 });
+    expect(second).toMatchObject({ matched: 2, next: null, counts: { inbox: 5, spam: 0 } });
+    expect(second?.rows.map((r) => r.id)).toEqual([pct.id]);
     expect(await ids("0%")).toEqual([pct.id]);
     expect(await ids("a_b")).toEqual([under.id]);
     expect(await ids("newsletter")).toEqual([src.id]);
