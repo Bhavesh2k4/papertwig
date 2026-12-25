@@ -206,7 +206,8 @@ function planOf(def: FormDefinition) {
   const check = (c: Condition, s: State, i: number, own?: Sample | null): Maybe => {
     if ("hidden" in c.left) return null;
     if ("var" in c.left) {
-      const v = s.vars[vars.indexOf(c.left.var)];
+      // A deleted variable: the rule is still to be fixed, so it may come out either way.
+      const v = s.vars[vars.indexOf(c.left.var)] ?? null;
       return v === null ? null : checkValue(c, v);
     }
     if (own !== undefined && c.left.answer === def.questions[i]?.id) return test(c, own);

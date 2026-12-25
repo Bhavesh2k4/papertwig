@@ -19,6 +19,8 @@ import type * as React from "react";
 import { useId, useState } from "react";
 import type { Edit } from "./builder";
 import { HelpTip } from "./controls";
+import { itemGoes } from "./delete-words";
+import { AskDelete } from "./row-menu";
 
 const mono = "font-mono text-[0.78rem]";
 const lit = "rounded-[3px] bg-accent px-1 py-0.5 text-accent-foreground";
@@ -51,6 +53,22 @@ export function FieldSettings({
   const hidden = draft.hiddenFields ?? [];
   const vars = draft.variables ?? [];
   const taken = new Set([...draft.questions, ...hidden, ...vars].map((x) => x.id));
+  // The one being deleted, while rules or text use it; ids are unique over both lists.
+  const [asking, setAsking] = useState<string | null>(null);
+  const deleting = (kind: "hidden" | "var", id: string) => {
+    const uses = usesOf(draft, { kind, id }).length;
+    const drop = () => {
+      setAsking(null);
+      edit((d) => deleteItem(d, { kind, id }));
+    };
+    return {
+      onDelete: () => (uses ? setAsking(id) : drop()),
+      ask:
+        asking === id && uses ? (
+          <AskDelete text={itemGoes(kind, uses)} onDelete={drop} onKeep={() => setAsking(null)} />
+        ) : null,
+    };
+  };
   return (
     <div className="grid overflow-hidden rounded-sm border border-border bg-card @3xl:grid-cols-2 @3xl:grid-rows-[auto_auto_auto]">
       <Side
@@ -80,7 +98,7 @@ export function FieldSettings({
             taken={taken}
             url={url}
             onRename={(to) => edit((d) => renameItem(d, { kind: "hidden", id: h.id }, to))}
-            onDelete={() => edit((d) => deleteItem(d, { kind: "hidden", id: h.id }))}
+            {...deleting("hidden", h.id)}
           />
         ))}
       </Side>
@@ -106,6 +124,7 @@ export function FieldSettings({
       >
         {vars.map((v) => {
           const places = placesOf(draft, v.id);
+          const { onDelete, ask } = deleting("var", v.id);
           return (
             <li key={v.id} className={row}>
               <div className="flex items-start gap-2">
@@ -126,12 +145,10 @@ export function FieldSettings({
                   onChange={(initial) => edit((d) => replaceVariable(d, { ...v, initial }))}
                 />
                 <div className="ml-auto">
-                  <Bin
-                    label={`Delete variable ${v.id}`}
-                    onClick={() => edit((d) => deleteItem(d, { kind: "var", id: v.id }))}
-                  />
+                  <Bin label={`Delete variable ${v.id}`} onClick={onDelete} />
                 </div>
               </div>
+              {ask}
               <p className="flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-muted-foreground">
                 {places.length > 0 ? `Used in ${places.join(", ")}` : "Not used yet"}
                 <button
@@ -207,12 +224,15 @@ function HiddenRow({
   url,
   onRename,
   onDelete,
+  ask,
 }: {
   id: string;
   taken: ReadonlySet<string>;
   url: string;
   onRename: (to: string) => void;
   onDelete: () => void;
+  /** Asks before it goes, once Delete is pressed. */
+  ask: React.ReactNode;
 }) {
   const [value, setValue] = useState("");
   const typed = value.trim();
@@ -232,6 +252,7 @@ function HiddenRow({
         />
         <Bin label={`Delete hidden field ${id}`} onClick={onDelete} />
       </div>
+      {ask}
       <div className="flex min-h-6 min-w-0 items-center gap-1">
         <span className={cn(mono, "truncate text-muted-foreground")} title={link}>
           {link.replace(/^https?:\/\//, "")}

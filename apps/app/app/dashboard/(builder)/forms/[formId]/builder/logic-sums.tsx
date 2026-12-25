@@ -9,6 +9,7 @@ import type { Edit } from "./builder";
 import { CalcRow } from "./calc-row";
 import { Conditions, newCondition } from "./logic-conditions";
 import { AddLink, CompactNumber, CompactSelect } from "./logic-controls";
+import { isUnfinishedRule, Unfinished } from "./logic-rules";
 
 // What a question's answers do to a variable: a number for each answer ("Add to score"),
 // and for anything else a calculation ("Multiply price by this answer"), with "only if" when
@@ -180,6 +181,7 @@ export function Sums({
                       {m}
                     </p>
                   ))}
+                {isUnfinishedRule(rule) ? <Unfinished /> : null}
               </fieldset>
             );
           })}

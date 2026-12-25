@@ -25,6 +25,11 @@ const keyOf = (t: Target | undefined) =>
 const targetOf = (k: string): Target | undefined =>
   k === "" ? undefined : k.startsWith("e:") ? { ending: k.slice(2) } : { question: k.slice(2) };
 
+/** Under a rule that is not finished. */
+export const Unfinished = () => (
+  <p className={small}>Fill this in, or remove it, before you publish.</p>
+);
+
 /** Why nobody ever takes rule `r` of a question, or null when somebody may. */
 export function neverWhy(reach: Reach, q: Question, r: number): string | null {
   const rule = q.rules?.[r];
@@ -191,7 +196,7 @@ function RuleCard({
         </p>
       ))}
       {isUnfinishedRule(rule) ? (
-        <p className={small}>Fill this in, or remove it, before you publish.</p>
+        <Unfinished />
       ) : !problems.length && never ? (
         <p role="status" className={alert}>
           {never}

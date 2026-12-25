@@ -13,7 +13,9 @@ import { Button } from "@papertwig/ui/components/button";
 import { Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import type { Edit } from "./builder";
+import { itemGoes } from "./delete-words";
 import { AddLink, CompactNumber } from "./logic-controls";
+import { AskDelete } from "./row-menu";
 import { IdField } from "./settings-fields";
 
 /** The form's variables beside the rules that use them: the same list as in Settings. */
@@ -105,15 +107,7 @@ function VariableRow({
         </Button>
       </div>
       {ask ? (
-        <div role="alert" className="flex flex-wrap items-center gap-2 text-[0.8125rem]">
-          {uses === 1 ? "It's used in 1 place" : `It's used in ${uses} places`}, which changes too.
-          <Button size="xs" variant="outline" onClick={drop}>
-            Delete
-          </Button>
-          <Button size="xs" variant="ghost" onClick={() => setAsk(false)}>
-            Keep
-          </Button>
-        </div>
+        <AskDelete text={itemGoes("var", uses)} onDelete={drop} onKeep={() => setAsk(false)} />
       ) : null}
     </li>
   );

@@ -157,7 +157,8 @@ export function Conditions({
               condition={c}
               self={self}
               sources={sources}
-              taken={taken}
+              // Only the same "is" twice: "is not" and "includes all of" are other rules.
+              taken={c.op === "any_of" ? taken : undefined}
               onChange={(x) => set(group.conditions.map((y, j) => (j === k ? x : y)))}
             />
             {group.conditions.length > 1 || onClear ? (
@@ -328,7 +329,7 @@ function Answers({
 
 /** Names what a condition looks at when it may not be used here: a later question, say. */
 function notHere(draft: FormDefinition, left: Condition["left"]): string {
-  if (!("answer" in left)) return `Missing (${"var" in left ? left.var : left.hidden})`;
+  if (!("answer" in left)) return `${"var" in left ? left.var : left.hidden} (deleted)`;
   const i = draft.questions.findIndex((q) => q.id === left.answer);
   const q = draft.questions[i];
   return q ? `${i + 1}. ${questionName(q)} (comes later)` : "A deleted question";
