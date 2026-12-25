@@ -23,6 +23,7 @@ import {
   WebhookFanoutPayload,
   WebhookFeedbackPayload,
 } from "@papertwig/core";
+import { CODE_LIVE_MS, EmailCodePayload } from "@papertwig/core/email-code";
 import { InvitePayload } from "@papertwig/core/invite";
 import { nextPlan, PLANS, type PlanKey } from "@papertwig/core/plans";
 import {
@@ -36,6 +37,7 @@ import type { ResponseDigest } from "@papertwig/db/response-digest";
 import {
   boardVerifyEmail,
   type EmailContent,
+  emailCodeEmail,
   IDEMPOTENCY_KEY_USED,
   inviteEmail,
   magicLinkEmail,
@@ -388,6 +390,23 @@ export function createHandlers(deps: {
       const result = await deps.send(
         { from: deps.from, to: email, ...waitlistVerifyEmail({ formName, url }) },
         `waitlist-verify/${job.id}`,
+      );
+      if (result.ok || result.code === IDEMPOTENCY_KEY_USED) return;
+      logSendFailure(job.id, result);
+      if (result.permanent) throw new PermanentError(result.code);
+      throw new Error("email send failed");
+    },
+    // The code that confirms an email typed into a form (core email-code.ts). A job that runs
+    // after the code stopped working sends nothing; a retry is not sent twice (key: job).
+    "form.email_code": async (job) => {
+      const parsed = EmailCodePayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      const { email, code, formName, until } = parsed.data;
+      if (new Date(until) <= new Date()) return;
+      const minutes = CODE_LIVE_MS / 60_000;
+      const result = await deps.send(
+        { from: deps.from, to: email, ...emailCodeEmail({ formName, code, minutes }) },
+        `email-code/${job.id}`,
       );
       if (result.ok || result.code === IDEMPOTENCY_KEY_USED) return;
       logSendFailure(job.id, result);
