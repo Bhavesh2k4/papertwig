@@ -14,6 +14,7 @@ export const OutboxTopic = z.enum([
   "files.delete",
   "workspace.response_digest",
   "waitlist.verify_email",
+  "form.email_code",
   "waitlist.positions",
   "webhook.fanout",
   "domain.check",
