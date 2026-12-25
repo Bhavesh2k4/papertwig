@@ -93,6 +93,9 @@ export function answerCell(
   files: ReadonlyMap<string, string>,
 ): string {
   if (value === undefined) return "";
+  // Without its unit, so a spreadsheet can add it up.
+  if (typeof value === "number" && (q.type === "number" || q.type === "slider"))
+    return String(value);
   const view = answerView(q, value);
   if (view.kind === "text") return view.text;
   if (view.kind === "lines") return view.lines.map((l) => `${l.label}: ${l.text}`).join("; ");

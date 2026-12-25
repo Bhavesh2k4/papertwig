@@ -123,6 +123,10 @@ describe("Question: settings", () => {
     expect(okQ({ ...base, type: "number", integer: false, min: Number.POSITIVE_INFINITY })).toBe(
       false,
     );
+    for (const type of ["short_text", "long_text"]) {
+      expect(okQ({ ...base, type, minLength: 6, maxLength: 5 })).toBe(false);
+      expect(okQ({ ...base, type, minLength: 5, maxLength: 5 })).toBe(true);
+    }
     expect(okQ({ ...base, type: "date", min: "2027-01-01", max: "2026-01-01" })).toBe(false);
     expect(okQ({ ...base, type: "date", min: "2026-02-30" })).toBe(false);
     const mc = { ...base, type: "multiple_choice", options: opts(3) };

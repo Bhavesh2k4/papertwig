@@ -47,6 +47,13 @@ export const identifies = (type: QuestionType): boolean => IDENTIFYING_TYPES.inc
 export const LAYOUTS = ["single", "steps", "sections"] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
+/**
+ * Where a page's picture sits (Phase 10): stack, above the words; cover, a band across the top;
+ * split, half the page; float, a smaller picture beside the words; wallpaper, behind them.
+ */
+export const PICTURE_LAYOUTS = ["stack", "cover", "split", "float", "wallpaper"] as const;
+export type PictureLayout = (typeof PICTURE_LAYOUTS)[number];
+
 export const ADDRESS_PARTS = ["line1", "line2", "city", "region", "postcode", "country"] as const;
 export type AddressPart = (typeof ADDRESS_PARTS)[number];
 export const CONTACT_PARTS = ["name", "email", "phone"] as const;
@@ -55,6 +62,18 @@ export type ContactPart = (typeof CONTACT_PARTS)[number];
 /** Kinds of file an owner can allow. file-sniff.ts says which formats each kind takes. */
 export const FILE_KINDS = ["image", "pdf", "document"] as const;
 export type FileKind = (typeof FILE_KINDS)[number];
+
+/** The code that confirms an email (email-code.ts). */
+export const EMAIL_CODE_DIGITS = 6;
+export const UNCONFIRMED_MESSAGE = "Confirm this email to continue.";
+
+/** What an empty answer box shows until the owner writes their own. */
+export const PLACEHOLDERS = {
+  short_text: "Type your answer here…",
+  long_text: "Type your answer here…",
+  email: "name@company.com",
+  number: "Type a number",
+} as const;
 
 export const FORM_LIMITS = {
   questions: 100,
@@ -105,6 +124,9 @@ export const FORM_LIMITS = {
   // Builder refresh (DECISIONS, 2026-12-12).
   /** A question's or an ending's button text. */
   buttonChars: 40,
+  placeholderChars: 80,
+  /** A number's or slider's unit: "kg", "people". */
+  unitChars: 12,
   /** An ending's link or redirect. */
   urlChars: 2_000,
   /** "Close after a number of responses". */
@@ -143,6 +165,22 @@ export function compactPhone(value: string): string {
   return value.replace(/[\s.()-]/g, "");
 }
 
+/** What a rating is drawn with; stars when unset. */
+export const RATING_ICONS = ["heart", "thumb"] as const;
+
+/** The words under NPS's 0 and 10 until the owner writes their own. */
+export const NPS_ENDS = ["Not likely", "Very likely"] as const;
+
+// "Other" on a choice question. What was typed is kept in the answer itself, "other:Podcast", in
+// an option id's place: no option id has a colon (ID_PATTERN). Logic calls the choice OTHER_ID,
+// which no option can have either.
+const OTHER = "other:";
+export const OTHER_ID = "@other";
+export const otherAnswer = (typed: string): string => OTHER + typed;
+/** What was typed for "Other", or null when it is an option's id. */
+export const otherText = (picked: string): string | null =>
+  picked.startsWith(OTHER) ? picked.slice(OTHER.length) : null;
+
 export const REQUIRED_MESSAGE = "This question needs an answer.";
 
 /** True when n is a whole number, allowing for floating-point error (0.3 / 0.1). */
@@ -159,3 +197,6 @@ export function jsonBytes(value: unknown): number {
     return Number.POSITIVE_INFINITY;
   }
 }
+
+/** The welcome page's id in the builder: no question or ending can have it (isSafeId). */
+export const WELCOME_ID = "@welcome";

@@ -8,6 +8,7 @@
 // Written back in that order, so a rule that checks a score counts this answer too.
 
 import type { FormDefinition } from "./form.ts";
+import { choicesOf } from "./form-format.ts";
 import type { Calc, Condition, Rule, Target } from "./form-logic.ts";
 import type { Question } from "./form-questions.ts";
 
@@ -20,7 +21,7 @@ export const ANY = "*";
 
 /** The answers a rule can tell apart. Ranking puts all of them in an order, so it has none. */
 export const optionsOf = (q: Question): { id: string; label: string }[] =>
-  q.type !== "ranking" && "options" in q ? q.options : [];
+  q.type === "ranking" ? [] : choicesOf(q);
 
 export const picksMany = (q: Question): boolean =>
   q.type === "multiple_choice" || (q.type === "picture_choice" && q.multiple === true);

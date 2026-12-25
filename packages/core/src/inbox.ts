@@ -4,8 +4,9 @@
 // question still shows, as plain text, rather than breaking the page.
 
 import { z } from "zod";
+import { numberText } from "./form-format.ts";
 import type { Question } from "./form-questions.ts";
-import type { AddressPart, ContactPart } from "./form-rules.ts";
+import { type AddressPart, type ContactPart, otherText } from "./form-rules.ts";
 import { asksName } from "./testimonial-from-response.ts";
 
 /** Responses on one page of the inbox. */
@@ -102,7 +103,8 @@ function raw(value: unknown): string {
 }
 
 function labelOf(items: readonly { id: string; label: string }[], id: string): string {
-  return items.find((i) => i.id === id)?.label ?? id;
+  const other = otherText(id);
+  return items.find((i) => i.id === id)?.label ?? (other === null ? id : `Other: ${other}`);
 }
 
 function parts<K extends string>(
@@ -141,6 +143,12 @@ export function answerView(q: Question, value: unknown): AnswerView {
       return {
         kind: "text",
         text: typeof value === "number" ? `${value} of ${q.scale}` : raw(value),
+      };
+    case "number":
+    case "slider":
+      return {
+        kind: "text",
+        text: typeof value === "number" ? numberText(value, q.unit) : raw(value),
       };
     case "matrix": {
       if (!isRecord(value)) return { kind: "text", text: raw(value) };

@@ -27,13 +27,15 @@ const megabytes = (bytes: number) => `${Math.floor(bytes / (1024 * 1024))} MB`;
 /**
  * What stops this draft from being published, with paths as formProblems gives them.
  * Empty when it can be published. Runs the full definition check, so the logic is sound.
- * A waitlist also needs an email question every visitor answers (core waitlist.ts).
+ * `live`: see paidFeaturesUsed. A waitlist also needs an email question every visitor answers
+ * (core waitlist.ts).
  */
 export function publishProblems(
   draft: unknown,
   slug: string,
   plan: PlanKey,
   kind: FormKind = "form",
+  live?: FormDefinition | null,
 ): FormProblem[] {
   const parsed = FormDefinition.safeParse(draft);
   if (!parsed.success) {
@@ -57,7 +59,7 @@ export function publishProblems(
       });
     }
   });
-  for (const { feature, path } of paidFeaturesUsed(def, plan)) {
+  for (const { feature, path } of paidFeaturesUsed(def, plan, live)) {
     problems.push({
       path,
       message: `${FEATURE_NAMES[feature]} needs a paid plan.`,

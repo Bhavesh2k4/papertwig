@@ -50,12 +50,12 @@ describe("statusShareLinks", () => {
   it("encodes the address and words for every network", () => {
     const url = "https://acme.papertwig.link/launch?ref=0123abcdef";
     const links = statusShareLinks(url, "Join me & you");
-    expect(links.map((l) => l.network)).toEqual(["X", "LinkedIn", "Facebook", "WhatsApp", "Email"]);
+    expect(links.map((l) => l.network)).toEqual(["X", "Facebook", "WhatsApp", "LinkedIn", "Email"]);
     for (const l of links) {
       expect(l.href).not.toContain("?ref=0123abcdef");
       expect(l.href).not.toContain(" ");
     }
-    const wa = new URL(links[3]?.href ?? "");
+    const wa = new URL(links[2]?.href ?? "");
     expect(wa.searchParams.get("text")).toBe(`Join me & you: ${url}`);
     const mail = new URL(links[4]?.href ?? "");
     expect(mail.protocol).toBe("mailto:");

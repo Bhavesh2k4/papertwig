@@ -6,12 +6,16 @@
 import { z } from "zod";
 import { BUSINESS_EMAIL_MESSAGE, isBusinessEmail } from "./email-domains.ts";
 import type { FormDefinition } from "./form.ts";
+import { dateText, earliestToday, isWeekend, numberText } from "./form-format.ts";
 import type { Question } from "./form-questions.ts";
 import {
   compactPhone,
   isWhole,
   jsonBytes,
   FORM_LIMITS as L,
+  OTHER_ID,
+  otherAnswer,
+  otherText,
   PHONE_PATTERN,
   REQUIRED_MESSAGE,
 } from "./form-rules.ts";
@@ -94,9 +98,10 @@ function clean(value: unknown): unknown {
 }
 
 // Postgres jsonb cannot store U+0000, so no answer text may contain it.
-const text = (max: number) =>
+const text = (max: number, min = 0) =>
   z
     .string()
+    .min(min, `Use ${min} characters or more.`)
     .max(max, `Use ${max} characters or fewer.`)
     .refine((s) => !s.includes("\u0000"), "Remove the invalid character.");
 
@@ -113,12 +118,37 @@ const phone = z
 const oneOf = (items: readonly { id: string }[]) =>
   z.enum(items.map((i) => i.id) as [string, ...string[]], "Pick one of the options.");
 
+/** An option, or with "Other" on what was typed for it, trimmed. */
+const choice = (q: { options: readonly { id: string }[]; other?: true | undefined }) => {
+  const option = oneOf(q.options);
+  if (!q.other) return option;
+  const typed = z
+    .string()
+    .transform((s) => (otherText(s) ?? "").trim())
+    .pipe(text(L.optionChars, 0).min(1, "Type your answer beside “Other”."))
+    .transform(otherAnswer);
+  return z.unknown().transform((v, ctx): string => {
+    const other = typeof v === "string" && otherText(v) !== null;
+    const result = (other ? typed : option).safeParse(v);
+    if (result.success) return result.data;
+    ctx.addIssue({ code: "custom", message: result.error.issues[0]?.message ?? "" });
+    return z.NEVER;
+  });
+};
+
 const picks = (items: readonly { id: string }[], min: number, max: number) =>
+  limited(oneOf(items), min, max);
+
+const limited = (item: z.ZodType<string>, min: number, max: number) =>
   z
-    .array(oneOf(items))
+    .array(item)
     .min(min, `Pick at least ${min}.`)
     .max(max, `Pick at most ${max}.`)
-    .refine((ids) => new Set(ids).size === ids.length, "Pick each option once.");
+    .refine((ids) => {
+      // "Other" counts once, whatever was typed.
+      const picked = ids.map((id) => (otherText(id) === null ? id : OTHER_ID));
+      return new Set(picked).size === ids.length;
+    }, "Pick each option once.");
 
 const whole = (min: number, max: number) => z.int().min(min).max(max);
 
@@ -136,9 +166,9 @@ function partsAnswer(
 function answerSchema(q: Question): z.ZodType {
   switch (q.type) {
     case "short_text":
-      return text(q.maxLength ?? L.shortAnswerChars);
+      return text(q.maxLength ?? L.shortAnswerChars, q.minLength);
     case "long_text":
-      return text(q.maxLength ?? L.longAnswerChars);
+      return text(q.maxLength ?? L.longAnswerChars, q.minLength);
     case "email":
       return q.businessOnly ? email.refine(isBusinessEmail, BUSINESS_EMAIL_MESSAGE) : email;
     case "phone":
@@ -146,15 +176,20 @@ function answerSchema(q: Question): z.ZodType {
     case "number": {
       let n = z.number("Enter a number.");
       if (q.integer) n = n.refine(Number.isInteger, "Enter a whole number.");
-      if (q.min !== undefined) n = n.min(q.min, `Enter ${q.min} or more.`);
-      if (q.max !== undefined) n = n.max(q.max, `Enter ${q.max} or less.`);
+      if (q.min !== undefined) n = n.min(q.min, `Enter ${numberText(q.min, q.unit)} or more.`);
+      if (q.max !== undefined) n = n.max(q.max, `Enter ${numberText(q.max, q.unit)} or less.`);
       return n;
     }
     case "date":
       return z.iso
         .date("Enter a real date.")
-        .refine((d) => q.min === undefined || d >= q.min, `Pick ${q.min} or later.`)
-        .refine((d) => q.max === undefined || d <= q.max, `Pick ${q.max} or earlier.`);
+        .refine((d) => q.min === undefined || d >= q.min, `Pick ${dateText(q.min ?? "")} or later.`)
+        .refine(
+          (d) => q.max === undefined || d <= q.max,
+          `Pick ${dateText(q.max ?? "")} or earlier.`,
+        )
+        .refine((d) => !q.noPast || d >= earliestToday(), "Pick today or a later day.")
+        .refine((d) => !q.noWeekends || !isWeekend(d), "Pick a day from Monday to Friday.");
     case "address":
       return partsAnswer(q.parts, (part) =>
         part === "country" ? z.string().regex(/^[A-Z]{2}$/, "Pick a country.") : text(L.partChars),
@@ -164,12 +199,15 @@ function answerSchema(q: Question): z.ZodType {
         part === "email" ? email : part === "phone" ? phone : text(L.partChars),
       );
     case "single_choice":
+      return choice(q);
     case "dropdown":
       return oneOf(q.options);
     case "multiple_choice":
-      return picks(q.options, q.minPicks ?? 1, q.maxPicks ?? q.options.length);
+      return limited(choice(q), q.minPicks ?? 1, q.maxPicks ?? q.options.length + 1);
     case "picture_choice":
-      return q.multiple ? picks(q.options, 1, q.options.length) : oneOf(q.options);
+      return q.multiple
+        ? picks(q.options, q.minPicks ?? 1, q.maxPicks ?? q.options.length)
+        : oneOf(q.options);
     case "rating":
       return whole(1, q.scale);
     case "opinion_scale":

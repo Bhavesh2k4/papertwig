@@ -20,6 +20,7 @@ export {
   type FormProblem,
   formProblems,
   PrivacyAddress,
+  SaveThemeInput,
   ThankYouBody,
 } from "./form.ts";
 export {

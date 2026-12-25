@@ -6,11 +6,14 @@
 
 import { BUSINESS_EMAIL_MESSAGE, isBusinessEmail } from "./email-domains.ts";
 import type { FormDefinition } from "./form.ts";
+import { dateText, earliestToday, isWeekend, numberText } from "./form-format.ts";
 import type { Question } from "./form-questions.ts";
 import {
   compactPhone,
   isWhole,
   FORM_LIMITS as L,
+  otherAnswer,
+  otherText,
   PHONE_PATTERN,
   REQUIRED_MESSAGE,
 } from "./form-rules.ts";
@@ -74,8 +77,9 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-function text(v: unknown, max: number): Checked {
+function text(v: unknown, max: number, min = 0): Checked {
   if (typeof v !== "string") return no("Enter some text.");
+  if (v.length < min) return no(`Use ${min} characters or more.`);
   if (v.length > max) return no(`Use ${max} characters or fewer.`);
   if (v.includes("\u0000")) return no("Remove the invalid character.");
   return ok(v);
@@ -102,6 +106,29 @@ function oneOf(v: unknown, items: readonly { id: string }[]): Checked {
     return no("Pick one of the options.");
   }
   return ok(v);
+}
+
+/** An option, or with `other` what was typed for "Other", trimmed. */
+function choice(v: unknown, q: { options: readonly { id: string }[]; other?: true | undefined }) {
+  const typed = q.other && typeof v === "string" ? otherText(v) : null;
+  if (typed === null) return oneOf(v, q.options);
+  const said = typed.trim();
+  if (said === "") return no("Type your answer beside “Other”.");
+  const checked = text(said, L.optionChars);
+  return checked.ok ? ok(otherAnswer(said)) : checked;
+}
+
+/** Several choices, with at most one "Other". */
+function choices(v: unknown, q: Extract<Question, { type: "multiple_choice" }>): Checked {
+  const each = Array.isArray(v) ? v.map((x) => choice(x, q)) : [no("Pick one of the options.")];
+  const bad = each.find((c) => !c.ok);
+  if (bad) return bad;
+  const ids = each.map((c) => (c.ok ? c.value : null));
+  const others = ids.filter((id) => typeof id === "string" && otherText(id) !== null);
+  if (others.length > 1) return no("Pick each option once.");
+  const items = [...q.options, ...others.map((id) => ({ id: String(id) }))];
+  const most = q.maxPicks ?? q.options.length + 1;
+  return picks(ids, items, q.minPicks ?? 1, most);
 }
 
 function picks(v: unknown, items: readonly { id: string }[], min: number, max: number): Checked {
@@ -152,9 +179,9 @@ function parts(
 function checkAnswer(q: Question, v: unknown): Checked {
   switch (q.type) {
     case "short_text":
-      return text(v, q.maxLength ?? L.shortAnswerChars);
+      return text(v, q.maxLength ?? L.shortAnswerChars, q.minLength);
     case "long_text":
-      return text(v, q.maxLength ?? L.longAnswerChars);
+      return text(v, q.maxLength ?? L.longAnswerChars, q.minLength);
     case "email": {
       const result = email(v);
       if (result.ok && q.businessOnly && !isBusinessEmail(String(result.value))) {
@@ -167,13 +194,17 @@ function checkAnswer(q: Question, v: unknown): Checked {
     case "number":
       if (typeof v !== "number" || !Number.isFinite(v)) return no("Enter a number.");
       if (q.integer && !Number.isInteger(v)) return no("Enter a whole number.");
-      if (q.min !== undefined && v < q.min) return no(`Enter ${q.min} or more.`);
-      if (q.max !== undefined && v > q.max) return no(`Enter ${q.max} or less.`);
+      if (q.min !== undefined && v < q.min)
+        return no(`Enter ${numberText(q.min, q.unit)} or more.`);
+      if (q.max !== undefined && v > q.max)
+        return no(`Enter ${numberText(q.max, q.unit)} or less.`);
       return ok(v);
     case "date":
       if (typeof v !== "string" || !DATE.test(v)) return no("Enter a real date.");
-      if (q.min !== undefined && v < q.min) return no(`Pick ${q.min} or later.`);
-      if (q.max !== undefined && v > q.max) return no(`Pick ${q.max} or earlier.`);
+      if (q.min !== undefined && v < q.min) return no(`Pick ${dateText(q.min)} or later.`);
+      if (q.max !== undefined && v > q.max) return no(`Pick ${dateText(q.max)} or earlier.`);
+      if (q.noPast && v < earliestToday()) return no("Pick today or a later day.");
+      if (q.noWeekends && isWeekend(v)) return no("Pick a day from Monday to Friday.");
       return ok(v);
     case "address":
       return parts(v, q.parts, (part, x) =>
@@ -188,12 +219,15 @@ function checkAnswer(q: Question, v: unknown): Checked {
         part === "email" ? email(x) : part === "phone" ? phone(x) : text(x, L.partChars),
       );
     case "single_choice":
+      return choice(v, q);
     case "dropdown":
       return oneOf(v, q.options);
     case "multiple_choice":
-      return picks(v, q.options, q.minPicks ?? 1, q.maxPicks ?? q.options.length);
+      return choices(v, q);
     case "picture_choice":
-      return q.multiple ? picks(v, q.options, 1, q.options.length) : oneOf(v, q.options);
+      return q.multiple
+        ? picks(v, q.options, q.minPicks ?? 1, q.maxPicks ?? q.options.length)
+        : oneOf(v, q.options);
     case "rating":
       return whole(v, 1, q.scale);
     case "opinion_scale":

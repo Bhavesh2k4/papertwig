@@ -7,6 +7,7 @@ import {
   formPictures,
   paidFeaturesUsed,
   prefillFromLink,
+  savesAnswers,
   settingsOf,
   shareLinks,
   thankYouEmailOf,
@@ -16,8 +17,10 @@ import {
 } from "./form-access.ts";
 import { buildAnswerValidator } from "./form-answers.ts";
 import { answerProblem } from "./form-check.ts";
-import { deleteQuestion } from "./form-edit.ts";
+import { deleteItem, deleteQuestion, renameItem, setWelcome, usesOf } from "./form-edit.ts";
+import { setPicture } from "./form-picture.ts";
 import { publishProblems } from "./form-publish.ts";
+import { isSafeId, WELCOME_ID } from "./form-rules.ts";
 
 const IMG = "0193a7b2-0000-7000-8000-000000000001";
 const ICON = "0193a7b2-0000-7000-8000-000000000002";
@@ -160,11 +163,40 @@ describe("paid features", () => {
     expect(paidFeaturesUsed(paid, "starter")).toEqual([]);
     const problems = publishProblems(paid, "form", "free");
     expect(problems.map((p) => p.message)).toEqual([
-      "Redirect after submitting needs a paid plan.",
+      "A button or redirect on an ending needs a paid plan.",
       "Share image needs a paid plan.",
       "Favicon needs a paid plan.",
     ]);
     expect(publishProblems(paid, "form", "starter")).toEqual([]);
+  });
+
+  it("a logo is refused on Free, unless the live form already shows it", () => {
+    const logo: FormDefinition = { ...base, settings: { theme: { logoId: IMG } } };
+    const refused = [{ path: ["settings", "theme", "logoId"], message: "Logo needs a paid plan." }];
+    expect(publishProblems(logo, "form", "free")).toEqual(refused);
+    expect(publishProblems(logo, "form", "free", "form", base)).toEqual(refused);
+    expect(publishProblems(logo, "form", "free", "form", logo)).toEqual([]);
+    expect(publishProblems(logo, "form", "starter")).toEqual([]);
+    expect(withPlan(logo, "free").settings?.theme).toEqual({ logoId: IMG });
+  });
+
+  it("a button is refused on Free, unless that ending already has one live", () => {
+    const button = (id: string, label = "Visit"): FormDefinition => ({
+      ...base,
+      endings: [{ id, title: "Thanks", button: { label, url: "https://acme.com" } }],
+    });
+    const refused = [
+      {
+        path: ["endings", 0, "button"],
+        message: "A button or redirect on an ending needs a paid plan.",
+      },
+    ];
+    expect(publishProblems(button("e1"), "form", "free")).toEqual(refused);
+    expect(publishProblems(button("e1"), "form", "free", "form", base)).toEqual(refused);
+    expect(publishProblems(button("e2"), "form", "free", "form", button("e1"))).toEqual(refused);
+    expect(publishProblems(button("e1", "Go"), "form", "free", "form", button("e1"))).toEqual([]);
+    expect(publishProblems(button("e1"), "form", "starter")).toEqual([]);
+    expect(withPlan(button("e1"), "free")).toEqual(button("e1"));
   });
 
   it("are dropped from a live form when the plan no longer has them", () => {
@@ -176,6 +208,47 @@ describe("paid features", () => {
       faviconId: undefined,
     });
     expect(withPlan(paid, "pro")).toBe(paid);
+  });
+});
+
+describe("verify email", () => {
+  const def: FormDefinition = {
+    layout: "steps",
+    questions: [{ id: "mail", type: "email", label: "Email", required: true, verify: true }],
+  };
+  it("asks for a code on paid plans only, and stops publishing on Free", () => {
+    expect(withPlan(def, "starter")).toBe(def);
+    const [free] = withPlan(def, "free").questions;
+    expect(free).toEqual({ id: "mail", type: "email", label: "Email", required: true });
+    expect(paidFeaturesUsed(def, "starter")).toEqual([]);
+    expect(paidFeaturesUsed(def, "free")).toMatchObject([{ path: ["questions", 0, "verify"] }]);
+  });
+});
+
+describe("the loading screen", () => {
+  const loadingImageId = "0190f5a0-0000-7000-8000-000000000001";
+  const def: FormDefinition = { ...base, settings: { loadingScreen: true, loadingImageId } };
+
+  it("is on every plan; a logo of the owner's own only on paid ones", () => {
+    expect(settingsOf(withPlan(def, "starter")).loadingImageId).toBe(loadingImageId);
+    const free = settingsOf(withPlan(def, "free"));
+    expect(free.loadingScreen).toBe(true);
+    expect(free.loadingImageId).toBeUndefined();
+    expect(paidFeaturesUsed(def, "starter")).toEqual([]);
+    expect(paidFeaturesUsed(def, "free")).toMatchObject([
+      { feature: "ownLoader", path: ["settings", "loadingImageId"] },
+    ]);
+  });
+
+  it("does not stop publishing for a logo it no longer shows", () => {
+    expect(paidFeaturesUsed({ ...base, settings: { loadingImageId } }, "free")).toEqual([]);
+  });
+
+  it("has its logo checked as one of the form's own uploads", () => {
+    expect(formPictures(def)).toContainEqual({
+      imageId: loadingImageId,
+      path: ["settings", "loadingImageId"],
+    });
   });
 });
 
@@ -295,7 +368,29 @@ describe("response emails (slice 4b)", () => {
 });
 
 describe("formPictures", () => {
-  it("lists option pictures, ending covers, the share image and the favicon", () => {
+  it("lists every page's picture", () => {
+    const def: FormDefinition = {
+      layout: "steps",
+      questions: [
+        { id: "q1", type: "email", label: "Email", required: true },
+        {
+          id: "q2",
+          type: "rating",
+          label: "Stars",
+          required: false,
+          scale: 5,
+          picture: { imageId: IMG, layout: "split", side: "right" },
+        },
+      ],
+      endings: [{ id: "e1", title: "Thanks", picture: { imageId: ICON, layout: "wallpaper" } }],
+    };
+    expect(formPictures(def)).toEqual([
+      { imageId: IMG, path: ["questions", 1, "picture", "imageId"] },
+      { imageId: ICON, path: ["endings", 0, "picture", "imageId"] },
+    ]);
+  });
+
+  it("lists option pictures, old ending covers, the share image and the favicon", () => {
     const def: FormDefinition = {
       layout: "single",
       questions: [
@@ -324,4 +419,44 @@ it("share links carry the encoded address and title", () => {
   expect(x?.href).toBe(
     "https://x.com/intent/post?url=https%3A%2F%2Fa.papertwig.link%2Ff%3Fx%3D1&text=Join%20%26%20win",
   );
+});
+
+describe("unfinished answers", () => {
+  it("are kept on paid plans, unless switched off", () => {
+    const off: FormDefinition = { ...base, settings: { saveAnswers: false } };
+    expect(savesAnswers(base, "free")).toBe(false);
+    expect(savesAnswers(base, "starter")).toBe(true);
+    expect(savesAnswers(off, "pro")).toBe(false);
+    expect(FormDraft.safeParse(off).success).toBe(true);
+  });
+});
+
+describe("the welcome page", () => {
+  const welcome = { title: "Hi {{h:name}}", picture: { imageId: IMG, layout: "cover" as const } };
+  const def: FormDefinition = { ...base, welcome, hiddenFields: [{ id: "name" }] };
+
+  it("may use what the link carries, never an answer", () => {
+    expect(publishProblems(def, "form", "free")).toEqual([]);
+    const asks = { ...def, welcome: { title: `Hi {{q:${base.questions[0]?.id}}}` } };
+    expect(publishProblems(asks, "form", "free").map((p) => p.path)).toEqual([
+      ["welcome", "title"],
+    ]);
+  });
+
+  it("follows a hidden field that is renamed or deleted", () => {
+    expect(usesOf(def, { kind: "hidden", id: "name" })).toEqual(["welcome page"]);
+    expect(renameItem(def, { kind: "hidden", id: "name" }, "who").welcome?.title).toBe(
+      "Hi {{h:who}}",
+    );
+    expect(deleteItem(def, { kind: "hidden", id: "name" }).welcome?.title).not.toContain("{{");
+  });
+
+  it("has a picture of its own, and goes when it is taken off", () => {
+    expect(formPictures(def)).toEqual([{ imageId: IMG, path: ["welcome", "picture", "imageId"] }]);
+    expect(setPicture(def, WELCOME_ID, "welcome", undefined).welcome).toEqual({
+      title: welcome.title,
+    });
+    expect(setWelcome(def, undefined)).toEqual({ ...base, hiddenFields: [{ id: "name" }] });
+    expect(isSafeId(WELCOME_ID)).toBe(false);
+  });
 });

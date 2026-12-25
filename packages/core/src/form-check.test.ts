@@ -97,6 +97,14 @@ describe("answerProblem", () => {
     expect(answerProblem(q({ type: "file_upload", required: true }), [])).toBe(REQUIRED_MESSAGE);
   });
 
+  it("refuses fewer characters than asked for, not counting spaces around them", () => {
+    expect(answerProblem(q({ type: "short_text", minLength: 3 }), "ab ")).toBe(
+      "Use 3 characters or more.",
+    );
+    expect(answerProblem(q({ type: "short_text", minLength: 3 }), "abc")).toBeNull();
+    expect(answerProblem(q({ type: "short_text", minLength: 3 }), "")).toBeNull();
+  });
+
   it("takes 0 as an answer, not as blank", () => {
     expect(answerProblem(q({ type: "nps", required: true }), 0)).toBeNull();
   });

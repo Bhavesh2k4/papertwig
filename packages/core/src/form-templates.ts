@@ -3,7 +3,6 @@
 // is one entry here and one test.
 
 import type { FormDefinition } from "./form.ts";
-import { emptyForm } from "./form-edit.ts";
 
 export const FORM_TEMPLATES = ["blank", "waitlist"] as const;
 export type FormTemplate = (typeof FORM_TEMPLATES)[number];
@@ -34,9 +33,18 @@ function waitlistForm(): FormDefinition {
   };
 }
 
+/** One question and one thank-you page to edit, so the builder never opens empty (owner). */
+function starterForm(): FormDefinition {
+  return {
+    layout: "steps",
+    questions: [{ id: "q1", type: "email", label: "What's your email?", required: true }],
+    endings: [{ id: "e1", title: "Thank you!", body: "Your answers were sent." }],
+  };
+}
+
 /** A fresh kind and draft for `template`; each call returns new objects. */
 export function templateForm(template: FormTemplate): { kind: FormKind; draft: FormDefinition } {
   return template === "waitlist"
     ? { kind: "waitlist", draft: waitlistForm() }
-    : { kind: "form", draft: emptyForm() };
+    : { kind: "form", draft: starterForm() };
 }
