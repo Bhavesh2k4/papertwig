@@ -337,6 +337,7 @@ describe("changes and the debounced job", () => {
       "files.delete": none,
       "workspace.response_digest": none,
       "waitlist.verify_email": none,
+      "form.email_code": none,
       "webhook.fanout": none,
       "domain.check": none,
       "domain.remove": none,

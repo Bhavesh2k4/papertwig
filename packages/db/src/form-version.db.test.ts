@@ -11,13 +11,22 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createForm, deleteForm, getForm, listForms, publishForm, saveDraft } from "./form.ts";
+import {
+  closedForms,
+  createForm,
+  deleteForm,
+  getForm,
+  listForms,
+  publishForm,
+  saveDraft,
+} from "./form.ts";
 import type { Db } from "./outbox.ts";
 import { createProject, deleteProject } from "./project.ts";
 import { findLiveForm, readLiveDefinition, readSnapshotSource } from "./public-form.ts";
 import { user } from "./schema/auth.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { outbox } from "./schema/outbox.ts";
+import { submission } from "./schema/submission.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { createTestDatabase } from "./test-database.ts";
 import { ensureWorkspace } from "./workspace.ts";
@@ -405,5 +414,81 @@ describe("form_version isolation between workspaces", () => {
         schema: one,
       }),
     ).rejects.toThrow();
+  });
+});
+
+describe("closedForms", () => {
+  const answer = (
+    ws: WorkspaceId,
+    formId: string,
+    versionId: string,
+    status: "accepted" | "spam",
+  ) =>
+    db.insert(submission).values({
+      id: uuidv7(),
+      workspaceId: ws,
+      formId,
+      versionId,
+      answers: {},
+      hidden: {},
+      status,
+      counted: true,
+    });
+
+  it("names the live forms that are switched off, past their date or full", async () => {
+    const ws = await workspace();
+    const live = async (settings: FormDefinition["settings"]) => {
+      const f = await saved(ws, { ...one, settings });
+      return { id: f.id, versionId: (await publish(ws, f.id, f.revision)).versionId };
+    };
+    const open = await live(undefined);
+    const off = await live({ closed: true });
+    const dated = await live({ closeAt: "2027-01-01T00:00:00Z" });
+    const capped = await live({ maxResponses: 1 });
+    const draft = await saved(ws, { ...one, settings: { closed: true } });
+    await answer(ws, capped.id, capped.versionId, "spam");
+
+    const before = new Date("2026-12-31T00:00:00Z");
+    expect(await closedForms(ws, db, before)).toEqual(new Set([off.id]));
+
+    await answer(ws, capped.id, capped.versionId, "accepted");
+    const later = await closedForms(ws, db, new Date("2027-01-02T00:00:00Z"));
+    expect(later).toEqual(new Set([off.id, dated.id, capped.id]));
+    expect(later).not.toContain(open.id);
+    expect(later).not.toContain(draft.id);
+  });
+
+  it("never names another workspace's form", async () => {
+    const theirs = await saved(wsB, { ...one, settings: { closed: true } });
+    await publish(wsB, theirs.id, theirs.revision);
+    expect(await closedForms(wsB, db)).toContain(theirs.id);
+    expect(await closedForms(wsA, db)).not.toContain(theirs.id);
+  });
+});
+
+describe("an ending's button on Free", () => {
+  it("is refused, but one that is already live stays after a downgrade", async () => {
+    const f = await saved(wsA);
+    const go = async (plan: "free" | "starter", label: string, revision: number) => {
+      const draft: FormDefinition = {
+        ...one,
+        endings: [{ id: "e1", title: "Thanks", button: { label, url: "https://example.com" } }],
+      };
+      const s = await saveDraft(wsA, db, { id: f.id, revision, name: "Wait list", draft });
+      if (!s.ok) throw new Error(s.error);
+      return publishForm(wsA, db, key, plan, { id: f.id, revision: s.revision });
+    };
+    expect(await go("free", "Visit", f.revision)).toMatchObject({
+      ok: false,
+      error: "invalid",
+      problems: [
+        {
+          path: ["endings", 0, "button"],
+          message: "A button or redirect on an ending needs a paid plan.",
+        },
+      ],
+    });
+    expect(await go("starter", "Visit", f.revision + 1)).toMatchObject({ ok: true });
+    expect(await go("free", "Visit us", f.revision + 2)).toMatchObject({ ok: true });
   });
 });

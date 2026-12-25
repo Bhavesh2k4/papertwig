@@ -23,6 +23,8 @@
     "./form-password": "./src/form-password.ts",
     "./held-email": "./src/held-email.ts",
     "./form-qr": "./src/form-qr.ts",
+    "./email-code": "./src/email-code.ts",
+    "./form-theme": "./src/form-theme.ts",
     "./form-stats": "./src/form-stats.ts",
     "./outbox": "./src/outbox.ts",
     "./overview": "./src/overview.ts",

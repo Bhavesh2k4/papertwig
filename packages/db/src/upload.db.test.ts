@@ -425,4 +425,64 @@ describe("publishing a picture choice", () => {
     });
     expect((await publishCover(own)).ok).toBe(true);
   });
+
+  it("checks the pictures on questions' and endings' pages the same way (Phase 10)", async () => {
+    const f = await liveForm(wsA);
+    const own = await picture(wsA, f.id);
+    const other = await picture(wsA, (await liveForm(wsA)).id);
+    const publishPages = async (imageId: string) => {
+      const def = withPicture(own);
+      const page = { picture: { imageId, layout: "split" as const } };
+      const s = await saveDraft(wsA, db, {
+        id: f.id,
+        revision: await revision(f.id),
+        name: "Apply",
+        draft: {
+          ...def,
+          questions: def.questions.map((q) => ({ ...q, ...page })),
+          endings: [{ id: "e1", title: "Thanks", ...page }],
+        },
+      });
+      if (!s.ok) throw new Error(s.error);
+      return publishForm(wsA, db, key, "free", { id: f.id, revision: s.revision });
+    };
+    expect(await publishPages(other)).toEqual({
+      ok: false,
+      error: "invalid",
+      problems: [
+        { path: ["questions", 0, "picture", "imageId"], message: PICTURE_GONE },
+        { path: ["endings", 0, "picture", "imageId"], message: PICTURE_GONE },
+      ],
+    });
+    expect((await publishPages(own)).ok).toBe(true);
+  });
+
+  it("a logo needs a paid plan, but one that is already live stays after a downgrade", async () => {
+    const f = await liveForm(wsA);
+    const own = await picture(wsA, f.id);
+    const another = await picture(wsA, f.id);
+    const publishLogo = async (plan: "free" | "starter", logoId: string, label: string) => {
+      const s = await saveDraft(wsA, db, {
+        id: f.id,
+        revision: await revision(f.id),
+        name: "Apply",
+        draft: {
+          layout: "single",
+          questions: [{ id: "name", type: "short_text", label, required: false }],
+          settings: { theme: { logoId } },
+        },
+      });
+      if (!s.ok) throw new Error(s.error);
+      return publishForm(wsA, db, key, plan, { id: f.id, revision: s.revision });
+    };
+    const refused = {
+      ok: false,
+      error: "invalid",
+      problems: [{ path: ["settings", "theme", "logoId"], message: "Logo needs a paid plan." }],
+    };
+    expect(await publishLogo("free", own, "Name")).toEqual(refused);
+    expect((await publishLogo("starter", own, "Name")).ok).toBe(true);
+    expect((await publishLogo("free", own, "Your name")).ok).toBe(true);
+    expect(await publishLogo("free", another, "Your name")).toEqual(refused);
+  });
 });

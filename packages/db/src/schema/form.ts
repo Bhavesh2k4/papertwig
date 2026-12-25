@@ -1,3 +1,4 @@
+import type { FormLook } from "@papertwig/core/form-look";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -118,5 +119,56 @@ export const formVersion = pgTable(
     index("form_version_workspace_form_idx").on(t.workspaceId, t.formId),
     check("form_version_number", sql`${t.number} >= 1`),
     check("form_version_schema_object", sql`jsonb_typeof(${t.schema}) = 'object'`),
+  ],
+);
+
+// A look saved from one form to use on the workspace's others (Phase 10): colours, fonts and
+// shapes, never a picture, which belongs to its form. Forms copy it, so deleting one changes none.
+export const formTheme = pgTable(
+  "form_theme",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    look: jsonb("look").$type<FormLook>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("form_theme_workspace_created_idx").on(t.workspaceId, t.createdAt),
+    check("form_theme_name_length", sql`char_length(${t.name}) between 1 and 40`),
+    check("form_theme_look_object", sql`jsonb_typeof(${t.look}) = 'object'`),
+  ],
+);
+
+// A code emailed to someone filling in a form whose email question asks for one (owner,
+// 2026-12-26; core email-code.ts). `id` is a random UUID only that browser is told: once
+// `confirmed_at` is set it is the proof the submit route asks for. Deleted after a day.
+export const emailCode = pgTable(
+  "email_code",
+  {
+    id: uuid("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    formId: uuid("form_id").notNull(),
+    /** Trimmed and lower case. */
+    email: text("email").notNull(),
+    codeHash: text("code_hash").notNull(),
+    tries: integer("tries").notNull().default(0),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({
+      name: "email_code_form_fk",
+      columns: [t.workspaceId, t.formId],
+      foreignColumns: [form.workspaceId, form.id],
+    }).onDelete("cascade"),
+    index("email_code_address_idx").on(t.workspaceId, t.email, t.sentAt),
+    index("email_code_form_idx").on(t.workspaceId, t.formId, t.sentAt),
+    index("email_code_sent_idx").on(t.sentAt),
+    check("email_code_tries", sql`${t.tries} between 0 and 5`),
   ],
 );
