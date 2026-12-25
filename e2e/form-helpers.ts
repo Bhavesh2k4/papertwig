@@ -26,10 +26,11 @@ export async function signIn(page: Page): Promise<void> {
 export const projectName = (page: Page) => page.getByLabel("Name", { exact: true });
 export const projectAddress = (page: Page) => page.getByRole("textbox", { name: /^Address/ });
 
-// Clicks `trigger` until `opened` shows: a click before hydration does nothing.
+// Clicks `trigger` until `opened` shows: a click before hydration does nothing. A slow server may
+// open it just before the next click, and `trigger` can be gone by then, so that click gives up.
 export async function openWith(trigger: Locator, opened: Locator): Promise<void> {
   await expect(async () => {
-    if (!(await opened.isVisible())) await trigger.click();
+    if (!(await opened.isVisible())) await trigger.click({ timeout: 1000 });
     await expect(opened).toBeVisible({ timeout: 1000 });
   }).toPass();
 }
