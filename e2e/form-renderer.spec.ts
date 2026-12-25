@@ -112,6 +112,46 @@ test.describe("steps layout, by keyboard alone", () => {
     await expect(page.getByRole("heading", { name: "No pet, no problem" })).toBeVisible();
   });
 
+  test("what was typed in a number box is still there after going back", async ({ page }) => {
+    await open(page, `form=branching`);
+    await page.getByLabel("What is your name?").fill("Eve");
+    await page.keyboard.press("Enter");
+    await page.getByRole("radio", { name: "Yes" }).click();
+    await page.getByRole("button", { name: "OK" }).click();
+    await page.getByRole("radio", { name: "Cat" }).click();
+    await page.getByRole("button", { name: "OK" }).click();
+    await page.getByRole("button", { name: "OK" }).click();
+    const age = page.getByLabel("How old is your Cat?");
+    await age.fill("about 3");
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByLabel("Tell us about them")).toBeVisible();
+    await page.getByRole("button", { name: "OK" }).click();
+    // Not a number: it is shown, so the message about it makes sense.
+    await expect(age).toHaveValue("about 3");
+  });
+
+  test("goes on by itself after a choice, and never submits by itself", async ({ page }) => {
+    const submit = page.getByRole("button", { name: "Submit" });
+    const done = page.getByRole("heading", { name: "All done" });
+    // Longer than the pause before it goes on (ADVANCE_MS, 350 ms).
+    const pause = () => page.waitForTimeout(900);
+    await open(page, `form=auto`);
+    // "No" ends the form: the visitor still presses Submit.
+    await page.getByRole("radio", { name: "No" }).click();
+    await pause();
+    await expect(submit).toBeVisible();
+    await expect(done).toHaveCount(0);
+    // "Yes" leads on, though until then this was the last page.
+    await page.getByRole("radio", { name: "Yes" }).click();
+    await expect(page.getByText("How was it?")).toBeVisible();
+    await page.getByRole("radio", { name: "Good" }).click();
+    await pause();
+    await expect(done).toHaveCount(0);
+    await submit.click();
+    await expect(done).toBeVisible();
+    expect(await sent(page)).toEqual({ answers: { more: "yes", how: "good" }, hidden: {} });
+  });
+
   test("arrow keys go on and back; text boxes and radios keep the arrows they use", async ({
     page,
   }) => {
@@ -149,6 +189,25 @@ test.describe("steps layout, by keyboard alone", () => {
     await expect(page.getByRole("button", { name: "Submit" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "No pet, no problem" })).toHaveCount(0);
   });
+});
+
+test("answers too long for one response are not sent, and the visitor is told", async ({
+  page,
+}) => {
+  await open(page, `form=long`);
+  const text = "x".repeat(10_000);
+  for (let n = 1; n <= 7; n++) await page.getByLabel(`Part ${n}`).fill(text);
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(
+    page.getByText("Your answers are too long to send. Shorten one and try again."),
+  ).toBeVisible();
+  await expect(page.getByTestId("sent")).toHaveCount(0);
+  await page.getByLabel("Part 7").fill("short");
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByTestId("sent")).toHaveCount(1);
+  const { answers } = await sent(page);
+  expect(Object.keys(answers)).toHaveLength(7);
+  expect(answers["part-7"]).toBe("short");
 });
 
 test("sections layout groups questions and a jump skips the rest of a section", async ({

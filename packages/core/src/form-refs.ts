@@ -29,14 +29,16 @@ const RECALL_KIND = { answer: "q", hidden: "h", var: "v" } as const;
 /**
  * Removes every use of `ref`: conditions on it (a group left empty goes, and a rule whose
  * condition went is dropped rather than made unconditional), calculations of or with it,
- * jumps to it, and {{recall}} of it in text.
+ * jumps to it (a rule left with only its conditions stays, unfinished, so the owner sees it),
+ * and {{recall}} of it in text. A question's answer goes from text only: checks and sums that
+ * use it stay, unfinished, because without them a rule would fit more people (`answersUsed`).
  */
 export function stripRef(def: FormDefinition, ref: Ref): FormDefinition {
   const token = ref.kind === "ending" ? null : `{{${RECALL_KIND[ref.kind]}:${ref.id}}}`;
   const drop = (s: string) => (token === null ? s : s.split(token).join(""));
   return apply(def, {
-    condition: (c) => (leafIs(c.left, ref) ? null : c),
-    calc: (c) => ((ref.kind === "var" && c.var === ref.id) || exprUses(c.value, ref) ? null : c),
+    condition: (c) => (ref.kind !== "answer" && leafIs(c.left, ref) ? null : c),
+    calc: (c) => (ref.kind === "var" && (c.var === ref.id || exprUses(c.value, ref)) ? null : c),
     jump: (t) => (targetIs(t, ref) ? undefined : t),
     text: (s) => (token === null ? s : drop(s).replace(/ {2,}/g, " ").trim()),
     email: drop,
@@ -75,15 +77,83 @@ export function renameRef(
   });
 }
 
-export function exprUses(e: Expr, ref: Ref): boolean {
-  if (typeof e === "number") return false;
-  if ("answer" in e) return ref.kind === "answer" && e.answer === ref.id;
+/** Points every jump to `from` at `to` instead. */
+export function retarget(def: FormDefinition, from: Target, to: Target): FormDefinition {
+  const ref: Ref =
+    "ending" in from ? { kind: "ending", id: from.ending } : { kind: "answer", id: from.question };
+  return apply(def, {
+    condition: (c) => c,
+    calc: (c) => c,
+    jump: (t) => (targetIs(t, ref) ? to : t),
+    text: (s) => s,
+    email: (s) => s,
+  });
+}
+
+/**
+ * Checks of question `id`'s answer stop naming the options `gone`. A check left with none
+ * stays, unfinished, so the owner sees it; points for a deleted option go with it.
+ */
+export function dropOptions(
+  def: FormDefinition,
+  id: string,
+  gone: ReadonlySet<string>,
+): FormDefinition {
+  const hit = (c: Condition) => "answer" in c.left && c.left.answer === id;
+  const without = (g: ConditionGroup): ConditionGroup => ({
+    ...g,
+    conditions: g.conditions.map((c) => {
+      if (!hit(c) || !Array.isArray(c.value)) return c;
+      const value = c.value.filter((o) => !gone.has(o));
+      const { value: _old, ...rest } = c;
+      return value.length ? { ...rest, value } : rest;
+    }),
+  });
+  const points = (r: Rule) =>
+    !r.jump && r.when?.conditions.length === 1 && r.when.conditions.every(hit);
+  return {
+    ...def,
+    questions: def.questions.map((q) => {
+      const next = { ...q };
+      if (q.showIf) next.showIf = without(q.showIf);
+      if (q.rules)
+        next.rules = q.rules.flatMap((r) => {
+          if (!r.when) return [r];
+          const when = without(r.when);
+          const c = r.when.conditions[0];
+          const lost = Array.isArray(c?.value) && when.conditions[0]?.value === undefined;
+          return r.set?.length && points(r) && lost ? [] : [{ ...r, when }];
+        });
+      if (!next.rules?.length) delete next.rules;
+      return next;
+    }),
+  };
+}
+
+/** The ids of the questions checks and sums use, deleted ones too. */
+export function answersUsed(def: FormDefinition): string[] {
+  const inExpr = (e: Expr): string[] => {
+    if (typeof e === "number" || "var" in e) return [];
+    return "answer" in e ? [e.answer] : e.args.flatMap(inExpr);
+  };
+  const inGroup = (g: ConditionGroup | undefined) =>
+    (g?.conditions ?? []).flatMap((c) => ("answer" in c.left ? [c.left.answer] : []));
+  return def.questions.flatMap((q) => [
+    ...inGroup(q.showIf),
+    ...(q.rules ?? []).flatMap((r) => [
+      ...inGroup(r.when),
+      ...(r.set ?? []).flatMap((c) => inExpr(c.value)),
+    ]),
+  ]);
+}
+
+function exprUses(e: Expr, ref: Ref): boolean {
+  if (typeof e === "number" || "answer" in e) return false;
   if ("var" in e) return ref.kind === "var" && e.var === ref.id;
   return e.args.some((a) => exprUses(a, ref));
 }
 
 function leafIs(left: Leaf, ref: Ref): boolean {
-  if (ref.kind === "answer") return "answer" in left && left.answer === ref.id;
   if (ref.kind === "hidden") return "hidden" in left && left.hidden === ref.id;
   if (ref.kind === "var") return "var" in left && left.var === ref.id;
   return false;
@@ -105,7 +175,7 @@ function apply(def: FormDefinition, pass: Pass): FormDefinition {
     if (when === null) return null;
     const set = r.set?.map(pass.calc).filter((c): c is Calc => c !== null);
     const jump = r.jump && pass.jump(r.jump);
-    if ((set?.length ?? 0) === 0 && !jump) return null;
+    if (!set?.length && !jump && (r.set?.length || !when)) return null;
     return clean({ when, set: set?.length ? set : undefined, jump });
   };
   const text = (s: string | undefined) => (s === undefined ? s : pass.text(s));

@@ -2,12 +2,14 @@
 // builder can run them in the browser. Each returns a new definition and leaves its input
 // alone. Moves may break logic (a rule using a question that is now later): the builder
 // allows that and flags it (owner, slice 4), and checkLogic lists it. Deletes remove what
-// pointed at the deleted thing, so a delete alone never leaves a dangling reference.
+// pointed at the deleted thing, except checks and sums of a deleted question's answer: those
+// stay, flagged, for the owner to fix (owner, 2026-12-25).
 
 import type { FormDefinition } from "./form.ts";
+import { picksMany } from "./form-logic-view.ts";
 import type { Question } from "./form-questions.ts";
-import { type Ref, renameRef, stripRef } from "./form-refs.ts";
-import { isSafeId, type Layout, type QuestionType } from "./form-rules.ts";
+import { answersUsed, dropOptions, type Ref, renameRef, retarget, stripRef } from "./form-refs.ts";
+import { isSafeId, FORM_LIMITS as L, type Layout, type QuestionType } from "./form-rules.ts";
 
 export type { Ref } from "./form-refs.ts";
 
@@ -73,9 +75,13 @@ export function emptyForm(): FormDefinition {
   return { layout: "steps", questions: [] };
 }
 
-/** All ids in the shared space (questions, hidden fields, variables). */
+/**
+ * All ids in the shared space (questions, hidden fields, variables), and those of deleted
+ * questions that rules still use: a new question must not take over an old one's rules.
+ */
 export function sharedIds(def: FormDefinition): Set<string> {
   return new Set([
+    ...answersUsed(def),
     ...def.questions.map((q) => q.id),
     ...(def.hiddenFields ?? []).map((h) => h.id),
     ...(def.variables ?? []).map((v) => v.id),
@@ -179,15 +185,41 @@ export function addQuestion(
   return { def: { ...next, questions }, id };
 }
 
+/** Puts `q` in place of the question with its id. Rules forget the options it no longer has. */
 export function replaceQuestion(def: FormDefinition, q: Question): FormDefinition {
-  return { ...def, questions: def.questions.map((x) => (x.id === q.id ? q : x)) };
+  const old = def.questions.find((x) => x.id === q.id);
+  const next = { ...def, questions: def.questions.map((x) => (x.id === q.id ? q : x)) };
+  if (!old || !("options" in old)) return next;
+  const options = "options" in q ? q.options : [];
+  if (old.options === options) return next;
+  const kept = new Set(options.map((o) => o.id));
+  const gone = new Set(old.options.map((o) => o.id).filter((id) => !kept.has(id)));
+  return gone.size ? dropOptions(next, q.id, gone) : next;
+}
+
+/** A question's options for another type that has them: as many as it takes, without pictures. */
+function carryOptions(options: readonly { id: string; label: string }[], type: BuilderType) {
+  const most =
+    type === "dropdown" ? L.dropdownOptions : type === "ranking" ? L.rankingOptions : L.options;
+  const kept = options.slice(0, most).map(({ id, label }) => ({ id, label }));
+  // One answer cannot be put in order.
+  if (type === "ranking" && kept.length === 1)
+    kept.push({
+      id: nextId(
+        "o",
+        kept.map((o) => o.id),
+      ),
+      label: "Option 2",
+    });
+  return kept;
 }
 
 /**
  * Turns a question into another type (the builder's "Question type" menu). It keeps its
- * id, title, description, required flag, section, button label and its own logic; the
- * type's settings start blank. Logic that reads its answer may no longer fit the new type:
- * that is flagged, not fixed.
+ * id, title, description, required flag, section, button label, its own logic and, between
+ * types that have them, its options (so rules still mean the same answers); the type's other
+ * settings start blank. Logic that reads its answer may no longer fit the new type: that is
+ * flagged, not fixed.
  */
 export function changeType(def: FormDefinition, id: string, type: BuilderType): FormDefinition {
   const q = def.questions.find((x) => x.id === id);
@@ -201,6 +233,8 @@ export function changeType(def: FormDefinition, id: string, type: BuilderType): 
     button: q.button,
     showIf: q.showIf,
     rules: q.rules,
+    options: "options" in q && "options" in next ? carryOptions(q.options, type) : undefined,
+    multiple: type === "picture_choice" ? picksMany(q) : undefined,
   };
   for (const [k, v] of Object.entries(keep)) if (v !== undefined) next[k] = v;
   return replaceQuestion(def, next as Question);
@@ -232,8 +266,16 @@ export function duplicateQuestion(
   return { def: { ...def, questions }, id: copyId };
 }
 
+/**
+ * Deletes a question. Rules that went to it go to what came after it; checks and sums that
+ * use its answer stay, unfinished.
+ */
 export function deleteQuestion(def: FormDefinition, id: string): FormDefinition {
-  const rest = { ...def, questions: def.questions.filter((q) => q.id !== id) };
+  const next = def.questions[def.questions.findIndex((q) => q.id === id) + 1];
+  const end = def.endings?.[0];
+  const to = next ? { question: next.id } : end && { ending: end.id };
+  const kept = to ? retarget(def, { question: id }, to) : def;
+  const rest = { ...kept, questions: kept.questions.filter((q) => q.id !== id) };
   return stripRef(rest, { kind: "answer", id });
 }
 
@@ -375,8 +417,13 @@ function dropUndefined<T extends object>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 }
 
-/** Deletes a hidden field, variable or ending and everything that pointed at it. */
-export function deleteItem(def: FormDefinition, ref: Exclude<Ref, { kind: "answer" }>) {
+/**
+ * Deletes a hidden field, variable or ending and everything that pointed at it. Rules that
+ * went to a deleted ending go to the usual one, so they still end the form.
+ */
+export function deleteItem(from: FormDefinition, ref: Exclude<Ref, { kind: "answer" }>) {
+  const usual = ref.kind === "ending" && from.endings?.find((e) => e.id !== ref.id);
+  const def = usual ? retarget(from, { ending: ref.id }, { ending: usual.id }) : from;
   const drop = <T extends { id: string }>(list: T[] | undefined) =>
     list?.filter((x) => x.id !== ref.id);
   const next: FormDefinition =

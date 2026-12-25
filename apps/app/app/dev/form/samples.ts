@@ -233,5 +233,49 @@ const light = {
   ],
 };
 
-export const SAMPLES = { every, branching, sections, light } as const;
+/** Goes on by itself after a choice, unless that choice ends the form. */
+const auto = {
+  layout: "steps",
+  settings: { autoAdvance: true },
+  endings: [{ id: "done", title: "All done" }],
+  questions: [
+    {
+      id: "more",
+      type: "single_choice",
+      label: "Got a minute?",
+      required: true,
+      options: opts("Yes", "No"),
+      rules: [
+        {
+          when: {
+            match: "all",
+            conditions: [{ left: { answer: "more" }, op: "any_of", value: ["yes"] }],
+          },
+          jump: { question: "how" },
+        },
+        { jump: { ending: "done" } },
+      ],
+    },
+    {
+      id: "how",
+      type: "single_choice",
+      label: "How was it?",
+      required: true,
+      options: opts("Good", "Bad"),
+    },
+  ],
+};
+
+/** Room for more text than one response may hold. */
+const long = {
+  layout: "single",
+  questions: [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+    id: `part-${n}`,
+    type: "long_text",
+    label: `Part ${n}`,
+    required: false,
+  })),
+};
+
+export const SAMPLES = { every, branching, sections, light, auto, long } as const;
 export type SampleName = keyof typeof SAMPLES;

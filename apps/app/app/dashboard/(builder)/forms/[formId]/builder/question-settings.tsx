@@ -7,6 +7,7 @@ import {
   replaceQuestion,
   TYPE_NAMES,
 } from "@papertwig/core/form-edit";
+import { canGoTo, readLogic } from "@papertwig/core/form-logic-view";
 import { isRecallable } from "@papertwig/core/form-recall";
 import { identifies, isSafeId, FORM_LIMITS as L, PREFILL_TYPES } from "@papertwig/core/form-rules";
 import { Button } from "@papertwig/ui/components/button";
@@ -282,16 +283,19 @@ function LogicSummary({
   const rules = q.rules ?? [];
   const plain = rules.findLast(isPlainJump)?.jump;
   const value = !plain ? "" : "ending" in plain ? `e:${plain.ending}` : `q:${plain.question}`;
-  const conditional = rules.filter((r) => !isPlainJump(r)).length;
-  const shows = q.showIf
-    ? `When ${q.showIf.conditions.length === 1 ? "1 condition matches" : `${q.showIf.match === "all" ? "all" : "any"} of ${q.showIf.conditions.length} match`}`
-    : "Always";
+  const conditional = readLogic(q).gos.length;
   return (
     <Group title="Logic">
-      <div className="flex min-h-9 items-center justify-between gap-3 text-[0.8125rem]">
-        <span>Show this question</span>
-        <span className="text-muted-foreground">{shows}</span>
-      </div>
+      {q.showIf ? (
+        <div className="flex min-h-9 items-center justify-between gap-3 text-[0.8125rem]">
+          <span>Show this question</span>
+          <span className="text-muted-foreground">
+            {q.showIf.conditions.length === 1
+              ? "When 1 condition matches"
+              : `When ${q.showIf.match} of ${q.showIf.conditions.length} match`}
+          </span>
+        </div>
+      ) : null}
       <SelectField
         label="Then go to"
         value={value}
@@ -307,11 +311,13 @@ function LogicSummary({
         }}
       >
         <option value="">Next question</option>
-        {draft.questions.slice(index + 2).map((x, k) => (
-          <option key={x.id} value={`q:${x.id}`}>
-            {index + k + 3}. {x.label}
-          </option>
-        ))}
+        {draft.questions.map((x, k) =>
+          k > index + 1 && canGoTo(draft, index, k) ? (
+            <option key={x.id} value={`q:${x.id}`}>
+              {k + 1}. {x.label}
+            </option>
+          ) : null,
+        )}
         {(draft.endings ?? []).map((e) => (
           <option key={e.id} value={`e:${e.id}`}>
             Ending: {e.title}

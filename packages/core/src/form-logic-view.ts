@@ -1,118 +1,107 @@
-// How the Logic tab shows and edits one question's rules (logic UI refresh, 2026-12-12).
-// No Zod import. walk() applies every matching rule's calculations in order and takes the
-// first matching jump, so the panel shows a question's rules in three places:
-// - rule cards: rules with conditions ("Go to … when …", their calculations under "Also");
-// - "All other cases go to": the first rule with a jump and no conditions (the fallback);
-// - "On answer": calculations that always run, from rules with no conditions.
-// The helpers keep the order walk() relies on, so the panel never changes what a rule does:
-// a new card goes before the fallback, where it can still match.
+// How the Logic tab reads and writes one question's rules (Phase 10, 2026-12-25). No Zod
+// import. A question's rules are one list, read top to bottom by walk(): every match's
+// calculations apply, and the first match with a jump decides. The tab shows it as:
+// - points: numbers added per answer ("Shop: 5"), or for any answer;
+// - sums: every other calculation, with its conditions;
+// - gos: "If … go to …, else if … go to …", in order;
+// - other: "Else go to …"; none means the next question.
+// Written back in that order, so a rule that checks a score counts this answer too.
 
-import type { Calc, Rule, Target } from "./form-logic.ts";
+import type { FormDefinition } from "./form.ts";
+import type { Calc, Condition, Rule, Target } from "./form-logic.ts";
+import type { Question } from "./form-questions.ts";
 
-export type RuleSlots = {
-  /** Rules shown as cards, by index, in order. */
-  cards: number[];
-  /** The rule behind "All other cases go to", if there is one. */
-  fallback: number | null;
-  /** Rules that only calculate: no conditions and no jump. */
-  onAnswer: number[];
-};
+/** Numbers added, by answer (an option's id, or ANY), then by variable. */
+export type Points = Record<string, Record<string, number>>;
+export type Logic = { points: Points; sums: Rule[]; gos: Rule[]; other?: Target | undefined };
 
-export function ruleSlots(rules: readonly Rule[]): RuleSlots {
-  const cards: number[] = [];
-  const onAnswer: number[] = [];
-  let fallback: number | null = null;
-  rules.forEach((rule, i) => {
-    if (!rule.when && !rule.jump) onAnswer.push(i);
-    else if (!rule.when && fallback === null) fallback = i;
-    else cards.push(i);
-  });
-  return { cards, fallback, onAnswer };
+/** Points for any answer, on questions without a list of answers. */
+export const ANY = "*";
+
+/** The answers a rule can tell apart. Ranking puts all of them in an order, so it has none. */
+export const optionsOf = (q: Question): { id: string; label: string }[] =>
+  q.type !== "ranking" && "options" in q ? q.options : [];
+
+export const picksMany = (q: Question): boolean =>
+  q.type === "multiple_choice" || (q.type === "picture_choice" && q.multiple === true);
+
+/** The answers a rule gives points for, or null when it is not a plain "add" per answer. */
+function pointsFor(q: Question, r: Rule): string[] | null {
+  const [c, more] = r.when?.conditions ?? [];
+  if (!c || more || !("answer" in c.left) || c.left.answer !== q.id) return null;
+  if (!r.set?.every((s) => s.op === "add" && typeof s.value === "number")) return null;
+  const options = optionsOf(q);
+  if (!options.length) return c.op === "answered" ? [ANY] : null;
+  if (c.op !== "any_of" || !Array.isArray(c.value) || !c.value.length) return null;
+  // "A or B gives 5" is 5 for picking both; as points per answer it would be 10.
+  if (picksMany(q) && c.value.length > 1) return null;
+  return c.value.every((id) => options.some((o) => o.id === id)) ? c.value : null;
 }
 
-/**
- * A card whose jump never happens: the fallback comes before it and always matches, so
- * walk() takes the fallback's jump first. Its calculations still run when it matches.
- */
-export function jumpNeverUsed(rules: readonly Rule[], i: number): boolean {
-  const { fallback } = ruleSlots(rules);
-  return fallback !== null && i > fallback && rules[i]?.jump !== undefined;
+export function readLogic(q: Question): Logic {
+  const out: Logic = { points: {}, sums: [], gos: [] };
+  for (const { when, set, jump } of q.rules ?? []) {
+    if (set?.length) {
+      const rule: Rule = when ? { when, set } : { set };
+      // Only points that come first: a later one may follow a "multiply".
+      const ids = out.sums.length ? null : pointsFor(q, rule);
+      if (ids) for (const id of ids) addPoints(out.points, id, set);
+      else out.sums.push(rule);
+    }
+    // Nothing after an "always go to" can decide.
+    if (out.other) continue;
+    if (!when) out.other = jump;
+    else if (jump) out.gos.push({ when, jump });
+    else if (!set?.length) out.gos.push({ when });
+  }
+  return out;
 }
 
-/** Where each "On answer" calculation is: its rule and its place in that rule. */
-export function alwaysCalcs(rules: readonly Rule[]): { rule: number; calc: number }[] {
-  const { fallback, onAnswer } = ruleSlots(rules);
-  const at = fallback === null ? onAnswer : [...onAnswer, fallback].sort((a, b) => a - b);
-  return at.flatMap((r) => (rules[r]?.set ?? []).map((_, calc) => ({ rule: r, calc })));
+function addPoints(points: Points, id: string, set: Calc[]) {
+  const of = { ...points[id] };
+  for (const s of set) if (typeof s.value === "number") of[s.var] = (of[s.var] ?? 0) + s.value;
+  points[id] = of;
 }
 
-/** Adds a card before the fallback (or at the end), so it is checked before it. */
-export function addCard(rules: readonly Rule[], rule: Rule): Rule[] {
-  const { fallback } = ruleSlots(rules);
-  if (fallback === null) return [...rules, rule];
-  return [...rules.slice(0, fallback), rule, ...rules.slice(fallback)];
+export function writeLogic(q: Question, l: Logic): Question {
+  const rules: Rule[] = [
+    ...pointRules(q, l.points),
+    ...l.sums,
+    ...l.gos,
+    ...(l.other ? [{ jump: l.other }] : []),
+  ];
+  const { rules: _old, ...rest } = q;
+  return (rules.length ? { ...rest, rules } : rest) as Question;
 }
 
-/** Sets where "all other cases" go; null means on to the next question. */
-export function setFallback(rules: readonly Rule[], target: Target | null): Rule[] {
-  const { fallback } = ruleSlots(rules);
-  if (fallback === null) return target ? [...rules, { jump: target }] : [...rules];
-  if (target) return rules.map((r, i) => (i === fallback ? { ...r, jump: target } : r));
-  const set = rules[fallback]?.set ?? [];
-  // Its calculations still run on every answer, so they stay as an "On answer" rule.
-  if (set.length) return rules.map((r, i) => (i === fallback ? { set } : r));
-  return rules.filter((_, i) => i !== fallback);
-}
-
-/** Whether an "On answer" calculation can be added within the limits. */
-export function canAddAlwaysCalc(rules: readonly Rule[], maxRules: number, maxCalcs: number) {
-  const last = ruleSlots(rules).onAnswer.at(-1);
-  const room = last !== undefined && (rules[last]?.set?.length ?? 0) < maxCalcs;
-  return room || rules.length < maxRules;
-}
-
-/** Adds an "On answer" calculation: to the last calculations-only rule, or a new one. */
-export function addAlwaysCalc(rules: readonly Rule[], calc: Calc, maxCalcs: number): Rule[] {
-  const last = ruleSlots(rules).onAnswer.at(-1);
-  if (last === undefined || (rules[last]?.set?.length ?? 0) >= maxCalcs)
-    return [...rules, { set: [calc] }];
-  return rules.map((r, i) => (i === last ? { ...r, set: [...(r.set ?? []), calc] } : r));
-}
-
-/** Replaces calculation `k` of rule `r`. */
-export function updateCalc(rules: readonly Rule[], r: number, k: number, calc: Calc): Rule[] {
-  return rules.map((x, i) =>
-    i === r ? { ...x, set: (x.set ?? []).map((c, j) => (j === k ? calc : c)) } : x,
-  );
-}
-
-/** Removes calculation `k` of rule `r`; a rule left with nothing to do goes too. */
-export function removeCalc(rules: readonly Rule[], r: number, k: number): Rule[] {
-  const rule = rules[r];
-  if (!rule) return [...rules];
-  const set = (rule.set ?? []).filter((_, j) => j !== k);
-  if (set.length === 0 && !rule.jump && !rule.when) return rules.filter((_, i) => i !== r);
-  return rules.map((x, i) => {
-    if (i !== r) return x;
-    const { set: _old, ...rest } = x;
-    return set.length ? { ...rest, set } : rest;
+function pointRules(q: Question, points: Points): Rule[] {
+  const left = { answer: q.id };
+  const options = optionsOf(q);
+  // Answers with the same points share a rule, unless picking two of them should add twice.
+  const groups = new Map<string, { ids: string[]; set: Calc[] }>();
+  for (const id of options.length ? options.map((o) => o.id) : [ANY]) {
+    const set = Object.entries(points[id] ?? {})
+      .filter(([, n]) => n !== 0)
+      .map(([v, value]): Calc => ({ var: v, op: "add", value }));
+    if (!set.length) continue;
+    const key = picksMany(q) ? id : JSON.stringify(set);
+    const at = groups.get(key);
+    if (at) at.ids.push(id);
+    else groups.set(key, { ids: [id], set });
+  }
+  return [...groups.values()].map(({ ids, set }) => {
+    const c: Condition = options.length
+      ? { left, op: "any_of", value: ids }
+      : { left, op: "answered" };
+    return { when: { match: "all", conditions: [c] }, set };
   });
 }
 
-/** Swaps two rules, as moving a card up or down past its neighbour. */
-export function swapRules(rules: readonly Rule[], a: number, b: number): Rule[] {
-  const next = [...rules];
-  const x = next[a];
-  const y = next[b];
-  if (!x || !y) return next;
-  next[a] = y;
-  next[b] = x;
-  return next;
-}
+/** The question with its rules in the order the Logic tab writes them. */
+export const tidy = (q: Question): Question => (q.rules ? writeLogic(q, readLogic(q)) : q);
 
-/** Puts a copy of rule `r` right after it. */
-export function duplicateRule(rules: readonly Rule[], r: number): Rule[] {
-  const rule = rules[r];
-  if (!rule) return [...rules];
-  return [...rules.slice(0, r + 1), structuredClone(rule), ...rules.slice(r + 1)];
+/** Whether a rule on question `i` may go to `to`: later and, with Pages, starting a page. */
+export function canGoTo(def: FormDefinition, i: number, to: number): boolean {
+  if (to <= i || to >= def.questions.length) return false;
+  return def.layout !== "sections" || def.questions[to - 1]?.section !== def.questions[to]?.section;
 }

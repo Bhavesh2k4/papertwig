@@ -310,16 +310,18 @@ function StartsAt({
 }
 
 /** Renames on blur or Enter; says why a name cannot be used. */
-function IdField({
+export function IdField({
   label,
   id,
   taken,
   onRename,
+  className,
 }: {
   label: string;
   id: string;
   taken: ReadonlySet<string>;
   onRename: (to: string) => void;
+  className?: string;
 }) {
   const inputId = useId();
   const [text, setText] = useState(id);
@@ -348,7 +350,10 @@ function IdField({
       <Input
         id={inputId}
         value={text}
-        className="h-[30px] w-full border-input/50 px-2 font-mono text-[0.78rem] font-semibold md:text-[0.78rem]"
+        className={cn(
+          "h-[30px] w-full border-input/50 px-2 font-mono text-[0.78rem] font-semibold md:text-[0.78rem]",
+          className,
+        )}
         maxLength={32}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${inputId}-error` : undefined}

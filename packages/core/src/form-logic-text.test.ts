@@ -1,119 +1,67 @@
 import { describe, expect, it } from "vitest";
-import { FormDefinition } from "./form.ts";
+import type { FormDefinition } from "./form.ts";
 import type { Condition } from "./form-logic.ts";
-import {
-  calcPhrase,
-  conditionLabel,
-  conditionPhrase,
-  exprText,
-  groupLabel,
-  groupPhrase,
-  type Phrase,
-} from "./form-logic-text.ts";
+import { conditionLabel, groupLabel } from "./form-logic-text.ts";
 
-/** The phrase as plain text, one space between parts. */
-const phraseText = (p: Phrase) => p.map((x) => x.text).join(" ");
-
-const def = FormDefinition.parse({
+const def = {
   layout: "steps",
   questions: [
-    { id: "name", type: "short_text", label: "Name", required: false },
-    { id: "email", type: "email", label: "Email", required: false },
+    { id: "a", type: "short_text", label: "Name", required: true },
     {
-      id: "heard",
-      type: "single_choice",
-      label: "How did you hear about us?",
-      required: false,
+      id: "b",
+      type: "multiple_choice",
+      label: "Pages",
+      required: true,
       options: [
-        { id: "friend", label: "A friend told me" },
-        { id: "search", label: "Search" },
-        { id: "other", label: "Something else" },
+        { id: "x", label: "Home" },
+        { id: "y", label: "Shop" },
+        { id: "z", label: "Blog" },
       ],
     },
-    { id: "nps", type: "nps", label: "How likely are you to recommend us?", required: false },
   ],
-  variables: [{ id: "score", initial: 0 }],
+} as FormDefinition;
+const b = (op: Condition["op"], value?: Condition["value"]): Condition => ({
+  left: { answer: "b" },
+  op,
+  ...(value === undefined ? {} : { value }),
 });
 
-const heard = (value: string[]): Condition => ({ left: { answer: "heard" }, op: "any_of", value });
+describe("labels on the map", () => {
+  it("does not name the question's own answer", () => {
+    expect(conditionLabel(def, b("any_of", ["x"]), "b")).toBe("Home");
+    expect(conditionLabel(def, b("any_of", ["x", "y", "z"]), "b")).toBe("Home, Shop or Blog");
+    expect(conditionLabel(def, b("all_of", ["x", "y"]), "b")).toBe("Home and Shop");
+    expect(conditionLabel(def, b("none_of", ["x"]), "b")).toBe("not Home");
+    expect(conditionLabel(def, b("not_answered"), "b")).toBe("Left empty");
+  });
 
-describe("conditionPhrase", () => {
-  it("leaves out the question's own answer and makes the picked values strong", () => {
-    expect(conditionPhrase(def, heard(["friend"]), "heard")).toEqual([
-      { text: "is" },
-      { text: "A friend told me", strong: true },
-    ]);
-    expect(phraseText(conditionPhrase(def, heard(["friend", "search", "other"]), "heard"))).toBe(
-      "is A friend told me, Search or Something else",
+  it("names anything else first", () => {
+    expect(conditionLabel(def, b("any_of", ["y"]), "a")).toBe("Q2 Shop");
+    expect(conditionLabel(def, b("answered"), "a")).toBe("Q2 answered");
+    expect(conditionLabel(def, { left: { var: "score" }, op: "gte", value: 10 })).toBe(
+      "score 10 or more",
+    );
+    expect(conditionLabel(def, { left: { hidden: "source" }, op: "equals", value: "ad" })).toBe(
+      "source ad",
     );
   });
 
-  it("names other questions by number and variables by name", () => {
-    const email: Condition = { left: { answer: "email" }, op: "contains", value: "@acme.com" };
-    expect(phraseText(conditionPhrase(def, email, "heard"))).toBe("2 contains @acme.com");
-    const score: Condition = { left: { var: "score" }, op: "gte", value: 20 };
-    expect(conditionPhrase(def, score, "nps")).toEqual([
-      { text: "score", strong: true },
-      { text: "is" },
-      { text: "20", strong: true },
-      { text: "or more" },
-    ]);
-    const answered: Condition = { left: { answer: "name" }, op: "answered" };
-    expect(phraseText(conditionPhrase(def, answered, "name"))).toBe("is answered");
-  });
-
-  it("joins a group with and or or", () => {
-    const g = {
-      match: "all" as const,
-      conditions: [
-        heard(["other"]),
-        { left: { answer: "email" }, op: "contains" as const, value: "@acme.com" },
-      ],
-    };
-    expect(phraseText(groupPhrase(def, g, "heard"))).toBe(
-      "is Something else and 2 contains @acme.com",
+  it("joins conditions, and marks one that is not finished", () => {
+    const conditions: Condition[] = [
+      b("any_of", ["x"]),
+      { left: { var: "score" }, op: "lt", value: 5 },
+    ];
+    expect(groupLabel(def, { match: "all", conditions }, "b")).toBe("Home and score under 5");
+    expect(groupLabel(def, { match: "any", conditions }, "b")).toBe("Home or score under 5");
+    expect(conditionLabel(def, b("any_of"), "b")).toBe("…");
+    // A deleted question.
+    expect(conditionLabel(def, { left: { answer: "z" }, op: "any_of", value: ["x"] }, "b")).toBe(
+      "Q? …",
     );
   });
-});
 
-describe("map labels", () => {
-  it("shows the value for the own answer and the name for anything else", () => {
-    expect(conditionLabel(def, heard(["friend"]), "heard")).toBe("A friend told me");
-    expect(conditionLabel(def, { left: { var: "score" }, op: "gte", value: 20 }, "nps")).toBe(
-      "score ≥ 20",
-    );
-    expect(conditionLabel(def, { left: { answer: "nps" }, op: "gte", value: 9 }, "nps")).toBe(
-      "≥ 9",
-    );
-    expect(conditionLabel(def, heard(["friend"]), "nps")).toBe("Q3 is A friend told me");
-  });
-
-  it("counts the conditions it does not show", () => {
-    const g = {
-      match: "any" as const,
-      conditions: [heard(["other"]), { left: { answer: "name" }, op: "answered" as const }],
-    };
-    expect(groupLabel(def, g, "heard")).toBe("Something else +1");
-  });
-});
-
-describe("calcPhrase", () => {
-  it("reads each kind of calculation naturally", () => {
-    const text = (op: "set" | "add" | "subtract" | "multiply" | "divide", value: number) =>
-      phraseText(calcPhrase(def, { var: "score", op, value }, "nps"));
-    expect(text("add", 10)).toBe("Add 10 to score");
-    expect(text("subtract", 1)).toBe("Subtract 1 from score");
-    expect(text("multiply", 2)).toBe("Multiply score by 2");
-    expect(text("divide", 2)).toBe("Divide score by 2");
-    expect(text("set", 0)).toBe("Set score to 0");
-    expect(
-      phraseText(calcPhrase(def, { var: "score", op: "add", value: { answer: "nps" } }, "nps")),
-    ).toBe("Add answer to score");
-  });
-
-  it("writes formulas in words", () => {
-    expect(exprText(def, { op: "add", args: [{ var: "score" }, 1] })).toBe("(score plus 1)");
-    expect(exprText(def, { op: "round", args: [{ answer: "nps" }] })).toBe("answer 4 rounded");
-    expect(exprText(def, { op: "max", args: [1, 2] })).toBe("(larger of 1 and 2)");
+  it("reads dates as from and until", () => {
+    const c: Condition = { left: { answer: "d" }, op: "gte", value: "2026-01-01" };
+    expect(conditionLabel(def, c, "d")).toBe("from 2026-01-01");
   });
 });

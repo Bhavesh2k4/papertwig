@@ -57,7 +57,9 @@ describe("logic: generated forms", () => {
                 ),
               },
         );
-        expect(messages({ ...def, questions })).toContain("Jumps can only go to a later question.");
+        expect(messages({ ...def, questions })).toContain(
+          "A rule can only go to a later question.",
+        );
       }),
     );
   });
@@ -276,7 +278,7 @@ describe("logic: sections layout", () => {
           text("c", { section: "two" }),
         ]),
       ),
-    ).toContain("With Pages, jump to the first question of a page.");
+    ).toContain("With Pages, a rule can only go to the first question of a page.");
   });
 
   it("refuses a question outside a section, or a section split or out of order", () => {

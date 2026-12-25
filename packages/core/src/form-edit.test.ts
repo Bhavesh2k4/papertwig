@@ -19,6 +19,7 @@ import {
   moveEnding,
   moveQuestion,
   renameItem,
+  replaceQuestion,
   setLayout,
   setSettings,
   usesOf,
@@ -30,6 +31,7 @@ import { FORM_LIMITS, LAYOUTS } from "./form-rules.ts";
 
 const valid = (def: unknown) => FormDefinition.safeParse(def).success;
 const messages = (def: FormDefinition) => formProblems(def).map((p) => p.message);
+const GONE = "Pick a question this form has.";
 
 // "Do you have a company?" then "Company name", shown only if the first is yes.
 function companyForm(): FormDefinition {
@@ -116,7 +118,7 @@ describe("add, duplicate and move", () => {
     expect(formProblems(def)).toEqual([]);
   });
 
-  it("changing a type keeps the title, required flag and logic, and starts settings blank", () => {
+  it("changing a type keeps the title, required flag and logic, and starts its settings blank", () => {
     const def = changeType(companyForm(), "name", "single_choice");
     expect(def.questions[1]).toMatchObject({
       id: "name",
@@ -128,6 +130,90 @@ describe("add, duplicate and move", () => {
     expect(def.questions[1]?.showIf).toEqual(companyForm().questions[1]?.showIf);
     expect(formProblems(def)).toEqual([]);
     expect(changeType(def, "name", "single_choice")).toBe(def);
+  });
+
+  describe("changing between types with options", () => {
+    const cities = (type: "single_choice" | "dropdown", n: number): FormDefinition => {
+      const options = Array.from({ length: n }, (_, k) => ({
+        id: `o${k + 1}`,
+        label: `City ${k}`,
+      }));
+      const last = { left: { answer: "a" }, op: "any_of" as const, value: [`o${n}`] };
+      const rules = [
+        { when: { match: "all" as const, conditions: [last] }, jump: { question: "z" } },
+      ];
+      return {
+        layout: "steps",
+        questions: [
+          { ...blankQuestion(type, "a"), options, rules } as Question,
+          blankQuestion("email", "b"),
+          blankQuestion("email", "z"),
+        ],
+      };
+    };
+    const labels = (def: FormDefinition) => {
+      const q = def.questions[0];
+      return q && "options" in q ? q.options.map((o) => o.label) : null;
+    };
+
+    it("keeps the options, so rules still mean the same answers", () => {
+      const def = cities("single_choice", 3);
+      for (const type of ["multiple_choice", "dropdown"] as const) {
+        const next = changeType(def, "a", type);
+        expect(labels(next)).toEqual(["City 0", "City 1", "City 2"]);
+        expect(next.questions[0]?.rules).toEqual(def.questions[0]?.rules);
+        expect(formProblems(next)).toEqual([]);
+      }
+      // Pictures are still to be added; how many may be picked stays.
+      const one = changeType(def, "a", "picture_choice");
+      expect(one.questions[0]).toMatchObject({ multiple: false });
+      expect(messages(one)).toEqual([1, 2, 3].map(pictureMissing));
+      const many = changeType(changeType(def, "a", "multiple_choice"), "a", "picture_choice");
+      expect(many.questions[0]).toMatchObject({ multiple: true });
+      // Ranking has no such rules: flagged there, and right again after changing back.
+      const ranked = changeType(def, "a", "ranking");
+      expect(messages(ranked)).toEqual(["This check does not fit this answer."]);
+      expect(changeType(ranked, "a", "single_choice")).toEqual(def);
+    });
+
+    it("leaves pictures behind", () => {
+      const imageId = "0193f1e2-0000-4000-8000-000000000000";
+      const options = [{ id: "o1", label: "Calm", imageId }];
+      const q = { ...blankQuestion("picture_choice", "a"), options } as Question;
+      const next = changeType({ layout: "steps", questions: [q] }, "a", "single_choice");
+      expect(next.questions[0]).toMatchObject({ options: [{ id: "o1", label: "Calm" }] });
+      expect(formProblems(next)).toEqual([]);
+    });
+
+    it("keeps as many as the type takes; a rule for one that went is to be finished", () => {
+      const next = changeType(cities("dropdown", 60), "a", "single_choice");
+      expect(labels(next)).toHaveLength(FORM_LIMITS.options);
+      expect(messages(next)).toEqual(["Pick at least one option."]);
+      expect(labels(changeType(cities("single_choice", 1), "a", "ranking"))).toEqual([
+        "City 0",
+        "Option 2",
+      ]);
+    });
+
+    it("by way of a type without options, rules never take up the new options", () => {
+      const text = changeType(cities("single_choice", 2), "a", "short_text");
+      expect(messages(text)).toEqual(["This check does not fit this answer."]);
+      const back = changeType(text, "a", "single_choice");
+      expect(labels(back)).toEqual(["Option 1", "Option 2"]);
+      expect(messages(back)).toEqual(["Pick at least one option."]);
+    });
+
+    it("any change of type keeps the draft savable", () => {
+      fc.assert(
+        fc.property(logicForm, fc.nat(), fc.constantFrom(...BUILDER_TYPES), (def, k, type) => {
+          const q = def.questions[k % (def.questions.length || 1)];
+          if (!q) return;
+          const next = changeType(def, q.id, type);
+          expect(FormDraft.safeParse(next).error).toBeUndefined();
+        }),
+        { numRuns: 500 },
+      );
+    });
   });
 
   it("a type change that breaks logic reading the answer is flagged", () => {
@@ -145,7 +231,7 @@ describe("add, duplicate and move", () => {
 
   it("moving a jump's target above it is flagged", () => {
     const moved = moveQuestion(companyForm(), 2, 0);
-    expect(messages(moved)).toContain("Jumps can only go to a later question.");
+    expect(messages(moved)).toContain("A rule can only go to a later question.");
   });
 
   it("ignores moves out of range", () => {
@@ -175,17 +261,102 @@ describe("add, duplicate and move", () => {
 });
 
 describe("delete", () => {
-  it("removes what pointed at a deleted question", () => {
-    const def = deleteQuestion(companyForm(), "has");
-    expect(def.questions[0]?.showIf).toBeUndefined();
-    expect(formProblems(def)).toEqual([]);
+  it("keeps what used a deleted question's answer, to be fixed before publishing", () => {
+    const form = companyForm();
+    const def = deleteQuestion(form, "has");
+    // Not dropped: "Company name" would then be asked of everyone.
+    expect(def.questions[0]?.showIf).toEqual(form.questions[1]?.showIf);
+    expect(messages(def)).toEqual([GONE]);
+    expect(FormDraft.safeParse(def).success).toBe(true);
+    // Nothing comes after the email question: the rule stays, for the owner to finish.
     const noEmail = deleteQuestion(companyForm(), "email");
-    expect(noEmail.questions[0]?.rules).toBeUndefined();
+    expect(noEmail.questions[0]?.rules?.[0]).toMatchObject({ when: { match: "all" } });
+    expect(noEmail.questions[0]?.rules?.[0]?.jump).toBeUndefined();
+    expect(messages(noEmail)).toEqual(["Choose where this rule goes."]);
     const noName = deleteQuestion(companyForm(), "name");
     expect(noName.questions[1]?.label).toBe("Email for");
   });
 
-  it("deleting any question of a valid form leaves a valid form", () => {
+  it("keeps a sum with a deleted question's answer, to be fixed", () => {
+    const set = [{ var: "score1", op: "add" as const, value: { answer: "stars" } }];
+    const def = addVariable({
+      layout: "steps",
+      questions: [
+        blankQuestion("rating", "stars"),
+        { ...blankQuestion("short_text", "why"), rules: [{ set }] },
+      ],
+    });
+    expect(formProblems(def)).toEqual([]);
+    const next = deleteQuestion(def, "stars");
+    expect(next.questions[0]?.rules).toEqual([{ set }]);
+    expect(messages(next)).toEqual([GONE]);
+  });
+
+  it("a new question never takes over a deleted one's rules", () => {
+    let def = addQuestion(emptyForm(), "single_choice").def;
+    def = addQuestion(def, "short_text").def;
+    const uses = { left: { answer: "q1" }, op: "any_of" as const, value: ["o1"] };
+    def = {
+      ...def,
+      questions: def.questions.map((q) =>
+        q.id === "q2" ? { ...q, showIf: { match: "all", conditions: [uses] } } : q,
+      ),
+    };
+    expect(formProblems(def)).toEqual([]);
+    const gone = deleteQuestion(def, "q1");
+    // Same type, same options: with the old id the rule would quietly work again.
+    const added = addQuestion(gone, "single_choice", -1);
+    expect(added.id).toBe("q3");
+    expect(messages(added.def)).toEqual([GONE]);
+    expect(duplicateQuestion(gone, "q2").id).toBe("q3");
+  });
+
+  it("sends rules that went to a deleted question or ending on to the next one", () => {
+    const form = companyForm();
+    const next = deleteQuestion(
+      { ...form, questions: [...form.questions, { ...blankQuestion("rating", "last") }] },
+      "email",
+    );
+    expect(next.questions[0]?.rules?.[0]?.jump).toEqual({ question: "last" });
+    const endings = [
+      { id: "usual", title: "Thanks" },
+      { id: "other", title: "Not for you" },
+    ];
+    const first = { ...blankQuestion("rating", "r"), rules: [{ jump: { ending: "other" } }] };
+    const gone = deleteItem(
+      { layout: "steps", questions: [first], endings },
+      { kind: "ending", id: "other" },
+    );
+    expect(gone.questions[0]?.rules).toEqual([{ jump: { ending: "usual" } }]);
+  });
+
+  it("rules forget a deleted option; one left with none stays to be finished", () => {
+    const form = companyForm();
+    const q = form.questions[0];
+    if (q?.type !== "single_choice") throw new Error("a choice question");
+    const points = {
+      when: { match: "all" as const, conditions: q.rules?.[0]?.when?.conditions ?? [] },
+      set: [{ var: "score", op: "add" as const, value: 5 }],
+    };
+    const def = {
+      ...form,
+      variables: [{ id: "score", initial: 0 }],
+      questions: [{ ...q, rules: [points, ...(q.rules ?? [])] }, ...form.questions.slice(1)],
+    };
+    const [yes] = q.options;
+    if (!yes) throw new Error("an option");
+    const next = replaceQuestion(def, { ...q, rules: def.questions[0]?.rules, options: [yes] });
+    // Its points go with it; its rule is left without an answer.
+    expect(next.questions[0]?.rules).toEqual([
+      {
+        when: { match: "all", conditions: [{ left: { answer: "has" }, op: "any_of" }] },
+        jump: { question: "email" },
+      },
+    ]);
+    expect(messages(next)).toEqual(["Pick at least one option."]);
+  });
+
+  it("deleting any question leaves every other question's checks and sums as they were", () => {
     fc.assert(
       fc.property(
         logicForm.filter((d) => d.questions.length > 0),
@@ -194,8 +365,18 @@ describe("delete", () => {
           const q = def.questions[k % def.questions.length];
           if (!q) return;
           const next = deleteQuestion(def, q.id);
-          expect(next.questions).toHaveLength(def.questions.length - 1);
-          expect(formProblems(next)).toEqual([]);
+          const rest = def.questions.filter((x) => x.id !== q.id);
+          const logicOf = (x: Question) => ({
+            id: x.id,
+            showIf: x.showIf,
+            rules: x.rules?.map(({ when, set }) => ({ when, set })),
+          });
+          // The same checks: no rule fits more people than before.
+          expect(next.questions.map(logicOf)).toEqual(rest.map(logicOf));
+          // What used the answer is flagged, which stops a publish; nothing else is.
+          const uses = JSON.stringify(rest.map(logicOf)).includes(`{"answer":"${q.id}"}`);
+          expect([...new Set(messages(next))]).toEqual(uses ? [GONE] : []);
+          expect(JSON.stringify(next)).not.toContain(`{{q:${q.id}}}`);
         },
       ),
       { numRuns: 300 },
@@ -242,7 +423,9 @@ describe("layout, names and endings", () => {
   it("switching to sections flags a jump into a section's middle; switching back clears it", () => {
     const sections = setLayout(companyForm(), "sections");
     expect(sections.questions.every((q) => q.section === "s1")).toBe(true);
-    expect(messages(sections)).toEqual(["With Pages, jump to the first question of a page."]);
+    expect(messages(sections)).toEqual([
+      "With Pages, a rule can only go to the first question of a page.",
+    ]);
     const back = setLayout(sections, "single");
     expect(back.sections).toBeUndefined();
     expect(back.questions.every((q) => q.section === undefined)).toBe(true);

@@ -9,6 +9,7 @@
 
 import type { FormDefinition } from "./form.ts";
 import type { Question } from "./form-questions.ts";
+import { compactPhone, PHONE_PATTERN } from "./form-rules.ts";
 
 export type Ref = { answer: string } | { hidden: string } | { var: string };
 
@@ -184,26 +185,34 @@ function read(ref: Ref, state: State): unknown {
 }
 
 const norm = (s: string) => s.trim().toLowerCase();
+/** Phone answers are stored without spaces, so what they are compared with loses them too. */
+const wanted = (want: string, v: string) => norm(PHONE_PATTERN.test(v) ? compactPhone(want) : want);
+/** 0.1 + 0.7 is 0.7999999999999999: compare decimals without that error. */
+const exact = (n: number) => (Number.isInteger(n) ? n : Number(n.toPrecision(12)));
 
-/** Any condition on a missing answer is false, except not_answered. */
-function check(c: Condition, state: State): boolean {
-  const v = read(c.left, state);
+const check = (c: Condition, state: State) => checkValue(c, read(c.left, state));
+
+/** Whether `v` passes the check. Any check of a missing answer fails, except not_answered. */
+export function checkValue(c: Condition, value: unknown): boolean {
+  const v = typeof value === "number" ? exact(value) : value;
   if (c.op === "answered") return present(v);
   if (c.op === "not_answered") return !present(v);
   if (!present(v)) return false;
-  const want = c.value;
+  const want = typeof c.value === "number" ? exact(c.value) : c.value;
   switch (c.op) {
     case "equals":
     case "not_equals": {
       const same =
-        typeof v === "string" && typeof want === "string" ? norm(v) === norm(want) : v === want;
+        typeof v === "string" && typeof want === "string"
+          ? norm(v) === wanted(want, v)
+          : v === want;
       const comparable = typeof v === typeof want;
       return comparable && (c.op === "equals" ? same : !same);
     }
     case "contains":
     case "not_contains": {
       if (typeof v !== "string" || typeof want !== "string") return false;
-      const has = norm(v).includes(norm(want));
+      const has = norm(v).includes(wanted(want, v));
       return c.op === "contains" ? has : !has;
     }
     case "gt":
@@ -233,14 +242,13 @@ function check(c: Condition, state: State): boolean {
 
 function apply(calc: Calc, state: State): void {
   const now = state.vars.get(calc.var) ?? 0;
-  const value = evaluate(calc.value, state);
-  const next =
-    calc.op === "set"
-      ? value
-      : calc.op === "divide"
-        ? divide(now, value)
-        : arith(calc.op, now, value);
-  state.vars.set(calc.var, bounded(next));
+  state.vars.set(calc.var, calculate(calc.op, now, evaluate(calc.value, state)));
+}
+
+/** A variable's new value after one calculation. */
+export function calculate(op: CalcOp, now: number, value: number): number {
+  if (op === "set") return bounded(value);
+  return op === "divide" ? divide(now, value) : arith(op, now, value);
 }
 
 /** Evaluate an expression tree. Missing or non-number answers count as 0. */

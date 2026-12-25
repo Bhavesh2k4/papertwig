@@ -39,6 +39,22 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: a form's Logic tab, 2026-12-25
+
+- Picked live by the owner: a map of the whole form with "if, else if, else" beside it, "and / or",
+  points per answer, calculations and the variables. The old list and question menu are gone. Why:
+  DECISIONS. No migration and no dependency.
+- Core: `form-reach.ts` (who gets where; checked against every answer on 600 random forms) replaces
+  `form-graph.ts`; `form-logic-view.ts` reads and writes a question's rules for the tab.
+- Looked at at 390px and 1440px, with 12 questions, Pages, and 100 questions with a score.
+- Logic checked end to end afterwards, and fixed: answers over 64 KB were sent as an empty response;
+  going on by itself could submit the form; phone rules with spaces and decimal scores missed; a cleared
+  number in a calculation became 0; deleting a question widened the rules that used it; "Else" named the
+  wrong place; some map lines were faint. `form-reach.test.ts` now also proves, on 600 random forms with
+  every answer, that "Never happens" is said of exactly the rules nobody can set off.
+- Changing a question between types with options keeps the options, so its rules still mean the same
+  answers. Before, they became "Option 1, Option 2" and old rules pointed at those.
+
 ## Phase 10: a form's Analytics tab, 2026-12-25
 
 - Picked live by the owner: visits, starts and finishes beside the form's own questions, each filled as

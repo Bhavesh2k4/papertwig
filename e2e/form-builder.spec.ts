@@ -163,6 +163,14 @@ test("build a form: add, edit, reorder by keyboard, delete, autosave survives a 
     .getByRole("button", { name: /^Question 1, Single choice: How did you hear of us\?/ })
     .click();
   await expect(settings(page).getByRole("textbox", { name: "Option 1" })).toHaveValue("A friend");
+  // Another type with options keeps them.
+  await page.getByRole("combobox", { name: /^Question type/ }).click();
+  await page.getByRole("option", { name: "Multiple choice" }).click();
+  await expect(
+    page.getByRole("button", { name: /^Question 1, Multiple choice: How did you hear of us\?/ }),
+  ).toBeVisible();
+  await expect(settings(page).getByRole("textbox", { name: "Option 1" })).toHaveValue("A friend");
+  await saved(page);
 
   // The list shows the draft.
   await page.goto(FORMS);
@@ -188,44 +196,42 @@ test("logic: a rule jumps, the map shows it, and a move that breaks it is saved 
   // On "Coming?", jump to Email when the answer is Option 2: in the Logic tab, which keeps
   // the draft (the tabs switch in place).
   await openTab(page, "Logic");
-  await page
-    .getByRole("navigation", { name: "Questions" })
-    .getByRole("button", { name: /^Question 1, Single choice: Coming\?/ })
-    .click();
+  const map = page.getByRole("region", { name: "Logic map" });
+  await expect(map.getByRole("button", { name: /^\d\. / })).toHaveCount(3);
+  await map.getByRole("button", { name: /^1\. Coming\?/ }).click();
   const logic = page.getByRole("region", { name: "Logic for question 1" });
-  await logic.getByRole("button", { name: "Add rule" }).click();
-  await logic.getByLabel("Rule 1: go to").selectOption({ label: "3 · Email" });
-  await logic.getByRole("button", { name: "Rule 1, condition 1: value: Option 1" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Option 1" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Option 2" }).click();
-  await page.keyboard.press("Escape");
-  await expect(
-    logic.getByRole("button", { name: "Rule 1, condition 1: value: Option 2" }),
-  ).toBeVisible();
+  await logic.getByRole("button", { name: "Add a rule" }).click();
+  // Not filled in yet: saved, and marked on the map.
+  await expect(map.getByText("Has a rule to fix")).toBeVisible();
+  const answers = logic.getByRole("group", { name: "Rule 1, condition 1: value" });
+  await answers.getByRole("button", { name: "Option 2" }).click();
+  await logic.getByLabel("Rule 1: go to").selectOption({ label: "3. Email" });
+  await expect(map.getByText("Has a rule to fix")).toHaveCount(0);
   await saved(page);
 
-  // The map: a card per question (a button that picks it), Submit, and the jump's label.
-  const map = page.getByRole("region", { name: "Logic map" });
-  await expect(map.getByRole("button", { name: /^Question \d/ })).toHaveCount(3);
-  await expect(map.getByText("Submit", { exact: true })).toBeVisible();
+  // The picked question's lines carry their answers.
   await expect(map.getByText("Option 2", { exact: true })).toBeVisible();
+  await expect(map.getByText("Else", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\?tab=logic$/);
 
-  // All other cases go to Email too; the List view says so, and puts it back.
-  await logic.getByLabel("All other cases go to").selectOption({ label: "3 · Email" });
+  // Everyone goes to Email: nobody is left to ask "Who with?".
+  await logic.getByLabel("Else: go to").selectOption({ label: "3. Email" });
+  await expect(map.getByRole("button", { name: /^2\. Who with\?/ })).toContainText(
+    "Nobody gets here",
+  );
+  await logic.getByLabel("Else: go to").selectOption({ label: "Next question" });
+  await expect(map.getByText("Nobody gets here")).toHaveCount(0);
+
+  // Two conditions that cannot both be true are pointed out; with "or" they can.
+  await logic.getByRole("button", { name: "Rule 1: add condition" }).click();
+  await logic.getByLabel("Rule 1, condition 2: look at").selectOption({ label: "This answer" });
+  await logic.getByLabel("Rule 1, condition 2: check").selectOption({ label: "is left empty" });
+  await expect(logic.getByText("these can't all be true together")).toBeVisible();
+  await expect(map.getByText("A rule never happens")).toBeVisible();
+  await logic.getByRole("button", { name: "or", exact: true }).click();
+  await expect(logic.getByText("these can't all be true together")).toHaveCount(0);
+  await logic.getByRole("button", { name: "Remove condition 2 of Rule 1" }).click();
   await saved(page);
-  await page.getByRole("button", { name: "List", exact: true }).click();
-  const rules = page.getByRole("table", { name: "Rules, by question" });
-  await expect(rules).toContainText("1 · Coming?");
-  await expect(rules).toContainText("is Option 2");
-  await expect(rules).toContainText("Other cases");
-  await rules.getByRole("button", { name: "Other cases of question 1: options" }).click();
-  await page.getByRole("menuitem", { name: "Go to the next question" }).click();
-  await expect(rules).not.toContainText("Other cases");
-  await saved(page);
-  await rules.getByRole("button", { name: "Rule 1 of question 1: options" }).click();
-  await page.getByRole("menuitem", { name: "Edit" }).click();
-  await expect(logic.getByLabel("All other cases go to")).toHaveValue("");
 
   await openTab(page, "Build");
   await expect(page.getByRole("list", { name: "Problems" })).toHaveCount(0);
@@ -236,12 +242,96 @@ test("logic: a rule jumps, the map shows it, and a move that breaks it is saved 
   await expect.poll(() => labels(page)).toEqual(["Email", "Coming?", "Who with?"]);
   await saved(page);
   const problems = page.getByRole("list", { name: "Problems" });
-  await expect(problems).toContainText("Jumps can only go to a later question.");
+  await expect(problems).toContainText("A rule can only go to a later question.");
   await expect(page.getByText("1 problem to fix before publishing")).toBeVisible();
 
   await page.reload();
-  await expect(problems).toContainText("Jumps can only go to a later question.");
+  await expect(problems).toContainText("A rule can only go to a later question.");
   await expect.poll(() => labels(page)).toEqual(["Email", "Coming?", "Who with?"]);
+
+  // The Logic tab says it on the rule itself.
+  await openTab(page, "Logic");
+  await map.getByRole("button", { name: /^2\. Coming\?/ }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Logic for question 2" })
+      .getByText("A rule can only go to a later question."),
+  ).toBeVisible();
+});
+
+test("logic: deleting a question keeps the rules that use it, to be fixed", async ({ page }) => {
+  await signIn(page);
+  await newForm(page, "Deleting");
+  await add(page, "Single choice");
+  await setLabel(page, "Coming?");
+  await add(page, "Short text");
+  await setLabel(page, "Who with?");
+  await add(page, "Long text");
+  await setLabel(page, "Notes");
+  await add(page, "Email");
+  await setLabel(page, "Email");
+
+  // After "Who with?": if "Coming?" is Option 2, go to Email; else, go to Email too.
+  await openTab(page, "Logic");
+  const map = page.getByRole("region", { name: "Logic map" });
+  await map.getByRole("button", { name: /^2\. Who with\?/ }).click();
+  let logic = page.getByRole("region", { name: "Logic for question 2" });
+  await logic.getByRole("button", { name: "Add a rule" }).click();
+  await logic.getByLabel("Rule 1, condition 1: look at").selectOption({ label: "1. Coming?" });
+  await logic
+    .getByRole("group", { name: "Rule 1, condition 1: value" })
+    .getByRole("button", { name: "Option 2" })
+    .click();
+  await logic.getByLabel("Rule 1: go to").selectOption({ label: "4. Email" });
+  await logic.getByLabel("Else: go to").selectOption({ label: "4. Email" });
+
+  // A number cleared by hand comes back; it does not become 0.
+  await logic.getByRole("button", { name: "Add a calculation" }).click();
+  const number = logic.getByLabel("Calculation 1: number");
+  await number.fill("5");
+  await number.fill("");
+  await number.blur();
+  await expect(number).toHaveValue("5");
+  await saved(page);
+
+  const remove = async (n: number) => {
+    await openTab(page, "Build");
+    await page.getByRole("button", { name: `Question ${n} actions` }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(page.getByText("Rules that use its answer stay")).toBeVisible();
+    await page.getByRole("button", { name: "Delete question", exact: true }).click();
+  };
+
+  // Without "Notes", Email comes next, and "Else" still says where it goes.
+  await remove(3);
+  await openTab(page, "Logic");
+  await map.getByRole("button", { name: /^2\. Who with\?/ }).click();
+  await expect(logic.getByLabel("Else: go to").locator("option:checked")).toHaveText("3. Email");
+  await expect(map.getByText("Has a rule to fix")).toHaveCount(0);
+
+  // Without "Coming?", the rule waits for the owner instead of going or fitting everyone.
+  await remove(1);
+  await saved(page);
+  const problems = page.getByRole("list", { name: "Problems" });
+  await expect(problems).toContainText("Pick a question this form has.");
+  // A new question of the same type does not take over the old one's rule.
+  await add(page, "Single choice");
+  await saved(page);
+  await page.reload();
+  await expect(problems).toContainText("Pick a question this form has.");
+
+  await openTab(page, "Logic");
+  await expect(map.getByText("Has a rule to fix")).toHaveCount(1);
+  await map.getByRole("button", { name: /^1\. Who with\?/ }).click();
+  logic = page.getByRole("region", { name: "Logic for question 1" });
+  const subject = logic.getByLabel("Rule 1, condition 1: look at");
+  await expect(subject.locator("option:checked")).toHaveText("A deleted question");
+  await expect(logic.getByText("Never happens")).toHaveCount(0);
+  await subject.selectOption({ label: "This answer" });
+  await expect(map.getByText("Has a rule to fix")).toHaveCount(0);
+  await saved(page);
+  await openTab(page, "Build");
+  await expect(problems).toHaveCount(0);
 });
 
 test("a save from a stale tab is refused, not merged", async ({ page, context }) => {

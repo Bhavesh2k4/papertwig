@@ -88,7 +88,8 @@ export const FORM_LIMITS = {
   /** Slider positions; keeps step arithmetic exact enough. */
   sliderSteps: 1_000,
   // Logic (DECISIONS, 2026-12-08, slice 2).
-  rulesPerQuestion: 10,
+  /** Points for each of 50 answers (a rule each), and room for where they go. */
+  rulesPerQuestion: 60,
   conditionsPerGroup: 10,
   calculationsPerRule: 10,
   variables: 20,

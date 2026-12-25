@@ -81,18 +81,17 @@ const CalcSchema: z.ZodType<Calc> = z.strictObject({
   value: Expression,
 });
 
-export const RuleSchema: z.ZodType<Rule> = z
-  .strictObject({
-    when: ConditionGroupSchema.optional(),
-    set: z
-      .array(CalcSchema)
-      .max(L.calculationsPerRule, `Use ${L.calculationsPerRule} calculations or fewer.`)
-      .optional(),
-    jump: z
-      .union([z.strictObject({ question: RefId }), z.strictObject({ ending: RefId })])
-      .optional(),
-  })
-  .refine((r) => (r.set?.length ?? 0) > 0 || r.jump !== undefined, "Add a calculation or a jump.");
+// A rule that does nothing yet may be saved in a draft; checkLogic refuses it.
+export const RuleSchema: z.ZodType<Rule> = z.strictObject({
+  when: ConditionGroupSchema.optional(),
+  set: z
+    .array(CalcSchema)
+    .max(L.calculationsPerRule, `Use ${L.calculationsPerRule} calculations or fewer.`)
+    .optional(),
+  jump: z
+    .union([z.strictObject({ question: RefId }), z.strictObject({ ending: RefId })])
+    .optional(),
+});
 
 type Path = (string | number)[];
 
@@ -172,6 +171,7 @@ export function checkLogic(def: FormDefinition, ctx: z.RefinementCtx): void {
     if (q.showIf) group(q.showIf, i - 1, [...at, "showIf"]);
     q.rules?.forEach((rule, r) => {
       const rp: Path = [...at, "rules", r];
+      if (!rule.set?.length && !rule.jump) issue("Choose where this rule goes.", rp);
       if (rule.when) group(rule.when, i, [...rp, "when"]);
       rule.set?.forEach((calc, k) => {
         if (!vars.has(calc.var)) issue("Pick a variable this form has.", [...rp, "set", k, "var"]);
@@ -228,9 +228,9 @@ function jump(
   }
   const to = index.get(target.question);
   if (to === undefined) return issue("Pick a question this form has.");
-  if (to <= from) return issue("Jumps can only go to a later question.");
+  if (to <= from) return issue("A rule can only go to a later question.");
   if (def.layout === "sections" && def.questions[to - 1]?.section === def.questions[to]?.section) {
-    issue("With Pages, jump to the first question of a page.");
+    issue("With Pages, a rule can only go to the first question of a page.");
   }
 }
 

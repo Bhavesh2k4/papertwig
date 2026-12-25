@@ -106,8 +106,12 @@ No plan limits how many emails go out in a month.
   - **Build:** questions (20 types), endings, design (theme, fonts, logo, pictures).
     Changes save by themselves; the indicator says "Saved". A save from an older tab is
     refused, not merged.
-  - **Logic:** show/hide rules, jumps, calculations, scoring; a map of the paths. A move
-    that breaks a rule is saved and flagged.
+  - **Logic:** a map of the form (drag to move, pinch to zoom, reset); pick a question to say where its answers lead (if, else if,
+    else, always to a later question or an ending), with "and" or "or" over this answer, earlier ones, variables
+    and hidden fields. Answers can add points or run a calculation; variables are
+    listed there too. A question nobody can get to is grey, a rule that can never happen says
+    why, and an unfinished or broken rule is saved but stops a publish. Deleting a question
+    leaves the rules that use its answer unfinished.
   - **Settings:** General (name, layout, progress bar, navigation, privacy notice
     link, Anonymous: no question may ask who someone is, and each page's title and text when the
     layout is Pages), Emails (to the team and to visitors, with those that always

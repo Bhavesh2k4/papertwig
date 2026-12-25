@@ -1,41 +1,19 @@
 "use client";
 
 import { Button } from "@papertwig/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@papertwig/ui/components/dropdown-menu";
 import { Input } from "@papertwig/ui/components/input";
 import { cn } from "@papertwig/ui/lib/utils";
-import { ChevronDownIcon, PlusIcon, XIcon } from "lucide-react";
+import { PlusIcon, XIcon } from "lucide-react";
 import type * as React from "react";
 import { useState } from "react";
 import { NativeSelect } from "../../../../(app)/forms/native-select";
 
-// The Logic panel's small controls (owner's Logic mockups): 30px selects and boxes that
-// sit in a line ("Go to [5 Anything else…] when [is] [A friend]"), each with a hidden
+// The Logic panel's controls: selects and boxes that sit in a line
+// ("[This answer] [at least] [4]"), each with a hidden
 // label that names its rule and place, so a screen reader hears "Rule 1, condition 2:
 // check". Keyboard and screen-reader behaviour come from native selects and Base UI menus.
 
-const box =
-  "h-[30px] rounded-[7px] border-input/50 bg-card px-2 text-[0.78125rem] md:text-[0.78125rem] pointer-coarse:h-11";
-
-/** "Go to", "when", "Also": the bold word at the start of a rule's line. */
-export function Keyword({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <span className={cn("w-11 shrink-0 text-[0.78125rem] font-semibold", className)}>
-      {children}
-    </span>
-  );
-}
+const box = "h-9 rounded-sm border-input/50 bg-card px-2.5 text-sm md:text-sm pointer-coarse:h-11";
 
 /** A compact native select; `grow` lets it take the rest of the line. */
 export function CompactSelect({
@@ -46,7 +24,6 @@ export function CompactSelect({
   grow,
   className,
   invalid,
-  disabled,
 }: {
   label: string;
   value: string;
@@ -55,16 +32,14 @@ export function CompactSelect({
   grow?: boolean;
   className?: string;
   invalid?: boolean;
-  disabled?: boolean;
 }) {
   return (
     <NativeSelect
       aria-label={label}
       value={value}
-      disabled={disabled}
       aria-invalid={invalid || undefined}
       onChange={(e) => onChange(e.target.value)}
-      compact="xs"
+      compact="fit"
       className={cn(grow ? "min-w-0 flex-1" : "w-fit max-w-full", className)}
     >
       {children}
@@ -100,7 +75,10 @@ export function CompactNumber({
       aria-label={label}
       value={text}
       aria-invalid={bad || undefined}
-      className={cn(box, "w-[68px] shrink-0", className)}
+      className={cn(box, "w-20 shrink-0", className)}
+      onBlur={() => {
+        if (bad && value !== undefined) setText(String(value));
+      }}
       onChange={(e) => {
         const t = e.target.value;
         setText(t);
@@ -132,53 +110,9 @@ export function CompactText({
       value={value}
       maxLength={maxLength}
       aria-invalid={value.trim() === "" || undefined}
-      className={cn(box, "w-[104px] min-w-0 shrink")}
+      className={cn(box, type === "date" ? "w-40" : "w-44", "min-w-0 shrink")}
       onChange={(e) => onChange(e.target.value)}
     />
-  );
-}
-
-/** Picks options of a choice question: a select-like button with a checklist menu. */
-export function OptionPicker({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { id: string; label: string }[];
-  value: string[];
-  onChange: (value: string[]) => void;
-}) {
-  const names = options.filter((o) => value.includes(o.id)).map((o) => o.label);
-  const text = names.length ? names.join(", ") : "Pick options";
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={`${label}: ${text}`}
-        aria-invalid={names.length === 0 || undefined}
-        className={cn(
-          "inline-flex h-[30px] max-w-[11rem] min-w-0 items-center gap-1.5 rounded-[7px] border border-input/50 bg-card px-2 text-left text-[0.78125rem] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive pointer-coarse:h-11",
-          names.length === 0 && "text-subtle-foreground",
-        )}
-      >
-        <span className="truncate">{text}</span>
-        <ChevronDownIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-56">
-        {options.map((o) => (
-          <DropdownMenuCheckboxItem
-            key={o.id}
-            checked={value.includes(o.id)}
-            onCheckedChange={(on) =>
-              onChange(on ? [...value, o.id] : value.filter((id) => id !== o.id))
-            }
-          >
-            {o.label}
-          </DropdownMenuCheckboxItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 
@@ -197,7 +131,7 @@ export function AndOr({
       type="button"
       aria-pressed={value === v}
       onClick={() => onChange(v)}
-      className="px-2 py-0.5 text-subtle-foreground outline-none aria-pressed:bg-muted aria-pressed:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:py-2"
+      className="px-2.5 py-1 text-muted-foreground outline-none aria-pressed:bg-muted aria-pressed:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:py-2"
     >
       {text}
     </button>
@@ -207,7 +141,7 @@ export function AndOr({
     <div
       role="group"
       aria-label={label}
-      className="inline-flex w-fit overflow-hidden rounded-md border border-border text-[0.6875rem] font-semibold"
+      className="inline-flex w-fit overflow-hidden rounded-sm border border-border bg-card text-[0.8125rem] font-medium"
     >
       {option("all", "and")}
       {option("any", "or")}
@@ -215,7 +149,7 @@ export function AndOr({
   );
 }
 
-/** "+ Condition", "+ Calculation": a bold text button with a plus. */
+/** "+ Else if", "+ Only if": a text button with a plus. */
 export function AddLink({
   children,
   label,
@@ -233,34 +167,36 @@ export function AddLink({
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex w-fit items-center gap-1.5 rounded text-[0.78125rem] font-semibold outline-none hover:underline hover:underline-offset-3 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 pointer-coarse:min-h-11"
+      className="inline-flex min-h-8 w-fit items-center gap-1.5 rounded-sm text-sm font-medium outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 pointer-coarse:min-h-11"
     >
-      <PlusIcon aria-hidden className="size-3.5" strokeWidth={2.25} />
+      <PlusIcon aria-hidden className="size-4" />
       {children}
     </button>
   );
 }
 
-/** The small × that removes a condition or a calculation. */
+/** The small × that removes a rule, a condition or a calculation; or another small icon. */
 export function RemoveButton({
   label,
   onClick,
-  disabled,
+  icon = <XIcon aria-hidden />,
+  className,
 }: {
   label: string;
   onClick: () => void;
-  disabled?: boolean;
+  icon?: React.ReactNode;
+  className?: string;
 }) {
   return (
     <Button
       variant="ghost"
-      size="icon-xs"
+      size="icon-sm"
       aria-label={label}
+      title={label}
       onClick={onClick}
-      disabled={disabled}
-      className="size-6 shrink-0 text-subtle-foreground pointer-coarse:size-11"
+      className={cn("size-7 shrink-0 text-muted-foreground pointer-coarse:size-11", className)}
     >
-      <XIcon aria-hidden />
+      {icon}
     </Button>
   );
 }

@@ -2,6 +2,45 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-25: A form's Logic tab is a map with "if, else if, else" (Phase 10)
+
+- **Owner's pick, live, after the first rounds were too confusing:** questions everyone gets run down
+  the left, those only some people get stand to the side, and beside the map is what happens after the
+  picked question: If … go to …, else if …, else …. Its answers are written on its own lines only.
+- **Owner: rules only go downward,** so a form cannot loop. "Who sees this question" is not offered any
+  more: it said the same thing the other way round. A form that has it keeps it, shown and removable.
+- **Owner: grey only when nobody can get there.** `form-reach.ts` walks the form with every kind of
+  answer at once. What it cannot know (a sum with too many outcomes) counts as "maybe", so it can miss
+  a dead end but never calls a question unreachable that somebody reaches.
+- **Owner: rules that cannot happen are pointed out, not blocked:** "is test" and "is no" together, or a
+  rule after one that already takes everyone. They harm nobody, so publishing still works.
+- **Owner: "and / or", and calculations, now.** One "and" or "or" joins a rule's conditions: this
+  answer, an earlier one, a variable or a hidden field. Groups inside groups are not built. Change if:
+  owners need "(A and B) or C" and two rules to the same place are not enough.
+- **Owner: the map moves like a canvas:** drag or scroll to move, pinch or Ctrl/⌘ and the wheel to zoom,
+  with zoom and reset buttons. Our own code (`logic-canvas.tsx`): a map library was removed on
+  2026-12-12 as too much for this.
+- **Owner: variables can be added and renamed here too.** It is the same list as in Settings.
+- A rule not filled in yet is saved in the draft and stops a publish, so nothing typed is lost.
+- Deleting a question or an ending sends the rules that went there to the next question or the usual
+  ending. Deleting an answer takes it out of the rules; one left with none says so.
+- **Owner: rules, "only asked if" and sums that use a deleted question's answer stay, unfinished,** and
+  stop a publish until fixed. Before, the check was dropped, so "Coming is yes and score is 10 or more"
+  became "score is 10 or more" and fitted more people without a word. New questions never get the id of
+  a deleted one that rules still use. This replaces "removes every reference" (Phase 3 slice 4) for
+  questions; deleting a variable, hidden field or ending still removes what used it.
+- **Owner: changing between single choice, multiple choice, dropdown, picture choice and ranking keeps the
+  options,** as many as the new type takes (ranking 15, dropdown 250, the others 50); pictures are not
+  kept. Changing to a type without options takes them out of the rules, as deleting them does.
+- Phone numbers in a rule match in any spacing, and decimals compare as written (0.1 + 0.7 is at least
+  0.8; 12 significant digits).
+- A response over 64 KB is stopped in the visitor's browser with a message. Going on by itself after a
+  choice never submits the form.
+- 60 rules per question, not 10: points for each answer take a rule each.
+- Editing a question writes its rules back in one order: points, calculations, then where to go. A rule
+  that did both is split in two. The one difference: a rule that checked a variable before a later
+  calculation changed it now sees the changed number. Only forms made before this tab can have that.
+
 ## 2026-12-25: A form's Analytics tab (Phase 10)
 
 - **Owner's pick, live:** visits, starts and finishes on the left, each with its days as a line and
