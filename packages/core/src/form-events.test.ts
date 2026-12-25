@@ -5,6 +5,7 @@ import {
   eventDataPoints,
   FormEventBody,
   formFunnel,
+  mostLeft,
   ROLLUP_PAGE_ROWS,
   rangeStart,
   readQuestionCounts,
@@ -332,6 +333,23 @@ describe("report", () => {
       },
     ]);
     expect(formFunnel(def, []).views).toBe(0);
+  });
+
+  it("points out where most people left, a third of the questions at most", () => {
+    const left = (id: string, dropOff: number, removed = false) => ({
+      id,
+      label: id,
+      removed,
+      seen: 100,
+      passed: 100 - dropOff,
+      dropOff,
+      dropOffRate: dropOff / 100,
+    });
+    expect([...mostLeft([left("a", 2), left("b", 9), left("old", 50, true)])]).toEqual(["b"]);
+    expect([...mostLeft([left("a", 0), left("b", 0)])]).toEqual([]);
+    const long = Array.from({ length: 20 }, (_, i) => left(`q${i}`, i));
+    expect([...mostLeft(long)]).toEqual(["q19", "q18", "q17"]);
+    expect([...mostLeft([])]).toEqual([]);
   });
 
   it("reads stored question counts defensively", () => {

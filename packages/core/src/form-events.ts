@@ -324,3 +324,18 @@ export function formFunnel(
   const completionRate = starts ? Math.min(1, completions / starts) : null;
   return { views, starts, completions, completionRate, questions };
 }
+
+/**
+ * The questions most people left at, to point out: three at most, and at most a third of them,
+ * so a short form does not have every question marked.
+ */
+export function mostLeft(questions: readonly FunnelQuestion[]): ReadonlySet<string> {
+  const live = questions.filter((q) => !q.removed);
+  return new Set(
+    live
+      .filter((q) => q.dropOff > 0)
+      .sort((a, b) => b.dropOff - a.dropOff)
+      .slice(0, Math.min(3, Math.ceil(live.length / 3)))
+      .map((q) => q.id),
+  );
+}

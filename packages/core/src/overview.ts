@@ -55,7 +55,7 @@ export function lastDays(now: Date, count: number): string[] {
 }
 
 /** `part` of `whole` in whole percent, at most 100 (blocked events can skew it). */
-const percent = (part: number, whole: number) =>
+export const percent = (part: number, whole: number) =>
   whole === 0 ? null : Math.min(100, Math.round((part / whole) * 100));
 
 const total = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
@@ -89,6 +89,21 @@ export const countFigure = (now: Date, days: number, rows: readonly DayCount[]):
     series(lastDays(now, days * 2), rows, (r) => r.n),
     days,
   );
+
+/** The Analytics tab's three numbers: a form's days beside the days before them. */
+export function visitFigures(
+  now: Date,
+  days: number,
+  rows: readonly Omit<FormVisitsDay, "formId">[],
+): { visits: Figure; started: Figure; finished: Figure } {
+  const of = (key: "views" | "starts" | "completions") =>
+    countFigure(
+      now,
+      days,
+      rows.map((r) => ({ day: r.day, n: r[key] })),
+    );
+  return { visits: of("views"), started: of("starts"), finished: of("completions") };
+}
 
 /** One form's last `days` days: responses beside the days before, visits, and how many finished. */
 export function formFigures(

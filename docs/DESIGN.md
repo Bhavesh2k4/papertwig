@@ -337,6 +337,11 @@ lands in that tool after sign-in.
   tile, in two columns when there is room. Table: the person stays put while the questions scroll,
   and a response opens in a side panel. On a phone the list and the opened one take turns, and
   Columns and CSV are icons.
+- A form's Analytics tab (owner's pick, 2026-12-25) is the same frame: the period in the strip, then
+  two sides. Left, 300px that stay in view: Visits, Started and Finished, each a number, its change,
+  what share it is, and its days as a line to the edges. Right, a row per question, filled pale blue
+  (`bg-tool-tint`) as far as the people who saw it, and how many left beside it, on `orange-100`
+  where most did. The numbers go on top when narrow.
 - A setting the plan lacks has a small "Upgrade" link to Settings › Plan and usage, never a plan's
   name (owner, 2026-12-25); a member, who cannot change the plan, reads "Paid plans". What is not
   built yet says "Coming soon".

@@ -293,8 +293,11 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
 
 ## Analytics (Analytics tab)
 
-- Views, starts, completions, completion rate and drop-off per question, for 7, 30 or 90
-  days. Counted from the live page only, not previews. Opening the live page from the
+- **Visits, Started, Finished** for the last 7, 30 or 90 days, each with its change from the
+  period before. **Who got how far** has the form's questions in order: how many saw each, and how
+  many left there; the ones most people left at are marked. The first question's count includes those
+  who opened the form and never started. A question since deleted is listed last.
+- Counted from the live page only, not previews. Opening the live page from the
   dashboard marks that browser as the owner's, so the owner's own visits do not count.
 - Numbers are rolled up **once an hour**, so new visits show up to an hour later.
 

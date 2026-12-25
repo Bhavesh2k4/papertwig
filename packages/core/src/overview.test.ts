@@ -6,6 +6,7 @@ import {
   formFigures,
   lastDays,
   projectOverview,
+  visitFigures,
 } from "./overview.ts";
 
 const now = new Date("2026-12-24T01:30:00Z");
@@ -124,6 +125,27 @@ describe("formFigures", () => {
       completion: 75,
     });
     expect(formFigures(now, 3, "c", data).completion).toBeNull();
+  });
+});
+
+describe("visitFigures", () => {
+  it("counts each number per day, beside the days before", () => {
+    const now = new Date("2026-12-14T10:00:00Z");
+    const day = (day: string, views: number, starts: number, completions: number) => ({
+      day,
+      views,
+      starts,
+      completions,
+    });
+    const f = visitFigures(now, 2, [
+      day("2026-12-10", 99, 99, 99), // before both periods
+      day("2026-12-11", 4, 2, 1),
+      day("2026-12-13", 6, 5, 3),
+      day("2026-12-14", 1, 0, 0),
+    ]);
+    expect(f.visits).toEqual({ now: 7, before: 4, days: [6, 1], previous: [4, 0] });
+    expect(f.started).toMatchObject({ now: 5, before: 2 });
+    expect(f.finished).toMatchObject({ now: 3, before: 1 });
   });
 });
 

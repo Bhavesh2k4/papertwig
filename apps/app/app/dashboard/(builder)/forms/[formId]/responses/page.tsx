@@ -23,15 +23,12 @@ import { HeldNotice } from "../../../../held-notice";
 import { formState } from "../../../../status-dot";
 import { fieldLook } from "../builder/setting-row";
 import { FormBar } from "../form-bar";
+import { optionLook, switchLook } from "../switch-look";
 import { Browse } from "./browse";
 import { Opened } from "./opened";
 
 export const metadata: Metadata = { title: "Responses" };
 export const dynamic = "force-dynamic";
-
-const SWITCH = "flex rounded-sm border border-border bg-card p-0.5";
-const OPTION =
-  "inline-flex h-7 items-center gap-1.5 rounded-[3px] px-2.5 text-[0.8125rem] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current]:bg-accent aria-[current]:font-medium aria-[current]:text-foreground pointer-coarse:h-10";
 
 // A form's responses (Phase 3 slice 8; owner's pick, 2026-12-25): Inbox and Spam, newest first,
 // 25 a page, searched on the server, as a list with one opened beside it or as a table, and the
@@ -108,13 +105,13 @@ export default async function ResponsesPage({
   const spam = view === "spam";
 
   const folders = (
-    <nav aria-label="Folders" className={cn(SWITCH, "mr-auto")}>
+    <nav aria-label="Folders" className={cn(switchLook, "mr-auto")}>
       {(["inbox", "spam"] as const).map((v) => (
         <Link
           key={v}
           href={href({ view: v, q: "", page: 1 })}
           aria-current={view === v ? "page" : undefined}
-          className={OPTION}
+          className={optionLook}
         >
           {v === "inbox" ? "Inbox" : "Spam"}
           <span className="font-normal text-muted-foreground tabular-nums">{page.counts[v]}</span>
@@ -156,13 +153,13 @@ export default async function ResponsesPage({
           ) : null}
         </form>
       </search>
-      <nav aria-label="Layout" className={SWITCH}>
+      <nav aria-label="Layout" className={switchLook}>
         {(["list", "table"] as const).map((v) => (
           <Link
             key={v}
             href={href({ as: v })}
             aria-current={as === v ? "page" : undefined}
-            className={OPTION}
+            className={optionLook}
           >
             {v === "list" ? (
               <ListIcon aria-hidden className="size-3.5" />

@@ -39,6 +39,14 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: a form's Analytics tab, 2026-12-25
+
+- Picked live by the owner: visits, starts and finishes beside the form's own questions, each filled as
+  far as people got, with where most of them left. The same counts as before. Why: DECISIONS. No
+  migration and no dependency.
+- Looked at at 390px, 900px and 1440px with 62 days of made-up visits to 21 questions.
+- **Not tested:** real visits counted by the hourly job and read here (it runs only when deployed).
+
 ## Phase 10: a form's Responses tab, 2026-12-25
 
 - Picked live by the owner: a list with one response opened beside it, or a table with every question
