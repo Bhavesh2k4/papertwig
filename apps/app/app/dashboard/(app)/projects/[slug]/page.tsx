@@ -209,7 +209,7 @@ function figuresOf(o: Overview, waiting: Waiting): NumbersFigure[] {
     {
       ...o.responses,
       label: "Responses",
-      note: `${number.format(o.forms.now ?? 0)} forms · ${number.format(o.waitlist.now ?? 0)} waitlist`,
+      note: `Forms ${number.format(o.forms.now ?? 0)} · Waitlist ${number.format(o.waitlist.now ?? 0)}`,
       parts: [
         { ...o.forms, name: "Forms", tone: "main" },
         { ...o.waitlist, name: "Waitlist", tone: "second" },
@@ -218,7 +218,7 @@ function figuresOf(o: Overview, waiting: Waiting): NumbersFigure[] {
     {
       ...o.completion,
       label: "Completion rate",
-      note: "of forms people started",
+      note: "of people who started",
       percent: true,
     },
     { ...o.ideas, label: "Ideas", note: toApprove(waiting.ideas) },

@@ -305,6 +305,29 @@ lands in that tool after sign-in.
 - Lists use the shadcn table on cards. Empty states show the tool's plant and offer the
   main action.
 - Form builder: three panes (questions, live preview, settings). On mobile, tabs.
+- A form's Settings (owner's pick, 2026-12-25): the sections are a sidebar cut like the project's
+  tabs, the open one white; on a phone a row that scrolls sideways. General is a sketch of the form
+  in its own theme, with each setting beside it and a 1px line with a dot to the part it changes.
+  A part that is off is drawn faintly; pointing at a setting turns its line and part blue. Notes are
+  written out. Switches have 4px corners. With under 1024px of room the sketch comes first and the
+  settings follow as a list, without the lines. Pages are one frame, a row each, typed straight in,
+  with "Add page" as the last row. Emails is one frame in two sides, "Team"
+  and "Visitors", a row per email; one that always goes out says "Always
+  on", one a paid plan unlocks has "Upgrade". The thank-you email
+  opens under it as an email: From, Replies to, To, Subject, a toolbar and the text, with what fills in
+  as grey chips and the fixed footer shown last. Access is one frame in three columns, "Availability",
+  "Visitors" and "Embedding". Sides and columns stack when narrow, and a control goes under its note when it
+  does not fit beside it. Hidden fields & variables is one frame in two sides, each with its (?) by
+  the heading, a one-line example, then a row per field; a hidden field's row makes the link to share.
+  Link preview is one frame in two sides, "Details" and "Preview": the link's card and the browser
+  tab, drawn as they will be. Webhooks is this form's "New response" wired to each webhook's box:
+  a solid line sends, a dashed one does not; on a phone the boxes hang under it.
+- A setting the plan lacks has a small "Upgrade" link to Settings › Plan and usage, never a plan's
+  name (owner, 2026-12-25); a member, who cannot change the plan, reads "Paid plans". What is not
+  built yet says "Coming soon".
+- An empty field never means a setting (owner, 2026-12-25): "no limit" or "any website" is a switch
+  or a choice of its own, and the field opens only once it is needed. A heading is one
+  word, not a phrase; a note is there only when the name does not say it all.
 - First run: pick a template, edit the title, publish, copy link.
 
 ## Public pages and widgets

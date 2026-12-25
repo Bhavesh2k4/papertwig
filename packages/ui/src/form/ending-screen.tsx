@@ -14,7 +14,7 @@ import { ArrowRightIcon } from "lucide-react";
 import { type CSSProperties, useEffect, useState } from "react";
 import { Confetti } from "./confetti";
 import { InlineText } from "./inline-text";
-import { FormLogo, MadeWith, stage } from "./stage";
+import { FormLogo, StageFoot, stage } from "./stage";
 
 type Ending = NonNullable<FormDefinition["endings"]>[number];
 
@@ -29,6 +29,7 @@ export function EndingScreen({
   shareUrl,
   badgeHref,
   badge = true,
+  privacyUrl,
   onEdit,
   style,
   logo,
@@ -44,6 +45,8 @@ export function EndingScreen({
   badgeHref?: string;
   /** False when the form hides the badge (a paid plan's setting). */
   badge?: boolean;
+  /** The owner's privacy notice, linked beside the badge. */
+  privacyUrl?: string;
   /** Set in the builder's preview: edits the ending's title and text in place. */
   onEdit?: (patch: { title?: string; body?: string }) => void;
   /** The form's theme (theme-style.ts) and logo address. */
@@ -157,9 +160,9 @@ export function EndingScreen({
           </nav>
         ) : null}
       </section>
-      {badge ? (
+      {badge || privacyUrl ? (
         <div className="shrink-0 px-4 pb-4 @xl:px-6 @xl:pb-5">
-          <MadeWith href={badgeHref} />
+          <StageFoot badge={badge} badgeHref={badgeHref} privacyUrl={privacyUrl} />
         </div>
       ) : null}
     </div>

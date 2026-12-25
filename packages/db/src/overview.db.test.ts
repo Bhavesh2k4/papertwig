@@ -89,6 +89,7 @@ async function store(
     idempotencyKey: uuidv7(),
     answers: { name: "Ann" },
     hidden: {},
+    variables: {},
     spam: false,
     uploads: [],
     responsesLimit: 1000,

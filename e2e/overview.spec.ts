@@ -78,7 +78,7 @@ test("the Overview starts with first steps, then shows what came in", async ({ p
   await expect(figure(page, "Visits")).toContainText("30");
   await expect(figure(page, "Responses")).toContainText("14");
   await expect(figure(page, "Responses")).toContainText("100% more than the period before");
-  await expect(figure(page, "Responses")).toContainText("8 forms · 6 waitlist");
+  await expect(figure(page, "Responses")).toContainText("Forms 8 · Waitlist 6");
   await expect(figure(page, "Completion rate")).toContainText("70%");
   await expect(figure(page, "Testimonials")).toContainText("none to approve");
 

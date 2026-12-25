@@ -60,6 +60,7 @@ async function respond(f: Live) {
     idempotencyKey: uuidv7(),
     answers: { name: "Ann" },
     hidden: {},
+    variables: {},
     spam: false,
     uploads: [],
     responsesLimit: 100_000,

@@ -7,6 +7,7 @@ import {
   readCookie,
   settingsOf,
   unlockCookie,
+  withoutEmails,
   withPlan,
 } from "@papertwig/core/form-access";
 import { checkUnlock } from "@papertwig/core/form-password";
@@ -44,7 +45,7 @@ export const loadForm = cache(async (formSlug: string) => {
     const form = await loadPublishedForm(db, host, formSlug);
     if (!form) return null;
     const plan = await workspacePlan(db, form.workspaceId);
-    const definition = withPlan(form.definition, plan);
+    const definition = withoutEmails(withPlan(form.definition, plan));
     // A project beyond the plan after a downgrade shows that it takes no responses.
     const locked = isLocked(form.olderProjects, PLANS[plan].limits.projects);
     const cap = settingsOf(definition).maxResponses;
@@ -194,27 +195,6 @@ export async function FormView({
         turnstileSiteKey={turnstileSiteKey()}
         turnstileFrame={turnstileFrame}
       />
-      <PrivacyLink url={settingsOf(form.definition).privacyUrl} />
     </main>
-  );
-}
-
-/**
- * The owner's privacy notice (Phase 4 slice 7), at the foot of the form. A new tab, so the
- * visitor's answers stay; no referrer or opener, so the form's address and query stay here.
- */
-function PrivacyLink({ url }: { url: string | undefined }) {
-  if (!url) return null;
-  return (
-    <footer className="px-6 pb-6 text-center text-sm text-muted-foreground">
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        Privacy notice
-      </a>
-    </footer>
   );
 }

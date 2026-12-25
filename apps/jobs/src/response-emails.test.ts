@@ -29,10 +29,14 @@ const definition = (settings: FormDefinition["settings"]): FormDefinition => ({
 const response = (over: Partial<ResponseForEmail> = {}): ResponseForEmail => ({
   formId: "form_1",
   formName: "Survey",
+  projectName: "Acme",
   kind: "form",
   status: "accepted",
   answers: { mail: " Ada@Example.com " },
-  schema: definition({ notify: true, thankYou: { on: true, message: "Thanks!" } }),
+  schema: definition({
+    notify: true,
+    thankYou: { on: true, body: [[{ text: "Thanks, {{q:mail}}!" }]] },
+  }),
   ...over,
 });
 
@@ -42,7 +46,10 @@ function setup({
   ...over
 }: Partial<ResponseEmailDeps> & { found?: ResponseForEmail | null; planKey?: PlanKey } = {}) {
   const send = vi.fn(
-    async (_m: { to: string; subject: string }, _k: string): Promise<SendResult> => ({ ok: true }),
+    async (
+      _m: { from: string; to: string; replyTo?: string; subject: string },
+      _k: string,
+    ): Promise<SendResult> => ({ ok: true }),
   );
   const reads: unknown[][] = [];
   const deps: ResponseEmailDeps = {
@@ -53,6 +60,7 @@ function setup({
       { userId: "u1", email: "owner@example.test" },
       { userId: "u2", email: "other@example.test" },
     ],
+    replyAddress: async (_tx, _ws, userId) => `${userId ?? "owner"}@example.test`,
     plan: async () => planKey,
     readResponse: async (...args) => {
       reads.push(args.slice(1));
@@ -124,12 +132,30 @@ describe("response.thank_you handler (slice 4b)", () => {
     expect(t.send).toHaveBeenCalledOnce();
     expect(t.send).toHaveBeenCalledWith(
       expect.objectContaining({
+        from: "Acme via Papertwig <f@x.test>",
         to: "Ada@Example.com",
+        replyTo: "owner@example.test",
         subject: "Thanks for your response to Survey",
-        text: expect.stringContaining("Thanks!"),
+        text: expect.stringContaining("Thanks, Ada@Example.\u200bcom!"),
       }),
       "response-thanks/0190a000-0000-7000-8000-000000000001",
     );
+  });
+
+  it("uses the sender and the person for replies that the owner chose", async () => {
+    const thankYou = { on: true as const, sender: "Acme Support", replyTo: "u9" };
+    const t = setup({ found: response({ schema: definition({ thankYou }) }) });
+    await t.handlers["response.thank_you"](job("response.thank_you"), tx);
+    expect(t.send.mock.calls[0]?.[0]).toMatchObject({
+      from: "Acme Support via Papertwig <f@x.test>",
+      replyTo: "u9@example.test",
+    });
+  });
+
+  it("sends nothing to a throwaway address", async () => {
+    const t = setup({ found: response({ answers: { mail: "x@mailinator.com" } }) });
+    await t.handlers["response.thank_you"](job("response.thank_you"), tx);
+    expect(t.send).not.toHaveBeenCalled();
   });
 
   it("sends one a day to the same address", async () => {

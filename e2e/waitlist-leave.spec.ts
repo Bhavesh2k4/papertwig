@@ -85,6 +85,7 @@ test("a waitlist links its privacy notice, and members can leave", async ({
     await humanChecked(visitor);
     await visitor.getByRole("button", { name: "Submit" }).click();
     await expect(visitor.getByRole("heading", { name: "You're on the waitlist!" })).toBeVisible();
+    await expect(notice).toBeVisible();
     await visitor.close();
   };
   const entries = async () =>

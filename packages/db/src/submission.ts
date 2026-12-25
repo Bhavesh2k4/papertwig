@@ -109,6 +109,7 @@ export type ResponseRecord = {
   status: "accepted" | "spam";
   answers: Record<string, unknown>;
   hidden: Record<string, string>;
+  variables: Record<string, number>;
   form: { id: string; name: string };
   /** The version the visitor answered, so the answers match their questions. */
   version: { number: number; schema: FormDefinition };
@@ -129,6 +130,7 @@ export async function getSubmission(
       status: submission.status,
       answers: submission.answers,
       hidden: submission.hidden,
+      variables: submission.variables,
       formName: form.name,
       number: formVersion.number,
       schema: formVersion.schema,
@@ -172,6 +174,7 @@ export async function getSubmission(
     status: row.status,
     answers: row.answers as Record<string, unknown>,
     hidden: row.hidden as Record<string, string>,
+    variables: row.variables as Record<string, number>,
     form: { id: formId, name: row.formName },
     version: { number: row.number, schema: row.schema as FormDefinition },
     files,

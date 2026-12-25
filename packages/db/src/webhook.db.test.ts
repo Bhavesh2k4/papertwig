@@ -91,6 +91,7 @@ async function respond(f: Live, over: Partial<NewSubmission> = {}) {
     idempotencyKey: uuidv7(),
     answers: { name: "Ann" },
     hidden: { source: "ad" },
+    variables: {},
     spam: false,
     uploads: [],
     responsesLimit: 100_000,

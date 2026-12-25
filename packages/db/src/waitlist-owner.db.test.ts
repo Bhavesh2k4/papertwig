@@ -83,6 +83,7 @@ async function join(f: Live, email: string, ref: string | null = null, name = ""
     idempotencyKey: uuidv7(),
     answers: name ? { q1: email, q2: name } : { q1: email },
     hidden: {},
+    variables: {},
     spam: false,
     uploads: [],
     responsesLimit: 100_000,

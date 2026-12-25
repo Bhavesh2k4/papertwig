@@ -17,9 +17,9 @@ sends twice.
 |---|---|---|---|---|
 | Sign-in link | Sign in to Papertwig | Someone asks for a link on the sign-in page | That address | Every |
 | Waitlist confirmation | Confirm your email for *waitlist name* | Someone joins a waitlist | The person who joined | Every |
-| Daily summary | Your daily summary: *n* responses | 08:00 UTC, if the workspace had new responses since the last one | The workspace's owners (verified addresses) | Every |
-| Email on every response | New response to *form name* | Each response, if **Email me on every response** is on for the form (off at first), up to 100 responses to it in an hour and the plan's responses in the month | The workspace's owners | Starter, Pro |
-| Thank-you | Thanks for your response to *form name* | Each response, if it is on for the form (not waitlists), at most once a day per address | The address typed in the form's Email question | Starter, Pro |
+| Daily summary | Your daily summary: *n* responses | 08:00 UTC, if the workspace had new responses since the last one | Everyone in the workspace, owner and members (verified addresses) | Every |
+| Email on every response | New response to *form name* | Each response, if **Every response** (a waitlist: **Every signup**) is on in the form's Settings › Emails (off at first), up to 100 responses to it in an hour and the plan's responses in the month | The workspace's owners | Starter, Pro |
+| Thank-you | The owner's, at first Thanks for your response to *form name* | Each response, if it is on for the form (not waitlists), at most once a day per address and 100 an hour per form; never to a known throwaway address. From "*project or chosen name* via Papertwig"; replies go to the owner or the member they picked | The address typed in the form's Email question | Starter, Pro |
 | Responses at 80% or 100% | You’ve used 80% of this month’s responses, or You’ve reached this month’s responses | Once a month each, checked hourly | The workspace's owners | Every |
 | Forms closed | Your forms stopped accepting responses | Once, when the account has as many extra responses as its plan takes, checked hourly | The workspace's owners | Every |
 
@@ -108,11 +108,14 @@ No plan limits how many emails go out in a month.
     refused, not merged.
   - **Logic:** show/hide rules, jumps, calculations, scoring; a map of the paths. A move
     that breaks a rule is saved and flagged.
-  - **Settings:** General (name, progress bar, navigation, privacy notice link), Emails (on
-    every response; a thank-you on Starter and Pro), Access (accept responses, close on a
-    date or after a number, one response per
-    person, password, business emails only, allowed sites for embedding), Hidden fields
-    and variables, Link preview (title, share image, favicon), Webhooks (which webhooks
+  - **Settings:** General (name, layout, progress bar, navigation, privacy notice
+    link, Anonymous: no question may ask who someone is, and each page's title and text when the
+    layout is Pages), Emails (to the team and to visitors, with those that always
+    go out; on every response and a thank-you are on Starter and
+    Pro; the owner writes the thank-you: sender's name, who gets replies, subject and text, with @
+    for the form's name or an answer), Access (accept responses, close on a date, limit responses; password, one response per
+    person; embedding on any website or only those listed), Hidden fields
+    (type a value, copy the link that carries it) and variables (numbers the answers change), Link preview (title, share image, favicon), Webhooks (which webhooks
     send this form).
   - **Publish:** checks the draft; problems are listed and stop it. Publishing makes the
     page live at its link. Editing after that changes only the draft until you publish
@@ -127,7 +130,8 @@ No plan limits how many emails go out in a month.
 - The live page shows the form in its theme with the "Made with Papertwig" badge (shown on
   every plan until billing). Unpublished forms and unknown addresses show "not found".
 - One question per step, one page, or sections, as set. Answers can be recalled in later
-  labels; hidden fields come from the link (`?name=Ada`).
+  labels; hidden fields come from the link (`?name=Ada`). Hidden fields and variables, such as a
+  quiz score, are kept with the response.
 - **Submit:** Turnstile checks for bots (invisible for most people). A double click or a
   replay stores one response. A filled honeypot is stored as spam and not counted.
 - **Ending:** the thank-you screen chosen by the rules (confetti and share buttons if set).

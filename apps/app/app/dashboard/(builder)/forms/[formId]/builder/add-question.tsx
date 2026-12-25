@@ -1,6 +1,7 @@
 "use client";
 
 import { type BuilderType, TYPE_NAMES } from "@papertwig/core/form-edit";
+import { identifies } from "@papertwig/core/form-rules";
 import { Button } from "@papertwig/ui/components/button";
 import {
   Dialog,
@@ -40,10 +41,13 @@ const COUNT = TYPE_GROUPS.reduce((n, g) => n + g.types.length, 0);
 export function AddQuestion({
   onAdd,
   disabled,
+  anonymous,
   variant,
 }: {
   onAdd: (type: BuilderType) => void;
   disabled?: boolean;
+  /** An anonymous form: the types that ask who someone is are shown, but cannot be added. */
+  anonymous: boolean;
   /**
    * "header": the small "Add" in the question list's header. "bar": "Add" in the tablet
    * bar. "chip": a dashed + in the phone's row of chips. "icon": an icon button.
@@ -69,7 +73,9 @@ export function AddQuestion({
   const marked = list[row];
   const optionId = (c: number, t: BuilderType) => `${listId}-${c}-${t}`;
 
+  const barred = (type: BuilderType) => anonymous && identifies(type);
   const choose = (type: BuilderType) => {
+    if (barred(type)) return;
     onAdd(type);
     setOpen(false);
   };
@@ -101,11 +107,13 @@ export function AddQuestion({
         role="option"
         tabIndex={-1}
         aria-selected={on}
+        aria-disabled={barred(t) || undefined}
         onClick={() => choose(t)}
         onPointerMove={() => !on && setAt([c, k])}
         className={cn(
           "flex h-10 cursor-pointer items-center gap-3 rounded-lg border border-transparent px-2.5 text-sm",
           on && "border-border bg-sidebar",
+          barred(t) && "cursor-not-allowed opacity-50",
         )}
       >
         <span
@@ -261,7 +269,12 @@ export function AddQuestion({
           {marked ? (
             <p className="min-w-0 truncate">
               <b className="font-semibold">{TYPE_NAMES[marked]}</b>
-              <span className="text-muted-foreground"> · {TYPE_HINTS[marked]}</span>
+              <span className="text-muted-foreground">
+                {" · "}
+                {barred(marked)
+                  ? "Not on an anonymous form. You can change that in Settings."
+                  : TYPE_HINTS[marked]}
+              </span>
             </p>
           ) : null}
           <span

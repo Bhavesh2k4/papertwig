@@ -85,6 +85,18 @@ test("a member works in the workspace but never reaches the owner's things", asy
   await expect(sam.getByText("Danger zone")).toHaveCount(0);
   await expect(sam.getByText("Custom domain")).toHaveCount(0);
 
+  // He can edit forms, but not the plan: no Upgrade beside what Free lacks.
+  await sam.goto(FORMS);
+  const row = await openNewForm(sam);
+  await row.getByLabel("Name", { exact: true }).fill("Survey");
+  await sam.getByRole("button", { name: "Create form" }).click();
+  await expect(sam).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));
+  await sam.goto(`${sam.url()}?tab=settings`);
+  const badge = sam.getByRole("switch", { name: "“Made with papertwig”" });
+  await expect(badge).toBeDisabled();
+  await expect(sam.getByText("Paid plans", { exact: true })).toBeVisible();
+  await expect(sam.getByRole("link", { name: /Upgrade/ })).toHaveCount(0);
+
   // Exports are refused by the server, not only hidden.
   const form = crypto.randomUUID();
   for (const path of [

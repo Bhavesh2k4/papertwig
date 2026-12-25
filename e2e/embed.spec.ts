@@ -322,7 +322,8 @@ test("allowed sites: only the listed sites can show the form", async ({ page, co
       .getByRole("navigation", { name: "Settings" })
       .getByRole("button", { name: "Access" })
       .click();
-    return page.getByRole("textbox", { name: "Allowed sites for embedding" });
+    await page.getByRole("radio", { name: "Only these websites" }).click();
+    return page.getByRole("textbox", { name: "Websites, one per line" });
   };
 
   // Something that is not a site is flagged and not saved.
@@ -361,8 +362,9 @@ test("allowed sites: only the listed sites can show the form", async ({ page, co
   await expect(form.getByLabel("Your name")).toBeVisible();
   expect(await refused(allowed.page)).toBe(false);
 
-  // Emptied again: any site.
-  await (await field()).fill("");
+  // Any website again.
+  await field();
+  await page.getByRole("radio", { name: "Any website" }).click();
   await saved(page);
   await publish(page);
   expect(await policy()).toContain("frame-ancestors *;");

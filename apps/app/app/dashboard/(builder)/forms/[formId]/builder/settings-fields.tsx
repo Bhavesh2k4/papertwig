@@ -13,186 +13,248 @@ import { isSafeId, FORM_LIMITS as L } from "@papertwig/core/form-rules";
 import { Button } from "@papertwig/ui/components/button";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
-import { CheckIcon, CopyIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { cn } from "@papertwig/ui/lib/utils";
+import { ArrowRightIcon, CheckIcon, CopyIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type * as React from "react";
 import { useId, useState } from "react";
 import type { Edit } from "./builder";
+import { HelpTip } from "./controls";
 
-const th = "px-5 py-2.5 text-left text-xs font-medium text-subtle-foreground";
-const td = "px-5 py-2 align-middle";
-const chip =
-  "inline-flex h-[22px] items-center rounded-[5px] bg-muted px-1.5 font-mono text-xs text-muted-foreground";
+const mono = "font-mono text-[0.78rem]";
+const lit = "rounded-[3px] bg-accent px-1 py-0.5 text-accent-foreground";
 
-// Settings › Hidden fields & variables (owner's builder mockups): two tables. Hidden fields
-// are values from the form's link, kept with each response; variables are numbers rules
-// work out, such as a quiz score.
+/** "Question 2", "Ending 1": where a variable is used, as the builder numbers them. */
+function placesOf(draft: FormDefinition, id: string): string[] {
+  return usesOf(draft, { kind: "var", id }).map((use) => {
+    const i = draft.questions.findIndex((q) => q.id === use);
+    return i === -1 ? use.replace("ending", "Ending") : `Question ${i + 1}`;
+  });
+}
+
+// Settings › Hidden fields & variables (owner's pick, 2026-12-25): two sides, each with a small
+// worked example over its own list. A hidden field is a value in the form's link, kept with the
+// response: type one to get the link to share (the value itself is not saved). A variable is a
+// number the Logic tab changes, such as a quiz score; it is kept with the response too.
 export function FieldSettings({
   draft,
   edit,
   url,
+  onLogic,
 }: {
   draft: FormDefinition;
   edit: Edit;
   /** The form's public address, for each hidden field's link. */
   url: string;
+  /** Opens the Logic tab, where variables change. */
+  onLogic: () => void;
 }) {
   const hidden = draft.hiddenFields ?? [];
   const vars = draft.variables ?? [];
-  const taken = new Set([
-    ...draft.questions.map((q) => q.id),
-    ...hidden.map((h) => h.id),
-    ...vars.map((v) => v.id),
-  ]);
-  const add = (label: string, disabled: boolean, onClick: () => void) => (
-    <Button
-      size="sm"
-      variant="outline"
-      aria-label={label}
-      className="h-[30px] bg-card px-2.5 text-[0.8125rem]"
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <PlusIcon aria-hidden /> Add
-    </Button>
-  );
+  const taken = new Set([...draft.questions, ...hidden, ...vars].map((x) => x.id));
   return (
-    <>
-      <Table
+    <div className="grid overflow-hidden rounded-sm border border-border bg-card @3xl:grid-cols-2 @3xl:grid-rows-[auto_auto_auto]">
+      <Side
         title="Hidden fields"
-        action={add("Add hidden field", hidden.length >= L.hiddenFields, () =>
-          edit(addHiddenField),
-        )}
-        head={["Name", "Link", ""]}
-        empty="Values from the form's link, such as ?source=newsletter, kept with each response."
+        add="Add hidden field"
+        full={hidden.length >= L.hiddenFields}
+        onAdd={() => edit(addHiddenField)}
+        help="Filled in from the link, not by the visitor. Shows where a response came from, for example."
+        example={
+          <>
+            <span className={mono}>
+              …?<b className={lit}>source=twitter</b>
+            </span>
+            <Arrow />
+            <span>
+              Response: <b className="font-medium">source</b> twitter
+            </span>
+          </>
+        }
       >
-        {hidden.map((h) => (
-          <tr key={h.id} className="border-t border-border">
-            <td className={td}>
-              <IdField
-                label="Hidden field name"
-                id={h.id}
-                taken={taken}
-                onRename={(to) => edit((d) => renameItem(d, { kind: "hidden", id: h.id }, to))}
-              />
-            </td>
-            <td className={`${td} font-mono text-[0.78rem] text-muted-foreground`}>
-              <span className="inline-flex items-center gap-1">
-                …/{url.split("/").pop()}?{h.id}=
-                <CopyButton text={`${url}?${h.id}=`} label={`Copy the link for ${h.id}`} />
-              </span>
-            </td>
-            <td className={`${td} w-12 pr-3`}>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                className="text-muted-foreground"
-                aria-label={`Delete hidden field ${h.id}`}
-                onClick={() => edit((d) => deleteItem(d, { kind: "hidden", id: h.id }))}
-              >
-                <Trash2Icon aria-hidden className="size-3.5" />
-              </Button>
-            </td>
-          </tr>
+        {hidden.map((h, i) => (
+          <HiddenRow
+            // By place, so the value typed stays through a rename.
+            // biome-ignore lint/suspicious/noArrayIndexKey: see above
+            key={i}
+            id={h.id}
+            taken={taken}
+            url={url}
+            onRename={(to) => edit((d) => renameItem(d, { kind: "hidden", id: h.id }, to))}
+            onDelete={() => edit((d) => deleteItem(d, { kind: "hidden", id: h.id }))}
+          />
         ))}
-      </Table>
-      <Table
+      </Side>
+      <Side
         title="Variables"
-        action={add("Add variable", vars.length >= L.variables, () => edit(addVariable))}
-        head={["Name", "Starts at", "Used in", ""]}
-        empty="A variable is a number rules can work out, such as a quiz score."
+        add="Add variable"
+        full={vars.length >= L.variables}
+        onAdd={() => edit(addVariable)}
+        help="A number the answers add up to, such as a quiz score."
+        example={
+          <>
+            <span>
+              <b className="font-medium">score</b> 0
+            </span>
+            <Arrow />
+            <span>
+              Right answer <b className={lit}>+10</b>
+            </span>
+            <Arrow />
+            <span>“You got 10 points”</span>
+          </>
+        }
       >
         {vars.map((v) => {
-          const uses = usesOf(draft, { kind: "var", id: v.id });
+          const places = placesOf(draft, v.id);
           return (
-            <tr key={v.id} className="border-t border-border">
-              <td className={td}>
-                <IdField
-                  label="Variable name"
-                  id={v.id}
-                  taken={taken}
-                  onRename={(to) => edit((d) => renameItem(d, { kind: "var", id: v.id }, to))}
-                />
-              </td>
-              <td className={td}>
+            <li key={v.id} className={row}>
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1 @3xl:max-w-40">
+                  <IdField
+                    label="Variable name"
+                    id={v.id}
+                    taken={taken}
+                    onRename={(to) => edit((d) => renameItem(d, { kind: "var", id: v.id }, to))}
+                  />
+                </div>
+                <span className="text-[0.8125rem] leading-[30px] whitespace-nowrap text-muted-foreground">
+                  starts at
+                </span>
                 <StartsAt
                   label={`${v.id}: starts at`}
                   value={v.initial}
                   onChange={(initial) => edit((d) => replaceVariable(d, { ...v, initial }))}
                 />
-              </td>
-              <td className={td}>
-                {uses.length === 0 ? (
-                  <span className="text-subtle-foreground">—</span>
-                ) : (
-                  <span className="flex flex-wrap gap-1">
-                    {uses.map((u) => (
-                      <span key={u} className={chip}>
-                        {u}
-                      </span>
-                    ))}
-                  </span>
-                )}
-              </td>
-              <td className={`${td} w-12 pr-3`}>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  className="text-muted-foreground"
-                  aria-label={`Delete ${v.id}`}
-                  onClick={() => edit((d) => deleteItem(d, { kind: "var", id: v.id }))}
+                <div className="ml-auto">
+                  <Bin
+                    label={`Delete variable ${v.id}`}
+                    onClick={() => edit((d) => deleteItem(d, { kind: "var", id: v.id }))}
+                  />
+                </div>
+              </div>
+              <p className="flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-muted-foreground">
+                {places.length > 0 ? `Used in ${places.join(", ")}` : "Not used yet"}
+                <button
+                  type="button"
+                  onClick={onLogic}
+                  className="rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
                 >
-                  <Trash2Icon aria-hidden className="size-3.5" />
-                </Button>
-              </td>
-            </tr>
+                  {places.length > 0 ? "Open Logic" : "Add a rule"}
+                </button>
+              </p>
+            </li>
           );
         })}
-      </Table>
-    </>
+      </Side>
+    </div>
   );
 }
 
-function Table({
-  title,
-  action,
-  head,
-  empty,
-  children,
-}: {
+const row = "grid gap-2 border-border px-5 py-3.5 not-last:border-b";
+
+/** One half: its name, what it is for, and Add; an example; then its list. */
+function Side(props: {
   title: string;
-  action: React.ReactNode;
-  head: string[];
-  empty: string;
+  add: string;
+  full: boolean;
+  onAdd: () => void;
+  help: string;
+  example: React.ReactNode;
   children: React.ReactNode[];
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="grid gap-2.5">
-      <div className="flex items-center">
-        <h3 id={id} className="text-[0.9375rem] font-semibold">
-          {title}
-        </h3>
-        <div className="ml-auto">{action}</div>
+    // The rows are shared, so the two lists start level when one example takes two lines.
+    <section
+      aria-labelledby={id}
+      className="border-border not-first:border-t @3xl:row-span-3 @3xl:grid @3xl:grid-rows-subgrid @3xl:not-first:border-t-0 @3xl:not-first:border-l"
+    >
+      <div className="flex min-h-12 items-center justify-between border-b border-border bg-background py-1.5 pr-3 pl-5">
+        <div className="flex items-center gap-1.5">
+          <h3 id={id} className="text-sm font-semibold">
+            {props.title}
+          </h3>
+          <HelpTip label={props.title}>{props.help}</HelpTip>
+        </div>
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={props.add}
+          className="px-2 text-[0.8125rem]"
+          disabled={props.full}
+          onClick={props.onAdd}
+        >
+          <PlusIcon aria-hidden /> Add
+        </Button>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-border bg-card">
-        {children.length === 0 ? (
-          <p className="px-5 py-4 text-[0.8125rem] text-muted-foreground">{empty}</p>
-        ) : (
-          <table className="w-full border-collapse text-[0.8125rem]">
-            <thead>
-              <tr>
-                {head.map((h, k) => (
-                  <th key={h || k} scope="col" className={th}>
-                    {h ? h : <span className="sr-only">Actions</span>}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>{children}</tbody>
-          </table>
-        )}
+      <div className="flex flex-wrap content-start items-center gap-2 px-5 py-4 text-[0.8125rem]">
+        {props.example}
       </div>
+      {props.children.length > 0 ? (
+        <ul className="border-t border-border">{props.children}</ul>
+      ) : null}
     </section>
+  );
+}
+
+const Arrow = () => (
+  <ArrowRightIcon aria-label="then" className="size-3.5 shrink-0 text-subtle-foreground" />
+);
+
+function HiddenRow({
+  id,
+  taken,
+  url,
+  onRename,
+  onDelete,
+}: {
+  id: string;
+  taken: ReadonlySet<string>;
+  url: string;
+  onRename: (to: string) => void;
+  onDelete: () => void;
+}) {
+  const [value, setValue] = useState("");
+  const typed = value.trim();
+  const link = `${url}?${id}=${encodeURIComponent(typed)}`;
+  return (
+    <li className={row}>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-start gap-2">
+        <IdField label="Hidden field name" id={id} taken={taken} onRename={onRename} />
+        <span className="leading-[30px] text-muted-foreground">=</span>
+        <Input
+          aria-label={`Value of ${id} for the link`}
+          value={value}
+          placeholder="value"
+          maxLength={L.hiddenChars}
+          className={cn(mono, "h-[30px] border-input/50 px-2 md:text-[0.78rem]")}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <Bin label={`Delete hidden field ${id}`} onClick={onDelete} />
+      </div>
+      <div className="flex min-h-6 min-w-0 items-center gap-1">
+        <span className={cn(mono, "truncate text-muted-foreground")} title={link}>
+          {link.replace(/^https?:\/\//, "")}
+          {typed ? "" : "…"}
+        </span>
+        {typed ? <CopyButton text={link} label={`Copy the link for ${id}`} /> : null}
+      </div>
+    </li>
+  );
+}
+
+function Bin({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      title="Delete"
+      className="text-muted-foreground"
+      onClick={onClick}
+    >
+      <Trash2Icon aria-hidden />
+    </Button>
   );
 }
 
@@ -286,7 +348,7 @@ function IdField({
       <Input
         id={inputId}
         value={text}
-        className="h-[30px] w-40 border-input/50 px-2 font-mono text-[0.78rem] font-semibold md:text-[0.78rem]"
+        className="h-[30px] w-full border-input/50 px-2 font-mono text-[0.78rem] font-semibold md:text-[0.78rem]"
         maxLength={32}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${inputId}-error` : undefined}

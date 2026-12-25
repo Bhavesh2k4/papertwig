@@ -24,7 +24,7 @@ export function placeOf(
     return { where: `Ending ${index + 1}`, place: e ? { kind: "ending", id: e.id } : null };
   }
   if (head === "name") return { where: "Form name", place: { kind: "settings" } };
-  if (head === "sections") return { where: "Sections", place: { kind: "settings" } };
+  if (head === "sections") return { where: "Pages", place: { kind: "settings" } };
   if (head === "variables" || head === "hiddenFields")
     return { where: "Hidden fields & variables", place: { kind: "settings" } };
   if (head === "settings") {

@@ -219,12 +219,6 @@ export function hasFeature(plan: PlanKey, feature: PaidFeature): boolean {
   return PLANS[plan].features.includes(feature);
 }
 
-/** The cheapest plan with the feature, for the badge next to it ("Starter"). */
-export function lowestPlanWith(feature: PaidFeature): Plan {
-  const plan = (["free", "starter", "pro"] as const).find((k) => hasFeature(k, feature));
-  return PLANS[plan ?? "pro"];
-}
-
 /** Monthly metrics kept in the usage counter. Others are counted from their own rows. */
 export const USAGE_METRICS = ["responses", "views"] as const;
 export type UsageMetric = (typeof USAGE_METRICS)[number];

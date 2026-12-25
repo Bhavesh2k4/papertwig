@@ -12,7 +12,12 @@ import { createForm, publishForm } from "./form.ts";
 import { type Db, type OutboxHandlers, processOutboxMessage } from "./outbox.ts";
 import { createProject } from "./project.ts";
 import { type NewSubmission, storeSubmission } from "./public-submission.ts";
-import { claimResponseDigest, queueResponseDigests } from "./response-digest.ts";
+import {
+  claimResponseDigest,
+  queueResponseDigests,
+  replyAddress,
+  workspaceOwners,
+} from "./response-digest.ts";
 import { member, user } from "./schema/auth.ts";
 import { outbox } from "./schema/outbox.ts";
 import { submission } from "./schema/submission.ts";
@@ -87,6 +92,7 @@ async function store(f: Live, over: Partial<NewSubmission> = {}) {
     idempotencyKey: uuidv7(),
     answers: { name: "Ann" },
     hidden: {},
+    variables: {},
     spam: false,
     uploads: [],
     responsesLimit: 1000,
@@ -186,11 +192,12 @@ describe("queueResponseDigests", () => {
 });
 
 describe("claimResponseDigest", () => {
-  it("takes every waiting response of the workspace once, per form, with verified owners only", async () => {
+  it("takes every waiting response of the workspace once, per form, for the verified people in it", async () => {
     const { ws, owner } = await workspace();
-    // Neither of these is told: one is not an owner, the other has no verified address.
-    await addMember(ws, await newUser(), "member");
-    await addMember(ws, await newUser(false), "owner");
+    const teammate = await newUser();
+    await addMember(ws, teammate, "member");
+    // Not told: no verified address.
+    await addMember(ws, await newUser(false), "member");
     const contact = await liveForm(ws, "Contact us");
     const apply = await liveForm(ws, "Apply");
     const quiet = await liveForm(ws, "Quiet");
@@ -204,11 +211,31 @@ describe("claimResponseDigest", () => {
         { formId: contact.id, name: "Contact us", count: 3 },
         { formId: apply.id, name: "Apply", count: 2 },
       ],
-      recipients: [{ userId: owner, email: `${owner}@example.test` }],
+      recipients: [owner, teammate]
+        .sort()
+        .map((userId) => ({ userId, email: `${userId}@example.test` })),
     });
+    // The notices and alerts stay the owner's.
+    expect(await workspaceOwners(db, ws)).toEqual([
+      { userId: owner, email: `${owner}@example.test` },
+    ]);
     expect(await claim(ws)).toBeNull();
     await store(apply);
     expect(await claim(ws)).toMatchObject({ total: 1 });
+  });
+
+  it("sends replies to the member picked, and to the owner once they have left", async () => {
+    const { ws, owner } = await workspace();
+    const other = await workspace();
+    const id = await newUser();
+    await addMember(ws, id, "member");
+    const ownerEmail = `${owner}@example.test`;
+    expect(await replyAddress(db, ws, undefined)).toBe(ownerEmail);
+    expect(await replyAddress(db, ws, id)).toBe(`${id}@example.test`);
+    // Someone from another workspace is never picked.
+    expect(await replyAddress(db, ws, other.owner)).toBe(ownerEmail);
+    await db.delete(member).where(eq(member.userId, id));
+    expect(await replyAddress(db, ws, id)).toBe(ownerEmail);
   });
 
   it("takes only its own workspace's responses", async () => {

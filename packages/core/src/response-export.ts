@@ -3,7 +3,7 @@
 //
 // Columns: when it came, its id, then one per question of the live version in its order,
 // then questions that only older versions asked (newest label first, marked "removed"),
-// then hidden fields. A response answered on an old version fills the columns its answers
+// then hidden fields, then variables (a quiz score). A response answered on an old version fills the columns its answers
 // match by question id, so renaming a question keeps its answers in one column.
 
 import { type Cell, utcCell } from "./csv.ts";
@@ -13,7 +13,8 @@ import { answerView } from "./inbox.ts";
 
 export type ExportColumn =
   | { kind: "question"; question: Question; removed: boolean }
-  | { kind: "hidden"; id: string };
+  | { kind: "hidden"; id: string }
+  | { kind: "variable"; id: string };
 
 /** One response as the export reads it. `files` names each of its uploads by id. */
 export type ExportResponse = {
@@ -21,17 +22,20 @@ export type ExportResponse = {
   createdAt: Date;
   answers: Record<string, unknown>;
   hidden: Record<string, unknown>;
+  variables: Record<string, unknown>;
   files: ReadonlyMap<string, string>;
 };
 
 /**
  * The columns for responses answered on `versions`: the live version first, then the
- * others newest first. A question or hidden field appears once, where it first appears.
+ * others newest first. Each question, hidden field and variable appears once, where it first
+ * appears.
  */
 export function exportColumns(versions: readonly FormDefinition[]): ExportColumn[] {
   const seen = new Set<string>();
   const questions: ExportColumn[] = [];
   const hidden: ExportColumn[] = [];
+  const variables = new Set<string>();
   versions.forEach((def, i) => {
     for (const question of def.questions) {
       if (seen.has(question.id)) continue;
@@ -43,8 +47,13 @@ export function exportColumns(versions: readonly FormDefinition[]): ExportColumn
       seen.add(h.id);
       hidden.push({ kind: "hidden", id: h.id });
     }
+    for (const v of def.variables ?? []) variables.add(v.id);
   });
-  return [...questions, ...hidden];
+  return [
+    ...questions,
+    ...hidden,
+    ...[...variables].map((id): ExportColumn => ({ kind: "variable", id })),
+  ];
 }
 
 export function exportHeader(columns: readonly ExportColumn[]): Cell[] {
@@ -52,7 +61,7 @@ export function exportHeader(columns: readonly ExportColumn[]): Cell[] {
     "Submitted (UTC)",
     "Response ID",
     ...columns.map((c) =>
-      c.kind === "hidden" ? c.id : c.removed ? `${c.question.label} (removed)` : c.question.label,
+      c.kind !== "question" ? c.id : c.removed ? `${c.question.label} (removed)` : c.question.label,
     ),
   ];
 }
@@ -61,11 +70,12 @@ export function exportRow(columns: readonly ExportColumn[], r: ExportResponse): 
   return [
     utcCell(r.createdAt),
     r.id,
-    ...columns.map((c) =>
-      c.kind === "hidden"
-        ? text(r.hidden[c.id])
-        : answerCell(c.question, r.answers[c.question.id], r.files),
-    ),
+    ...columns.map((c) => {
+      if (c.kind === "question") return answerCell(c.question, r.answers[c.question.id], r.files);
+      if (c.kind === "hidden") return text(r.hidden[c.id]);
+      const n = r.variables[c.id];
+      return typeof n === "number" ? n : ""; // empty on responses from before they were kept
+    }),
   ];
 }
 

@@ -7,7 +7,13 @@ import { z } from "zod";
 import { EMBED_SITE_PROBLEM, embedSiteSource } from "./embed-sites.ts";
 import { checkLogic } from "./form-logic-schema.ts";
 import { FormItemId, Help, hasControl, line, Question } from "./form-questions.ts";
-import { jsonBytes, FORM_LIMITS as L, LAYOUTS, type QuestionType } from "./form-rules.ts";
+import {
+  identifies,
+  jsonBytes,
+  FORM_LIMITS as L,
+  LAYOUTS,
+  type QuestionType,
+} from "./form-rules.ts";
 import { COLOUR_PROBLEM, FORM_FONT_KEYS, HEX_COLOUR } from "./form-theme.ts";
 
 const Section = z.strictObject({ id: FormItemId, title: line(L.labelChars), description: Help });
@@ -33,19 +39,24 @@ export const PrivacyAddress = WebAddress.refine(
   "Enter an address starting with https://.",
 );
 
-/**
- * The owner's words in the thank-you email (Phase 6 slice 4b; DECISIONS 2026-12-17): plain
- * text without web addresses, since it goes to an address any visitor can type in. Some
- * mail apps still link a bare name such as example.com; the caps on sending limit that.
- */
-export const ThankYouMessage = z
-  .string()
-  .trim()
-  .max(L.thankYouChars, `Use ${L.thankYouChars} characters or fewer.`)
-  .refine((s) => !hasControl(s, true), "Remove control characters.")
+/** Text in the thank-you email with one look. {{form}}, {{answers}} and {{q:id}} fill in. */
+const EmailRun = z.strictObject({
+  text: z
+    .string()
+    .min(1)
+    .max(L.thankYouBodyChars)
+    .refine((s) => !hasControl(s, false), "Remove line breaks and control characters."),
+  bold: z.literal(true).optional(),
+  italic: z.literal(true).optional(),
+  link: PrivacyAddress.optional(),
+});
+/** The thank-you email's text as its editor saves it: lines, each a list of runs. */
+export const ThankYouBody = z
+  .array(z.array(EmailRun).max(L.thankYouLines))
+  .max(L.thankYouLines, `Use ${L.thankYouLines} lines or fewer.`)
   .refine(
-    (s) => !/:\/\/|\bwww\./i.test(s),
-    "Leave out web addresses: this email carries no links.",
+    (b) => b.flat().reduce((n, r) => n + r.text.length, 0) <= L.thankYouBodyChars,
+    `Use ${L.thankYouBodyChars} characters or fewer.`,
   );
 
 /**
@@ -122,18 +133,29 @@ const Settings = z.strictObject({
    * removable hide it; on others the page shows it anyway (form-access.ts withPlan).
    */
   badge: z.literal(false).optional(),
+  /** No question may ask who someone is (form-rules.ts identifies); checked at publish. */
+  anonymous: z.literal(true).optional(),
+  /** The logo while the form loads: only the choice is kept, the screen is not built yet. */
+  loadingScreen: z.literal(true).optional(),
   /** "Email me on every response" (slice 4b), a paid feature (plans.ts). */
   notify: z.literal(true).optional(),
   /**
    * The thank-you email to the person who answered (slice 4b), a paid feature. `questionId`
    * picks the Email question it goes to; unset, the form's only one (form-access.ts).
-   * Switching it off keeps the question and message.
+   * `replyTo` is a person in the workspace (user id); unset or gone, its owner. The sender,
+   * subject and body start from a template (form-access.ts thankYouEmailOf). Switching it off
+   * keeps the rest.
    */
   thankYou: z
     .strictObject({
       on: z.literal(true).optional(),
       questionId: FormItemId.optional(),
-      message: ThankYouMessage.optional(),
+      sender: line(L.thankYouSenderChars).optional(),
+      replyTo: z.string().min(1).max(64).optional(),
+      subject: line(L.thankYouSubjectChars).optional(),
+      body: ThankYouBody.optional(),
+      /** The plain message forms had before the editor (until 2026-12-25); read, never written. */
+      message: z.string().max(500).optional(),
     })
     .optional(),
   /** Colours, font and logo (Phase 5 slice 6, form-theme.ts); free on every plan. */
@@ -153,7 +175,7 @@ const capped = <T extends z.ZodType>(item: T, max: number, what: string) =>
 const FormShape = z.strictObject({
   layout: z.enum(LAYOUTS),
   questions: z.array(Question).max(L.questions, `Use ${L.questions} questions or fewer.`),
-  sections: capped(Section, L.sections, "sections"),
+  sections: capped(Section, L.sections, "pages"),
   hiddenFields: capped(HiddenField, L.hiddenFields, "hidden fields"),
   variables: capped(Variable, L.variables, "variables"),
   endings: capped(Ending, L.endings, "endings"),
@@ -173,6 +195,7 @@ export const FormDefinition = FormShape.superRefine((def, ctx) => {
   if (!shapeChecks(def, ctx)) return;
   checkLogic(def, ctx);
   pictureChecks(def, ctx);
+  anonymousChecks(def, ctx);
 });
 
 export const pictureMissing = (option: number) => `Add a picture to option ${option}.`;
@@ -190,6 +213,19 @@ function pictureChecks(def: z.infer<typeof FormShape>, ctx: z.RefinementCtx) {
         });
       }
     });
+  });
+}
+
+export const ANONYMOUS_PROBLEM =
+  "This form is anonymous, so it cannot ask this. Remove the question, or turn off Anonymous in Settings.";
+
+/** An anonymous form asks nobody who they are. */
+function anonymousChecks(def: z.infer<typeof FormShape>, ctx: z.RefinementCtx) {
+  if (!def.settings?.anonymous) return;
+  def.questions.forEach((q, i) => {
+    if (identifies(q.type)) {
+      ctx.addIssue({ code: "custom", message: ANONYMOUS_PROBLEM, path: ["questions", i, "type"] });
+    }
   });
 }
 export type FormDefinition = z.infer<typeof FormDefinition>;

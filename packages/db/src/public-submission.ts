@@ -124,6 +124,8 @@ export type NewSubmission = {
   idempotencyKey: string;
   answers: Record<string, unknown>;
   hidden: Record<string, string>;
+  /** What the form's variables came to, as the server worked them out (core checkSubmission). */
+  variables: Record<string, number>;
   /** The honeypot was filled: stored as spam, not counted. */
   spam: boolean;
   uploads: AnswerUploads[];
@@ -265,6 +267,7 @@ export async function storeSubmission(
         versionId: input.versionId,
         answers: input.answers,
         hidden: input.hidden,
+        variables: input.variables,
         email: input.waitlist?.email ?? null,
         // Kept for when a hidden signup is released (release.ts); an accepted one has it on
         // its entry.

@@ -8,7 +8,7 @@ import {
   TYPE_NAMES,
 } from "@papertwig/core/form-edit";
 import { isRecallable } from "@papertwig/core/form-recall";
-import { isSafeId, FORM_LIMITS as L, PREFILL_TYPES } from "@papertwig/core/form-rules";
+import { identifies, isSafeId, FORM_LIMITS as L, PREFILL_TYPES } from "@papertwig/core/form-rules";
 import { Button } from "@papertwig/ui/components/button";
 import {
   Select,
@@ -86,7 +86,11 @@ export function QuestionSettings({
 
   const type = (
     <div className="px-4 pt-1 pb-3.5">
-      <TypePicker type={q.type} onChange={(type) => edit((d) => changeType(d, q.id, type))} />
+      <TypePicker
+        type={q.type}
+        anonymous={draft.settings?.anonymous ?? false}
+        onChange={(type) => edit((d) => changeType(d, q.id, type))}
+      />
     </div>
   );
   const basics = (
@@ -119,7 +123,7 @@ export function QuestionSettings({
         ) : null}
         {draft.layout === "sections" ? (
           <SelectField
-            label="Section"
+            label="Page"
             value={q.section ?? ""}
             onChange={(section) => update({ section: section || undefined })}
           >
@@ -194,9 +198,12 @@ export function QuestionSettings({
 /** "Question type": a menu of every type in its group, each on its tile. */
 function TypePicker({
   type,
+  anonymous,
   onChange,
 }: {
   type: Question["type"];
+  /** Types that ask who someone is cannot be picked. */
+  anonymous: boolean;
   onChange: (type: BuilderType) => void;
 }) {
   const id = useId();
@@ -230,7 +237,12 @@ function TypePicker({
               {g.types.map((t) => {
                 const ItemIcon = TYPE_ICONS[t];
                 return (
-                  <SelectItem key={t} value={t} className="text-[0.8125rem]">
+                  <SelectItem
+                    key={t}
+                    value={t}
+                    disabled={anonymous && identifies(t)}
+                    className="text-[0.8125rem]"
+                  >
                     <span
                       className={cn(
                         "grid size-5 shrink-0 place-items-center rounded-[5px] text-foreground/85",

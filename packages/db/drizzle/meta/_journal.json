@@ -393,6 +393,13 @@
       "when": 1798119464972,
       "tag": "0055_one_waitlist_per_project",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798144438105,
+      "tag": "0056_response_variables",
+      "breakpoints": true
     }
   ]
 }

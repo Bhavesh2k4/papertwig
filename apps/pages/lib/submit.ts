@@ -168,6 +168,7 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
     idempotencyKey: input.data.idempotencyKey,
     answers,
     hidden: checked.data.hidden,
+    variables: checked.data.variables,
     spam,
     uploads: answerUploads(definition, answers),
     responsesLimit: lockedPast(plan),

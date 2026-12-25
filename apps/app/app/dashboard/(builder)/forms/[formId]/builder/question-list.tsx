@@ -104,7 +104,12 @@ export function QuestionList({ draft, edit, selected, onSelect, problems }: Prop
         <span className="text-xs text-subtle-foreground tabular-nums">
           {draft.questions.length}
         </span>
-        <AddQuestion onAdd={add} disabled={full} variant="header" />
+        <AddQuestion
+          onAdd={add}
+          anonymous={draft.settings?.anonymous ?? false}
+          disabled={full}
+          variant="header"
+        />
       </div>
       <div className="px-2">
         {draft.questions.length === 0 ? (

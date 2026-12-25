@@ -39,6 +39,71 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: Settings › Link preview and Webhooks, 2026-12-25
+
+- Each picked live by the owner from three. Nothing they do changed, except that Link preview's
+  title starts as the form's name. That finishes a form's Settings. Why: DECISIONS. No migration or
+  dependency.
+- Looked at at 390px and 1440px. New browser test: the live page's title, description, share image
+  and favicon are what was set.
+- `pnpm test` 2,503 and full `pnpm e2e` 218 passed; `pnpm test:db` 761 before these two, which
+  change no query.
+
+## Phase 10: Settings › Hidden fields & variables, 2026-12-25
+
+- Picked live by the owner from three. A hidden field's row makes the link to share; a variable's
+  row says where it is used and opens Logic. Why: DECISIONS.
+- Each response now keeps its variables (a quiz score), on its page and in the CSV. Migration 0056
+  (`submission.variables`, default `{}`), **applied locally only**. No dependency or env variable.
+- Looked at at 390px and 1440px.
+- `pnpm test` 2,503 (five timed out beside the type check and passed on their own), `pnpm test:db`
+  761. Full `pnpm e2e` 216 of 217: `feedback-webhooks` failed once and passed 3 of 3 when run again;
+  its message was not kept, so the cause is not known.
+
+## Phase 10: the thank-you email's editor, 2026-12-25
+
+- The owner of a form writes its thank-you: sender's name, who gets replies, subject and text, with
+  bold, italic, links and @ for the form's name or an answer. Off at first, Starter and Pro as before. Throwaway
+  addresses get none. The public page no longer receives the form's email settings. Why: DECISIONS. New: Tiptap
+  (REUSE), about 138 KB compressed, loaded only with this editor. No migration.
+- What the plan lacks says "Upgrade" and links to the plans, in Settings and Build (members: "Paid
+  plans"). The builder's problems say "page", not "section".
+- Overview's notes now read "Forms 230 · Waitlist 311" and "of people who started".
+- Looked at at 390px and 1440px, and the email in a browser. **Not tested:** a real send through Resend with
+  the new sender name and reply address, and how mail apps show it.
+- `pnpm test` 2,500, `pnpm test:db` 760, full `pnpm e2e` 216 passed. The run before it had 215: "Use a
+  different email" on sign-in came back with the address empty once; cause not known.
+
+## Phase 10: a form's Settings › Access, 2026-12-25
+
+- Picked live by the owner from three: when, who and where. Then, on their notes, no
+  empty field stands for a setting any more. Nothing the settings do changed. "Verify
+  email" says "Coming soon" instead of Pro. The daily summary now goes to
+  members too, and Emails' sides are "Team" and "Visitors". Why: DECISIONS. No migration or dependency.
+- Looked at at 390px and 1440px.
+- `pnpm test` 2,481. Full `pnpm e2e` 215 of 216: in one webhooks test, creating the project took 5.05 s
+  on the local server, just past the 5 s the test waits. It passed 5 of 5 when run again.
+
+## Phase 10: a form's Settings › Emails and Pages, 2026-12-25
+
+- Emails picked live by the owner from three: the team's and the visitors', now also listing
+  the daily summary and a waitlist's confirmation, which always go out. Nothing about what is sent
+  changed. The Pages box is one compact list, and new pages are called "Page 1". Why: DECISIONS.
+  No migration or dependency.
+- Looked at at 390px and 1440px.
+- `pnpm test` 2,480, full `pnpm e2e` 215 passed.
+
+## Phase 10: a form's Settings › General, 2026-12-25
+
+- Picked live by the owner from three: a sketch of the form with each setting joined to its part.
+  Anonymous is now a real switch, Loading screen only remembers the choice, and the privacy notice
+  link moved inside the form. Why: DECISIONS. No migration or dependency.
+- Fixed on the way, older than this slice: on a phone "Publish changes" made the whole builder
+  wider than the screen.
+- Looked at at 390px, 1280px and 1440px. Settings' other sections keep their old look inside the
+  new sidebar.
+- `pnpm test` 2,480, full `pnpm e2e` 213 passed.
+
 ## Phase 10: All projects, the Forms list and creating in them, 2026-12-24
 
 - Both picked live by the owner, each from three: a card per project with its last 30 days, and a

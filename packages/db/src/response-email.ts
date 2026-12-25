@@ -2,16 +2,19 @@ import type { FormDefinition } from "@papertwig/core";
 import { and, eq, gte, lt, ne, sql } from "drizzle-orm";
 import type { Db, Tx } from "./outbox.ts";
 import { form, formVersion } from "./schema/form.ts";
+import { project } from "./schema/project.ts";
 import { submission } from "./schema/submission.ts";
 
 // What the instant and thank-you email jobs read (Phase 6 slice 4b). Not a tenant
 // repository: each job's workspace comes from its outbox row, never from the payload, and
 // every query here is scoped by it (AGENTS.md). Answers are read to find the thank-you's
-// address only; they never go into an email or a log.
+// address and
+// for the ones the owner put in that email; they never go into a log.
 
 export type ResponseForEmail = {
   formId: string;
   formName: string;
+  projectName: string;
   kind: "form" | "waitlist";
   status: "accepted" | "over_quota" | "spam";
   answers: Record<string, unknown>;
@@ -29,6 +32,7 @@ export async function readResponseForEmail(
     .select({
       formId: submission.formId,
       formName: form.name,
+      projectName: project.name,
       kind: form.kind,
       status: submission.status,
       answers: submission.answers,
@@ -38,6 +42,10 @@ export async function readResponseForEmail(
     .innerJoin(
       form,
       and(eq(form.workspaceId, submission.workspaceId), eq(form.id, submission.formId)),
+    )
+    .innerJoin(
+      project,
+      and(eq(project.workspaceId, form.workspaceId), eq(project.id, form.projectId)),
     )
     .innerJoin(
       formVersion,

@@ -231,6 +231,7 @@ describe("sweepUnattachedUploads", () => {
       idempotencyKey: uuidv7(),
       answers: { cv: [attached.id] },
       hidden: {},
+      variables: {},
       spam: false,
       uploads: [{ questionId: "cv", ids: [attached.id] }],
       responsesLimit: 1000,

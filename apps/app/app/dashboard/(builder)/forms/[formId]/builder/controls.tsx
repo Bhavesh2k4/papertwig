@@ -1,6 +1,5 @@
 "use client";
 
-import { lowestPlanWith, type PaidFeature } from "@papertwig/core/plans";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
 import { Switch } from "@papertwig/ui/components/switch";
@@ -36,15 +35,6 @@ export function HelpTip({ label, children }: { label: string; children: React.Re
         {children}
       </TooltipContent>
     </Tooltip>
-  );
-}
-
-/** The black tag on a setting a paid plan unlocks: the lowest plan with it, or "Pro". */
-export function PlanTag({ feature, name }: { feature?: PaidFeature; name?: string }) {
-  return (
-    <span className="inline-flex h-[17px] shrink-0 items-center rounded-[5px] bg-foreground px-1.5 text-[10px] font-bold tracking-[0.04em] text-card uppercase">
-      {name ?? (feature ? lowestPlanWith(feature).name : "Pro")}
-    </span>
   );
 }
 
@@ -326,35 +316,6 @@ export function Group({
         </div>
       ) : null}
       {children}
-    </section>
-  );
-}
-
-/**
- * A titled white card of settings rows (the Settings tab, owner's builder mockups): each
- * control a row at least 56px tall with a rule between, labels at 14px.
- */
-export function SettingsCard({
-  title,
-  action,
-  children,
-}: {
-  title: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="grid gap-2.5">
-      <div className="flex min-h-[30px] items-center gap-3">
-        <h3 id={id} className="text-[0.9375rem] font-semibold">
-          {title}
-        </h3>
-        {action ? <div className="ml-auto flex items-center gap-2">{action}</div> : null}
-      </div>
-      <div className="rounded-xl border border-border bg-card *:min-h-14 *:border-t *:border-border *:px-5 *:py-2.5 *:first:border-t-0 [&_label]:text-sm">
-        {children}
-      </div>
     </section>
   );
 }

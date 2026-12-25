@@ -11,6 +11,7 @@ import { WEBHOOK_EVENT } from "@papertwig/core/webhook-rules";
 import { extraResponses } from "@papertwig/db/extra-responses";
 import { getForm } from "@papertwig/db/form";
 import { getQrStyle } from "@papertwig/db/form-qr";
+import { listPeople } from "@papertwig/db/members";
 import { listWebhookEndpoints } from "@papertwig/db/webhook";
 import { listWebhookForms } from "@papertwig/db/webhook-forms";
 import type { Metadata } from "next";
@@ -66,10 +67,23 @@ export default async function FormBuilderPage({
       canManage: canManageWorkspace(workspace.role),
     };
     const { stopped } = await extraResponses(db, workspace.id, workspace.plan);
-    return { form, plan: workspace.plan, qrStyle, webhooks, stopped };
+    const people = (await listPeople(workspace.id, db)).map(({ userId, name, email }) => ({
+      userId,
+      name,
+      email,
+    }));
+    return {
+      form,
+      plan: workspace.plan,
+      qrStyle,
+      webhooks,
+      stopped,
+      people,
+      owner: canManageWorkspace(workspace.role),
+    };
   });
   if (!found) notFound();
-  const { form, plan, qrStyle, webhooks, stopped } = found;
+  const { form, plan, qrStyle, webhooks, stopped, people, owner } = found;
   const site = pagesSite();
   const asked = (await searchParams).tab;
   const tab = TABS.find((t) => t === asked) ?? "build";
@@ -88,6 +102,8 @@ export default async function FormBuilderPage({
       hasPassword={form.hasPassword}
       qrStyle={qrStyle}
       webhooks={webhooks}
+      owner={owner}
+      people={{ projectName: form.projectName, people }}
       tab={tab}
     />
   );
