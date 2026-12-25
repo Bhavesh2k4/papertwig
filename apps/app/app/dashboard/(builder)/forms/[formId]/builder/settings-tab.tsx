@@ -37,6 +37,8 @@ export function SettingsTab(props: {
   url: string;
   webhooks: FormWebhooks;
   people: EmailPeople;
+  /** Goes up with each undo and redo: the boxes start again from the draft. */
+  turns: number;
   /** Opens the Logic tab. */
   onLogic: () => void;
 }) {
@@ -68,6 +70,7 @@ export function SettingsTab(props: {
       </nav>
       <div className="@container min-w-0 flex-1 overflow-y-auto">
         <section
+          key={props.turns}
           aria-label={label}
           className={cn(
             "grid grid-cols-[minmax(0,1fr)] content-start gap-7 px-10 pt-7 pb-16 max-md:px-4 max-md:pt-5",
@@ -97,6 +100,7 @@ export function SettingsTab(props: {
               draft={draft}
               edit={edit}
               hasPassword={props.hasPassword}
+              plan={props.plan}
             />
           ) : section === "fields" ? (
             <FieldSettings draft={draft} edit={edit} url={props.url} onLogic={props.onLogic} />

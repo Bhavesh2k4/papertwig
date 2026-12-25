@@ -5,12 +5,14 @@ import { EMBED_SITE_PROBLEM, embedSitesProblem } from "@papertwig/core/embed-sit
 import { settingsOf } from "@papertwig/core/form-access";
 import { setSettings } from "@papertwig/core/form-edit";
 import { FORM_LIMITS as L } from "@papertwig/core/form-rules";
+import { hasFeature, type PlanKey } from "@papertwig/core/plans";
 import { Switch } from "@papertwig/ui/components/switch";
 import { cn } from "@papertwig/ui/lib/utils";
 import { type ReactNode, useId, useState } from "react";
 import type { Edit } from "./builder";
 import { PasswordSetting } from "./password-setting";
 import { fieldLook, SettingRow } from "./setting-row";
+import { UpgradeTag } from "./upgrade-tag";
 
 // Settings › Access (Phase 10; owner's pick, 2026-12-25): when the form takes responses, who
 // can answer and where it can be shown, in three columns. These take effect when the form is
@@ -20,13 +22,16 @@ export function AccessSettings({
   draft,
   edit,
   hasPassword,
+  plan,
 }: {
   formId: string;
   draft: FormDefinition;
   edit: Edit;
   hasPassword: boolean;
+  plan: PlanKey;
 }) {
   const s = settingsOf(draft);
+  const canSave = hasFeature(plan, "savedAnswers");
   const set = (patch: Parameters<typeof setSettings>[1]) => edit((d) => setSettings(d, patch));
   return (
     <div className="grid overflow-hidden rounded-sm border border-border bg-card @3xl:grid-cols-3">
@@ -49,10 +54,11 @@ export function AccessSettings({
           onChange={(on) => set({ onePerPerson: on || undefined })}
         />
         <SwitchRow
-          label="Verify email"
-          note="Visitors confirm their email with a code."
-          tag="Coming soon"
-          on={false}
+          label="Keep unfinished answers"
+          note="In their own browser, for a week. Turn off for a shared computer."
+          tag={canSave ? undefined : <UpgradeTag feature="keeping unfinished answers" />}
+          on={canSave && s.saveAnswers}
+          onChange={canSave ? (on) => set({ saveAnswers: on ? undefined : false }) : undefined}
         />
       </Column>
       <Column title="Embedding">
@@ -209,7 +215,7 @@ function SwitchRow({
 }: {
   label: string;
   note?: string;
-  tag?: string;
+  tag?: ReactNode;
   on: boolean;
   onChange?: (on: boolean) => void;
   /** What it needs once it is on. */

@@ -3,8 +3,10 @@
 import type { FormDefinition, Layout } from "@papertwig/core";
 import { themeStyle } from "@papertwig/ui/form-theme";
 import { cn } from "@papertwig/ui/lib/utils";
+import { Logo } from "@papertwig/ui/marks";
 import { ChevronDownIcon, ChevronUpIcon, EyeOffIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { pictureUrl, useBuilderFiles } from "./files";
 import type { Items, Part } from "./settings-items";
 
 /** One part of the sketch: faint while its setting is off, outlined while pointed at. */
@@ -51,6 +53,9 @@ export function FormSketch({
   /** The setting pointed at. */
   lit: Part | null;
 }) {
+  const files = useBuilderFiles();
+  const badge = items.badge.on;
+  const loadingImageId = draft.settings?.loadingImageId;
   const paged = draft.layout !== "single";
   const shown = draft.questions.slice(0, draft.layout === "steps" ? 1 : 2);
   const questions = shown.length > 0 ? shown : [{ id: "none", label: "Your first question" }];
@@ -65,12 +70,32 @@ export function FormSketch({
         <div className="absolute inset-0 z-10 grid content-center justify-items-center gap-4 bg-card px-10 text-center">
           {lit === "loading" ? (
             <>
-              <span className="grid size-14 place-items-center rounded-lg border border-border text-xs text-muted-foreground">
-                Logo
-              </span>
-              <span className="block h-1 w-24 bg-foreground/10">
-                <span className="block h-full w-2/5 bg-foreground" />
-              </span>
+              {loadingImageId ? (
+                <img
+                  crossOrigin="anonymous"
+                  src={pictureUrl(files, loadingImageId)}
+                  alt=""
+                  className="max-h-16 max-w-40 object-contain"
+                />
+              ) : badge ? (
+                <span className="grid justify-items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <Logo size={26} />
+                  pitcher forms
+                </span>
+              ) : null}
+              {/* The tear, as far as the form has loaded. */}
+              <svg
+                aria-hidden
+                viewBox="0 0 100 4"
+                preserveAspectRatio="none"
+                className="absolute inset-x-0 top-[62%] h-3 w-full fill-none stroke-primary"
+              >
+                <path
+                  d="M0 1L5 3L11 1.5L17 3.5L22 .5L29 2.5L35 1L41 3L48 1.5L54 3.5L60 1L66 2"
+                  strokeWidth="1.6"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
             </>
           ) : (
             <>

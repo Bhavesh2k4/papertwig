@@ -21,7 +21,6 @@ export type Item = {
   note?: string;
   on: boolean;
   disabled: boolean;
-  tag?: string;
   /** What a paid plan would let them do, when this one does not. */
   upgrade?: string;
   set: (on: boolean) => void;
@@ -64,10 +63,9 @@ export function settingItems(draft: FormDefinition, edit: Edit, plan: PlanKey): 
     },
     loading: {
       label: "Loading screen",
-      note: "Your logo while the form loads. Switch it on now; it starts once it is ready.",
+      note: "A sheet of paper that tears open once the form has loaded.",
       on: s.loadingScreen,
       disabled: false,
-      tag: "Coming soon",
       set: (on) => set({ loadingScreen: on || undefined }),
     },
     anonymous: {
