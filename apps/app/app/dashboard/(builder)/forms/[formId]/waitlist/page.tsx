@@ -1,24 +1,13 @@
 import { canManageWorkspace, FormId } from "@papertwig/core";
-import {
-  LEADERBOARD_SIZE,
-  WAITLIST_PAGE_SIZE,
-  WaitlistQuery,
-} from "@papertwig/core/waitlist-owner";
+import { SEARCH_MAX } from "@papertwig/core/inbox";
+import { WAITLIST_PAGE_SIZE, WaitlistQuery } from "@papertwig/core/waitlist-owner";
 import { extraResponses } from "@papertwig/db/extra-responses";
 import { readWaitlistPage } from "@papertwig/db/waitlist-owner";
 import { Alert, AlertDescription } from "@papertwig/ui/components/alert";
-import { Badge } from "@papertwig/ui/components/badge";
 import { buttonVariants } from "@papertwig/ui/components/button";
-import { Card, CardContent } from "@papertwig/ui/components/card";
 import { EmptyState } from "@papertwig/ui/components/empty-state";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@papertwig/ui/components/table";
+import { cn } from "@papertwig/ui/lib/utils";
+import { DownloadIcon, SearchIcon, XIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -26,25 +15,20 @@ import { heldOf } from "@/lib/held-notice.ts";
 import { withWorkspace } from "@/lib/server.ts";
 import { HeldNotice } from "../../../../held-notice";
 import { formState } from "../../../../status-dot";
+import { fieldLook } from "../builder/setting-row";
 import { FormBar } from "../form-bar";
-import { Leaderboard } from "./leaderboard";
-import { RemoveEntry } from "./remove-entry";
+import { OrderChoice } from "./order-choice";
+import { People } from "./people";
 
 export const metadata: Metadata = { title: "Waitlist" };
 export const dynamic = "force-dynamic";
 
-const when = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
+const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
 
-const places = (n: number) => (n === 1 ? "1 place" : `${n} places`);
-
-// A waitlist form's people for its owner (Phase 4 slice 6; ARCHITECTURE.md, Waitlist owner
-// view): counts, the top referrers, and everyone in the order they get in, 50 a page,
-// with Remove and a CSV export. Only waitlist forms have this page; any other form id, or
-// another workspace's, is a 404 like any missing page.
+// A waitlist form's people for its owner (Phase 4 slice 6; owner's pick, 2026-12-25;
+// ARCHITECTURE.md, Waitlist owner view): how many, who gets in first, and everyone in the order
+// they get in, 25 a page, with a search and a CSV export. Only waitlist forms have this page; any
+// other form id, or another workspace's, is a 404 like any missing page.
 export default async function WaitlistPage({
   params,
   searchParams,
@@ -55,13 +39,13 @@ export default async function WaitlistPage({
   const parsed = FormId.safeParse((await params).formId);
   if (!parsed.success) notFound();
   const search = await searchParams;
-  const { after } = WaitlistQuery.parse(search);
+  const { page: at, q } = WaitlistQuery.parse(search);
   const { page, extra, stopped, plan, owner } = await withWorkspace(async ({ db, workspace }) => ({
     page: await readWaitlistPage(workspace.id, db, {
       formId: parsed.data,
-      after,
+      skip: (at - 1) * WAITLIST_PAGE_SIZE,
+      q,
       limit: WAITLIST_PAGE_SIZE,
-      leaders: LEADERBOARD_SIZE,
     }),
     ...(await extraResponses(db, workspace.id, workspace.plan)),
     plan: workspace.plan,
@@ -71,8 +55,74 @@ export default async function WaitlistPage({
   if (!page) notFound();
 
   const base = `/dashboard/forms/${page.form.id}/waitlist`;
-  const waiting = page.joined - page.confirmed;
-  const removed = search.removed === "1";
+  const removed = Number(one(search.removed)) || 0;
+  const pageHref = (n: number) => {
+    const p = new URLSearchParams();
+    if (q) p.set("q", q);
+    if (n > 1) p.set("page", String(n));
+    return p.size ? `${base}?${p}` : base;
+  };
+  const from = (at - 1) * WAITLIST_PAGE_SIZE + 1;
+  const to = from + page.rows.length - 1;
+  const head = (
+    <div className="flex min-h-14 flex-wrap items-center gap-x-5 sm:justify-end gap-y-2.5 border-b border-border bg-background px-[18px] py-2.5">
+      {page.joined > 0 ? (
+        <dl className="mr-auto flex gap-5 text-[0.8125rem]">
+          {[
+            ["confirmed", page.confirmed],
+            ["to confirm", page.joined - page.confirmed],
+          ].map(([label, n]) => (
+            <div key={label} className="flex items-baseline gap-1.5">
+              <dt className="order-2 text-muted-foreground">{label}</dt>
+              <dd className="text-[0.9375rem] font-semibold tabular-nums">{n}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {page.joined > 0 ? (
+        <search className="max-sm:order-last max-sm:w-full">
+          <form action={base} className="relative">
+            <label htmlFor="waitlist-search" className="sr-only">
+              Find an email
+            </label>
+            <SearchIcon
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-subtle-foreground"
+            />
+            <input
+              key={q}
+              id="waitlist-search"
+              name="q"
+              type="search"
+              defaultValue={q}
+              maxLength={SEARCH_MAX}
+              placeholder="Find an email"
+              className={cn(fieldLook, "w-full pr-9 pl-8 sm:w-60")}
+            />
+            {q ? (
+              <Link
+                href={base}
+                aria-label="Show everyone"
+                className="absolute inset-y-0 right-0 grid w-9 place-items-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <XIcon aria-hidden className="size-3.5" />
+              </Link>
+            ) : null}
+          </form>
+        </search>
+      ) : null}
+      <OrderChoice formId={page.form.id} order={page.order} />
+      {page.joined > 0 && owner ? (
+        <a
+          href={`${base}/export`}
+          download
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          <DownloadIcon aria-hidden /> <span className="sr-only">Export</span> CSV
+        </a>
+      ) : null}
+    </div>
+  );
 
   return (
     <>
@@ -83,20 +133,12 @@ export default async function WaitlistPage({
         state={formState(page.form.live, stopped)}
         current="waitlist"
       />
-      <div className="mx-auto grid w-full max-w-6xl content-start gap-6 px-4 pt-6 pb-16 md:px-6 md:pt-8 xl:px-10">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-title font-extrabold">Waitlist</h2>
-          {page.joined > 0 && owner ? (
-            <a href={`${base}/export`} download className={buttonVariants({ variant: "outline" })}>
-              Export CSV
-            </a>
-          ) : null}
-        </div>
-
-        {removed ? (
+      <div className="mx-auto grid w-full max-w-[1120px] grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pt-6 pb-16 md:px-8 md:pt-8">
+        <h2 className="sr-only">Waitlist</h2>
+        {removed > 0 ? (
           <Alert>
             <AlertDescription role="status">
-              Removed from the waitlist. Places update within a minute or so.
+              {removed === 1 ? "Removed." : `${removed} people removed.`} Places update in a minute.
             </AlertDescription>
           </Alert>
         ) : null}
@@ -108,155 +150,67 @@ export default async function WaitlistPage({
           owner={owner}
         />
 
-        {page.joined === 0 ? (
-          <EmptyState
-            plant="pitcher"
-            title="No one has joined yet"
-            description={
-              page.form.live
-                ? "People who join show up here, in the order they get in."
-                : "Publish the waitlist, then share its link. People who join show up here."
-            }
-            action={
+        <div className="overflow-hidden rounded-sm border border-border bg-card">
+          {head}
+          {page.joined === 0 ? (
+            <EmptyState
+              plant="pitcher"
+              className="rounded-none border-0"
+              title="No one has joined yet"
+              description={
+                page.form.live
+                  ? "Share the link to get your first signups."
+                  : "Publish the waitlist, then share its link."
+              }
+              action={
+                <Link
+                  href={`/dashboard/forms/${page.form.id}?tab=share`}
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  Share the waitlist
+                </Link>
+              }
+            />
+          ) : page.rows.length === 0 ? (
+            <p className="px-[18px] py-8 text-center text-sm text-muted-foreground">
+              {q ? `No one matches “${q}”. ` : "No more people. "}
               <Link
-                href={`/dashboard/forms/${page.form.id}?tab=share`}
-                className={buttonVariants({ variant: "outline" })}
+                href={base}
+                className="font-medium text-foreground underline underline-offset-4"
               >
-                Share the waitlist
+                Show everyone
               </Link>
-            }
-          />
-        ) : (
-          <>
-            <dl className="grid grid-cols-3 gap-3">
-              {[
-                ["Joined", page.joined],
-                ["Confirmed", page.confirmed],
-                ["To confirm", waiting],
-              ].map(([label, n]) => (
-                <div key={label} className="grid gap-1 rounded-xl border border-border bg-card p-4">
-                  <dt className="text-sm text-muted-foreground">{label}</dt>
-                  <dd className="font-display text-2xl font-extrabold tabular-nums">{n}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="text-sm text-muted-foreground">
-              {page.boost > 0
-                ? `Each friend who joins through a member's link and confirms moves that member up ${places(page.boost)}.`
-                : "Referrals do not move anyone up on this waitlist."}
             </p>
-
-            <Card variant="flat">
-              <CardContent>
-                <Leaderboard leaders={page.leaders} />
-              </CardContent>
-            </Card>
-
-            <Card variant="flat">
-              <CardContent className="grid gap-4">
-                <h3 id="people-title" className="font-display text-lg font-bold">
-                  Everyone, in the order they get in
-                </h3>
-                {page.rows.length === 0 ? (
-                  <EmptyState
-                    title="No more people"
-                    description="You have reached the end of the list."
-                    action={
-                      <Link href={base} className={buttonVariants({ variant: "outline" })}>
-                        Back to the start
-                      </Link>
-                    }
-                  />
-                ) : (
-                  <Table aria-labelledby="people-title">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-16">Place</TableHead>
-                        <TableHead>Email</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead className="max-md:hidden">Joined (UTC)</TableHead>
-                        <TableHead>Referrals</TableHead>
-                        <TableHead>
-                          <span className="sr-only">Actions</span>
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {page.rows.map((r) => (
-                        <TableRow key={r.id}>
-                          <TableCell className="tabular-nums">
-                            {r.position ?? (
-                              <>
-                                <span aria-hidden>—</span>
-                                <span className="sr-only">Not placed yet</span>
-                              </>
-                            )}
-                          </TableCell>
-                          <TableCell className="max-w-64 truncate font-medium" title={r.email}>
-                            {r.email}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={r.verifiedAt ? "secondary" : "highlight"}>
-                              {r.verifiedAt ? "Confirmed" : "To confirm"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap max-md:hidden">
-                            {when.format(r.joinedAt)}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap tabular-nums">
-                            {r.counted}
-                            {r.pending > 0 ? (
-                              <span className="text-muted-foreground">
-                                {" "}
-                                (+{r.pending} to confirm)
-                              </span>
-                            ) : null}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {owner ? (
-                              <RemoveEntry
-                                formId={page.form.id}
-                                entryId={r.id}
-                                email={r.email}
-                                after={after}
-                              />
-                            ) : null}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-                <p className="text-sm text-muted-foreground">
-                  Places are worked out within a minute or so of each change. Until then, and until
-                  someone confirms, their place shows as —.
-                </p>
-                {page.next !== null || after !== undefined ? (
-                  <nav aria-label="Pages" className="flex justify-between gap-2">
-                    {after !== undefined ? (
-                      <Link
-                        href={base}
-                        className={buttonVariants({ variant: "outline", size: "sm" })}
-                      >
-                        First page
-                      </Link>
-                    ) : (
-                      <span />
-                    )}
-                    {page.next !== null ? (
-                      <Link
-                        href={`${base}?after=${page.next}`}
-                        className={buttonVariants({ variant: "outline", size: "sm" })}
-                      >
-                        Next
-                      </Link>
-                    ) : null}
-                  </nav>
-                ) : null}
-              </CardContent>
-            </Card>
-          </>
-        )}
+          ) : (
+            <People rows={page.rows} formId={page.form.id} owner={owner} page={at} q={q} />
+          )}
+          {page.rows.length > 0 && page.matched > page.rows.length ? (
+            <nav
+              aria-label="Pages"
+              className="flex flex-wrap items-center gap-2 border-t border-border bg-background px-[18px] py-2.5"
+            >
+              <p className="mr-auto text-[0.8125rem] text-muted-foreground tabular-nums">
+                {from}–{to} of {page.matched}
+              </p>
+              {at > 1 ? (
+                <Link
+                  href={pageHref(at - 1)}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Previous
+                </Link>
+              ) : null}
+              {to < page.matched ? (
+                <Link
+                  href={pageHref(at + 1)}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Next
+                </Link>
+              ) : null}
+            </nav>
+          ) : null}
+        </div>
       </div>
     </>
   );

@@ -5,6 +5,7 @@ import {
   actionMessage,
   answerSummary,
   answerView,
+  INBOX_PAGE_SIZE,
   InboxQuery,
   inboxColumns,
   ResponsesInput,
@@ -59,7 +60,9 @@ describe("ResponsesInput", () => {
   it("refuses no ids, too many, bad ids and unknown actions", () => {
     const ok = { formId: ID, action: "delete", ids: [ID2] };
     expect(ResponsesInput.safeParse({ ...ok, ids: [] }).success).toBe(false);
-    expect(ResponsesInput.safeParse({ ...ok, ids: Array(51).fill(ID2) }).success).toBe(false);
+    expect(
+      ResponsesInput.safeParse({ ...ok, ids: Array(INBOX_PAGE_SIZE + 1).fill(ID2) }).success,
+    ).toBe(false);
     expect(ResponsesInput.safeParse({ ...ok, ids: ["x"] }).success).toBe(false);
     expect(ResponsesInput.safeParse({ ...ok, formId: "x" }).success).toBe(false);
     expect(ResponsesInput.safeParse({ ...ok, action: "archive" }).success).toBe(false);

@@ -39,6 +39,18 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: a waitlist's Waitlist tab, 2026-12-25
+
+- Picked live by the owner: the people in order with one opened beside them, a search, and who
+  invited each. Most friends gets in first, or first come; the "places per friend" number is gone.
+  Remove can also take the people someone invited. Top referrers is gone: the list itself is in that
+  order. Why: DECISIONS. No migration and no dependency.
+- The waitlist and Responses load 25 at a time (50 before); the waitlist has Previous and Next.
+- Times across the dashboard are in the reader's own zone, not UTC (`LocalTime`).
+- Looked at at 390px and 1440px with 59 made-up people.
+- **Not tested:** the jobs Worker putting a real list in the new order while the app runs. The
+  ranking, the switch and the job's database work are tested; the browser tests set the places in SQL.
+
 ## Phase 10: a form's Share tab, 2026-12-25
 
 - Picked live by the owner: Link, Embed and QR code as sections in Settings' look. A logo can now be

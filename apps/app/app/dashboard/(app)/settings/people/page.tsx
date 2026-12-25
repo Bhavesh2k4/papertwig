@@ -5,22 +5,13 @@ import { listPeople } from "@papertwig/db/members";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { withWorkspace } from "@/lib/server.ts";
+import { LocalTime } from "../../../local-time";
 import { UpgradeButton } from "../../../upgrade-button";
 import { Group, Row } from "../rows";
 import { InviteActions, InviteForm, LeaveWorkspace, RemovePerson } from "./people-forms";
 
 export const metadata: Metadata = { title: "People" };
 export const dynamic = "force-dynamic";
-
-const joined = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
-const expires = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "UTC",
-  timeZoneName: "short",
-});
 
 // Settings › People (Phase 6b slices 3a and 3b): everyone in the workspace. The owner
 // invites, resends and cancels, and removes members; a member sees the list and can leave.
@@ -85,9 +76,13 @@ export default async function PeoplePage() {
               key={i.id}
               title={<span className="break-all">{i.email}</span>}
               description={
-                i.expiresAt > now
-                  ? `Link works until ${expires.format(i.expiresAt)}`
-                  : "Link expired"
+                i.expiresAt > now ? (
+                  <>
+                    Link works until <LocalTime at={i.expiresAt} show="until" />
+                  </>
+                ) : (
+                  "Link expired"
+                )
               }
             >
               <InviteActions id={i.id} email={i.email} />
@@ -109,7 +104,7 @@ export default async function PeoplePage() {
             description={
               <span className="break-all">
                 {p.email} · {p.role === "owner" ? "Owner" : "Member"} · joined{" "}
-                {joined.format(p.joinedAt)}
+                <LocalTime at={p.joinedAt} show="date" />
               </span>
             }
           >

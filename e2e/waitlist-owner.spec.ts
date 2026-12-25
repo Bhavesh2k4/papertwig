@@ -18,17 +18,22 @@ import {
 } from "./form-helpers";
 import { app, sealedLinkFor, uniqueEmail } from "./sign-in-helpers";
 
-// Phase 4 slice 6: the owner's Waitlist tab. Counts, top referrers, everyone in the order
-// they get in, Remove (by keyboard, through its dialog) and the CSV export, with a name
-// that would run as a formula. The jobs Worker does not run under e2e, so one SQL statement
+// Phase 4 slice 6, rebuilt 2026-12-25: the owner's Waitlist tab. Counts, everyone in the order
+// they get in with who invited them, one person opened, search, who gets in first, Remove (by
+// keyboard, through its dialog, with or without the people they invited) and the CSV export,
+// with a name that would run as a formula. The jobs Worker does not run under e2e, so one SQL statement
 // stands in for the positions job, as in waitlist-status.spec.ts.
+
+// Dates show in the reader's zone, not UTC.
+const ZONE = "Asia/Kolkata";
+test.use({ timezoneId: ZONE });
 
 const placeEveryone = (formId: string) =>
   query(
     `update waitlist_entry e set position = r.p
      from (
        select c.id, row_number() over (
-         order by c.join_seq - w.referral_boost * (
+         order by case when w.referral_boost = 0 then 0 else -1 end * (
            select count(*) from waitlist_entry i
            where i.form_id = c.form_id and i.referred_by = c.id
              and i.referral_counted_at is not null
@@ -52,7 +57,7 @@ const FORMULA = '=HYPERLINK("http://x.test")';
 /** `s` matched literally inside a RegExp. */
 const lit = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-test("the owner sees the list and top referrers, removes someone and exports CSV", async ({
+test("the owner sees the list, searches, picks the order, removes people and exports CSV", async ({
   page,
   context,
   browser,
@@ -78,6 +83,7 @@ test("the owner sees the list and top referrers, removes someone and exports CSV
   await expect(page).toHaveURL(waitlistUrl);
   await expect(page.getByRole("heading", { name: "No one has joined yet" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Export CSV" })).toHaveCount(0);
+  await expect(page.getByLabel("Find an email")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Share the waitlist" })).toHaveAttribute(
     "href",
     `/dashboard/forms/${formId}?tab=share`,
@@ -119,22 +125,57 @@ test("the owner sees the list and top referrers, removes someone and exports CSV
   await placeEveryone(formId);
 
   await page.goto(waitlistUrl);
-  await expect(page.locator("dl")).toHaveText("Joined3Confirmed2To confirm1");
-  await expect(
-    page.getByText(
-      "Each friend who joins through a member's link and confirms moves that member up 5 places.",
-    ),
-  ).toBeVisible();
-  const leaders = page.getByRole("table", { name: "Top referrers" });
-  await expect(leaders.getByRole("row")).toHaveCount(2);
-  await expect(leaders.getByRole("row").nth(1)).toHaveText(new RegExp(`^1${lit(ada)}11$`));
-  const people = page.getByRole("table", { name: "Everyone, in the order they get in" });
-  const rows = people.getByRole("row");
-  await expect(rows).toHaveCount(4);
-  await expect(rows.nth(1)).toContainText(`1${ada}Confirmed`);
-  await expect(rows.nth(1)).toContainText("1 (+1 to confirm)");
-  await expect(rows.nth(2)).toContainText(`2${bo}Confirmed`);
-  await expect(rows.nth(3)).toContainText(`Not placed yet${cy}To confirm`);
+  await expect(page.locator("dl").first()).toHaveText("confirmed2to confirm1");
+  // Each row's own button, named by all it shows.
+  const rows = page.locator("ol > li > button");
+  await expect(rows).toHaveCount(3);
+  const today = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: ZONE,
+  }).format(new Date());
+  await expect(rows.nth(0)).toHaveText(new RegExp(`^1${lit(ada)}${today}1friend$`));
+  await expect(rows.nth(1)).toHaveText(new RegExp(`^2${lit(bo)}${today} · via ${lit(ada)}$`));
+  await expect(rows.nth(2)).toContainText(`No place yet${cy}`);
+  await expect(page.getByRole("heading", { name: "To confirm" })).toBeVisible();
+  // The first is open; opening Bo shows who invited him, and that opens Ada again.
+  const invited = page.locator("dd ul").filter({ visible: true });
+  await expect(invited).toContainText(`${bo}#2`);
+  await expect(invited).toContainText(`${cy}To confirm`);
+  await rows.nth(1).click();
+  await expect(rows.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(invited).toHaveCount(0);
+  await page.getByRole("button", { name: ada, exact: true }).filter({ visible: true }).click();
+  await expect(rows.nth(0)).toHaveAttribute("aria-pressed", "true");
+
+  // Search by part of an email, in any case; the way back shows everyone.
+  await page.getByLabel("Find an email").fill(bo.slice(0, 12).toUpperCase());
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(`2${bo}`);
+  await page.getByLabel("Find an email").fill("nobody");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("No one matches “nobody”.")).toBeVisible();
+  await page.getByRole("link", { name: "Show everyone" }).first().click();
+  await expect(rows).toHaveCount(3);
+
+  // Who gets in first: saved at once, and still so after a reload.
+  const order = page.getByRole("group", { name: "Who gets in first" });
+  await expect(order.getByRole("button", { name: "Most friends" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const boost = async () =>
+    (await query("select referral_boost from waitlist where form_id = $1", [formId]))[0];
+  for (const [name, stored] of [
+    ["First come", 0],
+    ["Most friends", 5],
+  ] as const) {
+    await order.getByRole("button", { name }).click();
+    await expect.poll(boost).toEqual({ referral_boost: stored });
+    await page.reload();
+    await expect(order.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+  }
   await noSidewaysScroll(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: "test-results/waitlist-owner-1440.png", fullPage: true });
@@ -159,29 +200,49 @@ test("the owner sees the list and top referrers, removes someone and exports CSV
   expect(res.headers()["cache-control"]).toBe("no-store");
   expect(res.headers()["x-content-type-options"]).toBe("nosniff");
 
-  // Remove Bo by keyboard: the dialog, then the list says so and Bo is gone, with the
-  // response; Ada's referral no longer counts.
+  // Remove Bo by keyboard: open him, the dialog, then the list says so and Bo is gone, with
+  // the response; Ada's referral no longer counts.
   await page.setViewportSize(PHONE);
-  await page.getByRole("button", { name: `Remove ${bo}` }).focus();
+  await rows.nth(1).focus();
+  await page.keyboard.press("Enter");
+  await page
+    .getByRole("button", { name: `Remove ${bo}` })
+    .filter({ visible: true })
+    .focus();
   await page.keyboard.press("Enter");
   const confirmRemove = page.getByRole("dialog", { name: `Remove ${bo}?` });
   await expect(confirmRemove).toBeVisible();
+  await expect(confirmRemove.getByRole("checkbox")).toHaveCount(0); // he invited nobody
   await noSidewaysScroll(page);
-  await page.screenshot({ path: "test-results/waitlist-owner-remove-390.png" });
   await confirmRemove.getByRole("button", { name: "Remove" }).focus();
   await page.keyboard.press("Enter");
-  await expect(
-    page.getByRole("status").filter({ hasText: "Removed from the waitlist." }),
-  ).toBeVisible();
+  const said = page.getByRole("status").filter({ hasText: "Places update in a minute." });
+  await expect(said).toContainText("Removed.");
   await expect(page).toHaveURL(`${waitlistUrl}?removed=1`);
-  await expect(rows).toHaveCount(3);
-  await expect(people).not.toContainText(bo);
-  await expect(leaders.getByRole("row").nth(1)).toHaveText(new RegExp(`^1${lit(ada)}01$`));
+  await expect(rows).toHaveCount(2);
+  await expect(page.locator("ol").first()).not.toContainText(bo);
+  await expect(rows.nth(0)).toHaveText(new RegExp(`^1${lit(ada)}${today}$`));
   expect(
     await query("select 1 from submission where form_id = $1 and email = $2", [formId, bo]),
   ).toEqual([]);
   await noSidewaysScroll(page);
   await page.screenshot({ path: "test-results/waitlist-owner-390.png", fullPage: true });
+
+  // Ada brought Cy: the box naming Cy starts unticked; ticked, both go.
+  await page
+    .getByRole("button", { name: `Remove ${ada}` })
+    .filter({ visible: true })
+    .click();
+  const both = page.getByRole("dialog", { name: `Remove ${ada}?` });
+  const also = both.getByRole("checkbox", { name: /^Also remove the friend they invited/ });
+  await expect(also).not.toBeChecked();
+  await expect(both).toContainText(cy);
+  await page.screenshot({ path: "test-results/waitlist-owner-remove-390.png" });
+  await also.click();
+  await both.getByRole("button", { name: "Remove" }).click();
+  await expect(said).toContainText("2 people removed.");
+  await expect(page.getByRole("heading", { name: "No one has joined yet" })).toBeVisible();
+  expect(await query("select 1 from submission where form_id = $1", [formId])).toEqual([]);
 
   // Another workspace gets a 404 for both the page and the export.
   const other = await browser.newContext();

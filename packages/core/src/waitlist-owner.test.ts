@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { BOM, csvLines, exportFileName } from "./csv.ts";
 import type { FormDefinition } from "./form.ts";
 import { templateForm } from "./form-templates.ts";
+import { SEARCH_MAX } from "./inbox.ts";
 import {
   type ExportEntry,
   RemoveEntryInput,
@@ -138,12 +139,18 @@ describe("waitlistTable", () => {
 });
 
 describe("inputs", () => {
-  it("reads `after` as a join number, or the first page", () => {
-    expect(WaitlistQuery.parse({ after: "51" })).toEqual({ after: 51 });
-    expect(WaitlistQuery.parse({ after: ["7", "9"] })).toEqual({ after: 7 });
+  it("reads `page` as a number from 1, or the first page", () => {
+    expect(WaitlistQuery.parse({ page: "3" }).page).toBe(3);
+    expect(WaitlistQuery.parse({ page: ["7", "9"] }).page).toBe(7);
     for (const bad of ["0", "-1", "1.5", "x", "2147483648", ""])
-      expect(WaitlistQuery.parse({ after: bad })).toEqual({ after: undefined });
-    expect(WaitlistQuery.parse({})).toEqual({ after: undefined });
+      expect(WaitlistQuery.parse({ page: bad }).page).toBe(1);
+    expect(WaitlistQuery.parse({})).toEqual({ page: 1, q: "" });
+  });
+
+  it("reads the search trimmed and cut to length", () => {
+    expect(WaitlistQuery.parse({ q: "  ada@ " }).q).toBe("ada@");
+    expect(WaitlistQuery.parse({ q: ["bo", "cy"] }).q).toBe("bo");
+    expect(WaitlistQuery.parse({ q: "a".repeat(SEARCH_MAX + 5) }).q).toHaveLength(SEARCH_MAX);
   });
 
   it("takes uuids only for Remove", () => {
@@ -151,6 +158,9 @@ describe("inputs", () => {
     const entryId = "0193b3a0-0000-7000-8000-000000000002";
     expect(RemoveEntryInput.safeParse({ formId, entryId }).success).toBe(true);
     expect(RemoveEntryInput.safeParse({ formId, entryId: "1" }).success).toBe(false);
+    // From the dialog's tick box: the join number of the last friend it showed.
+    expect(RemoveEntryInput.parse({ formId, entryId, friendsUpTo: "12" }).friendsUpTo).toBe(12);
+    expect(RemoveEntryInput.safeParse({ formId, entryId, friendsUpTo: "0" }).success).toBe(false);
   });
 
   it("names the file after the form and the UTC day", () => {

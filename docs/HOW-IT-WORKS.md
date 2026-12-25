@@ -174,12 +174,16 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
    new link at most every 10 minutes and looks the same as a first join.
 3. After confirming, the same link becomes their **status page** for good: their place in
    line, their own referral link (`?ref=`), share buttons and how many they referred.
-4. **Referrals** count only when the invited person confirms. Each confirmed referral moves
-   the referrer up 5 places by default (the owner can set 0 to 100). Self-referral and
-   disposable email domains do not count. Places are recalculated within about a minute.
+4. **Referrals** count only when the invited person confirms. **Whoever brings the most friends
+   gets in first;** a tie goes to whoever joined first. The owner can switch to plain "First
+   come" instead. Self-referral and disposable email domains do not count. Places are
+   recalculated within about a minute.
 5. **Leaving:** the status page has a leave link; it asks before removing them.
-6. **Owner (Waitlist tab):** the list with places and referrals, top referrers, remove
-   someone, export CSV.
+6. **Owner (Waitlist tab):** the list in order, with when each person joined, who invited them
+   and how many friends they brought; open one to see whom they invited; find an email; export
+   CSV. **Remove** deletes one person for good, and can take the people they invited too (off
+   unless ticked; it names them), for someone who invited their own fake addresses. Without it,
+   those people keep their places.
 
 ## Testimonials (Dandelion Testimonials)
 

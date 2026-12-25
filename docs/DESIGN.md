@@ -326,9 +326,16 @@ lands in that tool after sign-in.
   preview, one frame in two sides: what is set, and the link's card and the browser tab drawn as
   they will be. QR code is one
   frame in two sides, the code with its download and "Design"; each shape is a tile that shows it.
+- A waitlist's Waitlist tab (owner's pick, 2026-12-25) is one frame: a strip with how many, the
+  search, "Most friends" or "First come" and CSV; then the people, a row each (place, email, the
+  day they joined and "via" whoever invited them, and how many friends they brought when any),
+  with the one picked opened on the right. When narrow it opens under its row. 25 a page, with
+  "1–25 of 59", Previous and Next at the foot.
 - A setting the plan lacks has a small "Upgrade" link to Settings › Plan and usage, never a plan's
   name (owner, 2026-12-25); a member, who cannot change the plan, reads "Paid plans". What is not
   built yet says "Coming soon".
+- Times on screen are in the reader's own time zone, never UTC (owner, 2026-12-25): `LocalTime`.
+  Charts and usage months still count whole UTC days, and CSV files keep UTC and say so.
 - An empty field never means a setting (owner, 2026-12-25): "no limit" or "any website" is a switch
   or a choice of its own, and the field opens only once it is needed. A heading is one
   word, not a phrase; a note is there only when the name does not say it all.

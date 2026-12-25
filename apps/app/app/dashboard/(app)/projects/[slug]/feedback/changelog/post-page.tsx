@@ -7,7 +7,9 @@ import { Badge } from "@papertwig/ui/components/badge";
 import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { pagesSite } from "@/lib/server.ts";
+import { LocalTime } from "../../../../../local-time";
 import { projectHref } from "../../../../../nav";
 import { PageFrame } from "../../../../../page-frame";
 import { withProject } from "../../../../../project-context";
@@ -18,32 +20,39 @@ import { type EditedPost, PostEditor } from "../changelog-forms";
 // changelog/[postId] both render this. Not found without a board, or for another
 // workspace's post. Slice 7: the board's ideas to link, and what publishing emails.
 
-const at = new Intl.DateTimeFormat("en-GB", {
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "UTC",
-  timeZoneName: "short",
-});
-const on = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
-
 function voters(n: number): string {
   return `${n} ${n === 1 ? "voter" : "voters"}`;
 }
 
 /** The line under the ideas about the voters' emails. */
-function noticeText(status: NoticeStatus | null, published: boolean, now: Date): string {
+function noticeText(status: NoticeStatus | null, published: boolean, now: Date): ReactNode {
   const how = "Publishing emails each confirmed voter of these ideas once, 10 minutes later.";
   if (!status) return how;
   if (!published) {
     return `${how} The saved ideas have ${voters(status.waiting)}.`;
   }
   if (status.notifyAfter && status.notifyAfter > now && status.waiting > 0) {
-    return `Emails ${voters(status.waiting)} at ${at.format(status.notifyAfter)}. Unpublish before then to cancel.`;
+    return (
+      <>
+        Emails {voters(status.waiting)} at <LocalTime at={status.notifyAfter} show="time" />.
+        Unpublish before then to cancel.
+      </>
+    );
   }
   if (status.sent > 0) {
-    const date = status.notifyAfter ? ` on ${on.format(status.notifyAfter)}` : "";
     const more = status.waiting > 0 ? ` Sending to ${status.waiting} more.` : "";
-    return `Emailed ${voters(status.sent)}${date}.${more}`;
+    return (
+      <>
+        Emailed {voters(status.sent)}
+        {status.notifyAfter ? (
+          <>
+            {" "}
+            on <LocalTime at={status.notifyAfter} show="date" />
+          </>
+        ) : null}
+        .{more}
+      </>
+    );
   }
   return status.waiting > 0
     ? `Sending to ${voters(status.waiting)}.`

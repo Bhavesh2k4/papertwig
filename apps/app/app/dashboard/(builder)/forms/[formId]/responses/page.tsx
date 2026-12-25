@@ -26,6 +26,7 @@ import { notFound } from "next/navigation";
 import { heldOf } from "@/lib/held-notice.ts";
 import { withWorkspace } from "@/lib/server.ts";
 import { HeldNotice } from "../../../../held-notice";
+import { LocalTime } from "../../../../local-time";
 import { formState } from "../../../../status-dot";
 import { FormBar } from "../form-bar";
 import { ResponseActions, SelectAll } from "./response-actions";
@@ -35,13 +36,7 @@ export const dynamic = "force-dynamic";
 
 const BULK = "responses-bulk";
 
-const when = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
-
-// A form's responses (Phase 3 slice 8): Inbox and Spam, newest first, 50 a page, searched
+// A form's responses (Phase 3 slice 8): Inbox and Spam, newest first, 25 a page, searched
 // on the server, and the Inbox as CSV (Phase 5 slice 3). Responses past the plan's cap are
 // locked and only counted here, until an upgrade unlocks them (PRODUCT.md).
 export default async function ResponsesPage({
@@ -195,7 +190,7 @@ export default async function ResponsesPage({
                     <TableHead className="w-8">
                       <SelectAll formName={BULK} />
                     </TableHead>
-                    <TableHead>Received (UTC)</TableHead>
+                    <TableHead>Received</TableHead>
                     {columns.map((q) => (
                       <TableHead key={q.id} className="max-w-48 truncate">
                         {q.label}
@@ -212,16 +207,19 @@ export default async function ResponsesPage({
                           name="ids"
                           value={r.id}
                           form={BULK}
-                          aria-label={`Select the response of ${when.format(r.createdAt)}`}
+                          id={`pick-${r.id}`}
+                          aria-label="Select the response of"
+                          aria-labelledby={`pick-${r.id} when-${r.id}`}
                           className="size-4 accent-primary"
                         />
                       </TableCell>
                       <TableCell>
                         <Link
+                          id={`when-${r.id}`}
                           href={`${base}/${r.id}`}
                           className="font-medium underline-offset-4 hover:underline"
                         >
-                          {when.format(r.createdAt)}
+                          <LocalTime at={r.createdAt} show="dateTime" />
                         </Link>
                       </TableCell>
                       {columns.map((q) => (

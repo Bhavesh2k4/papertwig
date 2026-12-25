@@ -9,7 +9,7 @@ import type { Question } from "./form-questions.ts";
 import type { AddressPart, ContactPart } from "./form-rules.ts";
 
 /** Responses on one page of the inbox. */
-export const INBOX_PAGE_SIZE = 50;
+export const INBOX_PAGE_SIZE = 25;
 /** Longest search; longer input is cut, not refused, so a pasted paragraph still searches. */
 export const SEARCH_MAX = 200;
 /** Columns of answers in the inbox table, after the date. */

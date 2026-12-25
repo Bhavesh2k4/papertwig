@@ -15,6 +15,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { withWorkspace } from "@/lib/server.ts";
+import { LocalTime } from "../../../../../local-time";
 import { MakeTestimonial } from "../make-testimonial";
 import { ResponseActions } from "../response-actions";
 
@@ -22,12 +23,6 @@ export const metadata: Metadata = { title: "Response" };
 export const dynamic = "force-dynamic";
 
 const ResponseId = z.uuid();
-
-const when = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "full",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
 
 function size(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -111,7 +106,7 @@ export default async function ResponsePage({
             Response to {r.form.name}
           </h1>
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            {when.format(r.createdAt)} UTC · version {r.version.number}
+            <LocalTime at={r.createdAt} show="full" /> · version {r.version.number}
             {r.status === "spam" ? <Badge variant="outline">Spam</Badge> : null}
           </p>
         </div>

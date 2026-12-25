@@ -1,4 +1,5 @@
 import { VERIFY_LINK_TTL_MS } from "@papertwig/core/waitlist";
+import { orderOf, type WaitlistOrder } from "@papertwig/core/waitlist-position";
 import { and, eq, gt, isNotNull, or, sql } from "drizzle-orm";
 import type { Db } from "./outbox.ts";
 import { form } from "./schema/form.ts";
@@ -27,7 +28,8 @@ export type EntryLink =
       /** Null until the positions job has placed the entry (at most a minute or so). */
       position: number | null;
       refCode: string;
-      boost: number;
+      /** Whether friends move people up here. */
+      order: WaitlistOrder;
       /** Friends who joined through the code and counted for this entry. */
       counted: number;
       /** Friends who joined through the code and have not confirmed. */
@@ -89,7 +91,7 @@ export async function findEntryLink(
     published: row.formStatus === "published",
     position: row.position,
     refCode: row.refCode,
-    boost: row.boost,
+    order: orderOf(row.boost),
     ...(await friendsOf(db, row)),
   };
 }

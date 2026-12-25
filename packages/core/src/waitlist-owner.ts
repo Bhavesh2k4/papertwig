@@ -5,33 +5,53 @@
 import { z } from "zod";
 import { type Cell, utcCell } from "./csv.ts";
 import type { FormDefinition } from "./form.ts";
-import { answerSummary } from "./inbox.ts";
+import { answerSummary, SEARCH_MAX } from "./inbox.ts";
 import { waitlistEmailQuestion } from "./waitlist.ts";
+import { WAITLIST_ORDERS } from "./waitlist-position.ts";
 
 /** Entries on one page of the owner's list. */
-export const WAITLIST_PAGE_SIZE = 50;
-/** People on the referral leaderboard. */
-export const LEADERBOARD_SIZE = 10;
+export const WAITLIST_PAGE_SIZE = 25;
+/** How many of the people someone invited are listed, before "and 3 more". */
+export const FRIENDS_SHOWN = 20;
 /** The largest join number (a Postgres integer). */
 const SEQ_MAX = 2_147_483_647;
+const PAGE_MAX = 1_000_000;
 
 const first = (v: unknown) => (Array.isArray(v) ? v[0] : v);
 
 /**
- * The list page's search params. `after` is the join number of the last entry on the
- * previous page; anything else falls back to the first page (links and address bars).
+ * The list page's search params. `page` counts from 1; anything else falls back to the first
+ * page (links and address bars).
  */
 export const WaitlistQuery = z.object({
-  after: z.preprocess(
+  page: z.preprocess(first, z.coerce.number().int().min(1).max(PAGE_MAX).catch(1)),
+  /** Part of an email. */
+  q: z.preprocess(
     first,
-    z.coerce.number().int().min(1).max(SEQ_MAX).optional().catch(undefined),
+    z
+      .string()
+      .catch("")
+      .transform((s) => s.trim().slice(0, SEARCH_MAX)),
   ),
 });
 export type WaitlistQuery = z.infer<typeof WaitlistQuery>;
 
-/** Remove one entry (and the response it came from) from a waitlist form. */
-export const RemoveEntryInput = z.object({ formId: z.uuid(), entryId: z.uuid() });
+/**
+ * Remove one entry (and the response it came from) from a waitlist form. `friendsUpTo` also
+ * removes the people who joined through their link, up to this join number: the last one the
+ * owner was shown, so nobody who joined since goes with them.
+ */
+export const RemoveEntryInput = z.object({
+  formId: z.uuid(),
+  entryId: z.uuid(),
+  friendsUpTo: z.coerce.number().int().min(1).max(SEQ_MAX).optional(),
+});
 export type RemoveEntryInput = z.infer<typeof RemoveEntryInput>;
+
+export const WaitlistOrderInput = z.object({
+  formId: z.uuid(),
+  order: z.enum(WAITLIST_ORDERS),
+});
 
 export const REMOVE_ERRORS = {
   notFound: "This person is no longer on the list. Reload the page.",

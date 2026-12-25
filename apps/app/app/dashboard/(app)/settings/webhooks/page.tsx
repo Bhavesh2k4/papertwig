@@ -23,18 +23,13 @@ import { ChevronDownIcon, ExternalLinkIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { withWorkspace } from "@/lib/server.ts";
+import { LocalTime } from "../../../local-time";
 import { Group, Row } from "../rows";
 import { EventsPicker, type PickableForm } from "./events-picker";
 import { AddWebhookForm, EndpointActions, ReplayButton } from "./webhook-forms";
 
 export const metadata: Metadata = { title: "Webhooks" };
 export const dynamic = "force-dynamic";
-
-const when = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
 
 const STATUS_VARIANT: Record<DeliveryStatus, "secondary" | "tool" | "destructive" | "highlight"> = {
   pending: "highlight",
@@ -132,7 +127,7 @@ function DeliveryLog({ lines }: { lines: WebhookDeliveryLine[] }) {
           className="grid min-h-14 grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 px-5 py-2 text-sm sm:grid-cols-[170px_160px_1fr_auto]"
         >
           <span className="col-span-2 text-[0.8125rem] text-muted-foreground tabular-nums sm:col-span-1">
-            {when.format(line.createdAt)} UTC
+            <LocalTime at={line.createdAt} show="dateTime" />
           </span>
           <span className="row-start-2 sm:row-start-auto">
             <Badge variant={STATUS_VARIANT[line.status]}>

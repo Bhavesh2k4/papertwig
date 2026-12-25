@@ -246,7 +246,7 @@ test("closing the loop: a post ships ideas, queues their voters' emails, and uns
   // Published: the idea is Shipped, and the email waits 10 minutes.
   await page.getByRole("button", { name: "Publish" }).click();
   await expect(page.getByTestId("post-status")).toHaveText("Published");
-  await expect(notice).toContainText(/Emails 1 voter at \d\d:\d\d UTC\. Unpublish before then/);
+  await expect(notice).toContainText(/Emails 1 voter at \d\d:\d\d\. Unpublish before then/);
   const jobs = await query(
     `select o.id from outbox o join project p on p.workspace_id = o.workspace_id
      where p.slug = $1 and o.topic = 'changelog.notify'`,

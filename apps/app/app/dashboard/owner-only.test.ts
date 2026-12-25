@@ -60,6 +60,8 @@ const BILLING: Record<string, string[]> = {
 
 /** Members may: make and edit projects and forms, publish, read responses, their own things. */
 const OPEN: Record<string, string[]> = {
+  // Who gets in first, as with a form's other settings.
+  "dashboard/(builder)/forms/[formId]/waitlist/actions.ts": ["setOrderAction"],
   "dashboard/workspace-actions.ts": ["createWorkspaceAction", "openWorkspaceAction"],
   "dashboard/(app)/settings/actions.ts": ["updateProfileAction"],
   // A person's own AI app connections (Phase 8b slice 1), found by their user id; the
