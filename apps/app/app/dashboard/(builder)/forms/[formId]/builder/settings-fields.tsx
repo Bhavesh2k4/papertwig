@@ -65,7 +65,11 @@ export function FieldSettings({
       onDelete: () => (uses ? setAsking(id) : drop()),
       ask:
         asking === id && uses ? (
-          <AskDelete text={itemGoes(kind, uses)} onDelete={drop} onKeep={() => setAsking(null)} />
+          <AskDelete
+            text={itemGoes(draft, { kind, id }, uses)}
+            onDelete={drop}
+            onKeep={() => setAsking(null)}
+          />
         ) : null,
     };
   };

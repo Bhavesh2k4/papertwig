@@ -47,12 +47,29 @@ describe("what deleting an ending says, and does", () => {
   });
 });
 
-it("says what becomes of a hidden field's and a variable's rules", () => {
-  expect(itemGoes("hidden", 1)).toBe(
-    "Used in 1 place. Rules that use it stay, for you to fix before you publish.",
-  );
-  expect(itemGoes("var", 2)).toBe(
-    "Used in 2 places. Points and sums that change it go. " +
-      "Rules that use it stay, for you to fix before you publish.",
-  );
+describe("what deleting a hidden field or a variable says, and does", () => {
+  const def = leads([], ["Bye"]);
+
+  it("says what becomes of its rules", () => {
+    expect(itemGoes(def, { kind: "hidden", id: "src" }, 1)).toBe(
+      "Used in 1 place. Rules that use it stay, for you to fix before you publish.",
+    );
+    expect(itemGoes(def, { kind: "var", id: "score" }, 2)).toBe(
+      "Used in 2 places. Points and sums that change it go. " +
+        "Rules that use it stay, for you to fix before you publish.",
+    );
+  });
+
+  it("says so when it is also taken out of text", () => {
+    const text = leads([], ["You scored {{v:score}} from {{h:src}}"]);
+    for (const [ref, left] of [
+      [{ kind: "var", id: "score" }, "You scored from {{h:src}}"],
+      [{ kind: "hidden", id: "src" }, "You scored {{v:score}} from"],
+    ] as const) {
+      expect(itemGoes(text, ref, 1)).toContain(" It's also taken out of your text.");
+      expect(deleteItem(text, ref).endings?.[0]?.title).toBe(left);
+    }
+    // Another one's name in the text is not this one's.
+    expect(itemGoes(text, { kind: "var", id: "src" }, 1)).not.toContain("text");
+  });
 });

@@ -462,6 +462,53 @@ test("deleting a variable, a hidden field or an ending says what happens to its 
   await saved(page);
 });
 
+test("logic: the map drags, zooms and goes back, and a drag picks no question", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newForm(page, "Moving map");
+  await add(page, "Short text");
+  await add(page, "Email");
+  await openTab(page, "Logic");
+  const map = page.getByRole("region", { name: "Logic map" });
+  const card = (n: number) => map.getByRole("button", { name: new RegExp(`^${n}\\. `) });
+  const zoom = map.getByRole("status", { name: "Zoom" });
+  const place = async () => {
+    const box = await card(1).boundingBox();
+    if (!box) throw new Error("the card is not on the page");
+    return { x: Math.round(box.x), y: Math.round(box.y) };
+  };
+  await card(2).click();
+  const reset = map.getByRole("button", { name: "Reset view" });
+  await reset.click();
+  const start = await place();
+  await expect(zoom).toHaveText("100%");
+
+  // A drag that begins on a card moves the map and leaves question 2 picked.
+  await page.mouse.move(start.x + 20, start.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 80, start.y + 60, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(place).toEqual({ x: start.x + 60, y: start.y + 40 });
+  await expect(card(2)).toHaveAttribute("aria-pressed", "true");
+  await card(1).click();
+  await expect(card(1)).toHaveAttribute("aria-pressed", "true");
+
+  // The wheel moves it; with Ctrl, which is also how a trackpad's pinch arrives, it zooms.
+  await page.mouse.wheel(0, 30);
+  await expect.poll(place).toEqual({ x: start.x + 60, y: start.y + 10 });
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up("Control");
+  await expect(zoom).toHaveText("128%");
+  await map.getByRole("button", { name: "Zoom out" }).click();
+  await expect(zoom).toHaveText("103%");
+
+  await reset.click();
+  await expect(zoom).toHaveText("100%");
+  await expect.poll(place).toEqual(start);
+});
+
 test("a save from a stale tab is refused, not merged", async ({ page, context }) => {
   await signIn(page);
   const url = await newForm(page);

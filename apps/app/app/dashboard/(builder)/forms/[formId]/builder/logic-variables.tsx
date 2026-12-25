@@ -107,7 +107,7 @@ function VariableRow({
         </Button>
       </div>
       {ask ? (
-        <AskDelete text={itemGoes("var", uses)} onDelete={drop} onKeep={() => setAsk(false)} />
+        <AskDelete text={itemGoes(draft, ref, uses)} onDelete={drop} onKeep={() => setAsk(false)} />
       ) : null}
     </li>
   );

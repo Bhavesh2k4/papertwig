@@ -26,11 +26,17 @@ export function endingGoes(
 }
 
 /** For a hidden field or variable used in `uses` places. */
-export function itemGoes(kind: "hidden" | "var", uses: number): string {
+export function itemGoes(
+  draft: FormDefinition,
+  { kind, id }: { kind: "hidden" | "var"; id: string },
+  uses: number,
+): string {
+  const inText = JSON.stringify(draft).includes(`{{${kind === "var" ? "v" : "h"}:${id}}}`);
   return [
     `Used in ${uses} ${uses === 1 ? "place" : "places"}.`,
     kind === "var" ? "Points and sums that change it go." : "",
     `Rules that use it ${STAY}`,
+    inText ? "It's also taken out of your text." : "",
   ]
     .filter(Boolean)
     .join(" ");
