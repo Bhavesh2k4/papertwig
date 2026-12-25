@@ -40,7 +40,8 @@ test("a draft asks to be finished; a live form shows its last 30 days", async ({
   await expect(row).toContainText("3 responses in 30 days");
   await expect(row).toContainText("50% more than the period before");
   await expect(row).toContainText("75% finished it");
-  await expect(row).toContainText("2 days ago");
+  // The responses are from noon UTC, so before noon today they are not two full days old yet.
+  await expect(row).toContainText(/Yesterday|2 days ago/);
 
   await row.hover();
   const open = row.getByRole("link", { name: "Open Survey in a new tab" });
