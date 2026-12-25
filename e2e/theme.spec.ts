@@ -1,11 +1,21 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { contrastRatio } from "../packages/core/src/contrast.ts";
-import { FORM_FONT_KEYS, THEME_PRESETS } from "../packages/core/src/form-theme.ts";
-import { addQuestion, newForm, openTab, PHONE, publish, saved, signIn } from "./form-helpers";
+import { THEME_PRESETS } from "../packages/core/src/form-look.ts";
+import { FORM_FONT_KEYS } from "../packages/core/src/form-theme.ts";
+import {
+  addQuestion,
+  newForm,
+  openTab,
+  PHONE,
+  publish,
+  saved,
+  signIn,
+  subscribe,
+} from "./form-helpers";
 import { uniqueIp } from "./sign-in-helpers";
 
-// Phase 5 slice 6: a form's theme, font and logo, free on every plan. Set in the Build
-// tab's Design panel, shown in the preview at once and on the live page and its embed from
+// Phase 5 slice 6: a form's theme and font on every plan, and its logo on paid ones. Set in the
+// Build tab's Design panel, shown in the preview at once and on the live page and its embed from
 // the next publish. Only the chosen font's files load. Every colour pair is checked in core
 // (form-theme.test.ts); here the live page's computed colours are checked as drawn.
 
@@ -13,7 +23,7 @@ const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",
 );
-const midnight = THEME_PRESETS.find((p) => p.key === "midnight");
+const midnight = THEME_PRESETS.find((p) => p.key === "midnight")?.look;
 if (!midnight) throw new Error("no Midnight preset");
 
 /** "rgb(21, 22, 27)" as "#15161b"; transparent and the like as null. */
@@ -61,11 +71,28 @@ async function visitRecording(page: Page, url: string): Promise<{ v: Page; fonts
 
 const design = (page: Page) => page.getByRole("region", { name: "Settings" });
 
+/** Opens one part of the Design panel, from its list or from another part. */
+async function openPart(page: Page, name: string): Promise<void> {
+  const back = page.getByRole("button", { name: /^Back to Design from/ });
+  if (await back.isVisible()) await back.click();
+  await page.getByRole("button", { name: new RegExp(`^${name}\\b`) }).click();
+  await expect(back).toBeVisible();
+}
+
+async function uploadLogo(page: Page): Promise<void> {
+  await openPart(page, "Layout");
+  const chooser = page.waitForEvent("filechooser");
+  await design(page).getByRole("button", { name: "Upload" }).click();
+  await (await chooser).setFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
+  await expect(design(page).getByRole("button", { name: "Change" })).toBeVisible();
+}
+
 test("the owner themes a form; the live page and its embed show it once published", async ({
   page,
 }) => {
   test.setTimeout(90_000);
   await signIn(page);
+  await subscribe(page);
   const { host } = await newForm(page, "Themed");
   await addQuestion(page, "Email", "Your email");
   await addQuestion(page, "Dropdown", "Pick one");
@@ -80,6 +107,7 @@ test("the owner themes a form; the live page and its embed show it once publishe
   // Design: a preset by keyboard (arrow keys move through the radios), a font, a button
   // colour typed as text, and a logo.
   await design(page).getByRole("tab", { name: "Design" }).click();
+  await openPart(page, "Theme");
   const presets = design(page).getByRole("group", { name: "Theme" });
   await expect(presets.getByRole("radio", { name: "Default" })).toBeChecked();
   await presets.getByRole("radio", { name: "Default" }).focus();
@@ -88,21 +116,21 @@ test("the owner themes a form; the live page and its embed show it once publishe
   await expect(presets.getByRole("radio", { name: "Midnight" })).toBeFocused();
   // Its tile shows a visible focus ring.
   const tile = presets.locator("label", { hasText: "Midnight" }).locator("span").first();
-  expect(await tile.evaluate((e) => getComputedStyle(e).boxShadow)).not.toBe("none");
+  expect(await tile.evaluate((e) => getComputedStyle(e).outlineStyle)).not.toBe("none");
 
-  await design(page).getByRole("combobox", { name: "Font" }).selectOption("fraunces");
-  const buttons = design(page).getByRole("textbox", { name: "Buttons", exact: true });
+  await openPart(page, "Text");
+  await design(page).getByRole("combobox", { name: "Font", exact: true }).selectOption("fraunces");
+  await openPart(page, "Buttons");
+  const buttons = design(page).getByRole("textbox", { name: "Button colour", exact: true });
   await buttons.fill("zz");
   await expect(design(page).getByText("Enter a colour code")).toBeVisible();
   await expect(buttons).toHaveAttribute("aria-invalid", "true");
   await buttons.fill("#FFB86B");
   await expect(design(page).getByText("Enter a colour code")).toHaveCount(0);
-  const chooser = page.waitForEvent("filechooser");
-  await design(page).getByRole("button", { name: "Upload" }).click();
-  await (await chooser).setFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
-  await expect(design(page).getByRole("button", { name: "Change" })).toBeVisible();
+  await uploadLogo(page);
   await saved(page);
   // Picking a preset and then a colour leaves no preset chosen.
+  await openPart(page, "Theme");
   await expect(presets.getByRole("radio", { checked: true })).toHaveCount(0);
 
   // The preview shows it now.
@@ -142,7 +170,7 @@ test("the owner themes a form; the live page and its embed show it once publishe
   // An error message stays readable on the dark background.
   await v.getByLabel("Your email").fill("not an email");
   await ok.click();
-  const alert = v.getByRole("alert").filter({ hasText: "needs attention" });
+  const alert = v.getByText("Enter a valid email address.");
   await expect(alert).toBeVisible();
   await readable(alert, bg);
   // The focus ring shows on the dark background, reached by keyboard.
@@ -194,17 +222,16 @@ test("a closed form's message keeps the theme and logo; back to default restores
   page,
 }) => {
   await signIn(page);
+  await subscribe(page);
   const { host } = await newForm(page, "Closed theme");
   await addQuestion(page, "Email", "Your email");
   await design(page).getByRole("tab", { name: "Design" }).click();
+  await openPart(page, "Theme");
   await design(page)
     .getByRole("group", { name: "Theme" })
     .getByRole("radio", { name: "Forest" })
     .check();
-  const chooser = page.waitForEvent("filechooser");
-  await design(page).getByRole("button", { name: "Upload" }).click();
-  await (await chooser).setFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
-  await expect(design(page).getByRole("button", { name: "Change" })).toBeVisible();
+  await uploadLogo(page);
   await saved(page);
   // The Design panel at 1440px, then on a phone (the editing sheet, from Edit).
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -212,6 +239,7 @@ test("a closed form's message keeps the theme and logo; back to default restores
   await page.setViewportSize(PHONE);
   await page.getByRole("button", { name: /^Edit/ }).click();
   await page.getByRole("tab", { name: "Design" }).click();
+  await openPart(page, "Theme");
   await expect(page.getByRole("radio", { name: "Forest" })).toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/theme-builder-phone.png" });
@@ -225,7 +253,7 @@ test("a closed form's message keeps the theme and logo; back to default restores
   await saved(page);
   await publish(page);
 
-  const forest = THEME_PRESETS.find((p) => p.key === "forest");
+  const forest = THEME_PRESETS.find((p) => p.key === "forest")?.look;
   const { v } = await visitRecording(page, `${host}/closed-theme`);
   const status = v.getByRole("status").filter({ hasText: "no longer taking responses" });
   await expect(status).toBeVisible();
@@ -237,10 +265,11 @@ test("a closed form's message keeps the theme and logo; back to default restores
   // Back to default keeps the logo and drops the colours and font.
   await openTab(page, "Build");
   await design(page).getByRole("tab", { name: "Design" }).click();
-  await design(page).getByRole("button", { name: "Back to default" }).click();
-  await expect(
-    design(page).getByRole("group", { name: "Theme" }).getByRole("radio", { name: "Default" }),
-  ).toBeChecked();
+  await openPart(page, "Theme");
+  await design(page)
+    .getByRole("group", { name: "Theme" })
+    .getByRole("radio", { name: "Default" })
+    .check();
   await saved(page);
   await publish(page);
   const { v: after } = await visitRecording(page, `${host}/closed-theme`);

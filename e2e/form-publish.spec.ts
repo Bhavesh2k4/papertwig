@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+  clearForm,
   openNewForm,
   openNewProject,
   openTab,
@@ -43,6 +44,7 @@ async function addForm(page: Page, name: string): Promise<string> {
   await (await openNewForm(page)).getByLabel("Name", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Create form" }).click();
   await expect(page).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));
+  await clearForm(page);
   return page.url();
 }
 

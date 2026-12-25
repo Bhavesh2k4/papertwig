@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addQuestion, newForm, PDF, publish, saved, signIn } from "./form-helpers";
+import { addQuestion, humanChecked, newForm, PDF, publish, saved, signIn } from "./form-helpers";
 import { app } from "./sign-in-helpers";
 
 // Phase 3 slice 6: visitors' files and signatures, owners' picture-choice images. Files are
@@ -116,11 +116,15 @@ test("a typed signature is saved as a PNG", async ({ page, context }) => {
   await visitor.goto(`${host}/consent`);
   // Typed before React runs, the name is lost and Sign stays disabled.
   await expect(visitor.locator("form[data-ready]")).toBeVisible();
-  const uploaded = visitor.waitForResponse((r) => r.url().startsWith(`${host}/uploads?`));
   await visitor.getByLabel("Or type your name to sign").fill("Ada L");
   await visitor.getByRole("button", { name: "Sign", exact: true }).click();
+  await expect(visitor.getByText("Signed", { exact: true })).toBeVisible();
+  // It is saved by itself on going on.
+  await humanChecked(visitor);
+  const uploaded = visitor.waitForResponse((r) => r.url().startsWith(`${host}/uploads?`));
+  await visitor.getByRole("button", { name: "Submit" }).click();
   expect((await uploaded).status()).toBe(201);
-  await expect(visitor.getByText("Signature saved")).toBeVisible();
+  await expect(visitor.getByRole("heading", { name: "Thank you" })).toBeVisible();
 });
 
 test("the owner adds pictures in the builder and the live page shows them", async ({
