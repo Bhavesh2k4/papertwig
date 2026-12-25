@@ -52,6 +52,11 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
   number in a calculation became 0; deleting a question widened the rules that used it; "Else" named the
   wrong place; some map lines were faint. `form-reach.test.ts` now also proves, on 600 random forms with
   every answer, that "Never happens" is said of exactly the rules nobody can set off.
+- Four gaps closed after the merge, on `logic-gaps`: deleting a variable or hidden field widened the
+  rules that checked it; an answer was off for "is not" and "includes all of" too; an empty "only if" on a
+  calculation said nothing; and deleting an ending said its rules go, when they move to another ending or
+  stay to be fixed. Deleting a variable or hidden field also says when text loses it.
+  `delete-words.test.ts` holds what is said to what is done; a browser test drags and zooms the map.
 - Changing a question between types with options keeps the options, so its rules still mean the same
   answers. Before, they became "Option 1, Option 2" and old rules pointed at those.
 

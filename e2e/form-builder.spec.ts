@@ -334,6 +334,181 @@ test("logic: deleting a question keeps the rules that use it, to be fixed", asyn
   await expect(problems).toHaveCount(0);
 });
 
+test("logic: only a second “is” for the same answer is off, and an empty only-if says so", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newForm(page, "Same answer");
+  await add(page, "Multiple choice");
+  await add(page, "Short text");
+  await add(page, "Email");
+  await openTab(page, "Logic");
+  const map = page.getByRole("region", { name: "Logic map" });
+  await map.getByRole("button", { name: /^1\. / }).click();
+  const logic = page.getByRole("region", { name: "Logic for question 1" });
+  const answer = (rule: number) =>
+    logic
+      .getByRole("group", { name: `Rule ${rule}, condition 1: value` })
+      .getByRole("button", { name: "Option 1" });
+  await logic.getByRole("button", { name: "Add a rule" }).click();
+  await answer(1).click();
+  await logic.getByRole("button", { name: "Add else if" }).click();
+  await expect(answer(2)).toBeDisabled();
+  const check = logic.getByLabel("Rule 2, condition 1: check");
+  for (const label of ["includes all of", "doesn't include"]) {
+    await check.selectOption({ label });
+    await expect(answer(2)).toBeEnabled();
+  }
+  await answer(2).click();
+  await expect(answer(2)).toHaveAttribute("aria-pressed", "true");
+  await logic.getByRole("button", { name: "Remove rule 2" }).click();
+  await logic.getByRole("button", { name: "Remove rule 1" }).click();
+
+  await logic.getByRole("button", { name: "Add a calculation" }).click();
+  await expect(map.getByText("Has a rule to fix")).toHaveCount(0);
+  await logic.getByRole("button", { name: "Calculation 1: only if" }).click();
+  await expect(map.getByText("Has a rule to fix")).toBeVisible();
+  const sum = logic.getByRole("group", { name: "Calculation 1", exact: true });
+  const unfinished = sum.getByText("Fill this in, or remove it, before you publish.");
+  await expect(unfinished).toBeVisible();
+  await sum.getByRole("button", { name: "Option 1" }).click();
+  await expect(unfinished).toHaveCount(0);
+  await expect(map.getByText("Has a rule to fix")).toHaveCount(0);
+});
+
+test("deleting a variable, a hidden field or an ending says what happens to its rules", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newForm(page, "What goes");
+  await add(page, "Single choice");
+  await add(page, "Email");
+  const addEnding = page.getByRole("button", { name: "Add ending" }).first();
+  for (const title of ["Bye", "Thanks"]) {
+    await addEnding.click();
+    await page.getByRole("region", { name: "Preview" }).getByLabel("Ending title").fill(title);
+  }
+  await openTab(page, "Settings");
+  await page.getByRole("button", { name: "Hidden fields & variables" }).click();
+  await page.getByRole("button", { name: "Add hidden field" }).click();
+  await page.getByRole("button", { name: "Add variable" }).click();
+
+  // If Option 1, and score1 is at least 10, and h1 is ads: go to Thanks.
+  await openTab(page, "Logic");
+  const map = page.getByRole("region", { name: "Logic map" });
+  await map.getByRole("button", { name: /^1\. / }).click();
+  const logic = page.getByRole("region", { name: "Logic for question 1" });
+  await logic.getByRole("button", { name: "Add a rule" }).click();
+  await logic
+    .getByRole("group", { name: "Rule 1, condition 1: value" })
+    .getByRole("button", { name: "Option 1" })
+    .click();
+  const subject = (n: number) => logic.getByLabel(`Rule 1, condition ${n}: look at`);
+  for (const [n, name, value] of [
+    [2, "score1", "10"],
+    [3, "h1", "ads"],
+  ] as const) {
+    await logic.getByRole("button", { name: "Rule 1: add condition" }).click();
+    await subject(n).selectOption({ label: name });
+    if (name === "h1")
+      await logic.getByLabel(`Rule 1, condition ${n}: check`).selectOption({ label: "is" });
+    await logic.getByLabel(`Rule 1, condition ${n}: value`).fill(value);
+  }
+  const go = logic.getByLabel("Rule 1: go to");
+  await go.selectOption({ label: "Thanks" });
+  await expect(map.getByText("Has a rule to fix")).toHaveCount(0);
+
+  // The variable here, the hidden field in Settings: both ask first, and the rule stays.
+  const stay = "Rules that use it stay, for you to fix before you publish.";
+  await page.getByRole("button", { name: "Delete variable score1" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: stay })).toContainText(
+    "Used in 1 place. Points and sums that change it go.",
+  );
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(subject(2).locator("option:checked")).toHaveText("score1 (deleted)");
+  await expect(map.getByText("Has a rule to fix")).toBeVisible();
+
+  await openTab(page, "Settings");
+  await page.getByRole("button", { name: "Hidden fields & variables" }).click();
+  const bin = page.getByRole("button", { name: "Delete hidden field h1" });
+  const asks = page.getByRole("alert").filter({ hasText: stay });
+  await bin.click();
+  await page.getByRole("button", { name: "Keep", exact: true }).click();
+  await expect(asks).toHaveCount(0);
+  await expect(bin).toBeVisible();
+  await bin.click();
+  await expect(asks).toContainText("Used in 1 place.");
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(bin).toHaveCount(0);
+
+  // Deleting Thanks sends the rule to Bye; without Bye, it waits for a place to go.
+  const removeLast = async (says: string) => {
+    await openTab(page, "Build");
+    await page
+      .getByRole("button", { name: /^Ending \d+ actions/ })
+      .last()
+      .click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(page.getByRole("dialog").getByText(says)).toBeVisible();
+    await page.getByRole("button", { name: "Delete ending", exact: true }).last().click();
+    await openTab(page, "Logic");
+    await map.getByRole("button", { name: /^1\. / }).click();
+  };
+  await removeLast("“Thanks” goes. Rules that lead to it go to “Bye” instead.");
+  await expect(go.locator("option:checked")).toHaveText("Bye");
+  await removeLast("“Bye” goes. Rules that lead to it stay, for you to fix before you publish.");
+  await expect(go.locator("option:checked")).toHaveText("Choose where");
+  await expect(subject(3).locator("option:checked")).toHaveText("h1 (deleted)");
+  await saved(page);
+});
+
+test("logic: the map drags, zooms and goes back, and a drag picks no question", async ({
+  page,
+}) => {
+  await signIn(page);
+  await newForm(page, "Moving map");
+  await add(page, "Short text");
+  await add(page, "Email");
+  await openTab(page, "Logic");
+  const map = page.getByRole("region", { name: "Logic map" });
+  const card = (n: number) => map.getByRole("button", { name: new RegExp(`^${n}\\. `) });
+  const zoom = map.getByRole("status", { name: "Zoom" });
+  const place = async () => {
+    const box = await card(1).boundingBox();
+    if (!box) throw new Error("the card is not on the page");
+    return { x: Math.round(box.x), y: Math.round(box.y) };
+  };
+  await card(2).click();
+  const reset = map.getByRole("button", { name: "Reset view" });
+  await reset.click();
+  const start = await place();
+  await expect(zoom).toHaveText("100%");
+
+  // A drag that begins on a card moves the map and leaves question 2 picked.
+  await page.mouse.move(start.x + 20, start.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 80, start.y + 60, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(place).toEqual({ x: start.x + 60, y: start.y + 40 });
+  await expect(card(2)).toHaveAttribute("aria-pressed", "true");
+  await card(1).click();
+  await expect(card(1)).toHaveAttribute("aria-pressed", "true");
+
+  // The wheel moves it; with Ctrl, which is also how a trackpad's pinch arrives, it zooms.
+  await page.mouse.wheel(0, 30);
+  await expect.poll(place).toEqual({ x: start.x + 60, y: start.y + 10 });
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up("Control");
+  await expect(zoom).toHaveText("128%");
+  await map.getByRole("button", { name: "Zoom out" }).click();
+  await expect(zoom).toHaveText("103%");
+
+  await reset.click();
+  await expect(zoom).toHaveText("100%");
+  await expect.poll(place).toEqual(start);
+});
+
 test("a save from a stale tab is refused, not merged", async ({ page, context }) => {
   await signIn(page);
   const url = await newForm(page);

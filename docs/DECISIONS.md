@@ -27,8 +27,12 @@ Newest first. Format: date, decision, why, what would make us change it.
 - **Owner: rules, "only asked if" and sums that use a deleted question's answer stay, unfinished,** and
   stop a publish until fixed. Before, the check was dropped, so "Coming is yes and score is 10 or more"
   became "score is 10 or more" and fitted more people without a word. New questions never get the id of
-  a deleted one that rules still use. This replaces "removes every reference" (Phase 3 slice 4) for
-  questions; deleting a variable, hidden field or ending still removes what used it.
+  a deleted one that rules still use. This replaces "removes every reference" (Phase 3 slice 4).
+- **Owner: the same for a deleted variable or hidden field.** Its checks, and sums that read it, stay
+  unfinished; points and sums that only change it go. Giving a new one the old name gives it those rules
+  back. Settings asks before deleting one that is used, as the Logic tab did.
+- An answer another rule has is off only when both say "is" (or "includes"): "is not" and "includes all
+  of" are different rules, and "Never happens" covers the ones that cannot run.
 - **Owner: changing between single choice, multiple choice, dropdown, picture choice and ranking keeps the
   options,** as many as the new type takes (ranking 15, dropdown 250, the others 50); pictures are not
   kept. Changing to a type without options takes them out of the rules, as deleting them does.

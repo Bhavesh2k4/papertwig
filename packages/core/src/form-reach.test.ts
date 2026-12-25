@@ -438,8 +438,12 @@ describe("reach", () => {
     expect(fits(score("gt", 5), score("lt", 6))).toBe(true);
   });
 
-  it("does not guess about a deleted question: the rule is to be fixed", () => {
-    const gone = when(picks("deleted", "o0"));
+  it.each<[string, Condition]>([
+    ["question", picks("deleted", "o0")],
+    ["variable", { left: { var: "deleted" }, op: "gte", value: 10 }],
+    ["hidden field", { left: { hidden: "deleted" }, op: "equals", value: "ads" }],
+  ])("does not guess about a deleted %s: the rule is to be fixed", (_what, check) => {
+    const gone = when(check);
     const def = form([
       q("a", { rules: [{ when: gone, jump: { ending: "e2" } }] }),
       q("b", { showIf: gone }),

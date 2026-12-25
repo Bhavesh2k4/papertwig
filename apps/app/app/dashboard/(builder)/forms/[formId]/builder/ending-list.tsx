@@ -7,6 +7,7 @@ import { Button } from "@papertwig/ui/components/button";
 import { CheckIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import type { Edit, Selection } from "./builder";
+import { endingGoes } from "./delete-words";
 import { ConfirmDelete, RowMenu } from "./row-menu";
 
 type Ending = NonNullable<FormDefinition["endings"]>[number];
@@ -96,7 +97,7 @@ export function EndingList({
       <ConfirmDelete
         open={deleting !== null}
         title="Delete this ending?"
-        description={`“${deleting?.title ?? ""}” goes, with any rule that leads to it.`}
+        description={deleting ? endingGoes(draft, deleting) : ""}
         action="Delete ending"
         onCancel={() => setDeleting(null)}
         onConfirm={() => {

@@ -32,6 +32,8 @@ import { FORM_LIMITS, LAYOUTS } from "./form-rules.ts";
 const valid = (def: unknown) => FormDefinition.safeParse(def).success;
 const messages = (def: FormDefinition) => formProblems(def).map((p) => p.message);
 const GONE = "Pick a question this form has.";
+const GONE_VAR = "Pick a variable this form has.";
+const GONE_HIDDEN = "Pick a hidden field this form has.";
 
 // "Do you have a company?" then "Company name", shown only if the first is yes.
 function companyForm(): FormDefinition {
@@ -383,26 +385,122 @@ describe("delete", () => {
     );
   });
 
-  it("deleting any hidden field, variable or ending of a valid form leaves a valid form", () => {
-    fc.assert(
-      fc.property(
-        logicForm,
-        fc.nat(),
-        fc.constantFrom("hidden", "var", "ending"),
-        (def, k, kind) => {
-          const list =
-            kind === "hidden" ? def.hiddenFields : kind === "var" ? def.variables : def.endings;
-          const item = list?.[k % (list?.length || 1)];
-          if (!item) return;
-          const next = deleteItem(def, { kind, id: item.id });
-          expect(formProblems(next)).toEqual([]);
-          // No condition, calculation, jump or recall still names it.
-          const json = JSON.stringify(next);
-          const key = kind === "var" ? "var" : kind;
-          expect(json).not.toContain(`"${key}":"${item.id}"`);
-          expect(json).not.toContain(`{{${kind[0]}:${item.id}}}`);
+  it("keeps a rule that checks a deleted variable or hidden field, to be fixed", () => {
+    const yes = { left: { answer: "has" }, op: "any_of" as const, value: ["yes"] };
+    const checks = {
+      var: { left: { var: "score" }, op: "gte" as const, value: 10 },
+      hidden: { left: { hidden: "src" }, op: "equals" as const, value: "ads" },
+    };
+    for (const kind of ["var", "hidden"] as const) {
+      const both = { match: "all" as const, conditions: [yes, checks[kind]] };
+      const only = { match: "all" as const, conditions: [checks[kind]] };
+      const form = companyForm();
+      const def: FormDefinition = {
+        ...form,
+        variables: [{ id: "score", initial: 0 }],
+        hiddenFields: [{ id: "src" }],
+        questions: form.questions.map((q) =>
+          q.id === "has"
+            ? { ...q, rules: [{ when: both, jump: { question: "email" } }] }
+            : q.id === "name"
+              ? { ...q, showIf: only }
+              : q,
+        ),
+      };
+      expect(formProblems(def)).toEqual([]);
+      const next = deleteItem(def, { kind, id: kind === "var" ? "score" : "src" });
+      // "Yes and score at least 10" does not become "Yes", nor "only asked if" "everyone".
+      expect(next.questions).toEqual(def.questions);
+      const gone = kind === "var" ? GONE_VAR : GONE_HIDDEN;
+      expect(messages(next)).toEqual([gone, gone]);
+    }
+  });
+
+  it("drops what only changes a deleted variable, and keeps sums that read it", () => {
+    const set = (to: string, value: number | { var: string }) => [
+      { var: to, op: "add" as const, value },
+    ];
+    const def: FormDefinition = {
+      layout: "steps",
+      variables: [
+        { id: "score", initial: 0 },
+        { id: "total", initial: 0 },
+      ],
+      questions: [
+        {
+          ...blankQuestion("rating", "a"),
+          rules: [{ set: set("score", 5) }, { set: set("total", { var: "score" }) }],
         },
-      ),
+      ],
+    };
+    const next = deleteItem(def, { kind: "var", id: "score" });
+    expect(next.questions[0]?.rules).toEqual([{ set: set("total", { var: "score" }) }]);
+    expect(messages(next)).toEqual([GONE_VAR]);
+  });
+
+  it("a new variable or hidden field takes over a deleted one's rules only by its name", () => {
+    const check = (left: { var: string } | { hidden: string }) => ({
+      match: "all" as const,
+      conditions: [{ left, op: "equals" as const, value: "var" in left ? 1 : "ads" }],
+    });
+    const showIf = (
+      left: { var: string } | { hidden: string },
+      def: FormDefinition,
+    ): FormDefinition => ({
+      ...def,
+      questions: [{ ...blankQuestion("email", "a"), showIf: check(left) }],
+    });
+    let vars = showIf({ var: "score1" }, addVariable(emptyForm()));
+    vars = addVariable(deleteItem(vars, { kind: "var", id: "score1" }));
+    expect(vars.variables).toEqual([{ id: "score2", initial: 0 }]);
+    expect(messages(vars)).toEqual([GONE_VAR]);
+    expect(formProblems(renameItem(vars, { kind: "var", id: "score2" }, "score1"))).toEqual([]);
+
+    let hidden = showIf({ hidden: "h1" }, addHiddenField(emptyForm()));
+    hidden = addHiddenField(deleteItem(hidden, { kind: "hidden", id: "h1" }));
+    expect(hidden.hiddenFields).toEqual([{ id: "h2" }]);
+    expect(messages(hidden)).toEqual([GONE_HIDDEN]);
+    expect(formProblems(renameItem(hidden, { kind: "hidden", id: "h2" }, "h1"))).toEqual([]);
+  });
+
+  it("deleting any hidden field or variable leaves every check as it was", () => {
+    fc.assert(
+      fc.property(logicForm, fc.nat(), fc.constantFrom("hidden", "var"), (def, k, kind) => {
+        const list = kind === "hidden" ? def.hiddenFields : def.variables;
+        const item = list?.[k % (list?.length || 1)];
+        if (!item) return;
+        const next = deleteItem(def, { kind, id: item.id });
+        const logicOf = (d: FormDefinition) =>
+          d.questions.map(({ showIf, rules }) => ({ showIf, rules: rules ?? [] }));
+        // Only calculations that change it go, with a rule that did nothing else.
+        const kept = logicOf(def).map(({ showIf, rules }) => ({
+          showIf,
+          rules: rules.flatMap(({ set, ...rule }) => {
+            const left = set?.filter((c) => kind === "hidden" || c.var !== item.id);
+            if (set && !left?.length && !rule.jump) return [];
+            return [{ ...rule, ...(left?.length ? { set: left } : {}) }];
+          }),
+        }));
+        expect(logicOf(next)).toEqual(kept);
+        // What still uses it is flagged, which stops a publish; nothing else is.
+        const uses = JSON.stringify(kept).includes(`{"${kind}":"${item.id}"}`);
+        const gone = kind === "var" ? GONE_VAR : GONE_HIDDEN;
+        expect([...new Set(messages(next))]).toEqual(uses ? [gone] : []);
+        expect(JSON.stringify(next)).not.toContain(`{{${kind[0]}:${item.id}}}`);
+      }),
+      { numRuns: 300 },
+    );
+  });
+
+  it("deleting any ending of a valid form leaves a valid form", () => {
+    fc.assert(
+      fc.property(logicForm, fc.nat(), (def, k) => {
+        const item = def.endings?.[k % (def.endings.length || 1)];
+        if (!item) return;
+        const next = deleteItem(def, { kind: "ending", id: item.id });
+        expect(formProblems(next)).toEqual([]);
+        expect(JSON.stringify(next)).not.toContain(`"ending":"${item.id}"`);
+      }),
       { numRuns: 300 },
     );
   });

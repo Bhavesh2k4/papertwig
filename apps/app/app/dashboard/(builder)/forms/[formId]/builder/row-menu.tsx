@@ -65,6 +65,29 @@ export function RowMenu({
   );
 }
 
+/** The same question in place, under a row of a list. */
+export function AskDelete({
+  text,
+  onDelete,
+  onKeep,
+}: {
+  text: string;
+  onDelete: () => void;
+  onKeep: () => void;
+}) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-2 text-[0.8125rem]">
+      {text}
+      <Button size="xs" variant="outline" onClick={onDelete}>
+        Delete
+      </Button>
+      <Button size="xs" variant="ghost" onClick={onKeep}>
+        Keep
+      </Button>
+    </div>
+  );
+}
+
 export function ConfirmDelete({
   open,
   title,

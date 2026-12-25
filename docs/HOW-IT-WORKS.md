@@ -110,8 +110,8 @@ No plan limits how many emails go out in a month.
     else, always to a later question or an ending), with "and" or "or" over this answer, earlier ones, variables
     and hidden fields. Answers can add points or run a calculation; variables are
     listed there too. A question nobody can get to is grey, a rule that can never happen says
-    why, and an unfinished or broken rule is saved but stops a publish. Deleting a question
-    leaves the rules that use its answer unfinished.
+    why, and an unfinished or broken rule is saved but stops a publish. Deleting a question,
+    a variable or a hidden field leaves the rules that use it unfinished.
   - **Settings:** General (name, layout, progress bar, navigation, privacy notice
     link, Anonymous: no question may ask who someone is, and each page's title and text when the
     layout is Pages), Emails (to the team and to visitors, with those that always

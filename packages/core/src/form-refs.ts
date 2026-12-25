@@ -14,9 +14,9 @@ export type Ref =
 
 type Leaf = Condition["left"];
 
-/** How one pass changes logic. Returning null drops the item. */
+/** How one pass changes logic. Returning null drops the calculation. */
 type Pass = {
-  condition: (c: Condition) => Condition | null;
+  condition: (c: Condition) => Condition;
   calc: (c: Calc) => Calc | null;
   jump: (t: Target) => Target | undefined;
   text: (s: string) => string;
@@ -27,18 +27,17 @@ type Pass = {
 const RECALL_KIND = { answer: "q", hidden: "h", var: "v" } as const;
 
 /**
- * Removes every use of `ref`: conditions on it (a group left empty goes, and a rule whose
- * condition went is dropped rather than made unconditional), calculations of or with it,
- * jumps to it (a rule left with only its conditions stays, unfinished, so the owner sees it),
- * and {{recall}} of it in text. A question's answer goes from text only: checks and sums that
- * use it stay, unfinished, because without them a rule would fit more people (`answersUsed`).
+ * Removes what cannot do without `ref`: calculations that change a variable, jumps (a rule left
+ * with only its conditions stays, unfinished, so the owner sees it), and {{recall}} in text.
+ * Checks of it and sums that read it stay, unfinished: without its check, a rule would fit more
+ * people (`idsUsed`).
  */
 export function stripRef(def: FormDefinition, ref: Ref): FormDefinition {
   const token = ref.kind === "ending" ? null : `{{${RECALL_KIND[ref.kind]}:${ref.id}}}`;
   const drop = (s: string) => (token === null ? s : s.split(token).join(""));
   return apply(def, {
-    condition: (c) => (ref.kind !== "answer" && leafIs(c.left, ref) ? null : c),
-    calc: (c) => (ref.kind === "var" && (c.var === ref.id || exprUses(c.value, ref)) ? null : c),
+    condition: (c) => c,
+    calc: (c) => (ref.kind === "var" && c.var === ref.id ? null : c),
     jump: (t) => (targetIs(t, ref) ? undefined : t),
     text: (s) => (token === null ? s : drop(s).replace(/ {2,}/g, " ").trim()),
     email: drop,
@@ -130,14 +129,14 @@ export function dropOptions(
   };
 }
 
-/** The ids of the questions checks and sums use, deleted ones too. */
-export function answersUsed(def: FormDefinition): string[] {
+/** The ids of the questions, hidden fields and variables checks and sums use, deleted ones too. */
+export function idsUsed(def: FormDefinition): string[] {
   const inExpr = (e: Expr): string[] => {
-    if (typeof e === "number" || "var" in e) return [];
-    return "answer" in e ? [e.answer] : e.args.flatMap(inExpr);
+    if (typeof e === "number") return [];
+    return "op" in e ? e.args.flatMap(inExpr) : Object.values(e);
   };
   const inGroup = (g: ConditionGroup | undefined) =>
-    (g?.conditions ?? []).flatMap((c) => ("answer" in c.left ? [c.left.answer] : []));
+    (g?.conditions ?? []).flatMap((c) => Object.values(c.left));
   return def.questions.flatMap((q) => [
     ...inGroup(q.showIf),
     ...(q.rules ?? []).flatMap((r) => [
@@ -147,32 +146,16 @@ export function answersUsed(def: FormDefinition): string[] {
   ]);
 }
 
-function exprUses(e: Expr, ref: Ref): boolean {
-  if (typeof e === "number" || "answer" in e) return false;
-  if ("var" in e) return ref.kind === "var" && e.var === ref.id;
-  return e.args.some((a) => exprUses(a, ref));
-}
-
-function leafIs(left: Leaf, ref: Ref): boolean {
-  if (ref.kind === "hidden") return "hidden" in left && left.hidden === ref.id;
-  if (ref.kind === "var") return "var" in left && left.var === ref.id;
-  return false;
-}
-
 function targetIs(t: Target, ref: Ref): boolean {
   if (ref.kind === "answer") return "question" in t && t.question === ref.id;
   return ref.kind === "ending" && "ending" in t && t.ending === ref.id;
 }
 
 function apply(def: FormDefinition, pass: Pass): FormDefinition {
-  const group = (g: ConditionGroup | undefined): ConditionGroup | undefined | null => {
-    if (!g) return undefined;
-    const conditions = g.conditions.map(pass.condition).filter((c): c is Condition => c !== null);
-    return conditions.length === 0 ? null : { ...g, conditions };
-  };
+  const group = (g: ConditionGroup | undefined) =>
+    g && { ...g, conditions: g.conditions.map(pass.condition) };
   const rule = (r: Rule): Rule | null => {
     const when = group(r.when);
-    if (when === null) return null;
     const set = r.set?.map(pass.calc).filter((c): c is Calc => c !== null);
     const jump = r.jump && pass.jump(r.jump);
     if (!set?.length && !jump && (r.set?.length || !when)) return null;
@@ -186,7 +169,7 @@ function apply(def: FormDefinition, pass: Pass): FormDefinition {
       ...q,
       label: text(q.label) || "Untitled question",
       help: text(q.help) || undefined,
-      showIf: group(q.showIf) ?? undefined,
+      showIf: group(q.showIf),
       rules: rules?.length ? rules : undefined,
     }) as Question;
   });

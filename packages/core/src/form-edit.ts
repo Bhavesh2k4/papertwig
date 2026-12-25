@@ -2,13 +2,13 @@
 // builder can run them in the browser. Each returns a new definition and leaves its input
 // alone. Moves may break logic (a rule using a question that is now later): the builder
 // allows that and flags it (owner, slice 4), and checkLogic lists it. Deletes remove what
-// pointed at the deleted thing, except checks and sums of a deleted question's answer: those
-// stay, flagged, for the owner to fix (owner, 2026-12-25).
+// pointed at the deleted thing, except checks of it and sums that read it: those stay, flagged,
+// for the owner to fix (owner, 2026-12-25).
 
 import type { FormDefinition } from "./form.ts";
 import { picksMany } from "./form-logic-view.ts";
 import type { Question } from "./form-questions.ts";
-import { answersUsed, dropOptions, type Ref, renameRef, retarget, stripRef } from "./form-refs.ts";
+import { dropOptions, idsUsed, type Ref, renameRef, retarget, stripRef } from "./form-refs.ts";
 import { isSafeId, FORM_LIMITS as L, type Layout, type QuestionType } from "./form-rules.ts";
 
 export type { Ref } from "./form-refs.ts";
@@ -75,18 +75,21 @@ export function emptyForm(): FormDefinition {
   return { layout: "steps", questions: [] };
 }
 
-/**
- * All ids in the shared space (questions, hidden fields, variables), and those of deleted
- * questions that rules still use: a new question must not take over an old one's rules.
- */
+/** All ids in the shared space (questions, hidden fields, variables). */
 export function sharedIds(def: FormDefinition): Set<string> {
   return new Set([
-    ...answersUsed(def),
     ...def.questions.map((q) => q.id),
     ...(def.hiddenFields ?? []).map((h) => h.id),
     ...(def.variables ?? []).map((v) => v.id),
   ]);
 }
+
+/**
+ * An id for a new question, hidden field or variable. Not one of a deleted item that rules still
+ * use: the new one would take over the old one's rules.
+ */
+const newId = (prefix: string, def: FormDefinition) =>
+  nextId(prefix, [...sharedIds(def), ...idsUsed(def)]);
 
 /** The first `prefix` + n not in `taken`. Always a safe id for short prefixes. */
 export function nextId(prefix: string, taken: Iterable<string>): string {
@@ -170,7 +173,7 @@ export function addQuestion(
   type: BuilderType,
   after?: number,
 ): { def: FormDefinition; id: string } {
-  const id = nextId("q", sharedIds(def));
+  const id = newId("q", def);
   const at = after === undefined ? def.questions.length : after + 1;
   let q = blankQuestion(type, id);
   let next = def;
@@ -259,7 +262,7 @@ export function duplicateQuestion(
   const i = def.questions.findIndex((q) => q.id === id);
   const q = def.questions[i];
   if (!q) return { def, id };
-  const copyId = nextId("q", sharedIds(def));
+  const copyId = newId("q", def);
   const { rules: _r, showIf: _s, ...rest } = q;
   const questions = [...def.questions];
   questions.splice(i + 1, 0, { ...rest, id: copyId });
@@ -337,12 +340,12 @@ export function deleteSection(def: FormDefinition, id: string): FormDefinition {
 // Hidden fields, variables, endings --------------------------------------------------------
 
 export function addHiddenField(def: FormDefinition): FormDefinition {
-  const id = nextId("h", sharedIds(def));
+  const id = newId("h", def);
   return { ...def, hiddenFields: [...(def.hiddenFields ?? []), { id }] };
 }
 
 export function addVariable(def: FormDefinition): FormDefinition {
-  const id = nextId("score", sharedIds(def));
+  const id = newId("score", def);
   return { ...def, variables: [...(def.variables ?? []), { id, initial: 0 }] };
 }
 
@@ -418,8 +421,9 @@ function dropUndefined<T extends object>(o: T): T {
 }
 
 /**
- * Deletes a hidden field, variable or ending and everything that pointed at it. Rules that
- * went to a deleted ending go to the usual one, so they still end the form.
+ * Deletes a hidden field, variable or ending. Rules that check it and sums that read it stay,
+ * unfinished; calculations that change a deleted variable go. Rules that went to a deleted
+ * ending go to the usual one, so they still end the form.
  */
 export function deleteItem(from: FormDefinition, ref: Exclude<Ref, { kind: "answer" }>) {
   const usual = ref.kind === "ending" && from.endings?.find((e) => e.id !== ref.id);
@@ -438,7 +442,7 @@ export function deleteItem(from: FormDefinition, ref: Exclude<Ref, { kind: "answ
 /**
  * Renames a hidden field or variable and every use of it. Hidden-field ids are the names
  * in the form's link (?plan=pro). Returns the definition unchanged when `to` is not a safe
- * id or is taken.
+ * id or is taken. The name of a deleted one is free: typing it again gives it its rules back.
  */
 export function renameItem(
   def: FormDefinition,
