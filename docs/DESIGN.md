@@ -143,6 +143,9 @@ pages: a thick ink ring, or on inputs an ink edge with a soft halo; in the app, 
   Unaltered Simple Icons paths in the platform's own colour (`--platform-*` in
   tokens.css, like `--google-*`): Reddit, Bluesky and Product Hunt in theirs, X and Threads
   in ink. Never for text, the card's colours or anything else. LinkedIn has none.
+- **Verified** (Phase 10): `<VerifiedMark>` in `@papertwig/ui/verified-mark`, a ticked badge and the
+  word, in ink, beside a post's date and link. Never beside the person's name, where it would look
+  like the platform's own mark for an account, and never on a post the owner typed.
 
 - **Logo**: the lowercase wordmark "papertwig" with a leaf for the dot of the i
   (`<Logo>`), and the Sprout app icon, the i with two leaves on an ink tile

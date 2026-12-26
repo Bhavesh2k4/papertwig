@@ -44,10 +44,12 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
 - Built, picked live by the owner: the list (cards or a row each, 24 a page, "Add" in side panels) and
   Collect (the form's words, questions, theme and logo beside the page itself) and Walls (a list, and a
   wall's settings beside the wall, in any form theme). Why: DECISIONS. **Migrations 0059**
-  (`project.collect_page`, `collect_logo`) **and 0060** (a wall's themes) run at the next deploy. No
-  dependency.
-- Next, in this order: a post filled in from its link and the Verified mark (Bluesky, then X, for
-  which the owner opens an X developer account); Verified purchase (Stripe, then Dodo); invites by email.
+  (`project.collect_page`, `collect_logo`), **0060** (a wall's themes) **and 0061** (a post's proof) run
+  at the next deploy. No dependency.
+- Built: a Bluesky post filled in from its link, the Verified mark, and the daily look that takes one off
+  the walls when it is gone or changed. Tried with a real post, read, added and looked at again. **Not
+  tested:** the hourly run on Cloudflare, and the email sent for real.
+- Next, in this order: the same for X (the owner opens an X developer account); Verified purchase (Stripe, then Dodo); invites by email.
 - Looked at at 390px and 1440px. `pnpm test` 2,759, `pnpm test:db` 787 and the testimonial browser tests
   passed. **Not run yet:** the full `pnpm e2e`.
 

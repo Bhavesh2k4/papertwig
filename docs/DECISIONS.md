@@ -25,6 +25,17 @@ Newest first. Format: date, decision, why, what would make us change it.
   its own button, because a wall that moved while its name was typed would break the owner's site.
 - By tag or By hand with nothing chosen is not saved: saving it would empty the wall on the owner's site.
 - The figure for the last 7 days is gone from a wall's page; 30 days is what the picked design shows.
+- **A read post is stored from the server's own reading,** never from what the browser sent, or the mark
+  would mean nothing. Replaces "never fetched" (2026-12-22) for Bluesky only: its public API allows it,
+  without a key or a price.
+- The mark reads "Verified" beside the date and link, not beside the name: it vouches for the post, not
+  for who the author is.
+- **Gone is not "rejected":** the owner's approval stays, and the post is only kept off the walls, so one
+  that comes back (a closed account opened again, a fault at Bluesky) returns by itself.
+- The email about it is for approved posts only, and doesn't repeat the words: deleting them may be why.
+- An author who shows posts only to signed-in people is not read. The owner may still type it in, with
+  permission, without the mark.
+- A wall puts an @ before a handle only when it has none: "@ada" used to show as "@@ada".
 
 ## 2026-12-26: Every question type gone through, and the loading screen (Phase 10)
 

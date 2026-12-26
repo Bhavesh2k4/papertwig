@@ -140,11 +140,12 @@ disposable email domains.
 - A Pitcher Forms response can become a testimonial, with the person's consent.
 - Masonry wall, carousel and a single-testimonial embed, hosted and embedded; several of
   each, each showing a chosen set. Review markup on the hosted wall.
-- Posts from X, LinkedIn, Reddit, Bluesky, Threads and Product Hunt, added by hand with a
-  link to the source, the date posted and an optional handle, and no rating. Each shows
+- Posts from X, LinkedIn, Reddit, Bluesky, Threads and Product Hunt, with a link to the
+  source, the date posted and an optional handle, and no rating. A Bluesky post is filled in
+  from its link, has a "Verified" mark and is checked daily; the others are typed in. Each shows
   its platform's mark in the platform's colour (from Simple Icons; LinkedIn's terms allow
   none, so it is named in text only), never a copy of the platform's interface. The owner
-  confirms permission to show each post. Nothing is fetched from the platform.
+  confirms permission to show each post.
 - No video hosting. No scraping of other platforms.
 
 ## Everywhere

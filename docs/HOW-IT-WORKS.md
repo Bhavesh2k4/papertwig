@@ -241,11 +241,18 @@ Three tabs: **Testimonials**, **Collect** and **Walls**.
   file**. Each needs the tick "I have their permission to publish…" (for a file, from each person in
   it); who ticked it and when is kept. Both wait for approval like the form's.
 - **Add › From a social post:** the post's link (X, LinkedIn, Reddit, Bluesky, Threads or Product
-  Hunt; the platform shows as it is typed), their words as posted, name, optional handle,
-  the date posted and an optional photo the owner uploads, and the tick "I have
-  permission to show this post". The link must be on the platform's own site; it is kept
-  without its tracking (`?s=20`) and never opened by Papertwig. The same post twice in a
+  Hunt; the platform shows as it is typed). **A Bluesky post is filled in**: its words, name, handle,
+  date and photo are shown and can't be changed. For the others the owner types the words as posted,
+  the name, an optional handle and photo, and the date. Both need the tick "I have permission to show
+  this post". When Bluesky doesn't answer, or the author shows their posts only to signed-in people,
+  the post can be typed in instead; one that isn't there can't. The link must be on the platform's own
+  site; it is kept without its tracking (`?s=20`). The same post twice in a
   project is refused. No rating. It waits for approval like the rest.
+- **Verified:** the mark on a post filled in from Bluesky, in the list and on walls, beside the link to
+  the original. One typed in never has it. Each is looked at once a day. If it is gone, was changed or
+  is now for signed-in people only, it comes off every wall, the owners get an email, and the list shows
+  why, with those first under Approved. If it comes back as it was, so does the testimonial. When
+  Bluesky doesn't answer, nothing changes.
 - **The CSV:** UTF-8 (Excel's "CSV UTF-8"; commas or semicolons), a first row naming the
   columns `name`, `text`, `rating` (1 to 5) and optionally `role`, in any case and order;
   other columns are ignored. Up to 1,000 rows and 2 MB. All or nothing: one bad row and
