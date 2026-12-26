@@ -20,7 +20,7 @@ sends twice.
 | Daily summary | Your daily summary: *n* responses | 08:00 UTC, if the workspace had new responses since the last one | Everyone in the workspace, owner and members (verified addresses) | Every |
 | Email on every response | New response to *form name* | Each response, if **Every response** (a waitlist: **Every signup**) is on in the form's Settings › Emails (off at first), up to 100 responses to it in an hour and the plan's responses in the month | The workspace's owners | Starter, Pro |
 | Thank-you | The owner's, at first Thanks for your response to *form name* | Each response, if it is on for the form (not waitlists), at most once a day per address and 100 an hour per form; never to a known throwaway address. From "*project or chosen name* via Papertwig"; replies go to the owner or the member they picked | The address typed in the form's Email question | Starter, Pro |
-| Code for an email question | *code* is your code for *form name* | A visitor reaches an Email question with **Verify email** on and goes on; at most every 30 seconds and five an hour to an address, 1,000 an hour for a form. The code works for 10 minutes | The address they typed | Starter, Pro |
+| Code for an email question | *code* is your code for *form name* | A visitor reaches an Email question with **Verify email** on and goes on, or gives **Email you paid with** on a testimonial page (then *form name* is the project's); at most every 30 seconds and five an hour to an address, 1,000 an hour for a form or page. The code works for 10 minutes | The address they typed | Starter, Pro |
 | Responses at 80% or 100% | You’ve used 80% of this month’s responses, or You’ve reached this month’s responses | Once a month each, checked hourly | The workspace's owners | Every |
 | Forms closed | Your forms stopped accepting responses | Once, when the account has as many extra responses as its plan takes, checked hourly | The workspace's owners | Every |
 
@@ -255,6 +255,20 @@ Three tabs: **Testimonials**, **Collect** and **Walls**.
   is now for signed-in people only, it comes off every wall, the owners get an email, and the list shows
   why, with those first under Approved. If it comes back as it was, so does the testimonial. When
   the platform doesn't answer, nothing changes. An edit on X isn't noticed; X's card shows the new words.
+- **Verified purchase** (Starter and Pro): on Collect the owner presses **Connect Stripe**, makes a
+  restricted key in Stripe with the three steps shown, and pastes it. It is checked at once and says what it
+  lacks. It is never shown again, only its last four letters. Members see that it is connected.
+  - **The customer** then sees **Email you paid with** (optional) on the form. They type the 6-digit code
+    emailed to it (as Verify email's) before it is taken. An email left unconfirmed must be confirmed
+    or cleared. Nobody but the team sees it, and the page never says whether that email has paid.
+  - **The list** shows the email, and **Verified purchase**, "No payment found" or "Refunded or disputed".
+    The wall shows only the mark. Any payment counts, a guest's too, that wasn't refunded in full.
+  - It is looked up within a minute or so. One with a payment is looked at once a day: a refund or dispute
+    takes the mark off, and the testimonial stays. When Stripe doesn't answer, nothing changes. On Free
+    the page stops asking; marks already given stay, still checked.
+  - When Stripe stops accepting the key, the owners get one email and Collect says so; the marks go after 7
+    days. **Replace** takes a new key. **Disconnect** asks first and takes the marks off; connecting again
+    brings them back.
 - **A post on X, Threads, Reddit or LinkedIn, on a wall:** the platform's own card, with their photo,
   pictures, likes and links, light or dark by the wall's look (LinkedIn's is always light). It loads from the
   platform when the visitor scrolls near it. Our card, with the words and "View on X", shows until then, and
@@ -269,7 +283,7 @@ Three tabs: **Testimonials**, **Collect** and **Walls**.
   one open page is stored once.
 - **The form** (a visitor), in its owner's words and theme: rating 1 to 5 stars, the testimonial (up to 2,000 characters),
   name, optional role or company, optional photo (PNG, JPEG or WebP, up to 1 MB), an
-  optional video link and a box to agree to it being published, which must be ticked. Turnstile and a honeypot as on
+  optional video link, the email they paid with where payments are connected, and a box to agree to it being published, which must be ticked. Turnstile and a honeypot as on
   forms. The box names only what is asked for. Then the thank-you. An answer to a question
   switched off while the page was open is not kept.
 - **The video:** a YouTube link (`youtube.com/watch`, `youtu.be`, a Short or a live video)

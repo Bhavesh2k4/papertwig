@@ -59,6 +59,15 @@ Newest first. Format: date, decision, why, what would make us change it.
   its new one is only a copy of the words, and its comment card cuts them off and loads tracking.
 - **The cards get none of the visitor's sign-in** (`credentialless`; Chrome and Edge only). Without it,
   LinkedIn showed the visitor's own account notices inside the owner's wall.
+- **"Verified purchase" asks the owner's own Stripe** (owner), with a restricted key that only reads,
+  not Stripe Connect: that needs a platform account and a review by Stripe. A secret key is refused, since
+  it could move money. Change if: owners find the key too hard to make.
+- **The customer proves the inbox with a code.** Without it anyone who knows a customer's email could
+  write in their name. The page never says whether an email has paid, or it would tell strangers.
+- It is paid only, as Verify email is: each one sends an email. The question is optional, and appears by
+  itself once payments are connected: a switch of its own would only ever be on.
+- Any payment that wasn't refunded in full or disputed counts, whatever it was for. A key refused for 7
+  days, and disconnecting, take the marks off, since a refund could no longer be seen.
 
 ## 2026-12-26: Every question type gone through, and the loading screen (Phase 10)
 

@@ -58,11 +58,16 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
   still typed in. Two Product Hunt reviews of one product no longer count as the same post. Tried with real
   posts in Chrome, light and dark. **Not tested:** Safari and Firefox, where the cards may still get the
   visitor's sign-in.
+- Built: "Verified purchase" with Stripe (paid): the key on Collect, the customer's email and its code on the
+  form, the mark on the list and walls, the daily look, the email when a key stops working. **Migration 0064**
+  (`payment_connection`; four columns on `testimonial`; `email_code` for a project) runs at the next deploy.
+  No dependency or new variable. **Not tested:** a real Stripe account or key, the check on Cloudflare,
+  and either email sent for real.
 - Known: a browser draws a platform's card only once it is on screen, so it swaps in as the visitor reaches it. On
   a wall of 21 with 14 posts on X, two cards changed column while scrolling through.
-- Next, in this order: Verified purchase (Stripe, then Dodo); invites by email.
-- Looked at at 390px and 1440px. `pnpm test` 2,813, `pnpm test:db` 793 and the testimonial browser tests
-  passed; "adds one by hand" failed once with other suites running, then passed 3 of 3. **Not run yet:** the full `pnpm e2e`.
+- Next, in this order: Verified purchase with Dodo; invites by email.
+- Looked at at 390px and 1440px. `pnpm test` 2,852, `pnpm test:db` 805 and the testimonial, wall and
+  verified purchase browser tests (23) passed. **Not run yet:** the full `pnpm e2e` and `pnpm build`.
 
 ## Phase 10: a form's Build tab, 2026-12-26
 

@@ -54,6 +54,13 @@ export default function Privacy() {
           to stop abuse and to check you're not a bot, and isn't stored with your answers.
         </p>
         <p>
+          <strong>If you leave a testimonial on a page made with Papertwig:</strong> what you write,
+          your name, and your role, photo and video link if you give them. If you give the email you
+          paid with, we ask that business's payment provider, such as Stripe, whether it has a
+          payment from you, and if it does, once a day whether it was refunded. Only the business
+          sees that email.
+        </p>
+        <p>
           <strong>If you join our own waitlist:</strong> your email address, and your name if you
           give it; your referral link, who invited you and how many friends you've invited; and when
           you joined and confirmed your email.

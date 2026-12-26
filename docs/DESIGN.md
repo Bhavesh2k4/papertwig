@@ -149,6 +149,8 @@ pages: a thick ink ring, or on inputs an ink edge with a soft halo; in the app, 
 - **Verified** (Phase 10): `<VerifiedMark>` in `@papertwig/ui/verified-mark`, a ticked badge and the
   word, in ink, beside a post's date and link. Never beside the person's name, where it would look
   like the platform's own mark for an account, and never on a post the owner typed.
+- **Verified purchase** (Phase 10): `<PurchaseMark>`, the same badge with the words, in ink. On a wall it has
+  the card's last row, over a hairline, as a post's date has.
 
 - **Logo**: the lowercase wordmark "papertwig" with a leaf for the dot of the i
   (`<Logo>`), and the Sprout app icon, the i with two leaves on an ink tile
