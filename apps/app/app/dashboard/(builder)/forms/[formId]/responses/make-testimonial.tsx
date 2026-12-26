@@ -6,6 +6,7 @@ import type {
   ResponseFields,
 } from "@papertwig/core/testimonial-from-response";
 import { Button } from "@papertwig/ui/components/button";
+import { Checkbox } from "@papertwig/ui/components/checkbox";
 import {
   Dialog,
   DialogClose,
@@ -25,17 +26,17 @@ import { initialState } from "../../../../form-state";
 import { makeTestimonialAction } from "./testimonial-actions";
 
 // A response made into a testimonial (Phase 8 slice 5b): the owner picks which answers are
-// the words, name, optional role and optional rating; each shows exactly as it will be used,
-// never edited. The server checks the permission and the picks again.
+// the words (one or several), name, optional role and optional rating; each shows exactly as
+// it will be used, never edited. The server checks the permission and the picks again.
 
-const FIELDS: { key: ResponseField; label: string; missing?: string }[] = [
-  { key: "text", label: "Their words", missing: "This response has no text answer to use." },
+type OneAnswer = Exclude<ResponseField, "text">;
+const FIELDS: { key: OneAnswer; label: string; missing?: string }[] = [
   { key: "name", label: "Their name", missing: "This response has no name to use." },
   { key: "role", label: "Their role (optional)" },
   { key: "rating", label: "Rating (optional)" },
 ];
 
-const shown = (field: ResponseField, c: ResponseChoice) =>
+const shown = (field: OneAnswer, c: ResponseChoice) =>
   field === "rating" ? `${c.value} of 5 stars` : c.value;
 
 export function MakeTestimonial({
@@ -49,15 +50,14 @@ export function MakeTestimonial({
 }) {
   const [state, action, pending] = useActionState(makeTestimonialAction, initialState);
   const [open, setOpen] = useState(false);
-  const [picks, setPicks] = useState<Partial<Record<ResponseField, string>>>(fields.guess);
+  const [picks, setPicks] = useState<Partial<Record<OneAnswer, string>>>(fields.guess);
+  const [words, setWords] = useState(fields.guess.text ?? []);
   const id = useId();
   useEffect(() => {
     if (state.status === "done") setOpen(false);
   }, [state]);
-  const missing = FIELDS.filter((f) => f.missing && fields.choices[f.key].length === 0);
-  const chosen = (f: ResponseField) =>
-    fields.choices[f].find((c) => c.questionId === picks[f]) ?? null;
-  const ready = missing.length === 0 && chosen("text") && chosen("name");
+  const chosen = (f: OneAnswer) => fields.choices[f].find((c) => c.questionId === picks[f]) ?? null;
+  const ready = words.length > 0 && chosen("name") !== null;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -76,6 +76,7 @@ export function MakeTestimonial({
               waits for your approval in Testimonials.
             </DialogDescription>
           </DialogHeader>
+          <Words choices={fields.choices.text} picked={words} onPick={setWords} />
           {FIELDS.map((f) => {
             const list = fields.choices[f.key];
             const pick = chosen(f.key);
@@ -120,5 +121,51 @@ export function MakeTestimonial({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Their words: tick one answer or several, each its own paragraph in the form's order. */
+function Words({
+  choices,
+  picked,
+  onPick,
+}: {
+  choices: ResponseChoice[];
+  picked: string[];
+  onPick: (ids: string[]) => void;
+}) {
+  const id = useId();
+  if (choices.length === 0) {
+    return <p className="text-sm text-destructive">This response has no text answer to use.</p>;
+  }
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 text-sm font-medium">Their words</legend>
+      <div className="grid max-h-64 gap-3 overflow-y-auto rounded-lg border border-border p-3">
+        {choices.map((c) => (
+          <label
+            key={c.questionId}
+            htmlFor={`${id}-${c.questionId}`}
+            className="flex items-start gap-3 text-sm"
+          >
+            <Checkbox
+              id={`${id}-${c.questionId}`}
+              name="text"
+              value={c.questionId}
+              checked={picked.includes(c.questionId)}
+              onCheckedChange={(on) =>
+                onPick(on ? [...picked, c.questionId] : picked.filter((id) => id !== c.questionId))
+              }
+            />
+            <span className="grid min-w-0 gap-0.5">
+              <span className="font-medium wrap-anywhere">{c.label}</span>
+              <span className="whitespace-pre-line text-muted-foreground wrap-anywhere">
+                {c.value}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

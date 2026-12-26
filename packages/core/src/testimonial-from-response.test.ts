@@ -20,15 +20,16 @@ const q = (type: QuestionType, id: string, label: string, extra: object = {}) =>
 
 const def = (...questions: object[]) => FormDefinition.parse({ layout: "single", questions });
 
+const usualName = q("short_text", "who", "Your name");
 const usual = def(
   q("long_text", "words", "What did you like?"),
-  q("short_text", "who", "Your name"),
+  usualName,
   q("short_text", "job", "Your role"),
   q("rating", "stars", "How many stars?"),
   q("testimonial_consent", "ok", "You may publish it."),
 );
 const answers = { words: "  Lovely tool.  ", who: "Ada", job: "Engineer", stars: 5, ok: true };
-const picks = { text: "words", name: "who", role: "job", rating: "stars" };
+const picks = { text: ["words"], name: "who", role: "job", rating: "stars" };
 
 describe("responseFields", () => {
   it("knows whether the version asked for permission and whether it was ticked", () => {
@@ -115,6 +116,22 @@ describe("testimonialFromPicks", () => {
     });
   });
 
+  it("joins several answers as paragraphs, in the form's order, each once", () => {
+    const d = def(q("long_text", "a", "Before?"), q("long_text", "b", "After?"), usualName);
+    const said = { a: " Chaos. ", b: "Calm.\nTruly.", who: "Ada" };
+    const chosen = { text: ["b", "a", "b"], name: "who", role: "", rating: "" };
+    expect(testimonialFromPicks(d, said, chosen)).toMatchObject({
+      ok: true,
+      content: { text: "Chaos.\n\nCalm.\nTruly." },
+    });
+    const half = "x".repeat(TESTIMONIAL_TEXT_MAX / 2);
+    expect(testimonialFromPicks(d, { ...said, a: half, b: half }, chosen)).toEqual({
+      ok: false,
+      message:
+        "Together, those answers are longer than a testimonial's words can be (2,000 characters). Choose fewer.",
+    });
+  });
+
   it("has no stars without a rating, as when the form asked none", () => {
     const { stars: _, ...unrated } = answers;
     expect(testimonialFromPicks(usual, unrated, { ...picks, rating: "" })).toEqual({
@@ -126,8 +143,10 @@ describe("testimonialFromPicks", () => {
 
   it("refuses a pick that is not one of this response's fitting answers", () => {
     for (const wrong of [
-      { ...picks, text: "nope" },
-      { ...picks, text: "stars" },
+      { ...picks, text: ["nope"] },
+      { ...picks, text: ["words", "nope"] },
+      { ...picks, text: ["stars"] },
+      { ...picks, text: [] },
       { ...picks, rating: "words" },
       { ...picks, name: "ok" },
       { ...picks, name: "" },
@@ -168,9 +187,9 @@ describe("ResponsePicks", () => {
   };
 
   it("takes question ids; a missing role or rating is none", () => {
-    expect(ResponsePicks.parse({ ...ids, text: "a", name: "b" })).toEqual({
+    expect(ResponsePicks.parse({ ...ids, text: ["a"], name: "b" })).toEqual({
       ...ids,
-      text: "a",
+      text: ["a"],
       name: "b",
       rating: "",
       role: "",
@@ -179,10 +198,11 @@ describe("ResponsePicks", () => {
 
   it("refuses missing picks, bad ids and long values", () => {
     for (const wrong of [
-      { ...ids, text: "a", rating: "c" },
-      { ...ids, text: "", name: "b", rating: "c" },
-      { ...ids, formId: "x", text: "a", name: "b", rating: "c" },
-      { ...ids, text: "a".repeat(33), name: "b", rating: "c" },
+      { ...ids, text: ["a"], rating: "c" },
+      { ...ids, text: [], name: "b", rating: "c" },
+      { ...ids, text: [""], name: "b", rating: "c" },
+      { ...ids, formId: "x", text: ["a"], name: "b", rating: "c" },
+      { ...ids, text: ["a".repeat(33)], name: "b", rating: "c" },
     ]) {
       expect(ResponsePicks.safeParse(wrong).success, JSON.stringify(wrong)).toBe(false);
     }

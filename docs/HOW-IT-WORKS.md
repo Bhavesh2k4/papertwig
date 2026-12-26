@@ -156,7 +156,8 @@ No plan limits how many emails go out in a month.
   publish what I wrote here as a testimonial, with my name."), with one "I agree" box.
   Ticked reads "Ticked" in the response; left, there is no answer. Optional unless the
   owner makes it required. A ticked response's page offers **Make a testimonial**: the owner
-  picks which answers are the words, name, and if there are any the role and rating (a 5-star
+  ticks which answers are the words (several become paragraphs, in the form's order), and picks
+  the name and, if there are any, the role and rating (a 5-star
   rating question; without one it has no stars), and
   it waits for approval in Testimonials, once per response.
 - **Files and signatures:** stored privately; the owner opens them by links that work for

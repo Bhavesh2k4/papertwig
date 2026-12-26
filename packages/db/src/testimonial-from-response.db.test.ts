@@ -36,7 +36,7 @@ const def: FormDefinition = {
     { id: "ok", type: "testimonial_consent", label: "You may publish it.", required: false },
   ],
 };
-const picks = { text: "words", name: "who", role: "", rating: "stars" };
+const picks = { text: ["words"], name: "who", role: "", rating: "stars" };
 const ticked = { words: "Lovely tool.", who: "Ada", stars: 5, ok: true };
 
 async function connect(): Promise<Db> {

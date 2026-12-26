@@ -33,7 +33,7 @@ export async function makeTestimonialAction(
   const input = ResponsePicks.safeParse({
     formId: value(formData, "formId"),
     responseId: value(formData, "responseId"),
-    text: value(formData, "text"),
+    text: formData.getAll("text"),
     name: value(formData, "name"),
     role: value(formData, "role"),
     rating: value(formData, "rating"),
