@@ -80,6 +80,7 @@ async function post(
       handle: "@ada.example",
       postedOn: "2026-12-20",
       version,
+      cardHeight: null,
       avatar: null,
     },
     { key: uuidv7(), userId },

@@ -45,7 +45,7 @@ export function wallTheme(key: string): FormTheme | undefined {
   return THEME_PRESETS.find((p) => p.key === key)?.look;
 }
 
-/** Whether a wall's look has light words on dark paper: X's card comes in the two. */
+/** Whether a wall's look has light words on dark paper: the platforms' cards come in the two. */
 export function wallIsDark(key: string): boolean {
   const words = themeColours(wallTheme(key))?.foreground;
   return words !== undefined && relativeLuminance(words) > 0.5;
@@ -171,8 +171,17 @@ export type WallCard = {
    * Worker's `/files/testimonial/<wall>/<id>` while the card is on this copy.
    */
   avatar: AvatarType | null;
-  /** `verified`: read from the platform and checked daily; copies from before have none. */
-  post: { platform: SocialPlatform; url: string; postedOn: string; verified: boolean } | null;
+  /**
+   * `verified`: read from the platform and checked daily; `cardHeight`: LinkedIn's own card,
+   * as its owner set it. Copies from before have neither.
+   */
+  post: {
+    platform: SocialPlatform;
+    url: string;
+    postedOn: string;
+    verified: boolean;
+    cardHeight?: number | null;
+  } | null;
   /** Slice 8: a YouTube or Loom video. */
   video: Video | null;
 };

@@ -1,3 +1,4 @@
+import { hasLinkedInCard } from "@papertwig/core/post-card";
 import {
   ADD_TESTIMONIAL_ERRORS,
   AddTestimonialFields,
@@ -182,9 +183,14 @@ async function typedPost(form: FormData, now: Date): Promise<PostToAdd | Refusal
       ? [400, CHECK, problems]
       : [400, ADD_TESTIMONIAL_ERRORS.badRequest];
   }
-  const { link, permission: _, submitKey, ...content } = fields.data;
+  const { link, permission: _, submitKey, cardHeight, ...content } = fields.data;
   return {
-    post: { ...link, ...content, version: null },
+    post: {
+      ...link,
+      ...content,
+      version: null,
+      cardHeight: hasLinkedInCard(link.url) ? (cardHeight ?? null) : null,
+    },
     avatar: avatar?.ok ? avatar.avatar : null,
     key: submitKey,
   };
@@ -205,7 +211,11 @@ async function filledPost(form: FormData, deps: AddPostDeps): Promise<PostToAdd 
     return [read.problem === "unavailable" ? 503 : 400, message, { link: message }];
   }
   const { photo: _, ...post } = read.post;
-  return { post, avatar: read.avatar, key: fields.data.submitKey };
+  return {
+    post: { ...post, cardHeight: null },
+    avatar: read.avatar,
+    key: fields.data.submitKey,
+  };
 }
 
 /** POST /api/projects/<id>/testimonials/post: a social post, read or typed. */

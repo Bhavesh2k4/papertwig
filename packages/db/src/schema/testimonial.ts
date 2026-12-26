@@ -1,3 +1,4 @@
+import { LINKEDIN_CARD } from "@papertwig/core/post-card";
 import {
   AVATAR_TYPES,
   STORED_TESTIMONIAL_STATUSES,
@@ -69,7 +70,8 @@ import { project } from "./project.ts";
 // has `post_version`, its fingerprint there, which makes it Verified, and
 // `post_checked_at`, when it was last looked at. `post_gone` says it was deleted, changed
 // or hidden since: it is then on no wall, whatever its status, until a check finds it as
-// it was (testimonial-check.ts).
+// it was (testimonial-check.ts). `post_card_height` is LinkedIn's own card as the owner set
+// it, for that card never says how tall it is; without it a wall shows ours (post-card.ts).
 //
 // Slice 8: an optional video, `video_provider` (youtube, loom) and `video_id`, both or
 // neither, the id in its provider's format (checks). Only these are kept, never the link
@@ -101,6 +103,7 @@ export const testimonial = pgTable(
     postVersion: text("post_version"),
     postCheckedAt: timestamp("post_checked_at", { withTimezone: true }),
     postGone: text("post_gone", { enum: POST_GONE }),
+    postCardHeight: smallint("post_card_height"),
     videoProvider: text("video_provider", { enum: VIDEO_PROVIDERS }),
     videoId: text("video_id"),
     avatarType: text("avatar_type", { enum: AVATAR_TYPES }),
@@ -160,6 +163,10 @@ export const testimonial = pgTable(
     check(
       "testimonial_post_gone",
       sql`${t.postGone} in (${sql.raw(POST_GONE.map((s) => `'${s}'`).join(", "))})`,
+    ),
+    check(
+      "testimonial_post_card_height",
+      sql`${t.postCardHeight} is null or (${t.platform} is not null and ${t.platform} = 'linkedin' and ${t.postCardHeight} between ${sql.raw(String(LINKEDIN_CARD.min))} and ${sql.raw(String(LINKEDIN_CARD.max))})`,
     ),
     // Posts to check again, the longest unchecked first (testimonial-check.ts).
     index("testimonial_post_checked_idx")

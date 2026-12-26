@@ -18,6 +18,7 @@
     "./form-theme": "./src/form/theme-style.ts",
     "./form-fonts.css": "./form-fonts.css",
     "./collect-page": "./src/collect-page.tsx",
+    "./post-frame": "./src/wall/post-frame.tsx",
     "./wall": "./src/wall/wall-view.tsx",
     "./post-body": "./src/post-body.tsx",
     "./platform-mark": "./src/platform-mark.tsx",

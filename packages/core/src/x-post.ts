@@ -1,11 +1,11 @@
 import { z } from "zod";
+import { xPostId } from "./post-card.ts";
 import { shortName } from "./testimonial.ts";
 import { addPostFields, type PostGone, postLink, type ReadPostResult } from "./testimonial-post.ts";
-import { xPostId } from "./x-embed.ts";
 
 // An X post read from its link (Phase 10; owner, 2026-12-26) through X's free oEmbed
 // address, which needs no key: the words, name, handle and day. It has no photo, and gives
-// only the start of a long post, ending in "…". A wall shows X's own card (x-embed.ts), with
+// only the start of a long post, ending in "…". A wall shows X's own card (post-card.ts), with
 // all of it; these words are for the owner's list, and for a visitor whose browser blocks X.
 // Requests go to one fixed host. `fetch` is passed in, so it is tested without the network.
 

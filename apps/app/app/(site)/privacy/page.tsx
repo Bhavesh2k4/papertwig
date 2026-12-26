@@ -109,9 +109,10 @@ export default function Privacy() {
           don't lose them if you close the page. They reach us only when you send the form.
         </p>
         <p>
-          A testimonial wall that shows a post from X loads that post's card from X, so X receives
-          your IP address and what browser you use, and may set its own cookies. We ask X not to use
-          that visit for ads. Walls without a post from X load nothing from it.
+          A testimonial wall that shows a post from X, Threads, Reddit or LinkedIn loads that post's
+          card from there, so that company receives your IP address and what browser you use, and
+          may set its own cookies. We ask X not to use the visit for ads. A wall loads nothing from
+          a company whose posts it doesn't show.
         </p>
       </Section>
 

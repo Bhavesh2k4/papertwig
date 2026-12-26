@@ -1,0 +1,2 @@
+ALTER TABLE "testimonial" DROP CONSTRAINT "testimonial_post_card_height";--> statement-breakpoint
+ALTER TABLE "testimonial" ADD CONSTRAINT "testimonial_post_card_height" CHECK ("testimonial"."post_card_height" is null or ("testimonial"."platform" is not null and "testimonial"."platform" = 'linkedin' and "testimonial"."post_card_height" between 180 and 900));

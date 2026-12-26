@@ -1,6 +1,6 @@
 import { type BlueskyFetch, isBlueskyPost, readBlueskyPost } from "./bluesky-post.ts";
+import { xPostId } from "./post-card.ts";
 import type { ReadPostResult } from "./testimonial-post.ts";
-import { xPostId } from "./x-embed.ts";
 import { readXPost } from "./x-post.ts";
 
 // The platforms a post is read from (Phase 10): Bluesky and X. The others are typed in.

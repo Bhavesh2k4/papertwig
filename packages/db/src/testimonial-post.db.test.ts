@@ -11,6 +11,7 @@ import type { WorkspaceId } from "./tenant.ts";
 import { createTestDatabase } from "./test-database.ts";
 import { testimonialOverview } from "./testimonial.ts";
 import { addSocialPost, type NewPost } from "./testimonial-post.ts";
+import { wallChoices } from "./testimonial-wall.ts";
 import { ensureWorkspace } from "./workspace.ts";
 
 // Phase 8 slice 6: a social post as a testimonial. Pending with the owner's tick and no
@@ -65,6 +66,7 @@ const post = (over: Partial<NewPost> = {}): NewPost => ({
   handle: "@ada",
   postedOn: "2026-12-20",
   version: null,
+  cardHeight: null,
   avatar: null,
   ...over,
 });
@@ -138,6 +140,19 @@ describe("addSocialPost", () => {
     ]);
     const rated = await testimonialOverview(ws, db, p, { show: "pending", q: "", rating: 1 });
     expect(rated?.testimonials).toEqual([]);
+  });
+
+  it("keeps the height the owner set for LinkedIn's card, for the walls", async () => {
+    const { ws, userId } = await person();
+    const p = await project(ws);
+    const linkedIn = post({
+      platform: "linkedin",
+      url: "https://www.linkedin.com/posts/ada-activity-7051261152680366080-rOOf",
+      cardHeight: 420,
+    });
+    await addSocialPost(ws, db, p, linkedIn, { key: uuidv7(), userId });
+    await db.update(testimonial).set({ status: "approved" }).where(eq(testimonial.id, linkedIn.id));
+    expect((await wallChoices(ws, db, p, uuidv7())).map((c) => c.post?.cardHeight)).toEqual([420]);
   });
 
   it("takes one post per link in a project, even two at once", async () => {
@@ -231,6 +246,8 @@ describe("the testimonial table's post rules", () => {
       { source: "manual" as const, rating: 5, ...postParts },
       { source: "manual" as const, rating: 5, authorHandle: "@ada" },
       { source: "social" as const, rating: null, ...postParts, authorHandle: "" },
+      { source: "social" as const, rating: null, ...postParts, postCardHeight: 300 },
+      { source: "manual" as const, rating: 5, postCardHeight: 300 },
     ]) {
       await expect(
         db.insert(testimonial).values({ ...base, id: uuidv7(), ...wrong }),

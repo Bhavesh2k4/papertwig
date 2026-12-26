@@ -1,19 +1,21 @@
+import { postCard } from "@papertwig/core/post-card";
 import { initialsOf } from "@papertwig/core/testimonial";
 import { PLATFORM_NAMES } from "@papertwig/core/testimonial-post";
 import type { WallCard as Card } from "@papertwig/core/testimonial-wall";
-import { xFrameUrl, xPostId } from "@papertwig/core/x-embed";
 import { PlatformMark } from "@papertwig/ui/platform-mark";
 import { VerifiedMark } from "@papertwig/ui/verified-mark";
+import { cn } from "cn";
 import { ArrowUpRightIcon, StarIcon } from "lucide-react";
+import { PostFrame } from "./post-frame";
 import { WallVideo } from "./wall-video";
-import { XPost } from "./x-post";
 
 // One testimonial on a wall (Phase 8 slice 7): the words, the stars (none for a social
 // post), the person's photo or initials, name and role or handle. A post adds its
 // platform's mark (none for LinkedIn), "Verified" when we read it there (Phase 10), and
 // "View on <platform>", a link that opens the post; the wall never requests it. Plain text only: nothing in a testimonial is read as markup.
 // Slice 8: a video comes first, as a panel that loads its player only when played.
-// Phase 10: X's own card takes the place of a post on X (x-post.tsx).
+// Phase 10: the platform's own card takes the place of a post on X, Threads, Reddit or
+// LinkedIn (post-frame.tsx).
 
 const day = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -26,19 +28,24 @@ type Props = {
   card: Card;
   /** Where the photos are, by testimonial id. */
   photos: string;
-  /** Whether the wall's paper is dark, for X's card. */
+  /** Whether the wall's paper is dark, for a platform's card. */
   dark: boolean;
   className?: string;
 };
 
 export function WallCard({ dark, className = "", ...props }: Props) {
   const { name, post } = props.card;
-  const id = post?.platform === "x" ? xPostId(post.url) : null;
-  if (!id) return <OurCard {...props} className={className} />;
+  const card = post ? postCard(post, dark) : null;
+  if (!post || !card) return <OurCard {...props} className={className} />;
   return (
-    <XPost src={xFrameUrl(id, dark)} name={name} className={className}>
+    <PostFrame
+      card={card}
+      title={`${name}'s post on ${PLATFORM_NAMES[post.platform]}`}
+      link={<ViewOn post={post} className="ml-auto w-fit text-sm text-muted-foreground" />}
+      className={className}
+    >
       <OurCard {...props} />
-    </XPost>
+    </PostFrame>
   );
 }
 
@@ -98,8 +105,9 @@ function Stars({ rating }: { rating: number }) {
   );
 }
 
-function PostLink({ post }: { post: NonNullable<Card["post"]> }) {
-  const name = PLATFORM_NAMES[post.platform];
+type Post = NonNullable<Card["post"]>;
+
+function PostLink({ post }: { post: Post }) {
   return (
     <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-divider pt-3 text-sm text-muted-foreground">
       <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -109,16 +117,25 @@ function PostLink({ post }: { post: NonNullable<Card["post"]> }) {
         </span>
         {post.verified ? <VerifiedMark platform={post.platform} /> : null}
       </span>
-      <a
-        href={post.url}
-        target="_blank"
-        rel="nofollow noopener noreferrer ugc"
-        className="inline-flex min-h-11 items-center gap-0.5 rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        View on {name}
-        <ArrowUpRightIcon aria-hidden className="size-3.5" />
-        <span className="sr-only">(opens in a new tab)</span>
-      </a>
+      <ViewOn post={post} className="inline-flex font-medium text-foreground" />
     </p>
+  );
+}
+
+function ViewOn({ post, className }: { post: Post; className: string }) {
+  return (
+    <a
+      href={post.url}
+      target="_blank"
+      rel="nofollow noopener noreferrer ugc"
+      className={cn(
+        "flex min-h-11 items-center gap-0.5 rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        className,
+      )}
+    >
+      View on {PLATFORM_NAMES[post.platform]}
+      <ArrowUpRightIcon aria-hidden className="size-3.5" />
+      <span className="sr-only">(opens in a new tab)</span>
+    </a>
   );
 }

@@ -238,6 +238,7 @@ export const cardColumns = {
   postUrl: testimonial.postUrl,
   postedOn: testimonial.postedOn,
   postVersion: testimonial.postVersion,
+  postCardHeight: testimonial.postCardHeight,
   videoProvider: testimonial.videoProvider,
   videoId: testimonial.videoId,
 };
@@ -264,6 +265,7 @@ export const cardOf = (r: CardRow): WallCard => ({
           url: r.postUrl,
           postedOn: r.postedOn,
           verified: r.postVersion !== null,
+          cardHeight: r.postCardHeight,
         }
       : null,
   video: videoOf(r.videoProvider, r.videoId),

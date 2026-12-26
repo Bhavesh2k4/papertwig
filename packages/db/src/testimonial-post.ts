@@ -13,7 +13,7 @@ import { workspacePlan } from "./workspace.ts";
 
 // Tenant repository for a social post added as a testimonial (Phase 8 slice 6). The
 // workspace id comes first; a project of another workspace is not found. The link was
-// checked by core postLink; a Bluesky post's words come from Bluesky (core bluesky-post.ts).
+// checked by core postLink; a Bluesky or X post's words come from there (core read-post.ts).
 
 export type NewPost = PostLink & {
   id: string;
@@ -25,6 +25,8 @@ export type NewPost = PostLink & {
   postedOn: string;
   /** Its fingerprint on its platform when we read it there; null when the owner typed it. */
   version: string | null;
+  /** LinkedIn's own card as the owner set it; null for the others, and for our card. */
+  cardHeight: number | null;
   avatar: (Pick<Avatar, "contentType"> & { size: number }) | null;
 };
 
@@ -87,6 +89,7 @@ export async function addSocialPost(
         postUrl: post.url,
         postedOn: post.postedOn,
         postVersion: post.version,
+        postCardHeight: post.cardHeight,
         postCheckedAt: post.version === null ? null : new Date(),
         consentAt: new Date(),
         consentBy: by.userId,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LINKEDIN_CARD } from "./post-card.ts";
 import {
   ADD_TESTIMONIAL_ERRORS,
   firstProblems,
@@ -66,7 +67,8 @@ export type PostLink = { platform: SocialPlatform; url: string };
 /**
  * The platform and the link to keep, or null: https on one of the platform's own hosts,
  * no user, password or port, and a page, not the home page. The query and fragment are
- * dropped (tracking such as `?s=20`), and so is a trailing slash, so a post is one link.
+ * dropped (tracking such as `?s=20`), and so is a trailing slash, so a post is one link. Only
+ * Product Hunt says there which review or comment of a product it is, so that is kept.
  */
 export function postLink(raw: string): PostLink | null {
   const text = raw.trim();
@@ -78,8 +80,17 @@ export function postLink(raw: string): PostLink | null {
   }
   const path = url.pathname.replace(/\/+$/, "");
   if (path === "") return null;
-  const kept = `https://${url.hostname}${path}`;
+  const which = platform === "producthunt" ? productHuntPart(url.searchParams) : "";
+  const kept = `https://${url.hostname}${path}${which}`;
   return kept.length > POST_URL_MAX ? null : { platform, url: kept };
+}
+
+function productHuntPart(query: URLSearchParams): string {
+  for (const part of ["review", "comment"]) {
+    const id = query.get(part);
+    if (id && /^\d{1,12}$/.test(id)) return `?${part}=${id}`;
+  }
+  return "";
 }
 
 /** Why a post read before is off the walls: gone, edited, or shown only to signed-in people. */
@@ -177,6 +188,8 @@ export const addPostFields = (now: Date) =>
     postedOn: z.iso
       .date(ADD_POST_ERRORS.postedOn)
       .refine((d) => d >= FIRST_POST_DAY && d <= latestDay(now), ADD_POST_ERRORS.postedOn),
+    /** LinkedIn's card as the owner set it, `LINKEDIN_CARD.width` wide; none is our card. */
+    cardHeight: z.coerce.number().int().min(LINKEDIN_CARD.min).max(LINKEDIN_CARD.max).optional(),
     permission: z.literal("yes", ADD_POST_ERRORS.permission),
     /** Made once per add, so a retry is stored once. */
     submitKey: z.uuid(ADD_TESTIMONIAL_ERRORS.badRequest),

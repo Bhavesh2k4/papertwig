@@ -47,6 +47,18 @@ describe("postLink", () => {
     );
   });
 
+  it("keeps which review or comment of a product a Product Hunt link is", () => {
+    const at = "https://www.producthunt.com/products/notion";
+    expect(postLink(`${at}/reviews?review=597947&utm_source=x`)?.url).toBe(
+      `${at}/reviews?review=597947`,
+    );
+    expect(postLink(`${at}?comment=5169504#top`)?.url).toBe(`${at}?comment=5169504`);
+    expect(postLink(`${at}?comment=1%22onload`)?.url).toBe(at);
+    expect(postLink("https://x.com/ada/status/1?comment=5")?.url).toBe(
+      "https://x.com/ada/status/1",
+    );
+  });
+
   it("refuses any other host, lookalikes and short links", () => {
     for (const url of [
       "https://x.com.evil.example/ada/status/1",
@@ -111,6 +123,13 @@ describe("addPostFields", () => {
     });
     const { handle: _, ...noHandle } = good;
     expect(fields.parse(noHandle).handle).toBe("");
+  });
+
+  it("takes a height for LinkedIn's card within its limits", () => {
+    expect(fields.parse({ ...good, cardHeight: "420" }).cardHeight).toBe(420);
+    for (const cardHeight of ["10", "5000", "tall", "300.5"]) {
+      expect(fields.safeParse({ ...good, cardHeight }).success, cardHeight).toBe(false);
+    }
   });
 
   it("refuses without the permission tick", () => {

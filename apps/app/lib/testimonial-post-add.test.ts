@@ -79,10 +79,28 @@ describe("adding a social post", () => {
         handle: "@ada",
         postedOn: "2026-12-20",
         version: null,
+        cardHeight: null,
         avatar: { contentType: "image/png", size: expect.any(Number) },
       },
       KEY,
     );
+  });
+
+  it("keeps LinkedIn's card height only for a post LinkedIn has a card for", async () => {
+    const post = "https://www.linkedin.com/posts/ada-activity-7051261152680366080-rOOf";
+    for (const [link, kept] of [
+      [post, 420],
+      ["https://www.linkedin.com/in/ada", null],
+      ["https://x.com/ada/status/1", null],
+    ] as const) {
+      const add = vi.fn<AddPostDeps["add"]>(async () => ({ ok: true, stored: true }));
+      await handleAddPost(request({ ...fields, link, cardHeight: "420" }), deps({ add }));
+      expect(add.mock.calls[0]?.[0].cardHeight, link).toBe(kept);
+    }
+    const d = deps();
+    const bad = request({ ...fields, link: post, cardHeight: "9000" });
+    expect((await handleAddPost(bad, d)).status).toBe(400);
+    expect(d.add).not.toHaveBeenCalled();
   });
 
   it("stores nothing without the permission tick", async () => {
