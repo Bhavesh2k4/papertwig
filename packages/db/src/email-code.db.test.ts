@@ -16,6 +16,7 @@ import {
   checkEmailCode,
   deleteOldEmailCodes,
   isEmailConfirmed,
+  keepProvedEmail,
   sendEmailCode,
 } from "./email-code.ts";
 import { createForm } from "./form.ts";
@@ -182,5 +183,22 @@ describe("a code for a project's testimonial page", () => {
     expect(await is(place)).toBe(true);
     expect(await is({ formId: f.formId })).toBe(false);
     expect(await is({ projectId: uuidv7() })).toBe(false);
+  });
+});
+
+describe("keepProvedEmail", () => {
+  it("counts as a code typed in, for that form and address, for a day", async () => {
+    const [a, b] = [await newForm(), await newForm()];
+    const place = { formId: a.formId };
+    const email = "ada@gmail.com";
+    const id = await keepProvedEmail(db, a.ws, { place, email, now: NOW });
+    const proved = (f: Form, over: object = {}) =>
+      isEmailConfirmed(db, f.ws, { place: { formId: f.formId }, id, email, now: NOW, ...over });
+    expect(await proved(a)).toBe(true);
+    expect(await proved(a, { email: "eve@gmail.com" })).toBe(false);
+    expect(await proved(a, { now: after(CODE_KEPT_MS + 1) })).toBe(false);
+    expect(await proved(b)).toBe(false);
+    // It takes no guesses.
+    expect(await checkEmailCode(db, a.ws, { place, id, code: "123456", now: NOW })).toBe("expired");
   });
 });

@@ -100,6 +100,28 @@ export async function checkEmailCode(
   return "ok";
 }
 
+/**
+ * An email Google proved (core google-email.ts), kept as a code already typed in, so the submit
+ * routes check it as any other. The code itself is thrown away: a confirmed row takes no guesses.
+ */
+export async function keepProvedEmail(
+  db: Db,
+  workspaceId: string,
+  input: { place: CodePlace; email: string; now: Date },
+): Promise<string> {
+  const id = crypto.randomUUID();
+  await db.insert(emailCode).values({
+    id,
+    workspaceId,
+    ...input.place,
+    email: input.email,
+    codeHash: await hashEmailCode(id, newEmailCode()),
+    sentAt: input.now,
+    confirmedAt: input.now,
+  });
+  return id;
+}
+
 /** Whether `id` is a code for this place and address that was typed in within the day. */
 export async function isEmailConfirmed(
   db: Db,
