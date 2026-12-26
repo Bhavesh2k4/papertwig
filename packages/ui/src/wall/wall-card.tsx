@@ -1,16 +1,19 @@
 import { initialsOf } from "@papertwig/core/testimonial";
 import { PLATFORM_NAMES } from "@papertwig/core/testimonial-post";
 import type { WallCard as Card } from "@papertwig/core/testimonial-wall";
+import { xFrameUrl, xPostId } from "@papertwig/core/x-embed";
 import { PlatformMark } from "@papertwig/ui/platform-mark";
 import { VerifiedMark } from "@papertwig/ui/verified-mark";
 import { ArrowUpRightIcon, StarIcon } from "lucide-react";
 import { WallVideo } from "./wall-video";
+import { XPost } from "./x-post";
 
 // One testimonial on a wall (Phase 8 slice 7): the words, the stars (none for a social
 // post), the person's photo or initials, name and role or handle. A post adds its
 // platform's mark (none for LinkedIn), "Verified" when we read it there (Phase 10), and
 // "View on <platform>", a link that opens the post; the wall never requests it. Plain text only: nothing in a testimonial is read as markup.
 // Slice 8: a video comes first, as a panel that loads its player only when played.
+// Phase 10: X's own card takes the place of a post on X (x-post.tsx).
 
 const day = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -19,16 +22,27 @@ const day = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-export function WallCard({
-  card,
-  photos,
-  className = "",
-}: {
+type Props = {
   card: Card;
   /** Where the photos are, by testimonial id. */
   photos: string;
+  /** Whether the wall's paper is dark, for X's card. */
+  dark: boolean;
   className?: string;
-}) {
+};
+
+export function WallCard({ dark, className = "", ...props }: Props) {
+  const { name, post } = props.card;
+  const id = post?.platform === "x" ? xPostId(post.url) : null;
+  if (!id) return <OurCard {...props} className={className} />;
+  return (
+    <XPost src={xFrameUrl(id, dark)} name={name} className={className}>
+      <OurCard {...props} />
+    </XPost>
+  );
+}
+
+function OurCard({ card, photos, className = "" }: Omit<Props, "dark">) {
   const by = card.role ?? card.handle?.replace(/^@?/, "@");
   return (
     <figure

@@ -60,6 +60,7 @@ export function WallPreview({
               wall={{
                 state: "open",
                 layout: draft.layout,
+                theme: draft.theme,
                 projectName,
                 cards: wallShows(draft, choices),
               }}

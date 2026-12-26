@@ -1,4 +1,4 @@
-import { type WallSnapshot, wallTheme } from "@papertwig/core/testimonial-wall";
+import { type WallSnapshot, wallIsDark, wallTheme } from "@papertwig/core/testimonial-wall";
 import { cn } from "@papertwig/ui/lib/utils";
 import type { ReactNode } from "react";
 import { MadeWith } from "../form/stage";
@@ -60,11 +60,12 @@ export function WallView({
   wall,
   photos,
 }: {
-  wall: Pick<WallSnapshot, "state" | "layout" | "projectName" | "cards">;
+  wall: Pick<WallSnapshot, "state" | "layout" | "theme" | "projectName" | "cards">;
   /** Where the cards' photos are, by testimonial id. */
   photos: string;
 }) {
   const { cards } = wall;
+  const dark = wallIsDark(wall.theme);
   if (wall.state === "locked") {
     return (
       <p role="status" className="text-lg text-muted-foreground">
@@ -82,7 +83,7 @@ export function WallView({
   if (wall.layout === "single") {
     const [card] = cards;
     return card ? (
-      <WallCard card={card} photos={photos} className="mx-auto w-full max-w-[560px]" />
+      <WallCard card={card} photos={photos} dark={dark} className="mx-auto w-full max-w-[560px]" />
     ) : null;
   }
   return (
@@ -90,7 +91,7 @@ export function WallView({
       {wall.layout === "carousel" ? (
         <WallCarousel label={`Testimonials for ${wall.projectName}`}>
           {cards.map((c) => (
-            <WallCard key={c.id} card={c} photos={photos} />
+            <WallCard key={c.id} card={c} photos={photos} dark={dark} />
           ))}
         </WallCarousel>
       ) : (
@@ -100,7 +101,7 @@ export function WallView({
         >
           {cards.map((c) => (
             <li key={c.id} className="mb-4 break-inside-avoid">
-              <WallCard card={c} photos={photos} />
+              <WallCard card={c} photos={photos} dark={dark} />
             </li>
           ))}
         </ul>

@@ -108,6 +108,11 @@ export default function Privacy() {
           Some forms keep answers you haven't sent yet in your own browser, for up to a week, so you
           don't lose them if you close the page. They reach us only when you send the form.
         </p>
+        <p>
+          A testimonial wall that shows a post from X loads that post's card from X, so X receives
+          your IP address and what browser you use, and may set its own cookies. We ask X not to use
+          that visit for ads. Walls without a post from X load nothing from it.
+        </p>
       </Section>
 
       <Section title="How long we keep it">
