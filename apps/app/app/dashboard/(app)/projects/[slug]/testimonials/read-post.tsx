@@ -1,6 +1,6 @@
 "use client";
 
-import { isBlueskyPost } from "@papertwig/core/bluesky-post";
+import { isReadablePost } from "@papertwig/core/read-post";
 import { initialsOf } from "@papertwig/core/testimonial";
 import { postLink, type ReadPostResponse } from "@papertwig/core/testimonial-post";
 import { PlatformMark } from "@papertwig/ui/platform-mark";
@@ -8,7 +8,7 @@ import { VerifiedMark } from "@papertwig/ui/verified-mark";
 import { useEffect, useState } from "react";
 import { postedDay } from "./post-source";
 
-// A Bluesky post filled in from its link (Phase 10). It is shown, not put into fields:
+// A Bluesky or X post filled in from its link (Phase 10). It is shown, not put into fields:
 // nobody can change it. The server reads it again when it is added.
 
 /** Typing a link shouldn't ask for each letter. */
@@ -16,15 +16,15 @@ const WAIT_MS = 400;
 type Read = { link: string; answer: ReadPostResponse };
 
 /**
- * What Bluesky says of the link: null for a link that isn't a Bluesky post, "reading" until
- * it answers. `again` asks once more.
+ * What its platform says of the link: null for a post we can't read (typed in instead),
+ * "reading" until it answers. `again` asks once more.
  */
 export function useReadPost(raw: string): {
   post: ReadPostResponse | "reading" | null;
   again: () => void;
 } {
   const link = postLink(raw)?.url ?? "";
-  const readable = isBlueskyPost(link);
+  const readable = isReadablePost(link);
   const [read, setRead] = useState<Read | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `read` cleared by again() asks again
   useEffect(() => {
@@ -83,10 +83,15 @@ export function FilledPost({ post }: { post: Extract<ReadPostResponse, { ok: tru
         </span>
       </figcaption>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-muted-foreground">
-        <PlatformMark platform="bluesky" />
+        <PlatformMark platform={post.platform} />
         <time dateTime={post.postedOn}>{postedDay(post.postedOn)}</time>
-        <VerifiedMark platform="bluesky" />
+        <VerifiedMark platform={post.platform} />
       </p>
+      {post.platform === "x" ? (
+        <p className="text-[0.8125rem] text-muted-foreground">
+          Your walls show X’s own card, with their photo.
+        </p>
+      ) : null}
     </figure>
   );
 }

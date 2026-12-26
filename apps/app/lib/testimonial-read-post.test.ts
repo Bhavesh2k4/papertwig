@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { type AddPostDeps, handleAddPost } from "./testimonial-add.ts";
 import { handleReadPost } from "./testimonial-read-post.ts";
 
-// Phase 10: a Bluesky post shown before it is added, and added as Bluesky has it whatever
-// the browser sent. Bluesky is a stand-in.
+// Phase 10: a Bluesky or X post shown before it is added, and added as its platform has it
+// whatever the browser sent. Both are stand-ins.
 
 const ORIGIN = "https://app.papertwig.test";
 const KEY = "0190a000-0000-7000-8000-000000000002";
@@ -61,6 +61,7 @@ describe("reading a post before it is added", () => {
       body: {
         ok: true,
         post: {
+          platform: "bluesky",
           text: "Papertwig saved me a week.",
           name: "Ada Lovelace",
           handle: "@ada.example",
@@ -102,7 +103,7 @@ describe("adding a post that was filled in", () => {
       add: vi.fn<AddPostDeps["add"]>(async () => ({ ok: true, stored: true })),
     };
   }
-  function add(d: ReturnType<typeof deps>, values: Record<string, string>) {
+  function add(d: AddPostDeps, values: Record<string, string>) {
     const form = new FormData();
     for (const [k, v] of Object.entries({ filled: "yes", submitKey: KEY, ...values })) {
       form.set(k, v);
@@ -144,6 +145,37 @@ describe("adding a post that was filled in", () => {
     );
   });
 
+  it("stores an X post as X has it, with no photo", async () => {
+    const link = "https://x.com/ada/status/123";
+    const d = {
+      ...deps(),
+      fetch: vi.fn(async () =>
+        Response.json({
+          url: link,
+          author_name: "Ada Lovelace",
+          html: `<blockquote class="twitter-tweet"><p lang="en" dir="ltr">Saved me a week.</p>&mdash; Ada Lovelace (@ada) <a href="${link}">December 20, 2026</a></blockquote>`,
+        }),
+      ),
+    };
+    const res = await add(d, { link: `${link}?s=20`, permission: "yes", text: "Made up!" });
+    expect(res.status).toBe(201);
+    expect(d.add).toHaveBeenCalledWith(
+      {
+        id: "t-1",
+        platform: "x",
+        url: link,
+        text: "Saved me a week.",
+        name: "Ada Lovelace",
+        handle: "@ada",
+        postedOn: "2026-12-20",
+        version: "123",
+        avatar: null,
+      },
+      KEY,
+    );
+    expect(d.putAvatar).not.toHaveBeenCalled();
+  });
+
   it("needs the permission tick", async () => {
     const d = deps();
     const res = await add(d, { link: LINK });
@@ -157,7 +189,7 @@ describe("adding a post that was filled in", () => {
     for (const [fetch, link, status] of [
       [bluesky({ posts: [] }), LINK, 400],
       [bluesky({ status: 500 }), LINK, 503],
-      [bluesky(), "https://x.com/ada/status/1", 400],
+      [bluesky(), "https://www.linkedin.com/posts/ada_activity-1", 400],
     ] as const) {
       const d = deps(fetch);
       const res = await add(d, { link, permission: "yes" });

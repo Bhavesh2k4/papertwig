@@ -11,7 +11,7 @@ import {
   canTypeInstead,
   PLATFORM_NAMES,
   postLink,
-  READ_POST_ERRORS,
+  readPostError,
 } from "@papertwig/core/testimonial-post";
 import { Button } from "@papertwig/ui/components/button";
 import { Input } from "@papertwig/ui/components/input";
@@ -23,8 +23,8 @@ import { NOT_SENT, Permission, send } from "./own-testimonials";
 import { PostField, TypedPostFields } from "./post-fields";
 import { FilledPost, useReadPost } from "./read-post";
 
-// A social post as a testimonial (Phase 8 slice 6): its link first. A Bluesky post is then
-// filled in from Bluesky (Phase 10); any other is typed in: the words as posted, the name,
+// A social post as a testimonial (Phase 8 slice 6): its link first. A Bluesky or X post is
+// then filled in from there (Phase 10); any other is typed in: the words as posted, the name,
 // an optional handle and photo, and the date. Either way with the owner's permission tick.
 // The route checks everything again.
 
@@ -92,7 +92,7 @@ export function AddPostForm({ projectId }: { projectId: string }) {
                 : `A post on ${PLATFORM_NAMES[found.platform]}`}
             </span>
           ) : (
-            "From X, LinkedIn, Reddit, Bluesky, Threads or Product Hunt. A Bluesky post is filled in for you."
+            "From X, LinkedIn, Reddit, Bluesky, Threads or Product Hunt. Posts on X and Bluesky are filled in for you."
           )
         }
       >
@@ -114,10 +114,10 @@ export function AddPostForm({ projectId }: { projectId: string }) {
           />
         )}
       </PostField>
-      {unread ? (
+      {found && unread ? (
         <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
           <p>
-            {READ_POST_ERRORS[unread]}
+            {readPostError(unread, found.platform)}
             {typed ? " You can type it in below, without the Verified mark." : null}
           </p>
           {unread === "unavailable" ? (

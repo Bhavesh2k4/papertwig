@@ -221,6 +221,16 @@ export function prepareAvatar(bytes: Uint8Array):
   return { ok: true, avatar: { bytes: stripped, contentType } };
 }
 
+/** The name up to TESTIMONIAL_NAME_MAX, without cutting an emoji in half. */
+export function shortName(name: string): string {
+  let short = "";
+  for (const letter of name) {
+    if (short.length + letter.length > TESTIMONIAL_NAME_MAX) break;
+    short += letter;
+  }
+  return short;
+}
+
 /** The initials shown when there is no avatar: up to two, from the first and last words. */
 export function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);

@@ -16,8 +16,8 @@ export function postsGoneEmail(input: {
   const one = count === 1;
   const lines = [
     one
-      ? `A Bluesky post in ${project} is gone or was changed, so we took it off your walls.`
-      : `${count} Bluesky posts in ${project} are gone or were changed, so we took them off your walls.`,
+      ? `A social post in ${project} is gone or was changed, so we took it off your walls.`
+      : `${count} social posts in ${project} are gone or were changed, so we took them off your walls.`,
     one
       ? "It’s still in your testimonials, for you to delete. If the post comes back as it was, so will the testimonial."
       : "They’re still in your testimonials, for you to delete. If a post comes back as it was, so will the testimonial.",

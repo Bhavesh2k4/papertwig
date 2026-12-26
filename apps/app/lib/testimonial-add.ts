@@ -23,7 +23,7 @@ import {
   addPostFields,
   addPostProblems,
   filledPostFields,
-  READ_POST_ERRORS,
+  readPostError,
 } from "@papertwig/core/testimonial-post";
 import { filePart, readMultipart, textFields } from "@papertwig/core/upload";
 import type { AddTestimonialsResult, NewTestimonial } from "@papertwig/db/testimonial";
@@ -40,8 +40,8 @@ import { type ReadPostDeps, readPostAndPhoto } from "./testimonial-read-post.ts"
 // permission tick, then the photo (type by its bytes, metadata removed) or the CSV (every
 // row checked). A photo goes to R2 before the row and is removed again if no row is stored.
 //
-// Slice 6: a social post, the same way with its link. A Bluesky post is read from Bluesky
-// here (testimonial-read-post.ts), whatever the browser sent; any other is as the owner
+// Slice 6: a social post, the same way with its link. A Bluesky or X post is read there
+// (testimonial-read-post.ts), whatever the browser sent; any other is as the owner
 // typed it, and its link is only parsed (core postLink).
 
 export type OwnerTestimonialDeps = {
@@ -201,7 +201,7 @@ async function filledPost(form: FormData, deps: AddPostDeps): Promise<PostToAdd 
   }
   const read = await readPostAndPhoto(deps, fields.data.link.url);
   if (!read.ok) {
-    const message = READ_POST_ERRORS[read.problem];
+    const message = readPostError(read.problem, fields.data.link.platform);
     return [read.problem === "unavailable" ? 503 : 400, message, { link: message }];
   }
   const { photo: _, ...post } = read.post;

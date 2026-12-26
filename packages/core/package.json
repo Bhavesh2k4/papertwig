@@ -58,6 +58,7 @@
     "./project-rules": "./src/project-rules.ts",
     "./qr": "./src/qr.ts",
     "./qr-rules": "./src/qr-rules.ts",
+    "./read-post": "./src/read-post.ts",
     "./release": "./src/release.ts",
     "./response-export": "./src/response-export.ts",
     "./self-visit": "./src/self-visit.ts",
@@ -83,7 +84,9 @@
     "./waitlist-status": "./src/waitlist-status.ts",
     "./webhook": "./src/webhook.ts",
     "./webhook-rules": "./src/webhook-rules.ts",
-    "./webhook-verify": "./src/webhook-verify.ts"
+    "./webhook-verify": "./src/webhook-verify.ts",
+    "./x-embed": "./src/x-embed.ts",
+    "./x-post": "./src/x-post.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

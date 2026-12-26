@@ -15,10 +15,10 @@ const SOURCE: Record<TestimonialSource, string | null> = {
   response: "From a form response",
   social: null,
 };
-const GONE: Record<PostGone, string> = {
-  deleted: "No longer on Bluesky, so it’s on no wall.",
-  changed: "Changed by its author, so it’s on no wall.",
-  hidden: "Its author hid it from signed-out people, so it’s on no wall.",
+const GONE: Record<PostGone, (on: string) => string> = {
+  deleted: (on) => `No longer on ${on}, so it’s on no wall.`,
+  changed: () => "Changed by its author, so it’s on no wall.",
+  hidden: () => "Its author no longer shows it to everyone, so it’s on no wall.",
 };
 /** "20 Dec", with the year when it is not this one: a day, the same in every time zone. */
 export function postedDay(on: string): string {
@@ -65,7 +65,9 @@ export function Source({ t }: { t: OwnerTestimonial }) {
 /** Why a Verified post came off the walls (Phase 10), or nothing. */
 export function Gone({ t }: { t: OwnerTestimonial }) {
   return t.post?.gone ? (
-    <p className="text-[0.8125rem] font-medium text-destructive">{GONE[t.post.gone]}</p>
+    <p className="text-[0.8125rem] font-medium text-destructive">
+      {GONE[t.post.gone](PLATFORM_NAMES[t.post.platform])}
+    </p>
   ) : null;
 }
 

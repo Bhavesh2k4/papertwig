@@ -11,6 +11,7 @@ import {
   WallSettings,
   WallSlug,
   wallAncestors,
+  wallIsDark,
   wallProblems,
   wallReviews,
   wallShows,
@@ -105,6 +106,13 @@ describe("wallTheme", () => {
     expect(wallTheme("plain")).toBeUndefined();
     expect(wallTheme("sand")).toEqual({ background: "#f6efe1", button: "#9a3412", font: "lora" });
     expect(wallTheme("nope")).toBeUndefined();
+  });
+});
+
+describe("wallIsDark", () => {
+  it("is true only for looks with light words", () => {
+    expect(["midnight", "forest", "cobalt"].map(wallIsDark)).toEqual([true, true, true]);
+    expect(["plain", "sand", "mint", "nope"].map(wallIsDark)).toEqual([false, false, false, false]);
   });
 });
 

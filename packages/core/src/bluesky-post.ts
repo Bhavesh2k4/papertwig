@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TESTIMONIAL_NAME_MAX } from "./testimonial.ts";
+import { shortName } from "./testimonial.ts";
 import {
   addPostFields,
   FIRST_POST_DAY,
@@ -7,8 +7,8 @@ import {
   POST_URL_MAX,
   type PostGone,
   postLink,
-  type ReadPost,
   type ReadPostProblem,
+  type ReadPostResult,
 } from "./testimonial-post.ts";
 
 // A Bluesky post read from its link (Phase 10; owner, 2026-12-26), so the words, name, date
@@ -92,7 +92,7 @@ export async function readBlueskyPost(
   fetch: BlueskyFetch,
   url: string,
   now: Date,
-): Promise<{ ok: true; post: ReadPost } | { ok: false; problem: ReadPostProblem }> {
+): Promise<ReadPostResult> {
   const refuse = (problem: ReadPostProblem) => ({ ok: false, problem }) as const;
   const at = parts(url);
   if (!at) return refuse("not_found");
@@ -120,7 +120,7 @@ function asTestimonial(
   { cid, author, record, indexedAt }: Post,
   url: string,
   now: Date,
-): { ok: true; post: ReadPost } | { ok: false; problem: ReadPostProblem } {
+): ReadPostResult {
   // The author's app writes createdAt, so one later than Bluesky saw it, or from before
   // there were social posts, is not believed.
   const written = Date.parse(record.createdAt);
@@ -140,16 +140,6 @@ function asTestimonial(
     ? author.avatar.replace("/img/avatar/", "/img/avatar_thumbnail/")
     : null;
   return { ok: true, post: { platform: "bluesky", url, ...read.data, version: cid, photo } };
-}
-
-/** The name up to TESTIMONIAL_NAME_MAX, without cutting an emoji in half. */
-function shortName(name: string): string {
-  let short = "";
-  for (const letter of name) {
-    if (short.length + letter.length > TESTIMONIAL_NAME_MAX) break;
-    short += letter;
-  }
-  return short;
 }
 
 /** The author's photo (128 pixels) from `ReadPost.photo`; null when it can't be had. */

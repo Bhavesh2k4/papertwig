@@ -8,10 +8,10 @@ import {
 } from "./testimonial.ts";
 
 // A social post as a testimonial (Phase 8 slice 6). The owner gives its link, on the
-// platform's own host, and ticks that they have permission to show it. A Bluesky post is
-// then read from Bluesky (bluesky-post.ts), carries the Verified mark and is checked daily;
-// for the other platforms the owner types the words, name, handle and date, and there is no
-// mark. A post has no rating.
+// platform's own host, and ticks that they have permission to show it. A Bluesky or X post is
+// then read there (read-post.ts), carries the Verified mark and is checked daily; for the
+// other platforms the owner types the words, name, handle and date, and there is no mark. A
+// post has no rating.
 
 export const SOCIAL_PLATFORMS = [
   "x",
@@ -85,10 +85,10 @@ export function postLink(raw: string): PostLink | null {
 /** Why a post read before is off the walls: gone, edited, or shown only to signed-in people. */
 export const POST_GONE = ["deleted", "changed", "hidden"] as const;
 export type PostGone = (typeof POST_GONE)[number];
-/** The post's fingerprint on its platform (Bluesky's `cid`); another one is another text. */
+/** What the check asks by: Bluesky's `cid`, where another is another text, or X's post id. */
 export const POST_VERSION_MAX = 200;
 
-/** A post as its platform gave it. `photo` is the author's, at the platform. */
+/** A post as its platform gave it. `photo` is the author's, at the platform (X gives none). */
 export type ReadPost = PostLink & {
   text: string;
   name: string;
@@ -99,12 +99,20 @@ export type ReadPost = PostLink & {
 };
 
 export type ReadPostProblem = "not_found" | "hidden" | "no_words" | "unavailable";
-export const READ_POST_ERRORS: Record<ReadPostProblem, string> = {
-  not_found: "We can’t find this post on Bluesky. Check the link.",
-  no_words: "This post has no words to show.",
-  hidden: "Its author shows it only to people signed in to Bluesky, so we can’t read it.",
-  unavailable: "Bluesky isn’t answering right now.",
-};
+export type ReadPostResult = { ok: true; post: ReadPost } | { ok: false; problem: ReadPostProblem };
+export function readPostError(problem: ReadPostProblem, platform: SocialPlatform): string {
+  const on = PLATFORM_NAMES[platform];
+  switch (problem) {
+    case "not_found":
+      return `We can’t find this post on ${on}. Check the link.`;
+    case "no_words":
+      return "This post has no words to show.";
+    case "hidden":
+      return `Its author doesn’t show it to everyone on ${on}, so we can’t read it.`;
+    case "unavailable":
+      return `${on} isn’t answering right now.`;
+  }
+}
 /** When the owner may type the post in instead: it is there, or may be. */
 export const canTypeInstead = (problem: ReadPostProblem) =>
   problem === "hidden" || problem === "unavailable";
@@ -118,7 +126,10 @@ export const ReadPostInput = z.object({
   }),
 });
 export type ReadPostResponse =
-  | { ok: true; post: Pick<ReadPost, "text" | "name" | "handle" | "postedOn" | "photo"> }
+  | {
+      ok: true;
+      post: Pick<ReadPost, "platform" | "text" | "name" | "handle" | "postedOn" | "photo">;
+    }
   | { ok: false; problem: ReadPostProblem };
 
 // Payload of `testimonial.posts_gone`: posts that came off a project's walls, for the email.

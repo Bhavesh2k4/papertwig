@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { relativeLuminance } from "./contrast.ts";
 import { embedSiteSource } from "./embed-sites.ts";
 import { THEME_PRESETS } from "./form-look.ts";
-import type { FormTheme } from "./form-theme.ts";
+import { type FormTheme, themeColours } from "./form-theme.ts";
 import { NAME_MAX, SLUG_PATTERN, suggestProjectSlug } from "./project-rules.ts";
 import type { AvatarType } from "./testimonial.ts";
 import { TAGS_MAX, testimonialTag } from "./testimonial-organise.ts";
@@ -42,6 +43,12 @@ export const WALL_THEMES = ["plain", ...THEME_PRESETS.map((p) => p.key)] as cons
 /** The form theme a wall's look stands for; undefined for the plain look. */
 export function wallTheme(key: string): FormTheme | undefined {
   return THEME_PRESETS.find((p) => p.key === key)?.look;
+}
+
+/** Whether a wall's look has light words on dark paper: X's card comes in the two. */
+export function wallIsDark(key: string): boolean {
+  const words = themeColours(wallTheme(key))?.foreground;
+  return words !== undefined && relativeLuminance(words) > 0.5;
 }
 
 export const WALL_ERRORS = {

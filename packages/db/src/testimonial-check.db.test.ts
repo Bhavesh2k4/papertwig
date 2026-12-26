@@ -103,18 +103,22 @@ describe("postsToCheck", () => {
     const approved = await post(a);
     await post(a, "rejected");
     await post(a, "approved", null);
-    expect(await postsToCheck(db, new Date(), 10)).toEqual([]);
-    const due = await postsToCheck(db, tomorrow(), 10);
+    expect(await postsToCheck(db, "bluesky", new Date(), 10)).toEqual([]);
+    const due = await postsToCheck(db, "bluesky", tomorrow(), 10);
     expect(due.map((d) => d.id)).toEqual([waiting, approved]);
     expect(due[0]).toEqual({
       id: waiting,
       url: `https://bsky.app/profile/did:plc:ada/post/${waiting}`,
       version: "bafy1",
     });
-    expect(await postsToCheck(db, tomorrow(), 1)).toHaveLength(1);
+    expect(await postsToCheck(db, "bluesky", tomorrow(), 1)).toHaveLength(1);
+    // Each platform's own.
+    expect(await postsToCheck(db, "x", tomorrow(), 10)).toEqual([]);
     // Looked at: not again until another day has passed.
     await savePostChecks(db, key, [{ id: waiting, gone: null }], tomorrow());
-    expect((await postsToCheck(db, tomorrow(), 10)).map((d) => d.id)).toEqual([approved]);
+    expect((await postsToCheck(db, "bluesky", tomorrow(), 10)).map((d) => d.id)).toEqual([
+      approved,
+    ]);
   });
 });
 

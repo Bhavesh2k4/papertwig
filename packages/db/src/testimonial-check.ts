@@ -1,4 +1,4 @@
-import type { PostGone, PostsGonePayload } from "@papertwig/core/testimonial-post";
+import type { PostGone, PostsGonePayload, SocialPlatform } from "@papertwig/core/testimonial-post";
 import { and, asc, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import { type Db, insertResolvedOutbox } from "./outbox.ts";
 import { project } from "./schema/project.ts";
@@ -6,22 +6,27 @@ import { testimonial } from "./schema/testimonial.ts";
 import { queueProjectWalls } from "./wall-build.ts";
 
 // The daily look at posts read from their platform (Phase 10; jobs post-check.ts asks
-// Bluesky). Job code, not a tenant repository: each workspace comes from the stored row,
+// Bluesky and X). Job code, not a tenant repository: each workspace comes from the stored row,
 // never from input.
 
 const CHECK_AFTER_MS = 24 * 3600_000;
 
 export type PostToCheck = { id: string; url: string; version: string };
 
-/** Verified posts, waiting or approved, not looked at for a day: the longest first. */
-export async function postsToCheck(db: Db, now: Date, limit: number): Promise<PostToCheck[]> {
+/** A platform's Verified posts, waiting or approved, not looked at for a day: the longest first. */
+export async function postsToCheck(
+  db: Db,
+  platform: SocialPlatform,
+  now: Date,
+  limit: number,
+): Promise<PostToCheck[]> {
   const rows = await db
     .select({ id: testimonial.id, url: testimonial.postUrl, version: testimonial.postVersion })
     .from(testimonial)
     .where(
       and(
         isNotNull(testimonial.postVersion),
-        eq(testimonial.platform, "bluesky"),
+        eq(testimonial.platform, platform),
         inArray(testimonial.status, ["pending", "approved"]),
         lt(testimonial.postCheckedAt, new Date(now.getTime() - CHECK_AFTER_MS)),
       ),

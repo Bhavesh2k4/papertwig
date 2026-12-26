@@ -535,7 +535,7 @@ async function runDomainCheck(db: Db): Promise<void> {
 function runPostsCheck(db: Db, key: CryptoKey, later: Later): Promise<void> {
   const now = new Date();
   return checkPosts({
-    due: (limit) => postsToCheck(db, now, limit),
+    due: (platform, limit) => postsToCheck(db, platform, now, limit),
     fetch: (url, init) => fetch(url, init),
     save: (checks) => savePostChecks(db, key, checks, now),
     later,
