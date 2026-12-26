@@ -99,6 +99,8 @@ const OPEN: Record<string, string[]> = {
     "removeCategoryAction",
     "setIdeaStatusAction",
   ],
+  // The blocks around the board (Phase 10): members too, as its switches (owner, 2026-12-26).
+  "dashboard/(app)/projects/[slug]/feedback/board-page-actions.ts": ["saveBoardPageAction"],
   // The owner's tools on an idea (slice 3): everyday moderation too (owner, 2026-12-18).
   "dashboard/(app)/projects/[slug]/feedback/idea-actions.ts": [
     "setReplyAction",
@@ -152,6 +154,8 @@ const OPEN: Record<string, string[]> = {
   "api/projects/[projectId]/testimonials/route.ts": ["POST"],
   // The logo on the page that collects them (Phase 10).
   "api/projects/[projectId]/testimonials/logo/route.ts": ["POST", "DELETE"],
+  // A logo or a banner's picture on the feedback board (Phase 10).
+  "api/projects/[projectId]/feedback/image/route.ts": ["POST"],
   "api/projects/[projectId]/testimonials/import/route.ts": ["POST"],
   "api/projects/[projectId]/testimonials/post/route.ts": ["POST"],
   // Reading a public post before adding it (Phase 10): nothing of the workspace is touched.

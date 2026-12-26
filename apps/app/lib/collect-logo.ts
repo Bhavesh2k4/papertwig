@@ -17,10 +17,14 @@ import { filePart, readMultipart } from "@papertwig/core/upload";
 // passed in, so it is tested without Workers. The file goes to R2 before the row, and
 // whichever of the old and new one is no longer used is deleted.
 
+type Problem = "invalid" | "logoPlan" | "logoSize" | "logoType" | "notFound";
+
 export type CollectLogoDeps = {
   /** The app's own origin: another site cannot post through the owner's browser. */
   origin: string;
   plan: PlanKey;
+  /** What to say, when it is a picture for something else (the feedback board's page). */
+  errors?: Record<Problem, string>;
   newId: () => string;
   put: (id: string, file: Avatar) => Promise<void>;
   remove: (id: string) => Promise<void>;
@@ -36,18 +40,16 @@ export async function handleSetCollectLogo(
   request: Request,
   deps: CollectLogoDeps,
 ): Promise<Response> {
-  if (request.headers.get("origin") !== deps.origin) return refuse(403, COLLECT_ERRORS.invalid);
-  if (!hasFeature(deps.plan, "logo")) return refuse(403, COLLECT_ERRORS.logoPlan);
+  const errors = deps.errors ?? COLLECT_ERRORS;
+  if (request.headers.get("origin") !== deps.origin) return refuse(403, errors.invalid);
+  if (!hasFeature(deps.plan, "logo")) return refuse(403, errors.logoPlan);
   const form = await readMultipart(request, SUBMIT_TESTIMONIAL_BODY_BYTES);
-  if (form === "too_big") return refuse(413, COLLECT_ERRORS.logoSize);
+  if (form === "too_big") return refuse(413, errors.logoSize);
   const bytes = form && (await filePart(form, "file"));
-  if (!bytes) return refuse(400, COLLECT_ERRORS.invalid);
+  if (!bytes) return refuse(400, errors.invalid);
   const file = prepareAvatar(bytes);
   if (!file.ok) {
-    return refuse(
-      400,
-      file.problem === "avatarSize" ? COLLECT_ERRORS.logoSize : COLLECT_ERRORS.logoType,
-    );
+    return refuse(400, file.problem === "avatarSize" ? errors.logoSize : errors.logoType);
   }
   const id = deps.newId();
   await deps.put(id, file.avatar);
@@ -60,7 +62,7 @@ export async function handleSetCollectLogo(
   }
   if (!saved.ok) {
     await deps.remove(id);
-    return refuse(404, COLLECT_ERRORS.notFound);
+    return refuse(404, errors.notFound);
   }
   if (saved.old) await deps.remove(saved.old);
   return reply(201, { ok: true, id });

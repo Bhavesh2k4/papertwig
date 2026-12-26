@@ -13,7 +13,7 @@ export function FeedbackNav({
   children,
 }: {
   base: string;
-  current: "ideas" | "waiting" | "collect" | "changelog" | "settings";
+  current: "ideas" | "waiting" | "collect" | "page" | "changelog" | "settings";
   counts: Record<IdeaGroup, number>;
   children?: ReactNode;
 }) {
@@ -21,6 +21,7 @@ export function FeedbackNav({
     { key: "ideas", label: "Ideas", href: base, n: counts.public },
     { key: "waiting", label: "Waiting", href: `${base}?show=pending`, n: counts.pending },
     { key: "collect", label: "Collect", href: `${base}?tab=collect` },
+    { key: "page", label: "Page", href: `${base}?tab=page` },
     { key: "changelog", label: "Changelog", href: `${base}?tab=changelog` },
     { key: "settings", label: "Settings", href: `${base}?tab=settings` },
   ] as const;
