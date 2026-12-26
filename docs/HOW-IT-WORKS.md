@@ -272,22 +272,23 @@ Three tabs: **Testimonials**, **Collect** and **Walls**.
   page says how many, and they show after an upgrade or as others are deleted. An import must fit whole: past the limit it says how many more fit. A project locked
   after a downgrade shows the page but takes none, by form, hand or import.
 
-- **Walls** (the **Walls** tab beside **Testimonials**; owner and members): a wall
-  shows approved testimonials on a page of their own and on the owner's site. **New
-  wall**: a name, its address (`<project>.papertwig.link/testimonials/<address>`, made
-  from the name until typed), a layout (**Wall**: columns of cards; **Carousel**: one row
-  moved with **Previous** and **Next**, never by itself; **Single testimonial**: the
-  newest that fits), a look (plain or a form theme), which testimonials (**All approved
-  testimonials**; **By tag or rating**: any of the chosen tags, at least the chosen
-  stars, which leaves posts out; **Picked by hand**: up to 100 of the approved ones) and
-  the sites that may embed it (none listed: any site). Up to 20 walls a project, on every
-  plan. Its page shows **Open the wall**, **Put it on your site** (the snippet to
-  paste, with **Copy**) and **Views** for the last 7 and 30 days; the list shows each
-  wall's last 30 days. **Delete wall…** asks first. Changes show within a minute.
-  Changing the address moves the wall; the old address stops working. Renaming the
-  project renames it on its walls and board within a minute.
+- **Walls** (the **Walls** tab; owner and members): a wall shows approved testimonials on a page
+  of their own and on the owner's site. The list shows each wall as a small picture, what it shows
+  and its views in 30 days. **New wall** asks only for a name, which also makes its address
+  (`<project>.papertwig.link/testimonials/<address>`; a second "Home page" gets `home-page-2`), and
+  opens the wall showing every approved testimonial. Up to 20 a project, on every plan.
+- **A wall's settings** sit beside the wall itself, drawn as visitors get it, for a computer or a
+  phone. They save by themselves: the name; **Show** (**All**; **By tag**: any of the chosen tags, at
+  least the chosen stars, which leaves posts out; **By hand**: up to 100 ticked); **Layout** (**Wall**:
+  columns; **Carousel**: one row moved with Previous and Next, never by itself; **Single**: the newest
+  that fits); **Look** (the default or any of the forms' 11 themes). While nothing is chosen under By
+  tag or By hand, it says so and the public wall stays as it was. **Embed** has the code to paste and
+  the sites that may use it (none listed: any site); **Open** opens the page. Changes show within a
+  minute.
+- **Address** has its own **Change** button: the old link and code stop working. **Delete wall…** asks
+  first. Renaming the project renames it on its walls and board within a minute.
 - **Wall views:** each load of a wall's page, hosted or embedded, counts once, toward the
-  plan's views a month too. **Open the wall** marks that browser as the owner's, so the
+  plan's views a month too. **Open** marks that browser as the owner's, so the
   owner's own visits do not count. Rolled up once an hour, in UTC days; approximate. A
   locked wall counts nothing.
 - **A wall's page** (a visitor): each card has the words, stars (not for a post), photo

@@ -363,7 +363,10 @@ lands in that tool after sign-in.
   beside them. "Add" in the top bar opens each form in a side panel. Collect is one frame: the switch,
   the link, "Saved" and Open on its strip; settings in 400px on the left, and the page as visitors get
   it on the right, staying in view. Writing the thank-you shows the thank-you. Page and preview are the
-  same parts (`packages/ui` `collect-page.tsx`).
+  same parts (`packages/ui` `collect-page.tsx`). Walls is a frame of rows, each with a small picture of
+  the wall in its look; opening one is laid out as Collect is (settings 360px), with the wall drawn from
+  the public page's own parts (`packages/ui` `wall/`). With less than 640px of room, the computer
+  preview is drawn smaller rather than in one column.
 - A setting the plan lacks has a small "Upgrade" link to Settings › Plan and usage, never a plan's
   name (owner, 2026-12-25); a member, who cannot change the plan, reads "Paid plans". What is not
   built yet says "Coming soon".
@@ -379,10 +382,11 @@ lands in that tool after sign-in.
 - Customer logo and one brand colour. Compute a readable text colour for it.
 - Large touch targets (44px), Enter to continue in step mode, visible progress.
 - Badge is small and quiet. No other advertising.
-- Testimonial walls (Phase 8 slice 7) take a form theme's look. A card: stars (none for a
+- Testimonial walls (Phase 8 slice 7) take any form theme's look, stars in its button colour. A card: stars (none for a
   post), the words, then photo or initials, name and role or handle; a post adds its
   platform's small mark, the date and "View on X ↗", never the platform's colours or
-  layout. Wall: CSS columns (one, two at 640px, three at 1024px). Carousel: a snapping
+  layout. Wall: CSS columns, by the wall's own width (one, two from 592px, three from 976px: a
+  640px and a 1024px window). Carousel: a snapping
   row that scrolls by touch, keys or Previous and Next, never by itself, no motion with
   reduced motion. Single: one centred card. A video (slice 8) comes first: a 16:9 muted
   panel with a round primary play button, "Play video" and "on YouTube", the player in

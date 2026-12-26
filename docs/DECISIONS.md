@@ -19,6 +19,12 @@ Newest first. Format: date, decision, why, what would make us change it.
   feature as a form's logo, and its file goes with the project's testimonials' photos.
 - An answer to a question its owner has switched off is dropped, not refused: the visitor's page may
   have been open since before.
+- **Owner's pick for Walls, from three:** a list, and a wall's settings beside the wall, as Collect is.
+  Walls now take all 11 form themes, not the first four, so the choice is the same everywhere.
+- A new wall asks for a name and nothing else. Its address is made from it once and then changes only by
+  its own button, because a wall that moved while its name was typed would break the owner's site.
+- By tag or By hand with nothing chosen is not saved: saving it would empty the wall on the owner's site.
+- The figure for the last 7 days is gone from a wall's page; 30 days is what the picked design shows.
 
 ## 2026-12-26: Every question type gone through, and the loading screen (Phase 10)
 

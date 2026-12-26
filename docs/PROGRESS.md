@@ -39,14 +39,16 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
-## Phase 10: Testimonials, 2026-12-26 (under way, branch `testimonials-revamp`, not committed)
+## Phase 10: Testimonials, 2026-12-26 (under way, branch `testimonials-revamp`, not pushed)
 
 - Built, picked live by the owner: the list (cards or a row each, 24 a page, "Add" in side panels) and
-  Collect (the form's words, questions, theme and logo beside the page itself). Why: DECISIONS.
-  **Migration 0059** (`project.collect_page`, `collect_logo`) runs at the next deploy. No dependency.
-- Next, in this order: Walls; a post filled in from its link and the Verified mark (Bluesky, then X, for
+  Collect (the form's words, questions, theme and logo beside the page itself) and Walls (a list, and a
+  wall's settings beside the wall, in any form theme). Why: DECISIONS. **Migrations 0059**
+  (`project.collect_page`, `collect_logo`) **and 0060** (a wall's themes) run at the next deploy. No
+  dependency.
+- Next, in this order: a post filled in from its link and the Verified mark (Bluesky, then X, for
   which the owner opens an X developer account); Verified purchase (Stripe, then Dodo); invites by email.
-- Looked at at 390px and 1440px. `pnpm test` 2,753, `pnpm test:db` 786 and the testimonial browser tests
+- Looked at at 390px and 1440px. `pnpm test` 2,759, `pnpm test:db` 787 and the testimonial browser tests
   passed. **Not run yet:** the full `pnpm e2e`.
 
 ## Phase 10: a form's Build tab, 2026-12-26
