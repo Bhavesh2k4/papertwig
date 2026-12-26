@@ -124,11 +124,18 @@ test("the owner opens a board; an idea waits for approval, then shows without it
   await visitor.reload();
   const list = visitor.getByTestId("idea-list");
   await expect(list.getByRole("heading", { name: "Zapier integration" })).toBeVisible();
-  await expect(list.getByText("Someone")).toBeVisible();
   await expect(visitor.getByText("visitor@example.com")).toHaveCount(0);
-  await visitor.getByRole("link", { name: "Integrations" }).click();
+  // One tag: in the address, so a link to it opens the same list.
+  const tag = visitor.getByLabel("Tag");
+  await visitor.reload({ waitUntil: "networkidle" });
+  await tag.selectOption({ label: "Integrations" });
   await expect(visitor).toHaveURL(/\?category=/);
-  await expect(list.getByRole("heading", { name: "Zapier integration" })).toBeVisible();
+  await visitor.reload();
+  await expect(tag.locator("option:checked")).toHaveText("Integrations");
+  await list.getByRole("link", { name: "Zapier integration", exact: true }).click();
+  await expect(visitor.getByRole("heading", { name: "Zapier integration" })).toBeVisible();
+  await expect(visitor.getByText("Someone")).toBeVisible();
+  await expect(visitor.getByText("visitor@example.com")).toHaveCount(0);
 
   // Declined: off the board.
   await page.goto(`${feedback}`);
@@ -220,9 +227,11 @@ test("a vote counts once its emailed link is opened; that browser then votes in 
   // Remembered: taken back and given again in one click each, no email.
   await visitor.goto(board, { waitUntil: "networkidle" });
   await button.click();
+  await expect(button).toHaveAccessibleName("Vote for Dark mode, 0 votes");
   await expect(button).toHaveAttribute("aria-pressed", "false");
   await expect.poll(votes).toEqual([]);
   await button.click();
+  await expect(button).toHaveAccessibleName("Voted for Dark mode, 1 vote");
   await expect(button).toHaveAttribute("aria-pressed", "true");
   await expect(asking).toHaveCount(0);
   await expect.poll(votes).toEqual([{ confirmed: true }]);
@@ -284,16 +293,21 @@ test("ideas sort by top, new and trending; search; similar ideas and likely dupl
   const titles = () => list.getByRole("heading", { level: 3 }).allTextContents();
   // Top is the default; the pending idea is never shown.
   await expect.poll(titles).toEqual(["Zapier integration", "Export to CSV", "Dark mode"]);
-  const sorts = visitor.getByRole("navigation", { name: "Sort ideas" });
-  await sorts.getByRole("link", { name: "New" }).click();
+  const sort = visitor.getByLabel("Sort");
+  await sort.selectOption("New");
   await expect(visitor).toHaveURL(`${board}?sort=new`);
   await expect.poll(titles).toEqual(["Dark mode", "Export to CSV", "Zapier integration"]);
-  await sorts.getByRole("link", { name: "Trending" }).click();
+  // From the address, and still so after an idea's page and Back.
+  await visitor.goto(`${board}?sort=trending`, { waitUntil: "networkidle" });
   await expect.poll(titles).toEqual(["Zapier integration", "Export to CSV", "Dark mode"]);
-  await expect(sorts.getByRole("link", { name: "Trending" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  await sort.selectOption("New");
+  await list.getByRole("link", { name: "Dark mode", exact: true }).click();
+  await expect(visitor.getByRole("heading", { name: "Dark mode", level: 1 })).toBeVisible();
+  await visitor.goBack({ waitUntil: "networkidle" });
+  await expect(sort).toHaveValue("new");
+  await expect.poll(titles).toEqual(["Dark mode", "Export to CSV", "Zapier integration"]);
+  await sort.selectOption("Top");
+  await expect(visitor).toHaveURL(board);
 
   // Search in the page: a typo still finds it; nothing matching says so.
   const search = visitor.getByTestId("idea-search");
@@ -382,6 +396,8 @@ test("the owner replies, adds an idea and merges duplicates, each voter once", a
   await expect(page.getByTestId("idea-votes")).toHaveText("2 votes");
 
   const visitor = await visitBoard(context, board);
+  await expect(visitor.getByText("Replied", { exact: true })).toBeVisible();
+  await visitor.getByRole("link", { name: "Dark mode", exact: true }).click();
   const reply = visitor.getByTestId("idea-reply");
   await expect(reply).toContainText("Reply from Acme");
   await expect(reply).toContainText("Planned for May.");
@@ -397,7 +413,7 @@ test("the owner replies, adds an idea and merges duplicates, each voter once", a
   await ask.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(page.getByTestId("merged-into")).toContainText("Merged into Dark mode");
 
-  await visitor.reload({ waitUntil: "networkidle" });
+  await visitor.goto(board, { waitUntil: "networkidle" });
   const titles = visitor.getByTestId("idea-list").getByRole("heading", { level: 3 });
   await expect(titles).toHaveText(["Dark mode"]);
   await expect(visitor.getByTestId("vote-button")).toHaveAccessibleName(
@@ -429,10 +445,12 @@ test("the owner replies, adds an idea and merges duplicates, each voter once", a
     .filter({
       has: visitor.getByRole("heading", { name: "Offline mode" }),
     });
-  await expect(own).toContainText("Acme");
   await expect(own.getByTestId("vote-button")).toHaveAccessibleName(
     "Vote for Offline mode, 0 votes",
   );
+  await own.getByRole("link", { name: "Offline mode", exact: true }).click();
+  await expect(visitor.getByRole("heading", { name: "Offline mode", level: 1 })).toBeVisible();
+  await expect(visitor.getByRole("article")).toContainText("Acme");
 
   // Thirty more voters: a page at a time, and a search by name or email.
   await query(
