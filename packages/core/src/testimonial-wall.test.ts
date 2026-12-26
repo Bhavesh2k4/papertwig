@@ -171,7 +171,12 @@ describe("wallReviews", () => {
       card({ rating: 4 }),
       card({
         rating: null,
-        post: { platform: "x", url: "https://x.com/a/status/1", postedOn: "2026-12-01" },
+        post: {
+          platform: "x",
+          url: "https://x.com/a/status/1",
+          postedOn: "2026-12-01",
+          verified: false,
+        },
       }),
     ]) as {
       "@type": string;
@@ -195,7 +200,12 @@ describe("wallReviews", () => {
       wallReviews("Acme", [
         card({
           rating: null,
-          post: { platform: "reddit", url: "https://reddit.com/r/a", postedOn: "2026-12-01" },
+          post: {
+            platform: "reddit",
+            url: "https://reddit.com/r/a",
+            postedOn: "2026-12-01",
+            verified: false,
+          },
         }),
       ]),
     ).toBeNull();

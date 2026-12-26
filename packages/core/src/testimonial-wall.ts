@@ -164,7 +164,8 @@ export type WallCard = {
    * Worker's `/files/testimonial/<wall>/<id>` while the card is on this copy.
    */
   avatar: AvatarType | null;
-  post: { platform: SocialPlatform; url: string; postedOn: string } | null;
+  /** `verified`: read from the platform and checked daily; copies from before have none. */
+  post: { platform: SocialPlatform; url: string; postedOn: string; verified: boolean } | null;
   /** Slice 8: a YouTube or Loom video. */
   video: Video | null;
 };

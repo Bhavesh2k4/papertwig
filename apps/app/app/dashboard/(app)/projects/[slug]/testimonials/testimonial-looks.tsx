@@ -4,7 +4,7 @@ import type { OwnerTestimonial } from "@papertwig/db/testimonial";
 import { cn } from "@papertwig/ui/lib/utils";
 import { PlatformMark } from "@papertwig/ui/platform-mark";
 import { useState } from "react";
-import { Source, VideoSource } from "./post-source";
+import { Gone, Source, VideoSource } from "./post-source";
 import { Decide, type Doing, Face, More, Stars, Tags, Tick } from "./testimonial-parts";
 
 // The two looks of the Testimonials tab (owner's picks, 2026-12-26): cards, as visitors see
@@ -35,6 +35,7 @@ export function CardsLook({ rows, doing }: Props) {
             <p className="text-[0.9375rem] leading-relaxed text-pretty break-words whitespace-pre-line">
               {t.text}
             </p>
+            <Gone t={t} />
             {t.video ? <VideoSource video={t.video} /> : null}
             <div className="flex items-center gap-3">
               <Face t={t} />
@@ -95,6 +96,7 @@ export function ListLook({ rows, doing }: Props) {
                 {t.text}
               </span>
             </button>
+            <Gone t={t} />
             {t.video ? <VideoSource video={t.video} /> : null}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.8125rem] text-muted-foreground">
               <span className="flex min-w-0 items-center gap-2">

@@ -64,6 +64,7 @@ const post = (over: Partial<NewPost> = {}): NewPost => ({
   name: "Ada Lovelace",
   handle: "@ada",
   postedOn: "2026-12-20",
+  version: null,
   avatar: null,
   ...over,
 });

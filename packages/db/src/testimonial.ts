@@ -9,7 +9,7 @@ import {
   type TestimonialWithVideo,
 } from "@papertwig/core/testimonial";
 import { LISTED_TAGS, type TestimonialFilters } from "@papertwig/core/testimonial-organise";
-import type { SocialPlatform } from "@papertwig/core/testimonial-post";
+import type { PostGone, SocialPlatform } from "@papertwig/core/testimonial-post";
 import { type Video, videoOf } from "@papertwig/core/testimonial-video";
 import {
   and,
@@ -49,7 +49,16 @@ export type OwnerTestimonial = {
   authorName: string;
   authorRole: string | null;
   /** A social post's (slice 6): its platform, link, date and optional handle. */
-  post: { platform: SocialPlatform; url: string; postedOn: string; handle: string | null } | null;
+  post: {
+    platform: SocialPlatform;
+    url: string;
+    postedOn: string;
+    handle: string | null;
+    /** Read from the platform, not typed by the owner, and checked daily. */
+    verified: boolean;
+    /** Verified, but no longer there as it was, so on no wall. */
+    gone: PostGone | null;
+  } | null;
   /** Slice 8: the YouTube or Loom video, if one was given. */
   video: Video | null;
   hasAvatar: boolean;
@@ -81,7 +90,8 @@ export type TestimonialOverview = {
  * newest of one status (the approval queue's tab), newest first; null: no project. The
  * filters (slice 4): `q` matches the words, name or role; `rating` is that many stars and
  * up; `tag` is one of its tags; `page` is of `size` each. The counts follow the filters;
- * `total` and `hidden` do not.
+ * `total` and `hidden` do not. Posts that are gone (`postGone`) come first, so the owner
+ * finds the ones that came off the walls; among the rejected they stay in their place.
  */
 export async function testimonialOverview(
   workspaceId: WorkspaceId,
@@ -132,6 +142,8 @@ export async function testimonialOverview(
       platform: testimonial.platform,
       postUrl: testimonial.postUrl,
       postedOn: testimonial.postedOn,
+      postVersion: testimonial.postVersion,
+      postGone: testimonial.postGone,
       videoProvider: testimonial.videoProvider,
       videoId: testimonial.videoId,
       avatarType: testimonial.avatarType,
@@ -141,7 +153,11 @@ export async function testimonialOverview(
     })
     .from(testimonial)
     .where(and(where, eq(testimonial.status, filters.show), match))
-    .orderBy(desc(testimonial.createdAt), desc(testimonial.id))
+    .orderBy(
+      ...(filters.show === "rejected" ? [] : [desc(isNotNull(testimonial.postGone))]),
+      desc(testimonial.createdAt),
+      desc(testimonial.id),
+    )
     .limit(size)
     .offset((page - 1) * size);
   const each = db
@@ -168,6 +184,8 @@ export async function testimonialOverview(
         platform,
         postUrl,
         postedOn,
+        postVersion,
+        postGone,
         videoProvider,
         videoId,
         ...r
@@ -178,7 +196,14 @@ export async function testimonialOverview(
         video: videoOf(videoProvider, videoId),
         post:
           platform && postUrl && postedOn
-            ? { platform, url: postUrl, postedOn, handle: authorHandle }
+            ? {
+                platform,
+                url: postUrl,
+                postedOn,
+                handle: authorHandle,
+                verified: postVersion !== null,
+                gone: postGone,
+              }
             : null,
       }),
     ),

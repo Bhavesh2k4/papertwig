@@ -4,7 +4,13 @@ import {
   TESTIMONIAL_SOURCES,
 } from "@papertwig/core/testimonial";
 import { TAGS_MAX } from "@papertwig/core/testimonial-organise";
-import { HANDLE_MAX, POST_URL_MAX, SOCIAL_PLATFORMS } from "@papertwig/core/testimonial-post";
+import {
+  HANDLE_MAX,
+  POST_GONE,
+  POST_URL_MAX,
+  POST_VERSION_MAX,
+  SOCIAL_PLATFORMS,
+} from "@papertwig/core/testimonial-post";
 import { VIDEO_ID_PATTERNS, VIDEO_PROVIDERS } from "@papertwig/core/testimonial-video";
 import {
   WALL_LAYOUTS,
@@ -54,10 +60,16 @@ import { project } from "./project.ts";
 // `submit_key` the response's id, so one response makes one testimonial.
 //
 // Slice 6: `source` social, a post from X, LinkedIn, Reddit, Bluesky, Threads or Product
-// Hunt added by hand with the owner's permission tick (`consent_by`, as slice 2). It has
-// `platform`, `post_url` (on that platform's own host, never fetched; one per project),
+// Hunt added with the owner's permission tick (`consent_by`, as slice 2). It has
+// `platform`, `post_url` (on that platform's own host; one per project),
 // `posted_on` and an optional `author_handle`, and no `rating`: these are set exactly for
 // a post (checks). Only a post has no rating.
+//
+// Phase 10: a post read from its platform (Bluesky; core bluesky-post.ts) instead of typed
+// has `post_version`, its fingerprint there, which makes it Verified, and
+// `post_checked_at`, when it was last looked at. `post_gone` says it was deleted, changed
+// or hidden since: it is then on no wall, whatever its status, until a check finds it as
+// it was (testimonial-check.ts).
 //
 // Slice 8: an optional video, `video_provider` (youtube, loom) and `video_id`, both or
 // neither, the id in its provider's format (checks). Only these are kept, never the link
@@ -86,6 +98,9 @@ export const testimonial = pgTable(
     platform: text("platform", { enum: SOCIAL_PLATFORMS }),
     postUrl: text("post_url"),
     postedOn: date("posted_on", { mode: "string" }),
+    postVersion: text("post_version"),
+    postCheckedAt: timestamp("post_checked_at", { withTimezone: true }),
+    postGone: text("post_gone", { enum: POST_GONE }),
     videoProvider: text("video_provider", { enum: VIDEO_PROVIDERS }),
     videoId: text("video_id"),
     avatarType: text("avatar_type", { enum: AVATAR_TYPES }),
@@ -134,6 +149,22 @@ export const testimonial = pgTable(
       sql`char_length(${t.authorHandle}) between 1 and ${sql.raw(String(HANDLE_MAX))}`,
     ),
     uniqueIndex("testimonial_project_post_url_unique").on(t.projectId, t.postUrl),
+    check(
+      "testimonial_post_version",
+      sql`(${t.postVersion} is null) = (${t.postCheckedAt} is null) and (${t.postVersion} is null or ${t.source} = 'social') and (${t.postGone} is null or ${t.postVersion} is not null)`,
+    ),
+    check(
+      "testimonial_post_version_length",
+      sql`char_length(${t.postVersion}) between 1 and ${sql.raw(String(POST_VERSION_MAX))}`,
+    ),
+    check(
+      "testimonial_post_gone",
+      sql`${t.postGone} in (${sql.raw(POST_GONE.map((s) => `'${s}'`).join(", "))})`,
+    ),
+    // Posts to check again, the longest unchecked first (testimonial-check.ts).
+    index("testimonial_post_checked_idx")
+      .on(t.postCheckedAt)
+      .where(sql`${t.postVersion} is not null`),
     check(
       "testimonial_video",
       sql`(${t.videoProvider} is null) = (${t.videoId} is null) and (${t.videoProvider} <> 'youtube' or ${t.videoId} ~ ${sql.raw(`'${VIDEO_ID_PATTERNS.youtube}'`)}) and (${t.videoProvider} <> 'loom' or ${t.videoId} ~ ${sql.raw(`'${VIDEO_ID_PATTERNS.loom}'`)})`,

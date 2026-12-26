@@ -428,6 +428,13 @@
       "when": 1798268233471,
       "tag": "0060_wall_looks",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798269297575,
+      "tag": "0061_verified_posts",
+      "breakpoints": true
     }
   ]
 }

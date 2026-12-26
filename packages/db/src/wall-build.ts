@@ -2,7 +2,7 @@ import { isLocked } from "@papertwig/core";
 import { PLANS } from "@papertwig/core/plans";
 import { videoOf } from "@papertwig/core/testimonial-video";
 import { WALL_CARDS_MAX, type WallCard, type WallSnapshot } from "@papertwig/core/testimonial-wall";
-import { and, arrayOverlaps, desc, eq, gte, inArray, type SQL, sql } from "drizzle-orm";
+import { and, arrayOverlaps, desc, eq, gte, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { inAccountOf } from "./account.ts";
 import { type Db, insertResolvedOutbox, type Tx } from "./outbox.ts";
 import { olderProjects } from "./project-order.ts";
@@ -222,6 +222,9 @@ async function buildWall(db: Db | Tx, where: SQL | undefined): Promise<BuiltWall
   };
 }
 
+/** What may be on a wall: approved and, for a post we read, still there as it was. */
+export const showable = and(eq(testimonial.status, "approved"), isNull(testimonial.postGone));
+
 /** What a card is made of, and that row as the card. Also the dashboard's (testimonial-wall.ts). */
 export const cardColumns = {
   id: testimonial.id,
@@ -234,6 +237,7 @@ export const cardColumns = {
   platform: testimonial.platform,
   postUrl: testimonial.postUrl,
   postedOn: testimonial.postedOn,
+  postVersion: testimonial.postVersion,
   videoProvider: testimonial.videoProvider,
   videoId: testimonial.videoId,
 };
@@ -255,7 +259,12 @@ export const cardOf = (r: CardRow): WallCard => ({
   avatar: r.avatarType,
   post:
     r.platform && r.postUrl && r.postedOn
-      ? { platform: r.platform, url: r.postUrl, postedOn: r.postedOn }
+      ? {
+          platform: r.platform,
+          url: r.postUrl,
+          postedOn: r.postedOn,
+          verified: r.postVersion !== null,
+        }
       : null,
   video: videoOf(r.videoProvider, r.videoId),
 });
@@ -270,7 +279,7 @@ type WallPicks = {
   picked: string[];
 };
 
-/** The wall's choice among the project's approved testimonials, newest first (core wallShows). */
+/** The wall's choice among the project's testimonials that may be shown, newest first (core wallShows). */
 async function wallCards(db: Db | Tx, wall: WallPicks): Promise<WallCard[]> {
   const chosen: (SQL | undefined)[] = [];
   if (wall.pick === "hand") {
@@ -288,7 +297,7 @@ async function wallCards(db: Db | Tx, wall: WallPicks): Promise<WallCard[]> {
       and(
         eq(testimonial.workspaceId, wall.workspaceId),
         eq(testimonial.projectId, wall.projectId),
-        eq(testimonial.status, "approved"),
+        showable,
         ...chosen,
       ),
     )

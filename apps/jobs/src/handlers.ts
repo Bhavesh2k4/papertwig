@@ -26,6 +26,7 @@ import {
 import { CODE_LIVE_MS, EmailCodePayload } from "@papertwig/core/email-code";
 import { InvitePayload } from "@papertwig/core/invite";
 import { nextPlan, PLANS, type PlanKey } from "@papertwig/core/plans";
+import { PostsGonePayload } from "@papertwig/core/testimonial-post";
 import {
   ResponsesNoticePayload,
   ViewsAlertPayload,
@@ -41,6 +42,7 @@ import {
   IDEMPOTENCY_KEY_USED,
   inviteEmail,
   magicLinkEmail,
+  postsGoneEmail,
   responseDigestEmail,
   responsesNoticeEmail,
   type SendResult,
@@ -69,6 +71,7 @@ import {
 } from "@papertwig/platform/snapshots";
 import { type ChangelogNoticeDeps, changelogNoticeHandlers } from "./changelog-notice.ts";
 import { type FeedbackDigestDeps, feedbackDigestHandlers } from "./feedback-digest.ts";
+import type { POSTS_CHECK } from "./post-check.ts";
 import { type ResponseEmailDeps, responseEmailHandlers } from "./response-emails.ts";
 import { logSendFailure } from "./send-failure.ts";
 
@@ -142,7 +145,7 @@ export const WEBHOOKS_SEND = { task: "webhooks.send" } as const;
  * Lost if the Worker stops first: the regular checks find the work anyway.
  */
 export type Later = (
-  body: OutboxMessage | typeof WEBHOOKS_SEND | PositionsNudge | ReleaseTask,
+  body: OutboxMessage | typeof WEBHOOKS_SEND | typeof POSTS_CHECK | PositionsNudge | ReleaseTask,
   delaySeconds: number,
 ) => void;
 
@@ -262,6 +265,16 @@ export function createHandlers(deps: {
       const parsed = WallDeletePayload.safeParse(job.data);
       if (!parsed.success) throw new PermanentError("invalid_payload");
       await deleteWalls(deps.kv, parsed.data.walls, parsed.data.projectSlugs);
+    },
+    // Verified posts that came off a project's walls (Phase 10; db testimonial-check.ts), to
+    // the owners. The walls' own rebuilds are jobs of their own.
+    "testimonial.posts_gone": async (job, tx) => {
+      const parsed = PostsGonePayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      const { project, slug, count } = parsed.data;
+      const url = new URL(`/dashboard/projects/${slug}/testimonials?show=approved`, deps.appUrl);
+      const content = postsGoneEmail({ project, count, url: url.href });
+      await emailOwners(job.id, tx, job.workspaceId, content, "posts-gone");
     },
     // A vote's confirmation link (Phase 7 slice 1b), as for a waitlist signup.
     "board.verify_email": async (job) => {

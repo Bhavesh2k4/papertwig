@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./badge": "./src/badge.ts",
     "./billing": "./src/billing.ts",
+    "./bluesky-post": "./src/bluesky-post.ts",
     "./changelog": "./src/changelog.ts",
     "./changelog-notice": "./src/changelog-notice.ts",
     "./feedback-digest": "./src/feedback-digest.ts",

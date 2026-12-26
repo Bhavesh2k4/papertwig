@@ -2,13 +2,14 @@ import { initialsOf } from "@papertwig/core/testimonial";
 import { PLATFORM_NAMES } from "@papertwig/core/testimonial-post";
 import type { WallCard as Card } from "@papertwig/core/testimonial-wall";
 import { PlatformMark } from "@papertwig/ui/platform-mark";
+import { VerifiedMark } from "@papertwig/ui/verified-mark";
 import { ArrowUpRightIcon, StarIcon } from "lucide-react";
 import { WallVideo } from "./wall-video";
 
 // One testimonial on a wall (Phase 8 slice 7): the words, the stars (none for a social
 // post), the person's photo or initials, name and role or handle. A post adds its
-// platform's mark (none for LinkedIn) and "View on <platform>", a link that opens the post;
-// the wall never requests it. Plain text only: nothing in a testimonial is read as markup.
+// platform's mark (none for LinkedIn), "Verified" when we read it there (Phase 10), and
+// "View on <platform>", a link that opens the post; the wall never requests it. Plain text only: nothing in a testimonial is read as markup.
 // Slice 8: a video comes first, as a panel that loads its player only when played.
 
 const day = new Intl.DateTimeFormat("en-GB", {
@@ -28,7 +29,7 @@ export function WallCard({
   photos: string;
   className?: string;
 }) {
-  const by = card.role ?? (card.handle ? `@${card.handle}` : null);
+  const by = card.role ?? card.handle?.replace(/^@?/, "@");
   return (
     <figure
       className={`grid content-start gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground ${className}`}
@@ -87,9 +88,12 @@ function PostLink({ post }: { post: NonNullable<Card["post"]> }) {
   const name = PLATFORM_NAMES[post.platform];
   return (
     <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-divider pt-3 text-sm text-muted-foreground">
-      <span className="inline-flex items-center gap-1.5">
-        <PlatformMark platform={post.platform} />
-        <time dateTime={post.postedOn}>{day.format(new Date(`${post.postedOn}T00:00:00Z`))}</time>
+      <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="inline-flex items-center gap-1.5">
+          <PlatformMark platform={post.platform} />
+          <time dateTime={post.postedOn}>{day.format(new Date(`${post.postedOn}T00:00:00Z`))}</time>
+        </span>
+        {post.verified ? <VerifiedMark platform={post.platform} /> : null}
       </span>
       <a
         href={post.url}

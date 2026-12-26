@@ -7,10 +7,11 @@ import {
   testimonialShape,
 } from "./testimonial.ts";
 
-// A social post as a testimonial (Phase 8 slice 6). The owner adds it by hand: the link,
-// the words as posted, the author's name and optional handle, the date and an optional
-// photo, and ticks that they have permission to show it. Nothing is fetched: the link is
-// only parsed here, and it must be on the platform's own host. A post has no rating.
+// A social post as a testimonial (Phase 8 slice 6). The owner gives its link, on the
+// platform's own host, and ticks that they have permission to show it. A Bluesky post is
+// then read from Bluesky (bluesky-post.ts), carries the Verified mark and is checked daily;
+// for the other platforms the owner types the words, name, handle and date, and there is no
+// mark. A post has no rating.
 
 export const SOCIAL_PLATFORMS = [
   "x",
@@ -58,7 +59,7 @@ const LINK_INPUT_MAX = 2000;
 export const POST_URL_MAX = 500;
 export const HANDLE_MAX = 60;
 /** LinkedIn, the oldest of them, started in 2003. */
-const FIRST_POST_DAY = "2003-01-01";
+export const FIRST_POST_DAY = "2003-01-01";
 
 export type PostLink = { platform: SocialPlatform; url: string };
 
@@ -80,6 +81,53 @@ export function postLink(raw: string): PostLink | null {
   const kept = `https://${url.hostname}${path}`;
   return kept.length > POST_URL_MAX ? null : { platform, url: kept };
 }
+
+/** Why a post read before is off the walls: gone, edited, or shown only to signed-in people. */
+export const POST_GONE = ["deleted", "changed", "hidden"] as const;
+export type PostGone = (typeof POST_GONE)[number];
+/** The post's fingerprint on its platform (Bluesky's `cid`); another one is another text. */
+export const POST_VERSION_MAX = 200;
+
+/** A post as its platform gave it. `photo` is the author's, at the platform. */
+export type ReadPost = PostLink & {
+  text: string;
+  name: string;
+  handle: string;
+  postedOn: string;
+  version: string;
+  photo: string | null;
+};
+
+export type ReadPostProblem = "not_found" | "hidden" | "no_words" | "unavailable";
+export const READ_POST_ERRORS: Record<ReadPostProblem, string> = {
+  not_found: "We can’t find this post on Bluesky. Check the link.",
+  no_words: "This post has no words to show.",
+  hidden: "Its author shows it only to people signed in to Bluesky, so we can’t read it.",
+  unavailable: "Bluesky isn’t answering right now.",
+};
+/** When the owner may type the post in instead: it is there, or may be. */
+export const canTypeInstead = (problem: ReadPostProblem) =>
+  problem === "hidden" || problem === "unavailable";
+
+/** `POST /api/posts/read`: a post before it is added; `photo` is a data URL. */
+export const ReadPostInput = z.object({
+  link: z.string().transform((v, ctx) => {
+    const link = postLink(v);
+    if (!link) ctx.addIssue({ code: "custom", message: ADD_POST_ERRORS.link });
+    return link?.url ?? z.NEVER;
+  }),
+});
+export type ReadPostResponse =
+  | { ok: true; post: Pick<ReadPost, "text" | "name" | "handle" | "postedOn" | "photo"> }
+  | { ok: false; problem: ReadPostProblem };
+
+// Payload of `testimonial.posts_gone`: posts that came off a project's walls, for the email.
+export const PostsGonePayload = z.object({
+  project: z.string(),
+  slug: z.string(),
+  count: z.int().min(1),
+});
+export type PostsGonePayload = z.infer<typeof PostsGonePayload>;
 
 export const ADD_POST_ERRORS = {
   link: `Paste the post's link from ${SOCIAL_PLATFORMS.map((p) => PLATFORM_NAMES[p])
@@ -123,6 +171,10 @@ export const addPostFields = (now: Date) =>
     submitKey: z.uuid(ADD_TESTIMONIAL_ERRORS.badRequest),
   });
 export type AddPostFields = z.infer<ReturnType<typeof addPostFields>>;
+
+/** The same for a post we read (`filled` is "yes"): its words are never taken from the browser. */
+export const filledPostFields = (now: Date) =>
+  addPostFields(now).pick({ link: true, permission: true, submitKey: true });
 
 export type AddPostProblems = Partial<Record<keyof AddPostFields | "avatar", string>>;
 export type AddPostResponse =

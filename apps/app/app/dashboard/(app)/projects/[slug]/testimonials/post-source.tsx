@@ -1,8 +1,9 @@
 import type { TestimonialSource } from "@papertwig/core/testimonial";
-import { PLATFORM_NAMES } from "@papertwig/core/testimonial-post";
+import { PLATFORM_NAMES, type PostGone } from "@papertwig/core/testimonial-post";
 import { VIDEO_PROVIDER_NAMES, type Video, videoPageUrl } from "@papertwig/core/testimonial-video";
 import type { OwnerTestimonial } from "@papertwig/db/testimonial";
 import { buttonVariants } from "@papertwig/ui/components/button";
+import { VerifiedMark } from "@papertwig/ui/verified-mark";
 import { ArrowUpRightIcon, PlayIcon } from "lucide-react";
 import { LocalTime } from "../../../../local-time";
 
@@ -14,8 +15,13 @@ const SOURCE: Record<TestimonialSource, string | null> = {
   response: "From a form response",
   social: null,
 };
+const GONE: Record<PostGone, string> = {
+  deleted: "No longer on Bluesky, so it’s on no wall.",
+  changed: "Changed by its author, so it’s on no wall.",
+  hidden: "Its author hid it from signed-out people, so it’s on no wall.",
+};
 /** "20 Dec", with the year when it is not this one: a day, the same in every time zone. */
-function postedDay(on: string): string {
+export function postedDay(on: string): string {
   const thisYear = on.startsWith(`${new Date().getUTCFullYear()}-`);
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
@@ -44,6 +50,7 @@ export function Source({ t }: { t: OwnerTestimonial }) {
           <span className="sr-only">(opens in a new tab)</span>
         </a>
         <time dateTime={t.post.postedOn}>{postedDay(t.post.postedOn)}</time>
+        {t.post.verified && !t.post.gone ? <VerifiedMark platform={t.post.platform} /> : null}
       </>
     );
   }
@@ -53,6 +60,13 @@ export function Source({ t }: { t: OwnerTestimonial }) {
       <LocalTime at={t.createdAt} show="day" />
     </>
   );
+}
+
+/** Why a Verified post came off the walls (Phase 10), or nothing. */
+export function Gone({ t }: { t: OwnerTestimonial }) {
+  return t.post?.gone ? (
+    <p className="text-[0.8125rem] font-medium text-destructive">{GONE[t.post.gone]}</p>
+  ) : null;
 }
 
 /**

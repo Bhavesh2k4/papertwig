@@ -3,7 +3,8 @@ import { ADD_POST_ERRORS } from "@papertwig/core/testimonial-post";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AddPostDeps, handleAddPost } from "./testimonial-add.ts";
 
-// Phase 8 slice 6: a social post added by hand, through the same checks as slice 2's add.
+// Phase 8 slice 6: a social post typed by hand, through the same checks as slice 2's add.
+// One filled in from Bluesky is in testimonial-read-post.test.ts.
 
 const ORIGIN = "https://app.papertwig.test";
 const KEY = "0190a000-0000-7000-8000-000000000002";
@@ -31,6 +32,7 @@ function deps(over: Partial<AddPostDeps> = {}) {
     origin: ORIGIN,
     newId: () => "t-1",
     now: () => new Date("2026-12-22T12:00:00Z"),
+    fetch: () => fetch("a typed post is never requested"),
     putAvatar: vi.fn(async () => {}),
     removeAvatar: vi.fn(async () => {}),
     add: vi.fn<AddPostDeps["add"]>(async () => ({ ok: true, stored: true })),
@@ -76,6 +78,7 @@ describe("adding a social post", () => {
         name: "Ada Lovelace",
         handle: "@ada",
         postedOn: "2026-12-20",
+        version: null,
         avatar: { contentType: "image/png", size: expect.any(Number) },
       },
       KEY,

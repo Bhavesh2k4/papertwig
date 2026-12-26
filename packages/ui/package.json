@@ -21,6 +21,7 @@
     "./wall": "./src/wall/wall-view.tsx",
     "./post-body": "./src/post-body.tsx",
     "./platform-mark": "./src/platform-mark.tsx",
+    "./verified-mark": "./src/verified-mark.tsx",
     "./share-mark": "./src/share-mark.tsx",
     "./countries": "./src/form/countries.ts",
     "./confetti": "./src/form/confetti.tsx"

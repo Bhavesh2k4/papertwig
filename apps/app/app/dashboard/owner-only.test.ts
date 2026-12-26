@@ -144,6 +144,8 @@ const OPEN: Record<string, string[]> = {
   "api/projects/[projectId]/testimonials/logo/route.ts": ["POST", "DELETE"],
   "api/projects/[projectId]/testimonials/import/route.ts": ["POST"],
   "api/projects/[projectId]/testimonials/post/route.ts": ["POST"],
+  // Reading a public post before adding it (Phase 10): nothing of the workspace is touched.
+  "api/posts/read/route.ts": ["POST"],
 };
 
 /**

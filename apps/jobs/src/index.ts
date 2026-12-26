@@ -52,6 +52,7 @@ import {
 } from "@papertwig/db/response-email";
 import { queueResponsesNotices } from "@papertwig/db/responses-notice";
 import { saveDailyStats, saveWallViews } from "@papertwig/db/stats-rollup";
+import { postsToCheck, savePostChecks } from "@papertwig/db/testimonial-check";
 import {
   accountsToReleaseTestimonials,
   releaseTestimonials,
@@ -81,6 +82,7 @@ import { log } from "@papertwig/platform/log";
 import { z } from "zod";
 import { consume } from "./consume.ts";
 import { createHandlers, type Later, WEBHOOKS_SEND } from "./handlers.ts";
+import { checkPosts, POSTS_CHECK } from "./post-check.ts";
 import { releaseHidden, sendHeldEmails } from "./release.ts";
 import {
   isCheckRun,
@@ -122,7 +124,10 @@ const DomainCheckTask = z.object({ task: z.literal("domains.check") });
 // Webhook deliveries waiting (Phase 5 slice 4): sent after a response's fan-out, at each
 // retry's time, and in each check run.
 const WebhooksSendTask = z.object({ task: z.literal("webhooks.send") });
+// Verified posts not looked at for a day (Phase 10; post-check.ts), each hour.
+const PostsCheckTask = z.object({ task: z.literal("posts.check") });
 const Task = z.discriminatedUnion("task", [
+  PostsCheckTask,
   BillingCheckTask,
   DomainCheckTask,
   WebhooksSendTask,
@@ -264,6 +269,7 @@ export default {
         const name = task.data.task;
         if (name === "billing.check") await runBillingCheck(db, pending.add, task.data.endpoint);
         else if (name === "domains.check") await runDomainCheck(db);
+        else if (name === "posts.check") await runPostsCheck(db, key, pending.add);
         else if (name === "limits.release") {
           if (first(name)) await releaseHeldBack(db, pending.add);
           if (task.data.emails && first("held emails")) await queueHeldEmails(db, key, pending.add);
@@ -327,6 +333,7 @@ export default {
     await queueTask({ ...RELEASE_NOW, emails: isHourlyRun(at) });
     await queueTask({ task: "billing.check", endpoint: isHourlyRun(at) });
     await queueTask({ task: "domains.check" });
+    if (isHourlyRun(at)) await queueTask(POSTS_CHECK);
     // Last, so a webhook failure (such as a missing key) never holds up the tasks above.
     await withDb(env.HYPERDRIVE, waitUntil, (db) => sendWebhooks(db, pending.add, isHourlyRun(at)));
     await pending.send();
@@ -371,10 +378,14 @@ function pagesSite(): PagesSite {
   return site;
 }
 
-// The billing or domain check's turn, or a release's: a queue message. A failed send is
+// The billing, domain or posts check's turn, or a release's: a queue message. A failed send is
 // logged; the next check run makes up for it.
 async function queueTask(
-  task: z.infer<typeof BillingCheckTask> | z.infer<typeof DomainCheckTask> | ReleaseTask,
+  task:
+    | z.infer<typeof BillingCheckTask>
+    | z.infer<typeof DomainCheckTask>
+    | z.infer<typeof PostsCheckTask>
+    | ReleaseTask,
 ): Promise<void> {
   try {
     await env.QUEUE.send(task);
@@ -519,6 +530,16 @@ async function runDomainCheck(db: Db): Promise<void> {
     }
   }
   log.info("domains.check", { checked: ids.length, ...outcomes });
+}
+
+function runPostsCheck(db: Db, key: CryptoKey, later: Later): Promise<void> {
+  const now = new Date();
+  return checkPosts({
+    due: (limit) => postsToCheck(db, now, limit),
+    fetch: (url, init) => fetch(url, init),
+    save: (checks) => savePostChecks(db, key, checks, now),
+    later,
+  });
 }
 
 /** The payment provider, or null while billing is off here (or misconfigured, logged). */

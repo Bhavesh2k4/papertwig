@@ -12,7 +12,13 @@ import type { Db, Tx } from "./outbox.ts";
 import { project } from "./schema/project.ts";
 import { testimonial, testimonialWall } from "./schema/testimonial.ts";
 import type { WorkspaceId } from "./tenant.ts";
-import { cardColumns, cardOf, queueWallSnapshots, queueWallsDelete } from "./wall-build.ts";
+import {
+  cardColumns,
+  cardOf,
+  queueWallSnapshots,
+  queueWallsDelete,
+  showable,
+} from "./wall-build.ts";
 import { deleteWallStats } from "./wall-stats.ts";
 
 // Tenant repository for testimonial walls (Phase 8 slice 7): the dashboard's list, settings,
@@ -81,7 +87,7 @@ export async function listWalls(
       and(
         eq(testimonial.workspaceId, testimonialWall.workspaceId),
         eq(testimonial.projectId, testimonialWall.projectId),
-        eq(testimonial.status, "approved"),
+        showable,
         chosen,
       ),
     )
@@ -134,7 +140,7 @@ export async function wallChoices(
   const mine = and(
     eq(testimonial.workspaceId, workspaceId),
     eq(testimonial.projectId, projectId),
-    eq(testimonial.status, "approved"),
+    showable,
   );
   const newestFirst = [desc(testimonial.createdAt), desc(testimonial.id)];
   const newest = db
