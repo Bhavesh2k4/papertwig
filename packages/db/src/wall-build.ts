@@ -2,7 +2,7 @@ import { isLocked } from "@papertwig/core";
 import { PLANS } from "@papertwig/core/plans";
 import { videoOf } from "@papertwig/core/testimonial-video";
 import { WALL_CARDS_MAX, type WallCard, type WallSnapshot } from "@papertwig/core/testimonial-wall";
-import { and, arrayOverlaps, desc, eq, gte, inArray, type SQL, sql } from "drizzle-orm";
+import { and, arrayOverlaps, desc, eq, gte, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { inAccountOf } from "./account.ts";
 import { type Db, insertResolvedOutbox, type Tx } from "./outbox.ts";
 import { olderProjects } from "./project-order.ts";
@@ -222,7 +222,60 @@ async function buildWall(db: Db | Tx, where: SQL | undefined): Promise<BuiltWall
   };
 }
 
-type WallChoice = {
+/** What may be on a wall: approved and, for a post we read, still there as it was. */
+export const showable = and(eq(testimonial.status, "approved"), isNull(testimonial.postGone));
+
+/** What a card is made of, and that row as the card. Also the dashboard's (testimonial-wall.ts). */
+export const cardColumns = {
+  id: testimonial.id,
+  text: testimonial.text,
+  rating: testimonial.rating,
+  name: testimonial.authorName,
+  role: testimonial.authorRole,
+  handle: testimonial.authorHandle,
+  avatarType: testimonial.avatarType,
+  platform: testimonial.platform,
+  postUrl: testimonial.postUrl,
+  postedOn: testimonial.postedOn,
+  postVersion: testimonial.postVersion,
+  postCardHeight: testimonial.postCardHeight,
+  purchase: testimonial.purchase,
+  authorEmail: testimonial.authorEmail,
+  videoProvider: testimonial.videoProvider,
+  videoId: testimonial.videoId,
+};
+type CardRow = Pick<
+  typeof testimonial.$inferSelect,
+  Exclude<keyof typeof cardColumns, "name" | "role" | "handle">
+> & {
+  name: string;
+  role: string | null;
+  handle: string | null;
+};
+export const cardOf = (r: CardRow): WallCard => ({
+  id: r.id,
+  text: r.text,
+  rating: r.rating,
+  name: r.name,
+  role: r.role,
+  handle: r.handle,
+  avatar: r.avatarType,
+  post:
+    r.platform && r.postUrl && r.postedOn
+      ? {
+          platform: r.platform,
+          url: r.postUrl,
+          postedOn: r.postedOn,
+          verified: r.postVersion !== null,
+          cardHeight: r.postCardHeight,
+        }
+      : null,
+  video: videoOf(r.videoProvider, r.videoId),
+  purchased: r.purchase === "paid",
+  emailProved: r.authorEmail !== null,
+});
+
+type WallPicks = {
   workspaceId: string;
   projectId: string;
   layout: WallSnapshot["layout"];
@@ -232,8 +285,8 @@ type WallChoice = {
   picked: string[];
 };
 
-/** The wall's choice among the project's approved testimonials, newest first. */
-async function wallCards(db: Db | Tx, wall: WallChoice): Promise<WallCard[]> {
+/** The wall's choice among the project's testimonials that may be shown, newest first (core wallShows). */
+async function wallCards(db: Db | Tx, wall: WallPicks): Promise<WallCard[]> {
   const chosen: (SQL | undefined)[] = [];
   if (wall.pick === "hand") {
     if (wall.picked.length === 0) return [];
@@ -244,37 +297,17 @@ async function wallCards(db: Db | Tx, wall: WallChoice): Promise<WallCard[]> {
     if (wall.minRating !== null) chosen.push(gte(testimonial.rating, wall.minRating));
   }
   const rows = await db
-    .select({
-      id: testimonial.id,
-      text: testimonial.text,
-      rating: testimonial.rating,
-      name: testimonial.authorName,
-      role: testimonial.authorRole,
-      handle: testimonial.authorHandle,
-      avatarType: testimonial.avatarType,
-      platform: testimonial.platform,
-      postUrl: testimonial.postUrl,
-      postedOn: testimonial.postedOn,
-      videoProvider: testimonial.videoProvider,
-      videoId: testimonial.videoId,
-    })
+    .select(cardColumns)
     .from(testimonial)
     .where(
       and(
         eq(testimonial.workspaceId, wall.workspaceId),
         eq(testimonial.projectId, wall.projectId),
-        eq(testimonial.status, "approved"),
+        showable,
         ...chosen,
       ),
     )
     .orderBy(desc(testimonial.createdAt), desc(testimonial.id))
     .limit(wall.layout === "single" ? 1 : WALL_CARDS_MAX);
-  return rows.map(
-    ({ avatarType, platform, postUrl, postedOn, videoProvider, videoId, ...card }) => ({
-      ...card,
-      avatar: avatarType,
-      post: platform && postUrl && postedOn ? { platform, url: postUrl, postedOn } : null,
-      video: videoOf(videoProvider, videoId),
-    }),
-  );
+  return rows.map(cardOf);
 }

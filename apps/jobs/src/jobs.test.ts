@@ -70,6 +70,8 @@ const deps = {
   advanceDigest: async () => {},
   queueDigest: async () => "0190a000-0000-7000-8000-0000000000fd",
   pagesSite: () => ({ protocol: "https:" as const, hostSuffix: ".papertwig.test" }),
+  takeInvite: async () => null,
+  inviteSent: async () => {},
 };
 
 const link = { email: "person@example.test", url: "https://app.example/verify?token=t0k3n" };
@@ -499,6 +501,8 @@ describe("snapshot handlers", () => {
       advanceDigest: deps.advanceDigest,
       queueDigest: deps.queueDigest,
       pagesSite: deps.pagesSite,
+      takeInvite: deps.takeInvite,
+      inviteSent: deps.inviteSent,
     });
     const at = (topic: OutboxJob["topic"], payload: unknown, workspaceId: string | null = ws) =>
       handlers[topic]({ ...job(payload), topic, workspaceId }, tx);
@@ -1174,6 +1178,81 @@ describe("usage.responses_notice handler (Phase 9 slice 5)", () => {
     );
     expect(send).not.toHaveBeenCalled();
     await expect(run(notice({ ...counts, level: 80 }))).rejects.toThrow("email send failed");
+  });
+});
+
+describe("testimonial.posts_gone handler (Phase 10)", () => {
+  const gone = (data: unknown, workspaceId: string | null = "ws_1"): OutboxJob => ({
+    ...job(data),
+    topic: "testimonial.posts_gone",
+    workspaceId,
+  });
+  const owners = async () => [{ userId: "u1", email: "owner@example.test" }];
+  const payload = { project: "Acme <b>", slug: "acme", count: 1 };
+
+  it("tells the owners once, with a link to the approved ones", async () => {
+    const send = vi.fn(
+      async (_m: { text: string; html: string; subject: string }, _k: string) =>
+        ({ ok: true }) as SendResult,
+    );
+    const handlers = createHandlers({ ...deps, send, from: "x", owners });
+    await handlers["testimonial.posts_gone"](gone(payload), tx);
+    await handlers["testimonial.posts_gone"](gone({ ...payload, count: 3 }), tx);
+    const [one, id] = send.mock.calls[0] ?? [];
+    expect(id).toBe(`posts-gone/${job({}).id}/u1`);
+    expect(one).toMatchObject({
+      to: "owner@example.test",
+      subject: "A testimonial came off your walls",
+      text: expect.stringContaining(
+        "https://app.example/dashboard/projects/acme/testimonials?show=approved",
+      ),
+    });
+    expect(one?.html).toContain("Acme &lt;b&gt;");
+    expect(send.mock.calls[1]?.[0].subject).toBe("3 testimonials came off your walls");
+  });
+
+  it("refuses a bad payload or a row without a workspace", async () => {
+    const send = vi.fn();
+    const run = (j: OutboxJob) =>
+      createHandlers({ ...deps, send, from: "x", owners })["testimonial.posts_gone"](j, tx);
+    await expect(run(gone({ ...payload, count: 0 }))).rejects.toBeInstanceOf(PermanentError);
+    await expect(run(gone(payload, null))).rejects.toBeInstanceOf(PermanentError);
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe("testimonial.payments_refused handler (Phase 10)", () => {
+  const refused = (data: unknown): OutboxJob => ({
+    ...job(data),
+    topic: "testimonial.payments_refused",
+    workspaceId: "ws_1",
+  });
+  const owners = async () => [{ userId: "u1", email: "owner@example.test" }];
+
+  it("tells the owners once, with a link to where a new key goes", async () => {
+    const send = vi.fn(
+      async (_m: { text: string; html: string; subject: string }, _k: string) =>
+        ({ ok: true }) as SendResult,
+    );
+    const run = (data: unknown) =>
+      createHandlers({ ...deps, send, from: "x", owners })["testimonial.payments_refused"](
+        refused(data),
+        tx,
+      );
+    await run({ project: "Acme <b>", slug: "acme", provider: "stripe" });
+    const [one, id] = send.mock.calls[0] ?? [];
+    expect(id).toBe(`payments-refused/${job({}).id}/u1`);
+    expect(one).toMatchObject({
+      to: "owner@example.test",
+      subject: "Stripe stopped accepting your key",
+      text: expect.stringContaining(
+        "https://app.example/dashboard/projects/acme/testimonials/collect",
+      ),
+    });
+    expect(one?.html).toContain("Acme &lt;b&gt;");
+    await expect(run({ project: "Acme", slug: "acme", provider: "bank" })).rejects.toBeInstanceOf(
+      PermanentError,
+    );
   });
 });
 

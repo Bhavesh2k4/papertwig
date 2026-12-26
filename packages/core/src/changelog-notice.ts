@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fromBase64Url, toBase64Url } from "./file-link.ts";
+import { readSignedId, signId } from "./signed-id.ts";
 
 // Closing the loop (Phase 7 slice 7; DECISIONS 2026-12-22): a published changelog post
 // emails the confirmed voters (and confirmed authors) of the ideas it shipped, once per
@@ -32,15 +32,12 @@ export type ChangelogNotifyPayload = z.infer<typeof ChangelogNotifyPayload>;
 export const UNSUBSCRIBE_PATH = "/feedback/unsubscribe";
 export const UNSUBSCRIBE_CONFIRM_PATH = "/feedback/unsubscribe/confirm";
 
-const encoder = new TextEncoder();
-const message = (voterId: string) => encoder.encode(`unsubscribe/${voterId}`);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** What the signature is for (signed-id.ts), so the link does nothing else. */
+const PURPOSE = "unsubscribe";
 
 /** The token in a voter's unsubscribe link: VOTER_KEY's HMAC of their id, for this use only. */
-export async function unsubscribeToken(key: CryptoKey, voterId: string): Promise<string> {
-  const sig = await crypto.subtle.sign("HMAC", key, message(voterId));
-  return toBase64Url(new Uint8Array(sig));
-}
+export const unsubscribeToken = (key: CryptoKey, voterId: string): Promise<string> =>
+  signId(key, PURPOSE, voterId);
 
 /** `site`'s unsubscribe link for a voter: the page, or where to post. */
 export async function unsubscribeUrl(
@@ -56,15 +53,8 @@ export async function unsubscribeUrl(
 }
 
 /** The voter a link names, when we signed it; null otherwise. */
-export async function readUnsubscribe(
+export const readUnsubscribe = (
   key: CryptoKey,
   voterId: unknown,
   token: unknown,
-): Promise<string | null> {
-  if (typeof voterId !== "string" || typeof token !== "string" || !UUID.test(voterId)) {
-    return null;
-  }
-  const sig = fromBase64Url(token);
-  if (!sig) return null;
-  return (await crypto.subtle.verify("HMAC", key, sig, message(voterId))) ? voterId : null;
-}
+): Promise<string | null> => readSignedId(key, PURPOSE, voterId, token);

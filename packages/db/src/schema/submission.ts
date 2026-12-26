@@ -28,7 +28,8 @@ import { form, formVersion } from "./form.ts";
 // until the owner restores it; marking a counted response as spam keeps it counted, so moving
 // it back and forth counts it once. `variables`: what the form's variables came to, such as a
 // quiz score, worked out on the server from the answers; empty for responses from before
-// 2026-12-25. `alerted_at`: when the owners' daily summary took this
+// 2026-12-25. `proved_email`: the first answer to a "Verify email" question, lower case, whose
+// address a code proved is theirs (Phase 10); null for responses from before. `alerted_at`: when the owners' daily summary took this
 // response (slice 9); set at insert for spam and over_quota, which are not summarised (a
 // released one is, in the next summary), and for rows from before.
 export const submission = pgTable(
@@ -46,6 +47,7 @@ export const submission = pgTable(
     variables: jsonb("variables").notNull().default({}),
     email: text("email"),
     joinRef: text("join_ref"),
+    provedEmail: text("proved_email"),
     status: text("status", { enum: ["accepted", "over_quota", "spam"] }).notNull(),
     counted: boolean("counted").notNull(),
     alertedAt: timestamp("alerted_at", { withTimezone: true }),
@@ -78,6 +80,10 @@ export const submission = pgTable(
     check("submission_hidden_object", sql`jsonb_typeof(${t.hidden}) = 'object'`),
     check("submission_variables_object", sql`jsonb_typeof(${t.variables}) = 'object'`),
     check("submission_email_length", sql`char_length(${t.email}) between 3 and 254`),
+    check(
+      "submission_proved_email",
+      sql`${t.provedEmail} = lower(${t.provedEmail}) and char_length(${t.provedEmail}) between 3 and 320`,
+    ),
     check("submission_join_ref", sql`${t.joinRef} ~ '^[0-9a-hjkmnp-tv-z]{10}$'`),
   ],
 );

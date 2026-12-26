@@ -27,6 +27,14 @@ import { CODE_LIVE_MS, EmailCodePayload } from "@papertwig/core/email-code";
 import { InvitePayload } from "@papertwig/core/invite";
 import { nextPlan, PLANS, type PlanKey } from "@papertwig/core/plans";
 import {
+  PAYMENT_PROVIDER_NAMES,
+  PAYMENT_REFUSED_DAYS,
+  PaymentsRefusedPayload,
+  type PURCHASES_CHECK,
+} from "@papertwig/core/purchase";
+import type { INVITES_CHECK } from "@papertwig/core/testimonial-invite";
+import { PostsGonePayload } from "@papertwig/core/testimonial-post";
+import {
   ResponsesNoticePayload,
   ViewsAlertPayload,
   ViewsNoticePayload,
@@ -41,6 +49,8 @@ import {
   IDEMPOTENCY_KEY_USED,
   inviteEmail,
   magicLinkEmail,
+  paymentsRefusedEmail,
+  postsGoneEmail,
   responseDigestEmail,
   responsesNoticeEmail,
   type SendResult,
@@ -69,8 +79,10 @@ import {
 } from "@papertwig/platform/snapshots";
 import { type ChangelogNoticeDeps, changelogNoticeHandlers } from "./changelog-notice.ts";
 import { type FeedbackDigestDeps, feedbackDigestHandlers } from "./feedback-digest.ts";
+import type { POSTS_CHECK } from "./post-check.ts";
 import { type ResponseEmailDeps, responseEmailHandlers } from "./response-emails.ts";
 import { logSendFailure } from "./send-failure.ts";
+import { type TestimonialInviteDeps, testimonialInviteHandlers } from "./testimonial-invite.ts";
 
 type Send = (
   message: { from: string; to: string } & EmailContent,
@@ -142,7 +154,14 @@ export const WEBHOOKS_SEND = { task: "webhooks.send" } as const;
  * Lost if the Worker stops first: the regular checks find the work anyway.
  */
 export type Later = (
-  body: OutboxMessage | typeof WEBHOOKS_SEND | PositionsNudge | ReleaseTask,
+  body:
+    | OutboxMessage
+    | typeof WEBHOOKS_SEND
+    | typeof POSTS_CHECK
+    | typeof PURCHASES_CHECK
+    | typeof INVITES_CHECK
+    | PositionsNudge
+    | ReleaseTask,
   delaySeconds: number,
 ) => void;
 
@@ -184,6 +203,8 @@ export function createHandlers(deps: {
   advanceDigest: FeedbackDigestDeps["advanceDigest"];
   queueDigest: FeedbackDigestDeps["queueDigest"];
   pagesSite: FeedbackDigestDeps["pagesSite"];
+  takeInvite: TestimonialInviteDeps["takeInvite"];
+  inviteSent: TestimonialInviteDeps["inviteSent"];
 }): OutboxHandlers {
   /** One email to each of the workspace's owners; `kind`, the job and the owner make its key. */
   const emailOwners = async (
@@ -214,6 +235,7 @@ export function createHandlers(deps: {
     ...responseEmailHandlers(deps),
     ...changelogNoticeHandlers(deps),
     ...feedbackDigestHandlers(deps),
+    ...testimonialInviteHandlers(deps),
     // Copies whatever version is live now, so a late, repeated or out-of-order job still
     // writes the right thing. The form stays locked until the outbox transaction commits,
     // after the write (see readSnapshotSource).
@@ -262,6 +284,29 @@ export function createHandlers(deps: {
       const parsed = WallDeletePayload.safeParse(job.data);
       if (!parsed.success) throw new PermanentError("invalid_payload");
       await deleteWalls(deps.kv, parsed.data.walls, parsed.data.projectSlugs);
+    },
+    // Verified posts that came off a project's walls (Phase 10; db testimonial-check.ts), to
+    // the owners. The walls' own rebuilds are jobs of their own.
+    "testimonial.posts_gone": async (job, tx) => {
+      const parsed = PostsGonePayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      const { project, slug, count } = parsed.data;
+      const url = new URL(`/dashboard/projects/${slug}/testimonials?show=approved`, deps.appUrl);
+      const content = postsGoneEmail({ project, count, url: url.href });
+      await emailOwners(job.id, tx, job.workspaceId, content, "posts-gone");
+    },
+    // The key behind "Verified purchase" stopped working (Phase 10; db purchase-check.ts).
+    "testimonial.payments_refused": async (job, tx) => {
+      const parsed = PaymentsRefusedPayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      const { project, slug, provider } = parsed.data;
+      const content = paymentsRefusedEmail({
+        project,
+        provider: PAYMENT_PROVIDER_NAMES[provider],
+        days: PAYMENT_REFUSED_DAYS,
+        url: new URL(`/dashboard/projects/${slug}/testimonials/collect`, deps.appUrl).href,
+      });
+      await emailOwners(job.id, tx, job.workspaceId, content, "payments-refused");
     },
     // A vote's confirmation link (Phase 7 slice 1b), as for a waitlist signup.
     "board.verify_email": async (job) => {

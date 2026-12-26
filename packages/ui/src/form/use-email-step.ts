@@ -19,7 +19,8 @@ const typoOf = (q: Question, email: string) =>
 /**
  * What an email question does between OK and the next page (owner, 2026-12-26): asks once about
  * a likely typo, a contact's email too, then, where the owner asks for it and `codes` can send,
- * has the visitor type the code emailed to them. The submit route checks the code again.
+ * has the visitor type the code emailed to them, unless Google already said it is theirs. The
+ * submit route checks the proof again.
  */
 export function useEmailStep(codes: EmailCodes | undefined) {
   /** The address already asked about, by question: OK again keeps it as typed. */
@@ -33,6 +34,8 @@ export function useEmailStep(codes: EmailCodes | undefined) {
     const email = addressOf(q, raw);
     return Boolean(codes && q.type === "email" && q.verify && email && done[q.id]?.email !== email);
   };
+  /** Whether Google can stand in for this question's code. */
+  const byGoogle = (q: Question) => Boolean(codes && q.type === "email" && q.verify);
   const typo = (q: Question, raw: Record<string, unknown>) => typoOf(q, addressOf(q, raw));
 
   const send = async (id: string, email: string): Promise<string | null> => {
@@ -59,6 +62,18 @@ export function useEmailStep(codes: EmailCodes | undefined) {
       return !failed;
     },
     needsCode,
+    byGoogle,
+    /** Google's word for the address, in place of a code: the address, or what went wrong. */
+    async google(id: string): Promise<{ email: string } | { message: string }> {
+      if (!codes) return { message: "" };
+      const result = await codes.google(id);
+      if (!result.ok) return { message: result.message };
+      setConfirmed((c) => ({ ...c, [id]: { email: result.email, id: result.id } }));
+      return { email: result.email };
+    },
+    /** Whether a question's address is proved, as it stands. */
+    proved: (q: Question, raw: Record<string, unknown>) =>
+      confirmed[q.id] !== undefined && confirmed[q.id]?.email === addressOf(q, raw),
     /** The fix to offer under the question, once OK was pressed on this address. */
     suggestion: (q: Question, raw: Record<string, unknown>) =>
       typos[q.id] === addressOf(q, raw) ? typo(q, raw) : null,

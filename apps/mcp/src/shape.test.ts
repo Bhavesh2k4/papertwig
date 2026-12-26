@@ -30,8 +30,16 @@ const testimonial: OwnerTestimonial = {
   text: "Great",
   authorName: "Ada",
   authorRole: "CTO",
-  post: { platform: "x", url: "https://x.com/a/status/1", postedOn: "2026-12-01", handle: "@ada" },
+  post: {
+    platform: "x",
+    url: "https://x.com/a/status/1",
+    postedOn: "2026-12-01",
+    handle: "@ada",
+    verified: false,
+    gone: null,
+  },
   video: null,
+  buyer: { email: "ada@example.test", purchase: "paid" },
   hasAvatar: false,
   status: "pending",
   source: "form",
@@ -77,6 +85,27 @@ describe("testimonialOut", () => {
     expect(approved.author).toEqual({ name: wrapped("Ada"), role: wrapped("CTO") });
     expect(approved.post?.handle).toEqual(wrapped("@ada"));
     expect(testimonialOut(testimonial, true).author?.name).toEqual(wrapped("Ada"));
+  });
+
+  it("never gives the email a customer paid with", () => {
+    expect(JSON.stringify(testimonialOut(testimonial, true))).not.toContain("ada@example.test");
+  });
+});
+
+describe("a Verified post", () => {
+  it("says so, and why one is on no wall", () => {
+    const post = { ...testimonial.post, platform: "bluesky", url: "https://bsky.app/a" } as const;
+    const of = (gone: "deleted" | null) =>
+      testimonialOut(
+        {
+          ...testimonial,
+          post: { ...post, postedOn: "2026-12-01", handle: null, verified: true, gone },
+        },
+        true,
+      ).post;
+    expect(of(null)).toMatchObject({ verified: true });
+    expect(of(null)).not.toHaveProperty("gone");
+    expect(of("deleted")).toMatchObject({ verified: true, gone: "deleted" });
   });
 });
 

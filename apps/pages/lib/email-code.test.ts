@@ -1,7 +1,9 @@
-import { FormDefinition } from "@papertwig/core";
+import { FormDefinition, importSealKey } from "@papertwig/core";
 import { CODE_ERRORS } from "@papertwig/core/email-code";
 import { AVAILABILITY_MESSAGES } from "@papertwig/core/form-access";
 import { hashPassword } from "@papertwig/core/form-password";
+import { sealGoogleTicket } from "@papertwig/core/google-email";
+import { GOOGLE_ERRORS } from "@papertwig/core/google-rules";
 import { parsePagesUrl } from "@papertwig/core/pages-url";
 import type { PlanKey } from "@papertwig/core/plans";
 import { SUBMIT_ERRORS } from "@papertwig/core/submit";
@@ -11,7 +13,9 @@ import type { SubmitTarget } from "@papertwig/db/public-submission";
 import { describe, expect, it, vi } from "vitest";
 import {
   type CheckCodeDeps,
+  type FormGoogleDeps,
   handleCheckCode,
+  handleFormGoogle,
   handleSendCode,
   type SendCodeDeps,
 } from "./email-code.ts";
@@ -183,5 +187,64 @@ describe("handleCheckCode", () => {
     expect((await guess(fast)).status).toBe(429);
     expect(d.check).not.toHaveBeenCalled();
     expect(fast.check).not.toHaveBeenCalled();
+  });
+});
+
+describe("handleFormGoogle", () => {
+  const nonce = "a".repeat(32);
+  const google = async (over: Partial<FormGoogleDeps> = {}) => {
+    const key = await importSealKey(btoa("k".repeat(32)));
+    const deps = {
+      ...common(),
+      key: async () => key,
+      plan: async (): Promise<PlanKey> => "starter",
+      keep: vi.fn(async () => CODE_ID),
+      ...over,
+    };
+    const press = async (questionId = "mail", body: object = {}, from?: string) => {
+      const ticket = await sealGoogleTicket(
+        key,
+        { origin: "https://acme.papertwig.link", nonce, email: "ada@gmail.com" },
+        NOW,
+      );
+      const sent = { versionId: VERSION, questionId, ticket, nonce, ...body };
+      return handleFormGoogle(post("/verify/google", sent, from), deps).then(read);
+    };
+    return { deps, press };
+  };
+
+  it("keeps the email Google proved, as a code typed in", async () => {
+    const { deps, press } = await google();
+    expect(await press()).toEqual({
+      status: 201,
+      body: { ok: true, id: CODE_ID, email: "ada@gmail.com" },
+    });
+    expect(deps.keep).toHaveBeenCalledWith(target, "ada@gmail.com", NOW);
+  });
+
+  it("keeps nothing for a ticket that isn't this press's", async () => {
+    const { deps, press } = await google();
+    const refused = { status: 400, body: { ok: false, message: GOOGLE_ERRORS.failed } };
+    expect(await press("mail", { nonce: "b".repeat(32) })).toEqual(refused);
+    expect(await press("mail", { ticket: "e30" })).toEqual(refused);
+    expect((await press("mail", {}, "https://evil.example")).status).toBe(403);
+    expect(deps.keep).not.toHaveBeenCalled();
+  });
+
+  it("keeps nothing where the question asks for no proof: another plan, question or address", async () => {
+    const free = await google({ plan: async () => "free" });
+    expect((await free.press()).status).toBe(400);
+    const { deps, press } = await google();
+    expect((await press("plain")).status).toBe(400);
+    // "Only business emails": Gmail isn't one.
+    expect((await press("work")).status).toBe(400);
+    const closed = await google({
+      findTarget: async () => ({
+        ...target,
+        schema: { ...definition, settings: { closed: true } },
+      }),
+    });
+    expect((await closed.press()).status).toBe(403);
+    for (const d of [free.deps, deps, closed.deps]) expect(d.keep).not.toHaveBeenCalled();
   });
 });

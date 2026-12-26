@@ -1,14 +1,17 @@
 import { pagesHost } from "@papertwig/core/pages-url";
+import { collectLook } from "@papertwig/core/testimonial-collect";
+import { readInviteLink } from "@papertwig/core/testimonial-invite";
+import { invitedCustomer } from "@papertwig/db/public-invite";
 import { collectionOfSlug } from "@papertwig/db/public-testimonial";
-import { MadeWith } from "@papertwig/ui/form";
+import { CollectBadge, CollectPaper, CollectWords } from "@papertwig/ui/collect-page";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { challengeUrl } from "@/lib/challenge.ts";
 import { isCustomHost, projectOfHost } from "@/lib/host.ts";
-import { badgeLink, pagesSite, turnstileSiteKey, withPagesDb } from "@/lib/server.ts";
-import { TestimonialForm } from "./testimonial-form";
+import { badgeLink, pagesSite, turnstileSiteKey, voterKey, withPagesDb } from "@/lib/server.ts";
+import { type Invited, TestimonialForm } from "./testimonial-form";
 
 export const dynamic = "force-dynamic";
 
@@ -28,51 +31,65 @@ const loadCollection = cache(async () => {
   const turnstileFrame = isCustomHost(site, host)
     ? challengeUrl(`${site.protocol}//${pagesHost(site, slug)}`, host.toLowerCase(), null)
     : undefined;
-  return { ...found, turnstileFrame };
+  return { ...found, slug, turnstileFrame };
 });
 
 export async function generateMetadata(): Promise<Metadata> {
   const found = await loadCollection();
   if (!found) return { title: "Page not found" };
-  return { title: `Leave a testimonial · ${found.projectName}` };
+  return { title: `${found.page.title} · ${found.projectName}` };
 }
 
-export default async function TestimonialPage() {
+/** The invited customer whose link this is (core testimonial-invite.ts), or null for anyone else. */
+async function invitedBy(
+  slug: string,
+  query: Record<string, string | string[] | undefined>,
+): Promise<Invited | null> {
+  if (!query.i || !query.t) return null;
+  const id = await readInviteLink(await voterKey(), "reply", query.i, query.t);
+  const customer = id ? await withPagesDb((db) => invitedCustomer(db, slug, id)) : null;
+  return customer && typeof query.t === "string"
+    ? { id: customer.id, email: customer.email, token: query.t }
+    : null;
+}
+
+export default async function TestimonialPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const found = await loadCollection();
   if (!found) notFound();
+  const invite = found.state === "open" ? await invitedBy(found.slug, await searchParams) : null;
 
+  const logo = found.logoId ? `/files/logo/${found.logoId}` : null;
+  const badge = found.badge ? <CollectBadge href={badgeLink()} /> : null;
   return (
-    <main className="flex min-h-dvh flex-col bg-background text-foreground">
-      <div className="mx-auto grid w-full max-w-[560px] flex-1 content-start gap-8 px-4 py-10 sm:px-6 sm:py-14">
-        <header className="grid gap-2">
-          <p className="text-sm font-medium text-muted-foreground">{found.projectName}</p>
-          <h1 className="text-[1.75rem] leading-tight font-medium tracking-[-0.015em]">
-            Leave a testimonial
-          </h1>
-          {found.state === "open" ? (
-            <p className="text-muted-foreground">
-              Tell others what you think of {found.projectName}. It is shown only after the team
-              approves it.
-            </p>
-          ) : null}
-        </header>
-        {found.state === "open" ? (
-          <TestimonialForm
-            projectName={found.projectName}
-            turnstileSiteKey={turnstileSiteKey()}
-            turnstileFrame={found.turnstileFrame}
-          />
-        ) : (
+    <main className="flex min-h-dvh flex-col">
+      {found.state === "open" ? (
+        <TestimonialForm
+          projectName={found.projectName}
+          page={found.page}
+          logo={logo}
+          badge={badge}
+          asksEmail={found.asksEmail}
+          invite={invite}
+          turnstileSiteKey={turnstileSiteKey()}
+          turnstileFrame={found.turnstileFrame}
+        />
+      ) : (
+        <CollectPaper
+          look={collectLook(found.page.theme)}
+          logo={logo}
+          badge={badge}
+          className="flex-1"
+        >
+          <CollectWords title={found.page.title} text="" />
           <p role="status" className="text-lg text-muted-foreground">
             This page isn't taking testimonials right now.
           </p>
-        )}
-      </div>
-      {found.badge ? (
-        <div className="px-4 pb-4 sm:px-6 sm:pb-5">
-          <MadeWith href={badgeLink()} />
-        </div>
-      ) : null}
+        </CollectPaper>
+      )}
     </main>
   );
 }

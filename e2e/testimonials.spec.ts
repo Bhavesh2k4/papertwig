@@ -1,6 +1,8 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import {
+  closeAdd,
   humanChecked,
+  openAdd,
   openNewProject,
   PHONE,
   projectAddress,
@@ -55,7 +57,7 @@ async function turnOn(page: Page, slug: string): Promise<string> {
   await page.goto(`${app}/dashboard/projects/${slug}/testimonials`, { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { name: "No testimonials yet" })).toBeVisible();
   await page.getByRole("button", { name: "Turn on collection form" }).click();
-  await expect(page.getByText("On: anyone with the link can leave a testimonial.")).toBeVisible();
+  await expect(page.getByText("Send your customers this link.", { exact: false })).toBeVisible();
   return `http://${slug}.localhost:4302/testimonial`;
 }
 
@@ -117,7 +119,7 @@ test("a visitor leaves a testimonial with a photo; it waits for the owner, its l
   await humanChecked(visitor);
   await form.getByLabel(/^I agree to Acme publishing/).check();
   await form.getByRole("button", { name: "Send testimonial" }).click();
-  await expect(visitor.getByText("Thank you! Your testimonial is in.")).toBeVisible();
+  await expect(visitor.getByRole("heading", { name: "Thank you!" })).toBeVisible();
   const width = await visitor.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(PHONE.width);
   expect(await stored(slug)).toEqual([
@@ -136,7 +138,7 @@ test("a visitor leaves a testimonial with a photo; it waits for the owner, its l
   await expect(list.getByText("Ada Lovelace")).toBeVisible();
   await expect(list.getByText("Founder, Engines")).toBeVisible();
   await expect(list.getByRole("img", { name: "4 of 5 stars" })).toBeVisible();
-  await expect(list.getByText("Waiting for approval")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Waiting 1" })).toBeVisible();
   const photo = list.locator("img");
   await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(8);
 
@@ -180,9 +182,13 @@ test("an SVG named .png is refused, and a closed form is not found", async ({ pa
   await expect(form.getByText("Your photo must be a PNG, JPEG or WebP image.")).toBeVisible();
   expect(await stored(slug)).toEqual([]);
 
-  // Turned off with nothing received, the page is gone and the dashboard is empty again.
-  await page.getByRole("button", { name: "Turn off" }).click();
-  await expect(page.getByRole("heading", { name: "No testimonials yet" })).toBeVisible();
+  // Turned off on Collect, the page is gone.
+  await page.getByRole("link", { name: "Collect", exact: true }).click();
+  const collecting = page.getByRole("switch", { name: "Collect testimonials" });
+  await expect(collecting).toBeChecked();
+  await collecting.click();
+  await expect(collecting).not.toBeChecked();
+  await expect(collecting).toBeEnabled();
   expect((await visitor.goto(url))?.status()).toBe(404);
 });
 
@@ -209,7 +215,7 @@ test("the owner adds one by hand with a photo and imports a CSV, each with their
   await expect(page.getByRole("heading", { name: "No testimonials yet" })).toBeVisible();
 
   // By hand: the permission tick is needed; the photo loses its location.
-  await page.getByText("Add a testimonial by hand").click();
+  await openAdd(page, "Type it in");
   const add = page.getByRole("form", { name: "Add a testimonial" });
   await add.getByLabel("Their words", { exact: true }).fill("Saved us a week of work.");
   await add.getByLabel("Their name", { exact: true }).fill("Grace Hopper");
@@ -241,8 +247,10 @@ test("the owner adds one by hand with a photo and imports a CSV, each with their
   const photo = await (await page.request.get(`${app}/dashboard/avatars/${row?.id}`)).body();
   expect(photo.includes("Exif")).toBe(false);
 
+  await closeAdd(page);
+
   // A CSV with a bad row stores nothing and names the row.
-  await page.getByText("Import from a CSV file").click();
+  await openAdd(page, "From a CSV file");
   const file = page.getByRole("form", { name: "Import testimonials" });
   await file.getByRole("checkbox", { name: /^I have permission from each person/ }).check();
   await file.getByLabel("CSV file").setInputFiles({
@@ -275,7 +283,8 @@ test("the owner adds one by hand with a photo and imports a CSV, each with their
   await expect(
     file.getByRole("checkbox", { name: /^I have permission from each person/ }),
   ).not.toBeChecked();
-  await expect(list.getByText("Waiting for approval")).toHaveCount(3);
+  await closeAdd(page);
+  await expect(page.getByRole("link", { name: "Waiting 3" })).toBeVisible();
 
   expect(await own(slug)).toEqual([
     {
@@ -341,7 +350,7 @@ test("the approval queue: approve in bulk, reject, move back, and delete with it
   await signIn(page);
   const slug = await newProject(page);
   await page.goto(`${app}/dashboard/projects/${slug}/testimonials`, { waitUntil: "networkidle" });
-  await page.getByText("Import from a CSV file").click();
+  await openAdd(page, "From a CSV file");
   const file = page.getByRole("form", { name: "Import testimonials" });
   await file.getByRole("checkbox", { name: /^I have permission from each person/ }).check();
   await file.getByLabel("CSV file").setInputFiles({
@@ -351,6 +360,7 @@ test("the approval queue: approve in bulk, reject, move back, and delete with it
   });
   await file.getByRole("button", { name: "Import" }).click();
   await expect(file.getByText("Imported 3 testimonials.", { exact: false })).toBeVisible();
+  await closeAdd(page);
 
   const tabs = page.getByRole("navigation", { name: "Filter testimonials" });
   const list = page.getByTestId("owner-testimonials");
@@ -362,7 +372,9 @@ test("the approval queue: approve in bulk, reject, move back, and delete with it
   // Two at once, by their checkboxes.
   await list.getByRole("checkbox", { name: "Select the testimonial of Ada" }).check();
   await list.getByRole("checkbox", { name: "Select the testimonial of Grace" }).check();
-  await page.getByRole("button", { name: "Approve selected" }).click();
+  const chosen = page.getByRole("region", { name: "Selected testimonials" });
+  await expect(chosen.getByText("2 selected")).toBeVisible();
+  await chosen.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByText("Approved 2 testimonials.")).toBeVisible();
   await expect(tabs.getByRole("link", { name: "Waiting 1" })).toBeVisible();
   await expect(tabs.getByRole("link", { name: "Approved 2" })).toBeVisible();
@@ -378,7 +390,7 @@ test("the approval queue: approve in bulk, reject, move back, and delete with it
   expect((await own(slug)).map((r) => r.status)).toEqual(["approved", "approved", "approved"]);
 
   // Delete one with a photo: asked first, then its row and photo link are gone.
-  await page.getByText("Add a testimonial by hand").click();
+  await openAdd(page, "Type it in");
   const add = page.getByRole("form", { name: "Add a testimonial" });
   await add.getByLabel("Their words", { exact: true }).fill("Worth every penny.");
   await add.getByLabel("Their name", { exact: true }).fill("Mallory");
@@ -388,18 +400,24 @@ test("the approval queue: approve in bulk, reject, move back, and delete with it
     .setInputFiles({ name: "m.jpg", mimeType: "image/jpeg", buffer: JPEG });
   await add.getByRole("checkbox", { name: /^I have their permission/ }).check();
   await add.getByRole("button", { name: "Add testimonial" }).click();
+  await expect(add.getByText("Added.", { exact: false })).toBeVisible();
+  await closeAdd(page);
   await tabs.getByRole("link", { name: "Waiting 1" }).click();
   const [row] = await query<{ id: string }>(
     "select t.id from testimonial t join project p on p.id = t.project_id where p.slug = $1 and t.author_name = 'Mallory'",
     [slug],
   );
   expect((await page.request.get(`${app}/dashboard/avatars/${row?.id}`)).status()).toBe(200);
-  await list.getByRole("button", { name: "Delete the testimonial of Mallory" }).click();
-  const confirm = page.getByRole("dialog", { name: "Delete this testimonial?" });
+  const remove = async () => {
+    await list.getByRole("button", { name: "More for the testimonial of Mallory" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+  };
+  await remove();
+  const confirm = page.getByRole("dialog", { name: "Delete the testimonial of Mallory?" });
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button", { name: "Cancel" }).click();
   expect(await own(slug)).toHaveLength(4);
-  await list.getByRole("button", { name: "Delete the testimonial of Mallory" }).click();
+  await remove();
   await confirm.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("Nothing waiting.", { exact: false })).toBeVisible();
   expect(await own(slug)).toHaveLength(3);
@@ -419,7 +437,7 @@ test("organising: tags on one and in bulk, search, and filters by rating and tag
   const slug = await newProject(page);
   const base = `${app}/dashboard/projects/${slug}/testimonials`;
   await page.goto(base, { waitUntil: "networkidle" });
-  await page.getByText("Import from a CSV file").click();
+  await openAdd(page, "From a CSV file");
   const file = page.getByRole("form", { name: "Import testimonials" });
   await file.getByRole("checkbox", { name: /^I have permission from each person/ }).check();
   await file.getByLabel("CSV file").setInputFiles({
@@ -431,22 +449,33 @@ test("organising: tags on one and in bulk, search, and filters by rating and tag
   });
   await file.getByRole("button", { name: "Import" }).click();
   await expect(file.getByText("Imported 4 testimonials.", { exact: false })).toBeVisible();
+  await closeAdd(page);
 
   const tabs = page.getByRole("navigation", { name: "Filter testimonials" });
   const list = page.getByTestId("owner-testimonials");
   const rows = list.locator(":scope > li");
   const row = (name: string) => rows.filter({ hasText: name });
-  const filters = page.locator("search");
+  const search = page.getByLabel("Find a testimonial");
+  const clear = page.getByRole("link", { name: "Clear the search and filters" });
+  const filter = async (name: string) => {
+    await page.getByRole("button", { name: /^Filter/ }).click();
+    await page.getByRole("menuitemradio", { name }).click();
+    await page.keyboard.press("Escape");
+  };
   await expect(rows).toHaveCount(4);
 
   // One testimonial's tags, typed with commas: written one way. A bad one is refused.
-  await list.getByRole("button", { name: "Edit the tags of Ada" }).click();
+  const editTags = async (name: string) => {
+    await list.getByRole("button", { name: `More for the testimonial of ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Edit tags" }).click();
+  };
+  await editTags("Ada");
   const edit = page.getByRole("dialog", { name: "Tags for Ada" });
   await edit.getByLabel("Tags", { exact: true }).fill(" Launch, Pricing  Page, launch ");
   await edit.getByRole("button", { name: "Save tags" }).click();
   await expect(edit).toBeHidden();
   await expect(row("Ada").getByRole("list", { name: "Tags" })).toHaveText(/launch\s*pricing page/);
-  await list.getByRole("button", { name: "Edit the tags of Grace" }).click();
+  await editTags("Grace");
   const graceTags = page.getByRole("dialog", { name: "Tags for Grace" });
   await graceTags.getByLabel("Tags", { exact: true }).fill("c++");
   await graceTags.getByRole("button", { name: "Save tags" }).click();
@@ -458,7 +487,7 @@ test("organising: tags on one and in bulk, search, and filters by rating and tag
   // One tag for the ticked ones, picked from the project's tags.
   await list.getByRole("checkbox", { name: "Select the testimonial of Grace" }).check();
   await list.getByRole("checkbox", { name: "Select the testimonial of Linus" }).check();
-  await page.getByRole("button", { name: "Add a tag to selected" }).click();
+  await page.getByRole("button", { name: "Add a tag" }).click();
   const add = page.getByRole("dialog", { name: "Add a tag to the selected testimonials" });
   await add.getByRole("button", { name: "launch", exact: true }).click();
   await expect(add.getByLabel("Tag", { exact: true })).toHaveValue("launch");
@@ -479,39 +508,85 @@ test("organising: tags on one and in bulk, search, and filters by rating and tag
   await row("Ada").getByRole("link", { name: "Show testimonials tagged pricing page" }).click();
   await expect(page).toHaveURL(`${base}?tag=pricing+page`);
   await expect(rows).toHaveCount(1);
-  await filters.getByRole("link", { name: "Clear" }).click();
+  await clear.click();
   await expect(page).toHaveURL(base);
   await expect(rows).toHaveCount(4);
+  // The two ticked before are not ticked again.
+  await expect(list.getByRole("checkbox", { checked: true })).toHaveCount(0);
 
   // Search covers the words and the role; the rating narrows it; the counts follow.
-  await filters.getByLabel("Search testimonials").fill("ONBOARDING");
-  await filters.getByRole("button", { name: "Filter" }).click();
-  // The form's empty fields are dropped: the address says only what is set.
+  await search.fill("ONBOARDING");
+  await search.press("Enter");
   await expect(page).toHaveURL(`${base}?q=ONBOARDING`);
   await expect(rows).toHaveCount(2);
-  await filters.locator("select[name=rating]").selectOption("4");
-  await filters.getByRole("button", { name: "Filter" }).click();
+  await filter("4 and up");
   await expect(page).toHaveURL(`${base}?q=ONBOARDING&rating=4`);
   await expect(rows).toHaveCount(1);
   await expect(tabs.getByRole("link", { name: "Waiting 1" })).toBeVisible();
 
   // Approving keeps the filters; the Approved tab keeps them too.
   await list.getByRole("button", { name: "Approve the testimonial of Ada" }).click();
-  await expect(page.getByText("No testimonials here match.")).toBeVisible();
+  await expect(page.getByText("No testimonials match.")).toBeVisible();
   await expect(page).toHaveURL(`${base}?q=ONBOARDING&rating=4`);
   await tabs.getByRole("link", { name: "Approved 1" }).click();
   await expect(page).toHaveURL(`${base}?show=approved&q=ONBOARDING&rating=4`);
   await expect(row("Ada")).toBeVisible();
-  await expect(filters.getByLabel("Search testimonials")).toHaveValue("ONBOARDING");
+  await expect(search).toHaveValue("ONBOARDING");
 
   // Back to Waiting, cleared, then by the tag menu.
   await tabs.getByRole("link", { name: /^Waiting/ }).click();
-  await page.getByRole("link", { name: "Clear the filters" }).click();
+  await expect(page).toHaveURL(`${base}?q=ONBOARDING&rating=4`);
+  await clear.click();
   await expect(page).toHaveURL(base);
   await expect(rows).toHaveCount(3);
-  await filters.locator("select[name=tag]").selectOption("launch");
-  await filters.getByRole("button", { name: "Filter" }).click();
+  await filter("launch");
   await expect(page).toHaveURL(`${base}?tag=launch`);
   await expect(rows).toHaveCount(2);
   await expect(row("Mallory")).toHaveCount(0);
+
+  // As a list: the filter stays, long words are cut until pressed; searching keeps the look.
+  await page.getByRole("link", { name: "List", exact: true }).click();
+  await expect(page).toHaveURL(`${base}?tag=launch&as=list`);
+  await expect(rows).toHaveCount(2);
+  const words = row("Grace").getByRole("button", { name: "Pricing is fair" });
+  await words.click();
+  await expect(words).toHaveAttribute("aria-expanded", "true");
+  await search.fill("pricing");
+  await search.press("Enter");
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "List", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
+
+test("more than a page of testimonials: next, then approving all of the last page", async ({
+  page,
+}) => {
+  await signIn(page);
+  const slug = await newProject(page);
+  await query(
+    `insert into testimonial (id, workspace_id, project_id, rating, text, author_name, status, consent_at, created_at)
+     select gen_random_uuid(), workspace_id, id, 5, 'Good ' || n, 'Person ' || n, 'pending', now(), now() - make_interval(mins => n)
+     from project, generate_series(1, 26) as n where slug = $1`,
+    [slug],
+  );
+  const base = `${app}/dashboard/projects/${slug}/testimonials`;
+  await page.goto(base, { waitUntil: "networkidle" });
+  const rows = page.getByTestId("owner-testimonials").locator(":scope > li");
+  const pages = page.getByRole("navigation", { name: "Pages", exact: true });
+  await expect(rows).toHaveCount(24);
+  await expect(pages).toContainText("1–24 of 26");
+  await pages.getByRole("link", { name: "Next" }).click();
+  await expect(page).toHaveURL(`${base}?page=2`);
+  await expect(rows).toHaveCount(2);
+
+  // Approving all of the last page shows the one before it, not an empty one.
+  await rows.nth(0).getByRole("checkbox").check();
+  const chosen = page.getByRole("region", { name: "Selected testimonials" });
+  await chosen.getByRole("button", { name: "Select all 2" }).click();
+  await chosen.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText("Approved 2 testimonials.")).toBeVisible();
+  await expect(rows).toHaveCount(24);
+  await expect(pages).toHaveCount(0);
 });

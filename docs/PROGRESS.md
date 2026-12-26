@@ -39,6 +39,51 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: Testimonials, 2026-12-26 (branch `testimonials-revamp`)
+
+- Built, picked live by the owner: the list (cards or a row each, 24 a page, "Add" in side panels) and
+  Collect (the form's words, questions, theme and logo beside the page itself) and Walls (a list, and a
+  wall's settings beside the wall, in any form theme). Why: DECISIONS. **Migrations 0059**
+  (`project.collect_page`, `collect_logo`), **0060** (a wall's themes), **0061** (a post's proof), **0062**
+  (`post_card_height`) **and 0063** (its check, corrected) run at the next deploy. No dependency.
+- Built: a Bluesky post filled in from its link, the Verified mark, and the daily look that takes one off
+  the walls when it is gone or changed. Tried with a real post, read, added and looked at again. **Not
+  tested:** the hourly run on Cloudflare, and the email sent for real.
+- Built: a post on X filled in from its link in the same way, and X's own card for it on walls, with ours
+  when X can't be reached. Posts on X typed in before get X's card too. Tried with real posts (short,
+  long, with a picture, and one that is gone) on all three layouts, light and dark, embedded and on a
+  phone. No migration, dependency or developer account. **Not tested:** the daily look on Cloudflare,
+  and whether X answers Cloudflare's servers as it answers this computer.
+- Built: Threads, Reddit and LinkedIn posts show the platform's own card on walls as well. Their words are
+  still typed in. Two Product Hunt reviews of one product no longer count as the same post. Tried with real
+  posts in Chrome, light and dark. **Not tested:** Safari and Firefox, where the cards may still get the
+  visitor's sign-in.
+- Built: "Verified purchase" with Stripe or Dodo Payments (paid): the key on Collect, the customer's email and its code on the
+  form, the mark on the list and walls, the daily look, the email when a key stops working. **Migration 0064**
+  (`payment_connection`; four columns on `testimonial`; `email_code` for a project) **and 0065** (Dodo as a provider) run at the next deploy.
+  No dependency or new variable. Dodo's reader was
+  tried on our own test-mode account (reads only). **Not tested:** a real Stripe account or key, a Dodo key
+  that only reads, the check on Cloudflare, and either email sent for real.
+- Built: a form response without a 5-star rating can become a testimonial. **Migration 0066** (one check).
+- Built: invites by email (paid): the Invites tab, the email and its reminder, the customer's own link, and
+  unsubscribing. **Migration 0067** (`testimonial_invite`) runs at the next deploy with 0066. One new setting,
+  `INVITE_EMAILS_PER_DAY` (30, in the jobs Worker's config); no secret or dependency. **Not tested:** either
+  email sent for real, and the hourly run on Cloudflare.
+- Built: several answers of a response can be a testimonial's words; "Verified email" for an address its
+  writer proved, from a form's Verify email, Collect or an invite (**migration 0068**: `submission.proved_email`,
+  and the check on `testimonial.author_email`); and three wall layouts, Rows, Spotlight and List (**migration
+  0069**, one check). No dependency. Responses from before 0068 get no mark.
+- Known: a browser draws a platform's card only once it is on screen, so it swaps in as the visitor reaches it. On
+  a wall of 21 with 14 posts on X, two cards changed column while scrolling through.
+- Built: "Continue with Google" for visitors, beside the codes and links: feedback's votes and comments on
+  every plan, Collect's email and a form's Verify email on paid ones. No migration, dependency or new
+  setting. **To do before it works anywhere:** add `<BETTER_AUTH_URL>/visitor/google/callback` to each
+  environment's Google client (COMMANDS). **Not tested:** choosing a real Google account (the tests go as
+  far as Google's page and stand in for its answer), Safari, Firefox, and a real phone.
+- Next: the Feedback screens.
+- Looked at at 390px and 1440px. `pnpm test` 2,921, `pnpm test:db` 823, the full `pnpm e2e` (242) and
+  `pnpm build` passed.
+
 ## Phase 10: a form's Build tab, 2026-12-26
 
 - Picked live by the owner and built: the three sheets, words and pictures changed on the page itself,

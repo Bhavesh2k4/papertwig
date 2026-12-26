@@ -1,9 +1,11 @@
+import type { CollectLogo, StoredCollectPage } from "@papertwig/core/testimonial-collect";
 import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
   foreignKey,
   index,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -30,6 +32,11 @@ export const project = pgTable(
     // testimonials only while the owner has it on; off by default, so an unused project
     // cannot collect spam.
     testimonialsOpen: boolean("testimonials_open").notNull().default(false),
+    // The collection form's own words, questions and theme (Phase 10; core
+    // testimonial-collect.ts): only what its owner changed, null for nothing. Its logo apart,
+    // as its file is saved by another request.
+    collectPage: jsonb("collect_page").$type<StoredCollectPage>(),
+    collectLogo: jsonb("collect_logo").$type<CollectLogo>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -47,6 +54,8 @@ export const project = pgTable(
       sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(${t.slug}) between 3 and 40`,
     ),
     check("project_name_length", sql`char_length(${t.name}) between 1 and 60`),
+    check("project_collect_page_object", sql`jsonb_typeof(${t.collectPage}) = 'object'`),
+    check("project_collect_logo_object", sql`jsonb_typeof(${t.collectLogo}) = 'object'`),
   ],
 );
 

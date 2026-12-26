@@ -45,6 +45,10 @@ export default defineConfig({
         // 50 a day, as Resend's free plan allows 100 a day in all, sign-in links included;
         // raise it with the email plan. 0 to 1000. Not secret: change it here and deploy.
         HELD_EMAILS_PER_HOUR: bindings.text("2"),
+        // Invites to leave a testimonial (Phase 10): how many go out in 24 hours, for all
+        // customers together, reminders included; the rest wait. Raise it with the email plan,
+        // as above. 0 to 1000. Not secret: change it here and deploy.
+        INVITE_EMAILS_PER_DAY: bindings.text("30"),
         OUTBOX_KEY: bindings.secret(),
         RESEND_API_KEY: bindings.secret(),
         // Unseals webhook signing secrets (Phase 5 slice 4); the app Worker seals them.

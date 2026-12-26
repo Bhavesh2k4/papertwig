@@ -2,6 +2,109 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-26: "Continue with Google" for visitors (Phase 10)
+
+- **Owner:** beside the codes and links, never in their place, to send fewer emails. On **every plan**
+  for feedback's votes and comments, where it makes voting easier. **Paid only** for Collect and a
+  form's Verify email, as those are paid features. **Not for the waitlist:** its email carries the
+  person's own link to their place and invites, so it is sent anyway.
+- One window through the app's address, because Google returns only to registered addresses and ours
+  include customers' domains. Tried first in Chrome from a form embedded on another site, through
+  Google's own page: the answer comes back.
+- Only addresses Google can vouch for (Gmail and Workspace), as Google's own guidance says.
+- Proving an address does not let through a vote or comment already waiting under it: somebody else may
+  have typed it, and it would show as theirs. The emailed link still does, as it says what it confirms.
+- No package, no database change, no new secret. What would change it: Google starting to enforce the
+  header it only reports on today (`Cross-Origin-Opener-Policy`), which would cut the window off from
+  the page. Visitors would then see "use your email instead", and we would need another way back.
+
+## 2026-12-26: Testimonials, what this round adds (Phase 10)
+
+- **Owner's picks, live, from three versions:** the list as cards in three columns, and version 2, a
+  row each, one press away. The look is in the address, as the Responses tab's is.
+- **Owner: these are in:** a Collect tab with its look and words; a post filled in from its link, with a
+  Verified mark (Bluesky, then X); a "Verified purchase" mark (Stripe, then Dodo); invites by email.
+  Pricing is looked at again as a whole afterwards.
+- **Nobody edits a customer's words,** not even to fix a typo: an owner who could would leave the mark
+  meaning nothing (owner's worry).
+- Pages of 24, instead of "the newest 100". Asking past the end shows the last page.
+- **Owner's pick for Collect, from three:** settings on the left, the page beside them. It takes the
+  forms' ready-made themes, not the whole Design panel: enough to match a site, and one press.
+- Only what the owner changed is stored (`project.collect_page`), so a renamed project's intro follows
+  its name. The logo is apart (`collect_logo`), as another request saves it; it is the same paid
+  feature as a form's logo, and its file goes with the project's testimonials' photos.
+- An answer to a question its owner has switched off is dropped, not refused: the visitor's page may
+  have been open since before.
+- **Owner's pick for Walls, from three:** a list, and a wall's settings beside the wall, as Collect is.
+  Walls now take all 11 form themes, not the first four, so the choice is the same everywhere.
+- A new wall asks for a name and nothing else. Its address is made from it once and then changes only by
+  its own button, because a wall that moved while its name was typed would break the owner's site.
+- By tag or By hand with nothing chosen is not saved: saving it would empty the wall on the owner's site.
+- The figure for the last 7 days is gone from a wall's page; 30 days is what the picked design shows.
+- **A read post is stored from the server's own reading,** never from what the browser sent, or the mark
+  would mean nothing. Replaces "never fetched" (2026-12-22) for Bluesky only: its public API allows it,
+  without a key or a price.
+- The mark reads "Verified" beside the date and link, not beside the name: it vouches for the post, not
+  for who the author is.
+- **Gone is not "rejected":** the owner's approval stays, and the post is only kept off the walls, so one
+  that comes back (a closed account opened again, a fault at Bluesky) returns by itself.
+- The email about it is for approved posts only, and doesn't repeat the words: deleting them may be why.
+- An author who shows posts only to signed-in people is not read. The owner may still type it in, with
+  permission, without the mark.
+- A wall puts an @ before a handle only when it has none: "@ada" used to show as "@@ada".
+- **A wall shows X's own card for a post on X** (owner, from pictures of real ones on our walls). X lets
+  a site show a post only as its own embed or through its paid API (about $0.015 a post). The embed is
+  free and needs no developer account. Changes "never a request to a platform from a wall" (2026-12-22)
+  for X only.
+- It is X's frame alone, sealed, and never X's script, which would run inside the owner's dashboard and
+  on every wall. Our card shows first and stays when X is blocked or has lost the post.
+- X's free answer gives only the start of a long post and no photo (owner: fine, with a link to the
+  post). X's card folds long posts too, with "Show more".
+- The mark is kept for a post read from X, for the list and for our card. X's card has none of ours.
+- X says "not found" with one page for any wrong address, so the daily look believes it only while X
+  still finds another post. Otherwise a move at X would empty every wall and email every owner.
+- An edited X post isn't noticed: X's answer has no fingerprint, and its card shows the new words anyway.
+- **Threads, Reddit and LinkedIn posts show the platform's own card too** (owner). Their words are still
+  typed in: Meta's terms forbid keeping anything from its free answer, Reddit's gives only a title and a
+  name, and LinkedIn has none. So these posts have no Verified mark and no daily look.
+- **LinkedIn's card never says how tall it is,** so the owner sets it once, beside the real card, or
+  switches it off and ours shows. Its words are folded ("…more"), so only a picture changes the height
+  with the width. It has no dark look, and shows "Page not found" for a post that isn't public. The link
+  to the post stays below it, for we can't tell when it fails. Posts added before this keep our card.
+- **Product Hunt keeps our card.** Its old review card showed another person's review of another product,
+  its new one is only a copy of the words, and its comment card cuts them off and loads tracking.
+- **The cards get none of the visitor's sign-in** (`credentialless`; Chrome and Edge only). Without it,
+  LinkedIn showed the visitor's own account notices inside the owner's wall.
+- **"Verified purchase" asks the owner's own Stripe** (owner), with a restricted key that only reads,
+  not Stripe Connect: that needs a platform account and a review by Stripe. A secret key is refused, since
+  it could move money. Change if: owners find the key too hard to make.
+- **Dodo Payments is the second** (owner). Its keys don't show what they may do, but Dodo tells when asked,
+  so one with any "Write" is refused, as a Stripe secret key is. One provider a project.
+- **The customer proves the inbox with a code.** Without it anyone who knows a customer's email could
+  write in their name. The page never says whether an email has paid, or it would tell strangers.
+- It is paid only, as Verify email is: each one sends an email. The question is optional, and appears by
+  itself once payments are connected: a switch of its own would only ever be on.
+- Any payment that wasn't refunded in full or disputed counts, whatever it was for. A key refused for 7
+  days, and disconnecting, take the marks off, since a refund could no longer be seen.
+- **A response needs no stars to become a testimonial** (owner). Replaces "the rating only from a 5-star
+  rating answer" (2026-12-22) where there is none: it then shows no stars, as a post does. The stars are
+  still never typed in by the owner.
+- **Invites go out a few a day:** 20 for a workspace, 30 for everyone (`INVITE_EMAILS_PER_DAY`). Resend's free
+  plan sends 100 a day for all of Papertwig, sign-in links included. Not a plan's limit, so "no plan limits
+  emails" (2026-12-24) stands. Change if: we pay for email.
+- One reminder, 5 days later. An address is asked once per project, and one that unsubscribed never again,
+  so an invite that went out can't be removed.
+- The owner ticks that they are customers, and the message can't have links: it is sent from our address to
+  people who never signed up with us.
+- **An invite's link proves the inbox,** as a code would, so its customer types none. Any other address does.
+- Invites have a tab of their own, not a setting on Collect: it is a list that is looked at again.
+- **"Verified email" is a mark of its own** (owner), for an address its writer proved: it says nothing of
+  a purchase, and "Verified purchase" takes its place once a payment is found. The proof is kept with the
+  response as it is sent, never worked out later from the form, which may have been on Free by then.
+- **Rows, Spotlight and List** (owner, from three pictures) draw a post in our card, so that all line up
+  and no platform's frame is loaded twice for the loop. Rows is the one wall that moves, against "nothing
+  moves by itself" (2026-12-23), so it can be stopped, and doesn't move for those who ask for less motion.
+
 ## 2026-12-26: Every question type gone through, and the loading screen (Phase 10)
 
 - **Owner: all question types at once, not one by one.** Opinion scale, ranking and the testimonial

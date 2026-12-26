@@ -51,6 +51,10 @@ test("a ticked response becomes a testimonial once; an unticked one cannot", asy
 
   await send(context, `${host}/review`, true);
   await send(context, `${host}/review`, false);
+  // As Verify email leaves it once the code was right (verified-purchase.spec.ts types one).
+  await query("update submission set proved_email = 'ada@example.test' where form_id = $1", [
+    formId,
+  ]);
   const [yes, no] = await query<{ id: string; created_at: Date }>(
     "select id, created_at from submission where form_id = $1 order by created_at",
     [formId],
@@ -69,16 +73,23 @@ test("a ticked response becomes a testimonial once; an unticked one cannot", asy
   await page.goto(`${FORMS}/${formId}/responses/${yes?.id}`);
   await page.getByRole("button", { name: "Make a testimonial" }).click();
   const dialog = page.getByRole("dialog", { name: "Make a testimonial" });
-  await expect(dialog.getByLabel("Their words")).toHaveValue("q1");
+  const words = dialog.getByRole("group", { name: "Their words" });
+  await expect(words.getByRole("checkbox", { name: /What did you like/ })).toBeChecked();
+  await expect(words.getByRole("checkbox", { name: /Your name/ })).not.toBeChecked();
   await expect(dialog.getByLabel("Their name")).toHaveValue("q2");
   await expect(dialog.getByLabel("Their role (optional)")).toHaveValue("");
-  await expect(dialog.getByLabel("Rating")).toHaveValue("q3");
+  await expect(dialog.getByLabel("Rating (optional)")).toHaveValue("q3");
   await expect(dialog.getByText("It saved me a week of work.")).toBeVisible();
   await expect(dialog.getByText("5 of 5 stars")).toBeVisible();
-  // No answer is chosen: it cannot be made until one is.
-  await dialog.getByLabel("Their words").selectOption("");
+  // Without a rating it can still be made; without their words it cannot.
+  await dialog.getByLabel("Rating (optional)").selectOption({ label: "None" });
+  await expect(dialog.getByRole("button", { name: "Make testimonial" })).toBeEnabled();
+  await dialog.getByLabel("Rating (optional)").selectOption("q3");
+  await words.getByText("What did you like?").click();
   await expect(dialog.getByRole("button", { name: "Make testimonial" })).toBeDisabled();
-  await dialog.getByLabel("Their words").selectOption("q1");
+  // Several answers may be ticked: each is its own paragraph, in the form's order.
+  await words.getByText("Your name").click();
+  await words.getByText("What did you like?").click();
   await dialog.getByRole("button", { name: "Make testimonial" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("This response is already a testimonial.")).toBeVisible();
@@ -102,7 +113,7 @@ test("a ticked response becomes a testimonial once; an unticked one cannot", asy
     {
       source: "response",
       status: "pending",
-      text: "It saved me a week of work.",
+      text: "It saved me a week of work.\n\nAda Lovelace",
       author_name: "Ada Lovelace",
       author_role: null,
       rating: 5,
@@ -116,4 +127,5 @@ test("a ticked response becomes a testimonial once; an unticked one cannot", asy
   await expect(page).toHaveURL(new RegExp(`^${app}/dashboard/projects/[^/]+/testimonials`));
   await expect(page.getByText("It saved me a week of work.")).toBeVisible();
   await expect(page.getByText("From a form response")).toBeVisible();
+  await expect(page.getByText("Verified email")).toBeVisible();
 });

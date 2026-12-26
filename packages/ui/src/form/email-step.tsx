@@ -1,7 +1,9 @@
 import { EMAIL_CODE_DIGITS } from "@papertwig/core/form-rules";
 import { Input } from "@papertwig/ui/components/input";
 import { cn } from "@papertwig/ui/lib/utils";
+import { CheckIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { GoogleButton, OrLine } from "../google-button";
 import { lineInput } from "./stage";
 
 const link =
@@ -17,6 +19,32 @@ export function EmailTypo({ email, onFix }: { email: string; onFix: () => void }
       </button>
       ? If not, carry on.
     </p>
+  );
+}
+
+/** Under an email that must be confirmed: what OK will do, then that it is done. */
+export function EmailHint({ proved }: { proved: boolean }) {
+  return (
+    <p
+      role="status"
+      className={cn(
+        "mt-3 flex items-center gap-1.5 text-sm centred:justify-center",
+        proved ? "font-medium" : "text-muted-foreground",
+      )}
+    >
+      {proved ? <CheckIcon aria-hidden className="size-4" /> : null}
+      {proved ? "Email confirmed" : "We’ll email you a code to confirm it."}
+    </p>
+  );
+}
+
+/** The other way to confirm an email: Google says whose it is, with no code. */
+export function EmailGoogle({ onPress }: { onPress: () => Promise<void> }) {
+  return (
+    <div className="mt-2 grid gap-4 @xl:max-w-xs centred:mx-auto centred:w-full">
+      <OrLine />
+      <GoogleButton onPress={onPress} />
+    </div>
   );
 }
 

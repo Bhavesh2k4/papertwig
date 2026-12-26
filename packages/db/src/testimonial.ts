@@ -1,5 +1,6 @@
 import { can, isLocked } from "@papertwig/core";
 import { PLANS } from "@papertwig/core/plans";
+import type { Purchase } from "@papertwig/core/purchase";
 import {
   type Avatar,
   LISTED_TESTIMONIALS,
@@ -9,7 +10,7 @@ import {
   type TestimonialWithVideo,
 } from "@papertwig/core/testimonial";
 import { LISTED_TAGS, type TestimonialFilters } from "@papertwig/core/testimonial-organise";
-import type { SocialPlatform } from "@papertwig/core/testimonial-post";
+import type { PostGone, SocialPlatform } from "@papertwig/core/testimonial-post";
 import { type Video, videoOf } from "@papertwig/core/testimonial-video";
 import {
   and,
@@ -49,9 +50,23 @@ export type OwnerTestimonial = {
   authorName: string;
   authorRole: string | null;
   /** A social post's (slice 6): its platform, link, date and optional handle. */
-  post: { platform: SocialPlatform; url: string; postedOn: string; handle: string | null } | null;
+  post: {
+    platform: SocialPlatform;
+    url: string;
+    postedOn: string;
+    handle: string | null;
+    /** Read from the platform, not typed by the owner, and checked daily. */
+    verified: boolean;
+    /** Verified, but no longer there as it was, so on no wall. */
+    gone: PostGone | null;
+  } | null;
   /** Slice 8: the YouTube or Loom video, if one was given. */
   video: Video | null;
+  /**
+   * The email they proved is theirs, and what the payment provider said of it (Phase 10); null
+   * without one. `purchase` is null until the provider was asked.
+   */
+  buyer: { email: string; purchase: Purchase | null } | null;
   hasAvatar: boolean;
   status: TestimonialStatus;
   source: TestimonialSource;
@@ -68,7 +83,9 @@ export type TestimonialOverview = {
   hidden: number;
   /** How many of each status match the filters. */
   counts: Record<TestimonialStatus, number>;
-  /** The newest LISTED_TESTIMONIALS of the tab shown that match the filters. */
+  /** The page shown, from 1: the last one when the address asks for more. */
+  page: number;
+  /** One page of the tab shown that matches the filters, newest first. */
   testimonials: OwnerTestimonial[];
   /** The project's LISTED_TAGS most used tags, by name. */
   tags: string[];
@@ -78,13 +95,16 @@ export type TestimonialOverview = {
  * The project's collection switch, how many testimonials it has of each status, and the
  * newest of one status (the approval queue's tab), newest first; null: no project. The
  * filters (slice 4): `q` matches the words, name or role; `rating` is that many stars and
- * up; `tag` is one of its tags. The counts follow the filters; `total` and `hidden` do not.
+ * up; `tag` is one of its tags; `page` is of `size` each. The counts follow the filters;
+ * `total` and `hidden` do not. Posts that are gone (`postGone`) come first, so the owner
+ * finds the ones that came off the walls; among the rejected they stay in their place.
  */
 export async function testimonialOverview(
   workspaceId: WorkspaceId,
   db: Db,
   projectId: string,
   filters: TestimonialFilters = { show: "pending", q: "" },
+  size = LISTED_TESTIMONIALS,
 ): Promise<TestimonialOverview | null> {
   const [found] = await db
     .select({ open: project.testimonialsOpen })
@@ -116,6 +136,7 @@ export async function testimonialOverview(
     counts[r.status] = r.n;
     total += r.all;
   }
+  const page = Math.min(filters.page ?? 1, Math.max(1, Math.ceil(counts[filters.show] / size)));
   const rows = await db
     .select({
       id: testimonial.id,
@@ -127,6 +148,10 @@ export async function testimonialOverview(
       platform: testimonial.platform,
       postUrl: testimonial.postUrl,
       postedOn: testimonial.postedOn,
+      postVersion: testimonial.postVersion,
+      postGone: testimonial.postGone,
+      authorEmail: testimonial.authorEmail,
+      purchase: testimonial.purchase,
       videoProvider: testimonial.videoProvider,
       videoId: testimonial.videoId,
       avatarType: testimonial.avatarType,
@@ -136,8 +161,13 @@ export async function testimonialOverview(
     })
     .from(testimonial)
     .where(and(where, eq(testimonial.status, filters.show), match))
-    .orderBy(desc(testimonial.createdAt), desc(testimonial.id))
-    .limit(LISTED_TESTIMONIALS);
+    .orderBy(
+      ...(filters.show === "rejected" ? [] : [desc(isNotNull(testimonial.postGone))]),
+      desc(testimonial.createdAt),
+      desc(testimonial.id),
+    )
+    .limit(size)
+    .offset((page - 1) * size);
   const each = db
     .select({ tag: sql<string>`unnest(${testimonial.tags})`.as("tag") })
     .from(testimonial)
@@ -154,6 +184,7 @@ export async function testimonialOverview(
     total,
     hidden,
     counts,
+    page,
     testimonials: rows.map(
       ({
         avatarType,
@@ -161,17 +192,29 @@ export async function testimonialOverview(
         platform,
         postUrl,
         postedOn,
+        postVersion,
+        postGone,
+        authorEmail,
+        purchase,
         videoProvider,
         videoId,
         ...r
       }) => ({
         ...r,
+        buyer: authorEmail ? { email: authorEmail, purchase } : null,
         status: filters.show,
         hasAvatar: avatarType !== null,
         video: videoOf(videoProvider, videoId),
         post:
           platform && postUrl && postedOn
-            ? { platform, url: postUrl, postedOn, handle: authorHandle }
+            ? {
+                platform,
+                url: postUrl,
+                postedOn,
+                handle: authorHandle,
+                verified: postVersion !== null,
+                gone: postGone,
+              }
             : null,
       }),
     ),
@@ -322,7 +365,8 @@ export async function findAvatarForLink(
 
 /**
  * Before projects are deleted (their testimonials cascade): adds a files.delete job for
- * those with avatars, and returns its id, or null when none have any. Locks the projects
+ * those with avatars or a logo on their collection page (the same prefix), and returns its
+ * id, or null when none have any. Locks the projects
  * first, so a visitor's testimonial cannot be stored for them meanwhile: its foreign key
  * check waits for the delete, then fails, and the visitor's request removes its avatar.
  */
@@ -333,7 +377,7 @@ export async function queueAvatarsDelete(
   projects: SQL,
 ): Promise<string | null> {
   const locked = await tx
-    .select({ id: project.id })
+    .select({ id: project.id, logo: project.collectLogo })
     .from(project)
     .where(and(eq(project.workspaceId, workspaceId), projects))
     .for("update");
@@ -351,9 +395,11 @@ export async function queueAvatarsDelete(
         isNotNull(testimonial.avatarType),
       ),
     );
-  if (rows.length === 0) return null;
+  const withFiles = new Set(rows.map((r) => r.projectId));
+  for (const p of locked) if (p.logo) withFiles.add(p.id);
+  if (withFiles.size === 0) return null;
   const { id } = await insertOutbox(workspaceId, tx, key, "files.delete", {
-    projectIds: rows.map((r) => r.projectId),
+    projectIds: [...withFiles],
   });
   return id;
 }

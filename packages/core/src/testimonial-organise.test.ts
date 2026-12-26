@@ -93,6 +93,10 @@ describe("filters", () => {
     expect(
       parseTestimonialFilters({ show: "spam", q: undefined, rating: "4.5", tag: "c++" }),
     ).toEqual({ show: "pending", q: "", rating: undefined, tag: undefined });
+    expect(parseTestimonialFilters({ page: "3" }).page).toBe(3);
+    for (const page of ["", "0", "1", "-2", "2.5", "x"]) {
+      expect(parseTestimonialFilters({ page }).page, page).toBeUndefined();
+    }
     for (const rating of ["", "0", "6", "x", "1e1"]) {
       expect(parseTestimonialFilters({ rating }).rating, rating).toBeUndefined();
     }
@@ -118,6 +122,9 @@ describe("filters", () => {
     expect(
       testimonialsHref(base, { show: "approved", q: "a&b=c %", rating: 4, tag: "pricing page" }),
     ).toBe(`${base}?show=approved&q=a%26b%3Dc+%25&rating=4&tag=pricing+page`);
+    expect(testimonialsHref(base, { show: "pending", q: "", as: "list", page: 2 })).toBe(
+      `${base}?as=list&page=2`,
+    );
   });
 
   it("knows an address that needs cleaning: empty fields, case, repeats, the default tab", () => {
@@ -131,6 +138,10 @@ describe("filters", () => {
     expect(clean({ q: " great " })).toBe(false);
     expect(clean({ show: "pending" })).toBe(false);
     expect(clean({ rating: "9" })).toBe(false);
+    expect(clean({ show: "approved", page: "2" })).toBe(true);
+    expect(clean({ page: "1" })).toBe(false);
+    expect(clean({ as: "list" })).toBe(true);
+    expect(clean({ as: "cards" })).toBe(false);
     expect(clean({ q: ["a", "b"] })).toBe(false);
     // Other parameters are not the queue's business.
     expect(clean({ utm_source: "mail" })).toBe(true);

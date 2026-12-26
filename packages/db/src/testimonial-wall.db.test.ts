@@ -1,6 +1,6 @@
 import { importSealKey, unseal, WallDeletePayload, WallSnapshotPayload } from "@papertwig/core";
 import type { TestimonialStatus } from "@papertwig/core/testimonial";
-import { WALLS_PER_PROJECT, type WallInput } from "@papertwig/core/testimonial-wall";
+import { WALLS_PER_PROJECT, type WallInput, wallShows } from "@papertwig/core/testimonial-wall";
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
@@ -160,7 +160,14 @@ describe("createWall, updateWall and deleteWall", () => {
     const [job] = await jobs(ws, "wall.snapshot");
     expect(WallSnapshotPayload.parse(job?.data)).toEqual({ wallId: made.id });
     expect(await listWalls(ws, db, p.id)).toEqual([
-      { id: made.id, name: "Pricing", slug: "pricing", layout: "masonry" },
+      {
+        id: made.id,
+        name: "Pricing",
+        slug: "pricing",
+        layout: "masonry",
+        theme: "plain",
+        cards: 0,
+      },
     ]);
     expect(await getWall(ws, db, p.id, made.id)).toMatchObject({ sites: ["https://a.com"] });
   });
@@ -211,6 +218,14 @@ describe("createWall, updateWall and deleteWall", () => {
     expect(moved.ok && moved.jobIds).toHaveLength(2);
     // Saving again at the same address deletes nothing.
     await updateWall(ws, db, key, p.id, made.id, input({ slug: "new", name: "Renamed" }));
+    // Settings alone keep the address; the address alone keeps the settings.
+    await updateWall(ws, db, key, p.id, made.id, { layout: "single", theme: "grid" });
+    expect(await getWall(ws, db, p.id, made.id)).toMatchObject({
+      slug: "new",
+      name: "Renamed",
+      layout: "single",
+      theme: "grid",
+    });
     const gone = await deleteWall(ws, db, key, p.id, made.id);
     expect(gone.ok).toBe(true);
     const deletes = (await jobs(ws, "wall.delete")).map((j) => WallDeletePayload.parse(j.data));
@@ -273,6 +288,8 @@ describe("what a wall shows", () => {
       avatar: "image/png",
       post: null,
       video: null,
+      purchased: false,
+      emailProved: false,
     });
   });
 
@@ -302,6 +319,43 @@ describe("what a wall shows", () => {
     expect(await cardIds(hand.id)).toEqual([b, a]);
     const single = await wall(ws, p, { layout: "single", pick: "hand", picked: [a, b] });
     expect(await cardIds(single.id)).toEqual([b]);
+  });
+
+  it("its editor's preview and the list's count agree with the public copy", async () => {
+    const { ws } = await person();
+    const p = await project(ws);
+    // Older than the 200 newest, which is all an editor has unless the wall shows them.
+    const old = await row(ws, p, { tags: ["launch"], at: new Date("2026-11-01") });
+    const oldPicked = await row(ws, p, { rating: 1, at: new Date("2026-11-02") });
+    await row(ws, p, { tags: ["launch"], status: "pending" });
+    for (let i = 0; i < 200; i++) {
+      await row(ws, p, {
+        rating: i % 7 === 0 ? null : (i % 5) + 1,
+        tags: i % 3 === 0 ? ["pricing"] : [],
+        at: new Date(Date.UTC(2026, 11, 1, 0, i)),
+      });
+    }
+    const walls: Partial<WallInput>[] = [
+      {},
+      { layout: "single" },
+      { pick: "filter", tags: ["launch"] },
+      { pick: "filter", tags: ["pricing"], minRating: 4 },
+      { pick: "filter", minRating: 5 },
+      { pick: "hand", picked: [oldPicked, old] },
+    ];
+    for (const over of walls) {
+      const w = await wall(ws, p, over);
+      const saved = await getWall(ws, db, p.id, w.id);
+      if (!saved) throw new Error("no wall");
+      const copy = await cardIds(w.id);
+      const preview = wallShows(saved, await wallChoices(ws, db, p.id, w.id));
+      expect(
+        preview.map((c) => c.id),
+        JSON.stringify(over),
+      ).toEqual(copy);
+      const listed = (await listWalls(ws, db, p.id)).find((x) => x.id === w.id);
+      if (over.layout !== "single") expect(listed?.cards).toBe(copy?.length);
+    }
   });
 
   it("is locked, with no cards, when its project is past the plan's projects", async () => {
@@ -451,7 +505,7 @@ describe("workspace A cannot see or change B's walls", () => {
       error: "not_found",
     });
     expect(await deleteWall(b.ws, db, key, pa.id, w.id)).toEqual({ ok: false, error: "not_found" });
-    expect(await wallChoices(b.ws, db, pa.id)).toEqual([]);
+    expect(await wallChoices(b.ws, db, pa.id, w.id)).toEqual([]);
     expect(await approvedTags(b.ws, db, pa.id)).toEqual([]);
     // B's own project cannot hold A's wall either.
     const pb = await project(b.ws);

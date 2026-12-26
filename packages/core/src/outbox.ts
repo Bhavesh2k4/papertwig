@@ -33,6 +33,9 @@ export const OutboxTopic = z.enum([
   "webhook.feedback",
   "wall.snapshot",
   "wall.delete",
+  "testimonial.posts_gone",
+  "testimonial.payments_refused",
+  "testimonial.invite",
 ]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 

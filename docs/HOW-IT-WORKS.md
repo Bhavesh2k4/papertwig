@@ -20,7 +20,8 @@ sends twice.
 | Daily summary | Your daily summary: *n* responses | 08:00 UTC, if the workspace had new responses since the last one | Everyone in the workspace, owner and members (verified addresses) | Every |
 | Email on every response | New response to *form name* | Each response, if **Every response** (a waitlist: **Every signup**) is on in the form's Settings › Emails (off at first), up to 100 responses to it in an hour and the plan's responses in the month | The workspace's owners | Starter, Pro |
 | Thank-you | The owner's, at first Thanks for your response to *form name* | Each response, if it is on for the form (not waitlists), at most once a day per address and 100 an hour per form; never to a known throwaway address. From "*project or chosen name* via Papertwig"; replies go to the owner or the member they picked | The address typed in the form's Email question | Starter, Pro |
-| Code for an email question | *code* is your code for *form name* | A visitor reaches an Email question with **Verify email** on and goes on; at most every 30 seconds and five an hour to an address, 1,000 an hour for a form. The code works for 10 minutes | The address they typed | Starter, Pro |
+| Code for an email question | *code* is your code for *form name* | A visitor reaches an Email question with **Verify email** on and goes on, or gives **Email you paid with** on a testimonial page (then *form name* is the project's); at most every 30 seconds and five an hour to an address, 1,000 an hour for a form or page. The code works for 10 minutes | The address they typed | Starter, Pro |
+| Testimonial invite, and one reminder | Would you leave *project* a testimonial? (the reminder: Reminder: would you leave…) | The owner or a member invites customers under Testimonials › Invites; the reminder 5 days later, if they have not replied. At most 20 a day for a workspace and 30 for all customers together (`INVITE_EMAILS_PER_DAY`); the rest wait. From "*project* via Papertwig"; replies go to the owner. One-click unsubscribe | The customers they typed in | Starter, Pro |
 | Responses at 80% or 100% | You’ve used 80% of this month’s responses, or You’ve reached this month’s responses | Once a month each, checked hourly | The workspace's owners | Every |
 | Forms closed | Your forms stopped accepting responses | Once, when the account has as many extra responses as its plan takes, checked hourly | The workspace's owners | Every |
 
@@ -147,7 +148,11 @@ No plan limits how many emails go out in a month.
 - **Coming back:** on paid plans, answers not sent yet are still there for a week, in the same browser.
 - **Keys:** Enter goes on, and a choice's letter (A, B, C) picks it.
 - **Email questions:** a likely typo ("gmial.com") gets a "Did you mean" to press. With **Verify email**
-  on, the visitor types the 6-digit code we email them before going on.
+  on, the visitor types their email, presses OK and types the 6-digit code we email them; or presses
+  **Continue with Google** below OK, which fills in and confirms the email and goes on to the next
+  question by itself (a form's last question still waits for Submit). Coming back to the question shows
+  the same choice, and a confirmed email needs no new code. A testimonial made from
+  their response then says **Verified email** (not for responses from before migration 0068).
 - **Submit:** Turnstile checks for bots (invisible for most people). A double click or a
   replay stores one response. A filled honeypot is stored as spam and not counted.
 - **Ending:** the thank-you screen chosen by the rules (confetti and share buttons if set).
@@ -155,7 +160,9 @@ No plan limits how many emails go out in a month.
   publish what I wrote here as a testimonial, with my name."), with one "I agree" box.
   Ticked reads "Ticked" in the response; left, there is no answer. Optional unless the
   owner makes it required. A ticked response's page offers **Make a testimonial**: the owner
-  picks which answers are the words, name, role and rating (a 5-star rating question), and
+  ticks which answers are the words (several become paragraphs, in the form's order), and picks
+  the name and, if there are any, the role and rating (a 5-star
+  rating question; without one it has no stars), and
   it waits for approval in Testimonials, once per response.
 - **Files and signatures:** stored privately; the owner opens them by links that work for
   5 minutes. Uploads never attached to a response are deleted after 24 hours.
@@ -208,52 +215,99 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
 
 ## Testimonials (Dandelion Testimonials)
 
-- **Empty:** "No testimonials yet" and **Turn on collection form**. Off by default; off,
-  `acme.papertwig.link/testimonial` is not found. Owner and members alike.
-- **On:** the form's link (copy), **Turn off** (nothing is deleted), and **Testimonials**:
-  tabs **Waiting**, **Approved** and **Rejected** with counts, the newest 100 of each, each
-  with photo or initials, name, role, stars, words, date, and "Added by hand" or
-  "Imported" for the owner's own. A social post has no stars: its handle, the
-  platform's mark (none for LinkedIn), "Posted on X, 1 Dec 2026" and **View on X ↗**.
-- **Approving:** each one has **Approve** or **Reject** (whichever it isn't) and
-  **Delete**; tick several (or **Select all shown**) for **Approve selected**, **Reject
-  selected** or **Delete selected**. Approved and rejected switch either way; nothing
+Three tabs: **Testimonials**, **Collect** and **Walls**.
+
+- **Empty:** "No testimonials yet" and **Turn on collection form**; once on, the page's link to copy.
+  Off by default; off, `acme.papertwig.link/testimonial` is not found. Owner and members alike.
+- **Collect:** the form's switch, its link (copy, open), and what it says and looks like, with the page
+  itself beside it. Everything saves by itself. **Words** (a title and an intro), **Ask for** (role or
+  company, photo and video link, each on or off; stars, words and a name are always asked), **Thank you**
+  (a title and a message, shown after sending), and **Look** (the ready-made form themes, and your own
+  logo on paid plans: PNG, JPEG or WebP, up to 1 MB). An empty title goes back to the usual one; an
+  empty intro or message shows nothing. Turning the form off deletes nothing.
+- **Testimonials:** **Waiting**, **Approved** and **Rejected** with their counts, newest first, 24 a
+  page. Two looks: **Cards**, in three columns (two, then one, when narrow), or **List**, a row each
+  with long words cut to two lines until pressed. The look is in the address (`?as=list`). Each has
+  its photo or initials, name, role, stars, words, date, and "Added by hand", "Imported" or "From a
+  form response" when it did not come from the form. A social post has no stars: its handle, the
+  platform's mark (none for LinkedIn), **View on X ↗** and the day it was posted.
+- **Approving:** each one has **Approve** or **Reject** (whichever it isn't); its ⋯ menu has
+  **Edit tags** and **Delete**. Ticking some swaps the strip on top for **Approve**, **Reject**,
+  **Add a tag**, **Delete** and **Select all**. Approved and rejected switch either way; nothing
   goes back to Waiting. Delete asks first, removes the words and photo for good, and frees
   a place under the plan's testimonials. Owner and members approve and reject; only the
   owner deletes. Only approved ones can be shown, on a wall.
-- **Organising:** above the list, a search box (the words, the name and the role), a
-  rating menu (**5 stars**, **4+ stars** and so on) and a tag menu, then **Filter**;
-  **Clear** drops them. The tabs keep them and count only what matches; so does the address
-  (`?q=&rating=&tag=`), which can be shared or bookmarked. Each one has **Tags**: type
-  them with commas between, or pick from the project's tags (letters, numbers, spaces and
-  hyphens, up to 30 characters, at most 10, written in lower case). **Add a tag to
-  selected** gives one tag to those ticked. A tag on a row shows only those with it.
+- **Organising:** a search box (the words, the name and the role; Enter), and **Filter**: the least
+  stars and one tag. **×** drops them. The tabs keep them and count only what matches; so does the
+  address (`?q=&rating=&tag=`), which can be shared or bookmarked. Tags: type them with commas
+  between, or pick from the project's tags (letters, numbers, spaces and hyphens, up to 30
+  characters, at most 10, written in lower case). A tag on a testimonial shows only those with it.
   Tags are for the owner and members, never shown on a wall.
-- **Add your own** (both states; owner and members): **Add a testimonial by hand** (their
-  words, name, rating, optional role, photo and video link) and **Import from a CSV
-  file**. Each needs
-  the tick "I have their permission to publish…" (for a file, from each person in it);
-  who ticked it and when is kept. Both wait for approval like the form's.
-- **Add a social post:** the post's link (X, LinkedIn, Reddit, Bluesky, Threads or Product
-  Hunt; the platform shows as it is typed), their words as posted, name, optional handle,
-  the date posted and an optional photo the owner uploads, and the tick "I have
-  permission to show this post". The link must be on the platform's own site; it is kept
-  without its tracking (`?s=20`) and never opened by Papertwig. The same post twice in a
-  project is refused. No rating. It waits for approval like the rest.
+- **Add** (the top bar; owner and members), each in a side panel that stays open for the next one:
+  **Type it in** (their words, name, rating, optional role, photo and video link) and **From a CSV
+  file**. Each needs the tick "I have their permission to publish…" (for a file, from each person in
+  it); who ticked it and when is kept. Both wait for approval like the form's.
+- **Add › From a social post:** the post's link (X, LinkedIn, Reddit, Bluesky, Threads or Product
+  Hunt; the platform shows as it is typed). **A Bluesky or X post is filled in**: its words, name,
+  handle and date (and photo, from Bluesky) are shown and can't be changed. X gives only the start of a
+  long post, ending in "…". For the others the owner types the words as posted,
+  the name, an optional handle and photo, and the date. Both need the tick "I have permission to show
+  this post". When the platform doesn't answer, or the author doesn't show it to everyone,
+  the post can be typed in instead; one that isn't there can't. The link must be on the platform's own
+  site; it is kept without its tracking (`?s=20`). The same post twice in a
+  project is refused; two reviews of one product on Product Hunt are two posts. For a LinkedIn post, the
+  owner sees LinkedIn's own card and drags a slider until it all fits, or switches it off. No rating. It waits for approval like the rest.
+- **Verified:** the mark on a post filled in from Bluesky or X, in the list and on walls, beside the link to
+  the original. One typed in never has it. Each is looked at once a day. If it is gone, was changed or
+  is now for signed-in people only, it comes off every wall, the owners get an email, and the list shows
+  why, with those first under Approved. If it comes back as it was, so does the testimonial. When
+  the platform doesn't answer, nothing changes. An edit on X isn't noticed; X's card shows the new words.
+- **Invites** (Starter and Pro; owner and members): **Invite customers** takes pasted addresses, in any shape, and
+  a message to look over; a tick says they are customers. Each gets an email with a link of their own to
+  the testimonial page, and one reminder after 5 days without a reply.
+  - **The list** says for each: Waiting to send, Sent, Reminded, Replied, Unsubscribed or Not delivered. One
+    that never went out can be removed; one that did stays, so its links work.
+  - An address is invited once per project. Up to 200 can wait. None go out while the testimonial page is off.
+  - Their link proves the inbox is theirs, so **Email you paid with** is filled in and needs no code.
+  - The message can't have links: the email comes from our address.
+- **Verified purchase** (Starter and Pro): on Collect the owner presses **Connect**, picks **Stripe** or
+  **Dodo Payments**, makes a key there with the three steps shown, and pastes it. One provider a project.
+  A key that could change anything is refused. It is checked at once and says what it
+  lacks. It is never shown again, only its last four letters. Members see that it is connected.
+  - **The customer** then sees **Email you paid with** (optional) on the form. They type the 6-digit code
+    emailed to it, or press **Continue with Google**, as for Verify email, before it is taken. An email left unconfirmed must be confirmed
+    or cleared. Nobody but the team sees it, and the page never says whether that email has paid.
+  - **The list** shows the email, and **Verified purchase**, or **Verified email** with "No payment found" or
+    "Refunded or disputed" when there is one to say so. The wall shows only the mark, one of the two. Any payment counts, a guest's too, that wasn't refunded in full.
+  - It is looked up within a minute or so. One with a payment is looked at once a day: a refund or dispute
+    takes the mark off, and the testimonial stays. When the provider doesn't answer, nothing changes. On Free
+    the page stops asking; marks already given stay, still checked.
+  - A testimonial made from a form response whose email was proved (Verify email) is looked up too, at the
+    next hourly check.
+  - When the provider stops accepting the key, the owners get one email and Collect says so; the marks go after 7
+    days. **Replace** takes a new key, of either provider. **Disconnect** asks first and takes the marks off; connecting again
+    brings them back.
+- **A post on X, Threads, Reddit or LinkedIn, on a wall:** the platform's own card, with their photo,
+  pictures, likes and links, light or dark by the wall's look (LinkedIn's is always light). It loads from the
+  platform when the visitor scrolls near it. Our card, with the words and "View on X", shows until then, and
+  stays when the visitor's browser blocks the platform or the post is gone. LinkedIn's card can't tell us
+  that, so the link stays below it. A wall loads nothing from a platform it has no post from. Reddit's
+  share links (`/s/`) don't say which post they are, so those keep our card, as Bluesky and Product Hunt do.
 - **The CSV:** UTF-8 (Excel's "CSV UTF-8"; commas or semicolons), a first row naming the
   columns `name`, `text`, `rating` (1 to 5) and optionally `role`, in any case and order;
   other columns are ignored. Up to 1,000 rows and 2 MB. All or nothing: one bad row and
   nothing is imported, with each problem by its spreadsheet row ("Row 3: …"). No photos
   (each shows initials); nothing in the file is fetched. The same file sent twice from
   one open page is stored once.
-- **The form** (a visitor): rating 1 to 5 stars, the testimonial (up to 2,000 characters),
+- **The form** (a visitor), in its owner's words and theme: rating 1 to 5 stars, the testimonial (up to 2,000 characters),
   name, optional role or company, optional photo (PNG, JPEG or WebP, up to 1 MB), an
-  optional video link and a box to agree to it being published, which must be ticked. Turnstile and a honeypot as on
-  forms. Then "Thank you! Your testimonial is in."
+  optional video link, the email they paid with where payments are connected, and a box to agree to it being published, which must be ticked. Turnstile and a honeypot as on
+  forms. The box names only what is asked for. Then the thank-you. An answer to a question
+  switched off while the page was open is not kept.
 - **The video:** a YouTube link (`youtube.com/watch`, `youtu.be`, a Short or a live video)
   or a Loom share link; any other site, a playlist or a channel is refused. Only which
   video it is is kept (not a start time or tracking); nothing is uploaded, and Papertwig
-  never opens the link. In the queue it shows as **Video on YouTube ↗**, to watch before
+  never opens the link. In the list it shows as **Watch on YouTube**, to watch before
   approving.
 - **The photo:** its type is decided by its bytes (an SVG named `.png` is refused), and its
   location, camera details and other metadata are removed before it is stored. The owner
@@ -265,22 +319,27 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
   page says how many, and they show after an upgrade or as others are deleted. An import must fit whole: past the limit it says how many more fit. A project locked
   after a downgrade shows the page but takes none, by form, hand or import.
 
-- **Walls** (the **Walls** tab beside **Testimonials**; owner and members): a wall
-  shows approved testimonials on a page of their own and on the owner's site. **New
-  wall**: a name, its address (`<project>.papertwig.link/testimonials/<address>`, made
-  from the name until typed), a layout (**Wall**: columns of cards; **Carousel**: one row
-  moved with **Previous** and **Next**, never by itself; **Single testimonial**: the
-  newest that fits), a look (plain or a form theme), which testimonials (**All approved
-  testimonials**; **By tag or rating**: any of the chosen tags, at least the chosen
-  stars, which leaves posts out; **Picked by hand**: up to 100 of the approved ones) and
-  the sites that may embed it (none listed: any site). Up to 20 walls a project, on every
-  plan. Its page shows **Open the wall**, **Put it on your site** (the snippet to
-  paste, with **Copy**) and **Views** for the last 7 and 30 days; the list shows each
-  wall's last 30 days. **Delete wall…** asks first. Changes show within a minute.
-  Changing the address moves the wall; the old address stops working. Renaming the
-  project renames it on its walls and board within a minute.
+- **Walls** (the **Walls** tab; owner and members): a wall shows approved testimonials on a page
+  of their own and on the owner's site. The list shows each wall as a small picture, what it shows
+  and its views in 30 days. **New wall** asks only for a name, which also makes its address
+  (`<project>.papertwig.link/testimonials/<address>`; a second "Home page" gets `home-page-2`), and
+  opens the wall showing every approved testimonial. Up to 20 a project, on every plan.
+- **A wall's settings** sit beside the wall itself, drawn as visitors get it, for a computer or a
+  phone. They save by themselves: the name; **Show** (**All**; **By tag**: any of the chosen tags, at
+  least the chosen stars, which leaves out posts and others without stars; **By hand**: up to 100 ticked); **Layout** (below); **Look** (the default or any of the forms' 11 themes). While nothing is chosen under By
+  tag or By hand, it says so and the public wall stays as it was. **Embed** has the code to paste and
+  the sites that may use it (none listed: any site); **Open** opens the page. Changes show within a
+  minute.
+- **Layouts:** **Wall**: columns. **Carousel**: one row moved with Previous and Next, never by itself.
+  **Rows**: the cards slide slowly in a loop, two rows from 8 testimonials, standing still under 4; they
+  stop when pointed at and by a button, and words past 8 lines are cut with "…". **Spotlight**: the newest
+  large above the rest. **List**: the person beside their words, no cards. **Single**: the newest that fits.
+  In Rows, Spotlight and List a post has our own card, so all line up. An embed has the testimonials alone,
+  without the page's name and heading.
+- **Address** has its own **Change** button: the old link and code stop working. **Delete wall…** asks
+  first. Renaming the project renames it on its walls and board within a minute.
 - **Wall views:** each load of a wall's page, hosted or embedded, counts once, toward the
-  plan's views a month too. **Open the wall** marks that browser as the owner's, so the
+  plan's views a month too. **Open** marks that browser as the owner's, so the
   owner's own visits do not count. Rolled up once an hour, in UTC days; approximate. A
   locked wall counts nothing.
 - **A wall's page** (a visitor): each card has the words, stars (not for a post), photo

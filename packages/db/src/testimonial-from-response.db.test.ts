@@ -36,7 +36,7 @@ const def: FormDefinition = {
     { id: "ok", type: "testimonial_consent", label: "You may publish it.", required: false },
   ],
 };
-const picks = { text: "words", name: "who", role: "", rating: "stars" };
+const picks = { text: ["words"], name: "who", role: "", rating: "stars" };
 const ticked = { words: "Lovely tool.", who: "Ada", stars: 5, ok: true };
 
 async function connect(): Promise<Db> {
@@ -156,6 +156,41 @@ describe("testimonialFromResponse", () => {
     });
     expect(await make(f, id)).toEqual({ ok: false, error: "already" });
     expect(await rowsOf(f.projectId)).toHaveLength(1);
+  });
+
+  it("makes one without stars when none are picked; other sources still need them", async () => {
+    const f = await liveForm(await workspace());
+    const { stars: _, ...unrated } = ticked;
+    const id = await respond(f, unrated);
+    expect(await make(f, id, { ...picks, rating: "" })).toMatchObject({ ok: true });
+    const [made] = await rowsOf(f.projectId);
+    expect(made).toMatchObject({ source: "response", rating: null, text: "Lovely tool." });
+    await expect(
+      db.insert(testimonial).values({
+        id: uuidv7(),
+        workspaceId: f.ws,
+        projectId: f.projectId,
+        rating: null,
+        text: "Good",
+        authorName: "Grace",
+        consentAt: new Date(),
+      }),
+    ).rejects.toMatchObject({ cause: { constraint: "testimonial_rating_social" } });
+  });
+
+  it("carries the email they proved is theirs, and none that nobody checked", async () => {
+    const f = await liveForm(await workspace());
+    const proved = await respond(f, ticked, { provedEmail: "ada@example.com" });
+    const typed = await respond(f, ticked);
+    for (const id of [proved, typed]) expect(await make(f, id)).toMatchObject({ ok: true });
+    const emails = (await rowsOf(f.projectId)).map((t) => [t.submitKey, t.authorEmail]);
+    expect(new Map(emails as [string, string | null][])).toEqual(
+      new Map([
+        [proved, "ada@example.com"],
+        [typed, null],
+      ]),
+    );
+    await expect(respond(f, ticked, { provedEmail: "Ada@example.com" })).rejects.toThrow();
   });
 
   it("makes one of two sent at once", async () => {

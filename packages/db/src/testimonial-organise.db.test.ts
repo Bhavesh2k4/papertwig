@@ -155,6 +155,25 @@ describe("filters", () => {
   });
 });
 
+describe("pages", () => {
+  it("gives one page at a time, and the last one when asked for more", async () => {
+    const ws = await person();
+    const p = await project(ws);
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) ids.unshift(await row(ws, p));
+    const at = async (page?: number) => {
+      const o = await testimonialOverview(ws, db, p.id, { show: "pending", q: "", page }, 2);
+      return [o?.page, o?.testimonials.map((t) => t.id)];
+    };
+    expect(await at()).toEqual([1, ids.slice(0, 2)]);
+    expect(await at(2)).toEqual([2, ids.slice(2, 4)]);
+    expect(await at(3)).toEqual([3, ids.slice(4)]);
+    expect(await at(9)).toEqual([3, ids.slice(4)]);
+    const none = await testimonialOverview(ws, db, p.id, { show: "approved", q: "", page: 4 }, 2);
+    expect(none).toMatchObject({ page: 1, testimonials: [] });
+  });
+});
+
 describe("the project's tags", () => {
   it("are listed once each by name, from this project only", async () => {
     const ws = await person();

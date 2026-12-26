@@ -1,3 +1,4 @@
+import { hasLinkedInCard } from "@papertwig/core/post-card";
 import {
   ADD_TESTIMONIAL_ERRORS,
   AddTestimonialFields,
@@ -22,10 +23,13 @@ import {
   type AddPostResponse,
   addPostFields,
   addPostProblems,
+  filledPostFields,
+  readPostError,
 } from "@papertwig/core/testimonial-post";
 import { filePart, readMultipart, textFields } from "@papertwig/core/upload";
 import type { AddTestimonialsResult, NewTestimonial } from "@papertwig/db/testimonial";
 import type { AddPostResult, NewPost } from "@papertwig/db/testimonial-post";
+import { type ReadPostDeps, readPostAndPhoto } from "./testimonial-read-post.ts";
 
 // The owner's own testimonials (Phase 8 slice 2): one added by hand with an optional photo,
 // or a CSV import. Route handlers rather than Server Actions, which are capped at 1 MB:
@@ -37,8 +41,9 @@ import type { AddPostResult, NewPost } from "@papertwig/db/testimonial-post";
 // permission tick, then the photo (type by its bytes, metadata removed) or the CSV (every
 // row checked). A photo goes to R2 before the row and is removed again if no row is stored.
 //
-// Slice 6: a social post, the same way with its link. The link is only parsed (core
-// postLink), never requested: nothing is fetched from the platform.
+// Slice 6: a social post, the same way with its link. A Bluesky or X post is read there
+// (testimonial-read-post.ts), whatever the browser sent; any other is as the owner
+// typed it, and its link is only parsed (core postLink).
 
 export type OwnerTestimonialDeps = {
   /** The app's own origin: another site cannot post through the owner's browser. */
@@ -158,12 +163,62 @@ function refusal(added: Exclude<AddTestimonialsResult, { ok: true }>): [number, 
 export type AddPostDeps = Pick<
   OwnerTestimonialDeps,
   "origin" | "newId" | "putAvatar" | "removeAvatar"
-> & {
-  now: () => Date;
-  add: (post: NewPost, key: string) => Promise<AddPostResult>;
-};
+> &
+  Pick<ReadPostDeps, "now" | "fetch"> & {
+    add: (post: NewPost, key: string) => Promise<AddPostResult>;
+  };
 
-/** POST /api/projects/<id>/testimonials/post: a social post, with an optional photo. */
+type Refusal = [status: number, message: string, problems?: AddPostProblems];
+type PostToAdd = { post: Omit<NewPost, "id" | "avatar">; avatar: Avatar | null; key: string };
+
+/** The post as the owner typed it, with the photo they chose. */
+async function typedPost(form: FormData, now: Date): Promise<PostToAdd | Refusal> {
+  const fields = addPostFields(now).safeParse(textFields(form));
+  const bytes = await filePart(form, "avatar");
+  const avatar = bytes ? prepareAvatar(bytes) : null;
+  if (!fields.success || avatar?.ok === false) {
+    const problems = fields.success ? {} : addPostProblems(fields.error.issues);
+    if (avatar?.ok === false) problems.avatar = ADD_TESTIMONIAL_ERRORS[avatar.problem];
+    return Object.keys(problems).length > 0
+      ? [400, CHECK, problems]
+      : [400, ADD_TESTIMONIAL_ERRORS.badRequest];
+  }
+  const { link, permission: _, submitKey, cardHeight, ...content } = fields.data;
+  return {
+    post: {
+      ...link,
+      ...content,
+      version: null,
+      cardHeight: hasLinkedInCard(link.url) ? (cardHeight ?? null) : null,
+    },
+    avatar: avatar?.ok ? avatar.avatar : null,
+    key: submitKey,
+  };
+}
+
+/** The post as its platform has it now: only the link and the tick are the owner's. */
+async function filledPost(form: FormData, deps: AddPostDeps): Promise<PostToAdd | Refusal> {
+  const fields = filledPostFields(deps.now()).safeParse(textFields(form));
+  if (!fields.success) {
+    const problems = addPostProblems(fields.error.issues);
+    return Object.keys(problems).length > 0
+      ? [400, CHECK, problems]
+      : [400, ADD_TESTIMONIAL_ERRORS.badRequest];
+  }
+  const read = await readPostAndPhoto(deps, fields.data.link.url);
+  if (!read.ok) {
+    const message = readPostError(read.problem, fields.data.link.platform);
+    return [read.problem === "unavailable" ? 503 : 400, message, { link: message }];
+  }
+  const { photo: _, ...post } = read.post;
+  return {
+    post: { ...post, cardHeight: null },
+    avatar: read.avatar,
+    key: fields.data.submitKey,
+  };
+}
+
+/** POST /api/projects/<id>/testimonials/post: a social post, read or typed. */
 export async function handleAddPost(request: Request, deps: AddPostDeps): Promise<Response> {
   const refuse = (status: number, message: string, problems?: AddPostProblems) =>
     reply<AddPostResponse>(
@@ -180,25 +235,17 @@ export async function handleAddPost(request: Request, deps: AddPostDeps): Promis
     });
   }
   if (form === null) return refuse(400, ADD_TESTIMONIAL_ERRORS.badRequest);
-  const fields = addPostFields(deps.now()).safeParse(textFields(form));
-  const bytes = await filePart(form, "avatar");
-  const avatar = bytes ? prepareAvatar(bytes) : null;
-  if (!fields.success || avatar?.ok === false) {
-    const problems = fields.success ? {} : addPostProblems(fields.error.issues);
-    if (avatar?.ok === false) problems.avatar = ADD_TESTIMONIAL_ERRORS[avatar.problem];
-    return Object.keys(problems).length > 0
-      ? refuse(400, CHECK, problems)
-      : refuse(400, ADD_TESTIMONIAL_ERRORS.badRequest);
-  }
+  const given =
+    form.get("filled") === "yes" ? await filledPost(form, deps) : await typedPost(form, deps.now());
+  if (Array.isArray(given)) return refuse(...given);
 
-  const { link, text, name, handle, postedOn, submitKey } = fields.data;
+  const { post, avatar: stored, key } = given;
   const id = deps.newId();
-  const stored = avatar?.ok ? avatar.avatar : null;
   if (stored) await deps.putAvatar(id, stored);
   let added: AddPostResult;
   try {
     const size = stored ? { contentType: stored.contentType, size: stored.bytes.byteLength } : null;
-    added = await deps.add({ ...link, id, text, name, handle, postedOn, avatar: size }, submitKey);
+    added = await deps.add({ ...post, id, avatar: size }, key);
   } catch (err) {
     if (stored) await deps.removeAvatar(id);
     throw err;

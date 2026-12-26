@@ -22,7 +22,12 @@ const KEY_BUSY = "concurrent_idempotent_requests";
 // Never log the address, the content or the key.
 export async function sendEmail(
   apiKey: string,
-  message: { from: string; to: string; replyTo?: string } & EmailContent,
+  message: {
+    from: string;
+    to: string;
+    replyTo?: string;
+    headers?: Record<string, string>;
+  } & EmailContent,
   idempotencyKey: string,
 ): Promise<SendResult> {
   let error: { name: string; statusCode: number | null } | null;

@@ -1,5 +1,6 @@
 import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
 import { SUBMIT_TESTIMONIAL_BODY_BYTES, TESTIMONIAL_ERRORS } from "@papertwig/core/testimonial";
+import { collectPageOf } from "@papertwig/core/testimonial-collect";
 import type { Collection } from "@papertwig/db/public-testimonial";
 import { describe, expect, it, vi } from "vitest";
 import { handleTestimonialSubmit, type TestimonialSubmitDeps } from "./testimonial-submit.ts";
@@ -17,6 +18,10 @@ const collection: Collection = {
   plan: "free",
   state: "open",
   badge: true,
+  page: collectPageOf(null, "Acme"),
+  logoId: null,
+  asksEmail: false,
+  invites: false,
 };
 
 const enc = new TextEncoder();
@@ -40,6 +45,9 @@ const fields = {
   website: "",
 };
 
+/** What is saved when nothing is said of an email. */
+const noEmail = { email: "", emailId: "" };
+
 function deps(over: Partial<TestimonialSubmitDeps> = {}) {
   return {
     site,
@@ -49,6 +57,9 @@ function deps(over: Partial<TestimonialSubmitDeps> = {}) {
     newId: () => "t-1",
     putAvatar: vi.fn(async () => {}),
     removeAvatar: vi.fn(async () => {}),
+    isConfirmed: vi.fn(async () => true),
+    invited: vi.fn<TestimonialSubmitDeps["invited"]>(async () => null),
+    nudgePurchases: vi.fn(async () => {}),
     save: vi.fn(async () => ({ ok: true as const, stored: true })),
     ...over,
   };
@@ -96,7 +107,12 @@ describe("a visitor's testimonial", () => {
     });
     expect(d.allow).toHaveBeenCalledWith("testimonial:203.0.113.9");
     expect(d.verify).toHaveBeenCalledWith("tok", "203.0.113.9", HOST);
-    expect(d.save).toHaveBeenCalledWith("acme", "t-1", { ...fields, rating: 4, video: null }, null);
+    expect(d.save).toHaveBeenCalledWith(
+      "acme",
+      "t-1",
+      { ...fields, ...noEmail, rating: 4, video: null },
+      null,
+    );
     expect(d.putAvatar).not.toHaveBeenCalled();
   });
 
@@ -107,7 +123,7 @@ describe("a visitor's testimonial", () => {
     expect(d.save).toHaveBeenCalledWith(
       "acme",
       "t-1",
-      { ...fields, rating: 4, video: { provider: "youtube", id: "dQw4w9WgXcQ" } },
+      { ...fields, ...noEmail, rating: 4, video: { provider: "youtube", id: "dQw4w9WgXcQ" } },
       null,
     );
     const bad = deps();
@@ -117,6 +133,30 @@ describe("a visitor's testimonial", () => {
     expect(res.status).toBe(400);
     expect(res.body.problems).toEqual({ video: TESTIMONIAL_ERRORS.video });
     expect(bad.save).not.toHaveBeenCalled();
+  });
+
+  it("keeps nothing for the questions its owner switched off", async () => {
+    const asks = { role: false, photo: false, video: false };
+    const d = deps({
+      find: async () => ({ ...collection, page: { ...collection.page, asks } }),
+    });
+    const res = await handleTestimonialSubmit(
+      post(
+        body(
+          { ...fields, video: "https://youtu.be/dQw4w9WgXcQ" },
+          { bytes: PNG, name: "me.png", type: "image/png" },
+        ),
+      ),
+      d,
+    );
+    expect(res.status).toBe(201);
+    expect(d.putAvatar).not.toHaveBeenCalled();
+    expect(d.save).toHaveBeenCalledWith(
+      "acme",
+      "t-1",
+      { ...fields, ...noEmail, rating: 4, role: "", video: null },
+      null,
+    );
   });
 
   it("stores the avatar without its metadata, under the testimonial's id", async () => {
@@ -278,5 +318,96 @@ describe("a visitor's testimonial", () => {
       "db down",
     );
     expect(broken.removeAvatar).toHaveBeenCalledWith(collection, "t-1");
+  });
+
+  it("keeps the email they paid with once they confirmed it, and has the payment looked up", async () => {
+    const asking = { ...collection, asksEmail: true };
+    const paid = { ...fields, email: " Ada@Example.com ", emailId: KEY };
+    const d = deps({ find: async () => asking });
+    expect((await handleTestimonialSubmit(post(body(paid)), d)).status).toBe(201);
+    expect(d.isConfirmed).toHaveBeenCalledWith(asking, KEY, "ada@example.com");
+    expect(d.save).toHaveBeenCalledWith(
+      "acme",
+      "t-1",
+      expect.objectContaining({ email: "ada@example.com" }),
+      null,
+    );
+    expect(d.nudgePurchases).toHaveBeenCalledOnce();
+
+    const none = deps({ find: async () => asking });
+    expect((await handleTestimonialSubmit(post(body(fields)), none)).status).toBe(201);
+    expect(none.isConfirmed).not.toHaveBeenCalled();
+    expect(none.nudgePurchases).not.toHaveBeenCalled();
+  });
+
+  it("takes an invited customer's own email without a code, but no other", async () => {
+    const asking = { ...collection, asksEmail: true };
+    const ada = { id: KEY, email: "ada@example.com", projectName: "Acme" };
+    const send = { ...fields, invite: KEY, inviteToken: "signed" };
+    const invited = () => deps({ find: async () => asking, invited: vi.fn(async () => ada) });
+    const own = invited();
+    const res = await handleTestimonialSubmit(
+      post(body({ ...send, email: "Ada@example.com" })),
+      own,
+    );
+    expect(res.status).toBe(201);
+    expect(own.invited).toHaveBeenCalledWith("acme", KEY, "signed");
+    expect(own.isConfirmed).not.toHaveBeenCalled();
+    expect(own.save).toHaveBeenCalledWith(
+      "acme",
+      "t-1",
+      expect.objectContaining({ email: "ada@example.com", inviteId: KEY }),
+      null,
+    );
+    // Without an email it still counts as the reply.
+    const quiet = invited();
+    expect((await handleTestimonialSubmit(post(body(send)), quiet)).status).toBe(201);
+    expect(quiet.save).toHaveBeenCalledWith(
+      "acme",
+      "t-1",
+      expect.objectContaining({ email: "", inviteId: KEY }),
+      null,
+    );
+    // Someone else's address, or a link we didn't sign, needs its code.
+    const refused = [
+      [invited(), "grace@example.com"],
+      [deps({ find: async () => asking }), "ada@example.com"],
+    ] as const;
+    for (const [d, email] of refused) {
+      const answer = await handleTestimonialSubmit(post(body({ ...send, email })), d);
+      expect(answer.status).toBe(400);
+      expect(d.save).not.toHaveBeenCalled();
+    }
+  });
+
+  it("refuses an email nobody confirmed, and drops one the page doesn't ask for", async () => {
+    const asking = { ...collection, asksEmail: true };
+    for (const [emailId, confirmed] of [
+      ["", true],
+      [KEY, false],
+    ] as const) {
+      const d = deps({ find: async () => asking, isConfirmed: async () => confirmed });
+      const res = await json(
+        await handleTestimonialSubmit(
+          post(body({ ...fields, email: "ada@example.com", emailId })),
+          d,
+        ),
+      );
+      expect(res).toMatchObject({
+        status: 400,
+        body: { problems: { email: TESTIMONIAL_ERRORS.emailCode } },
+      });
+      expect(d.save).not.toHaveBeenCalled();
+    }
+    const off = deps();
+    const sent = body({ ...fields, email: "ada@example.com", emailId: KEY });
+    expect((await handleTestimonialSubmit(post(sent), off)).status).toBe(201);
+    expect(off.save).toHaveBeenCalledWith(
+      "acme",
+      "t-1",
+      expect.objectContaining({ email: "" }),
+      null,
+    );
+    expect(off.nudgePurchases).not.toHaveBeenCalled();
   });
 });

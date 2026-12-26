@@ -103,12 +103,12 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 
 | Table | Key columns and rules |
 |---|---|
-| `project` | workspace_id, name, slug (globally unique, used as subdomain, fixed once created), testimonials_open (Phase 8 slice 1: the collection form takes testimonials; default off), branding (added when pages use it) |
+| `project` | workspace_id, name, slug (globally unique, used as subdomain, fixed once created), testimonials_open (Phase 8 slice 1: the collection form takes testimonials; default off), collect_page and collect_logo (Phase 10: the collection form's words, questions, theme and logo; null for the usual ones) |
 | `custom_domain` | workspace_id, project_id (unique: one per project; cascade), hostname (unique per workspace, and among rows past `pending`: the first to prove a name keeps it), token (the TXT ownership value), status (pending, connecting, active, paused), provider_id (Cloudflare's custom hostname id), detail (a short code from the last check), checked_at, connected_at |
 | `form` | workspace_id, project_id, kind (form, waitlist; one waitlist per project, a partial unique index), name, slug, status (draft, published), draft_schema, draft_revision, published_version_id (one of its own versions), password_hash, qr_style (the Share tab's QR code design, jsonb, not versioned; null for the plain code) |
 | `form_version` | workspace_id, form_id, number (1, 2, 3 per form), schema; immutable (trigger) |
 | `form_theme` | workspace_id, name (1 to 40 characters), look (jsonb: colours, fonts and shapes; never the logo or a picture); at most 30 a workspace |
-| `email_code` | workspace_id, form_id (cascade), email, code_hash, tries (up to 5), sent_at, confirmed_at; deleted a day after it was sent |
+| `email_code` | workspace_id, form_id or project_id (its testimonial page; exactly one, a check; cascade), email, code_hash, tries (up to 5), sent_at, confirmed_at; deleted a day after it was sent |
 | `submission` | primary key (workspace_id, created_at, id); form_id, version_id (the version the visitor answered), answers and hidden (jsonb), variables (jsonb: what the form's variables came to, worked out by the server; empty on responses from before migration 0056), email (null until the waitlist), status (accepted, over_quota, spam), counted (added to the monthly usage; only spam may be false), alerted_at (taken by the owners' daily summary; set at insert for spam and over_quota, cleared when a hidden one is shown), join_ref (only while hidden: the friend's code a waitlist signup came with) |
 | `upload` | workspace_id, form_id, purpose (answer, picture), question_id (answers only), name, size, content type (from the bytes), submission_id and submission_created_at (null until submitted; together a foreign key to `submission`'s key, no cascade); R2 key `w/<workspace>/f/<form>/<id>`; storage used is the sum of `size` |
 | `submission_key` | workspace_id; primary key (form_id, idempotency_key); points at its submission; stops duplicates, survives later partitioning |
@@ -123,8 +123,10 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `changelog_post` | Slice 6: workspace_id, board_id (within the workspace, cascade), slug (unique per board; fixed once first published), title, body_md (Markdown, at most 20,000 characters), tags (any of new, improved, fixed), status (draft, published), published_at (the first publish, kept through unpublishing; set whenever published, a check), created_at, updated_at; no plan limit; from slice 7: notify_after (no email before it: 10 minutes after going from draft to published), notice_stopped_at (unused since 2026-12-24, to drop) and unique (workspace_id, id) for the two tables below |
 | `changelog_post_idea` | Slice 7: workspace_id, post_id and idea_id (both within the workspace, cascade); primary key (post_id, idea_id); at most 20 a post (core); only the post's board's public ideas are saved |
 | `changelog_notice` | Slice 7: workspace_id, post_id and voter_id (both within the workspace, cascade), sent_at; primary key (post_id, voter_id): a voter is emailed once per post |
-| `testimonial` | Phase 8 slice 1: workspace_id, project_id (within the workspace, cascade), rating (1 to 5), text (1 to 2,000 characters), author_name (1 to 80), author_role (optional, up to 100), avatar_type (PNG, JPEG or WebP) and avatar_size (both or neither; up to 1 MB; not counted in file storage), status (pending, approved, rejected, or over_quota: a visitor's, hidden past the plan's until there is room; only approved ones are ever public, slice 7; slice 3's queue sets approved and rejected, either way), consent_at (required, a check), submit_key (unique per project: a retried submit is stored once); avatar in R2 at `w/<workspace>/t/<project>/<id>`; every row counts toward the plan's testimonials. Slice 2: source (form, manual, import), consent_by (the user who ticked the owner's permission box; set exactly when the source is not the form, a check; no foreign key, so it outlives the member). Slice 4: tags (text array, at most 10, a check; cleaned and checked by core `testimonial-organise.ts`; never public). Slice 5b: source `response` (a form response the person gave permission in; consent_by null like the form's, consent_at the response's time, submit_key the response's id). Slice 6: source `social` (a post added by hand): rating null exactly for these (a check), platform (x, linkedin, reddit, bluesky, threads, producthunt), post_url (on that platform's own host, up to 500 characters, unique per project), posted_on (a date) and author_handle (optional, up to 60), all set only for a post (checks). Slice 8: video_provider (youtube, loom) and video_id (11 of `A–Z a–z 0–9 _ -` for YouTube, 32 lower-case hex for Loom), both or neither (checks); never the link given |
-| `testimonial_wall` | Phase 8 slice 7: workspace_id, project_id (within the workspace, cascade), name (1 to 60), slug (unique per project; lower-case letters, numbers and hyphens, up to 40), layout (masonry, carousel, single), pick (all, filter, hand), tags (any of these, at most 10) and min_rating (1 to 5) for `filter`, picked (testimonial ids, at most 100) for `hand`, theme (plain or a form theme's preset), sites (who may frame its embed, at most 20; none means any site), snapshot_queued_at (a rebuild waiting, as the board's), created_at, updated_at; at most 20 a project (core `WALLS_PER_PROJECT`, counted under the project's lock); no plan limit |
+| `testimonial` | Phase 8 slice 1: workspace_id, project_id (within the workspace, cascade), rating (1 to 5), text (1 to 2,000 characters), author_name (1 to 80), author_role (optional, up to 100), avatar_type (PNG, JPEG or WebP) and avatar_size (both or neither; up to 1 MB; not counted in file storage), status (pending, approved, rejected, or over_quota: a visitor's, hidden past the plan's until there is room; only approved ones are ever public, slice 7; slice 3's queue sets approved and rejected, either way), consent_at (required, a check), submit_key (unique per project: a retried submit is stored once); avatar in R2 at `w/<workspace>/t/<project>/<id>`; every row counts toward the plan's testimonials. Slice 2: source (form, manual, import), consent_by (the user who ticked the owner's permission box; set exactly when the source is not the form, a check; no foreign key, so it outlives the member). Slice 4: tags (text array, at most 10, a check; cleaned and checked by core `testimonial-organise.ts`; never public). Slice 5b: source `response` (a form response the person gave permission in; consent_by null like the form's, consent_at the response's time, submit_key the response's id). Slice 6: source `social` (a post added by hand): rating always null for these, optional for `response` (Phase 10) and required for the rest (a check), platform (x, linkedin, reddit, bluesky, threads, producthunt), post_url (on that platform's own host, up to 500 characters, unique per project), posted_on (a date) and author_handle (optional, up to 60), all set only for a post (checks). Slice 8: video_provider (youtube, loom) and video_id (11 of `A–Z a–z 0–9 _ -` for YouTube, 32 lower-case hex for Loom), both or neither (checks); never the link given. Phase 10: post_version (a read post's fingerprint on its platform, Bluesky's `cid`; set makes it Verified), post_checked_at (its last look; both or neither, a check) post_gone (deleted, changed or hidden since: on no wall) and post_card_height (LinkedIn's own card as its owner set it, 180 to 900, LinkedIn only, a check; null shows ours). "Verified purchase" (Phase 10): author_email (the form's only, lower case; confirmed by code, never public), purchase (paid, refunded, none; null until asked), purchase_id (the payment found) and purchase_checked_at |
+| `testimonial_invite` | Phase 10: a customer asked by email for a testimonial: workspace_id, project_id (cascade), email (lower case, a check; unique per project), message (the owner's, 1 to 1,000 characters), created_at, queued_at (when an email to them was last given to the queue: what the daily limits count), sent_at, reminded_at, replied_at, unsubscribed_at (kept, so they are never asked again), failed_at (the address refused it) |
+| `payment_connection` | Phase 10: workspace_id, project_id (unique, cascade), provider (stripe, dodo), secret (the owner's read-only key, sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the row's id), key_end (its last four letters), refused_at (since when the provider refuses it), retry_at |
+| `testimonial_wall` | Phase 8 slice 7: workspace_id, project_id (within the workspace, cascade), name (1 to 60), slug (unique per project; lower-case letters, numbers and hyphens, up to 40), layout (masonry, carousel, rows, spotlight, list, single; a new one needs a migration for the check, last 0069), pick (all, filter, hand), tags (any of these, at most 10) and min_rating (1 to 5) for `filter`, picked (testimonial ids, at most 100) for `hand`, theme (plain or one of the form themes; a new theme needs a migration for the check, last 0060), sites (who may frame its embed, at most 20; none means any site), snapshot_queued_at (a rebuild waiting, as the board's), created_at, updated_at; at most 20 a project (core `WALLS_PER_PROJECT`, counted under the project's lock); no plan limit |
 | `webhook_endpoint` | workspace_id, url, secret (sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the endpoint id), active, events (text[], at least one of core `WEBHOOK_EVENTS`; new endpoints all five, those made before Phase 7 slice 10 `form.response.created` only) |
 | `webhook_delivery` | workspace_id, endpoint_id (cascade), event, submission_id and submission_created_at for a response, or subject_id and subject_at (the idea, comment or post, and when the event happened) and detail (a status change's from and to) for a feedback event, one pair or the other (check `webhook_delivery_subject`; no foreign keys: a deleted row leaves its log line), status (pending, delivered, failed, gone, skipped), attempts, next_attempt_at (set only while pending), last_status_code, last_error (a short code), delivered_at; unique (endpoint_id, submission_id, event) and (endpoint_id, event, subject_id, subject_at); its id is the `webhook-id` header |
 | `outbox` | workspace_id, topic, payload, attempts, processed_at |
@@ -461,6 +463,28 @@ checks the origin, rate limit, version, form password, plan and Turnstile, then 
 transaction. `POST /verify/code/check` takes a guess; five, or 10 minutes, end a code. The submit
 route looks up the confirmed row again. Rows are deleted a day later.
 
+**Continue with Google, for visitors** (core `google-email.ts`; Verify email and Collect on paid
+plans, feedback's votes and comments on every plan). Google returns only to registered addresses,
+never to a customer's domain, so a small window goes from the page's host (`GET /verify/google`,
+pages `lib/google-window.ts`) to the app (`/visitor/google`), to Google and back to the app
+(`/visitor/google/callback`, app `lib/visitor-google.ts`). The app posts a ticket with
+`postMessage`, to that page's origin only, and closes. The page sends it to its own host:
+`POST /verify/google`, `/testimonial/google` or `/feedback/google`. The first two write an
+`email_code` row that is confirmed already, so the submit routes check it as any other.
+
+- The ticket is sealed with `OUTBOX_KEY` (which both Workers hold) under a name of its own, lives 2
+  minutes, and works only on the host that asked and with the random number the page made for that
+  press. A replay by the same page only proves the same email again.
+- The browser that starts must be the one that comes back: `state` and the PKCE verifier are in a
+  sealed cookie on the app's host (`pt_visitor_google`, 10 minutes, that path only). Better Auth, its
+  session and its cookies take no part.
+- Only Gmail and Google Workspace (`hd`) addresses count. For any other, Google checked the inbox
+  once, when the account was made. Those visitors are sent back to the code or link.
+- We ask Google for the email only (`openid email`), and its tokens are dropped once it is read.
+- It can't answer where the page around an embed isolates its windows
+  (`Cross-Origin-Opener-Policy: same-origin`), nor in an app's built-in browser, which Google
+  refuses. The code or link always stays beside it.
+
 **Unfinished answers** (paid) stay in the visitor's `localStorage` for a week, for that version of
 the form, and are never sent to us before Submit.
 
@@ -673,7 +697,9 @@ is emailed through the outbox (`board.verify_email`). Opening it posts
 from the page (`/feedback/verify`, as the waitlist's), confirms the voter and all their
 waiting votes, sets the cookie and returns to the board. Each request from a browser not
 remembered waits for a new link, even for an address confirmed before (anyone could type
-it). Which ideas this browser voted for is kept in its localStorage, so the page makes no
+it). **Continue with Google** (above) in place of the email confirms the voter and sets the
+cookie at once (`lib/voter-google.ts`); the page then sends the vote or comment again. What waits
+under that address stays waiting, because anyone could have typed it. Which ideas this browser voted for is kept in its localStorage, so the page makes no
 query. The jobs Worker's hourly check run deletes votes still waiting after 30 days (later
 while their voter's latest link works), and voters never
 confirmed in that time with no idea and no vote left. Rotating `VOTER_KEY`
@@ -798,6 +824,43 @@ through `/dashboard/avatars/<id>`, which signs a five-minute link (`FILE_LINK_KE
 Deleting a project or workspace locks its projects and adds a `files.delete` job with
 their ids (`projectIds`), which removes their avatar prefixes.
 
+Its look (Phase 10; core `testimonial-collect.ts`, db `testimonial-collect.ts`, `packages/ui`
+`collect-page.tsx`): words, which optional questions it asks and a theme, saved by
+`saveCollectPageAction`; the public page and the dashboard's preview draw the same parts. The
+logo goes through `/api/projects/<id>/testimonials/logo` (app `lib/collect-logo.ts`: same
+origin, paid plan, type by its bytes, metadata removed) to the project's avatar prefix, the
+old one deleted, and is public at `/files/logo/<id>` on the project's host. The page shows it
+only while the plan has the `logo` feature.
+
+**Invites** (Phase 10, paid; core `testimonial-invite.ts`, db `testimonial-invite.ts`,
+`testimonial-invite-send.ts` and `public-invite.ts`, jobs `testimonial-invite.ts`). The dashboard only adds
+rows. `invites.check` (hourly, and right after an add) takes what is due under one lock: at most
+`INVITE_EMAILS_PER_DAY` in 24 hours for everyone and 20 for a workspace, those who sent the fewest first,
+only where the page is on and the plan has invites. It sets `queued_at` and writes a `testimonial.invite`
+outbox row each; that job reads the invite again, sends, and sets `sent_at` or `reminded_at`. An invite
+whose job failed for good is due again a day later. Links carry the invite's id and `VOTER_KEY`'s signature
+of it (core `signed-id.ts`), one purpose for the page and another for unsubscribing. On submit the
+signature is checked again: the invite's own address then needs no code, and it is marked replied (also by
+the same address confirmed with a code).
+
+**Verified purchase** (Phase 10, paid; core `purchase.ts`, `stripe-purchase.ts` and `dodo-purchase.ts`). The
+owner pastes a Stripe restricted key or a Dodo Payments API key on Collect (`collect/payment-actions.ts`, app `lib/connect-payments.ts`). It is tried
+with the provider before it is kept, sealed; it only ever comes out in the jobs Worker. A Stripe secret key is
+refused unsent; Dodo's `GET /me` lists what a key may do, and one with any write, or bound to IP addresses, is
+refused. So is a test key outside localhost. While connected, on a paid plan and open, the page asks for the
+email the customer paid with: `POST /testimonial/code` and `/testimonial/code/check` (pages
+`lib/testimonial-code.ts`) work as Verify email does, with `/testimonial/google` beside them, and `/testimonial/submit` looks the confirmed row up again.
+A `purchases.check` message (jobs `purchase-check.ts`, db `purchase-check.ts`; hourly, after such a
+testimonial and after a connect) takes four testimonials, waiting or approved, up to
+ten requests each: each email once, then those with a payment daily. A
+payment counts when it succeeded, was captured, is over zero, and is neither refunded in full nor disputed;
+one found is asked for by its id from then on. Customers are listed by email, then paid Checkout sessions
+(guests), because Stripe's search isn't offered in India; in Dodo every payment has a customer. Both match an
+email's capitals exactly, so it is asked as typed and with a capital first letter. A change rebuilds the project's walls. No answer
+changes nothing and is tried again in an hour. A refused key sets `refused_at`, emails the owners once
+(`testimonial.payments_refused`) and is tried daily; after 7 days the marks go. Disconnecting takes the
+marks off and keeps the emails.
+
 **The owner's own testimonials** (Phase 8 slice 2; app `lib/testimonial-add.ts`, routes
 `/api/projects/<id>/testimonials` and `…/import`, core `testimonial-import.ts`, db
 `testimonial.ts` `addTestimonials`). Route handlers, not Server Actions (capped at 1 MB),
@@ -837,7 +900,7 @@ Search runs in Postgres, so it covers every row, not only the 100 shown.
 `testimonial-from-response.ts`, db `testimonial-from-response.ts`, the response page's
 `makeTestimonialAction`). Core `responseFields` lists, for the version answered, the
 answers that can be the words (long or short text), name (short text or a contact's
-name), role (short text) and rating (a 5-star rating, 1 to 5), its clear guesses, and
+name), role (short text, optional) and rating (a 5-star rating, 1 to 5, optional), its clear guesses, and
 whether a Testimonial permission question was ticked. The action takes question ids,
 never text. One transaction: the response, its form, version and project found in the
 session's workspace; refused if hidden, spam, or not ticked; the picks checked against
@@ -850,23 +913,54 @@ core `can`; one insert as `pending`, source `response`.
 db `testimonial-post.ts`). As the add by hand: same origin, the body capped, the fields,
 the permission tick and the photo. Core `postLink` only parses the link (`URL`): https, a
 host in the platform's exact list, no user, password or port, a path; it keeps
-`https://<host><path>` without query, fragment or trailing slash. Nothing requests it.
+`https://<host><path>` without query, fragment or trailing slash.
 One transaction: the project in the workspace and not locked, the account's
 `testimonials` lock, then the add's key (a repeat is stored before) or the same link in
 the project (refused), core `can`, and one insert as `pending` with no rating and the
 owner's `consent_by`. The marks are `@papertwig/ui/platform-mark` (Simple Icons paths,
 CC0; colours in tokens.css; none for LinkedIn).
 
+**A Bluesky post is read, not typed** (Phase 10; core `bluesky-post.ts`, app
+`lib/testimonial-read-post.ts`). `/api/posts/read` shows it before it is added; the add then sends
+only the link and the tick (`filled`), and the server reads the post again and stores that. The
+public API needs no key: `resolveHandle`, then `getPosts`, on `public.api.bsky.app`, and the author's
+128px photo from `cdn.bsky.app`, checked like an uploaded one. No other host is asked, redirects are
+not followed, and each request has 8 seconds. The link kept has the account's permanent id, so it
+outlives a new handle. An author's `!no-unauthenticated` label is respected.
+
+**So is an X post** (core `x-post.ts`; `read-post.ts` picks the platform), through X's oEmbed address
+`publish.x.com/oembed`, which needs no key: the words, name, handle and day are taken out of its markup as
+plain text, and markup of another shape reads as "not answering". `post_version` is the post's id.
+
+**A platform's own card on a wall** (core `post-card.ts`, ui `wall/post-frame.tsx`): a lazy iframe from
+`platform.twitter.com` (with `dnt`), `www.threads.com`, `embed.reddit.com` or `www.linkedin.com`, sandboxed,
+with no referrer and `credentialless`, so that in Chrome it gets none of the visitor's cookies. Only its
+messages about its height are heard, checked for their origin and window; the first one puts the frame in our
+card's place. None of the platforms' script runs in our pages. LinkedIn's sends none: `post_card_height` is
+the height its owner set for a card 347px wide, and the frame takes our card's place when it has loaded.
+
+**A post's link** (core `testimonial-post.ts` `postLink`) is kept without its query, except Product Hunt's
+`?review=` and `?comment=`, which say which post it is.
+
+**The daily look** (jobs `post-check.ts`, db `testimonial-check.ts`): each hour a `posts.check` message
+takes Verified posts, waiting or approved, not looked at for a day: up to 100 from Bluesky, 25 to a
+request, and up to 20 from X, a request each, five at once. A full run starts another. X's "not found" and
+"forbidden" count only while X finds another of the posts, or its oldest. One missing, with another `cid` or newly labelled gets `post_gone`; found as it was,
+it loses it. Either way an approved one's walls are rebuilt, and one that went is in a
+`testimonial.posts_gone` email to the owners, one for each project, which names no author and quotes
+nothing. No answer changes nothing.
+
 **Walls** (Phase 8 slice 7; core `testimonial-wall.ts`, db `testimonial-wall.ts` and
-`wall-build.ts`, pages `app/testimonials/`, `lib/wall.ts` and `lib/wall-source.ts`, the
+`wall-build.ts`, the drawing in `packages/ui` `wall/`, shared with the dashboard's preview, pages
+`app/testimonials/`, `lib/wall.ts` and `lib/wall-source.ts`, the
 dashboard's `testimonials/walls/`). A wall is a named set of a project's approved
 testimonials in one layout: all of them, those with any of its tags and at least its
-rating (a post has no rating, so a rating leaves posts out), or up to 100 picked by hand;
+rating (a post has no rating and a response may have none, so a rating leaves those out), or up to 100 picked by hand;
 newest first, at most 100 cards, one for `single`. It is read as the board is: a copy in
 the SNAPSHOTS KV at `wall/<project slug>/<wall slug>` (version 2 since the exit gate: the
 wall's, workspace's and project's ids, state open or locked, the project's name, the
 wall's name, layout, theme, badge and sites, and each card's id, words, rating, name, role,
-handle, its photo's type or none, a post's platform, link and date, and a video's provider
+handle, its photo's type or none, a post's platform, link, date and whether it is Verified, and a video's provider
 and id; never tags,
 emails, consent or the source), the pages Worker falling back to Postgres once and
 queueing a rebuild when there is none. `wall.snapshot` (one waiting per wall, the same
@@ -879,6 +973,12 @@ changes the badge rebuilds every wall of the account, as for boards. A project r
 rebuilds its walls and its board at once, in its transaction (db `renameProject`; the
 board's copy also names the changelog feed). A copy of another version reads as missing,
 so a version 1 copy is rebuilt on its next view.
+The dashboard's editor saves the settings (core `WallSettings`) as they change, last one wins, and
+the address by itself (`moveWallAction`), so a second open tab never moves a wall back. Its preview
+picks the cards in the browser (core `wallShows`) from the 200 newest approved testimonials and any
+older ones the saved wall shows (db `wallChoices`); a database test holds it, the list's count and
+the public copy to the same answer.
+
 The hosted wall is `/testimonials/<wall>` on the project's host, with one `Product`
 JSON-LD script (core `wallReviews`: the project's name, the rated cards as `Review`s and
 their `AggregateRating`; none when no card is rated; `<` escaped). `/testimonials` alone
@@ -891,13 +991,13 @@ served only while that wall's copy is open and has the card with a photo, read f
 with the copy's ids, so no Postgres query; `public, max-age=300`. An unapproved or deleted
 testimonial leaves the copy at its rebuild, so its photo goes from caches within about six
 minutes. A wall's page (hosted or embedded) counts one view (Views and form funnel, above);
-the walls list shows each wall's last 30 days and its page the last 7 and 30 (db
-`wall-stats.ts`). Its "Open the wall" is a signed self-visit link (`walls/[wallId]/open`),
+the walls list and its page show each wall's last 30 days (db
+`wall-stats.ts`). Its Open is a signed self-visit link (`walls/[wallId]/open`),
 as for forms. A wall's views go with it, its project or its workspace. Board and changelog
 views are not counted (Phase 12's checks).
 
-**A testimonial's video** (Phase 8 slice 8; core `testimonial-video.ts`, pages
-`app/testimonials/wall-video.tsx`). The collection form and the owner's add take an
+**A testimonial's video** (Phase 8 slice 8; core `testimonial-video.ts`,
+`packages/ui` `wall/wall-video.tsx`). The collection form and the owner's add take an
 optional link; core `videoLink` only parses it (https, no user, password or port, a
 single video on YouTube's own hosts, `youtu.be` included, or Loom's share and embed pages)
 and keeps the provider and id. Every address is built from those: the video's page
@@ -1096,14 +1196,14 @@ six, without it webhooks get 503; a deploy fails while any of them is unset),
 CNAMEs point), `PAPERTWIG_E2E_BUILD` (set only by the e2e build command; drops the pages
 routes),
 `IP_HASH_SECRET`, `WEBHOOK_ENCRYPTION_KEY` (app and jobs, secret; seals and unseals
-webhook signing secrets), `OUTBOX_KEY`, `SIGNUP_EMAILS` (app,
+webhook signing secrets and payment keys), `OUTBOX_KEY`, `SIGNUP_EMAILS` (app,
 production only; blank locally), `PAGES_URL` (app, pages and jobs,
 not secret), `APP_URL` (jobs and pages, not secret; the app's origin for email links and
 the form badge's link), `FILE_LINK_KEY` (app and pages, secret), `SELF_VISIT_KEY` (app and
 pages, secret; the owner's "open the live page" links and own-visit cookie), `VOTER_KEY`
 (pages and jobs, secret, the same value; the feedback board's voter cookie and the
-unsubscribe links), `VOTE_REBUILD_SECONDS` (pages, not
-secret; in its config), `CHECK_EVERY_MINUTES` and `HELD_EMAILS_PER_HOUR` (jobs, not secret;
+unsubscribe links, and testimonial invites' links), `VOTE_REBUILD_SECONDS` (pages, not
+secret; in its config), `CHECK_EVERY_MINUTES`, `HELD_EMAILS_PER_HOUR` and `INVITE_EMAILS_PER_DAY` (jobs, not secret;
 in its config), `TURNSTILE_SITE_KEY` (pages, not
 secret) and `TURNSTILE_SECRET_KEY` (pages, secret), `CLOUDFLARE_ACCOUNT_ID`,
 `CLOUDFLARE_API_TOKEN`. Local values live in one git-ignored file, `secrets/.env`,

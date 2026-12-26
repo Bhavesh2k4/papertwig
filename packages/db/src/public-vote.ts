@@ -296,6 +296,40 @@ export async function confirmVoter(
 }
 
 /**
+ * The voter for an email Google proved (core google-email.ts), made if new and confirmed, for the
+ * browser's cookie; null when the board isn't open. What waits under this email stays waiting:
+ * anyone could have typed it, so only its emailed link, or pressing again here, lets it through.
+ */
+export async function voterByProvedEmail(
+  db: Db,
+  projectSlug: string,
+  email: string,
+): Promise<string | null> {
+  return db.transaction(async (tx) => {
+    const found = await boardOfSlug(tx, projectSlug);
+    if (!found?.open) return null;
+    const emailNormalised = normaliseEmail(email);
+    const [row] = await tx
+      .insert(voter)
+      .values({
+        id: uuidv7(),
+        workspaceId: found.workspaceId,
+        projectId: found.projectId,
+        emailNormalised,
+        emailCanonical: canonicalEmail(emailNormalised),
+        confirmedAt: sql`now()`,
+      })
+      .onConflictDoUpdate({
+        target: [voter.projectId, voter.emailCanonical],
+        set: { confirmedAt: sql`coalesce(${voter.confirmedAt}, now())`, updatedAt: sql`now()` },
+      })
+      .returning({ id: voter.id });
+    if (!row) throw new Error("voter upsert returned no row");
+    return row.id;
+  });
+}
+
+/**
  * The jobs Worker's hourly cleanup, all workspaces: votes and comments (slice 4) still
  * waiting after PENDING_VOTE_DAYS, then voters never confirmed in that time who wrote no
  * idea and have no vote or comment left. Nothing public changes: waiting ones never showed.

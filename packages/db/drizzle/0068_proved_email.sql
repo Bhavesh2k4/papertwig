@@ -1,0 +1,4 @@
+ALTER TABLE "testimonial" DROP CONSTRAINT "testimonial_author_email";--> statement-breakpoint
+ALTER TABLE "submission" ADD COLUMN "proved_email" text;--> statement-breakpoint
+ALTER TABLE "submission" ADD CONSTRAINT "submission_proved_email" CHECK ("submission"."proved_email" = lower("submission"."proved_email") and char_length("submission"."proved_email") between 3 and 320);--> statement-breakpoint
+ALTER TABLE "testimonial" ADD CONSTRAINT "testimonial_author_email" CHECK ("testimonial"."author_email" is null or ("testimonial"."source" in ('form', 'response') and "testimonial"."author_email" = lower("testimonial"."author_email") and char_length("testimonial"."author_email") between 3 and 320));

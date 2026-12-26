@@ -115,6 +115,7 @@ export async function testimonialFromResponse(
         authorName: content.name,
         authorRole: content.role === "" ? null : content.role,
         source: "response",
+        authorEmail: found.provedEmail,
         // The person gave it when they sent the response.
         consentAt: found.createdAt,
         submitKey: responseId,
@@ -134,6 +135,7 @@ async function findResponse(tx: Tx, workspaceId: WorkspaceId, formId: string, id
       createdAt: submission.createdAt,
       status: submission.status,
       answers: submission.answers,
+      provedEmail: submission.provedEmail,
       schema: formVersion.schema,
       projectId: project.id,
       projectSlug: project.slug,

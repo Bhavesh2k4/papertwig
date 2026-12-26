@@ -1,0 +1,2 @@
+ALTER TABLE "testimonial_wall" DROP CONSTRAINT "testimonial_wall_theme";--> statement-breakpoint
+ALTER TABLE "testimonial_wall" ADD CONSTRAINT "testimonial_wall_theme" CHECK ("testimonial_wall"."theme" in ('plain', 'midnight', 'forest', 'sand', 'lilac', 'press', 'dusk', 'peach', 'mint', 'cobalt', 'brick', 'grid'));

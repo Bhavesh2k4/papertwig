@@ -107,6 +107,8 @@ describe("plans", () => {
       "responseAlert",
       "thankYouEmail",
       "verifyEmail",
+      "verifiedPurchase",
+      "testimonialInvites",
       "ownLoader",
       "shippedEmails",
       "feedbackDigest",

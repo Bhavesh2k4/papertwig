@@ -143,6 +143,15 @@ pages: a thick ink ring, or on inputs an ink edge with a soft halo; in the app, 
   Unaltered Simple Icons paths in the platform's own colour (`--platform-*` in
   tokens.css, like `--google-*`): Reddit, Bluesky and Product Hunt in theirs, X and Threads
   in ink. Never for text, the card's colours or anything else. LinkedIn has none.
+- **A platform's own card** (Phase 10; X, Threads, Reddit, LinkedIn) stands in for ours on a wall, in ours'
+  place and width, unaltered. Each is light or dark by the wall, never in its colours, so on a coloured look
+  (Forest, Cobalt) it keeps its own dark. LinkedIn's is always light.
+- **Verified** (Phase 10): `<VerifiedMark>` in `@papertwig/ui/verified-mark`, a ticked badge and the
+  word, in ink, beside a post's date and link. Never beside the person's name, where it would look
+  like the platform's own mark for an account, and never on a post the owner typed.
+- **Verified purchase** (Phase 10): `<PurchaseMark>`, the same badge with the words, in ink. On a wall it has
+  the card's last row, over a hairline, as a post's date has. **Verified email** (`<EmailMark>`) stands
+  there for a proved address without a payment found; never both.
 
 - **Logo**: the lowercase wordmark "papertwig" with a leaf for the dot of the i
   (`<Logo>`), and the Sprout app icon, the i with two leaves on an ink tile
@@ -355,6 +364,18 @@ lands in that tool after sign-in.
   what share it is, and its days as a line to the edges. Right, a row per question, filled pale blue
   (`bg-tool-tint`) as far as the people who saw it, and how many left beside it, on `orange-100`
   where most did. The numbers go on top when narrow.
+- A project's Testimonials (owner's picks, 2026-12-26): Testimonials, Collect and Walls as words over a
+  line, the current one underlined. The list has a strip of its own: Waiting, Approved and Rejected with
+  their counts, the search, Filter, and Cards or List; ticking swaps it for what can be done with them.
+  Cards sit straight on the page in columns of uneven height, as on a wall: stars, words, who, where
+  from, then Approve and Reject on a foot line. List is one frame: the words in front, the buttons
+  beside them. "Add" in the top bar opens each form in a side panel. Collect is one frame: the switch,
+  the link, "Saved" and Open on its strip; settings in 400px on the left, and the page as visitors get
+  it on the right, staying in view. Writing the thank-you shows the thank-you. Page and preview are the
+  same parts (`packages/ui` `collect-page.tsx`). Walls is a frame of rows, each with a small picture of
+  the wall in its look; opening one is laid out as Collect is (settings 360px), with the wall drawn from
+  the public page's own parts (`packages/ui` `wall/`). With less than 640px of room, the computer
+  preview is drawn smaller rather than in one column.
 - A setting the plan lacks has a small "Upgrade" link to Settings › Plan and usage, never a plan's
   name (owner, 2026-12-25); a member, who cannot change the plan, reads "Paid plans". What is not
   built yet says "Coming soon".
@@ -370,12 +391,16 @@ lands in that tool after sign-in.
 - Customer logo and one brand colour. Compute a readable text colour for it.
 - Large touch targets (44px), Enter to continue in step mode, visible progress.
 - Badge is small and quiet. No other advertising.
-- Testimonial walls (Phase 8 slice 7) take a form theme's look. A card: stars (none for a
+- Testimonial walls (Phase 8 slice 7) take any form theme's look, stars in its button colour. A card: stars (none for a
   post), the words, then photo or initials, name and role or handle; a post adds its
   platform's small mark, the date and "View on X ↗", never the platform's colours or
-  layout. Wall: CSS columns (one, two at 640px, three at 1024px). Carousel: a snapping
+  layout. Wall: CSS columns, by the wall's own width (one, two from 592px, three from 976px: a
+  640px and a 1024px window). Carousel: a snapping
   row that scrolls by touch, keys or Previous and Next, never by itself, no motion with
-  reduced motion. Single: one centred card. A video (slice 8) comes first: a 16:9 muted
+  reduced motion. Rows (Phase 10): moving, so it has a Stop button, stops under the pointer and with the
+  focus, and scrolls by hand with reduced motion. Spotlight: the first across the top, its words 28px, smaller
+  past 160 and 400 characters. List: no cards, hairlines between. These three draw a post in our card, never
+  the platform's. Single: one centred card. A video (slice 8) comes first: a 16:9 muted
   panel with a round primary play button, "Play video" and "on YouTube", the player in
   its place once pressed, and a quiet "Watch on YouTube ↗" below. No thumbnail.
 

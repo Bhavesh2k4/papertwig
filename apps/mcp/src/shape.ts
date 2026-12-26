@@ -99,6 +99,8 @@ export function testimonialOut(t: OwnerTestimonial, personal: boolean) {
           platform: t.post.platform,
           url: t.post.url,
           postedOn: t.post.postedOn,
+          verified: t.post.verified,
+          ...(t.post.gone ? { gone: t.post.gone } : {}),
           ...(showAuthor ? { handle: vcOrNull(t.post.handle) } : {}),
         }
       : null,

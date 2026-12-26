@@ -414,6 +414,83 @@
       "when": 1798224917632,
       "tag": "0058_email_code",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798266694794,
+      "tag": "0059_collect_page",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798268233471,
+      "tag": "0060_wall_looks",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798269297575,
+      "tag": "0061_verified_posts",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798272580970,
+      "tag": "0062_linkedin_card",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798272869000,
+      "tag": "0063_linkedin_card_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798273771735,
+      "tag": "0064_verified_purchase",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1798275700429,
+      "tag": "0065_dodo_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798276545928,
+      "tag": "0066_response_without_stars",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798276971359,
+      "tag": "0067_testimonial_invites",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798279882936,
+      "tag": "0068_proved_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798280057064,
+      "tag": "0069_wall_layouts",
+      "breakpoints": true
     }
   ]
 }

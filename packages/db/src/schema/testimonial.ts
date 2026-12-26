@@ -1,10 +1,18 @@
+import { LINKEDIN_CARD } from "@papertwig/core/post-card";
+import { PURCHASE_ID_MAX, PURCHASES } from "@papertwig/core/purchase";
 import {
   AVATAR_TYPES,
   STORED_TESTIMONIAL_STATUSES,
   TESTIMONIAL_SOURCES,
 } from "@papertwig/core/testimonial";
 import { TAGS_MAX } from "@papertwig/core/testimonial-organise";
-import { HANDLE_MAX, POST_URL_MAX, SOCIAL_PLATFORMS } from "@papertwig/core/testimonial-post";
+import {
+  HANDLE_MAX,
+  POST_GONE,
+  POST_URL_MAX,
+  POST_VERSION_MAX,
+  SOCIAL_PLATFORMS,
+} from "@papertwig/core/testimonial-post";
 import { VIDEO_ID_PATTERNS, VIDEO_PROVIDERS } from "@papertwig/core/testimonial-video";
 import {
   WALL_LAYOUTS,
@@ -54,10 +62,24 @@ import { project } from "./project.ts";
 // `submit_key` the response's id, so one response makes one testimonial.
 //
 // Slice 6: `source` social, a post from X, LinkedIn, Reddit, Bluesky, Threads or Product
-// Hunt added by hand with the owner's permission tick (`consent_by`, as slice 2). It has
-// `platform`, `post_url` (on that platform's own host, never fetched; one per project),
+// Hunt added with the owner's permission tick (`consent_by`, as slice 2). It has
+// `platform`, `post_url` (on that platform's own host; one per project),
 // `posted_on` and an optional `author_handle`, and no `rating`: these are set exactly for
-// a post (checks). Only a post has no rating.
+// a post (checks). A post has no rating; one made from a response may have none (Phase 10).
+//
+// Phase 10: a post read from its platform (Bluesky; core bluesky-post.ts) instead of typed
+// has `post_version`, its fingerprint there, which makes it Verified, and
+// `post_checked_at`, when it was last looked at. `post_gone` says it was deleted, changed
+// or hidden since: it is then on no wall, whatever its status, until a check finds it as
+// it was (testimonial-check.ts). `post_card_height` is LinkedIn's own card as the owner set
+// it, for that card never says how tall it is; without it a wall shows ours (post-card.ts).
+//
+// Phase 10, "Verified purchase" (core purchase.ts): `author_email`, lower case, is the email the
+// person paid with, kept only once a code (or their invite's link) proved it is theirs and never
+// public; a form response's is its `proved_email`. A card with one says "Verified email", or
+// "Verified purchase" once the payment is found. `purchase` is
+// what the project's payment provider said about it, `purchase_id` the payment there, and
+// `purchase_checked_at` when it was last asked: null means ask now (purchase-check.ts).
 //
 // Slice 8: an optional video, `video_provider` (youtube, loom) and `video_id`, both or
 // neither, the id in its provider's format (checks). Only these are kept, never the link
@@ -86,6 +108,14 @@ export const testimonial = pgTable(
     platform: text("platform", { enum: SOCIAL_PLATFORMS }),
     postUrl: text("post_url"),
     postedOn: date("posted_on", { mode: "string" }),
+    postVersion: text("post_version"),
+    postCheckedAt: timestamp("post_checked_at", { withTimezone: true }),
+    postGone: text("post_gone", { enum: POST_GONE }),
+    postCardHeight: smallint("post_card_height"),
+    authorEmail: text("author_email"),
+    purchase: text("purchase", { enum: PURCHASES }),
+    purchaseId: text("purchase_id"),
+    purchaseCheckedAt: timestamp("purchase_checked_at", { withTimezone: true }),
     videoProvider: text("video_provider", { enum: VIDEO_PROVIDERS }),
     videoId: text("video_id"),
     avatarType: text("avatar_type", { enum: AVATAR_TYPES }),
@@ -115,8 +145,11 @@ export const testimonial = pgTable(
       .on(t.workspaceId, t.createdAt, t.id)
       .where(sql`${t.status} = 'over_quota'`),
     check("testimonial_rating", sql`${t.rating} between 1 and 5`),
-    // Slice 6: a post has no rating; everything else has one.
-    check("testimonial_rating_social", sql`(${t.rating} is null) = (${t.source} = 'social')`),
+    // Slice 6: a post has no rating; everything else has one, but a response's may lack it.
+    check(
+      "testimonial_rating_social",
+      sql`${t.source} = 'response' or (${t.rating} is null) = (${t.source} = 'social')`,
+    ),
     check(
       "testimonial_post",
       sql`(${t.source} = 'social') = (${t.platform} is not null and ${t.postUrl} is not null and ${t.postedOn} is not null) and (${t.source} = 'social' or ${t.authorHandle} is null)`,
@@ -134,6 +167,43 @@ export const testimonial = pgTable(
       sql`char_length(${t.authorHandle}) between 1 and ${sql.raw(String(HANDLE_MAX))}`,
     ),
     uniqueIndex("testimonial_project_post_url_unique").on(t.projectId, t.postUrl),
+    check(
+      "testimonial_post_version",
+      sql`(${t.postVersion} is null) = (${t.postCheckedAt} is null) and (${t.postVersion} is null or ${t.source} = 'social') and (${t.postGone} is null or ${t.postVersion} is not null)`,
+    ),
+    check(
+      "testimonial_post_version_length",
+      sql`char_length(${t.postVersion}) between 1 and ${sql.raw(String(POST_VERSION_MAX))}`,
+    ),
+    check(
+      "testimonial_post_gone",
+      sql`${t.postGone} in (${sql.raw(POST_GONE.map((s) => `'${s}'`).join(", "))})`,
+    ),
+    check(
+      "testimonial_post_card_height",
+      sql`${t.postCardHeight} is null or (${t.platform} is not null and ${t.platform} = 'linkedin' and ${t.postCardHeight} between ${sql.raw(String(LINKEDIN_CARD.min))} and ${sql.raw(String(LINKEDIN_CARD.max))})`,
+    ),
+    check(
+      "testimonial_author_email",
+      sql`${t.authorEmail} is null or (${t.source} in ('form', 'response') and ${t.authorEmail} = lower(${t.authorEmail}) and char_length(${t.authorEmail}) between 3 and 320)`,
+    ),
+    check(
+      "testimonial_purchase",
+      sql`${t.purchase} is null or (${t.authorEmail} is not null and ${t.purchaseCheckedAt} is not null and ${t.purchase} in (${sql.raw(PURCHASES.map((s) => `'${s}'`).join(", "))}))`,
+    ),
+    // Set exactly for a payment that was found, whether or not it was refunded since.
+    check(
+      "testimonial_purchase_id",
+      sql`(${t.purchase} is not null and ${t.purchase} <> 'none') = (${t.purchaseId} is not null) and (${t.purchaseId} is null or char_length(${t.purchaseId}) between 1 and ${sql.raw(String(PURCHASE_ID_MAX))})`,
+    ),
+    // Emails to ask the payment provider about, the longest unasked first (purchase-check.ts).
+    index("testimonial_purchase_checked_idx")
+      .on(t.purchaseCheckedAt)
+      .where(sql`${t.authorEmail} is not null`),
+    // Posts to check again, the longest unchecked first (testimonial-check.ts).
+    index("testimonial_post_checked_idx")
+      .on(t.postCheckedAt)
+      .where(sql`${t.postVersion} is not null`),
     check(
       "testimonial_video",
       sql`(${t.videoProvider} is null) = (${t.videoId} is null) and (${t.videoProvider} <> 'youtube' or ${t.videoId} ~ ${sql.raw(`'${VIDEO_ID_PATTERNS.youtube}'`)}) and (${t.videoProvider} <> 'loom' or ${t.videoId} ~ ${sql.raw(`'${VIDEO_ID_PATTERNS.loom}'`)})`,

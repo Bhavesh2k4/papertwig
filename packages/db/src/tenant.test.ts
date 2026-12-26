@@ -52,6 +52,9 @@ const GLOBAL_INDEXES = new Set([
   "voter_unconfirmed_idx", // the jobs Worker's hourly cleanup of voters never confirmed, all workspaces
   "email_code_sent_idx", // the jobs Worker's hourly cleanup of old email codes, all workspaces
   "comment_pending_idx", // the jobs Worker's hourly cleanup of comments never confirmed, all workspaces
+  "testimonial_post_checked_idx", // the jobs Worker's daily look at Verified posts, all workspaces
+  "testimonial_purchase_checked_idx", // the jobs Worker's look at payments behind testimonials, all workspaces
+  "testimonial_invite_due_idx", // the jobs Worker's look for invites to send, all workspaces
   "mcp_connection_workspace_user_client_idx", // a person's ticks for an AI app, across workspaces
   "mcp_action_user_client_created_idx", // what an AI app changed for a person, across workspaces
 ]);
@@ -76,18 +79,20 @@ const GLOBAL_MODULES = new Set([
   "feedback-digest.ts", // jobs: the board being queued, then the outbox row's board
   "feedback-webhook.ts", // pages, app and jobs: the row the event changed, or the outbox row
   "held-email.ts", // jobs: accounts by owner, from the marked rows
-  "email-code.ts", // pages and jobs: the form on the host's project, or all workspaces for the cleanup
+  "email-code.ts", // pages and jobs: the form on the host's project or that project, or all workspaces for the cleanup
   "public-comment.ts", // pages and jobs: the host's project, or the outbox row's board
   "board-build.ts", // jobs and pages: the outbox row's board, or the host's project
   "wall-build.ts", // jobs, pages, billing: the outbox row's wall, the host's project, the caller's workspace
   "public-board.ts", // pages, jobs and billing: the host's project, the outbox row's board, the account
   "public-form.ts", // public pages and jobs: the workspace comes from the host's project
   "public-submission.ts", // public pages: the workspace comes from the host's project
+  "public-invite.ts", // pages: the workspace comes from the host's project
   "public-testimonial.ts", // pages: the workspace comes from the host's project
   "public-upload.ts", // public pages and jobs: the workspace comes from the host's project
   "public-vote.ts", // pages and jobs: the host's project, or all workspaces for the cleanup
   "public-waitlist.ts", // public pages and jobs: the host's project, or the outbox row
   "public-waitlist-status.ts", // public pages: the entry the token finds on the host's project
+  "purchase-check.ts", // jobs: testimonials whose payment is due a look, all workspaces; each one's from its row
   "release.ts", // jobs: accounts by owner, from the hidden responses, all their workspaces
   "remote.ts",
   "response-digest.ts", // jobs: workspaces from waiting responses; each job's from its outbox row
@@ -97,6 +102,8 @@ const GLOBAL_MODULES = new Set([
   "signup-source.ts", // the signed-in user's own row (user is global), found from the session
   "stats-rollup.ts", // jobs: the hourly analytics rollup, all workspaces; each row's form checked
   "tenant.ts",
+  "testimonial-check.ts", // jobs: Verified posts due a look, all workspaces; each one's from its row
+  "testimonial-invite-send.ts", // jobs: invites due, all workspaces; each one's from its row or the outbox row
   "testimonial-release.ts", // jobs and app: the account of a stored row or of the caller's workspace
   "test-database.ts",
   "views-notice.ts", // jobs: workspaces near their views, all workspaces; each from its rows

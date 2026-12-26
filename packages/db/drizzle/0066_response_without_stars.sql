@@ -1,0 +1,2 @@
+ALTER TABLE "testimonial" DROP CONSTRAINT "testimonial_rating_social";--> statement-breakpoint
+ALTER TABLE "testimonial" ADD CONSTRAINT "testimonial_rating_social" CHECK ("testimonial"."source" = 'response' or ("testimonial"."rating" is null) = ("testimonial"."source" = 'social'));

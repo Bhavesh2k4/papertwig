@@ -4,15 +4,17 @@ import type { VoteState } from "@papertwig/core/vote";
 import { Button } from "@papertwig/ui/components/button";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
+import { GoogleButton, OrLine } from "@papertwig/ui/google-button";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Turnstile, TurnstileFrame } from "../[formSlug]/turnstile";
+import { rememberByGoogle } from "./remember-by-google";
 import { promoteWaiting, setMark, useMark } from "./vote-marks";
 
 // An idea's vote button (Phase 7 slice 1b). Posts the state wanted to /feedback/vote
 // (lib/vote.ts). A browser the host remembers votes and takes back in one click; any other
-// is asked for an email (with Turnstile, loaded only then), and the vote counts once the
-// emailed link is opened. Counts on the board come from its copy, so a change shows there
-// within a few minutes.
+// is asked to continue with Google, which counts it at once, or for an email (with Turnstile,
+// loaded only then), and that vote counts once the emailed link is opened. Counts on the board
+// come from its copy, so a change shows there within a few minutes.
 
 const NOT_SENT = "Your vote could not be sent. Check your connection and try again.";
 const WAIT = "Please wait for the check above to finish, then send again.";
@@ -87,6 +89,7 @@ export function VoteButton({
       return;
     }
     if (state) {
+      setAsking(false);
       setNote(null);
       return;
     }
@@ -116,6 +119,13 @@ export function VoteButton({
     // A token works once: get a fresh one in case the visitor tries again.
     if (reply?.ok !== true) resetCheck.current();
     settle(reply, true);
+  };
+
+  // Google remembers this browser, so the vote sent after it counts at once.
+  const google = async () => {
+    const failed = await rememberByGoogle();
+    if (failed === null) return settle(await send({ vote: true }), true);
+    setNote(failed ? { text: failed, error: true } : null);
   };
 
   return (
@@ -149,6 +159,8 @@ export function VoteButton({
           className="m-0 grid min-w-0 gap-3 rounded-lg border border-border p-3"
           data-testid="vote-email-form"
         >
+          <GoogleButton onPress={google} disabled={sending} />
+          <OrLine />
           <div className="grid gap-2">
             <Label id={`${id}-email-label`} htmlFor={`${id}-email`}>
               Your email, to confirm your vote

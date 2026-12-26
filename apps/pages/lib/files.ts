@@ -125,6 +125,51 @@ export async function handleAvatar(
   });
 }
 
+export type CollectLogoDeps = {
+  site: HostSite;
+  appOrigin: string | null;
+  find: (
+    projectSlug: string,
+    logoId: string,
+  ) => Promise<{ workspaceId: string; projectId: string; contentType: string } | null>;
+  /** The logo in R2 (platform avatarKey: the project's testimonials' files). */
+  get: (
+    workspaceId: string,
+    projectId: string,
+    logoId: string,
+  ) => Promise<{ body: ReadableStream; size: number } | null>;
+};
+
+/**
+ * The logo of a project's testimonial page (Phase 10): public on its own host, as a form's
+ * pictures are, and shown in the dashboard's preview too.
+ */
+export async function handleCollectLogo(
+  request: Request,
+  logoId: string,
+  deps: CollectLogoDeps,
+): Promise<Response> {
+  const host = request.headers.get("host");
+  const projectSlug = host ? await projectOfHost(deps.site, host) : null;
+  if (!projectSlug || !UUID.test(logoId)) return text(404, "File not found.");
+  const logo = await deps.find(projectSlug, logoId);
+  const stored = logo ? await deps.get(logo.workspaceId, logo.projectId, logoId) : null;
+  if (!logo || !stored) return text(404, "File not found.");
+  const cors: Record<string, string> = deps.appOrigin
+    ? { "access-control-allow-origin": deps.appOrigin }
+    : {};
+  return new Response(stored.body, {
+    headers: {
+      ...cors,
+      ...SAFE_FILE_HEADERS,
+      "content-type": logo.contentType,
+      "content-length": String(stored.size),
+      "cross-origin-resource-policy": "cross-origin",
+      "cache-control": "public, max-age=3600",
+    },
+  });
+}
+
 export type WallPhotoDeps = {
   /** The wall's copy at this host and slug (lib/wall-source.ts), or null. */
   wall: (host: string | null, wallSlug: string) => Promise<WallSnapshot | null>;

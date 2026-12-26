@@ -51,6 +51,9 @@ phase (owner, 2026-12-16).
    - [ ] The changelog's emails go one by one (Resend takes 100 in one call, Cloudflare one).
    - [ ] `HELD_EMAILS_PER_HOUR` (2, for Resend's free plan) goes up to fit Cloudflare's daily
          limit.
+   - [ ] `INVITE_EMAILS_PER_DAY` (30) goes up too, and testimonial invites are allowed there: the
+         customer didn't ask for them, and Cloudflare's terms rule out marketing (below). If not,
+         they stay on Resend.
    - [ ] SPF, DKIM and DMARC pass in Gmail, the sign-in email shows its pictures, and voters'
          emails keep one-click unsubscribe.
    - [ ] The subprocessors page drops Resend when it goes; Cloudflare is already on it.

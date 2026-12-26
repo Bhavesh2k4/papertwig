@@ -9,7 +9,13 @@ import { getBoard, listIdeas, openBoard, saveBoardSettings, setIdeaStatus } from
 import type { Db } from "./outbox.ts";
 import { createProject, type Project } from "./project.ts";
 import { submitIdea } from "./public-board.ts";
-import { confirmVoter, deletePendingVotes, voteAsKnown, voteByEmail } from "./public-vote.ts";
+import {
+  confirmVoter,
+  deletePendingVotes,
+  voteAsKnown,
+  voteByEmail,
+  voterByProvedEmail,
+} from "./public-vote.ts";
 import { user } from "./schema/auth.ts";
 import { board, idea, vote, voter } from "./schema/feedback.ts";
 import { outbox } from "./schema/outbox.ts";
@@ -499,5 +505,38 @@ describe("workspace isolation", () => {
     await confirmed(a.p.slug, a.idea, "n@example.test");
     await db.delete(board).where(eq(board.id, a.boardId));
     expect(await votesOf(a.idea)).toHaveLength(0);
+  });
+});
+
+describe("an email Google proved", () => {
+  it("is one confirmed voter per inbox, made or found, whose votes count at once", async () => {
+    const { p, idea: ideaId } = await board1();
+    const id = await voterByProvedEmail(db, p.slug, "ada.l@gmail.com");
+    if (!id) throw new Error("no voter");
+    expect(await voterByProvedEmail(db, p.slug, "adal@gmail.com")).toBe(id);
+    const input = { projectSlug: p.slug, voterId: id, ideaId, vote: true };
+    expect(await voteAsKnown(db, key, input)).toMatchObject({ ok: true, state: "counted" });
+    expect(await shownVotes(p.slug, ideaId)).toBe(1);
+    const linked = await confirmed(p.slug, ideaId, "bo@gmail.com");
+    expect(await voterByProvedEmail(db, p.slug, "bo@gmail.com")).toBe(linked);
+  });
+
+  it("lets through nothing that waits: anyone could have typed the address", async () => {
+    const { p, idea: ideaId } = await board1();
+    await byEmail(p.slug, ideaId, "ada@gmail.com");
+    const id = await voterByProvedEmail(db, p.slug, "ada@gmail.com");
+    expect(await votesOf(ideaId)).toMatchObject([{ voterId: id, confirmedAt: null }]);
+  });
+
+  it("is a voter of that project only, and of none while its board is closed", async () => {
+    const a = await board1();
+    const b = await board1();
+    const id = await voterByProvedEmail(db, a.p.slug, "ada@gmail.com");
+    if (!id) throw new Error("no voter");
+    const across = { projectSlug: b.p.slug, voterId: id, ideaId: b.idea, vote: true };
+    expect(await voteAsKnown(db, key, across)).toEqual({ ok: false, error: "unknown_voter" });
+    expect(await voterByProvedEmail(db, "no-such-project", "ada@gmail.com")).toBeNull();
+    await db.update(board).set({ enabled: false }).where(eq(board.id, a.boardId));
+    expect(await voterByProvedEmail(db, a.p.slug, "ada@gmail.com")).toBeNull();
   });
 });

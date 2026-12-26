@@ -84,7 +84,7 @@ export function addTagMessage(tag: string, tagged: number, full: number): string
   return `They already have “${tag}”.`;
 }
 
-/** The queue's tab and filters, from the page's address (`?show=&q=&rating=&tag=`). */
+/** The list's tab, filters and page, from the address (`?show=&q=&rating=&tag=&as=&page=`). */
 export type TestimonialFilters = {
   show: TestimonialStatus;
   /** Matches the words, the name or the role; "" for none. */
@@ -92,6 +92,10 @@ export type TestimonialFilters = {
   /** This many stars and up. */
   rating?: number | undefined;
   tag?: string | undefined;
+  /** Rows instead of cards. */
+  as?: "list" | undefined;
+  /** From 2; the first page is left out. */
+  page?: number | undefined;
 };
 
 const FiltersShape = z.object({
@@ -102,6 +106,8 @@ const FiltersShape = z.object({
     .transform((q) => q.trim().slice(0, SEARCH_MAX)),
   rating: z.coerce.number().int().min(1).max(5).optional().catch(undefined),
   tag: testimonialTag.optional().catch(undefined),
+  as: z.literal("list").optional().catch(undefined),
+  page: z.coerce.number().int().min(2).max(100_000).optional().catch(undefined),
 });
 
 type Query = Record<string, string | string[] | undefined>;
@@ -115,10 +121,12 @@ export function parseTestimonialFilters(query: Query): TestimonialFilters {
     q: first(query.q),
     rating: blank(first(query.rating)),
     tag: blank(first(query.tag)),
+    as: first(query.as),
+    page: blank(first(query.page)),
   });
 }
 
-/** Search, rating or tag is set (the tab alone is not a filter). */
+/** Search, rating or tag is set (the tab, the look and the page are not filters). */
 export function isFiltered(f: TestimonialFilters): boolean {
   return f.q !== "" || f.rating !== undefined || f.tag !== undefined;
 }
@@ -130,6 +138,8 @@ export function testimonialsHref(base: string, f: TestimonialFilters): string {
   if (f.q !== "") params.set("q", f.q);
   if (f.rating !== undefined) params.set("rating", String(f.rating));
   if (f.tag !== undefined) params.set("tag", f.tag);
+  if (f.as !== undefined) params.set("as", f.as);
+  if (f.page !== undefined) params.set("page", String(f.page));
   const query = params.toString();
   return query === "" ? base : `${base}?${query}`;
 }
@@ -141,7 +151,7 @@ export function testimonialsHref(base: string, f: TestimonialFilters): string {
  */
 export function isCleanQuery(query: Query, f: TestimonialFilters): boolean {
   const asked = new URLSearchParams();
-  for (const k of ["show", "q", "rating", "tag"] as const) {
+  for (const k of ["show", "q", "rating", "tag", "as", "page"] as const) {
     const v = query[k];
     if (Array.isArray(v)) return false;
     if (v !== undefined) asked.set(k, v);

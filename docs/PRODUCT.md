@@ -132,18 +132,25 @@ disposable email domains.
 ## 3. Dandelion Testimonials
 
 - Hosted collection form: rating, text, name, role, avatar (PNG, JPEG or WebP,
-  up to 1 MB), optional YouTube or Loom link, explicit consent to publish.
+  up to 1 MB), optional YouTube or Loom link, explicit consent to publish. The owner sets
+  its words, which optional questions it asks, its theme and, on paid plans, its logo.
+- Invites on paid plans: the owner pastes customers' addresses; each gets an email with a link of their own,
+  one reminder, and a way to unsubscribe. The owner sees who has replied.
+- "Verified purchase" on paid plans: the owner connects Stripe or Dodo Payments with a key that only reads, the customer
+  confirms the email they paid with by a code, and the mark stays while the payment does.
 - Manual add and CSV import.
 - Approve or reject. Only approved items with consent are public.
 - Tags, search, and filters by rating and tag.
 - A Pitcher Forms response can become a testimonial, with the person's consent.
 - Masonry wall, carousel and a single-testimonial embed, hosted and embedded; several of
   each, each showing a chosen set. Review markup on the hosted wall.
-- Posts from X, LinkedIn, Reddit, Bluesky, Threads and Product Hunt, added by hand with a
-  link to the source, the date posted and an optional handle, and no rating. Each shows
+- Posts from X, LinkedIn, Reddit, Bluesky, Threads and Product Hunt, with a link to the
+  source, the date posted and an optional handle, and no rating. A Bluesky or X post is filled
+  in from its link, has a "Verified" mark and is checked daily; the others are typed in. A wall shows
+  the platform's own card for a post on X, Threads, Reddit or LinkedIn. Our own card shows
   its platform's mark in the platform's colour (from Simple Icons; LinkedIn's terms allow
   none, so it is named in text only), never a copy of the platform's interface. The owner
-  confirms permission to show each post. Nothing is fetched from the platform.
+  confirms permission to show each post.
 - No video hosting. No scraping of other platforms.
 
 ## Everywhere
@@ -174,7 +181,7 @@ What the plan cards show, on `/pricing` and Settings › Plan and usage:
 | Teammates (people invited, across all workspaces) | none | 3 | 10 |
 | Custom domains | none | 1 | 5 |
 | Webhooks | 1 | 3 | 5 |
-| Remove badge, own branding (logo, loading logo, button, redirect, share image, favicon), saved answers, verify email, MCP | no | yes | yes |
+| Remove badge, own branding (logo, loading logo, button, redirect, share image, favicon), saved answers, verify email, verified purchase, testimonial invites, MCP | no | yes | yes |
 
 One line under the cards: another teammate is $3 a month or $25 a year (Starter and Pro, up
 to 20); another custom domain is $3 a month or $25 a year (Pro only, up to 20, one per

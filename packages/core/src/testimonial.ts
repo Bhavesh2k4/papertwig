@@ -48,6 +48,8 @@ export const TESTIMONIAL_ERRORS = {
   name: `Enter your name, up to ${TESTIMONIAL_NAME_MAX} characters.`,
   role: `Keep your role to ${TESTIMONIAL_ROLE_MAX} characters.`,
   video: "Paste a YouTube or Loom link to your video, or leave it empty.",
+  email: "Enter the email you paid with, or leave it empty.",
+  emailCode: "Confirm this email with the code we send you, or leave it empty.",
   consent: "Tick the box to agree to your testimonial being published.",
   avatarType: "Your photo must be a PNG, JPEG or WebP image.",
   avatarSize: "Your photo can be up to 1 MB.",
@@ -100,6 +102,19 @@ export const SubmitTestimonialFields = z.object({
   ...testimonialShape(TESTIMONIAL_ERRORS),
   /** Slice 8: an optional YouTube or Loom link (testimonial-video.ts). */
   video: videoField(TESTIMONIAL_ERRORS.video),
+  /** The email they paid with (Phase 10; purchase.ts), lower case; "" is none. */
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(320, TESTIMONIAL_ERRORS.email)
+    .pipe(z.union([z.literal(""), z.email()], TESTIMONIAL_ERRORS.email))
+    .default(""),
+  /** The code that proved it is theirs (email-code.ts); an unconfirmed one sends "". */
+  emailId: z.union([z.literal(""), z.uuid()], TESTIMONIAL_ERRORS.emailCode).default(""),
+  /** An invited customer's link (testimonial-invite.ts): the invite's id and its signature. */
+  invite: z.string().max(64).optional(),
+  inviteToken: z.string().max(128).optional(),
   /** The consent box; an unticked checkbox sends nothing. */
   consent: z.literal("yes", TESTIMONIAL_ERRORS.consent),
   /** Made once per page load, so a retry of the same testimonial is stored once. */
@@ -136,8 +151,10 @@ export function firstProblems<K extends string>(
   return problems;
 }
 
-/** The dashboard shows the newest this many in each tab (slice 4 adds search and filters). */
+/** At most this many listed at once (the MCP server), and changed by one action. */
 export const LISTED_TESTIMONIALS = 100;
+/** The dashboard shows this many cards a page. */
+export const TESTIMONIALS_PAGE = 24;
 
 /**
  * The approval queue (slice 3): approve or reject (either way, never back to waiting) or
@@ -217,6 +234,16 @@ export function prepareAvatar(bytes: Uint8Array):
   const stripped = stripImageMetadata(bytes, contentType);
   if (!stripped) return refuse("avatarType");
   return { ok: true, avatar: { bytes: stripped, contentType } };
+}
+
+/** The name up to TESTIMONIAL_NAME_MAX, without cutting an emoji in half. */
+export function shortName(name: string): string {
+  let short = "";
+  for (const letter of name) {
+    if (short.length + letter.length > TESTIMONIAL_NAME_MAX) break;
+    short += letter;
+  }
+  return short;
 }
 
 /** The initials shown when there is no avatar: up to two, from the first and last words. */

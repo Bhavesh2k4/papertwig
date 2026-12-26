@@ -1,4 +1,9 @@
-import { UNSUBSCRIBE_CONFIRM_PATH, unsubscribeUrl } from "@papertwig/core/changelog-notice";
+import {
+  readUnsubscribe,
+  UNSUBSCRIBE_CONFIRM_PATH,
+  UNSUBSCRIBE_PATH,
+  unsubscribeUrl,
+} from "@papertwig/core/changelog-notice";
 import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
 import { importVoterKey } from "@papertwig/core/vote";
 import { describe, expect, it, vi } from "vitest";
@@ -14,7 +19,9 @@ const VOTER = "0190a000-0000-7000-8000-000000000001";
 function deps(over: Partial<UnsubscribeDeps> = {}) {
   return {
     site,
-    voterKey: () => importVoterKey(KEY),
+    page: UNSUBSCRIBE_PATH,
+    read: async (query) =>
+      readUnsubscribe(await importVoterKey(KEY), query.get("v"), query.get("t")),
     unsubscribe: vi.fn<UnsubscribeDeps["unsubscribe"]>(async () => true),
     ...over,
   } satisfies UnsubscribeDeps;

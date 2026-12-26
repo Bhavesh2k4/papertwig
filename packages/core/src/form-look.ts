@@ -39,7 +39,7 @@ type Preset = {
   look: FormLook & { background: string; button: string };
 };
 
-/** The first four are also the testimonial walls' looks (testimonial-wall.ts). */
+/** Also the testimonial walls' looks: a new one needs a migration (testimonial-wall.ts). */
 export const THEME_PRESETS: readonly Preset[] = [
   {
     key: "midnight",

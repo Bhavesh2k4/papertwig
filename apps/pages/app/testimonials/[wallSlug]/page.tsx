@@ -1,12 +1,10 @@
-import { jsonLd, wallReviews, wallTheme } from "@papertwig/core/testimonial-wall";
-import { MadeWith } from "@papertwig/ui/form";
-import { themeStyleOf } from "@papertwig/ui/form-theme";
+import { jsonLd, wallPhotosPath, wallReviews } from "@papertwig/core/testimonial-wall";
+import { WallPaper, WallView } from "@papertwig/ui/wall";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { badgeLink } from "@/lib/server.ts";
 import { WallBeacon } from "../wall-beacon";
 import { loadRequestWall } from "../wall-data";
-import { WallView } from "../wall-view";
 
 export const dynamic = "force-dynamic";
 
@@ -37,10 +35,7 @@ export default async function WallPage({ params }: Props) {
     snapshot.state === "open" ? wallReviews(snapshot.projectName, snapshot.cards) : null;
 
   return (
-    <main
-      className="flex min-h-dvh flex-col bg-background text-foreground"
-      style={themeStyleOf(wallTheme(snapshot.theme))}
-    >
+    <main className="grid min-h-dvh">
       {reviews ? (
         <script
           type="application/ld+json"
@@ -48,21 +43,16 @@ export default async function WallPage({ params }: Props) {
           dangerouslySetInnerHTML={{ __html: jsonLd(reviews) }}
         />
       ) : null}
-      <div className="mx-auto grid w-full max-w-[1120px] flex-1 content-start gap-8 px-4 py-10 sm:px-6 sm:py-14">
-        <header className="grid gap-2">
-          <p className="text-sm font-medium text-muted-foreground">{snapshot.projectName}</p>
-          <h1 className="text-[1.75rem] leading-tight font-medium tracking-[-0.015em]">
-            Testimonials
-          </h1>
-        </header>
-        {snapshot.state === "open" ? <WallBeacon wallSlug={wall.wallSlug} /> : null}
-        <WallView snapshot={snapshot} wallSlug={wall.wallSlug} />
-      </div>
-      {snapshot.badge ? (
-        <div className="px-4 pb-4 sm:px-6 sm:pb-5">
-          <MadeWith href={badgeLink()} />
-        </div>
-      ) : null}
+      {snapshot.state === "open" ? <WallBeacon wallSlug={wall.wallSlug} /> : null}
+      <WallPaper
+        theme={snapshot.theme}
+        projectName={snapshot.projectName}
+        badge={snapshot.badge}
+        badgeHref={badgeLink()}
+        className="min-w-0"
+      >
+        <WallView wall={snapshot} photos={wallPhotosPath(wall.wallSlug)} />
+      </WallPaper>
     </main>
   );
 }

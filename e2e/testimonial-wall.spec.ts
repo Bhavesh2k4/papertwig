@@ -1,5 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openNewProject, PHONE, projectAddress, projectName, query, signIn } from "./form-helpers";
+import {
+  newWall,
+  openAdd,
+  openNewProject,
+  PHONE,
+  projectAddress,
+  projectName,
+  query,
+  signIn,
+} from "./form-helpers";
 import { app } from "./sign-in-helpers";
 
 // Phase 8 slice 7: walls and widgets. The owner makes walls of approved testimonials; a wall
@@ -59,26 +68,40 @@ async function seed(slug: string, rows: Seed[]): Promise<void> {
   }
 }
 
+/** The code to paste on a site, from the Embed button. */
+async function embedCode(page: Page): Promise<string> {
+  await page.getByRole("button", { name: "Embed", exact: true }).click();
+  const code = await page.getByRole("dialog", { name: "Embed" }).locator("pre").textContent();
+  await page.keyboard.press("Escape");
+  return code ?? "";
+}
+
 const wallsPage = (slug: string) => `${app}/dashboard/projects/${slug}/testimonials/walls`;
 
-/** Makes a wall through the dashboard and returns its settings page's URL. */
-async function newWall(
-  page: Page,
-  slug: string,
-  name: string,
-  set: (form: Page) => Promise<void> = async () => {},
-): Promise<void> {
-  await page.goto(`${wallsPage(slug)}/new`, { waitUntil: "networkidle" });
-  await page.getByLabel("Name", { exact: true }).fill(name);
-  await set(page);
-  await page.getByRole("button", { name: "Create wall" }).click();
-  await expect(page.getByText("Saved. The wall updates within a minute.")).toBeVisible();
+const preview = (page: Page) => page.getByRole("region", { name: "Preview" });
+/** The one-of-a-few buttons and pictures of a wall's settings. */
+const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
+const pickRadio = (page: Page, name: string) =>
+  page.getByRole("radio", { name, exact: true }).check();
+
+/** Runs a change and waits until the save it causes is answered. */
+async function saves(page: Page, change: () => Promise<unknown>): Promise<void> {
+  await change();
+  const status = page.locator("p[data-state]");
+  await expect(status).not.toHaveAttribute("data-state", "saved");
+  await expect(status).toHaveAttribute("data-state", "saved");
 }
+
+// Platforms' own cards are blocked here (these posts are on X), as by some visitors' browsers, so ours
+// stays; the cards themselves are in testimonial-post.spec.ts. No test reaches X.
+test.beforeEach(({ context }) =>
+  context.route("https://platform.twitter.com/**", (route) => route.abort()),
+);
 
 test("the owner makes a wall; it shows approved testimonials with review markup", async ({
   page,
 }) => {
-  // The wall must never reach a platform: a post is only linked.
+  // The wall itself must never reach a platform: X's card is in its own frame.
   const reached: string[] = [];
   page.on("request", (r) => {
     if (/(^|\.)x\.com$/.test(new URL(r.url()).hostname)) reached.push(r.url());
@@ -99,18 +122,23 @@ test("the owner makes a wall; it shows approved testimonials with review markup"
   await sections.getByRole("link", { name: "Walls" }).click();
   await expect(page).toHaveURL(wallsPage(slug));
   await expect(page.getByRole("heading", { name: "No walls yet" })).toBeVisible();
-  await page.getByRole("link", { name: "New wall" }).click();
-  await expect(page).toHaveURL(`${wallsPage(slug)}/new`);
 
-  // The address follows the name until it is typed.
+  // Only a name is asked; the address is made from it.
+  await page.getByRole("button", { name: "New wall" }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByText("Give the wall a name.")).toBeVisible();
   await page.getByLabel("Name", { exact: true }).fill("Home page");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByLabel("Address", { exact: true })).toHaveValue("home-page");
-  await page.getByRole("button", { name: "Create wall" }).click();
-  await expect(page.getByText("Saved. The wall updates within a minute.")).toBeVisible();
-  const embed = page.getByRole("region", { name: "Put it on your site" });
   const host = `http://${slug}.localhost:4302`;
-  await expect(embed.locator("pre")).toHaveText(
+  expect(await embedCode(page)).toBe(
     `<div data-papertwig-wall="home-page"></div>\n<script src="${host}/w.js" async></script>`,
+  );
+  // The preview is the wall: approved ones, newest first. Nothing is wider than a phone.
+  await expect(preview(page).getByTestId("wall-card")).toHaveCount(3);
+  await expect(preview(page).getByTestId("wall-card").first()).toContainText("Rosa");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    PHONE.width,
   );
 
   // On its address, at 390px: approved ones only, newest first; the post links back.
@@ -147,19 +175,24 @@ test("the owner makes a wall; it shows approved testimonials with review markup"
   expect(hosted.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
 
   // Filtered to 5 stars: only Ada. An unknown wall is not found.
-  await page.getByRole("radio", { name: "By tag or rating" }).check();
-  await page.getByLabel("Minimum rating").selectOption("5");
-  await page.getByRole("button", { name: "Save wall" }).click();
-  await expect(page.getByText("Saved. The wall updates within a minute.")).toBeVisible();
+  // Until something is chosen to filter by, nothing is saved.
+  await press(page, "By tag");
+  await expect(page.getByText("Choose a tag or a number of stars.")).toBeVisible();
+  await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
+  await visitor.reload();
+  await expect(cards).toHaveCount(3);
+  await saves(page, () => press(page, "5 stars"));
+  await expect(preview(page).getByTestId("wall-card")).toHaveCount(1);
   await visitor.reload();
   await expect(cards).toHaveCount(1);
   await expect(cards).toContainText("Ada");
   expect((await visitor.request.get(`${host}/testimonials/nope`)).status()).toBe(404);
 
   // Listed, then deleted: its address goes too.
-  await page.getByRole("link", { name: "All walls" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Walls", exact: true }).last().click();
   await expect(page.getByRole("link", { name: "Home page", exact: true })).toBeVisible();
-  await expect(page.getByText("1 of 20")).toBeVisible();
+  await expect(page.getByText("1 of 20 walls")).toBeVisible();
+  await expect(page.getByText("Wall, 1 testimonial", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Home page", exact: true }).click();
   await page.getByRole("button", { name: "Delete wall…" }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
@@ -180,15 +213,9 @@ test("a carousel embedded on another site works by keyboard; a single wall shows
     ["Ada", "Grace", "Linus", "Rosa", "Alan"].map((name) => ({ name, rating: 5 })),
   );
   const host = `http://${slug}.localhost:4302`;
-  await newWall(page, slug, "Carousel", async (form) => {
-    await form.getByRole("radio", { name: /^Carousel/ }).check();
-  });
-  const snippet = (
-    (await page
-      .getByRole("region", { name: "Put it on your site" })
-      .locator("pre")
-      .textContent()) ?? ""
-  ).trim();
+  await newWall(page, slug, "Carousel");
+  await saves(page, () => pickRadio(page, "Carousel"));
+  const snippet = await embedCode(page);
 
   // Any site may frame it while it lists none.
   const framing = await page.request.get(`${host}/embed/testimonials/carousel`);
@@ -230,29 +257,88 @@ test("a carousel embedded on another site works by keyboard; a single wall shows
   await expect.poll(() => iframe.evaluate((f) => f.getBoundingClientRect().height)).not.toBe(480);
 
   // Listing a site lets only that site frame it.
-  await page.getByLabel("Sites that may embed it").fill("example.com");
-  await page.getByRole("button", { name: "Save wall" }).click();
-  await expect(page.getByText("Saved. The wall updates within a minute.")).toBeVisible();
+  await press(page, "Embed");
+  const sites = page.getByLabel("Only on these sites");
+  await saves(page, () => sites.fill("example.com"));
   const listed = await page.request.get(`${host}/embed/testimonials/carousel`);
   expect(listed.headers()["content-security-policy"]).toContain(
     "frame-ancestors https://example.com;",
   );
-  // A bad site is refused with its reason.
-  await page.getByLabel("Sites that may embed it").fill("example.com/path");
-  await page.getByRole("button", { name: "Save wall" }).click();
+  // A bad site is refused with its reason, and the last good one stays.
+  await sites.fill("example.com/path");
   await expect(
     page.getByText("Enter a site like example.com or *.example.com on each line, without a path."),
   ).toBeVisible();
+  await expect(page.getByText("Not saved. Check Embed.")).toBeVisible();
+  const still = await page.request.get(`${host}/embed/testimonials/carousel`);
+  expect(still.headers()["content-security-policy"]).toContain(
+    "frame-ancestors https://example.com;",
+  );
+  await saves(page, () => sites.fill("example.com"));
 
   // A single wall: one card, the newest.
-  await newWall(page, slug, "Single", async (form) => {
-    await form.getByRole("radio", { name: /^Single testimonial/ }).check();
-  });
+  await newWall(page, slug, "Single");
+  await saves(page, () => pickRadio(page, "Single"));
   const visitor = await context.newPage();
   await visitor.setViewportSize(PHONE);
   await visitor.goto(`${host}/testimonials/single`);
   await expect(visitor.getByTestId("wall-card")).toHaveCount(1);
   await expect(visitor.getByTestId("wall-card")).toContainText("Alan");
+});
+
+test("rows move until stopped, and stand still for those who ask; spotlight and list show all", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const slug = await newProject(page);
+  await seed(
+    slug,
+    ["Ada", "Grace", "Linus", "Rosa", "Alan", "Edith", "Mary", "Tim"].map((name) => ({
+      name,
+      rating: 5,
+    })),
+  );
+  const embed = `http://${slug}.localhost:4302/embed/testimonials/home`;
+  await newWall(page, slug, "Home");
+  await saves(page, () => pickRadio(page, "Rows"));
+
+  const visitor = await browser.newPage({ viewport: PHONE });
+  await visitor.goto(embed);
+  const lists = visitor.getByRole("list", { name: /^Testimonials, row/ });
+  await expect(lists).toHaveCount(2);
+  // The loop's copies are for the eye only: four in each row, once.
+  await expect(lists.getByRole("listitem")).toHaveCount(8);
+  // An embed is the cards alone, without the page's heading.
+  await expect(visitor.getByRole("heading")).toHaveCount(0);
+  const x = () => lists.first().evaluate((el) => el.getBoundingClientRect().x);
+  const start = await x();
+  await expect.poll(x).toBeLessThan(start);
+  await visitor.getByRole("button", { name: "Stop the testimonials moving" }).click();
+  await expect(visitor.getByRole("button", { name: "Move the testimonials" })).toBeVisible();
+  await visitor.waitForTimeout(100);
+  const stopped = await x();
+  await visitor.waitForTimeout(700);
+  expect(await x()).toBe(stopped);
+  expect(await visitor.evaluate(() => document.documentElement.scrollWidth)).toBe(PHONE.width);
+
+  await visitor.emulateMedia({ reducedMotion: "reduce" });
+  await visitor.reload();
+  const still = await x();
+  await visitor.waitForTimeout(700);
+  expect(await x()).toBe(still);
+  await expect(visitor.getByRole("button", { name: /testimonials/ })).toHaveCount(0);
+
+  for (const layout of ["Spotlight", "List"]) {
+    await saves(page, () => pickRadio(page, layout));
+    await visitor.reload();
+    await expect(
+      visitor.getByRole("list", { name: "Testimonials", exact: true }).getByRole("listitem"),
+      layout,
+    ).toHaveCount(8);
+    expect(await visitor.evaluate(() => document.documentElement.scrollWidth)).toBe(PHONE.width);
+  }
+  await visitor.close();
 });
 
 test("a wall picked by hand shows only those ticked, and a taken address is refused", async ({
@@ -265,33 +351,48 @@ test("a wall picked by hand shows only those ticked, and a taken address is refu
     { name: "Grace", rating: 4 },
     { name: "Linus", rating: 3 },
   ]);
-  await newWall(page, slug, "Picked", async (form) => {
-    await form.getByRole("radio", { name: "Picked by hand" }).check();
-    await form.getByRole("button", { name: "Create wall" }).click();
-    await expect(
-      form.getByText("Tick at least one testimonial, or show all approved testimonials."),
-    ).toBeVisible();
-    await form.getByRole("checkbox", { name: /^Ada/ }).click();
-    await form.getByRole("checkbox", { name: /^Linus/ }).click();
-    await expect(form.getByText("2 of up to 100 picked.")).toBeVisible();
-  });
+  await newWall(page, slug, "Picked");
+  await press(page, "By hand");
+  await expect(page.getByText("Tick at least one.")).toBeVisible();
+  await page.getByRole("checkbox", { name: /^Ada/ }).click();
+  await saves(page, () => page.getByRole("checkbox", { name: /^Linus/ }).click());
   const visitor = await page.context().newPage();
   await visitor.goto(`http://${slug}.localhost:4302/testimonials/picked`);
   const cards = visitor.getByTestId("wall-card");
   await expect(cards).toHaveCount(2);
   await expect(visitor.getByText("Grace")).toHaveCount(0);
 
-  await page.goto(`${wallsPage(slug)}/new`, { waitUntil: "networkidle" });
-  await page.getByLabel("Name", { exact: true }).fill("Picked");
-  await page.getByRole("button", { name: "Create wall" }).click();
+  // The same name gets the next address; one that is taken is refused, a free one moves it.
+  await newWall(page, slug, "Picked");
+  const address = page.getByLabel("Address", { exact: true });
+  await expect(address).toHaveValue("picked-2");
+  await address.fill("picked");
+  await press(page, "Change");
   await expect(page.getByText("Another wall has this address. Choose another.")).toBeVisible();
-  // What was typed stays.
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Picked");
+  await expect(address).toHaveValue("picked");
+  await address.fill("Pricing");
+  await press(page, "Change");
+  await expect(page.getByText(`${slug}.localhost:4302/testimonials/pricing`)).toBeVisible();
+  const at = (path: string) =>
+    visitor.request
+      .get(`http://${slug}.localhost:4302/testimonials/${path}`)
+      .then((r) => r.status());
+  expect(await at("pricing")).toBe(200);
+  expect(await at("picked-2")).toBe(404);
+
+  // Its look and name are kept, and the public page wears the look.
+  await saves(page, () => pickRadio(page, "Cobalt"));
+  await saves(page, () => page.getByLabel("Name", { exact: true }).fill("Prices"));
+  await page.reload();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Prices");
+  await expect(page.getByRole("radio", { name: "Cobalt", exact: true })).toBeChecked();
+  await visitor.goto(`http://${slug}.localhost:4302/testimonials/pricing`);
+  await expect(visitor.locator("main > div")).toHaveCSS("background-color", "rgb(36, 54, 201)");
 });
 
 // Phase 8 exit gate: a wall's photo is served from its copy at /files/testimonial/<wall>/<id>,
 // cached for five minutes, and goes once its testimonial leaves the wall; a wall's page
-// counts one view; the owner's "Open the wall" marks the browser as the owner's (the server
+// counts one view; the owner's Open marks the browser as the owner's (the server
 // then drops its views: pages lib/events.test.ts); the dashboard shows the counts.
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -306,7 +407,7 @@ test("a wall's photo comes from its copy; its page counts one view, never the ow
   const slug = await newProject(page);
   const host = `http://${slug}.localhost:4302`;
   await page.goto(`${app}/dashboard/projects/${slug}/testimonials`, { waitUntil: "networkidle" });
-  await page.getByText("Add a testimonial by hand").click();
+  await openAdd(page, "Type it in");
   const add = page.getByRole("form", { name: "Add a testimonial" });
   await add.getByLabel("Their words", { exact: true }).fill("Ada says it is lovely.");
   await add.getByLabel("Their name", { exact: true }).fill("Ada");
@@ -356,11 +457,11 @@ test("a wall's photo comes from its copy; its page counts one view, never the ow
     (await visitor.request.get(`${host}/files/testimonial/home-page/${row?.id}`)).status(),
   ).toBe(404);
 
-  // The owner's "Open the wall" goes through the signed link and marks this browser.
+  // The owner's Open goes through the signed link and marks this browser.
   await page.goto(wallPage);
   const [opened] = await Promise.all([
     page.context().waitForEvent("page"),
-    page.getByRole("link", { name: /^Open the wall/ }).click(),
+    page.getByRole("link", { name: /^Open/ }).click(),
   ]);
   await expect(opened).toHaveURL(`${host}/testimonials/home-page`);
   const self = (await page.context().cookies(host)).find((c) => c.name === "pt_self");
@@ -380,9 +481,7 @@ test("a wall's photo comes from its copy; its page counts one view, never the ow
     );
   }
   await page.reload();
-  const views = page.getByRole("region", { name: "Views" });
-  await expect(views.locator("dd")).toHaveText(["3", "43"]);
-  await expect(views).toContainText("approximate");
+  await expect(page.getByText("43 views in 30 days")).toBeVisible();
   await page.goto(wallsPage(slug));
   await expect(page.getByText("43 views in 30 days")).toBeVisible();
 });

@@ -3,6 +3,7 @@ import {
   FORMS,
   formIdOf,
   newForm,
+  newWall,
   openNewForm,
   openNewProject,
   PHONE,
@@ -220,13 +221,8 @@ test("a member reaches his workspace's testimonials and walls, never another's",
        values ($1, $2, $3, 5, $4, $5, 'pending', 'manual', now(), 'e2e', 'image/png', 10)`,
       [testimonialId, p?.ws, p?.id, `${name} says it is lovely.`, name],
     );
-    await owner.goto(`${app}/dashboard/projects/${project}/testimonials/walls/new`, {
-      waitUntil: "networkidle",
-    });
-    await owner.getByLabel("Name", { exact: true }).fill(`${name} wall`);
-    await owner.getByRole("button", { name: "Create wall" }).click();
-    await expect(owner.getByText("Saved. The wall updates within a minute.")).toBeVisible();
-    const wall = owner.url().split("?")[0] ?? "";
+    await newWall(owner, project, `${name} wall`);
+    const wall = owner.url();
     return { testimonialId, wall, projectId: p?.id ?? "" };
   };
   const priya = await setUp(page, slug, "Priya");

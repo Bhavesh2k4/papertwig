@@ -1,0 +1,2 @@
+ALTER TABLE "payment_connection" DROP CONSTRAINT "payment_connection_provider";--> statement-breakpoint
+ALTER TABLE "payment_connection" ADD CONSTRAINT "payment_connection_provider" CHECK ("payment_connection"."provider" in ('stripe', 'dodo'));

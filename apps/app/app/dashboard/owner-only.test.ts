@@ -31,6 +31,11 @@ const OWNER_ONLY: Record<string, string[]> = {
   "dashboard/(app)/projects/actions.ts": ["deleteProjectAction"],
   // Delete only; approving and rejecting are open to members (Phase 8 slice 3).
   "dashboard/(app)/projects/[slug]/testimonials/actions.ts": ["decideTestimonialsAction"],
+  // A key that reads the business's payments (Phase 10).
+  "dashboard/(app)/projects/[slug]/testimonials/collect/payment-actions.ts": [
+    "connectPaymentsAction",
+    "disconnectPaymentsAction",
+  ],
   "dashboard/(app)/projects/domain-actions.ts": [
     "addDomainAction",
     "removeDomainAction",
@@ -117,12 +122,20 @@ const OPEN: Record<string, string[]> = {
   // Tags (slice 4): everyday work too.
   "dashboard/(app)/projects/[slug]/testimonials/actions.ts": [
     "setCollectionAction",
+    "saveCollectPageAction",
     "tagTestimonialAction",
     "addTagAction",
   ],
+  // Invites to leave one (Phase 10): collecting too.
+  "dashboard/(app)/projects/[slug]/testimonials/invites/invite-actions.ts": [
+    "inviteCustomersAction",
+    "removeInviteAction",
+  ],
   // Walls (slice 7): choosing what to show is everyday work, as approving.
   "dashboard/(app)/projects/[slug]/testimonials/walls/wall-actions.ts": [
+    "createWallAction",
     "saveWallAction",
+    "moveWallAction",
     "deleteWallAction",
   ],
   "dashboard/avatars/[testimonialId]/route.ts": ["GET"],
@@ -137,8 +150,12 @@ const OPEN: Record<string, string[]> = {
   "api/forms/[formId]/images/route.ts": ["POST"],
   // Adding and importing testimonials (Phase 8 slice 2; owner, 2026-12-22), as collecting.
   "api/projects/[projectId]/testimonials/route.ts": ["POST"],
+  // The logo on the page that collects them (Phase 10).
+  "api/projects/[projectId]/testimonials/logo/route.ts": ["POST", "DELETE"],
   "api/projects/[projectId]/testimonials/import/route.ts": ["POST"],
   "api/projects/[projectId]/testimonials/post/route.ts": ["POST"],
+  // Reading a public post before adding it (Phase 10): nothing of the workspace is touched.
+  "api/posts/read/route.ts": ["POST"],
 };
 
 /**

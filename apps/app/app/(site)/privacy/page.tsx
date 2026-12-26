@@ -54,6 +54,30 @@ export default function Privacy() {
           to stop abuse and to check you're not a bot, and isn't stored with your answers.
         </p>
         <p>
+          <strong>If you leave a testimonial on a page made with Papertwig:</strong> what you write,
+          your name, and your role, photo and video link if you give them. If you give the email you
+          paid with, we ask that business's payment provider, such as Stripe, whether it has a
+          payment from you, and if it does, once a day whether it was refunded. We do the same if
+          you confirm your email in a form and agree to your answers being published as a
+          testimonial. Only the business sees that email.
+        </p>
+        <p>
+          <strong>If a business invites you to leave a testimonial:</strong> your email address,
+          which the business gave us, and whether you were sent the invite, replied or unsubscribed.
+          We email you for that business once, with one reminder. If you unsubscribe, we keep your
+          address so that it can't invite you to the same page again.
+        </p>
+        <p>
+          <strong>If you vote or comment on a feedback board made with Papertwig:</strong> your
+          email, your vote or comment, and your name if you give it. Your email is never shown on
+          the board.
+        </p>
+        <p>
+          <strong>If you choose “Continue with Google” on a page made with Papertwig:</strong>{" "}
+          Google tells us your email address, and we keep only that, for the page you're on. It
+          doesn't make you a Papertwig account.
+        </p>
+        <p>
           <strong>If you join our own waitlist:</strong> your email address, and your name if you
           give it; your referral link, who invited you and how many friends you've invited; and when
           you joined and confirmed your email.
@@ -99,14 +123,22 @@ export default function Privacy() {
 
       <Section title="Cookies">
         <p>
-          papertwig.com sets one cookie, to keep you signed in. Forms on papertwig.link set a cookie
-          only to remember that you've unlocked a password-protected form, or to keep a form owner's
-          own visits out of their counts. Cloudflare Web Analytics counts visits to papertwig.com
-          without cookies. We use no advertising or tracking cookies.
+          papertwig.com sets one cookie to keep you signed in, and one for ten minutes at most while
+          you choose “Continue with Google” on a page made with Papertwig. Pages on papertwig.link
+          set a cookie only to remember that you've unlocked a password-protected form, to remember
+          that you've confirmed your email on a feedback board, or to keep a form owner's own visits
+          out of their counts. Cloudflare Web Analytics counts visits to papertwig.com without
+          cookies. We use no advertising or tracking cookies.
         </p>
         <p>
           Some forms keep answers you haven't sent yet in your own browser, for up to a week, so you
           don't lose them if you close the page. They reach us only when you send the form.
+        </p>
+        <p>
+          A testimonial wall that shows a post from X, Threads, Reddit or LinkedIn loads that post's
+          card from there, so that company receives your IP address and what browser you use, and
+          may set its own cookies. We ask X not to use the visit for ads. A wall loads nothing from
+          a company whose posts it doesn't show.
         </p>
       </Section>
 

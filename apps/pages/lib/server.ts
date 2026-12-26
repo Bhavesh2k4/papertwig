@@ -9,6 +9,7 @@ import { badgeHref, parseAppOrigin } from "@papertwig/core/badge";
 import { importFileLinkKey } from "@papertwig/core/file-link";
 import type { EventDataPoint } from "@papertwig/core/form-events";
 import { parsePagesUrl } from "@papertwig/core/pages-url";
+import { PURCHASES_CHECK } from "@papertwig/core/purchase";
 import { importSelfVisitKey } from "@papertwig/core/self-visit";
 import {
   DEFAULT_VOTE_REBUILD_SECONDS,
@@ -26,7 +27,8 @@ import type { HostSite } from "./host.ts";
 // The pages Worker's only reader of Cloudflare bindings. Everything else asks here. It
 // holds no session and five secrets: FILE_LINK_KEY, which only checks the app's file
 // links, TURNSTILE_SECRET_KEY, which only checks visitors' Turnstile tokens, OUTBOX_KEY,
-// which only seals the confirmation jobs (waitlist and votes), SELF_VISIT_KEY, which only
+// which only seals the confirmation jobs (waitlist and votes) and the notes of a visitor's
+// "Continue with Google" (core google-email.ts), SELF_VISIT_KEY, which only
 // checks the app's "open the live page" links and the cookie that keeps the owner's own
 // visits out of analytics, and VOTER_KEY, which only signs the cookie that remembers a
 // board's confirmed voter. The app's cookies never reach these hosts.
@@ -200,6 +202,18 @@ export async function nudgePositions(): Promise<void> {
     await env.QUEUE.send(POSITIONS_NUDGE, { delaySeconds: POSITIONS_NUDGE_DELAY_S });
   } catch (err) {
     log.warn("positions.nudge", { error: err instanceof Error ? err.name : "unknown" });
+  }
+}
+
+/**
+ * Has the jobs Worker ask about new testimonials' payments. Its hourly run finds them anyway,
+ * so a failure is logged.
+ */
+export async function nudgePurchases(): Promise<void> {
+  try {
+    await env.QUEUE.send(PURCHASES_CHECK);
+  } catch (err) {
+    log.warn("purchases.nudge", { error: err instanceof Error ? err.name : "unknown" });
   }
 }
 

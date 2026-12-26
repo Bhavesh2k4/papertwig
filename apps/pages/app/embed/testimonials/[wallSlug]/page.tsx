@@ -1,12 +1,12 @@
-import { wallTheme } from "@papertwig/core/testimonial-wall";
+import { wallPhotosPath, wallTheme } from "@papertwig/core/testimonial-wall";
 import { MadeWith } from "@papertwig/ui/form";
 import { themeStyleOf } from "@papertwig/ui/form-theme";
+import { WallView } from "@papertwig/ui/wall";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { badgeLink } from "@/lib/server.ts";
 import { WallBeacon } from "../../../testimonials/wall-beacon";
 import { loadRequestWall } from "../../../testimonials/wall-data";
-import { WallView } from "../../../testimonials/wall-view";
 import { EmbedFrame } from "../../[formSlug]/embed-frame";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +38,7 @@ export default async function WallEmbedPage({ params }: Props) {
     >
       <EmbedFrame />
       {snapshot.state === "open" ? <WallBeacon wallSlug={wall.wallSlug} /> : null}
-      <WallView snapshot={snapshot} wallSlug={wall.wallSlug} />
+      <WallView wall={snapshot} photos={wallPhotosPath(wall.wallSlug)} />
       {snapshot.badge ? <MadeWith href={badgeLink()} /> : null}
     </main>
   );

@@ -1,13 +1,16 @@
 import { can, isLocked } from "@papertwig/core";
-import { PLANS, type PlanKey } from "@papertwig/core/plans";
+import { hasFeature, PLANS, type PlanKey } from "@papertwig/core/plans";
 import { HIDDEN_TESTIMONIALS_MAX } from "@papertwig/core/release";
 import type { Avatar, SubmitTestimonialFields } from "@papertwig/core/testimonial";
+import { type CollectPage, collectPageOf } from "@papertwig/core/testimonial-collect";
 import type { Video } from "@papertwig/core/testimonial-video";
 import { and, count, eq, isNotNull, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { inAccountOf, lockAccount } from "./account.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { olderProjects } from "./project-order.ts";
+import { inviteReplied } from "./public-invite.ts";
+import { paymentConnection } from "./schema/payment.ts";
 import { project } from "./schema/project.ts";
 import { testimonial } from "./schema/testimonial.ts";
 import { workspacePlan } from "./workspace.ts";
@@ -33,6 +36,13 @@ export type Collection = {
   state: "open" | "locked";
   /** The "Made with papertwig" badge: on plans that cannot remove it. */
   badge: boolean;
+  /** Its words, questions and theme, and its logo while the plan has one. */
+  page: CollectPage;
+  logoId: string | null;
+  /** Asks for the email they paid with: payments are connected, on a plan that has it. */
+  asksEmail: boolean;
+  /** The plan emails invites to it. */
+  invites: boolean;
 };
 
 /**
@@ -49,9 +59,19 @@ export async function collectionOfSlug(
       projectId: project.id,
       projectName: project.name,
       open: project.testimonialsOpen,
+      page: project.collectPage,
+      logo: project.collectLogo,
+      payments: paymentConnection.id,
       olderProjects,
     })
     .from(project)
+    .leftJoin(
+      paymentConnection,
+      and(
+        eq(paymentConnection.workspaceId, project.workspaceId),
+        eq(paymentConnection.projectId, project.id),
+      ),
+    )
     .where(eq(project.slug, projectSlug));
   if (!row?.open) return null;
   const key = await workspacePlan(db, row.workspaceId);
@@ -63,6 +83,10 @@ export async function collectionOfSlug(
     plan: key,
     state: isLocked(row.olderProjects, plan.limits.projects) ? "locked" : "open",
     badge: !plan.badgeRemovable,
+    page: collectPageOf(row.page, row.projectName),
+    logoId: hasFeature(key, "logo") ? (row.logo?.id ?? null) : null,
+    asksEmail: row.payments !== null && hasFeature(key, "verifiedPurchase"),
+    invites: hasFeature(key, "testimonialInvites"),
   };
 }
 
@@ -85,8 +109,22 @@ export async function saveTestimonial(
   db: Db,
   projectSlug: string,
   id: string,
-  input: Omit<SubmitTestimonialFields, "turnstileToken" | "website" | "consent" | "video"> & {
+  input: Omit<
+    SubmitTestimonialFields,
+    | "turnstileToken"
+    | "website"
+    | "consent"
+    | "video"
+    | "email"
+    | "emailId"
+    | "invite"
+    | "inviteToken"
+  > & {
     video?: Video | null;
+    /** Proved theirs by the caller (email-code.ts, or an invite's link); "" for none. */
+    email?: string;
+    /** The invite whose link they came by, checked by the caller. */
+    inviteId?: string | undefined;
   },
   avatar: (Pick<Avatar, "contentType"> & { size: number }) | null,
 ): Promise<SaveTestimonialResult> {
@@ -115,9 +153,12 @@ export async function saveTestimonial(
           status: fits ? "pending" : "over_quota",
           consentAt: new Date(),
           submitKey: input.submitKey,
+          authorEmail: input.email || null,
         })
         .onConflictDoNothing({ target: [testimonial.projectId, testimonial.submitKey] })
         .returning({ id: testimonial.id });
+      if (rows.length > 0)
+        await inviteReplied(tx, found, { inviteId: input.inviteId, email: input.email });
       return { ok: true, stored: rows.length > 0 };
     });
   } catch (err) {
@@ -158,6 +199,20 @@ export async function findServedAvatar(
     );
   if (!row?.contentType || row.size === null) return null;
   return { ...row, contentType: row.contentType, size: row.size };
+}
+
+/** The collection page's logo at the host's project, if `logoId` is the one it has now. */
+export async function findCollectLogo(
+  db: Db,
+  projectSlug: string,
+  logoId: string,
+): Promise<{ workspaceId: string; projectId: string; contentType: string } | null> {
+  const [row] = await db
+    .select({ workspaceId: project.workspaceId, projectId: project.id, logo: project.collectLogo })
+    .from(project)
+    .where(eq(project.slug, projectSlug));
+  if (row?.logo?.id !== logoId) return null;
+  return { workspaceId: row.workspaceId, projectId: row.projectId, contentType: row.logo.type };
 }
 
 /**

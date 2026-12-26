@@ -15,10 +15,15 @@ import { emailCode } from "./schema/form.ts";
 
 // Codes that confirm a visitor's email (core email-code.ts), for the pages Worker. Not a tenant
 // repository: the workspace and form come from the published form the host and path resolve to
-// (findSubmitTarget), never from request input, and every statement is scoped by them.
+// (findSubmitTarget), or the project from the host, never from request input, and every statement is scoped by them.
 
 const HOUR_MS = 60 * 60 * 1000;
 const ago = (now: Date, ms: number) => new Date(now.getTime() - ms);
+
+/** Where a code is asked for: a form, or a project's testimonial page. */
+export type CodePlace = { formId: string } | { projectId: string };
+const at = (place: CodePlace) =>
+  "formId" in place ? eq(emailCode.formId, place.formId) : eq(emailCode.projectId, place.projectId);
 
 export type SendCodeResult =
   | { ok: true; id: string; jobId: string }
@@ -28,9 +33,9 @@ export type SendCodeResult =
 export async function sendEmailCode(
   db: Db,
   workspaceId: string,
-  input: { formId: string; formName: string; email: string; key: CryptoKey; now: Date },
+  input: { place: CodePlace; name: string; email: string; key: CryptoKey; now: Date },
 ): Promise<SendCodeResult> {
-  const { formId, formName, email, key, now } = input;
+  const { place, name, email, key, now } = input;
   return db.transaction(async (tx): Promise<SendCodeResult> => {
     // Two asks at once for one address take turns, so both cannot pass the limits below.
     await tx.execute(
@@ -47,7 +52,7 @@ export async function sendEmailCode(
     const [sent] = await tx
       .select({ n: count() })
       .from(emailCode)
-      .where(and(eq(emailCode.workspaceId, workspaceId), eq(emailCode.formId, formId), since));
+      .where(and(eq(emailCode.workspaceId, workspaceId), at(place), since));
     if ((sent?.n ?? 0) >= CODES_PER_FORM) return { ok: false, error: "too_many" };
 
     // Random, not time-ordered: the id is what proves the email once it is confirmed.
@@ -56,13 +61,13 @@ export async function sendEmailCode(
     await tx.insert(emailCode).values({
       id,
       workspaceId,
-      formId,
+      ...place,
       email,
       codeHash: await hashEmailCode(id, code),
       sentAt: now,
     });
     const until = new Date(now.getTime() + CODE_LIVE_MS).toISOString();
-    const payload: EmailCodePayload = { email, code, formName, until };
+    const payload: EmailCodePayload = { email, code, formName: name, until };
     const job = await insertResolvedOutbox(workspaceId, tx, key, "form.email_code", payload);
     return { ok: true, id, jobId: job.id };
   });
@@ -72,14 +77,10 @@ export async function sendEmailCode(
 export async function checkEmailCode(
   db: Db,
   workspaceId: string,
-  input: { formId: string; id: string; code: string; now: Date },
+  input: { place: CodePlace; id: string; code: string; now: Date },
 ): Promise<"ok" | "wrong" | "expired"> {
-  const { formId, id, code, now } = input;
-  const row = and(
-    eq(emailCode.workspaceId, workspaceId),
-    eq(emailCode.formId, formId),
-    eq(emailCode.id, id),
-  );
+  const { place, id, code, now } = input;
+  const row = and(eq(emailCode.workspaceId, workspaceId), at(place), eq(emailCode.id, id));
   const [guess] = await db
     .update(emailCode)
     .set({ tries: sql`${emailCode.tries} + 1` })
@@ -99,11 +100,33 @@ export async function checkEmailCode(
   return "ok";
 }
 
-/** Whether `id` is a code for this form and address that was typed in within the day. */
+/**
+ * An email Google proved (core google-email.ts), kept as a code already typed in, so the submit
+ * routes check it as any other. The code itself is thrown away: a confirmed row takes no guesses.
+ */
+export async function keepProvedEmail(
+  db: Db,
+  workspaceId: string,
+  input: { place: CodePlace; email: string; now: Date },
+): Promise<string> {
+  const id = crypto.randomUUID();
+  await db.insert(emailCode).values({
+    id,
+    workspaceId,
+    ...input.place,
+    email: input.email,
+    codeHash: await hashEmailCode(id, newEmailCode()),
+    sentAt: input.now,
+    confirmedAt: input.now,
+  });
+  return id;
+}
+
+/** Whether `id` is a code for this place and address that was typed in within the day. */
 export async function isEmailConfirmed(
   db: Db,
   workspaceId: string,
-  input: { formId: string; id: string; email: string; now: Date },
+  input: { place: CodePlace; id: string; email: string; now: Date },
 ): Promise<boolean> {
   const [row] = await db
     .select({ id: emailCode.id })
@@ -111,7 +134,7 @@ export async function isEmailConfirmed(
     .where(
       and(
         eq(emailCode.workspaceId, workspaceId),
-        eq(emailCode.formId, input.formId),
+        at(input.place),
         eq(emailCode.id, input.id),
         eq(emailCode.email, input.email),
         isNotNull(emailCode.confirmedAt),
