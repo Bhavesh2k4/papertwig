@@ -77,6 +77,13 @@ export function crumbsFor(pathname: string, projects: { slug: string; name: stri
         { label: post ? "Changelog post" : "Idea" },
       ];
     }
+    if (route.below === "/collect" && path === "/testimonials") {
+      return [
+        { label: project.name, href: projectHref(project.slug) },
+        { label: title, href: projectHref(project.slug, path), tool },
+        { label: "Collect" },
+      ];
+    }
     // Testimonial walls (Phase 8 slice 7): the list, then one wall, below Testimonials.
     if (route.below?.startsWith("/walls") && path === "/testimonials") {
       const walls = `${projectHref(project.slug, path)}/walls`;

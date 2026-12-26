@@ -68,7 +68,9 @@ export type TestimonialOverview = {
   hidden: number;
   /** How many of each status match the filters. */
   counts: Record<TestimonialStatus, number>;
-  /** The newest LISTED_TESTIMONIALS of the tab shown that match the filters. */
+  /** The page shown, from 1: the last one when the address asks for more. */
+  page: number;
+  /** One page of the tab shown that matches the filters, newest first. */
   testimonials: OwnerTestimonial[];
   /** The project's LISTED_TAGS most used tags, by name. */
   tags: string[];
@@ -78,13 +80,15 @@ export type TestimonialOverview = {
  * The project's collection switch, how many testimonials it has of each status, and the
  * newest of one status (the approval queue's tab), newest first; null: no project. The
  * filters (slice 4): `q` matches the words, name or role; `rating` is that many stars and
- * up; `tag` is one of its tags. The counts follow the filters; `total` and `hidden` do not.
+ * up; `tag` is one of its tags; `page` is of `size` each. The counts follow the filters;
+ * `total` and `hidden` do not.
  */
 export async function testimonialOverview(
   workspaceId: WorkspaceId,
   db: Db,
   projectId: string,
   filters: TestimonialFilters = { show: "pending", q: "" },
+  size = LISTED_TESTIMONIALS,
 ): Promise<TestimonialOverview | null> {
   const [found] = await db
     .select({ open: project.testimonialsOpen })
@@ -116,6 +120,7 @@ export async function testimonialOverview(
     counts[r.status] = r.n;
     total += r.all;
   }
+  const page = Math.min(filters.page ?? 1, Math.max(1, Math.ceil(counts[filters.show] / size)));
   const rows = await db
     .select({
       id: testimonial.id,
@@ -137,7 +142,8 @@ export async function testimonialOverview(
     .from(testimonial)
     .where(and(where, eq(testimonial.status, filters.show), match))
     .orderBy(desc(testimonial.createdAt), desc(testimonial.id))
-    .limit(LISTED_TESTIMONIALS);
+    .limit(size)
+    .offset((page - 1) * size);
   const each = db
     .select({ tag: sql<string>`unnest(${testimonial.tags})`.as("tag") })
     .from(testimonial)
@@ -154,6 +160,7 @@ export async function testimonialOverview(
     total,
     hidden,
     counts,
+    page,
     testimonials: rows.map(
       ({
         avatarType,

@@ -78,6 +78,11 @@ describe("project routes", () => {
       href: "/dashboard/projects/acme/testimonials",
       tool: "testimonials",
     };
+    expect(crumbsFor("/dashboard/projects/acme/testimonials/collect", projects)).toEqual([
+      { label: "Acme", href: "/dashboard/projects/acme" },
+      testimonials,
+      { label: "Collect" },
+    ]);
     expect(crumbsFor("/dashboard/projects/acme/testimonials/walls", projects)).toEqual([
       { label: "Acme", href: "/dashboard/projects/acme" },
       testimonials,

@@ -136,8 +136,10 @@ export function firstProblems<K extends string>(
   return problems;
 }
 
-/** The dashboard shows the newest this many in each tab (slice 4 adds search and filters). */
+/** At most this many listed at once (the MCP server), and changed by one action. */
 export const LISTED_TESTIMONIALS = 100;
+/** The dashboard shows this many cards a page. */
+export const TESTIMONIALS_PAGE = 24;
 
 /**
  * The approval queue (slice 3): approve or reject (either way, never back to waiting) or
