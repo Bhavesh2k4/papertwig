@@ -24,3 +24,19 @@ export function VerifiedMark({
     </span>
   );
 }
+
+/**
+ * "Verified purchase" on a testimonial whose writer proved the email they paid with is theirs,
+ * and whose payment the project's own provider still has (core purchase.ts).
+ */
+export function PurchaseMark({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn("inline-flex items-center gap-1 font-medium text-foreground", className)}
+      title="They paid for this. Checked daily with the business’s payment provider"
+    >
+      <BadgeCheckIcon aria-hidden className="size-3.5" />
+      Verified purchase
+    </span>
+  );
+}

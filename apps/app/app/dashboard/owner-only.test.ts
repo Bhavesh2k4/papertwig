@@ -31,6 +31,11 @@ const OWNER_ONLY: Record<string, string[]> = {
   "dashboard/(app)/projects/actions.ts": ["deleteProjectAction"],
   // Delete only; approving and rejecting are open to members (Phase 8 slice 3).
   "dashboard/(app)/projects/[slug]/testimonials/actions.ts": ["decideTestimonialsAction"],
+  // A key that reads the business's payments (Phase 10).
+  "dashboard/(app)/projects/[slug]/testimonials/collect/payment-actions.ts": [
+    "connectPaymentsAction",
+    "disconnectPaymentsAction",
+  ],
   "dashboard/(app)/projects/domain-actions.ts": [
     "addDomainAction",
     "removeDomainAction",

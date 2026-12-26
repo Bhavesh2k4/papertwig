@@ -1,5 +1,6 @@
 import { canManageWorkspace, pagesHost } from "@papertwig/core";
 import { hasFeature, PLANS } from "@papertwig/core/plans";
+import { paymentConnectionOf } from "@papertwig/db/payment-connection";
 import { collectSettings } from "@papertwig/db/testimonial-collect";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -18,12 +19,13 @@ export const dynamic = "force-dynamic";
 // everyday work.
 export default async function CollectPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { project, workspace, settings } = await withProject(
+  const { project, workspace, settings, payments } = await withProject(
     slug,
     async ({ db, workspace, project }) => ({
       project,
       workspace,
       settings: await collectSettings(workspace.id, db, project.id),
+      payments: await paymentConnectionOf(workspace.id, db, project.id),
     }),
   );
   if (!settings) notFound();
@@ -41,6 +43,8 @@ export default async function CollectPage({ params }: { params: Promise<{ slug: 
           logo={settings.logoId ? `${origin}/files/logo/${settings.logoId}` : null}
           logoAllowed={hasFeature(workspace.plan, "logo")}
           badge={!PLANS[workspace.plan].badgeRemovable}
+          payments={payments}
+          purchaseAllowed={hasFeature(workspace.plan, "verifiedPurchase")}
           owner={canManageWorkspace(workspace.role)}
         />
       </div>

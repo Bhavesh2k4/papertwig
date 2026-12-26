@@ -16,6 +16,7 @@ import {
 } from "@papertwig/core";
 import type { BillingProvider } from "@papertwig/core/billing";
 import type { ExtraKind } from "@papertwig/core/plans";
+import { PURCHASES_CHECK } from "@papertwig/core/purchase";
 import { importSelfVisitKey } from "@papertwig/core/self-visit";
 import { WEBHOOK_SECRET_PATTERN } from "@papertwig/core/webhook-verify";
 import { type Db, insertOutbox } from "@papertwig/db/outbox";
@@ -215,6 +216,18 @@ export async function nudgePositions(): Promise<void> {
     await env.QUEUE.send(POSITIONS_NUDGE, { delaySeconds: POSITIONS_NUDGE_DELAY_S });
   } catch (err) {
     log.warn("positions.nudge", { error: err instanceof Error ? err.name : "unknown" });
+  }
+}
+
+/**
+ * Has the jobs Worker ask a newly connected payment provider about the emails already given.
+ * Its hourly run asks anyway, so a failure is logged.
+ */
+export async function nudgePurchases(): Promise<void> {
+  try {
+    await env.QUEUE.send(PURCHASES_CHECK);
+  } catch (err) {
+    log.warn("purchases.nudge", { error: err instanceof Error ? err.name : "unknown" });
   }
 }
 

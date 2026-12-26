@@ -11,6 +11,8 @@ import {
   collectLook,
   collectPageOf,
 } from "@papertwig/core/testimonial-collect";
+import type { PaymentConnection } from "@papertwig/db/payment-connection";
+import { CollectEmail } from "@papertwig/ui/collect-email";
 import {
   CollectBadge,
   CollectFields,
@@ -30,6 +32,7 @@ import { saveCollectPageAction } from "../actions";
 import { useSaveLast } from "../use-save-last";
 import { CollectLogo } from "./collect-logo";
 import { CollectStrip } from "./collect-strip";
+import { PurchaseSetting } from "./purchase-setting";
 
 const ASK_NAMES: Record<CollectAsk, string> = {
   role: "Role or company",
@@ -52,6 +55,9 @@ export type CollectEditorProps = {
   /** The plan's: an own logo, and whether "Made with papertwig" shows. */
   logoAllowed: boolean;
   badge: boolean;
+  /** Who the page asks whether a customer paid (core purchase.ts), and whether the plan has it. */
+  payments: PaymentConnection | null;
+  purchaseAllowed: boolean;
   owner: boolean;
 };
 
@@ -67,6 +73,8 @@ export function CollectEditor({
   logo: savedLogo,
   logoAllowed,
   badge,
+  payments,
+  purchaseAllowed,
   owner,
 }: CollectEditorProps) {
   const [page, setPage] = useState(saved);
@@ -125,6 +133,12 @@ export function CollectEditor({
                 ))}
               </div>
             </SettingRow>
+            <PurchaseSetting
+              projectId={project.id}
+              allowed={purchaseAllowed}
+              owner={owner}
+              connection={payments}
+            />
             <SettingRow label="Thank you">
               {/* biome-ignore lint/a11y/noStaticElementInteractions: shows the page the field is on */}
               <div className="grid gap-3.5" onFocus={() => setView("thanks")}>
@@ -164,6 +178,7 @@ export function CollectEditor({
                   page={page}
                   logo={logoAllowed ? logo : null}
                   badge={badge}
+                  asksEmail={purchaseAllowed && payments !== null}
                   view={view}
                 />
               </div>
@@ -238,12 +253,14 @@ function Preview({
   page,
   logo,
   badge,
+  asksEmail,
   view,
 }: {
   project: string;
   page: CollectPage;
   logo: string | null;
   badge: boolean;
+  asksEmail: boolean;
   view: View;
 }) {
   const id = useId();
@@ -270,6 +287,7 @@ function Preview({
               asks={page.asks}
               consent={collectConsent(project, page.asks)}
               limits={COLLECT_FIELD_LIMITS}
+              email={asksEmail ? <CollectEmail id={id} project={project} /> : null}
             />
             <CollectSend look={look} type="button">
               Send testimonial
