@@ -22,6 +22,15 @@ Newest first. Format: date, decision, why, what would make us change it.
 - **Settings, picked live:** a line for each setting. Nothing there has a Save button.
 - **An idea's page, picked live:** the reply and comments beside who voted. Merge is a search over the
   board, as the old list was cut at 500 ideas too.
+- **The public board, picked live from three versions:** rows in one frame, with one bar. The project's
+  name leads, not the word "Feedback". The list says "Replied" and leaves the reply, the author and
+  the date to the idea's page. Tag and order change at once, without loading the page again.
+- **Owner, after seeing it:** 1040px wide, as 800 felt short on a computer; the drawer shows 3 posts, not
+  5, with less of their text, so its ideas are seen; and the **Roadmap and the Changelog can be put in a
+  page of the customer's site**. Ideas stays a link: voting needs cookies that browsers block in a frame.
+  Any site may show them and every plan has them, as with the button. A closed board leaves nothing there.
+- "Made with papertwig" goes by itself on paid plans, on the board, the drawer and the embeds, with
+  nothing to switch. Settings now says so, and has "Upgrade" on Free.
 - **Merging is the owner's choice.** The app only points at the idea on the board whose title shares at
   least half its words, one per waiting idea, and never merges by itself. It misses the same wish in other words ("night
   colours" and "dark mode"); any idea can be merged into any other from its own page.

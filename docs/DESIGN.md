@@ -411,6 +411,15 @@ lands in that tool after sign-in.
 - Customer logo and one brand colour. Compute a readable text colour for it.
 - Large touch targets (44px), Enter to continue in step mode, visible progress.
 - Badge is small and quiet. No other advertising.
+- The feedback board (owner's pick, 2026-12-26) is a customer's page: their project's name is the
+  heading, "Suggest an idea" beside it, then Ideas, Roadmap and Changelog as words over a line. 1040px
+  wide on every tab, on the pages' own paper, with 4px corners (`board-look`). Ideas is one frame: a
+  single bar (search, tag, order) and a row each, the vote box at the left (an arrow over the number,
+  ink once voted), then the title and two lines of details, with the status, tag and comments at the right (under them
+  below 1024px). A post has its date and tags at the left of its words (over them below 768px). What a
+  vote still needs opens under its row. An idea's page and a post are one frame too; the Roadmap is
+  three columns of cards on the page. The drawer on a customer's site has the same frames and rows. The
+  Roadmap and Changelog embeds are the same parts on white, with no heading: the site has its own.
 - Testimonial walls (Phase 8 slice 7) take any form theme's look, stars in its button colour. A card: stars (none for a
   post), the words, then photo or initials, name and role or handle; a post adds its
   platform's small mark, the date and "View on X ↗", never the platform's colours or

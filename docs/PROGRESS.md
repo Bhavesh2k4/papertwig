@@ -39,7 +39,15 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
-## Phase 10: Feedback, 2026-12-26 (branch `feedback-revamp`)
+## Phase 10: the public board, 2026-12-26 (branch `feedback-board`)
+
+- Built: the board visitors see, picked live: Ideas, an idea's page, Roadmap, Changelog, a post, and
+  the drawer on customers' sites. Collect's picture of it follows. No migration or dependency.
+- Built: 1040px wide instead of 800; the drawer with 3 shorter posts, so its ideas are seen; the Roadmap
+  and the Changelog as embeds, their code in Collect; a Settings line about "Made with papertwig".
+- Looked at in Chrome at 320, 390 and 1440px. **Not tested:** Safari, Firefox and a real phone.
+
+## Phase 10: Feedback, 2026-12-26 (#133)
 
 - Built: no votes for a customer any more, the owner's own ideas at no votes, and a list of voters
   with pages and a search. Why: DECISIONS. No migration or dependency.
@@ -54,8 +62,7 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
   in Safari and Firefox.
 - Built: Settings, a line each for the weekly email (saves when pressed) and the tags (changed in place).
 - Built: an idea's page, with its status, Merge and a menu over it, comments and voters side by side.
-- That is every Feedback screen of the dashboard. Next: the public board, on its own branch, picked
-  live by the owner.
+- That is every Feedback screen of the dashboard.
 - **Before launch** (pricing review): a limit on emails to voters. There is none today.
 
 ## Phase 10: Testimonials, 2026-12-26 (#132, merged)
