@@ -242,7 +242,7 @@ test("past the plan's testimonials the form still takes one, hidden from the que
   await humanChecked(visitor);
   await form.getByLabel(/^I agree to Acme publishing/).check();
   await form.getByRole("button", { name: "Send testimonial" }).click();
-  await expect(visitor.getByText("Thank you! Your testimonial is in.")).toBeVisible();
+  await expect(visitor.getByRole("heading", { name: "Thank you!" })).toBeVisible();
   await visitor.close();
 
   await page.goto(testimonials);

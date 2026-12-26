@@ -244,3 +244,19 @@ export async function addVisits(
     [formId, day(ago), views, starts, done],
   );
 }
+
+/** Opens one of the Testimonials tab's Add forms, in its side panel. */
+export async function openAdd(
+  page: Page,
+  way: "From a social post" | "Type it in" | "From a CSV file",
+): Promise<void> {
+  const item = page.getByRole("menuitem", { name: way });
+  await openWith(page.getByRole("button", { name: "Add", exact: true }), item);
+  await item.click();
+}
+
+/** Closes that panel: the page behind it cannot be used until then. */
+export async function closeAdd(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("button", { name: "Close" })).toHaveCount(0);
+}

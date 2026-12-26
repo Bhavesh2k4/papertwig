@@ -1,6 +1,8 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import {
+  closeAdd,
   humanChecked,
+  openAdd,
   openNewProject,
   PHONE,
   projectAddress,
@@ -65,7 +67,7 @@ test("a visitor's YouTube video waits for approval, then plays on a wall only wh
   const testimonials = `${app}/dashboard/projects/${slug}/testimonials`;
   await page.goto(testimonials, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Turn on collection form" }).click();
-  await expect(page.getByText("On: anyone with the link can leave a testimonial.")).toBeVisible();
+  await expect(page.getByText("Send your customers this link.", { exact: false })).toBeVisible();
 
   const asked: string[] = [];
   const visitor = await visit(context, `http://${slug}.localhost:4302/testimonial`, asked);
@@ -88,13 +90,13 @@ test("a visitor's YouTube video waits for approval, then plays on a wall only wh
   await form.getByLabel(/^Video link/).fill(`https://youtu.be/${YT}?si=tracking&t=12`);
   await humanChecked(visitor);
   await form.getByRole("button", { name: "Send testimonial" }).click();
-  await expect(visitor.getByText("Thank you! Your testimonial is in.")).toBeVisible();
+  await expect(visitor.getByRole("heading", { name: "Thank you!" })).toBeVisible();
   expect(await videos(slug)).toEqual([{ video_provider: "youtube", video_id: YT }]);
 
   // The owner can watch it on YouTube before approving.
   await page.reload({ waitUntil: "networkidle" });
   const list = page.getByTestId("owner-testimonials");
-  await expect(list.getByRole("link", { name: /^Video on YouTube/ })).toHaveAttribute(
+  await expect(list.getByRole("link", { name: /^Watch on YouTube/ })).toHaveAttribute(
     "href",
     `https://www.youtube.com/watch?v=${YT}`,
   );
@@ -148,7 +150,7 @@ test("the owner adds a testimonial with a Loom video by hand; a lookalike site i
   await signIn(page);
   const slug = await newProject(page);
   await page.goto(`${app}/dashboard/projects/${slug}/testimonials`, { waitUntil: "networkidle" });
-  await page.getByText("Add a testimonial by hand").click();
+  await openAdd(page, "Type it in");
   const add = page.getByRole("form", { name: "Add a testimonial" });
   await add.getByLabel("Their words", { exact: true }).fill("Saved us a week of work.");
   await add.getByLabel("Their name", { exact: true }).fill("Grace Hopper");
@@ -168,7 +170,8 @@ test("the owner adds a testimonial with a Loom video by hand; a lookalike site i
   await add.getByRole("button", { name: "Add testimonial" }).click();
   await expect(add.getByText("Added. It waits for your approval with the others.")).toBeVisible();
   expect(await videos(slug)).toEqual([{ video_provider: "loom", video_id: LOOM }]);
+  await closeAdd(page);
   await expect(
-    page.getByTestId("owner-testimonials").getByRole("link", { name: /^Video on Loom/ }),
+    page.getByTestId("owner-testimonials").getByRole("link", { name: /^Watch on Loom/ }),
   ).toHaveAttribute("href", `https://www.loom.com/share/${LOOM}`);
 });

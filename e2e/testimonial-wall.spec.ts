@@ -1,5 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openNewProject, PHONE, projectAddress, projectName, query, signIn } from "./form-helpers";
+import {
+  openAdd,
+  openNewProject,
+  PHONE,
+  projectAddress,
+  projectName,
+  query,
+  signIn,
+} from "./form-helpers";
 import { app } from "./sign-in-helpers";
 
 // Phase 8 slice 7: walls and widgets. The owner makes walls of approved testimonials; a wall
@@ -306,7 +314,7 @@ test("a wall's photo comes from its copy; its page counts one view, never the ow
   const slug = await newProject(page);
   const host = `http://${slug}.localhost:4302`;
   await page.goto(`${app}/dashboard/projects/${slug}/testimonials`, { waitUntil: "networkidle" });
-  await page.getByText("Add a testimonial by hand").click();
+  await openAdd(page, "Type it in");
   const add = page.getByRole("form", { name: "Add a testimonial" });
   await add.getByLabel("Their words", { exact: true }).fill("Ada says it is lovely.");
   await add.getByLabel("Their name", { exact: true }).fill("Ada");

@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { openNewProject, PHONE, projectAddress, projectName, query, signIn } from "./form-helpers";
+import {
+  closeAdd,
+  openAdd,
+  openNewProject,
+  PHONE,
+  projectAddress,
+  projectName,
+  query,
+  signIn,
+} from "./form-helpers";
 import { app } from "./sign-in-helpers";
 
 // Phase 8 slice 6: the owner adds social posts by hand. The permission tick is needed and a
@@ -33,7 +42,7 @@ test("the owner adds social posts by hand, each with their permission", async ({
   await page.setViewportSize(PHONE);
   await page.goto(`${app}/dashboard/projects/${slug}/testimonials`, { waitUntil: "networkidle" });
 
-  await page.getByText("Add a social post").click();
+  await openAdd(page, "From a social post");
   const add = page.getByRole("form", { name: "Add a post" });
   const link = add.getByLabel("Link to the post");
   // A lookalike host is refused as it is typed and when sent.
@@ -76,10 +85,12 @@ test("the owner adds social posts by hand, each with their permission", async ({
   await add.getByRole("button", { name: "Add post" }).click();
   await expect(add.getByText("Added. It waits for your approval with the others.")).toBeVisible();
 
-  // In the queue: no stars, no LinkedIn logo, the date posted and a link back.
+  await closeAdd(page);
+
+  // In the list: no stars, no LinkedIn logo, the date posted and a link back.
   const list = page.getByTestId("owner-testimonials");
   const item = list.getByRole("listitem").filter({ hasText: "Ada Lovelace" });
-  await expect(item.getByText("Posted on LinkedIn, 1 Dec 2026")).toBeVisible();
+  await expect(item.getByText(/^1 Dec/)).toBeVisible();
   await expect(item.getByRole("img", { name: /of 5 stars/ })).toHaveCount(0);
   await expect(item.locator("svg[data-platform]")).toHaveCount(0);
   const back = item.getByRole("link", { name: /View on LinkedIn/ });
@@ -98,11 +109,14 @@ test("the owner adds social posts by hand, each with their permission", async ({
     await add.getByRole("checkbox", { name: /^I have permission to show this post/ }).check();
     await add.getByRole("button", { name: "Add post" }).click();
   };
+  await openAdd(page, "From a social post");
   await xPost();
   await expect(add.getByText("Added. It waits for your approval with the others.")).toBeVisible();
+  await closeAdd(page);
   const grace = list.getByRole("listitem").filter({ hasText: "Grace Hopper" });
   await expect(grace.getByText("@grace")).toBeVisible();
   await expect(grace.locator('svg[data-platform="x"]')).toHaveCount(1);
+  await openAdd(page, "From a social post");
   await xPost();
   await expect(
     add.getByText("This post is in this project's testimonials already.").first(),
