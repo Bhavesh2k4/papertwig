@@ -1217,6 +1217,41 @@ describe("testimonial.posts_gone handler (Phase 10)", () => {
   });
 });
 
+describe("testimonial.payments_refused handler (Phase 10)", () => {
+  const refused = (data: unknown): OutboxJob => ({
+    ...job(data),
+    topic: "testimonial.payments_refused",
+    workspaceId: "ws_1",
+  });
+  const owners = async () => [{ userId: "u1", email: "owner@example.test" }];
+
+  it("tells the owners once, with a link to where a new key goes", async () => {
+    const send = vi.fn(
+      async (_m: { text: string; html: string; subject: string }, _k: string) =>
+        ({ ok: true }) as SendResult,
+    );
+    const run = (data: unknown) =>
+      createHandlers({ ...deps, send, from: "x", owners })["testimonial.payments_refused"](
+        refused(data),
+        tx,
+      );
+    await run({ project: "Acme <b>", slug: "acme", provider: "stripe" });
+    const [one, id] = send.mock.calls[0] ?? [];
+    expect(id).toBe(`payments-refused/${job({}).id}/u1`);
+    expect(one).toMatchObject({
+      to: "owner@example.test",
+      subject: "Stripe stopped accepting your key",
+      text: expect.stringContaining(
+        "https://app.example/dashboard/projects/acme/testimonials/collect",
+      ),
+    });
+    expect(one?.html).toContain("Acme &lt;b&gt;");
+    await expect(run({ project: "Acme", slug: "acme", provider: "bank" })).rejects.toBeInstanceOf(
+      PermanentError,
+    );
+  });
+});
+
 describe("usage.views_alert handler", () => {
   const past = { period: "2026-12", used: 160_000, limit: 50_000 };
   const alertJob = (data: unknown, workspaceId: string | null = "ws_1"): OutboxJob => ({

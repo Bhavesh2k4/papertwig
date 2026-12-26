@@ -20,6 +20,7 @@ import type { BillingProvider } from "@papertwig/core/billing";
 import { digestWeekOf } from "@papertwig/core/feedback-digest";
 import { ROLLUP_MINUTE } from "@papertwig/core/form-events";
 import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
+import { PURCHASES_CHECK } from "@papertwig/core/purchase";
 import { importVoterKey } from "@papertwig/core/vote";
 import { customersToCheck, markChecked, subscriptionsToCheck } from "@papertwig/db/billing";
 import { takeBoardForSnapshot } from "@papertwig/db/board-build";
@@ -38,6 +39,13 @@ import { findStaleOutbox, insertResolvedOutbox, processOutboxMessage } from "@pa
 import { readSnapshotSource } from "@papertwig/db/public-form";
 import { sweepUnattachedUploads } from "@papertwig/db/public-upload";
 import { deletePendingVotes } from "@papertwig/db/public-vote";
+import {
+  dropRefusedPurchases,
+  openPaymentKey,
+  paymentsFailed,
+  purchasesToCheck,
+  savePurchase,
+} from "@papertwig/db/purchase-check";
 import { accountsToRelease, releaseResponses } from "@papertwig/db/release";
 import {
   claimResponseDigest,
@@ -83,6 +91,7 @@ import { z } from "zod";
 import { consume } from "./consume.ts";
 import { createHandlers, type Later, WEBHOOKS_SEND } from "./handlers.ts";
 import { checkPosts, POSTS_CHECK } from "./post-check.ts";
+import { checkPurchases } from "./purchase-check.ts";
 import { releaseHidden, sendHeldEmails } from "./release.ts";
 import {
   isCheckRun,
@@ -126,8 +135,12 @@ const DomainCheckTask = z.object({ task: z.literal("domains.check") });
 const WebhooksSendTask = z.object({ task: z.literal("webhooks.send") });
 // Verified posts not looked at for a day (Phase 10; post-check.ts), each hour.
 const PostsCheckTask = z.object({ task: z.literal("posts.check") });
+// Payments behind testimonials (Phase 10; purchase-check.ts): each hour, and when one is sent
+// or a key is added.
+const PurchasesCheckTask = z.object({ task: z.literal("purchases.check") });
 const Task = z.discriminatedUnion("task", [
   PostsCheckTask,
+  PurchasesCheckTask,
   BillingCheckTask,
   DomainCheckTask,
   WebhooksSendTask,
@@ -170,7 +183,7 @@ function secrets() {
   return result.env;
 }
 
-// Read only by the webhook paths, so a missing key never stops emails or snapshots.
+// Read only by the webhook and purchase paths, so a missing key never stops emails or snapshots.
 function webhookKey(): Promise<CryptoKey> {
   const result = parseEnv(z.object({ WEBHOOK_ENCRYPTION_KEY: z.string() }), {
     WEBHOOK_ENCRYPTION_KEY: env.WEBHOOK_ENCRYPTION_KEY,
@@ -270,7 +283,9 @@ export default {
         if (name === "billing.check") await runBillingCheck(db, pending.add, task.data.endpoint);
         else if (name === "domains.check") await runDomainCheck(db);
         else if (name === "posts.check") await runPostsCheck(db, key, pending.add);
-        else if (name === "limits.release") {
+        else if (name === "purchases.check") {
+          if (first(name)) await runPurchasesCheck(db, key, pending.add);
+        } else if (name === "limits.release") {
           if (first(name)) await releaseHeldBack(db, pending.add);
           if (task.data.emails && first("held emails")) await queueHeldEmails(db, key, pending.add);
         } else if (first(name)) {
@@ -333,7 +348,10 @@ export default {
     await queueTask({ ...RELEASE_NOW, emails: isHourlyRun(at) });
     await queueTask({ task: "billing.check", endpoint: isHourlyRun(at) });
     await queueTask({ task: "domains.check" });
-    if (isHourlyRun(at)) await queueTask(POSTS_CHECK);
+    if (isHourlyRun(at)) {
+      await queueTask(POSTS_CHECK);
+      await queueTask(PURCHASES_CHECK);
+    }
     // Last, so a webhook failure (such as a missing key) never holds up the tasks above.
     await withDb(env.HYPERDRIVE, waitUntil, (db) => sendWebhooks(db, pending.add, isHourlyRun(at)));
     await pending.send();
@@ -378,13 +396,14 @@ function pagesSite(): PagesSite {
   return site;
 }
 
-// The billing, domain or posts check's turn, or a release's: a queue message. A failed send is
+// The billing, domain, posts or purchases check's turn, or a release's: a queue message. A failed send is
 // logged; the next check run makes up for it.
 async function queueTask(
   task:
     | z.infer<typeof BillingCheckTask>
     | z.infer<typeof DomainCheckTask>
     | z.infer<typeof PostsCheckTask>
+    | z.infer<typeof PurchasesCheckTask>
     | ReleaseTask,
 ): Promise<void> {
   try {
@@ -538,6 +557,21 @@ function runPostsCheck(db: Db, key: CryptoKey, later: Later): Promise<void> {
     due: (platform, limit) => postsToCheck(db, platform, now, limit),
     fetch: (url, init) => fetch(url, init),
     save: (checks) => savePostChecks(db, key, checks, now),
+    later,
+  });
+}
+
+async function runPurchasesCheck(db: Db, key: CryptoKey, later: Later): Promise<void> {
+  const now = new Date();
+  // The owners' keys are sealed as their webhook secrets are.
+  const sealKey = await webhookKey();
+  await checkPurchases({
+    due: (limit) => purchasesToCheck(db, now, limit),
+    open: (one) => openPaymentKey(sealKey, one),
+    fetch: (url, init) => fetch(url, init),
+    save: (one, found) => savePurchase(db, key, one, found, now),
+    failed: (id, problem) => paymentsFailed(db, key, id, problem, now),
+    dropRefused: () => dropRefusedPurchases(db, key, now),
     later,
   });
 }

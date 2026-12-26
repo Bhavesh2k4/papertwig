@@ -26,6 +26,12 @@ import {
 import { CODE_LIVE_MS, EmailCodePayload } from "@papertwig/core/email-code";
 import { InvitePayload } from "@papertwig/core/invite";
 import { nextPlan, PLANS, type PlanKey } from "@papertwig/core/plans";
+import {
+  PAYMENT_PROVIDER_NAMES,
+  PAYMENT_REFUSED_DAYS,
+  PaymentsRefusedPayload,
+  type PURCHASES_CHECK,
+} from "@papertwig/core/purchase";
 import { PostsGonePayload } from "@papertwig/core/testimonial-post";
 import {
   ResponsesNoticePayload,
@@ -42,6 +48,7 @@ import {
   IDEMPOTENCY_KEY_USED,
   inviteEmail,
   magicLinkEmail,
+  paymentsRefusedEmail,
   postsGoneEmail,
   responseDigestEmail,
   responsesNoticeEmail,
@@ -145,7 +152,13 @@ export const WEBHOOKS_SEND = { task: "webhooks.send" } as const;
  * Lost if the Worker stops first: the regular checks find the work anyway.
  */
 export type Later = (
-  body: OutboxMessage | typeof WEBHOOKS_SEND | typeof POSTS_CHECK | PositionsNudge | ReleaseTask,
+  body:
+    | OutboxMessage
+    | typeof WEBHOOKS_SEND
+    | typeof POSTS_CHECK
+    | typeof PURCHASES_CHECK
+    | PositionsNudge
+    | ReleaseTask,
   delaySeconds: number,
 ) => void;
 
@@ -275,6 +288,19 @@ export function createHandlers(deps: {
       const url = new URL(`/dashboard/projects/${slug}/testimonials?show=approved`, deps.appUrl);
       const content = postsGoneEmail({ project, count, url: url.href });
       await emailOwners(job.id, tx, job.workspaceId, content, "posts-gone");
+    },
+    // The key behind "Verified purchase" stopped working (Phase 10; db purchase-check.ts).
+    "testimonial.payments_refused": async (job, tx) => {
+      const parsed = PaymentsRefusedPayload.safeParse(job.data);
+      if (!parsed.success || !job.workspaceId) throw new PermanentError("invalid_payload");
+      const { project, slug, provider } = parsed.data;
+      const content = paymentsRefusedEmail({
+        project,
+        provider: PAYMENT_PROVIDER_NAMES[provider],
+        days: PAYMENT_REFUSED_DAYS,
+        url: new URL(`/dashboard/projects/${slug}/testimonials/collect`, deps.appUrl).href,
+      });
+      await emailOwners(job.id, tx, job.workspaceId, content, "payments-refused");
     },
     // A vote's confirmation link (Phase 7 slice 1b), as for a waitlist signup.
     "board.verify_email": async (job) => {
