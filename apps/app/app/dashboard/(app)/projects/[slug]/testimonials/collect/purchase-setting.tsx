@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  PAYMENT_PROVIDER_NAMES,
-  PAYMENT_REFUSED_DAYS,
-  type PaymentProvider,
-} from "@papertwig/core/purchase";
+import { PAYMENT_PROVIDER_NAMES, PAYMENT_REFUSED_DAYS } from "@papertwig/core/purchase";
 import type { PaymentConnection } from "@papertwig/db/payment-connection";
 import { Button } from "@papertwig/ui/components/button";
 import {
@@ -16,21 +12,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@papertwig/ui/components/dialog";
-import { Input } from "@papertwig/ui/components/input";
 import { Sheet, SheetContent, SheetTitle } from "@papertwig/ui/components/sheet";
-import { ArrowUpRightIcon } from "lucide-react";
-import { useActionState, useId, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { SettingRow } from "../../../../../(builder)/forms/[formId]/builder/setting-row";
 import { UpgradeTag } from "../../../../../(builder)/forms/[formId]/builder/upgrade-tag";
 import { FormError } from "../../../../../form-error";
-import type { FormState } from "../../../../../form-state";
-import { initialState } from "../../../../../form-state";
 import { LocalTime } from "../../../../../local-time";
-import { connectPaymentsAction, disconnectPaymentsAction } from "./payment-actions";
+import { disconnectPaymentsAction } from "./payment-actions";
+import { PaymentKey } from "./payment-key";
 
-const KEYS_PAGE: Record<PaymentProvider, string> = {
-  stripe: "https://dashboard.stripe.com/apikeys",
-};
 const DAY = 24 * 3600_000;
 
 /**
@@ -51,19 +41,19 @@ export function PurchaseSetting({
 }) {
   const [connecting, setConnecting] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const name = PAYMENT_PROVIDER_NAMES[connection?.provider ?? "stripe"];
+  const name = connection ? PAYMENT_PROVIDER_NAMES[connection.provider] : "";
   const note = connection
     ? "Your page asks for the email they paid with."
     : "Marks testimonials from people who paid you.";
   return (
     <SettingRow
       label="Verified purchase"
-      note={!allowed || owner || connection ? note : `${note} Only the owner can connect Stripe.`}
+      note={!allowed || owner || connection ? note : `${note} Only the owner can connect payments.`}
       tag={allowed ? null : <UpgradeTag feature="verified purchase" />}
       control={
         allowed && owner && !connection ? (
           <Button size="sm" variant="outline" onClick={() => setConnecting(true)}>
-            Connect Stripe
+            Connect
           </Button>
         ) : null
       }
@@ -102,8 +92,12 @@ export function PurchaseSetting({
       ) : null}
       <Sheet open={connecting} onOpenChange={setConnecting}>
         <SheetContent className="gap-6 overflow-y-auto p-6 data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
-          <SheetTitle className="pr-8 text-lg font-semibold">Connect Stripe</SheetTitle>
-          <StripeKey projectId={projectId} onDone={() => setConnecting(false)} />
+          <SheetTitle className="pr-8 text-lg font-semibold">Connect payments</SheetTitle>
+          <PaymentKey
+            projectId={projectId}
+            current={connection?.provider}
+            onDone={() => setConnecting(false)}
+          />
         </SheetContent>
       </Sheet>
       <Disconnect
@@ -113,77 +107,6 @@ export function PurchaseSetting({
         onClose={() => setLeaving(false)}
       />
     </SettingRow>
-  );
-}
-
-/** How to make a key that only reads, and the box to paste it in. */
-function StripeKey({ projectId, onDone }: { projectId: string; onDone: () => void }) {
-  const id = useId();
-  const [key, setKey] = useState("");
-  const [state, action, pending] = useActionState(async (prev: FormState, form: FormData) => {
-    const next = await connectPaymentsAction(prev, form).catch(
-      (): FormState => ({ status: "error", message: "That did not work. Try again." }),
-    );
-    if (next.status === "done") onDone();
-    return next;
-  }, initialState);
-  const error = state.status === "error" ? state.message : undefined;
-  return (
-    <form action={action} noValidate className="grid gap-6 text-sm">
-      <input type="hidden" name="projectId" value={projectId} />
-      <input type="hidden" name="provider" value="stripe" />
-      <ol className="m-0 list-decimal space-y-3 pl-5 leading-relaxed marker:text-muted-foreground">
-        <li>
-          Open{" "}
-          <a
-            href={KEYS_PAGE.stripe}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-0.5 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            API keys in Stripe
-            <ArrowUpRightIcon aria-hidden className="size-3.5" />
-            <span className="sr-only">(opens in a new tab)</span>
-          </a>{" "}
-          and create a restricted key.
-        </li>
-        <li>
-          Set <b className="font-medium">Customers</b>, <b className="font-medium">Charges</b> and{" "}
-          <b className="font-medium">Checkout Sessions</b> to Read. Leave the rest at None.
-        </li>
-        <li>Create the key and paste it here.</li>
-      </ol>
-      <div className="grid gap-1.5">
-        <label htmlFor={id} className="text-[0.8125rem] font-medium">
-          Restricted key
-        </label>
-        <Input
-          id={id}
-          name="key"
-          value={key}
-          onChange={(e) => setKey(e.currentTarget.value)}
-          placeholder="rk_live_…"
-          autoComplete="off"
-          spellCheck={false}
-          maxLength={300}
-          className="font-mono text-[0.8125rem]"
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : `${id}-hint`}
-        />
-        {error ? (
-          <p id={`${id}-error`} role="alert" className="font-medium text-destructive">
-            {error}
-          </p>
-        ) : null}
-        <p id={`${id}-hint`} className="text-[0.8125rem] text-muted-foreground">
-          A restricted key set to Read can’t move money. We store it encrypted and never show it
-          again.
-        </p>
-      </div>
-      <Button type="submit" className="justify-self-start" disabled={pending || !key.trim()}>
-        {pending ? "Checking…" : "Connect"}
-      </Button>
-    </form>
   );
 }
 

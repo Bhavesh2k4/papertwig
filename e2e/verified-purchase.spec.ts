@@ -34,6 +34,8 @@ async function paidProject(page: Page): Promise<string> {
   return slug;
 }
 
+const connectButton = (page: Page) => page.getByRole("button", { name: "Connect", exact: true });
+
 const connect = (slug: string) =>
   query(
     `insert into payment_connection (id, workspace_id, project_id, provider, secret, key_end)
@@ -46,12 +48,21 @@ test("a key that isn't a restricted one is refused, and says why", async ({ page
   await page.goto(`${app}/dashboard/projects/${slug}/testimonials/collect`, {
     waitUntil: "networkidle",
   });
-  await page.getByRole("button", { name: "Connect Stripe" }).click();
+  await connectButton(page).click();
   const box = page.getByLabel("Restricted key");
   await box.fill("sk_live_notarealkey0000");
-  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page.getByText("This is your secret key", { exact: false })).toBeVisible();
   await expect(box).toHaveAttribute("aria-invalid", "true");
+  // Another provider: its own steps and key, and the error gone.
+  await sheet.getByRole("button", { name: "Dodo Payments" }).click();
+  await expect(page.getByText("This is your secret key", { exact: false })).toHaveCount(0);
+  await page.getByLabel("API key", { exact: true }).fill("rk_live_notarealkey0000");
+  await sheet.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(
+    page.getByText("This isn't a Dodo Payments API key.", { exact: false }),
+  ).toBeVisible();
   expect(await query(`select 1 from payment_connection where project_id = ${OF}`, [slug])).toEqual(
     [],
   );
@@ -128,6 +139,6 @@ test("a customer confirms the email they paid with; the owner sees the mark unti
   await page.goto(`${tab}/collect`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Disconnect" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click();
-  await expect(page.getByRole("button", { name: "Connect Stripe" })).toBeVisible();
+  await expect(connectButton(page)).toBeVisible();
   expect(await stored()).toEqual([{ author_email: "ada@example.test", purchase: null }]);
 });
