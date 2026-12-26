@@ -376,6 +376,26 @@ lands in that tool after sign-in.
   the wall in its look; opening one is laid out as Collect is (settings 360px), with the wall drawn from
   the public page's own parts (`packages/ui` `wall/`). With less than 640px of room, the computer
   preview is drawn smaller rather than in one column.
+- A project's Feedback (owner's picks, 2026-12-26) has **one bar**, never stacked ones: Ideas and Waiting
+  with their counts, Collect, Changelog and Settings as words over a line, and the tags and search at its end.
+  Ideas is the board as four columns (Open, Planned, In progress, Shipped), straight on the page: a
+  name, its full count and a line, then a card each with the title, one line of details, the votes on
+  the tool's tint, the tag and the comments. Eight show, then "Show N more". Drag a card, or use its
+  menu. A phone shows one column at a time. Waiting is one frame, a row each, with Approve and Decline.
+  Declined is a small link under the board. Collect is laid out as Testimonials' is: the switch, link and
+  Open on its strip; settings in 400px on the left; on the right the board, or the button and its
+  drawer on a grey site, with the project's own ideas and posts, never made-up ones. Changelog is a frame of
+  rows: Draft or the day at the left, then the title, the first words, the tags and how many ideas it
+  shipped. A post is written in one frame: title, format buttons with Preview at their end, and the
+  text; Tags, Ideas and Address in 300px beside it (under it on a small screen). It lists only the
+  ideas picked; "Add idea" searches the board. View, Unpublish and Delete are in the ⋯ menu. Settings is
+  one frame, a line for each: its name and a short note in 300px at the left, its control at the right.
+  The weekly email's switch saves when pressed. Tags are changed where they stand (press a name, the
+  cross, or type a new one); removing one that ideas have asks first. An idea's page is one frame too:
+  the idea across the top, then its reply and comments beside who voted (1.7 to 1; under them below
+  1024px), 10 a page with a search. Over it: the way back, its status (saves when picked), Merge
+  (a search over the board, which asks first) and the ⋯ menu with View on the board and Decline. An
+  idea not on the board has Approve and Decline in place of the status.
 - A setting the plan lacks has a small "Upgrade" link to Settings › Plan and usage, never a plan's
   name (owner, 2026-12-25); a member, who cannot change the plan, reads "Paid plans". What is not
   built yet says "Coming soon".

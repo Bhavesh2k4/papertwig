@@ -2,6 +2,33 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-26: Phase 10, Feedback: votes are only ever the voter's own
+
+- Owner:
+  - **No votes added for a customer**, and no ideas added in a customer's name (Phase 7 slice 3
+    had both). If the owner can add votes, the numbers can be faked, as with editing a
+    testimonial. A customer who writes in can be sent the idea's link. Votes already added stay.
+  - **The owner can add ideas of their own**: straight onto the board, at no votes. The board
+    shows the project's name on them, as on a reply.
+  - **Who voted** is 10 a page with a search, instead of the newest 500.
+  - **Voter emails keep no limit for now** (a shipped idea emails everyone who voted, and the
+    weekly email everyone who follows): it goes with the pricing review, before launch.
+- **The Ideas tab, picked live from three versions:** the board as four columns, with what waits in a
+  tab of its own, "Show more" on long columns, and one bar instead of three stacked ones.
+- **Collect, picked live:** settings beside a picture of what visitors see, as in Testimonials.
+- **Changelog, picked live:** a list by date, and a page to write on with its settings beside it. The
+  owner asked what happens with very many ideas: a post lists only the ones picked, and "Add idea"
+  searches the board, what is being built first. The old list was cut at 500 ideas without saying so.
+- **Settings, picked live:** a line for each setting. Nothing there has a Save button.
+- **An idea's page, picked live:** the reply and comments beside who voted. Merge is a search over the
+  board, as the old list was cut at 500 ideas too.
+- **Merging is the owner's choice.** The app only points at the idea on the board whose title shares at
+  least half its words, one per waiting idea, and never merges by itself. It misses the same wish in other words ("night
+  colours" and "dark mode"); any idea can be merged into any other from its own page.
+- **"Categories" read "Tags"** on screen, for the owner and visitors. Names in code, addresses, webhooks
+  and MCP stay, so nothing a customer built breaks.
+- No migration: only an idea the owner added has no author.
+
 ## 2026-12-26: "Continue with Google" for visitors (Phase 10)
 
 - **Owner:** beside the codes and links, never in their place, to send fewer emails. On **every plan**
