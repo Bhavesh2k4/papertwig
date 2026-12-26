@@ -4,16 +4,20 @@ import { contrastRatio } from "./contrast.ts";
 import { FormDraft } from "./form.ts";
 import { formPictures, settingsOf } from "./form-access.ts";
 import { setSettings } from "./form-edit.ts";
+import { lookOf, sameLook, THEME_PRESETS } from "./form-look.ts";
 import {
-  buttonAdjusted,
+  adjustedColours,
   FORM_FONT_KEYS,
   FORM_FONTS,
   type FormTheme,
+  fontFamily,
+  leastFade,
   mix,
-  THEME_PRESETS,
   textOn,
   themeColours,
-  themeFont,
+  themeGradient,
+  WALLPAPER_FADE,
+  wallpaperLook,
 } from "./form-theme.ts";
 
 const hex = fc
@@ -34,6 +38,13 @@ function problems(theme: FormTheme): string[] {
     return v;
   };
   const bg = c("background");
+  const end = themeGradient(theme);
+  // A gradient: its ends and what lies between, at other steps than the code's.
+  const grounds = end ? Array.from({ length: 24 }, (_, i) => mix(bg, end, i / 23)) : [bg];
+  return [...new Set(grounds.flatMap((ground) => problemsOn(ground, c)))];
+}
+
+function problemsOn(bg: string, c: (name: string) => string): string[] {
   const over = (name: string, alpha: number) => mix(bg, c(name), alpha);
   const fills: [string, string][] = [
     ["background", bg],
@@ -44,7 +55,15 @@ function problems(theme: FormTheme): string[] {
     ["muted/50", over("muted", 0.5)],
     ["muted/70", over("muted", 0.7)],
   ];
-  const onFills = ["foreground", "muted-foreground", "subtle-foreground", "destructive"];
+  const onFills = [
+    "foreground",
+    "muted-foreground",
+    "subtle-foreground",
+    "destructive",
+    "question",
+    "answer",
+    "button-ink",
+  ];
   const pairs: [string, string, string, number][] = [
     ...fills.flatMap(([on, fill]) =>
       onFills.map((n): [string, string, string, number] => [`${n} on ${on}`, c(n), fill, 4.5]),
@@ -71,6 +90,59 @@ function problems(theme: FormTheme): string[] {
     .map(([n, a, b]) => `${n}: ${a} on ${b} is ${contrastRatio(a, b).toFixed(2)}:1`);
 }
 
+describe("wallpaperLook", () => {
+  // The veil's blend with any pixel lies between its blends with black and white.
+  const unreadable = (theme: FormTheme, fade?: number) => {
+    const bg = theme.background ?? "#ffffff";
+    const { veil, colours } = wallpaperLook(theme, fade);
+    const text = textOn(bg);
+    return ["#000000", "#ffffff"].flatMap((pixel) => {
+      const on = mix(pixel, bg, veil);
+      const pairs: [string, string | undefined, number][] = [
+        ["text", text, 4.5],
+        ["quiet text", colours["muted-foreground"], 4.5],
+        ["placeholder", colours["subtle-foreground"], 4.5],
+        ["error", colours.destructive, 4.5],
+        ["edge", colours.input, 3],
+        ["question", colours.question, 4.5],
+        ["answer", colours.answer, 4.5],
+        ["outline button", colours["button-ink"], 4.5],
+      ];
+      return pairs.filter(([, c, min]) => !c || contrastRatio(c, on) < min).map(([n]) => n);
+    });
+  };
+
+  it("keeps every preset readable over any picture, and shows the picture", () => {
+    for (const theme of [{}, ...THEME_PRESETS.map((p) => p.look)]) {
+      expect(unreadable(theme)).toEqual([]);
+      expect(wallpaperLook(theme).veil).toBeLessThan(0.85);
+    }
+  });
+
+  it("keeps any colours readable over any picture, however transparent it is set", () => {
+    const fade = fc.option(fc.nat(100), { nil: undefined });
+    fc.assert(
+      fc.property(
+        hex,
+        hex,
+        hex,
+        hex,
+        fade,
+        (background, question, answer, button, f) =>
+          unreadable({ background, question, answer, button }, f).length === 0,
+      ),
+    );
+  });
+
+  it("is as transparent as it is set to, down to the least that is readable", () => {
+    const least = leastFade({});
+    expect(least).toBeLessThan(WALLPAPER_FADE);
+    expect(wallpaperLook({}, 90).veil).toBe(0.9);
+    expect(wallpaperLook({}, 0).veil).toBe(least / 100);
+    expect(wallpaperLook({}).veil).toBe(WALLPAPER_FADE / 100);
+  });
+});
+
 describe("themeColours", () => {
   it("keeps theme.css's own look when no colour is chosen", () => {
     expect(themeColours(undefined)).toBeNull();
@@ -78,10 +150,57 @@ describe("themeColours", () => {
     expect(themeColours({ font: "lora", logoId: crypto.randomUUID() })).toBeNull();
   });
 
-  it.each(THEME_PRESETS)("preset $name keeps every pair readable", (p) => {
-    expect(problems(p)).toEqual([]);
-    // A preset's own button colour is used as chosen.
-    expect(buttonAdjusted(p)).toBe(false);
+  it.each(THEME_PRESETS)(
+    "theme $name keeps every pair readable, in its own colours",
+    ({ look }) => {
+      expect(problems(look)).toEqual([]);
+      expect([...adjustedColours(look)]).toEqual([]);
+    },
+  );
+
+  it("keeps every pair readable for any colours together, gradient and all", () => {
+    const maybe = fc.option(hex, { nil: undefined });
+    const theme = fc.record({
+      background: maybe,
+      gradient: hex,
+      button: maybe,
+      buttonText: maybe,
+      question: maybe,
+      answer: maybe,
+    });
+    fc.assert(
+      fc.property(theme, (t) => {
+        expect(problems(t)).toEqual([]);
+      }),
+      { numRuns: 150 },
+    );
+  });
+
+  it("runs the gradient to the colour chosen, or as near as text allows", () => {
+    expect(themeGradient({ background: "#ffe3d1", gradient: "#ffc2b0" })).toBe("#ffc2b0");
+    // No text reads on both black and white.
+    const far = { background: "#ffffff", gradient: "#000000" };
+    expect(themeGradient(far)).not.toBe("#000000");
+    expect([...adjustedColours(far)]).toEqual(["gradient"]);
+    // A picture takes the gradient's place.
+    const picture = { imageId: crypto.randomUUID() };
+    expect(themeGradient({ gradient: "#ffc2b0", picture })).toBeNull();
+    expect(adjustedColours({ gradient: "#ffc2b0", picture }).size).toBe(0);
+  });
+
+  it("uses text colours as chosen when they read, and says which moved", () => {
+    const fine = { background: "#ffffff", question: "#7a2e1d", answer: "#2436c9" };
+    expect(themeColours(fine)).toMatchObject({ question: "#7a2e1d", answer: "#2436c9" });
+    expect(adjustedColours(fine).size).toBe(0);
+    const faint = { background: "#ffffff", question: "#eeeeee", button: "#111111" };
+    expect([...adjustedColours({ ...faint, buttonText: "#222222" })]).toEqual([
+      "buttonText",
+      "question",
+    ]);
+    // An outline button is drawn in its colour on the background, so yellow on white moves.
+    const outline = { background: "#ffffff", button: "#ffe000", buttonStyle: "outline" } as const;
+    expect([...adjustedColours(outline)]).toEqual(["button"]);
+    expect(adjustedColours({ ...outline, buttonStyle: undefined }).size).toBe(0);
   });
 
   it("keeps every pair readable for any background and button colour", () => {
@@ -124,10 +243,10 @@ describe("themeColours", () => {
     const t = themeColours({ background: "#ffffff", button: "#3447ff" });
     expect(t?.primary).toBe("#3447ff");
     expect(t?.["primary-foreground"]).toBe("#ffffff");
-    expect(buttonAdjusted({ background: "#ffffff", button: "#3447ff" })).toBe(false);
+    expect(adjustedColours({ background: "#ffffff", button: "#3447ff" }).size).toBe(0);
     // Mid grey on black: dark text on it falls under 4.5:1 on hover, so it moves lighter.
     const moved = { background: "#000000", button: "#787878" };
-    expect(buttonAdjusted(moved)).toBe(true);
+    expect([...adjustedColours(moved)]).toEqual(["button"]);
     expect(problems(moved)).toEqual([]);
   });
 
@@ -156,18 +275,31 @@ describe("themeColours", () => {
   });
 });
 
-describe("themeFont", () => {
+describe("fontFamily", () => {
   it("is null for the default and for Inter, a family for the others", () => {
-    expect(themeFont(undefined)).toBeNull();
-    expect(themeFont({ font: "inter" })).toBeNull();
+    expect(fontFamily(undefined)).toBeNull();
+    expect(fontFamily("inter")).toBeNull();
     for (const key of FORM_FONT_KEYS.filter((k) => k !== "inter")) {
-      expect(themeFont({ font: key })).toBe(FORM_FONTS[key].family);
+      expect(fontFamily(key)).toBe(FORM_FONTS[key].family);
     }
   });
 
   it("never writes anything but a family from the list", () => {
-    expect(themeFont({ font: "x; background:url(//evil)" as never })).toBeNull();
-    expect(themeFont({ font: "constructor" as never })).toBeNull();
+    expect(fontFamily("x; background:url(//evil)" as never)).toBeNull();
+    expect(fontFamily("constructor" as never)).toBeNull();
+  });
+});
+
+describe("a ready-made theme", () => {
+  it("replaces the last one's look and keeps the logo, picture and motion", () => {
+    const [a, b] = THEME_PRESETS.filter((p) => p.key === "press" || p.key === "mint");
+    if (!a || !b) throw new Error("no themes");
+    const kept = { logoId: crypto.randomUUID(), motion: "fade" } as const;
+    const next: FormTheme = { ...kept, ...lookOf(a.look), ...lookOf(b.look) };
+    expect(next.headingFont).toBeUndefined();
+    expect(next).toMatchObject(kept);
+    expect(sameLook(next, b.look)).toBe(true);
+    expect(sameLook(next, a.look)).toBe(false);
   });
 });
 
@@ -188,6 +320,31 @@ describe("the theme in a form's settings", () => {
       }),
     ).toEqual([]);
     expect(issues({})).toEqual([]);
+    for (const { look } of THEME_PRESETS) expect(issues(look)).toEqual([]);
+  });
+
+  it("accepts shapes, a picture, motion and sound, and nothing else in their place", () => {
+    const picture = { imageId: crypto.randomUUID(), x: 20, y: 80, fade: 60 };
+    expect(
+      issues({
+        size: "lg",
+        corners: "round",
+        buttonStyle: "outline",
+        buttonWide: true,
+        answers: "box",
+        align: "centre",
+        picture,
+        logoPlace: "right",
+        logoSize: "sm",
+        motion: "slide",
+        sound: true,
+      }),
+    ).toEqual([]);
+    expect(issues({ corners: "9px" })).toEqual(["settings.theme.corners"]);
+    expect(issues({ motion: "spin" })).toEqual(["settings.theme.motion"]);
+    expect(issues({ picture: { ...picture, imageId: "x" } })).toEqual([
+      "settings.theme.picture.imageId",
+    ]);
   });
 
   it.each([
@@ -203,6 +360,7 @@ describe("the theme in a form's settings", () => {
   ])("refuses the colour %j", (colour) => {
     expect(issues({ background: colour })).toEqual(["settings.theme.background"]);
     expect(issues({ button: colour })).toEqual(["settings.theme.button"]);
+    expect(issues({ gradient: colour })).toEqual(["settings.theme.gradient"]);
   });
 
   it("refuses an unknown font, a logo that is not an id and unknown keys", () => {
@@ -218,9 +376,13 @@ describe("the theme in a form's settings", () => {
     expect(setSettings(themed, { theme: { font: undefined } })).toEqual(base);
   });
 
-  it("lists the logo with the form's pictures, so publish checks it is the form's own", () => {
+  it("lists the logo and the picture behind the form, so publish checks they are its own", () => {
     const logoId = crypto.randomUUID();
-    const def = setSettings(base, { theme: { logoId } });
-    expect(formPictures(def)).toEqual([{ imageId: logoId, path: ["settings", "theme", "logoId"] }]);
+    const imageId = crypto.randomUUID();
+    const def = setSettings(base, { theme: { logoId, picture: { imageId } } });
+    expect(formPictures(def)).toEqual([
+      { imageId: logoId, path: ["settings", "theme", "logoId"] },
+      { imageId, path: ["settings", "theme", "picture", "imageId"] },
+    ]);
   });
 });

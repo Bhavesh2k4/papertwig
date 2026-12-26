@@ -6,7 +6,8 @@
 import { z } from "zod";
 import { EMBED_SITE_PROBLEM, embedSiteSource } from "./embed-sites.ts";
 import { checkLogic } from "./form-logic-schema.ts";
-import { FormItemId, Help, hasControl, line, Question } from "./form-questions.ts";
+import { THEME_NAME_CHARS } from "./form-look.ts";
+import { FormItemId, Help, hasControl, line, PagePicture, Question } from "./form-questions.ts";
 import {
   identifies,
   jsonBytes,
@@ -14,7 +15,15 @@ import {
   LAYOUTS,
   type QuestionType,
 } from "./form-rules.ts";
-import { COLOUR_PROBLEM, FORM_FONT_KEYS, HEX_COLOUR } from "./form-theme.ts";
+import {
+  COLOUR_PROBLEM,
+  CORNERS,
+  FORM_FONT_KEYS,
+  HEX_COLOUR,
+  LOGO_PLACES,
+  MOTIONS,
+  TEXT_SIZES,
+} from "./form-theme.ts";
 
 const Section = z.strictObject({ id: FormItemId, title: line(L.labelChars), description: Help });
 /** Filled from the form's link (?id=value) and stored with the response. */
@@ -68,12 +77,13 @@ const Ending = z
     id: FormItemId,
     title: line(L.labelChars),
     body: Help,
-    /** A cover picture: one of this form's uploaded pictures. */
+    picture: PagePicture.optional(),
+    /** The cover endings had before `picture` (until 2026-12-25); read, never written. */
     imageId: z.uuid().optional(),
     button: z.strictObject({ label: line(L.buttonChars), url: WebAddress }).optional(),
     redirect: WebAddress.optional(),
     confetti: z.boolean().optional(),
-    /** Links to share the form on X, LinkedIn and Facebook. */
+    /** Links to share the form (form-access.ts shareLinks). */
     share: z.boolean().optional(),
   })
   .refine((e) => !(e.button && e.redirect), {
@@ -81,8 +91,41 @@ const Ending = z
     path: ["redirect"],
   });
 
+/** The page before the first question, on every layout: a title, a few words and a start button. */
+const Welcome = z.strictObject({
+  title: line(L.labelChars),
+  body: Help,
+  /** "Start" when unset. */
+  button: line(L.buttonChars).optional(),
+  picture: PagePicture.optional(),
+});
+
 /** A colour as the builder saves it: "#rrggbb", lower case, nothing else (it goes into CSS). */
 const Colour = z.string().regex(HEX_COLOUR, COLOUR_PROBLEM);
+
+/** Colours, fonts and shapes: what a theme is (form-look.ts LOOK_KEYS). */
+const look = {
+  background: Colour.optional(),
+  gradient: Colour.optional(),
+  button: Colour.optional(),
+  buttonText: Colour.optional(),
+  question: Colour.optional(),
+  answer: Colour.optional(),
+  font: z.enum(FORM_FONT_KEYS).optional(),
+  headingFont: z.enum(FORM_FONT_KEYS).optional(),
+  size: z.enum(TEXT_SIZES).optional(),
+  corners: z.enum(CORNERS).optional(),
+  buttonStyle: z.literal("outline").optional(),
+  buttonWide: z.literal(true).optional(),
+  answers: z.literal("box").optional(),
+  align: z.literal("centre").optional(),
+};
+
+/** A theme saved to use on the workspace's other forms (db form-theme.ts). */
+export const SaveThemeInput = z.strictObject({
+  name: line(THEME_NAME_CHARS),
+  look: z.strictObject(look),
+});
 
 /**
  * How the form behaves for visitors (builder refresh, DECISIONS 2026-12-12). Every field is
@@ -135,8 +178,12 @@ const Settings = z.strictObject({
   badge: z.literal(false).optional(),
   /** No question may ask who someone is (form-rules.ts identifies); checked at publish. */
   anonymous: z.literal(true).optional(),
-  /** The logo while the form loads: only the choice is kept, the screen is not built yet. */
+  /** A torn sheet over the form while it loads (apps/pages form-loading.tsx). */
   loadingScreen: z.literal(true).optional(),
+  /** The owner's own logo on it, instead of papertwig's; a paid feature (owner, 2026-12-26). */
+  loadingImageId: z.uuid().optional(),
+  /** Keeping unfinished answers in the visitor's browser, switched off (form-access.ts savesAnswers). */
+  saveAnswers: z.literal(false).optional(),
   /** "Email me on every response" (slice 4b), a paid feature (plans.ts). */
   notify: z.literal(true).optional(),
   /**
@@ -158,13 +205,16 @@ const Settings = z.strictObject({
       message: z.string().max(500).optional(),
     })
     .optional(),
-  /** Colours, font and logo (Phase 5 slice 6, form-theme.ts); free on every plan. */
+  /** The form's look (form-theme.ts FormTheme); free on every plan, the logo aside. */
   theme: z
     .strictObject({
-      background: Colour.optional(),
-      button: Colour.optional(),
-      font: z.enum(FORM_FONT_KEYS).optional(),
+      ...look,
+      picture: PagePicture.omit({ layout: true, side: true }).optional(),
       logoId: z.uuid().optional(),
+      logoPlace: z.enum(LOGO_PLACES).optional(),
+      logoSize: z.enum(TEXT_SIZES).optional(),
+      motion: z.enum(MOTIONS).optional(),
+      sound: z.literal(true).optional(),
     })
     .optional(),
 });
@@ -174,6 +224,7 @@ const capped = <T extends z.ZodType>(item: T, max: number, what: string) =>
 
 const FormShape = z.strictObject({
   layout: z.enum(LAYOUTS),
+  welcome: Welcome.optional(),
   questions: z.array(Question).max(L.questions, `Use ${L.questions} questions or fewer.`),
   sections: capped(Section, L.sections, "pages"),
   hiddenFields: capped(HiddenField, L.hiddenFields, "hidden fields"),

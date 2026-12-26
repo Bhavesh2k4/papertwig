@@ -165,7 +165,6 @@ test("Access keeps when, who and where", async ({ page }) => {
   await expect(when.getByText("Enter a number, or turn this off.")).toBeVisible();
   await cap.fill("25");
   await who.getByRole("switch", { name: "One response per person" }).click();
-  await expect(who.getByRole("switch", { name: "Verify email" })).toBeDisabled();
   await page.getByRole("radio", { name: "Only these websites" }).click();
   await expect(page.getByText("Until then, any website can show the form.")).toBeVisible();
   const sites = page.getByRole("textbox", { name: "Websites, one per line" });

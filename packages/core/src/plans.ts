@@ -49,11 +49,15 @@ export type Limits = {
  * and QR designs are on every plan (owner, 2026-12-23).
  */
 export const PAID_FEATURES = [
+  "logo",
   "redirect",
   "previewImage",
   "favicon",
+  "savedAnswers",
   "responseAlert",
   "thankYouEmail",
+  "verifyEmail",
+  "ownLoader",
   "shippedEmails",
   "feedbackDigest",
   "mcp",
@@ -61,11 +65,15 @@ export const PAID_FEATURES = [
 export type PaidFeature = (typeof PAID_FEATURES)[number];
 
 export const FEATURE_NAMES: Readonly<Record<PaidFeature, string>> = {
-  redirect: "Redirect after submitting",
+  logo: "Logo",
+  redirect: "A button or redirect on an ending",
   previewImage: "Share image",
   favicon: "Favicon",
+  savedAnswers: "Keep unfinished answers",
   responseAlert: "Email on every response",
   thankYouEmail: "Thank-you email to responders",
+  verifyEmail: "Verify email with a code",
+  ownLoader: "Your own logo on the loading screen",
   shippedEmails: "Email voters when their idea ships",
   feedbackDigest: "Weekly email to voters",
   mcp: "Connect your own AI (MCP)",

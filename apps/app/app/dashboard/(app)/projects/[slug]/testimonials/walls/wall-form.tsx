@@ -1,10 +1,10 @@
 "use client";
 
-import { THEME_PRESETS } from "@papertwig/core/form-theme";
 import { suggestProjectSlug } from "@papertwig/core/project-rules";
 import {
   LAYOUT_NAMES,
   WALL_LAYOUTS,
+  WALL_PRESETS,
   WALL_SLUG_MAX,
   type WallLayout,
   type WallPick,
@@ -197,7 +197,7 @@ export function WallForm({
           aria-describedby={described("theme", fields?.theme)}
         >
           <option value="plain">Plain</option>
-          {THEME_PRESETS.map((p) => (
+          {WALL_PRESETS.map((p) => (
             <option key={p.key} value={p.key}>
               {p.name}
             </option>

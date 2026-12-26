@@ -6,6 +6,7 @@
 // for the owner to fix (owner, 2026-12-25).
 
 import type { FormDefinition } from "./form.ts";
+import { choicesOf } from "./form-format.ts";
 import { picksMany } from "./form-logic-view.ts";
 import type { Question } from "./form-questions.ts";
 import { dropOptions, idsUsed, type Ref, renameRef, retarget, stripRef } from "./form-refs.ts";
@@ -188,15 +189,55 @@ export function addQuestion(
   return { def: { ...next, questions }, id };
 }
 
+/** The names options, rows and columns have until the owner writes their own. */
+const UNNAMED = /^(Option|Row) \d+$|^New (option|row|column)$/;
+
+/**
+ * Adds a pasted list, one on each line, skipping blank lines and repeats. Options nobody has
+ * named yet take the first lines, ids and all, so rules on them stay. `left` counts the lines
+ * past `most`.
+ */
+export function pasteOptions<T extends { id: string; label: string }>(
+  items: readonly T[],
+  text: string,
+  most: number,
+): { items: (T | { id: string; label: string })[]; left: number } {
+  const have = new Set(items.map((o) => o.label));
+  const lines = text
+    .split(/[\r\n]+/)
+    .map((l) =>
+      l
+        .replace(/\p{Cc}+/gu, " ")
+        .trim()
+        .slice(0, L.optionChars)
+        .trim(),
+    )
+    .filter((l) => l !== "" && !have.has(l) && have.add(l));
+  const next: (T | { id: string; label: string })[] = items.map((o) =>
+    UNNAMED.test(o.label) ? { ...o, label: lines.shift() ?? o.label } : o,
+  );
+  const fit = lines.splice(0, Math.max(0, most - next.length));
+  for (const label of fit) {
+    const id = nextId(
+      "o",
+      next.map((o) => o.id),
+    );
+    next.push({ id, label });
+  }
+  return { items: next, left: lines.length };
+}
+
 /** Puts `q` in place of the question with its id. Rules forget the options it no longer has. */
 export function replaceQuestion(def: FormDefinition, q: Question): FormDefinition {
   const old = def.questions.find((x) => x.id === q.id);
   const next = { ...def, questions: def.questions.map((x) => (x.id === q.id ? q : x)) };
   if (!old || !("options" in old)) return next;
-  const options = "options" in q ? q.options : [];
-  if (old.options === options) return next;
-  const kept = new Set(options.map((o) => o.id));
-  const gone = new Set(old.options.map((o) => o.id).filter((id) => !kept.has(id)));
+  const kept = new Set(choicesOf(q).map((o) => o.id));
+  const gone = new Set(
+    choicesOf(old)
+      .map((o) => o.id)
+      .filter((id) => !kept.has(id)),
+  );
   return gone.size ? dropOptions(next, q.id, gone) : next;
 }
 
@@ -219,7 +260,7 @@ function carryOptions(options: readonly { id: string; label: string }[], type: B
 
 /**
  * Turns a question into another type (the builder's "Question type" menu). It keeps its
- * id, title, description, required flag, section, button label, its own logic and, between
+ * id, title, description, required flag, section, button label, picture, its own logic and, between
  * types that have them, its options (so rules still mean the same answers); the type's other
  * settings start blank. Logic that reads its answer may no longer fit the new type: that is
  * flagged, not fixed.
@@ -234,10 +275,17 @@ export function changeType(def: FormDefinition, id: string, type: BuilderType): 
     required: q.required,
     section: q.section,
     button: q.button,
+    picture: q.picture,
     showIf: q.showIf,
     rules: q.rules,
     options: "options" in q && "options" in next ? carryOptions(q.options, type) : undefined,
     multiple: type === "picture_choice" ? picksMany(q) : undefined,
+    ...(type === "single_choice" || type === "multiple_choice"
+      ? {
+          other: ("other" in q && q.other) || undefined,
+          shuffle: ("shuffle" in q && q.shuffle) || undefined,
+        }
+      : {}),
   };
   for (const [k, v] of Object.entries(keep)) if (v !== undefined) next[k] = v;
   return replaceQuestion(def, next as Question);
@@ -351,6 +399,14 @@ export function addVariable(def: FormDefinition): FormDefinition {
 
 export function replaceVariable(def: FormDefinition, v: Variable): FormDefinition {
   return { ...def, variables: (def.variables ?? []).map((x) => (x.id === v.id ? v : x)) };
+}
+
+export function setWelcome(
+  def: FormDefinition,
+  welcome: FormDefinition["welcome"],
+): FormDefinition {
+  const { welcome: _, ...rest } = def;
+  return welcome ? { ...rest, welcome: dropUndefined(welcome) } : rest;
 }
 
 export function addEnding(def: FormDefinition): FormDefinition {
@@ -470,6 +526,7 @@ export function usesOf(
   const probe = renameRef(def, ref, `${ref.id}\u0000`);
   const changed = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
   return [
+    ...(changed(def.welcome, probe.welcome) ? ["welcome page"] : []),
     ...def.questions.filter((q, i) => changed(q, probe.questions[i])).map((q) => q.id),
     ...(def.endings ?? []).flatMap((e, i) =>
       changed(e, probe.endings?.[i]) ? [`ending ${i + 1}`] : [],

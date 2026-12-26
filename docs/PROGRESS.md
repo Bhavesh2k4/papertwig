@@ -39,6 +39,24 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
+## Phase 10: a form's Build tab, 2026-12-26
+
+- Picked live by the owner and built: the three sheets, words and pictures changed on the page itself,
+  a welcome page, the Design panel with saved themes, undo and redo, a full-screen preview, and
+  publishing that opens Share. Why: DECISIONS. **Migrations 0057 (`form_theme`) and 0058
+  (`email_code`)** run at the next deploy. Six more fonts (REUSE); no other dependency.
+- For visitors: every question type gone through ("Other", fewest and most, units, search in long lists,
+  letter keys, a drop zone), typo check on emails, a code to verify an email (paid), unfinished answers
+  kept for a week (paid), and the loading screen, with the owner's logo on paid plans.
+- Now paid: a form's logo and an ending's button. Forms already live with one keep it.
+- The privacy page says some forms keep unsent answers in the visitor's own browser.
+- Looked at at 390px and 1440px. The code email and the thank-you were sent for real once, through the
+  app's own handlers, to the owner, who got both. **Not tested:** how other mail apps show them; every
+  theme's contrast on real pictures (Phase 12's checks).
+- `pnpm test` 2,727, `pnpm test:db` 780, full `pnpm e2e` 230 passed.
+- **Next** (owner, 2026-12-26): Feedback and Testimonials, then Settings, then Phase 11. The owner
+  reviews every email we send, later.
+
 ## Phase 10: a form's Logic tab, 2026-12-25
 
 - Picked live by the owner: a map of the whole form with "if, else if, else" beside it, "and / or",
@@ -137,7 +155,7 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
 
 - Picked live by the owner from three: when, who and where. Then, on their notes, no
   empty field stands for a setting any more. Nothing the settings do changed. "Verify
-  email" says "Coming soon" instead of Pro. The daily summary now goes to
+  email" said "Coming soon" until the Build tab built it. The daily summary now goes to
   members too, and Emails' sides are "Team" and "Visitors". Why: DECISIONS. No migration or dependency.
 - Looked at at 390px and 1440px.
 - `pnpm test` 2,481. Full `pnpm e2e` 215 of 216: in one webhooks test, creating the project took 5.05 s

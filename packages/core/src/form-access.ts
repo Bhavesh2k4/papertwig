@@ -4,8 +4,9 @@
 // the visitor from filling in a form that will be refused.
 
 import type { FormDefinition } from "./form.ts";
+import type { PagePicture } from "./form-picture.ts";
 import { compactPhone, FORM_LIMITS, PREFILL_TYPES, type PrefillType } from "./form-rules.ts";
-import { hasFeature, PLANS, type PlanKey } from "./plans.ts";
+import { hasFeature, type PaidFeature, PLANS, type PlanKey } from "./plans.ts";
 
 export type FormSettings = NonNullable<FormDefinition["settings"]>;
 
@@ -27,6 +28,8 @@ export function settingsOf(def: FormDefinition) {
     badge: s.badge ?? true,
     anonymous: s.anonymous ?? false,
     loadingScreen: s.loadingScreen ?? false,
+    loadingImageId: s.loadingImageId,
+    saveAnswers: s.saveAnswers ?? true,
     notify: s.notify ?? false,
     thankYou: s.thankYou ?? {},
   };
@@ -172,13 +175,19 @@ export function withPlan(def: FormDefinition, plan: PlanKey): FormDefinition {
   const badge = PLANS[plan].badgeRemovable;
   const notify = hasFeature(plan, "responseAlert");
   const thankYou = hasFeature(plan, "thankYouEmail");
-  if (redirect && image && favicon && badge && notify && thankYou) return def;
+  const verify = hasFeature(plan, "verifyEmail");
+  const loader = hasFeature(plan, "ownLoader");
+  if (redirect && image && favicon && badge && notify && thankYou && verify && loader) return def;
+  const questions = verify
+    ? def.questions
+    : def.questions.map((q) => (q.type === "email" ? { ...q, verify: undefined } : q));
   const endings = def.endings?.map(({ redirect: r, ...e }) =>
     redirect && r ? { ...e, redirect: r } : e,
   );
   const settings = def.settings && {
     ...def.settings,
     badge: badge ? def.settings.badge : undefined,
+    loadingImageId: loader ? def.settings.loadingImageId : undefined,
     // These emails stop on a plan without them; what was set is kept for an upgrade.
     notify: notify ? def.settings.notify : undefined,
     thankYou: thankYou ? def.settings.thankYou : undefined,
@@ -188,7 +197,15 @@ export function withPlan(def: FormDefinition, plan: PlanKey): FormDefinition {
       faviconId: favicon ? def.settings.preview.faviconId : undefined,
     },
   };
-  return { ...def, ...(endings ? { endings } : {}), ...(settings ? { settings } : {}) };
+  return { ...def, questions, ...(endings ? { endings } : {}), ...(settings ? { settings } : {}) };
+}
+
+/**
+ * Whether a visitor's unfinished answers are kept in their browser, for when they come back
+ * (owner, 2026-12-25): on, unless the owner switched it off, on plans that have it.
+ */
+export function savesAnswers(def: FormDefinition, plan: PlanKey): boolean {
+  return hasFeature(plan, "savedAnswers") && (def.settings?.saveAnswers ?? true);
 }
 
 /** For the public page, whose source anyone can read: who gets which email is not on it. */
@@ -198,18 +215,36 @@ export function withoutEmails(def: FormDefinition): FormDefinition {
   return { ...def, settings };
 }
 
+type FormFeature = Extract<
+  PaidFeature,
+  "logo" | "redirect" | "previewImage" | "favicon" | "verifyEmail" | "ownLoader"
+>;
+
 /**
  * Paid features a definition uses that the plan does not have, with where they are, for
- * the publish check.
+ * the publish check. `live`: the version visitors see now. A logo or an ending's button already
+ * on it may stay (both were free until 2026-12-25); withPlan keeps them for the same reason.
  */
 export function paidFeaturesUsed(
   def: FormDefinition,
   plan: PlanKey,
-): { feature: "redirect" | "previewImage" | "favicon"; path: (string | number)[] }[] {
-  const out: { feature: "redirect" | "previewImage" | "favicon"; path: (string | number)[] }[] = [];
+  live?: FormDefinition | null,
+): { feature: FormFeature; path: (string | number)[] }[] {
+  const out: { feature: FormFeature; path: (string | number)[] }[] = [];
+  const logo = def.settings?.theme?.logoId;
+  if (logo && logo !== live?.settings?.theme?.logoId && !hasFeature(plan, "logo"))
+    out.push({ feature: "logo", path: ["settings", "theme", "logoId"] });
+  if (def.settings?.loadingScreen && def.settings.loadingImageId && !hasFeature(plan, "ownLoader"))
+    out.push({ feature: "ownLoader", path: ["settings", "loadingImageId"] });
+  def.questions.forEach((q, i) => {
+    if (q.type === "email" && q.verify && !hasFeature(plan, "verifyEmail"))
+      out.push({ feature: "verifyEmail", path: ["questions", i, "verify"] });
+  });
   def.endings?.forEach((e, i) => {
-    if (e.redirect && !hasFeature(plan, "redirect"))
-      out.push({ feature: "redirect", path: ["endings", i, "redirect"] });
+    if (hasFeature(plan, "redirect")) return;
+    if (e.redirect) out.push({ feature: "redirect", path: ["endings", i, "redirect"] });
+    if (e.button && !live?.endings?.some((x) => x.id === e.id && x.button))
+      out.push({ feature: "redirect", path: ["endings", i, "button"] });
   });
   const p = def.settings?.preview;
   if (p?.imageId && !hasFeature(plan, "previewImage"))
@@ -220,39 +255,55 @@ export function paidFeaturesUsed(
 }
 
 /**
- * Every picture the form shows, with its path: picture-choice options, ending covers, the
- * share image, the favicon and the logo. Publish checks each is one of the form's own uploads.
+ * Every picture the form shows, with its path: picture-choice options, pages' pictures, the
+ * share image, the favicon, the loading screen's, the logo and the one behind the form. Publish checks each is one of the form's own uploads.
  * Options without a picture yet come back with an empty id.
  */
 export function formPictures(
   def: FormDefinition,
 ): { imageId: string; path: (string | number)[] }[] {
-  const out = def.questions.flatMap((q, i) =>
-    q.type === "picture_choice"
-      ? q.options.map((o, j) => ({
-          imageId: o.imageId ?? "",
-          path: ["questions", i, "options", j, "imageId"],
-        }))
-      : [],
-  );
+  const out: { imageId: string; path: (string | number)[] }[] = [];
+  const page = (list: "questions" | "endings", i: number, picture: PagePicture | undefined) => {
+    if (picture) out.push({ imageId: picture.imageId, path: [list, i, "picture", "imageId"] });
+  };
+  if (def.welcome?.picture)
+    out.push({ imageId: def.welcome.picture.imageId, path: ["welcome", "picture", "imageId"] });
+  def.questions.forEach((q, i) => {
+    page("questions", i, q.picture);
+    if (q.type !== "picture_choice") return;
+    q.options.forEach((o, j) => {
+      out.push({ imageId: o.imageId ?? "", path: ["questions", i, "options", j, "imageId"] });
+    });
+  });
   def.endings?.forEach((e, i) => {
+    page("endings", i, e.picture);
     if (e.imageId) out.push({ imageId: e.imageId, path: ["endings", i, "imageId"] });
   });
   const p = def.settings?.preview;
   if (p?.imageId) out.push({ imageId: p.imageId, path: ["settings", "preview", "imageId"] });
   if (p?.faviconId) out.push({ imageId: p.faviconId, path: ["settings", "preview", "faviconId"] });
+  const loading = def.settings?.loadingImageId;
+  if (loading) out.push({ imageId: loading, path: ["settings", "loadingImageId"] });
   const logo = def.settings?.theme?.logoId;
   if (logo) out.push({ imageId: logo, path: ["settings", "theme", "logoId"] });
+  const behind = def.settings?.theme?.picture;
+  if (behind)
+    out.push({ imageId: behind.imageId, path: ["settings", "theme", "picture", "imageId"] });
   return out;
 }
 
 /** Share links for an ending's share buttons: plain links, no scripts from the networks. */
-export function shareLinks(url: string, title: string) {
+export function shareLinks(url: string, text: string) {
   const u = encodeURIComponent(url);
-  const t = encodeURIComponent(title);
+  const t = text ? `&text=${encodeURIComponent(text)}` : "";
   return [
-    { network: "X", href: `https://x.com/intent/post?url=${u}&text=${t}` },
-    { network: "LinkedIn", href: `https://www.linkedin.com/sharing/share-offsite/?url=${u}` },
+    { network: "X", href: `https://x.com/intent/post?url=${u}${t}` },
     { network: "Facebook", href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
+    {
+      network: "WhatsApp",
+      href: `https://wa.me/?text=${encodeURIComponent(text ? `${text}: ${url}` : url)}`,
+    },
+    // Last: it is a word among marks (share-mark.tsx).
+    { network: "LinkedIn", href: `https://www.linkedin.com/sharing/share-offsite/?url=${u}` },
   ];
 }

@@ -49,6 +49,28 @@ function tear(length: number, seed: number) {
 
 const WIDTH = 620;
 const TEAR = tear(WIDTH, 7);
+/** For a sheet as wide as the window: scaled up, the short edge would be cut off. */
+const WIDE = 2560;
+let wideTear: ReturnType<typeof tear> | undefined;
+
+/** The torn top edge of a sheet, 60px tall. */
+export function TornEdge({ className, wide = false }: { className?: string; wide?: boolean }) {
+  if (wide) wideTear ??= tear(WIDE, 7);
+  const edge = (wide && wideTear) || TEAR;
+  return (
+    <svg
+      className={className}
+      viewBox={`0 0 ${wide ? WIDE : WIDTH} 60`}
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+    >
+      <path d={edge.lip} className="torn-shade" />
+      <path d={edge.lip} className="torn-lip" />
+      <path d={edge.face} className="torn-crease" />
+      <path d={edge.face} className="torn-face" />
+    </svg>
+  );
+}
 
 /** The band across the card's top. `after` takes the word's place once `turned`. */
 export function TornBand({
@@ -89,17 +111,7 @@ export function TornBand({
           {after}
         </span>
       ) : null}
-      <svg
-        className="torn-tear"
-        viewBox={`0 0 ${WIDTH} 60`}
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-      >
-        <path d={TEAR.lip} className="torn-shade" />
-        <path d={TEAR.lip} className="torn-lip" />
-        <path d={TEAR.face} className="torn-crease" />
-        <path d={TEAR.face} className="torn-face" />
-      </svg>
+      <TornEdge className="torn-tear" />
     </div>
   );
 }

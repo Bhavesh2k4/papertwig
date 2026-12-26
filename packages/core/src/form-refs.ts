@@ -176,7 +176,14 @@ function apply(def: FormDefinition, pass: Pass): FormDefinition {
   const endings = def.endings?.map((e) =>
     clean({ ...e, title: text(e.title) || "Thank you!", body: text(e.body) || undefined }),
   );
-  return clean({ ...def, questions, endings, settings: emailPass(def.settings, pass) });
+  const welcome =
+    def.welcome &&
+    clean({
+      ...def.welcome,
+      title: text(def.welcome.title) || "Welcome",
+      body: text(def.welcome.body) || undefined,
+    });
+  return clean({ ...def, welcome, questions, endings, settings: emailPass(def.settings, pass) });
 }
 
 /** The thank-you email's subject and body; a subject left empty goes back to the template's. */

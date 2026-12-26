@@ -3,7 +3,7 @@
 import { type FormDefinition, type Layout, PrivacyAddress } from "@papertwig/core";
 import { setLayout, setSettings } from "@papertwig/core/form-edit";
 import { FORM_LIMITS as L } from "@papertwig/core/form-rules";
-import type { PlanKey } from "@papertwig/core/plans";
+import { hasFeature, type PlanKey } from "@papertwig/core/plans";
 import { NAME_MAX } from "@papertwig/core/project-rules";
 import { Input } from "@papertwig/ui/components/input";
 import { Switch } from "@papertwig/ui/components/switch";
@@ -11,9 +11,10 @@ import { cn } from "@papertwig/ui/lib/utils";
 import { type CSSProperties, type ReactNode, useId, useState } from "react";
 import type { Edit } from "./builder";
 import { FormSketch, LayoutPicture } from "./form-sketch";
+import { UploadRow } from "./picture-slot";
 import { type Items, type Part, settingItems } from "./settings-items";
 import { PagesSettings } from "./settings-pages";
-import { Tag, UpgradeTag } from "./upgrade-tag";
+import { UpgradeTag } from "./upgrade-tag";
 
 const LAYOUTS: [Layout, string][] = [
   ["steps", "One question at a time"],
@@ -42,6 +43,7 @@ export function GeneralSettings({
   const nameId = useId();
   const [lit, setLit] = useState<Part | null>(null);
   const items = settingItems(draft, edit, plan);
+  const ownLoader = hasFeature(plan, "ownLoader");
   const spot = { lit, onLit: setLit };
   const one =
     draft.layout === "steps"
@@ -77,7 +79,19 @@ export function GeneralSettings({
           <FormSketch draft={draft} items={items} lit={lit} />
         </div>
         <div className="relative @max-5xl:order-3">
-          <SwitchSpot part="loading" items={items} side="right" top={24} reach={24} {...spot} />
+          <SwitchSpot part="loading" items={items} side="right" top={24} reach={24} {...spot}>
+            {items.loading.on ? (
+              <UploadRow
+                label="Your logo"
+                // The sketch shows it.
+                thumbnail={false}
+                imageId={draft.settings?.loadingImageId}
+                onChange={(loadingImageId) => edit((d) => setSettings(d, { loadingImageId }))}
+                disabled={!ownLoader}
+                tag={ownLoader ? undefined : <UpgradeTag feature="your own loading logo" />}
+              />
+            ) : null}
+          </SwitchSpot>
           <Spot part="layout" side="right" top={134} reach={30} {...spot}>
             <LayoutPicker layout={draft.layout} onPick={(l) => edit((d) => setLayout(d, l))} />
           </Spot>
@@ -165,10 +179,13 @@ function Spot({
 function SwitchSpot({
   part,
   items,
+  children,
   ...spot
 }: Omit<Parameters<typeof Spot>[0], "children" | "part" | "rise"> & {
   part: keyof Items;
   items: Items;
+  /** What goes with it once it is on. */
+  children?: ReactNode;
 }) {
   const id = useId();
   const item = items[part];
@@ -179,7 +196,6 @@ function SwitchSpot({
           <label htmlFor={id} className={heading}>
             {item.label}
           </label>
-          {item.tag ? <Tag>{item.tag}</Tag> : null}
           {item.upgrade ? <UpgradeTag feature={item.upgrade} /> : null}
         </span>
         <Switch
@@ -197,6 +213,7 @@ function SwitchSpot({
           {item.note}
         </p>
       ) : null}
+      {children}
     </Spot>
   );
 }

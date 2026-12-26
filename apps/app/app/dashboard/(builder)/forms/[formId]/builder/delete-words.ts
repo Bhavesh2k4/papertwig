@@ -1,9 +1,20 @@
 // What the builder says before it deletes something rules use. It has to say what deleteItem
 // (core's form-edit) then does; delete-words.test.ts holds the two together.
 
-import type { FormDefinition } from "@papertwig/core";
+import type { FormDefinition, Question } from "@papertwig/core";
 
 const STAY = "stay, for you to fix before you publish.";
+
+export function questionGoes(draft: FormDefinition, { id, label }: Question): string {
+  const inText = JSON.stringify(draft).includes(`{{q:${id}}}`);
+  return [
+    `“${label}” goes.`,
+    `Rules that use its answer ${STAY}`,
+    inText ? "It's also taken out of your text." : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 
 export function endingGoes(
   draft: FormDefinition,

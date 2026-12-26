@@ -181,6 +181,42 @@ describe("board.verify_email handler", () => {
   });
 });
 
+describe("form.email_code handler", () => {
+  const code = {
+    email: "ada@example.test",
+    code: "012345",
+    formName: "Apply",
+    until: "2999-01-01T00:00:00.000Z",
+  };
+  const theirs = (data: unknown, workspaceId: string | null = "ws_a"): OutboxJob => ({
+    ...job(data),
+    topic: "form.email_code",
+    workspaceId,
+  });
+  const handlerWith = (result: SendResult) => {
+    const send = vi.fn(async () => result);
+    const handlers = createHandlers({ ...deps, send, from: "Papertwig <f@x.test>" });
+    return { send, handle: (j: OutboxJob) => handlers["form.email_code"](j, tx) };
+  };
+
+  it("sends the code keyed by the job", async () => {
+    const { send, handle } = handlerWith({ ok: true });
+    await handle(theirs(code));
+    const [message, key] = send.mock.calls[0] as unknown as [Record<string, string>, string];
+    expect(message.to).toBe(code.email);
+    expect(message.subject).toBe("012345 is your code for Apply");
+    expect(key).toBe("email-code/0190a000-0000-7000-8000-000000000001");
+  });
+
+  it("sends nothing once the code stopped working, or for a malformed job", async () => {
+    const { send, handle } = handlerWith({ ok: true });
+    await handle(theirs({ ...code, until: "2020-01-01T00:00:00.000Z" }));
+    await expect(handle(theirs({ ...code, code: "12" }))).rejects.toBeInstanceOf(PermanentError);
+    await expect(handle(theirs(code, null))).rejects.toBeInstanceOf(PermanentError);
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
 describe("waitlist.verify_email handler", () => {
   afterEach(() => vi.restoreAllMocks());
   const signup = {

@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 // Cloudflare Turnstile's widget (Phase 3 slice 7), drawn explicitly after React mounts its
 // box: implicit rendering raced hydration in the Phase 0 spike (DECISIONS, Phase 0 slice
-// 5). The script loads only on a form's last page. Its token goes to `onToken`; a token
+// 5). The script loads only on a form's last page, or on one that emails a code. Its token goes to `onToken`; a token
 // works once, so the parent calls the `reset` it is given after a failed send.
 // Docs: https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/
 

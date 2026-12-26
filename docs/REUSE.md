@@ -33,7 +33,7 @@ Run each command from the app that needs it and follow its current docs.
 | Date question | shadcn calendar (`react-day-picker`) | MIT |
 | Signature pad | `signature_pad` | MIT |
 | Logic map (builder only) | Our own HTML and SVG (`@xyflow/react` removed 2026-12-12, DECISIONS) | |
-| Form fonts, self-hosted | `@fontsource-variable/*` (fonts under OFL; dm-sans, space-grotesk, nunito, lora, playfair-display 5.3.1 and fraunces 5.3.2 installed in `packages/ui` 2026-12-14, `form-fonts.css`) | OFL-1.1 |
+| Form fonts, self-hosted | `@fontsource-variable/*` (fonts under OFL; dm-sans, space-grotesk, nunito, lora, playfair-display 5.3.1 and fraunces 5.3.2 installed in `packages/ui` 2026-12-14; outfit, montserrat, caveat, jetbrains-mono 5.3.1 and manrope, source-serif-4 5.3.2 on 2026-12-25, `form-fonts.css`) | OFL-1.1 |
 | URL state | `nuqs` | MIT |
 | Rich text in the thank-you email | `@tiptap/react`, `core`, `pm`, `starter-kit`, `extension-mention`, `suggestion` (3.35.3 installed in `apps/app` 2026-12-25; loaded only for that editor) | MIT |
 | Markdown editor | A plain textarea with a Preview tab (Phase 7 slice 6, owner 2026-12-22); `@mdxeditor/editor` not used: a large client bundle for a few posts a month | |

@@ -1,26 +1,26 @@
 "use client";
 
 import type { Question } from "@papertwig/core";
-import { nextId } from "@papertwig/core/form-edit";
 import {
   ADDRESS_PARTS,
   CONTACT_PARTS,
   FILE_KINDS,
   FORM_LIMITS as L,
   MAX_FILE_BYTES,
+  NPS_ENDS,
+  PLACEHOLDERS,
+  RATING_ICONS,
 } from "@papertwig/core/form-rules";
-import { Button } from "@papertwig/ui/components/button";
+import type { FormKind } from "@papertwig/core/form-templates";
+import { hasFeature, type PlanKey } from "@papertwig/core/plans";
 import { Checkbox } from "@papertwig/ui/components/checkbox";
 import { Label } from "@papertwig/ui/components/label";
-import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
+import { COUNTRIES } from "@papertwig/ui/countries";
 import { useId } from "react";
 import { Group, NumberField, panelLabel, SelectField, SwitchField, TextField } from "./controls";
-import { PictureSlot } from "./picture-slot";
+import { OptionsEditor } from "./options-editor";
 import type { Update } from "./question-settings";
-import { Tag } from "./upgrade-tag";
-
-/** An option, row or column; picture-choice options also have their picture's upload id. */
-type Option = { id: string; label: string; imageId?: string };
+import { UpgradeTag } from "./upgrade-tag";
 
 const PART_NAMES: Record<string, string> = {
   line1: "Address line 1",
@@ -36,46 +36,218 @@ const PART_NAMES: Record<string, string> = {
 const KIND_NAMES = { image: "Images", pdf: "PDF", document: "Office documents" } as const;
 const MB = 1024 * 1024;
 
+/** What the empty answer box shows. Cleared, it is the standard one again. */
+function PlaceholderField({
+  question: q,
+  update,
+}: {
+  question: Extract<Question, { type: keyof typeof PLACEHOLDERS }>;
+  update: Update;
+}) {
+  return (
+    <TextField
+      label="Placeholder"
+      value={q.placeholder ?? ""}
+      maxLength={L.placeholderChars}
+      placeholder={PLACEHOLDERS[q.type]}
+      onChange={(v) => update({ placeholder: v.trim() === "" ? undefined : v })}
+    />
+  );
+}
+
+const COUNTRY_OPTIONS = COUNTRIES.map((c) => (
+  <option key={c.value} value={c.value}>
+    {c.label}
+  </option>
+));
+
+/** The country a phone number starts on. */
+function CountryField({ value, update }: { value: string | undefined; update: Update }) {
+  return (
+    <SelectField
+      label="Starting country"
+      value={value ?? ""}
+      onChange={(v) => update({ country: v || undefined })}
+      hint="The country code already picked. Visitors can change it."
+    >
+      <option value="">Visitor’s own</option>
+      {COUNTRY_OPTIONS}
+    </SelectField>
+  );
+}
+
+function UnitField({ value, update }: { value: string | undefined; update: Update }) {
+  return (
+    <TextField
+      inline
+      label="Unit"
+      placeholder="None"
+      value={value ?? ""}
+      maxLength={L.unitChars}
+      onChange={(v) => update({ unit: v.trim() === "" ? undefined : v })}
+      hint="Shown with the number, like ₹, kg or %. Thousands then get a comma."
+    />
+  );
+}
+
+/** The words under a scale's two ends. */
+function EndFields({
+  question: q,
+  standard = ["Optional", "Optional"],
+  update,
+}: {
+  question: { startLabel?: string; endLabel?: string };
+  standard?: readonly [string, string];
+  update: Update;
+}) {
+  return (
+    <>
+      <TextField
+        inline
+        label="Low end label"
+        placeholder={standard[0]}
+        value={q.startLabel ?? ""}
+        maxLength={L.optionChars}
+        onChange={(v) => update({ startLabel: v === "" ? undefined : v })}
+      />
+      <TextField
+        inline
+        label="High end label"
+        placeholder={standard[1]}
+        value={q.endLabel ?? ""}
+        maxLength={L.optionChars}
+        onChange={(v) => update({ endLabel: v === "" ? undefined : v })}
+      />
+    </>
+  );
+}
+
+function PickFields({
+  question: q,
+  update,
+}: {
+  question: { minPicks?: number; maxPicks?: number };
+  update: Update;
+}) {
+  return (
+    <>
+      <NumberField
+        label="Fewest picks"
+        optional
+        min={1}
+        value={q.minPicks}
+        onChange={(minPicks) => update({ minPicks })}
+      />
+      <NumberField
+        label="Most picks"
+        optional
+        min={1}
+        value={q.maxPicks}
+        onChange={(maxPicks) => update({ maxPicks })}
+      />
+    </>
+  );
+}
+
+function ExtraFields({
+  question: q,
+  update,
+}: {
+  question: { other?: true; shuffle?: true };
+  update: Update;
+}) {
+  return (
+    <>
+      <SwitchField
+        label="“Other”"
+        checked={q.other === true}
+        onChange={(on) => update({ other: on || undefined })}
+        hint="A last choice where visitors type their own answer."
+      />
+      <SwitchField
+        label="Random order"
+        checked={q.shuffle === true}
+        onChange={(on) => update({ shuffle: on || undefined })}
+        hint="Each visitor sees the choices in a different order. “Other” stays last."
+      />
+    </>
+  );
+}
+
+const SHAPES = { star: "Stars", heart: "Hearts", thumb: "Thumbs" } as const;
+
 // Settings that only some question types have. The server checks each against the
 // type's schema on save. Simple types give rows for the panel's first section; list
 // editors (options, rows, parts) are sections of their own (question-settings.tsx).
-export function TypeSettings({ question: q, update }: { question: Question; update: Update }) {
+export function TypeSettings({
+  question: q,
+  update,
+  plan,
+  kind,
+}: {
+  question: Question;
+  update: Update;
+  plan: PlanKey;
+  kind: FormKind;
+}) {
+  const canVerify = hasFeature(plan, "verifyEmail");
   switch (q.type) {
     case "short_text":
-    case "long_text":
+    case "long_text": {
+      const most = q.type === "short_text" ? L.shortAnswerChars : L.longAnswerChars;
       return (
-        <NumberField
-          label="Most characters"
-          optional
-          min={1}
-          max={q.type === "short_text" ? L.shortAnswerChars : L.longAnswerChars}
-          value={q.maxLength}
-          onChange={(maxLength) => update({ maxLength })}
-          hint="Leave empty for the standard limit."
-        />
+        <>
+          <PlaceholderField question={q} update={update} />
+          <NumberField
+            label="Fewest characters"
+            optional
+            min={1}
+            max={q.maxLength ?? most}
+            value={q.minLength}
+            onChange={(minLength) => update({ minLength })}
+          />
+          <NumberField
+            label="Most characters"
+            optional
+            min={1}
+            max={most}
+            value={q.maxLength}
+            onChange={(maxLength) => update({ maxLength })}
+            hint="Visitors see a count as they type, like 12 / 50."
+          />
+        </>
       );
+    }
     case "email":
       return (
         <>
+          <PlaceholderField question={q} update={update} />
           <SwitchField
             label="Only business emails"
             checked={q.businessOnly === true}
             onChange={(b) => update({ businessOnly: b || undefined })}
             hint="Blocks Gmail, Yahoo and other personal addresses."
           />
-          <SwitchField
-            label="Verify email"
-            tag={<Tag>Coming soon</Tag>}
-            checked={false}
-            disabled
-            onChange={() => {}}
-            hint="Sends a one-time code before they can continue."
-          />
+          {/* A waitlist already confirms by a link it emails; one switched on can still go off. */}
+          {kind === "waitlist" && !q.verify ? null : (
+            <SwitchField
+              label="Verify email"
+              tag={canVerify ? undefined : <UpgradeTag feature="verifying emails" />}
+              checked={q.verify === true}
+              disabled={!canVerify && !q.verify}
+              onChange={(v) => update({ verify: v || undefined })}
+              hint="Emails them a 6-digit code to type before they can continue."
+            />
+          )}
         </>
       );
+    case "phone":
+      return <CountryField value={q.country} update={update} />;
     case "number":
       return (
         <>
+          <PlaceholderField question={q} update={update} />
+          <UnitField value={q.unit} update={update} />
           <NumberField label="Lowest" optional value={q.min} onChange={(min) => update({ min })} />
           <NumberField label="Highest" optional value={q.max} onChange={(max) => update({ max })} />
           <SwitchField
@@ -90,6 +262,16 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
         <>
           <DateField label="Earliest" value={q.min} onChange={(min) => update({ min })} />
           <DateField label="Latest" value={q.max} onChange={(max) => update({ max })} />
+          <SwitchField
+            label="Block past days"
+            checked={q.noPast === true}
+            onChange={(on) => update({ noPast: on || undefined })}
+          />
+          <SwitchField
+            label="Block weekends"
+            checked={q.noWeekends === true}
+            onChange={(on) => update({ noWeekends: on || undefined })}
+          />
         </>
       );
     case "address":
@@ -115,10 +297,27 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
               <option value="required">Required</option>
             </SelectField>
           ))}
+          {q.type === "contact" && q.parts.phone ? (
+            <CountryField value={q.country} update={update} />
+          ) : null}
         </Group>
       );
     }
     case "single_choice":
+      return (
+        <>
+          <OptionsEditor
+            title="Options"
+            items={q.options}
+            min={1}
+            max={L.options}
+            onChange={(options) => update({ options })}
+          />
+          <Group>
+            <ExtraFields question={q} update={update} />
+          </Group>
+        </>
+      );
     case "dropdown":
     case "ranking":
       return (
@@ -126,13 +325,7 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
           title="Options"
           items={q.options}
           min={q.type === "ranking" ? 2 : 1}
-          max={
-            q.type === "dropdown"
-              ? L.dropdownOptions
-              : q.type === "ranking"
-                ? L.rankingOptions
-                : L.options
-          }
+          max={q.type === "dropdown" ? L.dropdownOptions : L.rankingOptions}
           onChange={(options) => update({ options })}
         />
       );
@@ -146,21 +339,9 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
             max={L.options}
             onChange={(options) => update({ options })}
           />
-          <Group title="Picks">
-            <NumberField
-              label="Fewest picks"
-              optional
-              min={1}
-              value={q.minPicks}
-              onChange={(minPicks) => update({ minPicks })}
-            />
-            <NumberField
-              label="Most picks"
-              optional
-              min={1}
-              value={q.maxPicks}
-              onChange={(maxPicks) => update({ maxPicks })}
-            />
+          <Group>
+            <ExtraFields question={q} update={update} />
+            <PickFields question={q} update={update} />
           </Group>
         </>
       );
@@ -175,29 +356,52 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
             pictures
             onChange={(options) => update({ options })}
           />
-          <Group title="Picks">
+          <Group>
             <SwitchField
               label="Several picks"
               checked={q.multiple}
               onChange={(multiple) => update({ multiple })}
             />
+            {q.multiple ? <PickFields question={q} update={update} /> : null}
+            <SwitchField
+              label="Large pictures"
+              checked={q.size === "large"}
+              onChange={(on) => update({ size: on ? "large" : undefined })}
+            />
           </Group>
         </>
       );
-    case "rating":
+    case "rating": {
+      const shape = q.icon ?? "star";
       return (
-        <SelectField
-          label="Stars"
-          value={String(q.scale)}
-          onChange={(v) => update({ scale: Number(v) })}
-        >
-          {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </SelectField>
+        <>
+          <SelectField
+            label="Shape"
+            value={shape}
+            onChange={(v) => update({ icon: RATING_ICONS.find((i) => i === v) })}
+          >
+            {(["star", ...RATING_ICONS] as const).map((i) => (
+              <option key={i} value={i}>
+                {SHAPES[i]}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label={SHAPES[shape]}
+            value={String(q.scale)}
+            onChange={(v) => update({ scale: Number(v) })}
+          >
+            {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </SelectField>
+        </>
       );
+    }
+    case "nps":
+      return <EndFields question={q} standard={NPS_ENDS} update={update} />;
     case "opinion_scale":
       return (
         <>
@@ -220,22 +424,7 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
               </option>
             ))}
           </SelectField>
-          <TextField
-            inline
-            label="Low end label"
-            placeholder="Optional"
-            value={q.startLabel ?? ""}
-            maxLength={L.optionChars}
-            onChange={(v) => update({ startLabel: v === "" ? undefined : v })}
-          />
-          <TextField
-            inline
-            label="High end label"
-            placeholder="Optional"
-            value={q.endLabel ?? ""}
-            maxLength={L.optionChars}
-            onChange={(v) => update({ endLabel: v === "" ? undefined : v })}
-          />
+          <EndFields question={q} update={update} />
         </>
       );
     case "slider":
@@ -251,6 +440,7 @@ export function TypeSettings({ question: q, update }: { question: Question; upda
             value={q.max}
             onChange={(max) => max !== undefined && update({ max })}
           />
+          <UnitField value={q.unit} update={update} />
           <NumberField
             label="Step"
             value={q.step}
@@ -370,146 +560,5 @@ function KindsField({
         );
       })}
     </fieldset>
-  );
-}
-
-/**
- * Options, rows or columns: rename, add, remove (down to `min`) and reorder with buttons.
- * With `pictures`, each option also has a picture to upload (picture choice).
- */
-function OptionsEditor({
-  title,
-  items,
-  min,
-  max,
-  pictures = false,
-  onChange,
-}: {
-  title: string;
-  items: Option[];
-  min: number;
-  max: number;
-  pictures?: boolean;
-  onChange: (items: Option[]) => void;
-}) {
-  const one = title === "Options" ? "option" : title === "Rows" ? "row" : "column";
-  const set = (k: number, label: string) =>
-    onChange(items.map((o, j) => (j === k ? { ...o, label } : o)));
-  // By id, not position: an upload can finish after the owner has moved or removed options.
-  const setImage = (id: string, imageId: string) =>
-    onChange(items.map((o) => (o.id === id ? { ...o, imageId } : o)));
-  const swap = (a: number, b: number) => {
-    const next = [...items];
-    const [x, y] = [next[a], next[b]];
-    if (!x || !y) return;
-    next[a] = y;
-    next[b] = x;
-    onChange(next);
-  };
-  return (
-    <Group title={title === "Options" ? "Choices" : title}>
-      <ol className="grid gap-1.5">
-        {items.map((o, k) => (
-          <li key={o.id} className="flex items-center gap-1">
-            {title !== "Rows" ? (
-              <span
-                aria-hidden
-                className="w-[18px] shrink-0 text-xs font-semibold text-subtle-foreground"
-              >
-                {k < 26 ? String.fromCharCode(65 + k) : k + 1}
-              </span>
-            ) : null}
-            {pictures ? (
-              <PictureSlot
-                label={`${title.slice(0, -1)} ${k + 1}`}
-                imageId={o.imageId}
-                onUploaded={(imageId) => setImage(o.id, imageId)}
-              />
-            ) : null}
-            <OptionInput
-              label={`${title.slice(0, -1)} ${k + 1}`}
-              value={o.label}
-              onChange={(v) => set(k, v)}
-            />
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              className="text-muted-foreground"
-              aria-label={`Move ${one} ${k + 1} up`}
-              disabled={k === 0}
-              onClick={() => swap(k, k - 1)}
-            >
-              <ArrowUpIcon className="size-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              className="text-muted-foreground"
-              aria-label={`Move ${one} ${k + 1} down`}
-              disabled={k === items.length - 1}
-              onClick={() => swap(k, k + 1)}
-            >
-              <ArrowDownIcon className="size-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              className="text-muted-foreground"
-              aria-label={`Remove ${one} ${k + 1}`}
-              disabled={items.length <= min}
-              onClick={() => onChange(items.filter((_, j) => j !== k))}
-            >
-              <XIcon className="size-3.5" />
-            </Button>
-          </li>
-        ))}
-      </ol>
-      <Button
-        variant="link"
-        className="mt-1 h-8 justify-self-start px-0 text-[0.8125rem] font-semibold text-foreground"
-        disabled={items.length >= max}
-        onClick={() =>
-          onChange([
-            ...items,
-            {
-              id: nextId(
-                "o",
-                items.map((o) => o.id),
-              ),
-              label: `New ${one}`,
-            },
-          ])
-        }
-      >
-        <PlusIcon aria-hidden className="size-3.5" /> Add {one === "option" ? "choice" : one}
-      </Button>
-    </Group>
-  );
-}
-
-function OptionInput({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="min-w-0 flex-1">
-      <Label htmlFor={id} className="sr-only">
-        {label}
-      </Label>
-      <input
-        id={id}
-        value={value}
-        maxLength={L.optionChars}
-        aria-invalid={value.trim() === "" ? true : undefined}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-9 w-full min-w-0 rounded-lg border border-input/50 bg-card px-2.5 text-[0.8125rem] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive pointer-coarse:h-11"
-      />
-    </div>
   );
 }

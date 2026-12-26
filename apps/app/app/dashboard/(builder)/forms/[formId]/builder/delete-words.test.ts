@@ -1,7 +1,7 @@
 import type { FormDefinition, Rule } from "@papertwig/core";
-import { deleteItem } from "@papertwig/core/form-edit";
+import { deleteItem, deleteQuestion } from "@papertwig/core/form-edit";
 import { describe, expect, it } from "vitest";
-import { endingGoes, itemGoes } from "./delete-words";
+import { endingGoes, itemGoes, questionGoes } from "./delete-words";
 
 const yes: Rule["when"] = {
   match: "all",
@@ -44,6 +44,23 @@ describe("what deleting an ending says, and does", () => {
 
   it("says nothing about rules when none leads there", () => {
     expect(say(leads([{ when: yes, jump: { question: "b" } }], ["Bye"])).says).toBe("“Bye” goes.");
+  });
+});
+
+describe("what deleting a question says, and does", () => {
+  const say = (def: FormDefinition) => {
+    const [first] = def.questions;
+    if (!first) throw new Error("a question");
+    return { says: questionGoes(def, first), left: deleteQuestion(def, "a") };
+  };
+  const goes = "“A” goes. Rules that use its answer stay, for you to fix before you publish.";
+
+  it("says so when its answer is also taken out of text", () => {
+    const { says, left } = say(leads([], ["Thanks {{q:a}}"]));
+    expect(says).toBe(`${goes} It's also taken out of your text.`);
+    expect(left.endings?.[0]?.title).toBe("Thanks");
+    // Another question's answer in the text is not this one's.
+    expect(say(leads([], ["Thanks {{q:b}}"])).says).toBe(goes);
   });
 });
 

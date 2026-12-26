@@ -8,7 +8,6 @@ import { Input } from "@papertwig/ui/components/input";
 import { cn } from "@papertwig/ui/lib/utils";
 import type { Edit } from "./builder";
 import { Group, panelLabel, Split, SwitchField } from "./controls";
-import { CoverDrop } from "./picture-slot";
 import { UpgradeTag } from "./upgrade-tag";
 
 type Ending = NonNullable<FormDefinition["endings"]>[number];
@@ -22,8 +21,8 @@ const AFTER: [After, string][] = [
 const box = "h-9 rounded-lg border-input/50 px-2.5 text-[0.8125rem] md:text-[0.8125rem]";
 
 // An ending's panel (owner's builder mockups): what happens after it (nothing, a button or
-// a redirect, paid plans), confetti and share buttons, a cover picture, and whether it is the
-// default. The title and text are edited in the preview.
+// a redirect, both on paid plans), confetti and share buttons, and whether it is the default. The
+// title, text and picture are edited in the preview.
 export function EndingSettings({
   draft,
   ending: e,
@@ -50,7 +49,7 @@ export function EndingSettings({
   const endings = draft.endings ?? [];
   const index = endings.findIndex((x) => x.id === e.id);
   const after: After = e.redirect !== undefined ? "redirect" : e.button ? "button" : "nothing";
-  const canRedirect = hasFeature(plan, "redirect");
+  const canSend = hasFeature(plan, "redirect");
 
   const choose = (to: After) => {
     if (to === "nothing") update({ button: undefined, redirect: undefined });
@@ -68,7 +67,7 @@ export function EndingSettings({
         <legend className={cn("mb-2", panelLabel)}>After submitting</legend>
         <div className="flex gap-0.5 rounded-[9px] border border-border bg-card p-[3px]">
           {AFTER.map(([value, label]) => {
-            const locked = value === "redirect" && !canRedirect && after !== "redirect";
+            const locked = value !== "nothing" && !canSend && after !== value;
             return (
               <button
                 key={value}
@@ -86,9 +85,10 @@ export function EndingSettings({
             );
           })}
         </div>
-        {canRedirect ? null : (
+        {canSend ? null : (
           <p className="text-xs text-subtle-foreground">
-            Redirect needs a paid plan. <UpgradeTag feature="redirect" inline />
+            A button or redirect needs a paid plan.{" "}
+            <UpgradeTag feature="a button or redirect" inline />
           </p>
         )}
       </fieldset>
@@ -145,16 +145,7 @@ export function EndingSettings({
         label="Share buttons"
         checked={e.share === true}
         onChange={(c) => update({ share: c || undefined })}
-        hint="Lets people share your form on X, LinkedIn and Facebook."
-      />
-    </Group>
-  );
-  const cover = (
-    <Group title="Cover image">
-      <CoverDrop
-        label="Cover image"
-        imageId={e.imageId}
-        onChange={(imageId) => update({ imageId })}
+        hint="Lets people share your form on X, Facebook, WhatsApp and LinkedIn."
       />
     </Group>
   );
@@ -178,18 +169,12 @@ export function EndingSettings({
           {toggles}
         </>
       }
-      right={
-        <>
-          {cover}
-          {isDefault}
-        </>
-      }
+      right={isDefault}
     />
   ) : (
     <div>
       {afterIt}
       {toggles}
-      {cover}
       {isDefault}
     </div>
   );

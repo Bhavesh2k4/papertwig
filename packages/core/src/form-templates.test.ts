@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { FormDefinition } from "./form.ts";
-import { emptyForm } from "./form-edit.ts";
 import { CreateFormInput } from "./form-meta.ts";
 import { publishProblems } from "./form-publish.ts";
 import { FORM_TEMPLATES, templateForm } from "./form-templates.ts";
@@ -18,8 +17,12 @@ describe("templateForm", () => {
     for (const plan of plans) expect(publishProblems(draft, "waitlist", plan)).toEqual([]);
   });
 
-  it("blank is an empty form of kind form", () => {
-    expect(templateForm("blank")).toEqual({ kind: "form", draft: emptyForm() });
+  it("blank starts with one question and one thank-you page, and publishes as it is", () => {
+    const { kind, draft } = templateForm("blank");
+    expect(kind).toBe("form");
+    expect(draft.questions).toHaveLength(1);
+    expect(draft.endings).toHaveLength(1);
+    for (const plan of plans) expect(publishProblems(draft, "contact", plan)).toEqual([]);
   });
 
   it("waitlist asks for the email first, required, then an optional name", () => {

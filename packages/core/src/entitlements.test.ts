@@ -96,13 +96,18 @@ describe("plans", () => {
 
   it("Free has none of the paid features, Starter and Pro all of them", () => {
     // Form passwords and QR designs are on every plan, so they are not in this list (owner,
-    // 2026-12-23); an email on every response is paid again (owner, 2026-12-24).
+    // 2026-12-23); an email on every response is paid again (owner, 2026-12-24),
+    // and so is a form's logo (owner, 2026-12-25).
     expect(PAID_FEATURES).toEqual([
+      "logo",
       "redirect",
       "previewImage",
       "favicon",
+      "savedAnswers",
       "responseAlert",
       "thankYouEmail",
+      "verifyEmail",
+      "ownLoader",
       "shippedEmails",
       "feedbackDigest",
       "mcp",

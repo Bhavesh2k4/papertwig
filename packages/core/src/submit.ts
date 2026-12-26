@@ -29,6 +29,8 @@ export const SubmitBody = z.object({
   website: z.string().max(1000).optional(),
   /** A waitlist link's `?ref=` (Phase 4 slice 3), read by core readRefCode; bad is ignored. */
   ref: z.string().max(REF_INPUT_MAX).optional(),
+  /** Email questions confirmed with a code (email-code.ts): question id to the code's row. */
+  confirmed: z.record(z.string().max(64), z.uuid()).optional(),
 });
 export type SubmitBody = z.infer<typeof SubmitBody>;
 

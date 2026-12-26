@@ -306,6 +306,7 @@ describe("a mail failure through the outbox", () => {
       "snapshot.delete": none,
       "files.delete": none,
       "waitlist.verify_email": none,
+      "form.email_code": none,
       "waitlist.positions": none,
       "webhook.fanout": none,
       "domain.check": none,

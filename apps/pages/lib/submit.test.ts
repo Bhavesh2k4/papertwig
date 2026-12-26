@@ -1,8 +1,9 @@
 import { FormDefinition, importSealKey } from "@papertwig/core";
 import { AVAILABILITY_MESSAGES, answeredCookie, unlockCookie } from "@papertwig/core/form-access";
 import { hashPassword, unlockToken } from "@papertwig/core/form-password";
+import { UNCONFIRMED_MESSAGE } from "@papertwig/core/form-rules";
 import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
-import { PLANS } from "@papertwig/core/plans";
+import { PLANS, type PlanKey } from "@papertwig/core/plans";
 import { SUBMIT_BODY_BYTES, SUBMIT_ERRORS } from "@papertwig/core/submit";
 import { hashVerifyToken } from "@papertwig/core/waitlist";
 import type {
@@ -76,7 +77,8 @@ function deps(over: Partial<SubmitDeps> = {}) {
     findTarget: vi.fn(async (): Promise<SubmitTarget | null> => target),
     exists: vi.fn(async () => false),
     verify: vi.fn(async () => ({ ok: true }) as const),
-    plan: vi.fn(async () => "free" as const),
+    plan: vi.fn(async (): Promise<PlanKey> => "free"),
+    confirmed: vi.fn(async () => true),
     store: vi.fn(
       async (): Promise<StoreSubmissionResult> => ({
         ok: true,
@@ -731,5 +733,65 @@ describe("handleSubmit counts completions (form analytics)", () => {
     const invalid = deps();
     await handleSubmit(request({ ...valid, answers: { skip: "no" } }), invalid);
     expect(invalid.completed).not.toHaveBeenCalled();
+  });
+});
+
+describe("an email that needs its code", () => {
+  const CODE = "0193b0a0-0000-7000-8000-0000000000d1";
+  const asks: SubmitTarget = {
+    ...target,
+    schema: FormDefinition.parse({
+      layout: "single",
+      questions: [
+        {
+          id: "skip",
+          type: "single_choice",
+          label: "Skip?",
+          required: true,
+          options: [
+            { id: "yes", label: "Yes" },
+            { id: "no", label: "No" },
+          ],
+          rules: [
+            {
+              when: {
+                match: "all",
+                conditions: [{ left: { answer: "skip" }, op: "any_of", value: ["yes"] }],
+              },
+              jump: { question: "last" },
+            },
+          ],
+        },
+        { id: "mail", type: "email", label: "Email", required: false, verify: true },
+        { id: "last", type: "short_text", label: "Last", required: false },
+      ],
+    }),
+  };
+  const paid = (over: Partial<SubmitDeps> = {}) =>
+    deps({ findTarget: async () => asks, plan: async () => "starter", ...over });
+  const send = (d: SubmitDeps, answers: object, confirmed?: object) =>
+    handleSubmit(request({ ...valid, answers, confirmed }), d).then(json);
+  const answered = { skip: "no", mail: "Ada@Example.com" };
+
+  it("is refused without a code, before the bot check is used up", async () => {
+    const d = paid();
+    const res = await send(d, answered);
+    expect(res).toMatchObject({ status: 400, body: { problems: { mail: UNCONFIRMED_MESSAGE } } });
+    expect(d.verify).not.toHaveBeenCalled();
+    expect(d.store).not.toHaveBeenCalled();
+  });
+
+  it("is refused when the code was for another address, and taken when it was for this one", async () => {
+    const wrong = paid({ confirmed: vi.fn(async () => false) });
+    expect((await send(wrong, answered, { mail: CODE })).status).toBe(400);
+    const right = paid({ confirmed: vi.fn(async () => true) });
+    expect((await send(right, answered, { mail: CODE })).status).toBe(201);
+    expect(right.confirmed).toHaveBeenCalledWith(asks, CODE, "ada@example.com", NOW);
+  });
+
+  it("asks for nothing when left empty, skipped, or on the Free plan", async () => {
+    expect((await send(paid(), { skip: "no" })).status).toBe(201);
+    expect((await send(paid(), { ...answered, skip: "yes" })).status).toBe(201);
+    expect((await send(paid({ plan: async () => "free" }), answered)).status).toBe(201);
   });
 });

@@ -5,7 +5,7 @@ import { TYPE_NAMES } from "@papertwig/core/form-edit";
 import { FORM_LIMITS } from "@papertwig/core/form-rules";
 import { Button } from "@papertwig/ui/components/button";
 import { cn } from "@papertwig/ui/lib/utils";
-import { CheckIcon, ChevronUpIcon } from "lucide-react";
+import { CheckIcon, ChevronUpIcon, HandIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AddQuestion } from "./add-question";
 import { grab, type Item, idOf, items, type NarrowProps, sheet, Tile } from "./narrow-build";
@@ -20,6 +20,7 @@ function detail(item: Item, draft: FormDefinition): string {
       item.e.redirect !== undefined ? "Redirect" : item.e.button ? "Button" : "No button";
     return first ? `Default · ${after}` : after;
   }
+  if (item.kind === "welcome") return "Before the first question";
   const q = item.q;
   const parts = [q.required ? "Required" : "Optional"];
   if ("options" in q && Array.isArray(q.options))
@@ -41,7 +42,9 @@ export function PhoneBuild(props: NarrowProps) {
       ? `question ${draft.questions.indexOf(item.q) + 1}`
       : item?.kind === "ending"
         ? `ending ${(draft.endings ?? []).indexOf(item.e) + 1}`
-        : "";
+        : item
+          ? "welcome page"
+          : "";
   const editButton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
   const opened = useRef(false);
@@ -68,11 +71,19 @@ export function PhoneBuild(props: NarrowProps) {
               label={
                 i.kind === "question"
                   ? `Question ${n}, ${TYPE_NAMES[i.q.type]}: ${i.q.label}`
-                  : `Ending ${(draft.endings ?? []).indexOf(i.e) + 1}: ${i.e.title}`
+                  : i.kind === "ending"
+                    ? `Ending ${(draft.endings ?? []).indexOf(i.e) + 1}: ${i.e.title}`
+                    : `Welcome page: ${i.w.title}`
               }
               onClick={() => onSelect({ kind: i.kind, id })}
             >
-              {i.kind === "question" ? n : <CheckIcon aria-hidden className="size-3.5" />}
+              {i.kind === "question" ? (
+                n
+              ) : i.kind === "ending" ? (
+                <CheckIcon aria-hidden className="size-3.5" />
+              ) : (
+                <HandIcon aria-hidden className="size-3.5" />
+              )}
             </Chip>
           );
         })}
@@ -117,7 +128,11 @@ export function PhoneBuild(props: NarrowProps) {
                 <Tile item={item} size="md" />
                 <p className="grid min-w-0 leading-tight">
                   <span className="truncate text-sm font-semibold">
-                    {item.kind === "question" ? TYPE_NAMES[item.q.type] : item.e.title}
+                    {item.kind === "question"
+                      ? TYPE_NAMES[item.q.type]
+                      : item.kind === "ending"
+                        ? item.e.title
+                        : item.w.title}
                   </span>
                   <span className="truncate text-xs text-subtle-foreground">
                     {detail(item, draft)}

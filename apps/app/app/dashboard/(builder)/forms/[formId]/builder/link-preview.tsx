@@ -179,6 +179,7 @@ function LinkCard({
     <div className="overflow-hidden rounded-sm border border-border bg-card">
       {image ? (
         <img
+          crossOrigin="anonymous"
           src={image}
           alt="Shown with the link"
           className="aspect-[1200/630] w-full border-b border-border object-cover"
@@ -212,7 +213,12 @@ function BrowserTab({
       <div className="px-2 pt-2">
         <div className="flex h-8 w-fit max-w-[210px] items-center gap-2 rounded-t-sm border border-b-0 border-border bg-card px-3 text-xs">
           {favicon ? (
-            <img src={favicon} alt="" className="size-4 shrink-0 rounded-[3px] object-cover" />
+            <img
+              crossOrigin="anonymous"
+              src={favicon}
+              alt=""
+              className="size-4 shrink-0 rounded-[3px] object-cover"
+            />
           ) : (
             <GlobeIcon className="size-4 shrink-0 text-subtle-foreground" />
           )}

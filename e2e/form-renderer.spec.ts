@@ -58,6 +58,7 @@ test.describe("steps layout, by keyboard alone", () => {
     expect(await sent(page)).toEqual({
       answers: { name: "Ada", pet: "yes", kind: "dog", about: "Loud\nand happy", "pet-age": 3 },
       hidden: { ref: "newsletter" },
+      confirmed: {},
     });
   });
 
@@ -69,7 +70,11 @@ test.describe("steps layout, by keyboard alone", () => {
     await expect(page.getByRole("button", { name: "Submit" })).toBeVisible();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "No pet, no problem" })).toBeVisible();
-    expect(await sent(page)).toEqual({ answers: { name: "Bo", pet: "no" }, hidden: {} });
+    expect(await sent(page)).toEqual({
+      answers: { name: "Bo", pet: "no" },
+      hidden: {},
+      confirmed: {},
+    });
   });
 
   test("shows and announces a missing answer, then clears it when fixed", async ({ page }) => {
@@ -149,7 +154,11 @@ test.describe("steps layout, by keyboard alone", () => {
     await expect(done).toHaveCount(0);
     await submit.click();
     await expect(done).toBeVisible();
-    expect(await sent(page)).toEqual({ answers: { more: "yes", how: "good" }, hidden: {} });
+    expect(await sent(page)).toEqual({
+      answers: { more: "yes", how: "good" },
+      hidden: {},
+      confirmed: {},
+    });
   });
 
   test("arrow keys go on and back; text boxes and radios keep the arrows they use", async ({
@@ -224,7 +233,7 @@ test("sections layout groups questions and a jump skips the rest of a section", 
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByRole("heading", { name: "Last thing" })).toBeVisible();
   await page.getByRole("button", { name: "Submit" }).click();
-  expect(await sent(page)).toEqual({ answers: { student: "yes" }, hidden: {} });
+  expect(await sent(page)).toEqual({ answers: { student: "yes" }, hidden: {}, confirmed: {} });
 });
 
 test("recalled answers are shown as text, never as markup", async ({ page }) => {
@@ -264,7 +273,7 @@ test("every question type answers and submits", async ({ page }) => {
   await page.getByRole("textbox", { name: "Your name (required)" }).fill("Ada");
   await page.getByLabel("Email").first().fill("ada@example.com");
 
-  await page.getByRole("combobox", { name: "Country code" }).click();
+  await page.locator("#q-phone").getByRole("combobox", { name: "Country code" }).click();
   await page.getByRole("option", { name: "United Kingdom +44" }).click();
   await page.getByLabel("Phone", { exact: true }).fill("020 7946 0000");
 
@@ -311,7 +320,7 @@ test("every question type answers and submits", async ({ page }) => {
 
   await page.getByLabel("Or type your name to sign").fill("Ada L");
   await page.getByRole("button", { name: "Sign", exact: true }).click();
-  await expect(page.getByText("Signature saved")).toBeVisible();
+  await expect(page.getByText("Signed", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByRole("heading", { name: "Thank you" })).toBeVisible();

@@ -1,0 +1,131 @@
+import type { EmailCodePayload } from "@papertwig/core/email-code";
+import {
+  CODE_AGAIN_MS,
+  CODE_KEPT_MS,
+  CODE_LIVE_MS,
+  CODE_TRIES,
+  CODES_PER_ADDRESS,
+  CODES_PER_FORM,
+  hashEmailCode,
+  newEmailCode,
+} from "@papertwig/core/email-code";
+import { and, count, eq, gt, isNotNull, isNull, lt, max, sql } from "drizzle-orm";
+import { type Db, insertResolvedOutbox } from "./outbox.ts";
+import { emailCode } from "./schema/form.ts";
+
+// Codes that confirm a visitor's email (core email-code.ts), for the pages Worker. Not a tenant
+// repository: the workspace and form come from the published form the host and path resolve to
+// (findSubmitTarget), never from request input, and every statement is scoped by them.
+
+const HOUR_MS = 60 * 60 * 1000;
+const ago = (now: Date, ms: number) => new Date(now.getTime() - ms);
+
+export type SendCodeResult =
+  | { ok: true; id: string; jobId: string }
+  | { ok: false; error: "too_soon" | "too_many" };
+
+/** Stores a new code for `email` and the sealed job that sends it, within the hour's limits. */
+export async function sendEmailCode(
+  db: Db,
+  workspaceId: string,
+  input: { formId: string; formName: string; email: string; key: CryptoKey; now: Date },
+): Promise<SendCodeResult> {
+  const { formId, formName, email, key, now } = input;
+  return db.transaction(async (tx): Promise<SendCodeResult> => {
+    // Two asks at once for one address take turns, so both cannot pass the limits below.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`email_code:${workspaceId}:${email}`}, 0))`,
+    );
+    const since = gt(emailCode.sentAt, ago(now, HOUR_MS));
+    const [address] = await tx
+      .select({ n: count(), last: max(emailCode.sentAt) })
+      .from(emailCode)
+      .where(and(eq(emailCode.workspaceId, workspaceId), eq(emailCode.email, email), since));
+    if (address?.last && address.last > ago(now, CODE_AGAIN_MS))
+      return { ok: false, error: "too_soon" };
+    if ((address?.n ?? 0) >= CODES_PER_ADDRESS) return { ok: false, error: "too_many" };
+    const [sent] = await tx
+      .select({ n: count() })
+      .from(emailCode)
+      .where(and(eq(emailCode.workspaceId, workspaceId), eq(emailCode.formId, formId), since));
+    if ((sent?.n ?? 0) >= CODES_PER_FORM) return { ok: false, error: "too_many" };
+
+    // Random, not time-ordered: the id is what proves the email once it is confirmed.
+    const id = crypto.randomUUID();
+    const code = newEmailCode();
+    await tx.insert(emailCode).values({
+      id,
+      workspaceId,
+      formId,
+      email,
+      codeHash: await hashEmailCode(id, code),
+      sentAt: now,
+    });
+    const until = new Date(now.getTime() + CODE_LIVE_MS).toISOString();
+    const payload: EmailCodePayload = { email, code, formName, until };
+    const job = await insertResolvedOutbox(workspaceId, tx, key, "form.email_code", payload);
+    return { ok: true, id, jobId: job.id };
+  });
+}
+
+/** Takes one guess. The count goes up first, in one statement, so guesses at once all count. */
+export async function checkEmailCode(
+  db: Db,
+  workspaceId: string,
+  input: { formId: string; id: string; code: string; now: Date },
+): Promise<"ok" | "wrong" | "expired"> {
+  const { formId, id, code, now } = input;
+  const row = and(
+    eq(emailCode.workspaceId, workspaceId),
+    eq(emailCode.formId, formId),
+    eq(emailCode.id, id),
+  );
+  const [guess] = await db
+    .update(emailCode)
+    .set({ tries: sql`${emailCode.tries} + 1` })
+    .where(
+      and(
+        row,
+        isNull(emailCode.confirmedAt),
+        gt(emailCode.sentAt, ago(now, CODE_LIVE_MS)),
+        lt(emailCode.tries, CODE_TRIES),
+      ),
+    )
+    .returning({ hash: emailCode.codeHash, tries: emailCode.tries });
+  if (!guess) return "expired";
+  if (guess.hash !== (await hashEmailCode(id, code)))
+    return guess.tries >= CODE_TRIES ? "expired" : "wrong";
+  await db.update(emailCode).set({ confirmedAt: now }).where(row);
+  return "ok";
+}
+
+/** Whether `id` is a code for this form and address that was typed in within the day. */
+export async function isEmailConfirmed(
+  db: Db,
+  workspaceId: string,
+  input: { formId: string; id: string; email: string; now: Date },
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: emailCode.id })
+    .from(emailCode)
+    .where(
+      and(
+        eq(emailCode.workspaceId, workspaceId),
+        eq(emailCode.formId, input.formId),
+        eq(emailCode.id, input.id),
+        eq(emailCode.email, input.email),
+        isNotNull(emailCode.confirmedAt),
+        gt(emailCode.sentAt, ago(input.now, CODE_KEPT_MS)),
+      ),
+    );
+  return row !== undefined;
+}
+
+/** The jobs Worker's hourly cleanup, all workspaces: codes over a day old. */
+export async function deleteOldEmailCodes(db: Db, now: Date): Promise<number> {
+  const gone = await db
+    .delete(emailCode)
+    .where(lt(emailCode.sentAt, ago(now, CODE_KEPT_MS)))
+    .returning({ id: emailCode.id });
+  return gone.length;
+}

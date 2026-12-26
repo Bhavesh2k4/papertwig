@@ -104,6 +104,10 @@ export default function Privacy() {
           own visits out of their counts. Cloudflare Web Analytics counts visits to papertwig.com
           without cookies. We use no advertising or tracking cookies.
         </p>
+        <p>
+          Some forms keep answers you haven't sent yet in your own browser, for up to a week, so you
+          don't lose them if you close the page. They reach us only when you send the form.
+        </p>
       </Section>
 
       <Section title="How long we keep it">

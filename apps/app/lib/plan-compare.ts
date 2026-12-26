@@ -50,7 +50,7 @@ export function priceOf(plan: Plan, interval: BillingInterval): Price {
 }
 
 /** Shown as one row: the badge, these form features and an AI's connection come together. */
-const BRANDING: readonly PaidFeature[] = ["redirect", "previewImage", "favicon", "mcp"];
+const BRANDING: readonly PaidFeature[] = ["logo", "redirect", "previewImage", "favicon", "mcp"];
 
 export type Line = { label: string; value: string; included: boolean };
 
@@ -73,7 +73,7 @@ export function linesOf(plan: Plan): Line[] {
     counted("Custom domains", l.customDomains),
     counted("Webhooks", l.webhooks),
     {
-      label: "Remove badge, own branding (redirect, share image, favicon), MCP",
+      label: "Remove badge, own branding (logo, button, redirect, share image, favicon), MCP",
       value: branding ? "Yes" : "No",
       included: branding,
     },

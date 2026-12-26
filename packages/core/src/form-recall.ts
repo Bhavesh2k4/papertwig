@@ -2,6 +2,7 @@
 // values from the form's link. No Zod import, so the renderer can use it in the browser.
 
 import type { FormDefinition } from "./form.ts";
+import { choiceText, numberText } from "./form-format.ts";
 import type { Walk } from "./form-logic.ts";
 import type { Question } from "./form-questions.ts";
 import { FORM_LIMITS } from "./form-rules.ts";
@@ -68,10 +69,9 @@ export function recall(text: string, def: FormDefinition, result: Walk): string 
 }
 
 function answerText(q: Question, v: unknown): string {
-  const labels = "options" in q ? new Map(q.options.map((o) => [o.id, o.label])) : undefined;
-  const label = (x: unknown) => (typeof x === "string" ? (labels?.get(x) ?? x) : String(x));
-  if (typeof v === "string") return labels ? label(v) : v;
-  if (typeof v === "number") return String(v);
+  const label = (x: unknown) => (typeof x === "string" ? choiceText(q, x) : String(x));
+  if (typeof v === "string") return "options" in q ? label(v) : v;
+  if (typeof v === "number") return numberText(v, "unit" in q ? q.unit : undefined);
   if (Array.isArray(v)) return v.map(label).join(", ");
   if (typeof v === "object" && v !== null && isRecallable(q)) {
     return Object.values(v)

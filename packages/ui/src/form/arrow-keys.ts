@@ -42,10 +42,12 @@ export function arrowStep(key: string, target: ArrowTarget): -1 | 0 | 1 {
   const role = target.getAttribute("role");
   if (role !== null && OWN_ROLES.has(role)) return 0;
   const tag = target.tagName.toUpperCase();
+  const vertical = key === "ArrowUp" || key === "ArrowDown";
+  if (tag === "TEXTAREA" && target.getAttribute("data-one-line") !== null) return vertical ? by : 0;
   if (tag === "TEXTAREA" || tag === "SELECT") return 0;
   if (tag === "INPUT") {
     const type = (target.getAttribute("type") ?? "text").toLowerCase();
-    if (ONE_LINE.has(type)) return key === "ArrowUp" || key === "ArrowDown" ? by : 0;
+    if (ONE_LINE.has(type)) return vertical ? by : 0;
     if (!NO_ARROWS.has(type)) return 0;
   }
   return by;

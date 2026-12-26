@@ -198,6 +198,10 @@ test("access: prefill from the link, business emails, one response each, a passw
 
   // Closing takes effect on publish.
   await query("update form set password_hash = null where id = $1", [formId]);
+  await page
+    .getByRole("navigation", { name: "Settings" })
+    .getByRole("button", { name: "Access" })
+    .click();
   await page.getByRole("switch", { name: "Accept responses" }).click();
   await saved(page);
   await publish(page);

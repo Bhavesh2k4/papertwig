@@ -100,6 +100,13 @@ describe("answers: examples", () => {
     expect(check(form(q({ type: "short_text" })), { q: "  hi  " }).data).toEqual({ q: "hi" });
   });
 
+  it("wants the fewest characters after trimming, but lets an optional answer stay blank", () => {
+    const def = form(q({ type: "short_text", minLength: 3 }));
+    expect(check(def, { q: " ab " }).error?.issues[0]?.message).toBe("Use 3 characters or more.");
+    expect(check(def, { q: "abc" }).success).toBe(true);
+    expect(check(def, { q: "" }).data).toEqual({});
+  });
+
   it("stores phone numbers in E.164 and refuses numbers without a country code", () => {
     const def = form(q({ type: "phone" }));
     expect(check(def, { q: "+44 (20) 7946-0000" }).data).toEqual({ q: "+442079460000" });

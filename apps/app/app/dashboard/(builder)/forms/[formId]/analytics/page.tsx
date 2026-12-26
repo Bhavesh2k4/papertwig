@@ -7,7 +7,7 @@ import {
 } from "@papertwig/core/form-events";
 import { lastDays, visitFigures } from "@papertwig/core/overview";
 import { extraResponses } from "@papertwig/db/extra-responses";
-import { getForm } from "@papertwig/db/form";
+import { closedForms, getForm } from "@papertwig/db/form";
 import { readFormStats, readLiveQuestions } from "@papertwig/db/form-stats";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import { EmptyState } from "@papertwig/ui/components/empty-state";
@@ -42,16 +42,17 @@ export default async function AnalyticsPage({
   const found = await withWorkspace(async ({ db, workspace }) => {
     const form = await getForm(workspace.id, db, parsed.data);
     if (!form) return null;
-    const [questions, stats, held] = await Promise.all([
+    const [questions, stats, held, closed] = await Promise.all([
       readLiveQuestions(workspace.id, db, form.id),
       // The period before too, for the change beside each number.
       readFormStats(workspace.id, db, form.id, lastDays(now, days * 2)[0] ?? ""),
       extraResponses(db, workspace.id, workspace.plan),
+      closedForms(workspace.id, db),
     ]);
-    return { form, questions, stats, stopped: held.stopped };
+    return { form, questions, stats, closed: held.stopped || closed.has(form.id) };
   });
   if (!found) notFound();
-  const { form, questions, stats, stopped } = found;
+  const { form, questions, stats, closed } = found;
   const from = rangeStart(now, days);
   const funnel = formFunnel(
     questions ? { questions } : null,
@@ -66,7 +67,7 @@ export default async function AnalyticsPage({
         formId={form.id}
         name={form.name}
         kind={form.kind}
-        state={formState(form.published !== null, stopped)}
+        state={formState(form.published !== null, closed)}
         current="analytics"
       />
       <div className="mx-auto w-full max-w-[1120px] px-4 pt-6 pb-16 md:px-8 md:pt-8">

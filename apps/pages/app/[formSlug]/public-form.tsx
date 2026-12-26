@@ -3,11 +3,16 @@
 import type { FormDefinition } from "@papertwig/core";
 import { type FormProgress, FormRenderer, type Submit, type Upload } from "@papertwig/ui/form";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { emailCodes } from "./email-codes.ts";
+import { savedAnswers } from "./saved-answers.ts";
+import { tokenWait } from "./token-wait.ts";
 import { Turnstile, TurnstileFrame } from "./turnstile";
 
 const FAILED = "The file could not be saved. Please try again.";
 const NOT_SENT = "Your answers could not be sent. Check your connection and try again.";
-const WAIT = "Please wait for the check above to finish, then submit again.";
+const WAIT = "Please finish the check above, then submit again.";
+/** How long a submit waits for the check, which may ask the visitor to tick a box. */
+const WAIT_MS = 30_000;
 
 // Files go to this host's /uploads (Phase 3 slice 6), which checks them again by their
 // bytes. The name travels URI-encoded because headers carry only Latin-1.
@@ -62,6 +67,7 @@ type Reply = { ok?: unknown; message?: unknown; problems?: unknown };
 export function PublicForm({
   formSlug,
   versionId,
+  saves,
   definition,
   hidden,
   initial,
@@ -73,6 +79,8 @@ export function PublicForm({
 }: {
   formSlug: string;
   versionId: string;
+  /** Keeps unfinished answers in this browser (core savesAnswers). */
+  saves: boolean;
   definition: FormDefinition;
   hidden: Record<string, string>;
   initial: Record<string, unknown>;
@@ -87,15 +95,15 @@ export function PublicForm({
 }) {
   // One key per fill of the form: a double click or a retry stores one response (slice 7).
   const [idempotencyKey] = useState(() => crypto.randomUUID());
-  const token = useRef<string | null>(null);
+  const [check] = useState(tokenWait);
   const resetCheck = useRef<() => void>(() => {});
   const honeypot = useRef<HTMLInputElement>(null);
-  const onToken = useCallback((t: string | null) => {
-    token.current = t;
-  }, []);
   const onReset = useCallback((reset: () => void) => {
     resetCheck.current = reset;
   }, []);
+  const [saved] = useState(() =>
+    saves ? savedAnswers(formSlug, versionId, () => window.localStorage) : undefined,
+  );
   const [track] = useState(() => tracker(formSlug));
   // Once per page load, even when React runs effects twice in development.
   const viewed = useRef(false);
@@ -105,8 +113,15 @@ export function PublicForm({
     track({ kind: "view" });
   }, [track]);
 
-  const submit: Submit = async ({ answers, hidden: hiddenValues }) => {
-    if (!token.current) return { ok: false, message: WAIT };
+  const codes = emailCodes({
+    formSlug,
+    versionId,
+    token: () => check.get(WAIT_MS),
+    onUsed: () => resetCheck.current(),
+  });
+  const submit: Submit = async ({ answers, hidden: hiddenValues, confirmed }) => {
+    const token = await check.get(WAIT_MS);
+    if (!token) return { ok: false, message: WAIT };
     let body: Reply | null = null;
     try {
       const res = await fetch(`/submit?${new URLSearchParams({ form: formSlug })}`, {
@@ -117,9 +132,10 @@ export function PublicForm({
           idempotencyKey,
           answers,
           hidden: hiddenValues,
-          turnstileToken: token.current,
+          turnstileToken: token,
           website: honeypot.current?.value ?? "",
           ref: refCode ?? undefined,
+          confirmed,
         }),
       });
       body = (await res.json().catch(() => null)) as Reply | null;
@@ -142,9 +158,11 @@ export function PublicForm({
       definition={definition}
       hidden={hidden}
       initial={initial}
+      saved={saved}
       shareUrl={shareUrl}
       badgeHref={badgeHref}
       onSubmit={submit}
+      codes={codes}
       onProgress={track}
       upload={uploader(formSlug)}
       imageUrl={imageUrl}
@@ -159,9 +177,9 @@ export function PublicForm({
             </label>
           </div>
           {turnstileFrame ? (
-            <TurnstileFrame src={turnstileFrame} onToken={onToken} onReset={onReset} />
+            <TurnstileFrame src={turnstileFrame} onToken={check.set} onReset={onReset} />
           ) : (
-            <Turnstile siteKey={turnstileSiteKey} onToken={onToken} onReset={onReset} />
+            <Turnstile siteKey={turnstileSiteKey} onToken={check.set} onReset={onReset} />
           )}
         </>
       }

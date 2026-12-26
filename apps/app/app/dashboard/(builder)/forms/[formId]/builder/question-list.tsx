@@ -32,9 +32,11 @@ import { GitBranchIcon, GripVerticalIcon, TriangleAlertIcon } from "lucide-react
 import { useState } from "react";
 import { AddQuestion } from "./add-question";
 import type { Edit, Selection } from "./builder";
+import { questionGoes } from "./delete-words";
 import { problemsFor } from "./problems";
 import { ConfirmDelete, RowMenu } from "./row-menu";
 import { TYPE_ICONS, typeTile } from "./type-icons";
+import { WelcomeRow } from "./welcome-row";
 
 type Props = {
   draft: FormDefinition;
@@ -44,19 +46,23 @@ type Props = {
   problems: FormProblem[];
 };
 
-/** Adds a question after the selected one (at the end when none is) and selects it. */
+/** Adds a question at `at`, else after the selected one (at the end when none is), and selects it. */
 export function useAddQuestion(
   draft: FormDefinition,
   edit: Edit,
   selected: Selection,
   onSelect: (s: Selection) => void,
 ) {
-  return (type: BuilderType) => {
+  return (type: BuilderType, place?: number) => {
     const after =
       selected?.kind === "question" ? draft.questions.findIndex((q) => q.id === selected.id) : -1;
     let id = "";
     edit((d) => {
-      const r = addQuestion(d, type, after >= 0 ? after : undefined);
+      const r = addQuestion(
+        d,
+        type,
+        place !== undefined ? place - 1 : after >= 0 ? after : undefined,
+      );
       id = r.id;
       return r.def;
     });
@@ -99,7 +105,7 @@ export function QuestionList({ draft, edit, selected, onSelect, problems }: Prop
 
   return (
     <div>
-      <div className="sticky top-0 z-10 flex h-12 items-center gap-2 bg-sidebar pr-2.5 pl-4">
+      <div className="sticky top-0 z-10 flex h-12 items-center gap-2 bg-card pr-2.5 pl-4">
         <h2 className="text-[0.8125rem] font-semibold">Questions</h2>
         <span className="text-xs text-subtle-foreground tabular-nums">
           {draft.questions.length}
@@ -111,7 +117,8 @@ export function QuestionList({ draft, edit, selected, onSelect, problems }: Prop
           variant="header"
         />
       </div>
-      <div className="px-2">
+      <div className="px-2 pt-px pb-2">
+        <WelcomeRow draft={draft} edit={edit} selected={selected} onSelect={onSelect} />
         {draft.questions.length === 0 ? (
           <p className="px-2 py-2 text-[0.8125rem] text-subtle-foreground">
             No questions yet. Add one to start.
@@ -169,7 +176,7 @@ export function QuestionList({ draft, edit, selected, onSelect, problems }: Prop
       <ConfirmDelete
         open={deleting !== null}
         title="Delete this question?"
-        description={`“${deleting?.label ?? ""}” goes. Rules that use its answer stay, for you to fix before you publish.`}
+        description={deleting ? questionGoes(draft, deleting) : ""}
         action="Delete question"
         onCancel={() => setDeleting(null)}
         onConfirm={() => {
@@ -219,7 +226,7 @@ function Row({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       data-selected={selected || undefined}
       className={cn(
-        "group flex h-10 items-center gap-2.5 rounded-lg pr-2 pl-2.5 text-[0.8125rem] text-foreground/85 hover:bg-muted data-selected:bg-card data-selected:font-semibold data-selected:text-foreground data-selected:ring-1 data-selected:ring-border",
+        "group flex h-10 items-center gap-2.5 rounded-lg pr-2 pl-2.5 text-[0.8125rem] text-foreground/85 hover:bg-muted data-selected:bg-muted data-selected:font-semibold data-selected:text-foreground data-selected:ring-1 data-selected:ring-border",
         isDragging && "relative z-10 bg-card shadow-lift",
       )}
     >

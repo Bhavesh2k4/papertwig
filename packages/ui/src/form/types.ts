@@ -13,7 +13,27 @@ export type SubmitResult =
 export type Submit = (response: {
   answers: Record<string, unknown>;
   hidden: Record<string, string>;
+  /** Email questions confirmed with a code: question id to the code's id (EmailCodes). */
+  confirmed: Record<string, string>;
 }) => Promise<SubmitResult>;
+
+/** Emails a visitor a code and checks what they type; the live page's routes do both. */
+export type EmailCodes = {
+  send: (
+    questionId: string,
+    email: string,
+  ) => Promise<{ ok: true; id: string } | { ok: false; message: string }>;
+  check: (id: string, code: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+  /** Shown instead of "send a new code": the preview, which sends nothing. */
+  note?: string;
+};
+
+/** Unfinished answers kept in the visitor's browser: where they were, and what they typed. */
+export type SavedAnswers = {
+  load: () => { answers: Record<string, unknown>; page: number } | null;
+  save: (kept: { answers: Record<string, unknown>; page: number }) => void;
+  clear: () => void;
+};
 
 /**
  * What the live page reports for form analytics (Phase 5 slice 7): the first answer, and
@@ -34,4 +54,9 @@ export type QuestionProps<T extends Question["type"] = Question["type"]> = {
   invalid: boolean;
   upload?: Upload;
   imageUrl?: (imageId: string) => string;
+  /**
+   * An answer not kept yet, as a signature just drawn: `save` keeps it, before the page is left,
+   * and says whether it could. Null when there is nothing left to keep.
+   */
+  onUnsaved?: (save: (() => Promise<boolean>) | null) => void;
 };

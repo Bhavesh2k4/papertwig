@@ -29,6 +29,7 @@ import {
   type DomainServices,
   domainsToCheck,
 } from "@papertwig/db/custom-domain-check";
+import { deleteOldEmailCodes } from "@papertwig/db/email-code";
 import { advanceDigest, queueBoardDigests, takeDigestBatch } from "@papertwig/db/feedback-digest";
 import { fanOutFeedbackWebhooks } from "@papertwig/db/feedback-webhook";
 import { accountsWithHeldEmails, sendHeldEmail } from "@papertwig/db/held-email";
@@ -315,6 +316,8 @@ export default {
     if (isHourlyRun(at)) {
       const cleared = await withDb(env.HYPERDRIVE, waitUntil, (db) => deletePendingVotes(db, at));
       log.info("votes.cleanup", cleared);
+      const codes = await withDb(env.HYPERDRIVE, waitUntil, (db) => deleteOldEmailCodes(db, at));
+      log.info("email_codes.cleanup", { deleted: codes });
       const notices = await withDb(env.HYPERDRIVE, waitUntil, (db) =>
         queueResponsesNotices(db, key, at),
       );

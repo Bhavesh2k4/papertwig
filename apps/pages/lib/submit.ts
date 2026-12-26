@@ -12,6 +12,7 @@ import {
   withPlan,
 } from "@papertwig/core/form-access";
 import { checkUnlock } from "@papertwig/core/form-password";
+import { UNCONFIRMED_MESSAGE } from "@papertwig/core/form-rules";
 import { pagesHost } from "@papertwig/core/pages-url";
 import { lockedPast, locksExtra, PLANS, type PlanKey } from "@papertwig/core/plans";
 import {
@@ -55,8 +56,9 @@ import { type HostSite, projectOfHost } from "./host.ts";
 // Builder refresh (DECISIONS 2026-12-12): a form with a password needs this browser's
 // unlock cookie before anything else is read. A closed form, or a second response with
 // "one response per person" on, is refused after the idempotency check (so a retry of a
-// stored response still succeeds); the cap on responses, and the plan's on extra ones, are
-// checked inside the store's transaction. A stored response to a one-per-person form sets the answered cookie.
+// stored response still succeeds), and so is an email that still needs its code; the cap on
+// responses, and the plan's on extra ones, are checked inside the store's transaction. A
+// stored response to a one-per-person form sets the answered cookie.
 //
 // Waitlists (Phase 4 slice 2): a join that is not spam carries the email, normalised, and a
 // new confirmation link for this host. The store keeps one entry per email; a repeat join
@@ -84,6 +86,8 @@ export type SubmitDeps = {
     host: string,
   ) => Promise<TurnstileResult>;
   plan: (workspaceId: string) => Promise<PlanKey>;
+  /** Whether this code's row confirms this address for the form (db email-code.ts). */
+  confirmed: (target: SubmitTarget, id: string, email: string, now: Date) => Promise<boolean>;
   store: (target: SubmitTarget, row: NewSubmission) => Promise<StoreSubmissionResult>;
   /** Seals waitlist confirmation and webhook jobs (OUTBOX_KEY). */
   outboxKey: () => Promise<CryptoKey>;
@@ -154,6 +158,15 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
   });
   if (open !== "open") return refuse(403, AVAILABILITY_MESSAGES[open]);
 
+  const unconfirmed = await unconfirmedEmails(
+    target,
+    withPlan(definition, plan),
+    checked.data.answers,
+    input.data.confirmed ?? {},
+    deps,
+  );
+  if (unconfirmed) return refuse(400, SUBMIT_ERRORS.invalid, unconfirmed);
+
   // The token is made on the project's own pages host: by the widget there, or on a custom
   // domain by the challenge frame served from it (app/api/challenge), so that is its host.
   const human = await deps.verify(input.data.turnstileToken, ip, pagesHost(deps.site, projectSlug));
@@ -202,6 +215,29 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
   if (stored.error === "files") return refuse(409, SUBMIT_ERRORS.files);
   if (stored.error === "files_too_big") return refuse(413, SUBMIT_ERRORS.tooBig);
   return refuse(404, SUBMIT_ERRORS.notTaking);
+}
+
+/**
+ * "Verify email" (core email-code.ts): a problem for each answered email question that asks for
+ * a code and whose address this browser has not confirmed, or null. A question the path skipped
+ * has no answer here.
+ */
+async function unconfirmedEmails(
+  target: SubmitTarget,
+  live: FormDefinition,
+  answers: Record<string, unknown>,
+  codes: Record<string, string>,
+  deps: Pick<SubmitDeps, "confirmed" | "now">,
+): Promise<Record<string, string> | null> {
+  const problems: Record<string, string> = {};
+  for (const q of live.questions) {
+    const email = answers[q.id];
+    if (q.type !== "email" || !q.verify || typeof email !== "string") continue;
+    const id = Object.hasOwn(codes, q.id) ? codes[q.id] : undefined;
+    if (!id || !(await deps.confirmed(target, id, normaliseEmail(email), deps.now())))
+      problems[q.id] = UNCONFIRMED_MESSAGE;
+  }
+  return Object.keys(problems).length > 0 ? problems : null;
 }
 
 /**

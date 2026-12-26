@@ -6,14 +6,15 @@ import {
   type PlanKey,
   publishProblems,
 } from "@papertwig/core";
-import { formPictures } from "@papertwig/core/form-access";
+import { availability, formPictures } from "@papertwig/core/form-access";
 import type { FormKind } from "@papertwig/core/form-templates";
-import { and, desc, eq, inArray, like, max, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, like, max, ne, or, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { deleteFormStats } from "./form-stats.ts";
 import { type Db, insertOutbox, type Tx } from "./outbox.ts";
 import { form, formVersion } from "./schema/form.ts";
 import { project } from "./schema/project.ts";
+import { submission } from "./schema/submission.ts";
 import { upload } from "./schema/upload.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { queueFilesDelete } from "./upload.ts";
@@ -88,6 +89,64 @@ export async function listForms(workspaceId: WorkspaceId, db: Db): Promise<FormS
     )
     .where(eq(form.workspaceId, workspaceId))
     .orderBy(desc(form.updatedAt), desc(form.id));
+}
+
+/**
+ * The published forms whose own settings stop them taking responses now: switched off, past
+ * their closing time, or full. The public page asks the same (core availability).
+ */
+export async function closedForms(
+  workspaceId: WorkspaceId,
+  db: Db,
+  now = new Date(),
+): Promise<ReadonlySet<string>> {
+  const live = await db
+    .select({ id: form.id, schema: formVersion.schema })
+    .from(form)
+    .innerJoin(
+      formVersion,
+      and(
+        eq(formVersion.workspaceId, form.workspaceId),
+        eq(formVersion.id, form.publishedVersionId),
+      ),
+    )
+    .where(
+      and(
+        eq(form.workspaceId, workspaceId),
+        isNotNull(sql`coalesce(${formVersion.schema} #> '{settings,closed}',
+          ${formVersion.schema} #> '{settings,closeAt}',
+          ${formVersion.schema} #> '{settings,maxResponses}')`),
+      ),
+    );
+  const capped = live.filter((f) => (f.schema as FormDefinition).settings?.maxResponses);
+  const taken = new Map<string, number>();
+  if (capped.length > 0) {
+    const rows = await db
+      .select({ id: submission.formId, n: count() })
+      .from(submission)
+      .where(
+        and(
+          eq(submission.workspaceId, workspaceId),
+          inArray(
+            submission.formId,
+            capped.map((f) => f.id),
+          ),
+          ne(submission.status, "spam"),
+        ),
+      )
+      .groupBy(submission.formId);
+    for (const r of rows) taken.set(r.id, r.n);
+  }
+  const shut = live.filter(
+    (f) =>
+      availability(f.schema as FormDefinition, {
+        now,
+        responses: taken.get(f.id) ?? 0,
+        answeredBefore: false,
+        locked: false,
+      }) !== "open",
+  );
+  return new Set(shut.map((f) => f.id));
 }
 
 export async function getForm(
@@ -252,6 +311,7 @@ export async function publishForm(
         revision: form.draftRevision,
         liveId: form.publishedVersionId,
         liveNumber: formVersion.number,
+        live: formVersion.schema,
         upToDate: sql<boolean>`${formVersion.schema} = ${form.draftSchema}`,
       })
       .from(form)
@@ -265,7 +325,13 @@ export async function publishForm(
       .where(and(eq(form.workspaceId, workspaceId), eq(form.id, input.id)));
     if (!row) return { ok: false, error: "not_found" };
     if (row.revision !== input.revision) return { ok: false, error: "conflict" };
-    const problems = publishProblems(row.draft, row.slug, plan, row.kind);
+    const problems = publishProblems(
+      row.draft,
+      row.slug,
+      plan,
+      row.kind,
+      row.live as FormDefinition | null,
+    );
     if (problems.length === 0) {
       problems.push(
         ...(await missingPictures(workspaceId, tx, input.id, row.draft as FormDefinition)),

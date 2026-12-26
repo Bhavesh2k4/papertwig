@@ -21,13 +21,18 @@ import { app, magicLinkFor, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 const BADGE_HREF = `${app}/?utm_source=badge&utm_medium=form`;
 const badge = (page: Page) => page.getByRole("link", { name: /^Made with papertwig/ });
 
-async function expectBadge(page: Page): Promise<void> {
+/** An ending's badge is a slip of paper with more words on it, all one link. */
+async function expectBadge(page: Page, on: "form" | "ending" = "form"): Promise<void> {
   const link = badge(page);
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute("href", BADGE_HREF);
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(link).toHaveAttribute("rel", "nofollow noopener noreferrer");
-  await expect(link).toHaveAccessibleName("Made with papertwig (opens in a new tab)");
+  await expect(link).toHaveAccessibleName(
+    on === "form"
+      ? "Made with papertwig (opens in a new tab)"
+      : /^Made with papertwig\. .*Start free \(opens in a new tab\)$/,
+  );
 }
 
 test("a published form shows the badge in every state, and it leads to sign-in", async ({
@@ -67,7 +72,7 @@ test("a published form shows the badge in every state, and it leads to sign-in",
   await humanChecked(visitor);
   await visitor.getByRole("button", { name: "Submit" }).click();
   await expect(visitor.getByRole("heading", { name: "Thank you" })).toBeVisible();
-  await expectBadge(visitor);
+  await expectBadge(visitor, "ending");
 
   // The embedded form, and a form behind a password (the centred column's layout).
   await visitor.goto(`${host}/embed/contact`);

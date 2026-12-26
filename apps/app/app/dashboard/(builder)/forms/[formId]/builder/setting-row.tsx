@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Tag } from "./upgrade-tag";
 
 export const fieldLook =
   "h-9 rounded-sm border border-input bg-card px-2.5 text-[0.8125rem] outline-none placeholder:text-subtle-foreground focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive";
@@ -20,7 +21,7 @@ export function SettingRow({
   htmlFor?: string;
   note?: string;
   noteId?: string;
-  tag?: string;
+  tag?: ReactNode;
   control?: ReactNode;
   /** What opens under it. */
   children?: ReactNode;
@@ -31,11 +32,7 @@ export function SettingRow({
         <div className="min-w-0 flex-[1_1_12rem]">
           <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
             {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : label}
-            {tag ? (
-              <span className="rounded-sm border border-border px-1.5 text-[0.6875rem] font-normal text-muted-foreground">
-                {tag}
-              </span>
-            ) : null}
+            {typeof tag === "string" ? <Tag>{tag}</Tag> : tag}
           </span>
           {note ? (
             <p id={noteId} className="mt-0.5 text-[0.8125rem] text-muted-foreground">

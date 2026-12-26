@@ -5,6 +5,7 @@ import {
   availability,
   prefillFromLink,
   readCookie,
+  savesAnswers,
   settingsOf,
   unlockCookie,
   withoutEmails,
@@ -12,14 +13,15 @@ import {
 } from "@papertwig/core/form-access";
 import { checkUnlock } from "@papertwig/core/form-password";
 import { hiddenFromLink } from "@papertwig/core/form-recall";
+import { wallpaperLook } from "@papertwig/core/form-theme";
 import { formUrl, pagesHost } from "@papertwig/core/pages-url";
 import { PLANS } from "@papertwig/core/plans";
 import { readRefCode } from "@papertwig/core/waitlist-referral";
 import { extraResponses } from "@papertwig/db/extra-responses";
 import { countResponses } from "@papertwig/db/public-submission";
 import { workspacePlan } from "@papertwig/db/workspace";
-import { MadeWith } from "@papertwig/ui/form";
-import { themeStyle } from "@papertwig/ui/form-theme";
+import { Backdrop, LogoPicture, MadeWith } from "@papertwig/ui/form";
+import { colourStyle, themeStyle } from "@papertwig/ui/form-theme";
 import { cn } from "@papertwig/ui/lib/utils";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -28,6 +30,7 @@ import { challengeUrl } from "@/lib/challenge.ts";
 import { isCustomHost, projectOfHost } from "@/lib/host.ts";
 import { loadPublishedForm } from "@/lib/published-form.ts";
 import { badgeLink, pagesSite, turnstileSiteKey, withPagesDb } from "@/lib/server.ts";
+import { FormLoading } from "./form-loading";
 import { PasswordPrompt } from "./password-prompt";
 import { PublicForm } from "./public-form";
 
@@ -52,7 +55,8 @@ export const loadForm = cache(async (formSlug: string) => {
     const responses = cap && !locked ? await countResponses(db, form.workspaceId, form.formId) : 0;
     // As many extra responses as the plan takes: every form of the account stops (slice 5).
     const { stopped } = await extraResponses(db, form.workspaceId, plan);
-    return { ...form, definition, responses, locked, stopped };
+    const saves = savesAnswers(form.definition, plan);
+    return { ...form, definition, responses, locked, stopped, saves };
   });
 });
 
@@ -80,25 +84,32 @@ export async function FormView({
   // The form's colours and font (Phase 5 slice 6) on the whole page, so the password prompt,
   // a closed message and the privacy link match the form.
   const theme = themeStyle(form.definition);
-  const logoId = settingsOf(form.definition).theme.logoId;
+  const settings = settingsOf(form.definition);
+  const { logoId, picture } = settings.theme;
 
   // Owner's builder mockups: the form fills the window on a white stage; the name is read
   // out but not shown. A password prompt or a closed message sits in the same column, with
   // the badge in the corner as on the form.
   const frame = (body: React.ReactNode) => (
     <main
-      style={theme}
-      className={cn("flex flex-col bg-card text-foreground", embed ? null : "min-h-dvh")}
+      style={{
+        ...theme,
+        ...(picture
+          ? colourStyle(wallpaperLook(form.definition.settings?.theme, picture.fade).colours)
+          : null),
+      }}
+      className={cn(
+        "relative isolate flex flex-col bg-card text-foreground",
+        embed ? null : "min-h-dvh",
+      )}
     >
+      {picture ? (
+        <Backdrop src={`/files/${picture.imageId}`} theme={settingsOf(form.definition).theme} />
+      ) : null}
       <div className="grid flex-1 place-items-center px-6 py-12">
         <div className="grid w-full max-w-[560px] gap-6">
           {logoId ? (
-            <img
-              src={`/files/${logoId}`}
-              alt=""
-              data-testid="form-logo"
-              className="h-10 w-auto max-w-[min(240px,100%)] object-contain object-left sm:h-12"
-            />
+            <LogoPicture src={`/files/${logoId}`} theme={settingsOf(form.definition).theme} />
           ) : null}
           <h1 className="text-[1.75rem] leading-tight font-medium tracking-[-0.015em]">
             {form.name}
@@ -182,10 +193,17 @@ export async function FormView({
       style={theme}
       className={cn("flex flex-col bg-card text-foreground", embed ? null : "min-h-dvh")}
     >
+      {settings.loadingScreen ? (
+        <FormLoading
+          badge={settings.badge}
+          image={settings.loadingImageId && `/files/${settings.loadingImageId}`}
+        />
+      ) : null}
       <h1 className="sr-only">{form.name}</h1>
       <PublicForm
         formSlug={formSlug}
         versionId={form.versionId}
+        saves={form.saves}
         definition={form.definition}
         hidden={hiddenFromLink(form.definition, link)}
         initial={prefillFromLink(form.definition, link)}

@@ -63,7 +63,16 @@ export async function openNewWaitlist(page: Page, project: string): Promise<Loca
   return row;
 }
 
-/** A new project and a form in it called `name`; ends in the builder. */
+/** Takes the starter question and ending out of the form open in the builder. */
+export async function clearForm(page: Page): Promise<void> {
+  await query("update form set draft_schema = $2 where id = $1", [
+    formIdOf(page.url()),
+    '{"layout":"steps","questions":[]}',
+  ]);
+  await page.reload();
+}
+
+/** A new project and an empty form in it called `name`; ends in the builder. */
 export async function newForm(
   page: Page,
   name: string,
@@ -79,6 +88,7 @@ export async function newForm(
   await (await openNewForm(page)).getByLabel("Name", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Create form" }).click();
   await expect(page).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));
+  await clearForm(page);
   return { host: `http://${project}.localhost:4302`, formUrl: page.url() };
 }
 
@@ -100,10 +110,16 @@ export async function pickType(page: Page, type: string): Promise<void> {
   await expect(palette).toBeHidden();
 }
 
-/** Publishes and waits until the builder says the saved draft is live. */
+/**
+ * Publishes and waits until the builder says the saved draft is live. That opens Share; a wide
+ * page goes back to the tab it was on.
+ */
 export async function publish(page: Page): Promise<void> {
+  const here = page.getByRole("navigation", { name: "Form" }).locator("[aria-current=page]");
+  const tab = (await here.isVisible()) ? ((await here.textContent()) ?? "").trim() : null;
   await page.getByRole("button", { name: /^Publish/ }).click();
   await expect(page.getByRole("button", { name: "Published" })).toBeVisible();
+  if (tab && tab !== "Share") await openTab(page, tab);
 }
 
 /** Opens one of the builder's tabs (Build, Logic, Settings, Share) in place. */

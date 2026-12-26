@@ -7,10 +7,10 @@ import {
   replaceQuestion,
   TYPE_NAMES,
 } from "@papertwig/core/form-edit";
-import { canGoTo, readLogic } from "@papertwig/core/form-logic-view";
 import { isRecallable } from "@papertwig/core/form-recall";
 import { identifies, isSafeId, FORM_LIMITS as L, PREFILL_TYPES } from "@papertwig/core/form-rules";
-import { Button } from "@papertwig/ui/components/button";
+import type { FormKind } from "@papertwig/core/form-templates";
+import type { PlanKey } from "@papertwig/core/plans";
 import {
   Select,
   SelectContent,
@@ -20,10 +20,11 @@ import {
   SelectTrigger,
 } from "@papertwig/ui/components/select";
 import { cn } from "@papertwig/ui/lib/utils";
-import { PlusIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 import { useId } from "react";
+import { CopyWords } from "../../../../copy-button";
 import type { Edit } from "./builder";
-import { Group, panelLabel, SelectField, Split, SwitchField, TextField } from "./controls";
+import { Group, HelpTip, panelLabel, SelectField, Split, SwitchField, TextField } from "./controls";
 import { TYPE_GROUPS, TYPE_ICONS, typeTile } from "./type-icons";
 import { TypeSettings } from "./type-settings";
 
@@ -58,24 +59,23 @@ const LISTS = new Set<Question["type"]>([
   "contact",
 ]);
 
-type Rule = NonNullable<Question["rules"]>[number];
-/** A rule with no condition and no calculation: "Then go to" in the panel. */
-const isPlainJump = (r: Rule) => !r.when && !r.set?.length && r.jump !== undefined;
-
 // The Build tab's question panel (owner's builder mockups): its type, then rows of
-// switches, the button label and prefill, a short logic summary with "Then go to", and its
-// id for recall. The title and description are edited in the preview. On tablets it is
+// switches, the button label and prefill, a row to its logic, and its answer to copy into later text. The title and description are edited in the preview. On tablets it is
 // split in two columns, with a list of choices (or the logic) on the right.
 export function QuestionSettings({
   draft,
   question: q,
   edit,
+  plan,
+  kind,
   onLogic,
   columns = false,
 }: {
   draft: FormDefinition;
   question: Question;
   edit: Edit;
+  plan: PlanKey;
+  kind: FormKind;
   /** Opens the Logic tab on this question. */
   onLogic: () => void;
   columns?: boolean;
@@ -83,7 +83,8 @@ export function QuestionSettings({
   const update = questionUpdate(edit, q.id);
   const index = draft.questions.findIndex((x) => x.id === q.id);
   const prefill = "prefill" in q ? (q.prefill ?? "") : "";
-  const list = LISTS.has(q.type) ? <TypeSettings question={q} update={update} /> : null;
+  const own = <TypeSettings question={q} update={update} plan={plan} kind={kind} />;
+  const list = LISTS.has(q.type) ? own : null;
 
   const type = (
     <div className="px-4 pt-1 pb-3.5">
@@ -106,7 +107,7 @@ export function QuestionSettings({
         checked={q.help !== undefined}
         onChange={(on) => update({ help: on ? (q.help ?? "") : undefined })}
       />
-      {list ? null : <TypeSettings question={q} update={update} />}
+      {list ? null : own}
     </Group>
   );
   const more =
@@ -156,16 +157,22 @@ export function QuestionSettings({
         ) : null}
       </Group>
     ) : null;
-  const logic = <LogicSummary draft={draft} question={q} update={update} onLogic={onLogic} />;
-  const recall = (
-    <div className="flex items-center gap-2 border-t border-border p-4 text-xs text-subtle-foreground first:border-t-0">
-      <code className="rounded-[5px] bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-        {q.id}
-      </code>
-      {/* Matrix, file, signature and permission answers have no text to recall. */}
-      {isRecallable(q) ? <>Recall its answer with {`{{q:${q.id}}}`}</> : null}
+  const logic = <LogicRow question={q} onLogic={onLogic} />;
+  // Matrix, file, signature and permission answers have no text to show again.
+  const recall = isRecallable(q) ? (
+    <div className="flex items-center justify-between gap-3 border-t border-border p-4 text-[0.8125rem] first:border-t-0">
+      <span className="flex min-w-0 items-center gap-1.5">
+        Reuse this answer
+        <HelpTip label="reusing this answer">
+          Copy it, then paste it into a later question or an ending. Visitors see what they answered
+          here.
+        </HelpTip>
+      </span>
+      <CopyWords value={`{{q:${q.id}}}`} label="Copy this answer’s placeholder">
+        Copy
+      </CopyWords>
     </div>
-  );
+  ) : null;
 
   return columns ? (
     <Split
@@ -264,81 +271,27 @@ function TypePicker({
   );
 }
 
-/**
- * Logic at a glance: when the question shows, and where it goes next. "Then go to" edits
- * the question's one unconditional jump; conditions and calculations live in the Logic tab.
- */
-function LogicSummary({
-  draft,
-  question: q,
-  update,
-  onLogic,
-}: {
-  draft: FormDefinition;
-  question: Question;
-  update: Update;
-  onLogic: () => void;
-}) {
-  const index = draft.questions.findIndex((x) => x.id === q.id);
-  const rules = q.rules ?? [];
-  const plain = rules.findLast(isPlainJump)?.jump;
-  const value = !plain ? "" : "ending" in plain ? `e:${plain.ending}` : `q:${plain.question}`;
-  const conditional = readLogic(q).gos.length;
+/** What the question's logic comes to, in a few words; the Logic tab holds all of it. */
+function logicWords(q: Question): string {
+  const n = q.rules?.length ?? 0;
+  const rules = n === 0 ? "" : n === 1 ? "1 rule" : `${n} rules`;
+  if (!q.showIf) return rules || "None";
+  return rules ? `${rules}, not always shown` : "Not always shown";
+}
+
+/** One row, to this question in the Logic tab (owner, 2026-12-25: logic is edited only there). */
+function LogicRow({ question, onLogic }: { question: Question; onLogic: () => void }) {
   return (
-    <Group title="Logic">
-      {q.showIf ? (
-        <div className="flex min-h-9 items-center justify-between gap-3 text-[0.8125rem]">
-          <span>Show this question</span>
-          <span className="text-muted-foreground">
-            {q.showIf.conditions.length === 1
-              ? "When 1 condition matches"
-              : `When ${q.showIf.match} of ${q.showIf.conditions.length} match`}
-          </span>
-        </div>
-      ) : null}
-      <SelectField
-        label="Then go to"
-        value={value}
-        onChange={(v) => {
-          const rest = rules.filter((r) => !isPlainJump(r));
-          const jump: Rule["jump"] = v.startsWith("e:")
-            ? { ending: v.slice(2) }
-            : v.startsWith("q:")
-              ? { question: v.slice(2) }
-              : undefined;
-          const next = jump ? [...rest, { jump }] : rest;
-          update({ rules: next.length > 0 ? next : undefined });
-        }}
-      >
-        <option value="">Next question</option>
-        {draft.questions.map((x, k) =>
-          k > index + 1 && canGoTo(draft, index, k) ? (
-            <option key={x.id} value={`q:${x.id}`}>
-              {k + 1}. {x.label}
-            </option>
-          ) : null,
-        )}
-        {(draft.endings ?? []).map((e) => (
-          <option key={e.id} value={`e:${e.id}`}>
-            Ending: {e.title}
-          </option>
-        ))}
-      </SelectField>
-      {conditional > 0 ? (
-        <div className="flex min-h-9 items-center justify-between gap-3 text-[0.8125rem]">
-          <span>Rules</span>
-          <span className="text-muted-foreground">
-            {conditional === 1 ? "1 rule" : `${conditional} rules`}
-          </span>
-        </div>
-      ) : null}
-      <Button
-        variant="link"
-        className="h-8 justify-self-start px-0 text-[0.8125rem] font-semibold text-foreground"
-        onClick={onLogic}
-      >
-        <PlusIcon aria-hidden className="size-3.5" /> Add rule
-      </Button>
-    </Group>
+    <button
+      type="button"
+      onClick={onLogic}
+      className="flex min-h-12 w-full items-center justify-between gap-3 border-t border-border px-4 text-left text-[0.8125rem] outline-none first:border-t-0 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+    >
+      Logic
+      <span className="flex items-center gap-1.5 text-muted-foreground">
+        {logicWords(question)}
+        <ChevronRightIcon aria-hidden className="size-3.5" />
+      </span>
+    </button>
   );
 }

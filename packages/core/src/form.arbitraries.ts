@@ -4,6 +4,7 @@
 import fc from "fast-check";
 import { isBusinessEmail } from "./email-domains.ts";
 import type { FormDefinition } from "./form.ts";
+import { isWeekend } from "./form-format.ts";
 import type { Question } from "./form-questions.ts";
 import {
   ADDRESS_PARTS,
@@ -12,6 +13,8 @@ import {
   isSafeId,
   FORM_LIMITS as L,
   LAYOUTS,
+  otherAnswer,
+  RATING_ICONS,
 } from "./form-rules.ts";
 
 export const id = fc.stringMatching(/^[a-z0-9][a-z0-9_-]{0,11}$/).filter(isSafeId);
@@ -33,6 +36,10 @@ const isoDate = fc
   })
   .map((d) => d.toISOString().slice(0, 10));
 
+const flag = fc.option(fc.constant(true as const), { nil: undefined });
+const country = fc.option(fc.constantFrom("GB", "IN", "US"), { nil: undefined });
+const unit = fc.option(fc.constantFrom("₹", "$", "kg", "%"), { nil: undefined });
+
 function partsSpec<T extends string>(names: readonly T[]) {
   return fc
     .subarray([...names], { minLength: 1 })
@@ -43,43 +50,63 @@ function partsSpec<T extends string>(names: readonly T[]) {
     );
 }
 
+const lengths = (max: number) => ({
+  minLength: fc.option(fc.integer({ min: 1, max: 20 }), { nil: undefined }),
+  maxLength: fc.option(fc.integer({ min: 1, max }), { nil: undefined }),
+});
+const inOrder = (q: { minLength?: number | undefined; maxLength?: number | undefined }) =>
+  q.minLength === undefined || q.maxLength === undefined || q.minLength <= q.maxLength;
+
 const by: {
   [K in Question["type"]]: fc.Arbitrary<
     Omit<Extract<Question, { type: K }>, "id" | "label" | "help" | "required">
   >;
 } = {
-  short_text: fc.record({
-    type: fc.constant("short_text"),
-    maxLength: fc.option(fc.integer({ min: 1, max: L.shortAnswerChars }), { nil: undefined }),
-  }),
-  long_text: fc.record({
-    type: fc.constant("long_text"),
-    maxLength: fc.option(fc.integer({ min: 1, max: L.longAnswerChars }), { nil: undefined }),
-  }),
+  short_text: fc
+    .record({ type: fc.constant("short_text" as const), ...lengths(L.shortAnswerChars) })
+    .filter(inOrder),
+  long_text: fc
+    .record({ type: fc.constant("long_text" as const), ...lengths(L.longAnswerChars) })
+    .filter(inOrder),
   email: fc.record({
     type: fc.constant("email"),
     businessOnly: fc.option(fc.boolean(), { nil: undefined }),
   }),
-  phone: fc.record({ type: fc.constant("phone") }),
+  phone: fc.record({ type: fc.constant("phone"), country }),
   number: fc
     .tuple(
       fc.integer({ min: -1_000, max: 1_000 }),
       fc.integer({ min: 0, max: 1_000 }),
       fc.boolean(),
       fc.boolean(),
+      unit,
     )
-    .map(([min, span, integer, bounded]) => ({
+    .map(([min, span, integer, bounded, unit]) => ({
       type: "number" as const,
       integer,
+      unit,
       ...(bounded ? { min, max: min + span } : {}),
     })),
-  date: fc.tuple(isoDate, isoDate, fc.boolean()).map(([a, b, bounded]) => {
+  date: fc.tuple(isoDate, isoDate, fc.boolean(), flag, flag).map(([a, b, bounded, past, ends]) => {
     const [min, max] = [a, b].sort();
-    return { type: "date" as const, ...(bounded ? { min, max } : {}) };
+    // Bounded ranges may hold no weekday, or lie in the past: only one kind of limit at a time.
+    return {
+      type: "date" as const,
+      ...(bounded ? { min, max } : { noPast: past, noWeekends: ends }),
+    };
   }),
   address: fc.record({ type: fc.constant("address"), parts: partsSpec(ADDRESS_PARTS) }),
-  contact: fc.record({ type: fc.constant("contact"), parts: partsSpec(CONTACT_PARTS) }),
-  single_choice: fc.record({ type: fc.constant("single_choice"), options: items(1, 8) }),
+  contact: fc.record({
+    type: fc.constant("contact"),
+    parts: partsSpec(CONTACT_PARTS),
+    country,
+  }),
+  single_choice: fc.record({
+    type: fc.constant("single_choice"),
+    options: items(1, 8),
+    other: flag,
+    shuffle: flag,
+  }),
   dropdown: fc.record({ type: fc.constant("dropdown"), options: items(1, 12) }),
   multiple_choice: items(1, 8).chain((options) =>
     fc
@@ -87,10 +114,12 @@ const by: {
         fc.integer({ min: 1, max: options.length }),
         fc.integer({ min: 1, max: options.length }),
         fc.boolean(),
+        flag,
       )
-      .map(([a, b, bounded]) => ({
+      .map(([a, b, bounded, other]) => ({
         type: "multiple_choice" as const,
         options,
+        other,
         ...(bounded ? { minPicks: Math.min(a, b), maxPicks: Math.max(a, b) } : {}),
       })),
   ),
@@ -103,7 +132,11 @@ const by: {
     }),
     multiple: fc.boolean(),
   }),
-  rating: fc.record({ type: fc.constant("rating"), scale: fc.integer({ min: 3, max: 10 }) }),
+  rating: fc.record({
+    type: fc.constant("rating"),
+    scale: fc.integer({ min: 3, max: 10 }),
+    icon: fc.option(fc.constantFrom(...RATING_ICONS), { nil: undefined }),
+  }),
   opinion_scale: fc.record({
     type: fc.constant("opinion_scale"),
     start: fc.constantFrom(0 as const, 1 as const),
@@ -111,14 +144,25 @@ const by: {
     startLabel: fc.option(label, { nil: undefined }),
     endLabel: fc.option(label, { nil: undefined }),
   }),
-  nps: fc.record({ type: fc.constant("nps") }),
+  nps: fc.record({
+    type: fc.constant("nps"),
+    startLabel: fc.option(label, { nil: undefined }),
+    endLabel: fc.option(label, { nil: undefined }),
+  }),
   slider: fc
     .tuple(
       fc.integer({ min: -500, max: 500 }),
       fc.constantFrom(0.1, 0.5, 1, 5, 10),
       fc.integer({ min: 1, max: 100 }),
+      unit,
     )
-    .map(([min, step, steps]) => ({ type: "slider" as const, min, step, max: min + step * steps })),
+    .map(([min, step, steps, unit]) => ({
+      type: "slider" as const,
+      min,
+      step,
+      max: min + step * steps,
+      unit,
+    })),
   ranking: fc.record({ type: fc.constant("ranking"), options: items(2, 6) }),
   matrix: fc.record({
     type: fc.constant("matrix"),
@@ -199,10 +243,12 @@ export function answerFor(q: Question): fc.Arbitrary<unknown> {
     case "short_text":
       return text
         .map((s) => s.slice(0, q.maxLength ?? L.shortAnswerChars).trim())
+        .map((s) => (s === "" ? s : s.padEnd(q.minLength ?? 0, "x")))
         .filter((s) => s !== "");
     case "long_text":
       return text
         .map((s) => s.slice(0, q.maxLength ?? L.longAnswerChars).trim())
+        .map((s) => (s === "" ? s : s.padEnd(q.minLength ?? 0, "x")))
         .filter((s) => s !== "");
     case "email":
       // A free-mail address too, unless "only business emails" would refuse it.
@@ -221,8 +267,14 @@ export function answerFor(q: Question): fc.Arbitrary<unknown> {
             .map((n) => (Object.is(n, -0) ? 0 : n));
     }
     case "date":
-      return isoDate.filter(
-        (d) => (q.min === undefined || d >= q.min) && (q.max === undefined || d <= q.max),
+      // Far-off days are never past, whenever the tests run.
+      return (q.noPast ? isoDate.map((d) => `21${d.slice(2)}`) : isoDate).filter(
+        (d) =>
+          (q.min === undefined || d >= q.min) &&
+          (q.max === undefined || d <= q.max) &&
+          !Number.isNaN(Date.parse(d)) &&
+          new Date(d).toISOString().startsWith(d) &&
+          !(q.noWeekends && isWeekend(d)),
       );
     case "address":
       return partsValue(q.parts, (p) =>
@@ -233,13 +285,23 @@ export function answerFor(q: Question): fc.Arbitrary<unknown> {
         p === "email" ? emailValue : p === "phone" ? phoneValue : text,
       );
     case "single_choice":
+      return q.other
+        ? fc.oneof(fc.constantFrom(...ids(q.options)), text.map(otherAnswer))
+        : fc.constantFrom(...ids(q.options));
     case "dropdown":
       return fc.constantFrom(...ids(q.options));
-    case "multiple_choice":
-      return fc.subarray(ids(q.options), {
+    case "multiple_choice": {
+      const picked = fc.subarray(ids(q.options), {
         minLength: q.minPicks ?? 1,
         maxLength: q.maxPicks ?? q.options.length,
       });
+      // "Other" in place of the last one picked, so the count still fits.
+      return q.other
+        ? fc
+            .tuple(picked, fc.option(text.map(otherAnswer)))
+            .map(([p, other]) => (other === null ? p : [...p.slice(0, -1), other]))
+        : picked;
+    }
     case "picture_choice":
       return q.multiple
         ? fc.subarray(ids(q.options), { minLength: 1 })
@@ -311,7 +373,13 @@ export function wrongAnswerFor(q: Question): fc.Arbitrary<unknown> {
       case "long_text": {
         const max =
           q.maxLength ?? (q.type === "short_text" ? L.shortAnswerChars : L.longAnswerChars);
-        return [fc.constant("x".repeat(max + 1)), fc.constant(42), fc.constant("a\u0000b")];
+        const min = q.minLength ?? 1;
+        return [
+          fc.constant("x".repeat(max + 1)),
+          fc.constant(42),
+          fc.constant("a\u0000b"),
+          ...(min > 1 ? [fc.constant("x".repeat(min - 1))] : []),
+        ];
       }
       case "email":
         return [
@@ -330,6 +398,8 @@ export function wrongAnswerFor(q: Question): fc.Arbitrary<unknown> {
       case "date":
         return [
           fc.constantFrom("2026-02-30", "2025-02-29", "2026-13-01", "26-01-01", "2026-1-1"),
+          ...(q.noPast ? [fc.constant("2001-01-01")] : []),
+          ...(q.noWeekends ? [fc.constant("2026-12-26")] : []),
           ...(q.min !== undefined && q.min > "1000-01-01" ? [fc.constant("1000-01-01")] : []),
           ...(q.max !== undefined && q.max < "9999-12-31" ? [fc.constant("9999-12-31")] : []),
         ];
@@ -352,10 +422,16 @@ export function wrongAnswerFor(q: Question): fc.Arbitrary<unknown> {
       }
       case "single_choice":
       case "dropdown":
-        return [fc.constant("NOT_AN_OPTION"), fc.constant(ids(q.options))];
+        return [
+          fc.constant("NOT_AN_OPTION"),
+          fc.constant(ids(q.options)),
+          // Typed for an "Other" the question does not have, or nothing typed for one it has.
+          fc.constant(otherAnswer("other" in q && q.other ? " " : "Podcast")),
+        ];
       case "multiple_choice":
         return [
           fc.constant(["NOT_AN_OPTION"]),
+          fc.constant(q.other ? ["a", "b"].map(otherAnswer) : [otherAnswer("Podcast")]),
           ...(q.options.length >= 1 ? [fc.constant([ids(q.options)[0], ids(q.options)[0]])] : []),
           ...(q.maxPicks !== undefined && q.maxPicks < q.options.length
             ? [fc.constant(ids(q.options))]

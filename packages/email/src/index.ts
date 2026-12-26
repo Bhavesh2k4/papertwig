@@ -1,4 +1,5 @@
 export { boardVerifyEmail } from "./board-verify.ts";
+export { emailCodeEmail } from "./email-code.ts";
 export { feedbackDigestEmail } from "./feedback-digest.ts";
 export { inviteEmail } from "./invite.ts";
 export { type EmailContent, escapeHtml, magicLinkEmail } from "./magic-link.ts";

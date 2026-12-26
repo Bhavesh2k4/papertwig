@@ -38,12 +38,11 @@ export function shareText(formName: string): string {
   return `Join me on the ${cut} waitlist`;
 }
 
-/** Share links for the status page: the ending's networks, plus WhatsApp and email. */
+/** Share links for the status page: the ending's networks, plus email. */
 export function statusShareLinks(url: string, text: string) {
   const message = encodeURIComponent(`${text}: ${url}`);
   return [
     ...shareLinks(url, text),
-    { network: "WhatsApp", href: `https://wa.me/?text=${message}` },
     { network: "Email", href: `mailto:?subject=${encodeURIComponent(text)}&body=${message}` },
   ];
 }

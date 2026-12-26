@@ -9,7 +9,7 @@
 
 import type { FormDefinition } from "./form.ts";
 import type { Question } from "./form-questions.ts";
-import { compactPhone, PHONE_PATTERN } from "./form-rules.ts";
+import { compactPhone, OTHER_ID, otherText, PHONE_PATTERN } from "./form-rules.ts";
 
 export type Ref = { answer: string } | { hidden: string } | { var: string };
 
@@ -232,7 +232,10 @@ export function checkValue(c: Condition, value: unknown): boolean {
     case "all_of":
     case "none_of": {
       if (!Array.isArray(want)) return false;
-      const picked = typeof v === "string" ? [v] : Array.isArray(v) ? v : [];
+      // "Other" is one choice, whatever was typed for it.
+      const picked = (Array.isArray(v) ? v : [v]).map((id) =>
+        typeof id === "string" && otherText(id) !== null ? OTHER_ID : id,
+      );
       if (c.op === "all_of") return want.every((id) => picked.includes(id));
       const any = picked.some((id) => want.includes(id));
       return c.op === "any_of" ? any : !any;

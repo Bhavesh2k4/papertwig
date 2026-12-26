@@ -1,14 +1,29 @@
 "use client";
 
+import { numberText } from "@papertwig/core/form-format";
+import { NPS_ENDS } from "@papertwig/core/form-rules";
 import { Button } from "@papertwig/ui/components/button";
 import { Slider } from "@papertwig/ui/components/slider";
-import { StarIcon } from "lucide-react";
+import { cn } from "cn";
+import { HeartIcon, StarIcon, ThumbsUpIcon } from "lucide-react";
+import type { CSSProperties } from "react";
 import { radioDot } from "./radio";
 import type { QuestionProps } from "./types";
 
-/** A numbered button: the native radio is hidden behind it, so keys work as usual. */
-const pill =
-  "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-input bg-card text-base font-semibold peer-checked:border-foreground peer-checked:bg-tool peer-checked:text-tool-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background peer-aria-invalid:border-destructive";
+/** What is seen; the native radio lies over it, unseen, so keys work as usual. */
+const seen =
+  "flex cursor-pointer items-center justify-center peer-aria-invalid:border-destructive peer-focus-visible:ring-3 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background";
+const numbered =
+  "h-12 rounded-lg border border-input bg-muted/30 text-base font-semibold tabular-nums transition-colors group-hover/n:bg-muted";
+/** A star in its circle (owner, 2026-12-25: keep the circles). */
+const circled = "aspect-square w-full max-w-11 rounded-full border-2 border-input bg-card";
+
+/** The answer and everything before it (owner, 2026-12-25); the answer itself is one number. */
+const filled = "border-foreground bg-tool text-tool-foreground group-hover/n:bg-tool";
+
+/** All in one row on a wide stage. On a phone more than seven take two rows, as even as they go. */
+const rowOf = (n: number) =>
+  ({ "--wide": n, "--narrow": n > 7 ? Math.ceil(n / 2) : n }) as CSSProperties;
 
 function Scale({
   from,
@@ -37,25 +52,36 @@ function Scale({
   const numbers = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   return (
     <div className="grid gap-2">
-      <div className="flex flex-wrap gap-2">
-        {numbers.map((n) => (
-          <label key={n} className="relative">
-            <input
-              type="radio"
-              name={name}
-              value={n}
-              checked={picked === n}
-              onChange={() => onChange(n)}
-              required={required}
-              aria-label={itemLabel(n)}
-              aria-invalid={invalid || undefined}
-              className={`${radioDot} peer absolute inset-0 size-full opacity-0`}
-            />
-            <span aria-hidden className={pill}>
-              {render ? render(n, picked !== null && n <= picked) : n}
-            </span>
-          </label>
-        ))}
+      <div
+        style={rowOf(numbers.length)}
+        className={cn(
+          "grid grid-cols-[repeat(var(--narrow),minmax(0,1fr))] gap-1.5 @xl:grid-cols-[repeat(var(--wide),minmax(0,1fr))]",
+          // Stars stay together; numbers reach from one end's words to the other's.
+          render &&
+            "justify-self-start centred:justify-self-center @max-xl:w-full @xl:grid-cols-[repeat(var(--wide),2.75rem)]",
+        )}
+      >
+        {numbers.map((n) => {
+          const on = picked !== null && n <= picked;
+          return (
+            <label key={n} className="group/n relative">
+              <input
+                type="radio"
+                name={name}
+                value={n}
+                checked={picked === n}
+                onChange={() => onChange(n)}
+                required={required}
+                aria-label={itemLabel(n)}
+                aria-invalid={invalid || undefined}
+                className={`${radioDot} peer absolute inset-0 z-1 size-full opacity-0`}
+              />
+              <span aria-hidden className={cn(seen, render ? circled : numbered, on && filled)}>
+                {render ? render(n, on) : n}
+              </span>
+            </label>
+          );
+        })}
       </div>
       {ends && (ends[0] || ends[1]) ? (
         <div className="flex justify-between gap-4 text-sm text-muted-foreground">
@@ -75,7 +101,10 @@ const shared = ({ value, onChange, inputId, invalid }: Shared) => ({
   invalid,
 });
 
+const RATING = { star: StarIcon, heart: HeartIcon, thumb: ThumbsUpIcon };
+
 export function Rating(p: QuestionProps<"rating">) {
+  const Icon = RATING[p.question.icon ?? "star"];
   return (
     <Scale
       {...shared(p)}
@@ -83,7 +112,16 @@ export function Rating(p: QuestionProps<"rating">) {
       from={1}
       to={p.question.scale}
       itemLabel={(n) => `${n} of ${p.question.scale}`}
-      render={(_, on) => <StarIcon aria-hidden className={on ? "size-5 fill-current" : "size-5"} />}
+      render={(_, on) => (
+        <Icon
+          aria-hidden
+          className={cn(
+            "size-5 transition-transform group-hover/n:scale-110",
+            // A filled thumb loses its line; its filled circle says enough.
+            on && p.question.icon !== "thumb" && "fill-current",
+          )}
+        />
+      )}
     />
   );
 }
@@ -110,7 +148,7 @@ export function Nps(p: QuestionProps<"nps">) {
       from={0}
       to={10}
       itemLabel={(n) => String(n)}
-      ends={["Not likely", "Very likely"]}
+      ends={[p.question.startLabel ?? NPS_ENDS[0], p.question.endLabel ?? NPS_ENDS[1]]}
     />
   );
 }
@@ -132,11 +170,11 @@ export function SliderQuestion(p: QuestionProps<"slider">) {
         aria-invalid={p.invalid || undefined}
       />
       <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
-        <span>{q.min}</span>
+        <span>{numberText(q.min, q.unit)}</span>
         <output aria-live="polite" className="font-semibold text-foreground">
-          {v === null ? "Not set" : v}
+          {v === null ? "Not set" : numberText(v, q.unit)}
         </output>
-        <span>{q.max}</span>
+        <span>{numberText(q.max, q.unit)}</span>
       </div>
       {v !== null && !q.required ? (
         <Button

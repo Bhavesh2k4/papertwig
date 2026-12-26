@@ -9,7 +9,7 @@ export const OwnerProvider = OwnerContext.Provider;
 
 const tag = "rounded-sm border px-1.5 text-[0.6875rem] leading-[1.125rem] whitespace-nowrap";
 
-/** A small tag beside a setting's name, such as "Coming soon". */
+/** A small tag beside a setting's name, such as "Paid plans". */
 export function Tag({ children }: { children: ReactNode }) {
   return <span className={cn(tag, "border-border text-muted-foreground")}>{children}</span>;
 }

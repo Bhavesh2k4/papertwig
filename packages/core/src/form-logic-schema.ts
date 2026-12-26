@@ -4,6 +4,7 @@
 
 import { z } from "zod";
 import type { FormDefinition } from "./form.ts";
+import { choicesOf } from "./form-format.ts";
 import {
   type AnswerKind,
   BINARY_OPS,
@@ -21,7 +22,7 @@ import {
 } from "./form-logic.ts";
 import type { Question } from "./form-questions.ts";
 import { isRecallable, recallRefs } from "./form-recall.ts";
-import { isSafeId, FORM_LIMITS as L } from "./form-rules.ts";
+import { isSafeId, FORM_LIMITS as L, OTHER_ID } from "./form-rules.ts";
 
 // Ids that refer to something else; checkLogic confirms it exists.
 const RefId = z.string().refine(isSafeId, "Pick something this form has.");
@@ -62,7 +63,10 @@ export const ConditionSchema: z.ZodType<Condition> = z.strictObject({
     .union([
       z.string().trim().min(1).max(L.optionChars),
       SafeNumber,
-      z.array(RefId).min(1).max(L.dropdownOptions),
+      z
+        .array(z.union([RefId, z.literal(OTHER_ID)]))
+        .min(1)
+        .max(L.dropdownOptions),
     ])
     .optional(),
 });
@@ -180,6 +184,9 @@ export function checkLogic(def: FormDefinition, ctx: z.RefinementCtx): void {
       if (rule.jump) jump(def, rule.jump, i, endings, index, (m) => issue(m, [...rp, "jump"]));
     });
   });
+  // Before every question, so only what the link carries can be recalled.
+  text(def.welcome?.title, -1, false, ["welcome", "title"]);
+  text(def.welcome?.body, -1, false, ["welcome", "body"]);
   def.endings?.forEach((e, k) => {
     const last = def.questions.length - 1;
     text(e.title, last, true, ["endings", k, "title"]);
@@ -208,7 +215,7 @@ function valueProblem(
   }
   // choice or choices: option ids of this question.
   if (!Array.isArray(v)) return "Pick at least one option.";
-  const options = new Set(q && "options" in q ? q.options.map((o) => o.id) : []);
+  const options = new Set(q ? choicesOf(q).map((o) => o.id) : []);
   if (!v.every((id) => options.has(id))) return "Pick options this question has.";
   if (new Set(v).size !== v.length) return "Pick each option once.";
   return undefined;

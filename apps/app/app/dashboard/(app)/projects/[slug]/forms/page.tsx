@@ -3,7 +3,7 @@ import { timeAgo } from "@papertwig/core/dashboard";
 import { formFigures, lastDays } from "@papertwig/core/overview";
 import { formResponseStats } from "@papertwig/db/activity";
 import { extraResponses } from "@papertwig/db/extra-responses";
-import { listForms } from "@papertwig/db/form";
+import { closedForms, listForms } from "@papertwig/db/form";
 import { projectResponseDays, projectVisitDays } from "@papertwig/db/overview";
 import { buttonVariants } from "@papertwig/ui/components/button";
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@papertwig/ui/components/table";
@@ -41,7 +41,7 @@ export default async function FormsPage({
   const q = one(params.q).trim().slice(0, 100);
   const now = new Date();
   const from = lastDays(now, ROW_DAYS * 2)[0] ?? "";
-  const { forms, project, stats, days, owner, stopped } = await withProject(
+  const { forms, project, stats, days, owner, stopped, closed } = await withProject(
     slug,
     async ({ db, workspace, project }) => ({
       owner: canManageWorkspace(workspace.role),
@@ -52,13 +52,20 @@ export default async function FormsPage({
         responses: await projectResponseDays(workspace.id, db, project.id, from),
         visits: await projectVisitDays(workspace.id, db, project.id, from),
       },
-      // Too many extra responses close every published form at once, so Closed takes Live's place.
+      // Too many extra responses close every published form at once; a form's own settings, that one.
       stopped: (await extraResponses(db, workspace.id, workspace.plan)).stopped,
+      closed: await closedForms(workspace.id, db),
     }),
   );
-  const filters: readonly Filter[] = ["all", stopped ? "closed" : "live", "draft"];
+  const stateOf = (f: { id: string; status: string }) =>
+    formState(f.status === "published", stopped || closed.has(f.id));
+  const filters: readonly Filter[] = [
+    "all",
+    ...(stopped ? [] : (["live"] as const)),
+    ...(forms.some((f) => stateOf(f) === "closed") ? (["closed"] as const) : []),
+    "draft",
+  ];
   const filter = filters.find((f) => f === params.status) ?? "all";
-  const stateOf = (f: { status: string }) => formState(f.status === "published", stopped);
   const base = projectHref(project.slug, "/forms");
   const site = pagesSite();
   const host = pagesHost(site, project.slug);

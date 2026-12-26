@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, type Request, test } from "@playwright/test";
 import {
+  clearForm,
   openNewForm,
   openNewProject,
   openTab,
@@ -36,6 +37,10 @@ async function newForm(page: Page, name = "Contact us"): Promise<string> {
   await page.getByRole("button", { name: "Create form" }).click();
   await expect(page).toHaveURL(new RegExp(`^${FORMS}/[0-9a-f-]{36}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  // A new form starts with an email question and an ending; the tests build their own.
+  await expect(order(page).getByRole("listitem")).toHaveCount(1);
+  await expect(order(page)).toContainText("What's your email?");
+  await clearForm(page);
   return page.url();
 }
 
@@ -633,6 +638,7 @@ test("endings: add one, edit it in place, make it the default; settings and shar
   await page.getByRole("menuitem", { name: "Make default" }).click();
   await expect(page.getByRole("button", { name: "Ending 1, default: See you soon" })).toBeVisible();
   await settings(page).getByRole("tab", { name: "Design" }).click();
+  await settings(page).getByRole("button", { name: "Theme" }).click();
   await expect(settings(page).getByRole("group", { name: "Theme" })).toBeVisible();
   await saved(page);
 

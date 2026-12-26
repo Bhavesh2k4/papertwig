@@ -2,6 +2,55 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-26: Every question type gone through, and the loading screen (Phase 10)
+
+- **Owner: all question types at once, not one by one.** Opinion scale, ranking and the testimonial
+  permission stay as they were. No new package and no database change.
+- **"Other"** on single and multiple choice is kept in the answer as `other:Podcast`, where an option's
+  id would be. No option id can have a colon, so old answers cannot be mistaken for it. To logic it is
+  one choice (`@other`), whatever was typed.
+- **A signature is kept by itself** when the visitor goes on or back. One drawn without pressing "Use
+  this signature" was lost without a word.
+- **Thousands get a comma only where the owner sets a unit:** without one the number may be a year or an
+  order number. CSV files keep plain numbers, for sums.
+- "Block past days" goes by the earliest place on earth, so nobody's own today is refused.
+- Random order is per visitor; the builder shows the owner's order. "Other" stays last.
+- A pasted list fills the options nobody has named, then adds the rest, one on each line.
+- Dropdowns of 11 or more, countries and phone codes have a search box, loaded only where used.
+- Phone, contact, address, date and dropdown answers are on a line, as text answers are.
+- **Owner: the loading screen is a sheet of paper that tears open,** at least 1.1 seconds, on every plan,
+  with papertwig's name. **On paid plans the owner's own logo takes its place** (`ownLoader`; a GIF may
+  move). With "Made with papertwig" off and no logo the paper is blank. **In embeds too** (owner). Not on
+  password prompts or closed forms. It lifts after 5 seconds without a script, and only fades with
+  reduced motion.
+- "Verify email" is built, on paid plans, except on waitlists, which confirm by a link already.
+
+## 2026-12-25: A form's Build tab: pages, pictures and the Design panel (Phase 10)
+
+- **Owner's pick, live, from several rounds:** the list, the page and the settings as loose sheets of
+  paper on the builder's backdrop, the page itself in the middle as visitors get it.
+- **Owner: a picture on any page** (question, ending, welcome page), one each, in five places: above the
+  words, a band across the top, half the page, beside the words, or behind them. The form can have one
+  behind every page. How transparent it is can be set, but never so little that text is hard to read.
+- **Owner: far more design, on every plan:** gradient, button, question and answer colours, 14 fonts
+  with one of their own for headings, size, corners, line or box, alignment, motion and a click sound.
+  Colours that would be hard to read are moved just far enough and the panel says so, as before.
+- **Owner: a workspace can save its own themes** (`form_theme`, up to 30). A theme is the look only: it
+  never carries the logo or a picture, which belong to one form.
+- **Owner: the logo and an ending's button are paid now,** as the redirect was. Forms that were live
+  with one before keep it; only putting a new one on needs a paid plan.
+- **Owner: unfinished answers are kept** in the visitor's own browser for a week, on paid plans, with a
+  switch in Settings › Access. Never on our servers. Not files or signatures: their uploads may be gone.
+- **Owner: undo and redo, for the page that is open.** Opening another page or tab starts afresh, so an
+  undo never changes something out of sight. Up to 100 steps.
+- **Owner: verify an email by a code** (paid): six digits, 10 minutes, five guesses, checked again when
+  the form is sent. A code and not a link, so the visitor never leaves the form. Limits: one every 30
+  seconds and five an hour to an address, 1,000 an hour for a form, and the bot check on every send.
+- **Owner: a likely typo in an email** ("gmial.com") is pointed out with the fix to press, never refused.
+- **Owner: publishing opens Share.** "Made with papertwig" on an ending is a torn slip of our own paper.
+- A title is one line of text that wraps. While it fits on one line, up and down still go to the next
+  question; once it wraps they move its cursor.
+
 ## 2026-12-25: A form's Logic tab is a map with "if, else if, else" (Phase 10)
 
 - **Owner's pick, live, after the first rounds were too confusing:** questions everyone gets run down
@@ -150,7 +199,7 @@ Newest first. Format: date, decision, why, what would make us change it.
   of "Starter", "From Starter" or "Pro". Every paid feature is on both paid plans, so the name told people
   little, and it could not be clicked. The publish check says "needs a paid plan".
 - A member cannot open the plans page, so they read "Paid plans" without a link.
-- "Verify email" on an Email question said "Pro"; it is not built, so it says "Coming soon" as in Access.
+- "Verify email" on an Email question said "Pro"; it was not built, so it said "Coming soon" (built 2026-12-26).
 
 ## 2026-12-25: The owner writes the thank-you email (Phase 10)
 
@@ -187,7 +236,7 @@ Newest first. Format: date, decision, why, what would make us change it.
   It does not catch a text question that asks for a name, a file, or a hidden field in the link.
 - **Owner: the Loading screen switch stays, though the screen is not built;** it comes with the form
   builder's turn. The choice is saved (`settings.loadingScreen`) and marked "Coming soon". It was
-  tagged Pro before; which plan has it is decided when it is built.
+  tagged Pro before. Built 2026-12-26, on every plan.
 - **Owner: the privacy notice link is inside the form,** in its bottom row beside "Made with
   papertwig", on every page and the ending. It was a line under the form, so Preview did not
   show it.
@@ -202,8 +251,8 @@ Newest first. Format: date, decision, why, what would make us change it.
   are now switches that open their field, starting a week from now and at 100. Embedding is "Any
   website" or "Only these websites", which says that any website can show the form until one is
   listed. What is saved has not changed.
-- "Verify email" is still not built. It now says "Coming soon" instead of Pro: which plan has it is
-  decided when it is built, as for the loading screen.
+- "Verify email" was not built yet and said "Coming soon" instead of Pro. Built 2026-12-26, for paid
+  plans.
 
 ## 2026-12-25: A form's Emails settings have two sides (Phase 10)
 

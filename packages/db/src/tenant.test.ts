@@ -50,6 +50,7 @@ const GLOBAL_INDEXES = new Set([
   "custom_domain_status_checked_idx", // the jobs Worker's custom domain check, all workspaces
   "vote_pending_idx", // the jobs Worker's hourly cleanup of votes never confirmed, all workspaces
   "voter_unconfirmed_idx", // the jobs Worker's hourly cleanup of voters never confirmed, all workspaces
+  "email_code_sent_idx", // the jobs Worker's hourly cleanup of old email codes, all workspaces
   "comment_pending_idx", // the jobs Worker's hourly cleanup of comments never confirmed, all workspaces
   "mcp_connection_workspace_user_client_idx", // a person's ticks for an AI app, across workspaces
   "mcp_action_user_client_created_idx", // what an AI app changed for a person, across workspaces
@@ -75,6 +76,7 @@ const GLOBAL_MODULES = new Set([
   "feedback-digest.ts", // jobs: the board being queued, then the outbox row's board
   "feedback-webhook.ts", // pages, app and jobs: the row the event changed, or the outbox row
   "held-email.ts", // jobs: accounts by owner, from the marked rows
+  "email-code.ts", // pages and jobs: the form on the host's project, or all workspaces for the cleanup
   "public-comment.ts", // pages and jobs: the host's project, or the outbox row's board
   "board-build.ts", // jobs and pages: the outbox row's board, or the host's project
   "wall-build.ts", // jobs, pages, billing: the outbox row's wall, the host's project, the caller's workspace

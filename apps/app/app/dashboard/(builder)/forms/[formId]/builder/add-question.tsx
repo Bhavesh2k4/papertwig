@@ -43,6 +43,7 @@ export function AddQuestion({
   disabled,
   anonymous,
   variant,
+  label = "Add question",
 }: {
   onAdd: (type: BuilderType) => void;
   disabled?: boolean;
@@ -50,9 +51,11 @@ export function AddQuestion({
   anonymous: boolean;
   /**
    * "header": the small "Add" in the question list's header. "bar": "Add" in the tablet
-   * bar. "chip": a dashed + in the phone's row of chips. "icon": an icon button.
+   * bar. "chip": a dashed + in the phone's row of chips. "icon": a + on the page's edge.
    */
   variant?: "header" | "bar" | "chip" | "icon";
+  /** "icon" only: where it adds. */
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -151,7 +154,13 @@ export function AddQuestion({
       <DialogTrigger
         render={
           variant === "icon" ? (
-            <Button size="icon-sm" aria-label="Add question" disabled={disabled} />
+            <Button
+              size="icon-sm"
+              variant="outline"
+              aria-label={label}
+              title={label}
+              disabled={disabled}
+            />
           ) : variant === "chip" ? (
             <button
               type="button"

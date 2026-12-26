@@ -8,4 +8,8 @@ const ThemeContext = createContext<CSSProperties | undefined>(undefined);
 export const ThemeProvider = ThemeContext.Provider;
 
 /** The theme for a popup opened from inside the form (select list, calendar). */
-export const usePopupTheme = () => useContext(ThemeContext);
+export function usePopupTheme() {
+  const theme = useContext(ThemeContext);
+  // A gradient belongs to the page, not to each list on it.
+  return theme && { ...theme, backgroundImage: undefined };
+}

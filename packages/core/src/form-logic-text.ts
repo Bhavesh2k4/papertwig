@@ -3,6 +3,7 @@
 // first: "Q2 Shop", "score 10 or more".
 
 import type { FormDefinition } from "./form.ts";
+import { choicesOf } from "./form-format.ts";
 import type { Condition, ConditionGroup, ConditionOp } from "./form-logic.ts";
 
 const BEFORE: Partial<Record<ConditionOp, string>> = {
@@ -27,7 +28,7 @@ function valueText(def: FormDefinition, c: Condition): string {
   const left = c.left;
   const q = "answer" in left ? def.questions.find((x) => x.id === left.answer) : undefined;
   if (!q) return "…"; // deleted
-  const names = new Map("options" in q ? q.options.map((o) => [o.id, o.label]) : []);
+  const names = new Map(choicesOf(q).map((o) => [o.id, o.label]));
   return list(
     c.value.map((id) => names.get(id) || "Untitled"),
     c.op === "all_of" ? "and" : "or",
