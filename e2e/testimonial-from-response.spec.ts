@@ -51,6 +51,10 @@ test("a ticked response becomes a testimonial once; an unticked one cannot", asy
 
   await send(context, `${host}/review`, true);
   await send(context, `${host}/review`, false);
+  // As Verify email leaves it once the code was right (verified-purchase.spec.ts types one).
+  await query("update submission set proved_email = 'ada@example.test' where form_id = $1", [
+    formId,
+  ]);
   const [yes, no] = await query<{ id: string; created_at: Date }>(
     "select id, created_at from submission where form_id = $1 order by created_at",
     [formId],
@@ -123,4 +127,5 @@ test("a ticked response becomes a testimonial once; an unticked one cannot", asy
   await expect(page).toHaveURL(new RegExp(`^${app}/dashboard/projects/[^/]+/testimonials`));
   await expect(page.getByText("It saved me a week of work.")).toBeVisible();
   await expect(page.getByText("From a form response")).toBeVisible();
+  await expect(page.getByText("Verified email")).toBeVisible();
 });

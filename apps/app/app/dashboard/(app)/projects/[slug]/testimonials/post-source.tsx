@@ -3,7 +3,7 @@ import { PLATFORM_NAMES, type PostGone } from "@papertwig/core/testimonial-post"
 import { VIDEO_PROVIDER_NAMES, type Video, videoPageUrl } from "@papertwig/core/testimonial-video";
 import type { OwnerTestimonial } from "@papertwig/db/testimonial";
 import { buttonVariants } from "@papertwig/ui/components/button";
-import { PurchaseMark, VerifiedMark } from "@papertwig/ui/verified-mark";
+import { EmailMark, PurchaseMark, VerifiedMark } from "@papertwig/ui/verified-mark";
 import { ArrowUpRightIcon, PlayIcon } from "lucide-react";
 import { LocalTime } from "../../../../local-time";
 
@@ -62,13 +62,13 @@ export function Source({ t }: { t: OwnerTestimonial }) {
   );
 }
 
-/** The email they paid with (Phase 10), for the owner only, and what the provider said of it. */
+/** The email they proved is theirs (Phase 10), for the owner only, and any payment found for it. */
 export function Buyer({ t }: { t: OwnerTestimonial }) {
   if (!t.buyer) return null;
   const { email, purchase } = t.buyer;
   return (
     <>
-      {purchase === "paid" ? <PurchaseMark /> : null}
+      {purchase === "paid" ? <PurchaseMark /> : <EmailMark />}
       {purchase === "refunded" ? <span>Refunded or disputed</span> : null}
       {purchase === "none" ? <span>No payment found</span> : null}
       <span className="break-all">{email}</span>

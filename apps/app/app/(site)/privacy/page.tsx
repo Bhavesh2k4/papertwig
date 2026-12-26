@@ -57,8 +57,9 @@ export default function Privacy() {
           <strong>If you leave a testimonial on a page made with Papertwig:</strong> what you write,
           your name, and your role, photo and video link if you give them. If you give the email you
           paid with, we ask that business's payment provider, such as Stripe, whether it has a
-          payment from you, and if it does, once a day whether it was refunded. Only the business
-          sees that email.
+          payment from you, and if it does, once a day whether it was refunded. We do the same if
+          you confirm your email in a form and agree to your answers being published as a
+          testimonial. Only the business sees that email.
         </p>
         <p>
           <strong>If a business invites you to leave a testimonial:</strong> your email address,

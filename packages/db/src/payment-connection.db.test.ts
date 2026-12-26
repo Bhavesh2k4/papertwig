@@ -189,12 +189,12 @@ describe("asking about payments", () => {
     const id = await sent(a, "ada@example.com", true);
     const wall = await createWall(a.ws, db, key, a.p.id, newWall("Home", []));
     expect(wall.ok).toBe(true);
-    const onWall = async () =>
-      (await readWallOfSlugs(db, a.p.slug, "home"))?.snapshot.cards[0]?.purchased;
+    const card = async () => (await readWallOfSlugs(db, a.p.slug, "home"))?.snapshot.cards[0];
+    const onWall = async () => (await card())?.purchased;
     const seen = async () =>
       (await testimonialOverview(a.ws, db, a.p.id, { show: "approved", q: "" }))?.testimonials[0]
         ?.buyer;
-    expect(await onWall()).toBe(false);
+    expect(await card()).toMatchObject({ purchased: false, emailProved: true });
     expect(await seen()).toEqual({ email: "ada@example.com", purchase: null });
 
     const first = await savePurchase(db, key, await theOne(), "ch_1", now);
@@ -299,7 +299,7 @@ describe("a provider that doesn't answer", () => {
 });
 
 describe("the tables' rules", () => {
-  it("keep an email to the page's own testimonials, and a payment to a found one", async () => {
+  it("keep an email to the page's own testimonials and a form's, and a payment to a found one", async () => {
     const a = await place();
     const base = { workspaceId: a.ws, projectId: a.p.id, text: "Hi", authorName: "Ada" };
     const byForm = { ...base, rating: 5, consentAt: now, source: "form" as const };

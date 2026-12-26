@@ -148,7 +148,8 @@ No plan limits how many emails go out in a month.
 - **Coming back:** on paid plans, answers not sent yet are still there for a week, in the same browser.
 - **Keys:** Enter goes on, and a choice's letter (A, B, C) picks it.
 - **Email questions:** a likely typo ("gmial.com") gets a "Did you mean" to press. With **Verify email**
-  on, the visitor types the 6-digit code we email them before going on.
+  on, the visitor types the 6-digit code we email them before going on. A testimonial made from
+  their response then says **Verified email** (not for responses from before migration 0068).
 - **Submit:** Turnstile checks for bots (invisible for most people). A double click or a
   replay stores one response. A filled honeypot is stored as spam and not counted.
 - **Ending:** the thank-you screen chosen by the rules (confetti and share buttons if set).
@@ -273,11 +274,13 @@ Three tabs: **Testimonials**, **Collect** and **Walls**.
   - **The customer** then sees **Email you paid with** (optional) on the form. They type the 6-digit code
     emailed to it (as Verify email's) before it is taken. An email left unconfirmed must be confirmed
     or cleared. Nobody but the team sees it, and the page never says whether that email has paid.
-  - **The list** shows the email, and **Verified purchase**, "No payment found" or "Refunded or disputed".
-    The wall shows only the mark. Any payment counts, a guest's too, that wasn't refunded in full.
+  - **The list** shows the email, and **Verified purchase**, or **Verified email** with "No payment found" or
+    "Refunded or disputed" when there is one to say so. The wall shows only the mark, one of the two. Any payment counts, a guest's too, that wasn't refunded in full.
   - It is looked up within a minute or so. One with a payment is looked at once a day: a refund or dispute
     takes the mark off, and the testimonial stays. When the provider doesn't answer, nothing changes. On Free
     the page stops asking; marks already given stay, still checked.
+  - A testimonial made from a form response whose email was proved (Verify email) is looked up too, at the
+    next hourly check.
   - When the provider stops accepting the key, the owners get one email and Collect says so; the marks go after 7
     days. **Replace** takes a new key, of either provider. **Disconnect** asks first and takes the marks off; connecting again
     brings them back.

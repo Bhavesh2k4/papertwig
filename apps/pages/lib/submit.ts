@@ -158,14 +158,14 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
   });
   if (open !== "open") return refuse(403, AVAILABILITY_MESSAGES[open]);
 
-  const unconfirmed = await unconfirmedEmails(
+  const emails = await provedEmails(
     target,
     withPlan(definition, plan),
     checked.data.answers,
     input.data.confirmed ?? {},
     deps,
   );
-  if (unconfirmed) return refuse(400, SUBMIT_ERRORS.invalid, unconfirmed);
+  if (emails.problems) return refuse(400, SUBMIT_ERRORS.invalid, emails.problems);
 
   // The token is made on the project's own pages host: by the widget there, or on a custom
   // domain by the challenge frame served from it (app/api/challenge), so that is its host.
@@ -182,6 +182,7 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
     answers,
     hidden: checked.data.hidden,
     variables: checked.data.variables,
+    provedEmail: emails.proved,
     spam,
     uploads: answerUploads(definition, answers),
     responsesLimit: lockedPast(plan),
@@ -219,25 +220,27 @@ export async function handleSubmit(request: Request, deps: SubmitDeps): Promise<
 
 /**
  * "Verify email" (core email-code.ts): a problem for each answered email question that asks for
- * a code and whose address this browser has not confirmed, or null. A question the path skipped
- * has no answer here.
+ * a code and whose address this browser has not confirmed, or none and the first proved address,
+ * lower case. A question the path skipped has no answer here.
  */
-async function unconfirmedEmails(
+async function provedEmails(
   target: SubmitTarget,
   live: FormDefinition,
   answers: Record<string, unknown>,
   codes: Record<string, string>,
   deps: Pick<SubmitDeps, "confirmed" | "now">,
-): Promise<Record<string, string> | null> {
+): Promise<{ problems: Record<string, string> | null; proved: string | null }> {
   const problems: Record<string, string> = {};
+  let proved: string | null = null;
   for (const q of live.questions) {
     const email = answers[q.id];
     if (q.type !== "email" || !q.verify || typeof email !== "string") continue;
     const id = Object.hasOwn(codes, q.id) ? codes[q.id] : undefined;
-    if (!id || !(await deps.confirmed(target, id, normaliseEmail(email), deps.now())))
-      problems[q.id] = UNCONFIRMED_MESSAGE;
+    const address = normaliseEmail(email);
+    if (id && (await deps.confirmed(target, id, address, deps.now()))) proved ??= address;
+    else problems[q.id] = UNCONFIRMED_MESSAGE;
   }
-  return Object.keys(problems).length > 0 ? problems : null;
+  return { problems: Object.keys(problems).length > 0 ? problems : null, proved };
 }
 
 /**

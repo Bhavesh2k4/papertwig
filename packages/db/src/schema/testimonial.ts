@@ -75,7 +75,9 @@ import { project } from "./project.ts";
 // it, for that card never says how tall it is; without it a wall shows ours (post-card.ts).
 //
 // Phase 10, "Verified purchase" (core purchase.ts): `author_email`, lower case, is the email the
-// person paid with, kept only once a code proved it is theirs and never public. `purchase` is
+// person paid with, kept only once a code (or their invite's link) proved it is theirs and never
+// public; a form response's is its `proved_email`. A card with one says "Verified email", or
+// "Verified purchase" once the payment is found. `purchase` is
 // what the project's payment provider said about it, `purchase_id` the payment there, and
 // `purchase_checked_at` when it was last asked: null means ask now (purchase-check.ts).
 //
@@ -183,7 +185,7 @@ export const testimonial = pgTable(
     ),
     check(
       "testimonial_author_email",
-      sql`${t.authorEmail} is null or (${t.source} = 'form' and ${t.authorEmail} = lower(${t.authorEmail}) and char_length(${t.authorEmail}) between 3 and 320)`,
+      sql`${t.authorEmail} is null or (${t.source} in ('form', 'response') and ${t.authorEmail} = lower(${t.authorEmail}) and char_length(${t.authorEmail}) between 3 and 320)`,
     ),
     check(
       "testimonial_purchase",

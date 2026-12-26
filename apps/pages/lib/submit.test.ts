@@ -176,6 +176,7 @@ describe("handleSubmit", () => {
       answers: { skip: "no", why: "Because", cv: [FILE] },
       hidden: {},
       variables: {},
+      provedEmail: null,
       spam: false,
       uploads: [{ questionId: "cv", ids: [FILE] }],
       responsesLimit: PLANS.free.limits.responses,
@@ -787,11 +788,18 @@ describe("an email that needs its code", () => {
     const right = paid({ confirmed: vi.fn(async () => true) });
     expect((await send(right, answered, { mail: CODE })).status).toBe(201);
     expect(right.confirmed).toHaveBeenCalledWith(asks, CODE, "ada@example.com", NOW);
+    expect(right.store).toHaveBeenCalledWith(
+      asks,
+      expect.objectContaining({ provedEmail: "ada@example.com" }),
+    );
   });
 
   it("asks for nothing when left empty, skipped, or on the Free plan", async () => {
     expect((await send(paid(), { skip: "no" })).status).toBe(201);
     expect((await send(paid(), { ...answered, skip: "yes" })).status).toBe(201);
-    expect((await send(paid({ plan: async () => "free" }), answered)).status).toBe(201);
+    const free = paid({ plan: async () => "free" });
+    expect((await send(free, answered)).status).toBe(201);
+    // Nobody checked it, so it counts as nothing proved.
+    expect(free.store).toHaveBeenCalledWith(asks, expect.objectContaining({ provedEmail: null }));
   });
 });

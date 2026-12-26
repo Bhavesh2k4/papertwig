@@ -126,6 +126,8 @@ export type NewSubmission = {
   hidden: Record<string, string>;
   /** What the form's variables came to, as the server worked them out (core checkSubmission). */
   variables: Record<string, number>;
+  /** The email a code proved is theirs ("Verify email"), lower case. */
+  provedEmail?: string | null;
   /** The honeypot was filled: stored as spam, not counted. */
   spam: boolean;
   uploads: AnswerUploads[];
@@ -269,6 +271,7 @@ export async function storeSubmission(
         hidden: input.hidden,
         variables: input.variables,
         email: input.waitlist?.email ?? null,
+        provedEmail: input.provedEmail ?? null,
         // Kept for when a hidden signup is released (release.ts); an accepted one has it on
         // its entry.
         joinRef: status === "over_quota" ? (join?.ref ?? null) : null,

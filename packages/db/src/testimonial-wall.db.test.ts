@@ -289,6 +289,7 @@ describe("what a wall shows", () => {
       post: null,
       video: null,
       purchased: false,
+      emailProved: false,
     });
   });
 

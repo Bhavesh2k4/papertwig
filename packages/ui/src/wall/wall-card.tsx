@@ -3,7 +3,7 @@ import { initialsOf } from "@papertwig/core/testimonial";
 import { PLATFORM_NAMES } from "@papertwig/core/testimonial-post";
 import type { WallCard as Card } from "@papertwig/core/testimonial-wall";
 import { PlatformMark } from "@papertwig/ui/platform-mark";
-import { PurchaseMark, VerifiedMark } from "@papertwig/ui/verified-mark";
+import { EmailMark, PurchaseMark, VerifiedMark } from "@papertwig/ui/verified-mark";
 import { cn } from "cn";
 import { ArrowUpRightIcon, StarIcon } from "lucide-react";
 import { PostFrame } from "./post-frame";
@@ -85,9 +85,9 @@ function OurCard({ card, photos, className = "" }: Omit<Props, "dark">) {
           {by ? <span className="truncate text-sm text-muted-foreground">{by}</span> : null}
         </span>
       </figcaption>
-      {card.purchased ? (
+      {card.purchased || card.emailProved ? (
         <p className="border-t border-divider pt-3 text-sm">
-          <PurchaseMark />
+          {card.purchased ? <PurchaseMark /> : <EmailMark />}
         </p>
       ) : null}
       {card.post ? <PostLink post={card.post} /> : null}

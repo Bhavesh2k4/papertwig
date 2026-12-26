@@ -178,6 +178,21 @@ describe("testimonialFromResponse", () => {
     ).rejects.toMatchObject({ cause: { constraint: "testimonial_rating_social" } });
   });
 
+  it("carries the email they proved is theirs, and none that nobody checked", async () => {
+    const f = await liveForm(await workspace());
+    const proved = await respond(f, ticked, { provedEmail: "ada@example.com" });
+    const typed = await respond(f, ticked);
+    for (const id of [proved, typed]) expect(await make(f, id)).toMatchObject({ ok: true });
+    const emails = (await rowsOf(f.projectId)).map((t) => [t.submitKey, t.authorEmail]);
+    expect(new Map(emails as [string, string | null][])).toEqual(
+      new Map([
+        [proved, "ada@example.com"],
+        [typed, null],
+      ]),
+    );
+    await expect(respond(f, ticked, { provedEmail: "Ada@example.com" })).rejects.toThrow();
+  });
+
   it("makes one of two sent at once", async () => {
     const f = await liveForm(await workspace());
     const id = await respond(f, ticked);

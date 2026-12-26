@@ -186,6 +186,8 @@ export type WallCard = {
   video: Video | null;
   /** They paid, by the project's payment provider (purchase.ts). Copies from before lack it. */
   purchased?: boolean;
+  /** They proved their email address is theirs; the address itself is never here. As above. */
+  emailProved?: boolean;
 };
 
 /** An approved testimonial as the wall's editor has it, to draw the wall before it is saved. */

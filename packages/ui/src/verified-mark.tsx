@@ -26,6 +26,22 @@ export function VerifiedMark({
 }
 
 /**
+ * "Verified email" on a testimonial whose writer proved their email address is theirs, with a
+ * code or their own invite's link. It says nothing of a purchase; that mark takes its place.
+ */
+export function EmailMark({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn("inline-flex items-center gap-1 font-medium text-foreground", className)}
+      title="They confirmed their email address"
+    >
+      <BadgeCheckIcon aria-hidden className="size-3.5" />
+      Verified email
+    </span>
+  );
+}
+
+/**
  * "Verified purchase" on a testimonial whose writer proved the email they paid with is theirs,
  * and whose payment the project's own provider still has (core purchase.ts).
  */
