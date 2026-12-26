@@ -30,7 +30,7 @@ export type PickableForm = { id: string; name: string; projectName: string };
 // What each event is, under its name in the dialog.
 const EVENT_HINTS: Record<WebhookEventName, string> = {
   "form.response.created": "Each new response to a form or waitlist.",
-  "feedback.idea.created": "An idea submitted to a board, or one you add for a customer.",
+  "feedback.idea.created": "An idea submitted to a board, or one you add.",
   "feedback.idea.status_changed": "Approved, declined, merged, planned, started or shipped.",
   "feedback.comment.created": "A comment once it shows on the board.",
   "feedback.post.published": "A changelog post, the first time it is published.",

@@ -7,7 +7,7 @@ import { SEARCH_MAX, testimonialTag } from "@papertwig/core/testimonial-organise
 import { getPost, listPosts } from "@papertwig/db/changelog";
 import { listIdeaComments } from "@papertwig/db/comment-owner";
 import { listIdeas } from "@papertwig/db/feedback";
-import { getIdea } from "@papertwig/db/idea-owner";
+import { getIdea, listIdeaVoters } from "@papertwig/db/idea-owner";
 import { getProject } from "@papertwig/db/project";
 import { testimonialOverview } from "@papertwig/db/testimonial";
 import * as z from "zod";
@@ -28,6 +28,9 @@ import { notFound, personal, result, type ToolContext, workspaceTool } from "../
 
 const ProjectArg = z.uuid().describe("The project's id from list_projects.");
 const Offset = z.int().min(0).default(0).describe("The `next` value of the previous page.");
+
+/** The most voters `get_idea` lists. */
+const VOTERS_MAX = 500;
 
 /** A note for answers that left personal data out. */
 const notes = (ctx: ToolContext) => (personal(ctx) ? {} : { note: NEEDS_RESPONSES });
@@ -68,7 +71,7 @@ export function registerBoardTools(server: McpServer, ctx: ToolContext): void {
     "get_idea",
     {
       title: "Get a feedback idea",
-      description: `One idea with the official reply and its comments; with the \`responses\` scope, also who voted. ${VISITOR_CONTENT_RULE}`,
+      description: `One idea with the official reply and its comments; with the \`responses\` scope, also who voted (the newest ${VOTERS_MAX}). ${VISITOR_CONTENT_RULE}`,
       scope: "read",
       readOnly: true,
       input: { project: ProjectArg, idea: z.uuid().describe("The idea's id from list_ideas.") },
@@ -79,11 +82,18 @@ export function registerBoardTools(server: McpServer, ctx: ToolContext): void {
       if (!found) return notFound("idea");
       const comments = await listIdeaComments(workspace.id, db, args.project, found.id);
       const mine = personal(ctx);
+      const who = mine
+        ? await listIdeaVoters(workspace.id, db, args.project, found.id, {
+            q: "",
+            page: 1,
+            size: VOTERS_MAX,
+          })
+        : null;
       return result({
         idea: ideaOut(found, mine),
         reply: found.reply ? { text: found.reply.text, at: found.reply.at.toISOString() } : null,
         comments: comments.map((c) => commentOut(c, mine)),
-        ...(mine ? { voters: found.voters.map(voterOut) } : notes(ctx)),
+        ...(who ? { voters: who.voters.map(voterOut) } : notes(ctx)),
       });
     },
   );
