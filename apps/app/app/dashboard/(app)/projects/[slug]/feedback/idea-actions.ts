@@ -1,20 +1,14 @@
 "use server";
 
-import { CustomerIdea, CustomerVote, IdeaId, IdeaReply } from "@papertwig/core/feedback";
-import {
-  addCustomerIdea,
-  addCustomerVote,
-  type IdeaChange,
-  mergeIdea,
-  setIdeaReply,
-} from "@papertwig/db/idea-owner";
+import { IdeaId, IdeaReply, NewIdea } from "@papertwig/core/feedback";
+import { addIdea, type IdeaChange, mergeIdea, setIdeaReply } from "@papertwig/db/idea-owner";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { enqueue, outboxKey, withWorkspace } from "@/lib/server.ts";
 import type { FormState } from "../../../../form-state.ts";
 
 // The owner's tools on an idea (Phase 7 slice 3): the official reply, merging a duplicate,
-// and an idea or a vote added for a customer. Each action authorises itself through the
+// and an idea of their own. Each action authorises itself through the
 // session's workspace (withWorkspace); another workspace's project or idea is "not found".
 // Open to members, like approving ideas (owner, 2026-12-18). Each change rebuilds the
 // public board at once.
@@ -24,7 +18,6 @@ const ProjectId = z.uuid();
 const MESSAGES: Record<Exclude<IdeaChange, { ok: true }>["error"], string> = {
   not_found: "That idea no longer exists or was merged. Reload the page.",
   merge_target: "Choose another idea that is on the board.",
-  already_voted: "That person's vote already counts for this idea.",
 };
 
 function field(formData: FormData, key: string): string {
@@ -91,62 +84,21 @@ export async function mergeIdeaAction(_prev: FormState, formData: FormData): Pro
   );
 }
 
-/** A vote for a customer, by their address: it counts at once and sends them nothing. */
-export async function addCustomerVoteAction(
-  _prev: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  const values = { email: field(formData, "email"), name: field(formData, "name") };
-  const project = ProjectId.safeParse(field(formData, "projectId"));
-  const idea = IdeaId.safeParse(field(formData, "ideaId"));
-  if (!project.success || !idea.success) {
-    return { status: "error", message: MESSAGES.not_found, values };
-  }
-  const input = CustomerVote.safeParse(values);
-  if (!input.success) {
-    return { status: "error", fields: problems(input.error.issues), values };
-  }
-  return withWorkspace(async ({ db, workspace }) =>
-    done(
-      await addCustomerVote(
-        workspace.id,
-        db,
-        await outboxKey(),
-        project.data,
-        idea.data,
-        input.data,
-      ),
-      values,
-    ),
-  );
-}
-
-/** An idea for a customer: straight onto the board, with their vote counted. */
-export async function addCustomerIdeaAction(
-  _prev: FormState,
-  formData: FormData,
-): Promise<FormState> {
+/** The owner's own idea: straight onto the board, at no votes. */
+export async function addIdeaAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const values = {
     title: field(formData, "title"),
     details: field(formData, "details"),
     categoryId: field(formData, "categoryId"),
-    email: field(formData, "email"),
-    name: field(formData, "name"),
   };
   const project = ProjectId.safeParse(field(formData, "projectId"));
   if (!project.success) return { status: "error", message: MESSAGES.not_found, values };
-  const input = CustomerIdea.safeParse({ ...values, categoryId: values.categoryId || null });
+  const input = NewIdea.safeParse({ ...values, categoryId: values.categoryId || null });
   if (!input.success) {
     return { status: "error", fields: problems(input.error.issues), values };
   }
   return withWorkspace(async ({ db, workspace }) => {
-    const added = await addCustomerIdea(
-      workspace.id,
-      db,
-      await outboxKey(),
-      project.data,
-      input.data,
-    );
+    const added = await addIdea(workspace.id, db, await outboxKey(), project.data, input.data);
     if (!added.ok) return { status: "error", message: MESSAGES.not_found, values };
     return done(added);
   });

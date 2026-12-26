@@ -1,25 +1,18 @@
 import { importSealKey } from "@papertwig/core";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readBoardOfSlug } from "./board-build.ts";
 import { addCategory, getBoard, listIdeas, openBoard, setIdeaStatus } from "./feedback.ts";
-import {
-  addCustomerIdea,
-  addCustomerVote,
-  getIdea,
-  mergeIdea,
-  setIdeaReply,
-} from "./idea-owner.ts";
+import { addIdea, getIdea, listIdeaVoters, mergeIdea, setIdeaReply } from "./idea-owner.ts";
 import type { Db } from "./outbox.ts";
 import { createProject, type Project } from "./project.ts";
 import { submitIdea } from "./public-board.ts";
-import { confirmVoter, deletePendingVotes, voteAsKnown, voteByEmail } from "./public-vote.ts";
+import { confirmVoter, voteAsKnown, voteByEmail } from "./public-vote.ts";
 import { user } from "./schema/auth.ts";
 import { idea, vote, voter } from "./schema/feedback.ts";
-import { outbox } from "./schema/outbox.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { createTestDatabase } from "./test-database.ts";
 import { ensureWorkspace } from "./workspace.ts";
@@ -126,13 +119,6 @@ async function votesOf(ideaId: string) {
 
 async function shown(slug: string) {
   return (await readBoardOfSlug(db, slug))?.snapshot.ideas ?? [];
-}
-
-async function verifyEmails(ws: WorkspaceId) {
-  return db
-    .select({ id: outbox.id })
-    .from(outbox)
-    .where(and(eq(outbox.workspaceId, ws), eq(outbox.topic, "board.verify_email")));
 }
 
 beforeAll(async () => {
@@ -265,59 +251,8 @@ describe("merging", () => {
   });
 });
 
-describe("adding for a customer", () => {
-  it("a vote counts at once; the address gets no email and stays unconfirmed", async () => {
-    const { ws, p, a } = await board1();
-    const added = await addCustomerVote(ws, db, key, p.id, a, {
-      email: "Cu.Stomer+x@gmail.com",
-      name: "Cus",
-    });
-    expect(added.ok && added.jobIds).toHaveLength(1);
-    expect(await votesOf(a)).toEqual(["customer@gmail.com"]);
-    expect((await shown(p.slug)).find((i) => i.id === a)?.votes).toBe(1);
-    expect(await verifyEmails(ws)).toEqual([]);
-    const [row] = await db
-      .select()
-      .from(voter)
-      .where(eq(voter.emailCanonical, "customer@gmail.com"));
-    expect(row?.confirmedAt).toBeNull();
-    expect(row?.name).toBe("Cus");
-    expect((await getIdea(ws, db, p.id, a))?.voters).toMatchObject([
-      { name: "Cus", email: "cu.stomer+x@gmail.com", confirmed: true },
-    ]);
-
-    expect(
-      await addCustomerVote(ws, db, key, p.id, a, { email: "customer@gmail.com", name: "" }),
-    ).toEqual({
-      ok: false,
-      error: "already_voted",
-    });
-
-    // The hourly cleanup keeps them: their vote counts.
-    const old = new Date(Date.now() - 31 * 24 * 60 * 60_000);
-    await db.update(voter).set({ createdAt: old }).where(eq(voter.projectId, p.id));
-    await db.update(vote).set({ createdAt: old }).where(eq(vote.ideaId, a));
-    await deletePendingVotes(db, new Date());
-    expect(await votesOf(a)).toEqual(["customer@gmail.com"]);
-  });
-
-  it("a waiting vote now counts; an idea not on the board is refused", async () => {
-    const { ws, p, a } = await board1();
-    await waitingVote(db, p.slug, a, "w@example.test");
-    expect(
-      (await addCustomerVote(ws, db, key, p.id, a, { email: "w@example.test", name: "" })).ok,
-    ).toBe(true);
-    expect(await votesOf(a)).toEqual(["w@example.test"]);
-    const queued = await waiting(p, "Later");
-    expect(
-      await addCustomerVote(ws, db, key, p.id, queued, { email: "x@example.test", name: "" }),
-    ).toEqual({
-      ok: false,
-      error: "not_found",
-    });
-  });
-
-  it("an idea goes straight onto the board, with its author's vote and no email", async () => {
+describe("the owner's own idea", () => {
+  it("goes straight onto the board, at no votes, under the project's name", async () => {
     const { ws, p, boardId } = await board1();
     await addCategory(ws, db, key, p.id, "Mobile");
     const category = (await getBoard(ws, db, p.id))?.categories[0]?.id ?? null;
@@ -325,33 +260,66 @@ describe("adding for a customer", () => {
     await addCategory(other.ws, db, key, other.p.id, "Web");
     const foreign = (await getBoard(other.ws, db, other.p.id))?.categories[0]?.id ?? null;
 
-    const added = await addCustomerIdea(ws, db, key, p.id, {
+    const added = await addIdea(ws, db, key, p.id, {
       title: "Offline mode",
       details: "On the train",
       categoryId: category,
-      email: "rider@example.test",
-      name: "Rider",
     });
     if (!added.ok) throw new Error(added.error);
-    const onBoard = (await shown(p.slug)).find((i) => i.id === added.ideaId);
-    expect(onBoard).toMatchObject({
+    expect((await shown(p.slug)).find((i) => i.id === added.ideaId)).toMatchObject({
       status: "open",
-      author: "Rider",
-      votes: 1,
+      author: "Acme",
+      votes: 0,
       categoryId: category,
     });
-    expect(await verifyEmails(ws)).toEqual([]);
+    expect(await votesOf(added.ideaId)).toEqual([]);
 
-    const dropped = await addCustomerIdea(ws, db, key, p.id, {
+    const dropped = await addIdea(ws, db, key, p.id, {
       title: "Widgets",
       details: "",
       categoryId: foreign,
-      email: "rider@example.test",
-      name: "",
     });
     if (!dropped.ok) throw new Error(dropped.error);
     const [row] = await db.select().from(idea).where(eq(idea.id, dropped.ideaId));
-    expect(row).toMatchObject({ boardId, categoryId: null });
+    expect(row).toMatchObject({ boardId, categoryId: null, authorVoterId: null });
+  });
+
+  it("a visitor who gave no name stays unnamed, never the project", async () => {
+    const { p, a } = await board1();
+    expect((await shown(p.slug)).find((i) => i.id === a)?.author).toBeNull();
+  });
+});
+
+describe("who voted", () => {
+  const list = (s: { ws: WorkspaceId; p: Project; a: string }, q = "", page = 1, size = 2) =>
+    listIdeaVoters(s.ws, db, s.p.id, s.a, { q, page, size });
+
+  it("lists everyone a page at a time, newest first, and never past the last page", async () => {
+    const s = await board1();
+    for (const who of ["one", "two", "three"]) {
+      await counted(s.p.slug, s.a, `${who}@example.test`);
+    }
+    await waitingVote(db, s.p.slug, s.a, "four@example.test");
+    await counted(s.p.slug, s.b, "elsewhere@example.test");
+    const first = await list(s);
+    expect(first).toMatchObject({ all: 4, matched: 4, page: 1 });
+    expect(first.voters.map((v) => [v.email, v.confirmed])).toEqual([
+      ["four@example.test", false],
+      ["three@example.test", true],
+    ]);
+    const last = await list(s, "", 9);
+    expect(last.page).toBe(2);
+    expect(last.voters.map((v) => v.email)).toEqual(["two@example.test", "one@example.test"]);
+  });
+
+  it("finds part of a name or an email, and takes % and _ as typed", async () => {
+    const s = await board1();
+    const ana = await counted(s.p.slug, s.a, "a_1@example.test");
+    await counted(s.p.slug, s.a, "ab1@example.test");
+    await db.update(voter).set({ name: "Ana Lima" }).where(eq(voter.id, ana));
+    expect(await list(s, "LIMA")).toMatchObject({ all: 2, matched: 1, voters: [{ id: ana }] });
+    expect(await list(s, "a_1")).toMatchObject({ matched: 1, voters: [{ id: ana }] });
+    expect(await list(s, "%")).toMatchObject({ all: 2, matched: 0, page: 1, voters: [] });
   });
 });
 
@@ -373,17 +341,14 @@ describe("workspace isolation", () => {
       ok: false,
       error: "not_found",
     });
+    await counted(a.p.slug, a.b, "private@example.test");
+    const none = { voters: [], all: 0, matched: 0, page: 1 };
+    const everyone = { q: "", page: 1 };
+    expect(await listIdeaVoters(b.ws, db, a.p.id, a.b, everyone)).toEqual(none);
+    expect(await listIdeaVoters(b.ws, db, b.p.id, a.b, everyone)).toEqual(none);
+    expect(await listIdeaVoters(a.ws, db, b.p.id, a.b, everyone)).toEqual(none);
     expect(
-      await addCustomerVote(b.ws, db, key, a.p.id, a.a, { email: "x@example.test", name: "" }),
-    ).toEqual({ ok: false, error: "not_found" });
-    expect(
-      await addCustomerIdea(b.ws, db, key, a.p.id, {
-        title: "Sneaky",
-        details: "",
-        categoryId: null,
-        email: "x@example.test",
-        name: "",
-      }),
+      await addIdea(b.ws, db, key, a.p.id, { title: "Sneaky", details: "", categoryId: null }),
     ).toEqual({ ok: false, error: "not_found" });
     expect(await votesOf(a.a)).toEqual([]);
     const [row] = await db.select().from(idea).where(eq(idea.id, a.a));

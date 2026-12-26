@@ -75,7 +75,7 @@ test("on Free, a vote and a comment count at once with Google, and nothing is em
   const board = `http://${slug}.localhost:4302/feedback`;
   await page.goto(`${app}/dashboard/projects/${slug}/feedback`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Open feedback board" }).click();
-  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
   const [idea] = await query<{ id: string }>(
     `insert into idea (id, workspace_id, board_id, title, status)
      select gen_random_uuid(), b.workspace_id, b.id, 'Dark mode', 'open'

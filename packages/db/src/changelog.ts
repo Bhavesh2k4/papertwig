@@ -299,7 +299,8 @@ async function freeSlug(tx: Tx, workspaceId: WorkspaceId, boardId: string, base:
   for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
 }
 
-function onBoardOf(workspaceId: WorkspaceId, projectId: string) {
+/** The posts of the project's board. */
+export function onBoardOf(workspaceId: WorkspaceId, projectId: string) {
   return and(
     eq(changelogPost.workspaceId, workspaceId),
     sql`${changelogPost.boardId} in (select id from board where workspace_id = ${workspaceId} and project_id = ${projectId})`,

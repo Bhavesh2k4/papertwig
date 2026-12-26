@@ -389,7 +389,7 @@ only those in `webhook_endpoint_form` (Phase 5b): chosen on Settings › Webhook
 events", with Form responses ticked) or switched per form in the form's Settings ›
 Webhooks, which lists only endpoints that take responses. Acorn Feedback's four events
 (slice 10): `feedback.idea.created` (a visitor's idea, waiting for approval, or one the
-owner adds for a customer), `feedback.idea.status_changed` (every change, with from and
+owner adds), `feedback.idea.status_changed` (every change, with from and
 to: approve, decline, merge, roadmap moves, shipped by a post; setting the same status
 sends nothing), `feedback.comment.created` (when it shows: at once from a known browser,
 or when the email link is opened) and `feedback.post.published` (the first publish only:
@@ -714,10 +714,18 @@ one official reply per idea; merging, in one transaction that locks both ideas i
 moves the source's votes to the target (`on conflict (idea_id, voter_id)`, keeping a
 confirmed one), declines the source with `merged_into_id` and re-points ideas merged into
 it, so merges never chain and two at once count each voter once; a visitor's vote locks
-its idea for key share, so it waits for a merge and then finds the idea closed. An idea or
-a vote added for a customer upserts their voter by canonical email, unconfirmed, and counts
-the vote at once; nothing goes to the outbox but the rebuild, so they get no email until
-they vote themselves and open its link.
+its idea for key share, so it waits for a merge and then finds the idea closed. An idea
+the owner adds is their own: open at once, no author and no vote, so the board shows the
+project's name (a null `author_voter_id` means just that: a visitor's row stays while their
+idea does). Nobody can add a vote for someone else. Who voted is listed 10 a page with a
+search over names and emails (`listIdeaVoters`), only in the dashboard.
+
+The dashboard's board (Phase 10; db `idea-board.ts`, core `idea-board.ts`) is four columns, one per
+public status: `listIdeaColumns` reads at most 200 of each (most votes first, Shipped by
+`status_changed_at`) and counts them all; `listIdeaPage` reads the waiting or declined ideas 25 at a
+time. Search and tag are in the address and run in Postgres. A move shows at once and is saved by the
+same action as the idea's page. A **tag** on screen is an `idea_category` everywhere else (table, the
+public address's `?category=`, webhooks, MCP). A likely duplicate is only ever a hint.
 Each idea has a page (slice 4a, `/feedback/<idea id>`): the official reply on top, then its
 comments oldest first, then a comment box; the board links each title there with its
 comment count. A merged idea's id is in the snapshot's `merged` map, so its old link
@@ -751,8 +759,8 @@ query and no KV write of its own. Shipped ideas leave the Ideas tab but stay in 
 snapshot, so similar ideas still find them; they take no votes (`votableIdea` with
 `VOTABLE_IDEA_STATUSES`) and keep taking comments.
 The changelog (slice 6, `packages/db/src/changelog.ts`, owner and members): posts written
-in Markdown in the dashboard (a plain textarea, with a Preview tab that renders on the
-server), saved as drafts and published; a draft is never public. Markdown is rendered to
+in Markdown in the dashboard (a plain textarea; core `post-text.ts` is what its format buttons
+do, and Preview renders on the server), listed 25 a page (db `changelog-dashboard.ts`), saved as drafts and published; a draft is never public. Markdown is rendered to
 HTML once, when the copy is built (core `markdown.ts`: unified with GFM, raw HTML dropped,
 then an allow-list sanitizer; links get `rel="nofollow noopener noreferrer"`, images only
 from https, headings moved down a level), never per view. The copy is a third KV key per
@@ -765,8 +773,9 @@ newest 20, `feed`, links on the host asked) read that copy; a missing one is rea
 Postgres once and marks the board due (`apps/pages/lib/changelog.ts`). Older posts stay in
 the dashboard only. Nothing is sent to webhooks on publishing yet (slice 10).
 Closing the loop (slice 7; db `changelog-ideas.ts` and `changelog-notice.ts`, core
-`changelog-notice.ts`): the post editor's "Shipped ideas" links up to 20 of the board's
-public ideas. Publishing (and saving a published post) marks linked open, planned and in
+`changelog-notice.ts`): the post editor's "Ideas" links up to 20 of the board's
+public ideas, found with a search on the server (`findIdeasToShip`: the first 20 matches, what is
+in progress and planned first), as a board can hold thousands. Publishing (and saving a published post) marks linked open, planned and in
 progress ideas shipped and, on a paid plan (`shippedEmails`), writes a `changelog.notify`
 outbox row with the post and the project's pages origin (built from `PAGES_URL` and the
 post's own project). The jobs Worker's handler locks the post's row, does nothing while it

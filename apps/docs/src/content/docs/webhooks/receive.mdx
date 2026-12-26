@@ -41,7 +41,7 @@ The body follows the [Standard Webhooks](https://www.standardwebhooks.com/) form
 | Event | Sent when |
 | --- | --- |
 | `form.response.created` | A form or waitlist gets a new response. |
-| `feedback.idea.created` | Someone suggests an idea (it is waiting for your approval), or you add one for a customer. |
+| `feedback.idea.created` | Someone suggests an idea (it is waiting for your approval), or you add one. |
 | `feedback.idea.status_changed` | An idea's status changes: approved, declined, merged, moved on the roadmap, or shipped by a changelog post. |
 | `feedback.comment.created` | A comment shows on the board (after its writer confirms their email). |
 | `feedback.post.published` | A changelog post is published for the first time. |
@@ -66,9 +66,9 @@ idea's status change:
 
 <Code code={feedback} lang="json" title="Example body" />
 
-- `idea` is the idea as it is when sent: `status`, `votes` (confirmed votes), `category`
-  (or `null`) and `author` (the name and email they gave, or `null` for an idea with no
-  author). Voters are never listed. `url` is its public page, `null` while it is not on
+- `idea` is the idea as it is when sent: `status`, `votes` (confirmed votes), `category` (its tag)
+  (or `null`) and `author` (the name and email they gave, or `null` for an idea you
+  added). Voters are never listed. `url` is its public page, `null` while it is not on
   the board (waiting for approval or declined).
 - `from` and `to` are the statuses before and after: `pending` (waiting for approval),
   `open`, `planned`, `in_progress`, `shipped` or `declined`.

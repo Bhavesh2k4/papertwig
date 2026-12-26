@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  POST_BODY_MAX,
   POST_SLUG_MAX,
   POST_TAGS,
   POST_TITLE_MAX,
@@ -9,30 +8,24 @@ import {
   postSlug,
   TAG_LABELS,
 } from "@papertwig/core/changelog";
+import type { ShipIdea } from "@papertwig/db/changelog-dashboard";
 import { Button } from "@papertwig/ui/components/button";
-import { Checkbox } from "@papertwig/ui/components/checkbox";
-import { Input } from "@papertwig/ui/components/input";
-import { Label } from "@papertwig/ui/components/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@papertwig/ui/components/tabs";
-import { Textarea } from "@papertwig/ui/components/textarea";
-import { PostBody } from "@papertwig/ui/post-body";
-import { type ReactNode, useActionState, useId, useState, useTransition } from "react";
+import { cn } from "@papertwig/ui/lib/utils";
+import { ArrowLeftIcon } from "lucide-react";
+import Link from "next/link";
+import { type ReactNode, useActionState, useId, useState } from "react";
 import { FormError } from "../../../../form-error";
 import { initialState } from "../../../../form-state";
-import {
-  deletePostAction,
-  previewPostAction,
-  savePostAction,
-  unpublishPostAction,
-} from "./changelog-actions";
-import { type PickableIdea, ShippedIdeas } from "./changelog-ideas";
+import { savePostAction } from "./changelog-actions";
+import { PostText } from "./changelog-body";
+import { ShippedIdeas } from "./changelog-ideas";
+import { DraftMark } from "./changelog-list";
+import { PostMenu } from "./changelog-menu";
 import { FieldError } from "./idea-forms";
 
-// The changelog post editor (Phase 7 slice 6): title, address, tags and a Markdown body
-// with a Preview tab, then Save draft and Publish; a published post saves in place, and can
-// go back to a draft or be deleted. The address is suggested from the title until the post
-// is first published, then fixed so links to it keep working. Slice 7: the ideas it shipped
-// (changelog-ideas.tsx).
+// Writing a changelog post (Phase 10): its title and text on the page, its tags, ideas and
+// address beside them. The address is suggested from the title until the post is first
+// published, then fixed so links to it keep working.
 
 export type EditedPost = {
   id: string;
@@ -45,293 +38,220 @@ export type EditedPost = {
   dated: boolean;
 };
 
-type Ids = { projectId: string; projectSlug: string; postId?: string | undefined };
-
-function Hidden({ projectId, projectSlug, postId }: Ids) {
-  return (
-    <>
-      <input type="hidden" name="projectId" value={projectId} />
-      <input type="hidden" name="projectSlug" value={projectSlug} />
-      {postId ? <input type="hidden" name="postId" value={postId} /> : null}
-    </>
-  );
-}
-
 export function PostEditor({
   projectId,
   projectSlug,
+  base,
   changelogUrl,
   post,
   justSaved,
-  ideas,
   linked,
   notice,
-}: Omit<Ids, "postId"> & {
+}: {
+  projectId: string;
+  projectSlug: string;
+  /** The project's Feedback address. */
+  base: string;
   changelogUrl: string;
   post: EditedPost | null;
   justSaved: boolean;
-  ideas: PickableIdea[];
-  linked: string[];
+  linked: ShipIdea[];
+  /** What publishing does with the ideas. */
   notice: ReactNode;
 }) {
   const [state, action, pending] = useActionState(savePostAction, initialState);
   const [title, setTitle] = useState(post?.title ?? "");
-  const [slug, setSlug] = useState(post && !post.dated ? post.slug : "");
   const [body, setBody] = useState(post?.bodyMd ?? "");
-  const [tags, setTags] = useState<PostTag[]>(post?.tags ?? []);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [previewing, startPreview] = useTransition();
   const id = useId();
   const fields = state.status === "error" ? state.fields : undefined;
   const published = post?.status === "published";
-  const shownSlug = post?.dated ? post.slug : slug || postSlug(title);
-
-  function showPreview() {
-    startPreview(async () => {
-      const result = await previewPostAction(body);
-      setPreview(result?.html ?? null);
-    });
-  }
+  const saved = state.status === "done" || (justSaved && state.status === "idle");
 
   return (
-    <div className="grid gap-5">
-      <form action={action} className="grid gap-5">
-        <FormError message={state.message} />
-        <Hidden projectId={projectId} projectSlug={projectSlug} postId={post?.id} />
+    <form action={action} className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="projectSlug" value={projectSlug} />
+      {post ? <input type="hidden" name="postId" value={post.id} /> : null}
+      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+        <Link
+          href={`${base}?tab=changelog`}
+          className="mr-auto inline-flex items-center gap-1.5 rounded-sm max-sm:w-full text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ArrowLeftIcon aria-hidden className="size-4" />
+          All posts
+        </Link>
+        <p role="status" className="text-[0.8125rem] text-muted-foreground">
+          {saved && !pending ? (published ? "Saved. Live within a minute." : "Saved.") : null}
+        </p>
+        {post ? (
+          <span data-testid="post-status" className="text-[0.8125rem] text-muted-foreground">
+            {published ? "Published" : <DraftMark />}
+          </span>
+        ) : null}
+        {post ? (
+          <PostMenu
+            projectId={projectId}
+            projectSlug={projectSlug}
+            postId={post.id}
+            viewUrl={published ? `${changelogUrl}/${post.slug}` : null}
+          />
+        ) : null}
+        {/* Save is first, so Enter in a field saves and never publishes. */}
+        <Button
+          type="submit"
+          size="sm"
+          name="intent"
+          value="save"
+          variant={published ? "default" : "outline"}
+          disabled={pending}
+          aria-busy={pending}
+        >
+          {pending ? "Saving…" : published ? "Save" : "Save draft"}
+        </Button>
+        {published ? null : (
+          <Button type="submit" size="sm" name="intent" value="publish" disabled={pending}>
+            Publish
+          </Button>
+        )}
+      </div>
+      <FormError message={state.message} />
 
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-title`}>Title</Label>
-          <Input
-            id={`${id}-title`}
+      <div className="grid overflow-hidden rounded-sm border border-border bg-card lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0">
+          <input
             name="title"
+            aria-label="Title"
             required
             maxLength={POST_TITLE_MAX}
+            autoComplete="off"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Dark mode is here"
+            placeholder="Title"
             aria-invalid={fields?.title ? true : undefined}
-            aria-describedby={fields?.title ? `${id}-title-error` : undefined}
+            aria-describedby={fields?.title ? `${id}-title` : undefined}
+            className="w-full bg-transparent px-6 pt-5 pb-3 text-2xl font-semibold tracking-[-0.02em] outline-none placeholder:text-subtle-foreground"
           />
-          <FieldError id={`${id}-title-error`} error={fields?.title} />
+          <Under id={`${id}-title`} error={fields?.title} />
+          <PostText
+            body={body}
+            onChange={setBody}
+            errorId={fields?.body ? `${id}-body` : undefined}
+          />
+          <Under id={`${id}-body`} error={fields?.body} />
         </div>
-
-        <div className="grid gap-2">
-          {post?.dated ? (
-            <>
-              <p className="text-sm font-medium">Address</p>
-              <p className="text-sm break-all text-muted-foreground">
-                {changelogUrl}/{post.slug}
-                <span className="block text-xs">Fixed once published, so links keep working.</span>
+        <div className="divide-y divide-divider border-border bg-background max-lg:border-t lg:border-l">
+          <Side name="Tags">
+            <TagButtons saved={post?.tags ?? []} />
+            <FieldError id={`${id}-tags`} error={fields?.tags} />
+          </Side>
+          <Side name="Ideas" note={notice}>
+            <ShippedIdeas projectId={projectId} linked={linked} />
+            <FieldError id={`${id}-ideas`} error={fields?.ideaIds} />
+          </Side>
+          <Side name="Address">
+            {post?.dated ? (
+              <p className="font-mono text-xs break-all text-muted-foreground">
+                /changelog/<span className="text-foreground">{post.slug}</span>
               </p>
-            </>
-          ) : (
-            <>
-              <Label htmlFor={`${id}-slug`}>Address</Label>
-              <div className="flex min-w-0 items-center gap-1.5">
-                <span className="shrink-0 font-mono text-[0.8125rem] text-muted-foreground">
-                  /changelog/
-                </span>
-                <Input
-                  id={`${id}-slug`}
-                  name="slug"
-                  maxLength={POST_SLUG_MAX}
-                  value={slug}
-                  onChange={(e) => setSlug(e.target.value)}
-                  placeholder={postSlug(title)}
-                  className="font-mono"
-                  aria-invalid={fields?.slug ? true : undefined}
-                  aria-describedby={`${id}-slug-hint${fields?.slug ? ` ${id}-slug-error` : ""}`}
-                />
-              </div>
-              <p id={`${id}-slug-hint`} className="text-xs text-muted-foreground">
-                Left empty, it's made from the title: /changelog/{shownSlug}. Fixed once published.
-              </p>
-              <FieldError id={`${id}-slug-error`} error={fields?.slug} />
-            </>
-          )}
-        </div>
-
-        <fieldset className="grid gap-2">
-          <legend className="mb-1 text-sm font-medium">Tags</legend>
-          <div className="flex flex-wrap gap-x-5 gap-y-1">
-            {POST_TAGS.map((t) => (
-              <Label key={t} className="flex min-h-11 items-center gap-2.5 font-normal">
-                <Checkbox
-                  checked={tags.includes(t)}
-                  onCheckedChange={(on) =>
-                    setTags((now) => (on ? [...now, t] : now.filter((x) => x !== t)))
-                  }
-                />
-                {TAG_LABELS[t]}
-              </Label>
-            ))}
-          </div>
-          {tags.map((t) => (
-            <input key={t} type="hidden" name="tags" value={t} />
-          ))}
-          <FieldError id={`${id}-tags-error`} error={fields?.tags} />
-        </fieldset>
-
-        <ShippedIdeas ideas={ideas} linked={linked} error={fields?.ideaIds} notice={notice} />
-
-        <div className="grid min-w-0 gap-2">
-          <input type="hidden" name="body" value={body} />
-          <Tabs
-            className="min-w-0"
-            defaultValue="write"
-            onValueChange={(value) => {
-              if (value === "preview") showPreview();
-            }}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label htmlFor={`${id}-body`}>Post</Label>
-              <TabsList>
-                <TabsTrigger value="write">Write</TabsTrigger>
-                <TabsTrigger value="preview">Preview</TabsTrigger>
-              </TabsList>
-            </div>
-            <TabsContent value="write" keepMounted className="grid gap-2 data-hidden:hidden">
-              <Textarea
-                id={`${id}-body`}
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                maxLength={POST_BODY_MAX}
-                rows={14}
-                className="font-mono text-[0.8125rem]"
-                placeholder={"## What changed\n\nYou can now switch to **dark mode** in Settings."}
-                aria-invalid={fields?.body ? true : undefined}
-                aria-describedby={`${id}-body-hint${fields?.body ? ` ${id}-body-error` : ""}`}
+            ) : (
+              <AddressField
+                saved={post?.slug ?? ""}
+                fromTitle={postSlug(title)}
+                error={fields?.slug}
               />
-              <p id={`${id}-body-hint`} className="text-xs text-muted-foreground">
-                Markdown: ## heading, **bold**, _italic_, - list, [link](https://…), images as
-                ![description](https://…). No HTML.
-              </p>
-              <FieldError id={`${id}-body-error`} error={fields?.body} />
-            </TabsContent>
-            <TabsContent
-              value="preview"
-              className="min-h-40 min-w-0 rounded-lg border border-border bg-background p-4"
-              data-testid="post-preview"
-            >
-              {previewing ? (
-                <p className="text-sm text-muted-foreground">Loading preview…</p>
-              ) : preview === null ? (
-                <p className="text-sm text-muted-foreground">
-                  The preview couldn't load. Try again.
-                </p>
-              ) : preview === "" ? (
-                <p className="text-sm text-muted-foreground">Nothing written yet.</p>
-              ) : (
-                <PostBody html={preview} />
-              )}
-            </TabsContent>
-          </Tabs>
+            )}
+          </Side>
         </div>
+      </div>
+    </form>
+  );
+}
 
-        <div className="flex flex-wrap items-center gap-3">
-          {published ? (
-            <Button type="submit" name="intent" value="save" disabled={pending} aria-busy={pending}>
-              {pending ? "Saving…" : "Save changes"}
-            </Button>
-          ) : (
-            <>
-              <Button
-                type="submit"
-                name="intent"
-                value="publish"
-                disabled={pending}
-                aria-busy={pending}
-              >
-                Publish
-              </Button>
-              <Button
-                type="submit"
-                name="intent"
-                value="save"
-                variant="outline"
-                disabled={pending}
-                aria-busy={pending}
-              >
-                Save draft
-              </Button>
-            </>
-          )}
-          {pending ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              Saving…
-            </p>
-          ) : state.status === "done" || (justSaved && state.status === "idle") ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              {published ? "Saved. The changelog shows it within a minute." : "Saved."}
-            </p>
-          ) : null}
-        </div>
-      </form>
+/** A field's error, in line with the text it is under. */
+function Under({ id, error }: { id: string; error: string | undefined }) {
+  return error ? (
+    <div className="px-6 pb-3">
+      <FieldError id={id} error={error} />
+    </div>
+  ) : null;
+}
 
-      {post ? (
-        <div className="flex flex-wrap items-start gap-2 border-t border-divider pt-5">
-          {published ? (
-            <UnpublishButton projectId={projectId} projectSlug={projectSlug} postId={post.id} />
-          ) : null}
-          <DeleteButton projectId={projectId} projectSlug={projectSlug} postId={post.id} />
-        </div>
-      ) : null}
+function Side({ name, note, children }: { name: string; note?: ReactNode; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="grid content-start gap-2.5 p-[18px]">
+      <div className="grid gap-0.5">
+        <h3 id={id} className="text-sm font-semibold">
+          {name}
+        </h3>
+        {note}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function TagButtons({ saved }: { saved: PostTag[] }) {
+  const [tags, setTags] = useState(saved);
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {POST_TAGS.map((t) => {
+        const on = tags.includes(t);
+        return (
+          <button
+            key={t}
+            type="button"
+            aria-pressed={on}
+            onClick={() => setTags(on ? tags.filter((x) => x !== t) : [...tags, t])}
+            className={cn(
+              "h-8 cursor-pointer rounded-sm border border-border bg-card px-3 text-[0.8125rem] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11",
+              on && "border-foreground bg-foreground text-background hover:text-background",
+            )}
+          >
+            {TAG_LABELS[t]}
+          </button>
+        );
+      })}
+      {tags.map((t) => (
+        <input key={t} type="hidden" name="tags" value={t} />
+      ))}
     </div>
   );
 }
 
-function UnpublishButton(ids: Ids) {
-  const [state, action, pending] = useActionState(unpublishPostAction, initialState);
+/** Until the first publish: the title's own address, or one typed here. */
+function AddressField({
+  saved,
+  fromTitle,
+  error,
+}: {
+  saved: string;
+  fromTitle: string;
+  error: string | undefined;
+}) {
+  const [slug, setSlug] = useState(saved);
+  const id = useId();
   return (
-    <form action={action} className="contents">
-      <Hidden {...ids} />
-      <Button type="submit" size="sm" variant="outline" disabled={pending} aria-busy={pending}>
-        {pending ? "Unpublishing…" : "Unpublish"}
-      </Button>
-      <Problem message={state.message} />
-    </form>
+    <>
+      <div className="flex h-9 min-w-0 items-center rounded-sm border border-input bg-card font-mono text-xs focus-within:ring-2 focus-within:ring-ring pointer-coarse:h-11">
+        <span className="shrink-0 pl-2.5 text-muted-foreground">/changelog/</span>
+        <input
+          name="slug"
+          aria-label="Address"
+          autoComplete="off"
+          maxLength={POST_SLUG_MAX}
+          value={slug}
+          onChange={(e) => setSlug(e.target.value)}
+          placeholder={fromTitle}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={`${id}-hint${error ? ` ${id}-error` : ""}`}
+          className="h-full min-w-0 flex-1 bg-transparent pr-2.5 outline-none placeholder:text-subtle-foreground"
+        />
+      </div>
+      <p id={`${id}-hint`} className="text-[0.8125rem] text-muted-foreground">
+        Fixed once published.
+      </p>
+      <FieldError id={`${id}-error`} error={error} />
+    </>
   );
-}
-
-function DeleteButton(ids: Ids) {
-  const [state, action, pending] = useActionState(deletePostAction, initialState);
-  const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
-      <Button type="button" size="sm" variant="ghost" onClick={() => setAsking(true)}>
-        Delete…
-      </Button>
-    );
-  }
-  return (
-    <form
-      action={action}
-      aria-label="Confirm the delete"
-      className="flex basis-full flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/50 p-3"
-    >
-      <Hidden {...ids} />
-      <p className="basis-full text-sm">Delete this post? This can’t be undone.</p>
-      <Button type="submit" size="sm" variant="destructive" disabled={pending} aria-busy={pending}>
-        {pending ? "Deleting…" : "Delete"}
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        disabled={pending}
-        onClick={() => setAsking(false)}
-      >
-        Cancel
-      </Button>
-      <Problem message={state.message} />
-    </form>
-  );
-}
-
-function Problem({ message }: { message?: string | undefined }) {
-  return message ? (
-    <p role="alert" className="basis-full text-sm text-destructive">
-      {message}
-    </p>
-  ) : null;
 }

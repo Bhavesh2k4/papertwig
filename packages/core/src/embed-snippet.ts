@@ -21,8 +21,18 @@ export function embedSnippets(formUrl: string, label: string): { inline: string;
   };
 }
 
-/** The feedback launcher for the project whose pages are at `origin` (`https://acme.papertwig.link`). */
-export function launcherSnippet(origin: string): string {
+/** The words on the launcher's button unless its code says others (apps/widget's default). */
+export const LAUNCHER_LABEL = "What's new";
+export const LAUNCHER_LABEL_MAX = 30;
+
+/**
+ * The feedback launcher for the project whose pages are at `origin`
+ * (`https://acme.papertwig.link`), with `label` on its button.
+ */
+export function launcherSnippet(origin: string, label = ""): string {
+  const words = label.trim();
+  const own =
+    words === "" || words === LAUNCHER_LABEL ? "" : ` data-papertwig-label="${escapeHtml(words)}"`;
   const script = `<script src="${escapeHtml(`${new URL(origin).origin}/w.js`)}" async></script>`;
-  return `<div data-papertwig-feedback></div>\n${script}`;
+  return `<div data-papertwig-feedback${own}></div>\n${script}`;
 }

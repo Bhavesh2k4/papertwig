@@ -223,7 +223,7 @@ export function IdeaForm({
       {categories.length > 0 ? (
         <div className="grid gap-2">
           <Label htmlFor={fieldId("categoryId")}>
-            Category <span className="font-normal text-muted-foreground">(optional)</span>
+            Tag <span className="font-normal text-muted-foreground">(optional)</span>
           </Label>
           <select
             id={fieldId("categoryId")}

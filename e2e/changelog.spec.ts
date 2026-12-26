@@ -27,7 +27,7 @@ async function newBoard(page: Page): Promise<string> {
   await expect(page).toHaveURL(`${app}/dashboard/projects/${slug}`);
   await page.goto(`${app}/dashboard/projects/${slug}/feedback`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Open feedback board" }).click();
-  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
   return slug;
 }
 
@@ -61,17 +61,35 @@ test("the changelog: a draft stays private; published it shows, safely, with RSS
     .click();
   await expect(page.getByText("No posts yet.")).toBeVisible();
   await page.getByRole("link", { name: "New post" }).click();
-  await expect(page.getByRole("heading", { name: "New post" })).toBeVisible();
+  await expect(page).toHaveURL(/\/changelog\/new$/);
+  await page.waitForLoadState("networkidle");
   await page.getByLabel("Title").fill("Dark mode is here");
-  await expect(page.getByText("/changelog/dark-mode-is-here", { exact: false })).toBeVisible();
-  await page.getByRole("checkbox", { name: "New" }).click();
-  await page.getByRole("textbox", { name: "Post" }).fill(BODY);
-  await page.getByRole("tab", { name: "Preview" }).click();
+  await expect(page.getByRole("textbox", { name: "Address" })).toHaveAttribute(
+    "placeholder",
+    "dark-mode-is-here",
+  );
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  const text = page.getByRole("textbox", { name: "Post" });
+  // The format buttons write the Markdown, and undo takes it back.
+  await text.fill("Dark mode");
+  await text.selectText();
+  await page.getByRole("button", { name: "Bold" }).click();
+  await expect(text).toHaveValue("**Dark mode**");
+  await page.getByRole("button", { name: "Bold" }).click();
+  await expect(text).toHaveValue("Dark mode");
+  await page.getByRole("button", { name: "Heading" }).click();
+  await expect(text).toHaveValue("## Dark mode");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(text).toHaveValue("Dark mode");
+  await text.fill(BODY);
+  const previewing = page.getByRole("button", { name: "Preview" });
+  await previewing.click();
   const preview = page.getByTestId("post-preview");
   await expect(preview.getByRole("heading", { name: "What changed", level: 2 })).toBeVisible();
   await expect(preview.locator("strong")).toHaveText("dark mode");
   await expect(preview.locator("script, [onerror]")).toHaveCount(0);
-  await page.getByRole("tab", { name: "Write" }).click();
+  await previewing.click();
+  await expect(text).toHaveValue(BODY);
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page).toHaveURL(/\/feedback\/changelog\/[0-9a-f-]{36}\?saved=1$/);
   await expect(page.getByTestId("post-status")).toHaveText("Draft");
@@ -89,11 +107,11 @@ test("the changelog: a draft stays private; published it shows, safely, with RSS
   expect((await visitor.goto(`${site}/changelog/dark-mode-is-here`))?.status()).toBe(404);
 
   // A shorter address, then published.
-  await page.getByLabel("Address").fill("dark-mode");
+  await page.getByRole("textbox", { name: "Address" }).fill("dark-mode");
   await page.getByRole("button", { name: "Publish" }).click();
   await expect(page.getByTestId("post-status")).toHaveText("Published");
-  await expect(page.getByText("Fixed once published, so links keep working.")).toBeVisible();
-  await expect(page.getByLabel("Address")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Address" })).toContainText("/changelog/dark-mode");
+  await expect(page.getByRole("textbox", { name: "Address" })).toHaveCount(0);
 
   // On the changelog: its tag and text, with the HTML and the script link dropped.
   await visitor.goto(`${site}/changelog`, { waitUntil: "networkidle" });
@@ -132,7 +150,7 @@ test("the changelog: a draft stays private; published it shows, safely, with RSS
 
   // An edit shows in place, at the same address.
   await page.getByLabel("Title").fill("Dark mode, finally");
-  await page.getByRole("button", { name: "Save changes" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   await visitor.reload();
   await expect(
@@ -140,19 +158,21 @@ test("the changelog: a draft stays private; published it shows, safely, with RSS
   ).toBeVisible();
 
   // Unpublished: gone, and back in the list as a draft.
-  await page.getByRole("button", { name: "Unpublish" }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Unpublish" }).click();
   await expect(page.getByTestId("post-status")).toHaveText("Draft");
   expect((await visitor.goto(`${site}/changelog/dark-mode`))?.status()).toBe(404);
   await page.goto(`${feedback}?tab=changelog`);
   const list = page.getByTestId("owner-posts");
   await expect(list.getByRole("link", { name: "Dark mode, finally" })).toBeVisible();
-  await expect(list.getByText("Draft")).toBeVisible();
+  await expect(list.getByText("Draft", { exact: true })).toBeVisible();
 
   // Deleted, after a second click.
   await page.goto(editor, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Delete…" }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
   await page
-    .getByRole("form", { name: "Confirm the delete" })
+    .getByRole("dialog", { name: "Delete this post?" })
     .getByRole("button", { name: "Delete" })
     .click();
   await expect(page).toHaveURL(`${feedback}?tab=changelog`);
@@ -224,24 +244,29 @@ test("closing the loop: a post ships ideas, queues their voters' emails, and uns
     waitUntil: "networkidle",
   });
   const notice = page.getByTestId("shipped-notice");
-  await expect(notice).toContainText("Paid plans email each voter when their idea ships.");
+  await expect(notice).toContainText("Paid plans also email their voters.");
   await expect(notice.getByRole("link", { name: "Upgrade" })).toBeVisible();
 
   await subscribe(page, "starter");
   await page.reload({ waitUntil: "networkidle" });
-  await expect(notice).toContainText("Publishing emails each confirmed voter");
+  await expect(notice).toContainText("emails their voters 10 minutes later");
   await page.getByLabel("Title").fill("Dark mode is here");
   await page.getByRole("textbox", { name: "Post" }).fill("Switch it on in Settings.");
-  const ideas = page.getByRole("group", { name: "Shipped ideas" });
-  await ideas.getByRole("searchbox", { name: "Find an idea" }).fill("dark");
-  await expect(ideas.getByRole("checkbox")).toHaveCount(1);
-  await ideas.getByRole("checkbox", { name: /Dark mode/ }).click();
-  await ideas.getByRole("searchbox", { name: "Find an idea" }).fill("");
-  await expect(ideas.getByText("1 of 20")).toBeVisible();
+  // Ideas are found by searching the board; the post lists only the ones picked.
+  const ideas = page.getByRole("list", { name: "Ideas in this post" });
+  await page.getByRole("button", { name: "Add idea" }).click();
+  const finder = page.getByRole("dialog", { name: "Add ideas" });
+  await expect(finder.getByRole("checkbox")).toHaveCount(2);
+  await finder.getByRole("searchbox", { name: "Find an idea" }).fill("dark");
+  await expect(finder.getByRole("checkbox")).toHaveCount(1);
+  await finder.getByRole("checkbox", { name: /Dark mode/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(finder).toBeHidden();
+  await expect(ideas.getByRole("listitem")).toHaveCount(1);
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page).toHaveURL(/\/feedback\/changelog\/[0-9a-f-]{36}\?saved=1$/);
-  await expect(notice).toContainText("The saved ideas have 1 voter.");
-  await expect(ideas.getByRole("checkbox", { name: /Dark mode/ })).toBeChecked();
+  await expect(notice).toContainText("That is 1 voter now.");
+  await expect(ideas.getByText("Dark mode")).toBeVisible();
 
   // Published: the idea is Shipped, and the email waits 10 minutes.
   await page.getByRole("button", { name: "Publish" }).click();

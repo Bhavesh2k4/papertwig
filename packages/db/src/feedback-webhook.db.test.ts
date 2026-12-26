@@ -14,7 +14,7 @@ import {
   queueFeedbackWebhooks,
   readFeedbackWebhook,
 } from "./feedback-webhook.ts";
-import { addCustomerIdea, mergeIdea } from "./idea-owner.ts";
+import { addIdea, mergeIdea } from "./idea-owner.ts";
 import type { Db } from "./outbox.ts";
 import { createProject, type Project } from "./project.ts";
 import { submitIdea } from "./public-board.ts";
@@ -81,12 +81,12 @@ async function events(ids: string[]): Promise<FeedbackEvent[]> {
   return out;
 }
 
-const idea1 = (title = "Dark mode", email = "ann@example.test") => ({
+const idea1 = (title = "Dark mode") => ({
   title,
   details: "Please",
   categoryId: null,
   name: "Ann",
-  email,
+  email: "ann@example.test",
 });
 
 async function submitted(p: Project, title?: string) {
@@ -187,7 +187,7 @@ describe("each change writes its event", () => {
     ]);
   });
 
-  it("a merge declines the source; a customer's idea is new", async () => {
+  it("a merge declines the source; an idea the owner adds is new", async () => {
     const { ws, p } = await setup(["feedback.idea.created", "feedback.idea.status_changed"]);
     const target = await open(ws, p, "Dark mode");
     const source = await open(ws, p, "Night theme");
@@ -196,7 +196,11 @@ describe("each change writes its event", () => {
       { subjectId: source, detail: { from: "open", to: "declined" } },
     ]);
 
-    const added = await addCustomerIdea(ws, db, key, p.id, idea1("Exports", "dan@example.test"));
+    const added = await addIdea(ws, db, key, p.id, {
+      title: "Exports",
+      details: "",
+      categoryId: null,
+    });
     if (!added.ok) throw new Error(added.error);
     expect(await events(added.jobIds)).toMatchObject([
       { event: "feedback.idea.created", subjectId: added.ideaId },

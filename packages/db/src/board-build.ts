@@ -103,6 +103,7 @@ async function buildBoard(
           title: idea.title,
           details: idea.details,
           categoryId: idea.categoryId,
+          authorId: idea.authorVoterId,
           author: voter.name,
           status: idea.status,
           createdAt: idea.createdAt,
@@ -139,10 +140,12 @@ async function buildBoard(
       allowNewIdeas: row.allowNewIdeas,
       badge: !plan.badgeRemovable,
       categories,
-      ideas: ideas.map(({ replyText, repliedAt, commentCount, statusAt, ...i }) => {
+      ideas: ideas.map(({ replyText, repliedAt, commentCount, statusAt, authorId, ...i }) => {
         const days = recent.get(i.id);
         return {
           ...i,
+          // Without one, the owner added it (idea-owner.ts addIdea).
+          author: authorId ? i.author : row.projectName,
           createdAt: i.createdAt.toISOString(),
           ...(days ? { recent: days } : {}),
           ...(replyText && repliedAt

@@ -32,9 +32,9 @@ import type { FormState } from "../../../../form-state.ts";
 const ProjectId = z.uuid();
 
 const MESSAGES: Record<Exclude<BoardChange, { ok: true }>["error"], string> = {
-  not_found: "That board, idea or category no longer exists. Reload the page.",
-  name_taken: "There is already a category with that name.",
-  too_many: `A board can have up to ${MAX_CATEGORIES} categories.`,
+  not_found: "That board, idea or tag no longer exists. Reload the page.",
+  name_taken: "There is already a tag with that name.",
+  too_many: `A board can have up to ${MAX_CATEGORIES} tags.`,
 };
 
 function field(formData: FormData, key: string): string {

@@ -145,7 +145,7 @@ function Ideas({
         Ideas
       </h2>
       {snapshot.categories.length > 0 ? (
-        <nav aria-label="Categories" className="flex flex-wrap gap-2">
+        <nav aria-label="Tags" className="flex flex-wrap gap-2">
           <CategoryLink href={href(undefined, sort)} active={current === undefined}>
             All
           </CategoryLink>
@@ -172,7 +172,7 @@ function Ideas({
       <IdeaList
         ideas={ideas}
         projectName={snapshot.projectName}
-        empty={current ? "No ideas in this category yet." : "No ideas yet."}
+        empty={current ? "No ideas with this tag yet." : "No ideas yet."}
         turnstileSiteKey={turnstileSiteKey}
         turnstileFrame={turnstileFrame}
       />

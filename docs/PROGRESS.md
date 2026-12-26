@@ -39,7 +39,26 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
-## Phase 10: Testimonials, 2026-12-26 (branch `testimonials-revamp`)
+## Phase 10: Feedback, 2026-12-26 (branch `feedback-revamp`)
+
+- Built: no votes for a customer any more, the owner's own ideas at no votes, and a list of voters
+  with pages and a search. Why: DECISIONS. No migration or dependency.
+- Built: the Ideas tab as a board of four columns (drag, or a menu), Waiting in its own tab, one bar with
+  tags and search, "Add" in a side panel. Looked at in Chrome at 390, 820 and 1440px. **Not tested:**
+  dragging in Safari and Firefox (the menu does the same).
+- Built: Collect, with the board's switches (they save when pressed), its link, and the button for the
+  owner's site, whose words can now be changed (in the code only; the loader could already read them).
+  They left Settings, which keeps the weekly email and the tags.
+- Built: Changelog, its list (25 a page) and the page a post is written on, with format buttons, and a
+  search to add ideas instead of a list of them all. **Not tested:** the format buttons and their undo
+  in Safari and Firefox.
+- Built: Settings, a line each for the weekly email (saves when pressed) and the tags (changed in place).
+- Built: an idea's page, with its status, Merge and a menu over it, comments and voters side by side.
+- That is every Feedback screen of the dashboard. Next: the public board, on its own branch, picked
+  live by the owner.
+- **Before launch** (pricing review): a limit on emails to voters. There is none today.
+
+## Phase 10: Testimonials, 2026-12-26 (#132, merged)
 
 - Built, picked live by the owner: the list (cards or a row each, 24 a page, "Add" in side panels) and
   Collect (the form's words, questions, theme and logo beside the page itself) and Walls (a list, and a

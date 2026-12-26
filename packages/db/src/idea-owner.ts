@@ -1,30 +1,22 @@
-import {
-  type CustomerIdea,
-  type CustomerVote,
-  PUBLIC_IDEA_STATUSES,
-} from "@papertwig/core/feedback";
-import { normaliseEmail } from "@papertwig/core/waitlist";
-import { canonicalEmail } from "@papertwig/core/waitlist-referral";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { type NewIdea, PUBLIC_IDEA_STATUSES } from "@papertwig/core/feedback";
+import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { markCommentsDue } from "./comment-copy.ts";
 import { type OwnerIdea, queue, selectOwnerIdeas } from "./feedback.ts";
 import { queueFeedbackWebhooks, statusChange } from "./feedback-webhook.ts";
-import type { Db, Tx } from "./outbox.ts";
+import { likePattern } from "./like.ts";
+import type { Db } from "./outbox.ts";
 import { board, comment, idea, ideaCategory, vote, voter } from "./schema/feedback.ts";
 import type { WorkspaceId } from "./tenant.ts";
 
 // Tenant repository for the owner's tools on one idea (Phase 7 slice 3): its page in the
-// dashboard, the official reply, merging a duplicate, and adding an idea or a vote for a
-// customer. Like feedback.ts, every statement is scoped by the workspace and the project's
+// dashboard, who voted, the official reply, merging a duplicate, and adding an idea. Like feedback.ts, every statement is scoped by the workspace and the project's
 // board, and each change queues the board's rebuild at once (`jobIds`).
 //
-// An address the owner adds gets no email: its voter stays unconfirmed (so the hourly
-// cleanup keeps it only while it has a vote or an idea) and nothing goes to the outbox but
-// the rebuild. Its votes count at once; the person confirms only if they vote themselves.
+// Nobody can add a vote for someone else (owner, 2026-12-26): every vote is the voter's own.
 
-/** The most voters an idea's page lists, newest first. */
-export const IDEA_VOTERS_LIMIT = 500;
+/** Voters on one page of an idea's list. */
+export const VOTERS_PAGE = 10;
 
 export type IdeaVoter = {
   id: string;
@@ -36,16 +28,14 @@ export type IdeaVoter = {
 };
 
 export type OwnerIdeaPage = OwnerIdea & {
-  categoryId: string | null;
   reply: { text: string; at: Date } | null;
-  voters: IdeaVoter[];
 };
 
 export type IdeaChange =
   | { ok: true; jobIds: string[] }
-  | { ok: false; error: "not_found" | "merge_target" | "already_voted" };
+  | { ok: false; error: "not_found" | "merge_target" };
 
-/** One idea of the project's board with its reply and voters, or null when not found. */
+/** One idea of the project's board with its reply, or null when not found. */
 export async function getIdea(
   workspaceId: WorkspaceId,
   db: Db,
@@ -55,9 +45,49 @@ export async function getIdea(
   const [row] = await selectOwnerIdeas(workspaceId, db, projectId, eq(idea.id, ideaId));
   if (!row) return null;
   const [extra] = await db
-    .select({ categoryId: idea.categoryId, text: idea.officialReply, at: idea.repliedAt })
+    .select({ text: idea.officialReply, at: idea.repliedAt })
     .from(idea)
     .where(and(eq(idea.workspaceId, workspaceId), eq(idea.id, ideaId)));
+  return {
+    ...row,
+    reply: extra?.text && extra.at ? { text: extra.text, at: extra.at } : null,
+  };
+}
+
+export type IdeaVoters = {
+  voters: IdeaVoter[];
+  /** Everyone who voted, waiting votes too, and how many of them match `q`. */
+  all: number;
+  matched: number;
+  /** The page shown: the last one when the one asked for is past it. */
+  page: number;
+};
+
+/** A page of who voted for an idea, newest first; `q` is part of a name or an email. */
+export async function listIdeaVoters(
+  workspaceId: WorkspaceId,
+  db: Db,
+  projectId: string,
+  ideaId: string,
+  { q, page: asked, size = VOTERS_PAGE }: { q: string; page: number; size?: number },
+): Promise<IdeaVoters> {
+  const pattern = likePattern(q);
+  const match = q
+    ? or(ilike(voter.name, pattern), ilike(voter.emailNormalised, pattern))
+    : sql`true`;
+  const theirs = and(
+    eq(voter.workspaceId, workspaceId),
+    eq(voter.projectId, projectId),
+    eq(voter.id, vote.voterId),
+  );
+  const mine = and(eq(vote.workspaceId, workspaceId), eq(vote.ideaId, ideaId));
+  const [counts] = await db
+    .select({ all: count(), matched: sql<number>`count(*) filter (where ${match})::int` })
+    .from(vote)
+    .innerJoin(voter, theirs)
+    .where(mine);
+  const { all, matched } = counts ?? { all: 0, matched: 0 };
+  const page = Math.min(asked, Math.max(1, Math.ceil(matched / size)));
   const voters = await db
     .select({
       id: voter.id,
@@ -67,16 +97,12 @@ export async function getIdea(
       votedAt: vote.createdAt,
     })
     .from(vote)
-    .innerJoin(voter, and(eq(voter.workspaceId, workspaceId), eq(voter.id, vote.voterId)))
-    .where(and(eq(vote.workspaceId, workspaceId), eq(vote.ideaId, ideaId)))
+    .innerJoin(voter, theirs)
+    .where(and(mine, match))
     .orderBy(desc(vote.createdAt), asc(voter.id))
-    .limit(IDEA_VOTERS_LIMIT);
-  return {
-    ...row,
-    categoryId: extra?.categoryId ?? null,
-    reply: extra?.text && extra.at ? { text: extra.text, at: extra.at } : null,
-    voters,
-  };
+    .limit(size)
+    .offset((page - 1) * size);
+  return { voters, all, matched, page };
 }
 
 /** Saves the idea's official reply (dated now), or removes it when `text` is empty. */
@@ -180,56 +206,16 @@ export async function mergeIdea(
 }
 
 /**
- * A vote for a customer on an idea on the board, by their address: counted at once, under
- * the project's voter for that inbox (made if new, unconfirmed; a name given replaces the
- * one kept). `already_voted` when that voter's vote already counts; a waiting one now counts.
+ * The owner's own idea: straight onto the board as open (no approval), at no votes. It has no
+ * author, which only these have (a visitor's stays while their idea does), so the board shows
+ * the project's name. A category not of this board is dropped.
  */
-export async function addCustomerVote(
+export async function addIdea(
   workspaceId: WorkspaceId,
   db: Db,
   key: CryptoKey,
   projectId: string,
-  ideaId: string,
-  input: CustomerVote,
-): Promise<IdeaChange> {
-  return db.transaction(async (tx): Promise<IdeaChange> => {
-    // Locked for key share, like a visitor's vote: a merge of this idea waits or is waited for.
-    const [found] = await tx
-      .select({ id: idea.id })
-      .from(idea)
-      .where(
-        and(
-          ideaOf(workspaceId, projectId, ideaId),
-          inArray(idea.status, [...PUBLIC_IDEA_STATUSES]),
-        ),
-      )
-      .for("key share");
-    if (!found) return { ok: false, error: "not_found" };
-    const voterId = await upsertVoter(workspaceId, tx, projectId, input);
-    const counted = await tx
-      .insert(vote)
-      .values({ workspaceId, ideaId, voterId, confirmedAt: sql`now()` })
-      .onConflictDoUpdate({
-        target: [vote.ideaId, vote.voterId],
-        set: { confirmedAt: sql`now()` },
-        setWhere: isNull(vote.confirmedAt),
-      })
-      .returning({ ideaId: vote.ideaId });
-    if (counted.length === 0) return { ok: false, error: "already_voted" };
-    return { ok: true, jobIds: await queue(workspaceId, tx, key, projectId) };
-  });
-}
-
-/**
- * An idea for a customer: straight onto the board as open (no approval), with the customer
- * as its author and their vote counted. A category not of this board is dropped.
- */
-export async function addCustomerIdea(
-  workspaceId: WorkspaceId,
-  db: Db,
-  key: CryptoKey,
-  projectId: string,
-  input: CustomerIdea,
+  input: NewIdea,
 ): Promise<{ ok: true; ideaId: string; jobIds: string[] } | { ok: false; error: "not_found" }> {
   return db.transaction(async (tx) => {
     const [row] = await tx
@@ -249,7 +235,6 @@ export async function addCustomerIdea(
             ),
           )
       : [];
-    const voterId = await upsertVoter(workspaceId, tx, projectId, input);
     const ideaId = uuidv7();
     const [made] = await tx
       .insert(idea)
@@ -258,47 +243,18 @@ export async function addCustomerIdea(
         workspaceId,
         boardId: row.id,
         categoryId: category?.id ?? null,
-        authorVoterId: voterId,
         title: input.title,
         details: input.details,
         status: "open",
       })
       .returning({ createdAt: idea.createdAt });
     if (!made) throw new Error("idea insert returned no row");
-    await tx.insert(vote).values({ workspaceId, ideaId, voterId, confirmedAt: sql`now()` });
     const webhooks = await queueFeedbackWebhooks(tx, workspaceId, key, [
       { event: "feedback.idea.created", subjectId: ideaId, subjectAt: made.createdAt },
     ]);
     const jobIds = [...(await queue(workspaceId, tx, key, projectId)), ...webhooks];
     return { ok: true, ideaId, jobIds } as const;
   });
-}
-
-/** The project's voter for this inbox, made if new (unconfirmed, no link sent). */
-async function upsertVoter(
-  workspaceId: WorkspaceId,
-  tx: Tx,
-  projectId: string,
-  input: CustomerVote,
-): Promise<string> {
-  const email = normaliseEmail(input.email);
-  const [row] = await tx
-    .insert(voter)
-    .values({
-      id: uuidv7(),
-      workspaceId,
-      projectId,
-      emailNormalised: email,
-      emailCanonical: canonicalEmail(email),
-      name: input.name === "" ? null : input.name,
-    })
-    .onConflictDoUpdate({
-      target: [voter.projectId, voter.emailCanonical],
-      set: { name: sql`coalesce(excluded.name, ${voter.name})`, updatedAt: sql`now()` },
-    })
-    .returning({ id: voter.id });
-  if (!row) throw new Error("voter upsert returned no row");
-  return row.id;
 }
 
 function boardOf(workspaceId: WorkspaceId, projectId: string) {

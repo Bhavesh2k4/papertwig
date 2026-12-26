@@ -15,12 +15,15 @@ const idea: OwnerIdea = {
   title: "Dark mode",
   details: "Please\u202e",
   status: "open",
+  statusChangedAt: null,
+  categoryId: null,
   categoryName: null,
   authorName: "Eve",
   authorEmail: "eve@example.test",
   createdAt: AT,
   votes: 3,
   mergedInto: null,
+  comments: 0,
   reported: 0,
 };
 

@@ -103,8 +103,7 @@ const OPEN: Record<string, string[]> = {
   "dashboard/(app)/projects/[slug]/feedback/idea-actions.ts": [
     "setReplyAction",
     "mergeIdeaAction",
-    "addCustomerVoteAction",
-    "addCustomerIdeaAction",
+    "addIdeaAction",
   ],
   // Hiding and deleting comments (slice 4b): removing spam is everyday moderation too.
   "dashboard/(app)/projects/[slug]/feedback/comment-actions.ts": [
@@ -117,6 +116,7 @@ const OPEN: Record<string, string[]> = {
     "unpublishPostAction",
     "deletePostAction",
     "previewPostAction",
+    "findIdeasAction",
   ],
   // Testimonials (Phase 8 slice 1): collecting them is everyday work, as the board's switches.
   // Tags (slice 4): everyday work too.

@@ -1,6 +1,7 @@
 "use server";
 
 import { POST_BODY_MAX, PostId, PostInput } from "@papertwig/core/changelog";
+import { SEARCH_MAX } from "@papertwig/core/inbox";
 import { renderMarkdown } from "@papertwig/core/markdown";
 import { hasFeature, type PlanKey } from "@papertwig/core/plans";
 import {
@@ -11,6 +12,7 @@ import {
   setPostPublished,
   updatePost,
 } from "@papertwig/db/changelog";
+import { findIdeasToShip } from "@papertwig/db/changelog-dashboard";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -18,7 +20,7 @@ import { enqueue, getSession, outboxKey, pagesSite, withWorkspace } from "@/lib/
 import type { FormState } from "../../../../form-state.ts";
 
 // The changelog's editor (Phase 7 slice 6): save a draft, publish, take back to a draft,
-// delete, and preview. Each action authorises itself through the session's workspace
+// delete, preview, and find ideas for it. Each action authorises itself through the session's workspace
 // (withWorkspace); another workspace's project or post is "not found". Open to members
 // (owner, 2026-12-22): writing up what shipped is everyday work. A change to a published
 // post rebuilds the public changelog at once. Slice 7: the post's shipped ideas come with
@@ -27,6 +29,7 @@ import type { FormState } from "../../../../form-state.ts";
 const ProjectId = z.uuid();
 /** Only for the address to go on to; the project itself is found by its id. */
 const ProjectSlug = z.string().regex(/^[a-z0-9-]{1,64}$/);
+const IdeaSearch = z.string().max(SEARCH_MAX).trim();
 const PreviewBody = z.string().max(POST_BODY_MAX * 2);
 
 const NOT_FOUND = "That post or board no longer exists. Reload the page.";
@@ -176,7 +179,7 @@ export async function deletePostAction(_prev: FormState, formData: FormData): Pr
 }
 
 /**
- * The Preview tab: the body as the changelog will show it, rendered by the same code as
+ * Preview: the body as the changelog will show it, rendered by the same code as
  * the copy (core renderMarkdown, allow-listed). Reads and writes nothing, so it only needs
  * someone signed in.
  */
@@ -184,4 +187,14 @@ export async function previewPostAction(body: string): Promise<{ html: string } 
   const text = PreviewBody.safeParse(body);
   if (!text.success || !(await getSession())) return null;
   return { html: renderMarkdown(text.data) };
+}
+
+/** "Add idea" on the writing page: the board's ideas whose title has `q`, the likely ones first. */
+export async function findIdeasAction(projectId: string, q: string) {
+  const project = ProjectId.safeParse(projectId);
+  const text = IdeaSearch.safeParse(q);
+  if (!project.success || !text.success) return null;
+  return withWorkspace(({ db, workspace }) =>
+    findIdeasToShip(workspace.id, db, project.data, text.data),
+  );
 }
