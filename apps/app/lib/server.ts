@@ -30,6 +30,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { type Auth, createAuth } from "./auth.ts";
+import type { VisitorGoogleDeps } from "./visitor-google.ts";
 
 // The app's only reader of Cloudflare bindings and secrets. Everything else asks here.
 
@@ -192,6 +193,21 @@ export function customDomainTarget(): string {
 /** The app's own origin, for checking that a request came from its pages. */
 export function appOrigin(): string {
   return new URL(secrets().BETTER_AUTH_URL).origin;
+}
+
+/** What a visitor's "Continue with Google" needs (visitor-google.ts). */
+export async function visitorGoogleDeps(): Promise<VisitorGoogleDeps> {
+  const s = secrets();
+  return {
+    key: await outboxKey(),
+    origin: appOrigin(),
+    clientId: s.GOOGLE_CLIENT_ID,
+    clientSecret: s.GOOGLE_CLIENT_SECRET,
+    // Workers' fetch can't be called as another object's method.
+    fetch: (input, init) => fetch(input, init),
+    now: () => new Date(),
+    onError: (reason) => log.warn("visitor.google", { error: reason }),
+  };
 }
 
 /**

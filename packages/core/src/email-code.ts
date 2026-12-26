@@ -58,7 +58,8 @@ export const CODE_ERRORS = {
   expired: "That code no longer works. Get a new one.",
 } as const;
 
-export type CodeReply = { ok: true; id?: string } | { ok: false; message: string };
+/** `email`: the address Google gave, for the page to fill in. */
+export type CodeReply = { ok: true; id?: string; email?: string } | { ok: false; message: string };
 
 /** Six random digits. */
 export function newEmailCode(): string {

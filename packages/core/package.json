@@ -81,6 +81,8 @@
     "./upload": "./src/upload.ts",
     "./vote": "./src/vote.ts",
     "./comment": "./src/comment.ts",
+    "./google-email": "./src/google-email.ts",
+    "./google-rules": "./src/google-rules.ts",
     "./waitlist": "./src/waitlist.ts",
     "./waitlist-owner": "./src/waitlist-owner.ts",
     "./waitlist-position": "./src/waitlist-position.ts",
