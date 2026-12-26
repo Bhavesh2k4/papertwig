@@ -141,8 +141,9 @@ disposable email domains.
 - Masonry wall, carousel and a single-testimonial embed, hosted and embedded; several of
   each, each showing a chosen set. Review markup on the hosted wall.
 - Posts from X, LinkedIn, Reddit, Bluesky, Threads and Product Hunt, with a link to the
-  source, the date posted and an optional handle, and no rating. A Bluesky post is filled in
-  from its link, has a "Verified" mark and is checked daily; the others are typed in. Each shows
+  source, the date posted and an optional handle, and no rating. A Bluesky or X post is filled
+  in from its link, has a "Verified" mark and is checked daily; the others are typed in. A wall shows
+  X's own card for a post on X. Each shows
   its platform's mark in the platform's colour (from Simple Icons; LinkedIn's terms allow
   none, so it is named in text only), never a copy of the platform's interface. The owner
   confirms permission to show each post.

@@ -49,7 +49,14 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
 - Built: a Bluesky post filled in from its link, the Verified mark, and the daily look that takes one off
   the walls when it is gone or changed. Tried with a real post, read, added and looked at again. **Not
   tested:** the hourly run on Cloudflare, and the email sent for real.
-- Next, in this order: the same for X (the owner opens an X developer account); Verified purchase (Stripe, then Dodo); invites by email.
+- Built: a post on X filled in from its link in the same way, and X's own card for it on walls, with ours
+  when X can't be reached. Posts on X typed in before get X's card too. Tried with real posts (short,
+  long, with a picture, and one that is gone) on all three layouts, light and dark, embedded and on a
+  phone. No migration, dependency or developer account. **Not tested:** the daily look on Cloudflare,
+  and whether X answers Cloudflare's servers as it answers this computer.
+- Known: a browser draws X's card only once it is on screen, so it swaps in as the visitor reaches it. On
+  a wall of 21 with 14 posts on X, two cards changed column while scrolling through.
+- Next, in this order: Verified purchase (Stripe, then Dodo); invites by email.
 - Looked at at 390px and 1440px. `pnpm test` 2,759, `pnpm test:db` 787 and the testimonial browser tests
   passed. **Not run yet:** the full `pnpm e2e`.
 

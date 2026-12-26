@@ -36,6 +36,18 @@ Newest first. Format: date, decision, why, what would make us change it.
 - An author who shows posts only to signed-in people is not read. The owner may still type it in, with
   permission, without the mark.
 - A wall puts an @ before a handle only when it has none: "@ada" used to show as "@@ada".
+- **A wall shows X's own card for a post on X** (owner, from pictures of real ones on our walls). X lets
+  a site show a post only as its own embed or through its paid API (about $0.015 a post). The embed is
+  free and needs no developer account. Changes "never a request to a platform from a wall" (2026-12-22)
+  for X only.
+- It is X's frame alone, sealed, and never X's script, which would run inside the owner's dashboard and
+  on every wall. Our card shows first and stays when X is blocked or has lost the post.
+- X's free answer gives only the start of a long post and no photo (owner: fine, with a link to the
+  post). X's card folds long posts too, with "Show more".
+- The mark is kept for a post read from X, for the list and for our card. X's card has none of ours.
+- X says "not found" with one page for any wrong address, so the daily look believes it only while X
+  still finds another post. Otherwise a move at X would empty every wall and email every owner.
+- An edited X post isn't noticed: X's answer has no fingerprint, and its card shows the new words anyway.
 
 ## 2026-12-26: Every question type gone through, and the loading screen (Phase 10)
 

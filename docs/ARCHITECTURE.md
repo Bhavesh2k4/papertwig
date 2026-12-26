@@ -873,9 +873,18 @@ public API needs no key: `resolveHandle`, then `getPosts`, on `public.api.bsky.a
 not followed, and each request has 8 seconds. The link kept has the account's permanent id, so it
 outlives a new handle. An author's `!no-unauthenticated` label is respected.
 
+**So is an X post** (core `x-post.ts`; `read-post.ts` picks the platform), through X's oEmbed address
+`publish.x.com/oembed`, which needs no key: the words, name, handle and day are taken out of its markup as
+plain text, and markup of another shape reads as "not answering". `post_version` is the post's id.
+
+**X's card on a wall** (core `x-embed.ts`, ui `wall/x-post.tsx`): a lazy `platform.twitter.com` iframe,
+sandboxed, with no referrer and `dnt`. Only its messages about its height are heard, checked for their
+origin and window; the first one puts the frame in our card's place. None of X's script runs in our pages.
+
 **The daily look** (jobs `post-check.ts`, db `testimonial-check.ts`): each hour a `posts.check` message
-takes up to 100 Verified posts, waiting or approved, not looked at for a day, 25 to a request; a full
-run starts another. One missing, with another `cid` or newly labelled gets `post_gone`; found as it was,
+takes Verified posts, waiting or approved, not looked at for a day: up to 100 from Bluesky, 25 to a
+request, and up to 20 from X, a request each, five at once. A full run starts another. X's "not found" and
+"forbidden" count only while X finds another of the posts, or its oldest. One missing, with another `cid` or newly labelled gets `post_gone`; found as it was,
 it loses it. Either way an approved one's walls are rebuilt, and one that went is in a
 `testimonial.posts_gone` email to the owners, one for each project, which names no author and quotes
 nothing. No answer changes nothing.
