@@ -1,5 +1,6 @@
 "use client";
 
+import { hasLinkedInCard, postCard } from "@papertwig/core/post-card";
 import {
   ADD_TESTIMONIAL_ERRORS,
   AVATAR_MAX_BYTES,
@@ -19,6 +20,7 @@ import { PlatformMark } from "@papertwig/ui/platform-mark";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { FormError } from "../../../../form-error";
+import { LinkedInCard } from "./linkedin-card";
 import { NOT_SENT, Permission, send } from "./own-testimonials";
 import { PostField, TypedPostFields } from "./post-fields";
 import { FilledPost, useReadPost } from "./read-post";
@@ -89,7 +91,7 @@ export function AddPostForm({ projectId }: { projectId: string }) {
               <PlatformMark platform={found.platform} />
               {post === "reading"
                 ? "Reading the post…"
-                : `A post on ${PLATFORM_NAMES[found.platform]}`}
+                : `A post on ${PLATFORM_NAMES[found.platform]}.${postCard(found, false) ? ` Your walls show the post as it looks there.` : ""}`}
             </span>
           ) : (
             "From X, LinkedIn, Reddit, Bluesky, Threads or Product Hunt. Posts on X and Bluesky are filled in for you."
@@ -129,6 +131,9 @@ export function AddPostForm({ projectId }: { projectId: string }) {
       ) : null}
       {filled ? <FilledPost post={filled} /> : null}
       {typed ? <TypedPostFields id={id} problems={problems} /> : null}
+      {typed && found && hasLinkedInCard(found.url) ? (
+        <LinkedInCard key={found.url} link={found} />
+      ) : null}
       {ready ? (
         <Permission
           id={id}

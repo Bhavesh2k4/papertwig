@@ -87,11 +87,6 @@ export function FilledPost({ post }: { post: Extract<ReadPostResponse, { ok: tru
         <time dateTime={post.postedOn}>{postedDay(post.postedOn)}</time>
         <VerifiedMark platform={post.platform} />
       </p>
-      {post.platform === "x" ? (
-        <p className="text-[0.8125rem] text-muted-foreground">
-          Your walls show X’s own card, with their photo.
-        </p>
-      ) : null}
     </figure>
   );
 }
