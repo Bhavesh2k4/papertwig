@@ -44,8 +44,8 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
 - Built, picked live by the owner: the list (cards or a row each, 24 a page, "Add" in side panels) and
   Collect (the form's words, questions, theme and logo beside the page itself) and Walls (a list, and a
   wall's settings beside the wall, in any form theme). Why: DECISIONS. **Migrations 0059**
-  (`project.collect_page`, `collect_logo`), **0060** (a wall's themes) **and 0061** (a post's proof) run
-  at the next deploy. No dependency.
+  (`project.collect_page`, `collect_logo`), **0060** (a wall's themes), **0061** (a post's proof), **0062**
+  (`post_card_height`) **and 0063** (its check, corrected) run at the next deploy. No dependency.
 - Built: a Bluesky post filled in from its link, the Verified mark, and the daily look that takes one off
   the walls when it is gone or changed. Tried with a real post, read, added and looked at again. **Not
   tested:** the hourly run on Cloudflare, and the email sent for real.
@@ -54,11 +54,15 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
   long, with a picture, and one that is gone) on all three layouts, light and dark, embedded and on a
   phone. No migration, dependency or developer account. **Not tested:** the daily look on Cloudflare,
   and whether X answers Cloudflare's servers as it answers this computer.
-- Known: a browser draws X's card only once it is on screen, so it swaps in as the visitor reaches it. On
+- Built: Threads, Reddit and LinkedIn posts show the platform's own card on walls as well. Their words are
+  still typed in. Two Product Hunt reviews of one product no longer count as the same post. Tried with real
+  posts in Chrome, light and dark. **Not tested:** Safari and Firefox, where the cards may still get the
+  visitor's sign-in.
+- Known: a browser draws a platform's card only once it is on screen, so it swaps in as the visitor reaches it. On
   a wall of 21 with 14 posts on X, two cards changed column while scrolling through.
 - Next, in this order: Verified purchase (Stripe, then Dodo); invites by email.
-- Looked at at 390px and 1440px. `pnpm test` 2,759, `pnpm test:db` 787 and the testimonial browser tests
-  passed. **Not run yet:** the full `pnpm e2e`.
+- Looked at at 390px and 1440px. `pnpm test` 2,813, `pnpm test:db` 793 and the testimonial browser tests
+  passed; "adds one by hand" failed once with other suites running, then passed 3 of 3. **Not run yet:** the full `pnpm e2e`.
 
 ## Phase 10: a form's Build tab, 2026-12-26
 

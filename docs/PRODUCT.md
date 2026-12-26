@@ -143,7 +143,7 @@ disposable email domains.
 - Posts from X, LinkedIn, Reddit, Bluesky, Threads and Product Hunt, with a link to the
   source, the date posted and an optional handle, and no rating. A Bluesky or X post is filled
   in from its link, has a "Verified" mark and is checked daily; the others are typed in. A wall shows
-  X's own card for a post on X. Each shows
+  the platform's own card for a post on X, Threads, Reddit or LinkedIn. Our own card shows
   its platform's mark in the platform's colour (from Simple Icons; LinkedIn's terms allow
   none, so it is named in text only), never a copy of the platform's interface. The owner
   confirms permission to show each post.

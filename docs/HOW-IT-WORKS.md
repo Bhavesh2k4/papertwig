@@ -248,16 +248,19 @@ Three tabs: **Testimonials**, **Collect** and **Walls**.
   this post". When the platform doesn't answer, or the author doesn't show it to everyone,
   the post can be typed in instead; one that isn't there can't. The link must be on the platform's own
   site; it is kept without its tracking (`?s=20`). The same post twice in a
-  project is refused. No rating. It waits for approval like the rest.
+  project is refused; two reviews of one product on Product Hunt are two posts. For a LinkedIn post, the
+  owner sees LinkedIn's own card and drags a slider until it all fits, or switches it off. No rating. It waits for approval like the rest.
 - **Verified:** the mark on a post filled in from Bluesky or X, in the list and on walls, beside the link to
   the original. One typed in never has it. Each is looked at once a day. If it is gone, was changed or
   is now for signed-in people only, it comes off every wall, the owners get an email, and the list shows
   why, with those first under Approved. If it comes back as it was, so does the testimonial. When
   the platform doesn't answer, nothing changes. An edit on X isn't noticed; X's card shows the new words.
-- **A post on X, on a wall:** X's own card, with their photo, pictures, likes and links, light or dark by
-  the wall's look. It loads from X when the visitor scrolls near it, and X is asked not to track. Our card,
-  with the words and "View on X", shows until then, and stays when the visitor's browser blocks X or X no
-  longer has the post. A wall without a post from X loads nothing from X.
+- **A post on X, Threads, Reddit or LinkedIn, on a wall:** the platform's own card, with their photo,
+  pictures, likes and links, light or dark by the wall's look (LinkedIn's is always light). It loads from the
+  platform when the visitor scrolls near it. Our card, with the words and "View on X", shows until then, and
+  stays when the visitor's browser blocks the platform or the post is gone. LinkedIn's card can't tell us
+  that, so the link stays below it. A wall loads nothing from a platform it has no post from. Reddit's
+  share links (`/s/`) don't say which post they are, so those keep our card, as Bluesky and Product Hunt do.
 - **The CSV:** UTF-8 (Excel's "CSV UTF-8"; commas or semicolons), a first row naming the
   columns `name`, `text`, `rating` (1 to 5) and optionally `role`, in any case and order;
   other columns are ignored. Up to 1,000 rows and 2 MB. All or nothing: one bad row and

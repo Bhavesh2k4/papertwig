@@ -48,6 +48,17 @@ Newest first. Format: date, decision, why, what would make us change it.
 - X says "not found" with one page for any wrong address, so the daily look believes it only while X
   still finds another post. Otherwise a move at X would empty every wall and email every owner.
 - An edited X post isn't noticed: X's answer has no fingerprint, and its card shows the new words anyway.
+- **Threads, Reddit and LinkedIn posts show the platform's own card too** (owner). Their words are still
+  typed in: Meta's terms forbid keeping anything from its free answer, Reddit's gives only a title and a
+  name, and LinkedIn has none. So these posts have no Verified mark and no daily look.
+- **LinkedIn's card never says how tall it is,** so the owner sets it once, beside the real card, or
+  switches it off and ours shows. Its words are folded ("…more"), so only a picture changes the height
+  with the width. It has no dark look, and shows "Page not found" for a post that isn't public. The link
+  to the post stays below it, for we can't tell when it fails. Posts added before this keep our card.
+- **Product Hunt keeps our card.** Its old review card showed another person's review of another product,
+  its new one is only a copy of the words, and its comment card cuts them off and loads tracking.
+- **The cards get none of the visitor's sign-in** (`credentialless`; Chrome and Edge only). Without it,
+  LinkedIn showed the visitor's own account notices inside the owner's wall.
 
 ## 2026-12-26: Every question type gone through, and the loading screen (Phase 10)
 

@@ -143,8 +143,9 @@ pages: a thick ink ring, or on inputs an ink edge with a soft halo; in the app, 
   Unaltered Simple Icons paths in the platform's own colour (`--platform-*` in
   tokens.css, like `--google-*`): Reddit, Bluesky and Product Hunt in theirs, X and Threads
   in ink. Never for text, the card's colours or anything else. LinkedIn has none.
-- **X's own card** (Phase 10) stands in for ours on a wall, in ours' place and width, unaltered. X draws it
-  light or dark only, so on a coloured look (Forest, Cobalt) it keeps X's navy.
+- **A platform's own card** (Phase 10; X, Threads, Reddit, LinkedIn) stands in for ours on a wall, in ours'
+  place and width, unaltered. Each is light or dark by the wall, never in its colours, so on a coloured look
+  (Forest, Cobalt) it keeps its own dark. LinkedIn's is always light.
 - **Verified** (Phase 10): `<VerifiedMark>` in `@papertwig/ui/verified-mark`, a ticked badge and the
   word, in ink, beside a post's date and link. Never beside the person's name, where it would look
   like the platform's own mark for an account, and never on a post the owner typed.
