@@ -9,6 +9,7 @@ import { uuidv7 } from "uuidv7";
 import { inAccountOf, lockAccount } from "./account.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { olderProjects } from "./project-order.ts";
+import { inviteReplied } from "./public-invite.ts";
 import { paymentConnection } from "./schema/payment.ts";
 import { project } from "./schema/project.ts";
 import { testimonial } from "./schema/testimonial.ts";
@@ -40,6 +41,8 @@ export type Collection = {
   logoId: string | null;
   /** Asks for the email they paid with: payments are connected, on a plan that has it. */
   asksEmail: boolean;
+  /** The plan emails invites to it. */
+  invites: boolean;
 };
 
 /**
@@ -83,6 +86,7 @@ export async function collectionOfSlug(
     page: collectPageOf(row.page, row.projectName),
     logoId: hasFeature(key, "logo") ? (row.logo?.id ?? null) : null,
     asksEmail: row.payments !== null && hasFeature(key, "verifiedPurchase"),
+    invites: hasFeature(key, "testimonialInvites"),
   };
 }
 
@@ -107,11 +111,20 @@ export async function saveTestimonial(
   id: string,
   input: Omit<
     SubmitTestimonialFields,
-    "turnstileToken" | "website" | "consent" | "video" | "email" | "emailId"
+    | "turnstileToken"
+    | "website"
+    | "consent"
+    | "video"
+    | "email"
+    | "emailId"
+    | "invite"
+    | "inviteToken"
   > & {
     video?: Video | null;
-    /** Proved theirs by the caller (email-code.ts); "" for none. */
+    /** Proved theirs by the caller (email-code.ts, or an invite's link); "" for none. */
     email?: string;
+    /** The invite whose link they came by, checked by the caller. */
+    inviteId?: string | undefined;
   },
   avatar: (Pick<Avatar, "contentType"> & { size: number }) | null,
 ): Promise<SaveTestimonialResult> {
@@ -144,6 +157,8 @@ export async function saveTestimonial(
         })
         .onConflictDoNothing({ target: [testimonial.projectId, testimonial.submitKey] })
         .returning({ id: testimonial.id });
+      if (rows.length > 0)
+        await inviteReplied(tx, found, { inviteId: input.inviteId, email: input.email });
       return { ok: true, stored: rows.length > 0 };
     });
   } catch (err) {

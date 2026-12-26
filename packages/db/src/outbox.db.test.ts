@@ -72,6 +72,7 @@ function recording(fn?: (job: OutboxJob) => Promise<void>) {
     "wall.delete": record,
     "testimonial.posts_gone": record,
     "testimonial.payments_refused": record,
+    "testimonial.invite": record,
   };
   return { jobs, handlers };
 }

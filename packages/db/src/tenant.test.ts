@@ -54,6 +54,7 @@ const GLOBAL_INDEXES = new Set([
   "comment_pending_idx", // the jobs Worker's hourly cleanup of comments never confirmed, all workspaces
   "testimonial_post_checked_idx", // the jobs Worker's daily look at Verified posts, all workspaces
   "testimonial_purchase_checked_idx", // the jobs Worker's look at payments behind testimonials, all workspaces
+  "testimonial_invite_due_idx", // the jobs Worker's look for invites to send, all workspaces
   "mcp_connection_workspace_user_client_idx", // a person's ticks for an AI app, across workspaces
   "mcp_action_user_client_created_idx", // what an AI app changed for a person, across workspaces
 ]);
@@ -85,6 +86,7 @@ const GLOBAL_MODULES = new Set([
   "public-board.ts", // pages, jobs and billing: the host's project, the outbox row's board, the account
   "public-form.ts", // public pages and jobs: the workspace comes from the host's project
   "public-submission.ts", // public pages: the workspace comes from the host's project
+  "public-invite.ts", // pages: the workspace comes from the host's project
   "public-testimonial.ts", // pages: the workspace comes from the host's project
   "public-upload.ts", // public pages and jobs: the workspace comes from the host's project
   "public-vote.ts", // pages and jobs: the host's project, or all workspaces for the cleanup
@@ -101,6 +103,7 @@ const GLOBAL_MODULES = new Set([
   "stats-rollup.ts", // jobs: the hourly analytics rollup, all workspaces; each row's form checked
   "tenant.ts",
   "testimonial-check.ts", // jobs: Verified posts due a look, all workspaces; each one's from its row
+  "testimonial-invite-send.ts", // jobs: invites due, all workspaces; each one's from its row or the outbox row
   "testimonial-release.ts", // jobs and app: the account of a stored row or of the caller's workspace
   "test-database.ts",
   "views-notice.ts", // jobs: workspaces near their views, all workspaces; each from its rows
