@@ -4,6 +4,8 @@ import {
   type CodeReply,
   SendTestimonialCodeBody,
 } from "@papertwig/core/email-code";
+import { GoogleProof, googleEmail } from "@papertwig/core/google-email";
+import { GOOGLE_ERRORS } from "@papertwig/core/google-rules";
 import { pagesHost } from "@papertwig/core/pages-url";
 import { SUBMIT_ERRORS } from "@papertwig/core/submit";
 import { TESTIMONIAL_ERRORS } from "@papertwig/core/testimonial";
@@ -80,18 +82,39 @@ export async function handleCheckTestimonialCode(
   return result === "ok" ? reply(200, { ok: true }) : refuse(400, CODE_ERRORS[result]);
 }
 
-/** What both share: the request read and its page found, or the reply that refuses it. */
+export type TestimonialGoogleDeps = CommonDeps & {
+  key: () => Promise<CryptoKey>;
+  /** Keeps the proof and gives its id, as a code's. */
+  keep: (found: Collection, email: string, now: Date) => Promise<string>;
+};
+
+/** POST /testimonial/google: the email Google proved (core google-email.ts), in place of a code. */
+export async function handleTestimonialGoogle(
+  request: Request,
+  deps: TestimonialGoogleDeps,
+): Promise<Response> {
+  const asked = await open(request, deps, "testimonial-google");
+  if (asked instanceof Response) return asked;
+  const proof = GoogleProof.safeParse(asked.body);
+  if (!proof.success) return refuse(400, SUBMIT_ERRORS.badRequest);
+  const now = deps.now();
+  const email = await googleEmail(await deps.key(), proof.data, asked.origin, now);
+  if (!email) return refuse(400, GOOGLE_ERRORS.failed);
+  return reply(201, { ok: true, id: await deps.keep(asked.found, email, now), email });
+}
+
+/** What they share: the request read and its page found, or the reply that refuses it. */
 async function open(request: Request, deps: CommonDeps, limit: string) {
   const host = request.headers.get("host");
   const projectSlug = host ? await projectOfHost(deps.site, host) : null;
   if (!host || !projectSlug) return refuse(404, TESTIMONIAL_ERRORS.closed);
-  if (request.headers.get("origin") !== `${deps.site.protocol}//${host}`)
-    return refuse(403, TESTIMONIAL_ERRORS.closed);
+  const origin = `${deps.site.protocol}//${host}`;
+  if (request.headers.get("origin") !== origin) return refuse(403, TESTIMONIAL_ERRORS.closed);
   const ip = request.headers.get("cf-connecting-ip");
   if (!(await deps.allow(`${limit}:${ip ?? "local"}`)))
     return refuse(429, TESTIMONIAL_ERRORS.tooMany);
   const body = await readJson(request);
   const found = await deps.find(projectSlug);
   if (found?.state !== "open" || !found.asksEmail) return refuse(404, TESTIMONIAL_ERRORS.closed);
-  return { found, body, projectSlug, ip };
+  return { found, body, projectSlug, origin, ip };
 }

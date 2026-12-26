@@ -1,4 +1,7 @@
+import { importSealKey } from "@papertwig/core";
 import { CODE_ERRORS } from "@papertwig/core/email-code";
+import { sealGoogleTicket } from "@papertwig/core/google-email";
+import { GOOGLE_ERRORS } from "@papertwig/core/google-rules";
 import { parsePagesUrl } from "@papertwig/core/pages-url";
 import { SUBMIT_ERRORS } from "@papertwig/core/submit";
 import { TESTIMONIAL_ERRORS } from "@papertwig/core/testimonial";
@@ -11,6 +14,7 @@ import {
   type CheckTestimonialCodeDeps,
   handleCheckTestimonialCode,
   handleSendTestimonialCode,
+  handleTestimonialGoogle,
   type SendTestimonialCodeDeps,
 } from "./testimonial-code.ts";
 
@@ -129,6 +133,42 @@ describe("handleCheckTestimonialCode", () => {
     expect(await guess(checking({ allow: async () => false }))).toMatchObject({
       status: 429,
       body: { message: TESTIMONIAL_ERRORS.tooMany },
+    });
+  });
+});
+
+describe("handleTestimonialGoogle", () => {
+  it("keeps the email Google proved, only where the page asks for one", async () => {
+    const key = await importSealKey(btoa("k".repeat(32)));
+    const nonce = "a".repeat(32);
+    const press = async (over: object = {}, body: object = {}) => {
+      const deps = { ...common(), key: async () => key, keep: vi.fn(async () => CODE_ID), ...over };
+      const ticket = await sealGoogleTicket(
+        key,
+        { origin: "https://acme.papertwig.link", nonce, email: "ada@gmail.com" },
+        NOW,
+      );
+      const request = post("/testimonial/google", { ticket, nonce, ...body });
+      return { deps, ...(await read(await handleTestimonialGoogle(request, deps))) };
+    };
+    const kept = await press();
+    expect(kept).toMatchObject({
+      status: 201,
+      body: { ok: true, id: CODE_ID, email: "ada@gmail.com" },
+    });
+    expect(kept.deps.keep).toHaveBeenCalledWith(collection, "ada@gmail.com", NOW);
+    for (const [status, over, body] of [
+      [404, { find: async () => ({ ...collection, asksEmail: false }) }, {}],
+      [429, { allow: async () => false }, {}],
+      [400, {}, { nonce: "b".repeat(32) }],
+      [400, {}, { ticket: 1 }],
+    ] as const) {
+      const refused = await press(over, body);
+      expect(refused.status).toBe(status);
+      expect(refused.deps.keep).not.toHaveBeenCalled();
+    }
+    expect(await press({}, { nonce: "b".repeat(32) })).toMatchObject({
+      body: { message: GOOGLE_ERRORS.failed },
     });
   });
 });
