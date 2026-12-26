@@ -167,11 +167,14 @@ function fill(bg: string, grounds: string[], text: string, pole: string, by: num
 const readable = (wanted: string | undefined, text: string, surfaces: string[]) =>
   isHex(wanted) ? firstPassing(wanted, text, 0, surfaces, TEXT_MIN) : text;
 
+/** A colour as words or a line on white: darkened towards the text colour until it reads. */
+export const readableOnWhite = (colour: string) => firstPassing(colour, INK, 0, [WHITE], TEXT_MIN);
+
 /** A button under the pointer: 85% of it over the background (hover:bg-primary/85). */
 const buttonHover = (ground: string, colour: string) => mix(ground, colour, 0.85);
 
 /** The button colour and its text, both readable at rest and under the pointer. */
-function buttonColours(wanted: string, grounds: string[]): { fill: string; text: string } {
+export function buttonColours(wanted: string, grounds: string[]): { fill: string; text: string } {
   let fillColour = wanted;
   // At most 25 steps of 4%: the last one reaches black or white, which always passes.
   for (let step = 0; step < 25; step++) {

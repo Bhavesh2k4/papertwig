@@ -112,6 +112,7 @@ describe("plans", () => {
       "ownLoader",
       "shippedEmails",
       "feedbackDigest",
+      "banners",
       "mcp",
     ]);
     expect(plans.map((k) => PLANS[k].features)).toEqual([[], PAID_FEATURES, PAID_FEATURES]);
