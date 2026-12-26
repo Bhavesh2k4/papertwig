@@ -1,11 +1,9 @@
-import { MadeWith } from "@papertwig/ui/form";
 import { PostBody } from "@papertwig/ui/post-body";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { badgeLink } from "@/lib/server.ts";
 import { loadRequestBoard, loadRequestChangelog } from "../../feedback/board-data";
-import { BoardTabs } from "../../feedback/status-badge";
-import { PostMeta } from "../post-parts";
+import { BackLink, BOARD_LINK, BoardFrame, FRAME } from "../../feedback/board-frame";
+import { PostRow } from "../post-parts";
 
 export const dynamic = "force-dynamic";
 
@@ -38,25 +36,24 @@ export default async function PostPage({ params }: Props) {
   const votes = new Map(board.snapshot.ideas.map((i) => [i.id, i.votes]));
 
   return (
-    <main className="flex min-h-dvh flex-col bg-background text-foreground">
-      <div className="mx-auto grid w-full max-w-[720px] flex-1 content-start gap-8 px-4 py-10 sm:px-6 sm:py-14">
-        <header className="grid gap-2">
-          <p className="text-sm font-medium text-muted-foreground">{board.snapshot.projectName}</p>
-          <BoardTabs current="changelog" />
-        </header>
-        <article aria-labelledby="post-title" className="grid gap-3">
+    <BoardFrame snapshot={board.snapshot} current="changelog">
+      <BackLink href="/changelog">All updates</BackLink>
+      <div className={FRAME}>
+        <PostRow post={post} labelledBy="post-title">
           <h1
             id="post-title"
-            className="text-[1.75rem] leading-tight font-medium tracking-[-0.015em] break-words"
+            className="text-2xl leading-tight font-semibold tracking-[-0.02em] text-pretty break-words"
           >
             {post.title}
           </h1>
-          <PostMeta post={post} />
-          <PostBody html={post.html} className="mt-2" />
-        </article>
+          <PostBody html={post.html} className="mt-1" />
+        </PostRow>
         {post.ideas?.length ? (
-          <section aria-labelledby="shipped-title" className="grid gap-2 border-t pt-6">
-            <h2 id="shipped-title" className="text-base font-medium">
+          <section
+            aria-labelledby="shipped-title"
+            className="grid gap-2 border-t border-border p-5 text-sm sm:p-6"
+          >
+            <h2 id="shipped-title" className="font-semibold">
               Shipped in this post
             </h2>
             <ul className="grid gap-1.5">
@@ -66,7 +63,7 @@ export default async function PostPage({ params }: Props) {
                   <li key={idea.id} className="break-words">
                     <a
                       href={`/feedback/${idea.id}`}
-                      className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className={`${BOARD_LINK} underline underline-offset-4`}
                     >
                       {idea.title}
                     </a>
@@ -82,18 +79,7 @@ export default async function PostPage({ params }: Props) {
             </ul>
           </section>
         ) : null}
-        <a
-          href="/changelog"
-          className="justify-self-start rounded-sm text-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          All updates
-        </a>
       </div>
-      {board.snapshot.badge ? (
-        <div className="px-4 pb-4 sm:px-6 sm:pb-5">
-          <MadeWith href={badgeLink()} />
-        </div>
-      ) : null}
-    </main>
+    </BoardFrame>
   );
 }

@@ -49,7 +49,7 @@ export function CommentThread({
   /** The emailed link was just opened in this browser: its waiting comments are posted. */
   justConfirmed: boolean;
   turnstileSiteKey: string;
-  turnstileFrame?: string;
+  turnstileFrame?: string | undefined;
 }) {
   const [own, setOwn] = useState<OwnComment[]>([]);
   useEffect(() => {
@@ -65,16 +65,20 @@ export function CommentThread({
   const total = comments.length + extra.filter((c) => c.state === "posted").length;
 
   return (
-    <section id="comments" aria-labelledby="comments-heading" className="grid gap-4">
-      <h2 id="comments-heading" className="text-lg font-medium">
-        Comments{total > 0 ? ` (${total})` : ""}
+    <section
+      id="comments"
+      aria-labelledby="comments-heading"
+      className="grid gap-4 border-t border-border p-5 sm:p-6"
+    >
+      <h2 id="comments-heading" className="text-base font-semibold">
+        Comments <span className="font-normal text-subtle-foreground tabular-nums">{total}</span>
       </h2>
       {comments.length + extra.length > 0 ? (
-        <ul className="grid gap-3" data-testid="comment-list">
+        <ul className="divide-y divide-divider" data-testid="comment-list">
           {comments.map((c) => (
-            <li key={c.id} className="grid gap-1 rounded-xl border border-border bg-card p-4">
-              <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">{c.author}</span>
+            <li key={c.id} className="grid gap-1 py-4 first:pt-0">
+              <p className="flex flex-wrap items-baseline gap-x-3 text-[0.8125rem] text-muted-foreground">
+                <span className="font-semibold text-foreground">{c.author}</span>
                 <time dateTime={c.createdAt}>{c.date}</time>
                 <ReportButton commentId={c.id} author={c.author} />
               </p>
@@ -82,13 +86,9 @@ export function CommentThread({
             </li>
           ))}
           {extra.map((c) => (
-            <li
-              key={c.id}
-              className="grid gap-1 rounded-xl border border-dashed border-border bg-card p-4"
-              data-testid="own-comment"
-            >
-              <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">{c.author ?? "You"}</span>
+            <li key={c.id} className="grid gap-1 py-4 first:pt-0" data-testid="own-comment">
+              <p className="flex flex-wrap items-baseline gap-x-3 text-[0.8125rem] text-muted-foreground">
+                <span className="font-semibold text-foreground">{c.author ?? "You"}</span>
                 <span>
                   {c.state === "waiting"
                     ? "Waiting for you to confirm by email"
@@ -100,7 +100,7 @@ export function CommentThread({
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground">No comments yet.</p>
+        <p className="text-sm text-muted-foreground">No comments yet.</p>
       )}
       {open ? (
         <CommentForm
@@ -126,7 +126,7 @@ function CommentForm({
   ideaId: string;
   onSaved: (comment: OwnComment) => void;
   turnstileSiteKey: string;
-  turnstileFrame?: string;
+  turnstileFrame?: string | undefined;
 }) {
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
@@ -239,7 +239,7 @@ function CommentForm({
       ref={form}
       onSubmit={submit}
       noValidate
-      className="grid gap-4 rounded-xl border border-border bg-card p-4"
+      className="grid gap-4 border-t border-divider pt-5"
       data-testid="comment-form"
     >
       <div className="grid gap-2">

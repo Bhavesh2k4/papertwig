@@ -5,16 +5,16 @@ import { Button } from "@papertwig/ui/components/button";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
 import { GoogleButton, OrLine } from "@papertwig/ui/google-button";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Turnstile, TurnstileFrame } from "../[formSlug]/turnstile";
 import { rememberByGoogle } from "./remember-by-google";
 import { promoteWaiting, setMark, useMark } from "./vote-marks";
 
-// An idea's vote button (Phase 7 slice 1b). Posts the state wanted to /feedback/vote
+// An idea's vote box, beside its words (Phase 7 slice 1b). Posts the state wanted to /feedback/vote
 // (lib/vote.ts). A browser the host remembers votes and takes back in one click; any other
 // is asked to continue with Google, which counts it at once, or for an email (with Turnstile,
 // loaded only then), and that vote counts once the emailed link is opened. Counts on the board
-// come from its copy, so a change shows there within a few minutes.
+// come from its copy, which takes a few minutes, so this visitor's own press is added here.
 
 const NOT_SENT = "Your vote could not be sent. Check your connection and try again.";
 const WAIT = "Please wait for the check above to finish, then send again.";
@@ -27,14 +27,20 @@ export function VoteButton({
   votes,
   turnstileSiteKey,
   turnstileFrame,
+  children,
 }: {
   ideaId: string;
   title: string;
   votes: number;
   turnstileSiteKey: string;
-  turnstileFrame?: string;
+  turnstileFrame?: string | undefined;
+  /** The idea's words, beside the box; what a vote still needs opens under them. */
+  children: ReactNode;
 }) {
   const mark = useMark(ideaId);
+  /** Votes pressed or taken back since the page's copy. */
+  const [moved, setMoved] = useState(0);
+  const count = Math.max(0, votes + moved);
   const [sending, setSending] = useState(false);
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
@@ -69,8 +75,14 @@ export function VoteButton({
 
   const settle = (reply: Reply | null, wanted: boolean) => {
     const state = reply?.ok === true ? (reply.state as VoteState) : null;
-    if (state === "counted") setMark(ideaId, "voted");
-    if (state === "removed") setMark(ideaId, null);
+    if (state === "counted") {
+      setMark(ideaId, "voted");
+      if (mark !== "voted") setMoved((n) => n + 1);
+    }
+    if (state === "removed") {
+      setMark(ideaId, null);
+      setMoved((n) => n - 1);
+    }
     if (state === "check_email" || state === "sent_already") {
       setMark(ideaId, "waiting");
       setAsking(false);
@@ -129,34 +141,41 @@ export function VoteButton({
   };
 
   return (
-    <div className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          variant={voted ? "default" : "outline"}
-          aria-pressed={voted}
-          aria-label={`${voted ? "Voted" : "Vote"} for ${title}, ${votes} ${votes === 1 ? "vote" : "votes"}`}
-          disabled={sending}
-          onClick={press}
-          className="min-h-11 gap-2"
-          data-testid="vote-button"
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4">
+      <button
+        type="button"
+        aria-pressed={voted}
+        aria-label={`${voted ? "Voted" : "Vote"} for ${title}, ${count} ${count === 1 ? "vote" : "votes"}`}
+        disabled={sending}
+        onClick={press}
+        className="grid h-14 w-14 cursor-pointer place-content-center place-items-center gap-0.5 rounded-sm border border-input bg-card text-sm font-semibold tabular-nums transition-colors outline-none hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60 aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+        data-testid="vote-button"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          className="size-3.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         >
-          <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="currentColor">
-            <path d="M8 3.5 13.5 10h-11L8 3.5Z" />
-          </svg>
-          <span>{voted ? "Voted" : "Vote"}</span>
-          <span className="tabular-nums" data-testid="vote-count">
-            {votes}
-          </span>
-        </Button>
-        {mark === "waiting" && !note ? (
-          <span className="text-sm text-muted-foreground">Waiting for you to confirm by email</span>
-        ) : null}
-      </div>
+          <path d="m3.5 10 4.5-4.5 4.5 4.5" />
+        </svg>
+        <span data-testid="vote-count">{count}</span>
+      </button>
+      {children}
+      {mark === "waiting" && !note ? (
+        <p className="col-span-full mt-3 text-sm text-muted-foreground sm:col-start-2">
+          Waiting for you to confirm by email
+        </p>
+      ) : null}
       {asking ? (
         // Not a <form>: this panel can sit inside the idea form's similar ideas.
         <fieldset
           aria-labelledby={`${id}-email-label`}
-          className="m-0 grid min-w-0 gap-3 rounded-lg border border-border p-3"
+          className="col-span-full m-0 mt-3 grid min-w-0 gap-3 rounded-sm border border-border bg-background p-4 sm:col-start-2"
           data-testid="vote-email-form"
         >
           <GoogleButton onPress={google} disabled={sending} />
@@ -210,7 +229,9 @@ export function VoteButton({
         <p
           role={note.error ? "alert" : "status"}
           className={
-            note.error ? "text-sm font-medium text-destructive" : "text-sm text-muted-foreground"
+            note.error
+              ? "col-span-full mt-3 text-sm font-medium text-destructive sm:col-start-2"
+              : "col-span-full mt-3 text-sm text-muted-foreground sm:col-start-2"
           }
         >
           {note.text}

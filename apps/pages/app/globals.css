@@ -118,3 +118,11 @@
     visibility: hidden;
   }
 }
+
+/* The feedback board's pages and drawer: 4px corners on everything, as rounded-sm. */
+.board-look {
+  --corner-md: calc(var(--radius) * 0.45);
+  --corner-lg: calc(var(--radius) * 0.45);
+  --corner-xl: calc(var(--radius) * 0.45);
+  --corner-check: calc(var(--radius) * 0.45);
+}
