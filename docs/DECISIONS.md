@@ -2,6 +2,24 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-26: Testimonials, what this round adds (Phase 10)
+
+- **Owner's picks, live, from three versions:** the list as cards in three columns, and version 2, a
+  row each, one press away. The look is in the address, as the Responses tab's is.
+- **Owner: these are in:** a Collect tab with its look and words; a post filled in from its link, with a
+  Verified mark (Bluesky, then X); a "Verified purchase" mark (Stripe, then Dodo); invites by email.
+  Pricing is looked at again as a whole afterwards.
+- **Nobody edits a customer's words,** not even to fix a typo: an owner who could would leave the mark
+  meaning nothing (owner's worry).
+- Pages of 24, instead of "the newest 100". Asking past the end shows the last page.
+- **Owner's pick for Collect, from three:** settings on the left, the page beside them. It takes the
+  forms' ready-made themes, not the whole Design panel: enough to match a site, and one press.
+- Only what the owner changed is stored (`project.collect_page`), so a renamed project's intro follows
+  its name. The logo is apart (`collect_logo`), as another request saves it; it is the same paid
+  feature as a form's logo, and its file goes with the project's testimonials' photos.
+- An answer to a question its owner has switched off is dropped, not refused: the visitor's page may
+  have been open since before.
+
 ## 2026-12-26: Every question type gone through, and the loading screen (Phase 10)
 
 - **Owner: all question types at once, not one by one.** Opinion scale, ranking and the testimonial

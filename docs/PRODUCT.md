@@ -132,7 +132,8 @@ disposable email domains.
 ## 3. Dandelion Testimonials
 
 - Hosted collection form: rating, text, name, role, avatar (PNG, JPEG or WebP,
-  up to 1 MB), optional YouTube or Loom link, explicit consent to publish.
+  up to 1 MB), optional YouTube or Loom link, explicit consent to publish. The owner sets
+  its words, which optional questions it asks, its theme and, on paid plans, its logo.
 - Manual add and CSV import.
 - Approve or reject. Only approved items with consent are public.
 - Tags, search, and filters by rating and tag.

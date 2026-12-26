@@ -103,7 +103,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 
 | Table | Key columns and rules |
 |---|---|
-| `project` | workspace_id, name, slug (globally unique, used as subdomain, fixed once created), testimonials_open (Phase 8 slice 1: the collection form takes testimonials; default off), branding (added when pages use it) |
+| `project` | workspace_id, name, slug (globally unique, used as subdomain, fixed once created), testimonials_open (Phase 8 slice 1: the collection form takes testimonials; default off), collect_page and collect_logo (Phase 10: the collection form's words, questions, theme and logo; null for the usual ones) |
 | `custom_domain` | workspace_id, project_id (unique: one per project; cascade), hostname (unique per workspace, and among rows past `pending`: the first to prove a name keeps it), token (the TXT ownership value), status (pending, connecting, active, paused), provider_id (Cloudflare's custom hostname id), detail (a short code from the last check), checked_at, connected_at |
 | `form` | workspace_id, project_id, kind (form, waitlist; one waitlist per project, a partial unique index), name, slug, status (draft, published), draft_schema, draft_revision, published_version_id (one of its own versions), password_hash, qr_style (the Share tab's QR code design, jsonb, not versioned; null for the plain code) |
 | `form_version` | workspace_id, form_id, number (1, 2, 3 per form), schema; immutable (trigger) |
@@ -797,6 +797,14 @@ through `/dashboard/avatars/<id>`, which signs a five-minute link (`FILE_LINK_KE
 `/files/avatar/<id>` on the pages host: inline, `nosniff`, a sandboxing CSP, never cached.
 Deleting a project or workspace locks its projects and adds a `files.delete` job with
 their ids (`projectIds`), which removes their avatar prefixes.
+
+Its look (Phase 10; core `testimonial-collect.ts`, db `testimonial-collect.ts`, `packages/ui`
+`collect-page.tsx`): words, which optional questions it asks and a theme, saved by
+`saveCollectPageAction`; the public page and the dashboard's preview draw the same parts. The
+logo goes through `/api/projects/<id>/testimonials/logo` (app `lib/collect-logo.ts`: same
+origin, paid plan, type by its bytes, metadata removed) to the project's avatar prefix, the
+old one deleted, and is public at `/files/logo/<id>` on the project's host. The page shows it
+only while the plan has the `logo` feature.
 
 **The owner's own testimonials** (Phase 8 slice 2; app `lib/testimonial-add.ts`, routes
 `/api/projects/<id>/testimonials` and `…/import`, core `testimonial-import.ts`, db

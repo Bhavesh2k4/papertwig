@@ -355,6 +355,15 @@ lands in that tool after sign-in.
   what share it is, and its days as a line to the edges. Right, a row per question, filled pale blue
   (`bg-tool-tint`) as far as the people who saw it, and how many left beside it, on `orange-100`
   where most did. The numbers go on top when narrow.
+- A project's Testimonials (owner's picks, 2026-12-26): Testimonials, Collect and Walls as words over a
+  line, the current one underlined. The list has a strip of its own: Waiting, Approved and Rejected with
+  their counts, the search, Filter, and Cards or List; ticking swaps it for what can be done with them.
+  Cards sit straight on the page in columns of uneven height, as on a wall: stars, words, who, where
+  from, then Approve and Reject on a foot line. List is one frame: the words in front, the buttons
+  beside them. "Add" in the top bar opens each form in a side panel. Collect is one frame: the switch,
+  the link, "Saved" and Open on its strip; settings in 400px on the left, and the page as visitors get
+  it on the right, staying in view. Writing the thank-you shows the thank-you. Page and preview are the
+  same parts (`packages/ui` `collect-page.tsx`).
 - A setting the plan lacks has a small "Upgrade" link to Settings › Plan and usage, never a plan's
   name (owner, 2026-12-25); a member, who cannot change the plan, reads "Paid plans". What is not
   built yet says "Coming soon".

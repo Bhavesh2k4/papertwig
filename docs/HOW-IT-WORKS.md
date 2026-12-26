@@ -208,33 +208,39 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
 
 ## Testimonials (Dandelion Testimonials)
 
-- **Empty:** "No testimonials yet" and **Turn on collection form**. Off by default; off,
-  `acme.papertwig.link/testimonial` is not found. Owner and members alike.
-- **On:** the form's link (copy), **Turn off** (nothing is deleted), and **Testimonials**:
-  tabs **Waiting**, **Approved** and **Rejected** with counts, the newest 100 of each, each
-  with photo or initials, name, role, stars, words, date, and "Added by hand" or
-  "Imported" for the owner's own. A social post has no stars: its handle, the
-  platform's mark (none for LinkedIn), "Posted on X, 1 Dec 2026" and **View on X ↗**.
-- **Approving:** each one has **Approve** or **Reject** (whichever it isn't) and
-  **Delete**; tick several (or **Select all shown**) for **Approve selected**, **Reject
-  selected** or **Delete selected**. Approved and rejected switch either way; nothing
+Three tabs: **Testimonials**, **Collect** and **Walls**.
+
+- **Empty:** "No testimonials yet" and **Turn on collection form**; once on, the page's link to copy.
+  Off by default; off, `acme.papertwig.link/testimonial` is not found. Owner and members alike.
+- **Collect:** the form's switch, its link (copy, open), and what it says and looks like, with the page
+  itself beside it. Everything saves by itself. **Words** (a title and an intro), **Ask for** (role or
+  company, photo and video link, each on or off; stars, words and a name are always asked), **Thank you**
+  (a title and a message, shown after sending), and **Look** (the ready-made form themes, and your own
+  logo on paid plans: PNG, JPEG or WebP, up to 1 MB). An empty title goes back to the usual one; an
+  empty intro or message shows nothing. Turning the form off deletes nothing.
+- **Testimonials:** **Waiting**, **Approved** and **Rejected** with their counts, newest first, 24 a
+  page. Two looks: **Cards**, in three columns (two, then one, when narrow), or **List**, a row each
+  with long words cut to two lines until pressed. The look is in the address (`?as=list`). Each has
+  its photo or initials, name, role, stars, words, date, and "Added by hand", "Imported" or "From a
+  form response" when it did not come from the form. A social post has no stars: its handle, the
+  platform's mark (none for LinkedIn), **View on X ↗** and the day it was posted.
+- **Approving:** each one has **Approve** or **Reject** (whichever it isn't); its ⋯ menu has
+  **Edit tags** and **Delete**. Ticking some swaps the strip on top for **Approve**, **Reject**,
+  **Add a tag**, **Delete** and **Select all**. Approved and rejected switch either way; nothing
   goes back to Waiting. Delete asks first, removes the words and photo for good, and frees
   a place under the plan's testimonials. Owner and members approve and reject; only the
   owner deletes. Only approved ones can be shown, on a wall.
-- **Organising:** above the list, a search box (the words, the name and the role), a
-  rating menu (**5 stars**, **4+ stars** and so on) and a tag menu, then **Filter**;
-  **Clear** drops them. The tabs keep them and count only what matches; so does the address
-  (`?q=&rating=&tag=`), which can be shared or bookmarked. Each one has **Tags**: type
-  them with commas between, or pick from the project's tags (letters, numbers, spaces and
-  hyphens, up to 30 characters, at most 10, written in lower case). **Add a tag to
-  selected** gives one tag to those ticked. A tag on a row shows only those with it.
+- **Organising:** a search box (the words, the name and the role; Enter), and **Filter**: the least
+  stars and one tag. **×** drops them. The tabs keep them and count only what matches; so does the
+  address (`?q=&rating=&tag=`), which can be shared or bookmarked. Tags: type them with commas
+  between, or pick from the project's tags (letters, numbers, spaces and hyphens, up to 30
+  characters, at most 10, written in lower case). A tag on a testimonial shows only those with it.
   Tags are for the owner and members, never shown on a wall.
-- **Add your own** (both states; owner and members): **Add a testimonial by hand** (their
-  words, name, rating, optional role, photo and video link) and **Import from a CSV
-  file**. Each needs
-  the tick "I have their permission to publish…" (for a file, from each person in it);
-  who ticked it and when is kept. Both wait for approval like the form's.
-- **Add a social post:** the post's link (X, LinkedIn, Reddit, Bluesky, Threads or Product
+- **Add** (the top bar; owner and members), each in a side panel that stays open for the next one:
+  **Type it in** (their words, name, rating, optional role, photo and video link) and **From a CSV
+  file**. Each needs the tick "I have their permission to publish…" (for a file, from each person in
+  it); who ticked it and when is kept. Both wait for approval like the form's.
+- **Add › From a social post:** the post's link (X, LinkedIn, Reddit, Bluesky, Threads or Product
   Hunt; the platform shows as it is typed), their words as posted, name, optional handle,
   the date posted and an optional photo the owner uploads, and the tick "I have
   permission to show this post". The link must be on the platform's own site; it is kept
@@ -246,14 +252,15 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
   nothing is imported, with each problem by its spreadsheet row ("Row 3: …"). No photos
   (each shows initials); nothing in the file is fetched. The same file sent twice from
   one open page is stored once.
-- **The form** (a visitor): rating 1 to 5 stars, the testimonial (up to 2,000 characters),
+- **The form** (a visitor), in its owner's words and theme: rating 1 to 5 stars, the testimonial (up to 2,000 characters),
   name, optional role or company, optional photo (PNG, JPEG or WebP, up to 1 MB), an
   optional video link and a box to agree to it being published, which must be ticked. Turnstile and a honeypot as on
-  forms. Then "Thank you! Your testimonial is in."
+  forms. The box names only what is asked for. Then the thank-you. An answer to a question
+  switched off while the page was open is not kept.
 - **The video:** a YouTube link (`youtube.com/watch`, `youtu.be`, a Short or a live video)
   or a Loom share link; any other site, a playlist or a channel is refused. Only which
   video it is is kept (not a start time or tracking); nothing is uploaded, and Papertwig
-  never opens the link. In the queue it shows as **Video on YouTube ↗**, to watch before
+  never opens the link. In the list it shows as **Watch on YouTube**, to watch before
   approving.
 - **The photo:** its type is decided by its bytes (an SVG named `.png` is refused), and its
   location, camera details and other metadata are removed before it is stored. The owner
