@@ -18,6 +18,7 @@ import type { BillingProvider } from "@papertwig/core/billing";
 import type { ExtraKind } from "@papertwig/core/plans";
 import { PURCHASES_CHECK } from "@papertwig/core/purchase";
 import { importSelfVisitKey } from "@papertwig/core/self-visit";
+import { INVITES_CHECK } from "@papertwig/core/testimonial-invite";
 import { WEBHOOK_SECRET_PATTERN } from "@papertwig/core/webhook-verify";
 import { type Db, insertOutbox } from "@papertwig/db/outbox";
 import { ensureWorkspace, type Workspace } from "@papertwig/db/workspace";
@@ -228,6 +229,15 @@ export async function nudgePurchases(): Promise<void> {
     await env.QUEUE.send(PURCHASES_CHECK);
   } catch (err) {
     log.warn("purchases.nudge", { error: err instanceof Error ? err.name : "unknown" });
+  }
+}
+
+/** Has the jobs Worker send testimonial invites that are due now, not at its next hourly run. */
+export async function nudgeInvites(): Promise<void> {
+  try {
+    await env.QUEUE.send(INVITES_CHECK);
+  } catch (err) {
+    log.warn("invites.nudge", { error: err instanceof Error ? err.name : "unknown" });
   }
 }
 

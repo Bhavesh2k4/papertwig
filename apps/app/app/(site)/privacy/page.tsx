@@ -61,6 +61,12 @@ export default function Privacy() {
           sees that email.
         </p>
         <p>
+          <strong>If a business invites you to leave a testimonial:</strong> your email address,
+          which the business gave us, and whether you were sent the invite, replied or unsubscribed.
+          We email you for that business once, with one reminder. If you unsubscribe, we keep your
+          address so that it can't invite you to the same page again.
+        </p>
+        <p>
           <strong>If you join our own waitlist:</strong> your email address, and your name if you
           give it; your referral link, who invited you and how many friends you've invited; and when
           you joined and confirmed your email.

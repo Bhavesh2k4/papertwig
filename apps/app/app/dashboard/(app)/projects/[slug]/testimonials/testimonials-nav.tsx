@@ -1,19 +1,20 @@
 import { cn } from "@papertwig/ui/lib/utils";
 import Link from "next/link";
 
-// Testimonials' three sections, as words over a line: the testimonials themselves, the page
-// that collects them, and the walls that show them.
+// Testimonials' sections, as words over a line: the testimonials themselves, the page that
+// collects them, the invites to it, and the walls that show them.
 
 export function TestimonialsNav({
   base,
   current,
 }: {
   base: string;
-  current: "list" | "collect" | "walls";
+  current: "list" | "collect" | "invites" | "walls";
 }) {
   const tabs = [
     { key: "list", label: "Testimonials", href: base },
     { key: "collect", label: "Collect", href: `${base}/collect` },
+    { key: "invites", label: "Invites", href: `${base}/invites` },
     { key: "walls", label: "Walls", href: `${base}/walls` },
   ] as const;
   return (

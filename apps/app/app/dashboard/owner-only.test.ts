@@ -126,6 +126,11 @@ const OPEN: Record<string, string[]> = {
     "tagTestimonialAction",
     "addTagAction",
   ],
+  // Invites to leave one (Phase 10): collecting too.
+  "dashboard/(app)/projects/[slug]/testimonials/invites/invite-actions.ts": [
+    "inviteCustomersAction",
+    "removeInviteAction",
+  ],
   // Walls (slice 7): choosing what to show is everyday work, as approving.
   "dashboard/(app)/projects/[slug]/testimonials/walls/wall-actions.ts": [
     "createWallAction",

@@ -4,15 +4,12 @@ import {
   isCleanQuery,
   isFiltered,
   parseTestimonialFilters,
-  type TestimonialFilters,
   testimonialsHref,
 } from "@papertwig/core/testimonial-organise";
 import { testimonialOverview } from "@papertwig/db/testimonial";
-import { buttonVariants } from "@papertwig/ui/components/button";
 import { EmptyState } from "@papertwig/ui/components/empty-state";
 import { plantOfTool } from "@papertwig/ui/marks";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { pagesSite } from "@/lib/server.ts";
 import { CopyButton } from "../../../../copy-button";
@@ -22,6 +19,7 @@ import { PageFrame } from "../../../../page-frame";
 import { withProject } from "../../../../project-context";
 import { AddMenu } from "./add-menu";
 import { CollectionSwitch } from "./collection-form";
+import { Pager } from "./pager";
 import { TestimonialBoard } from "./testimonial-board";
 import { TestimonialStrip } from "./testimonial-strip";
 import { TestimonialsNav } from "./testimonials-nav";
@@ -93,10 +91,10 @@ export default async function TestimonialsPage({
             }
             pager={
               <Pager
-                base={base}
-                filters={filters}
                 page={overview.page}
+                size={TESTIMONIALS_PAGE}
                 matched={overview.counts[filters.show]}
+                href={(page) => testimonialsHref(base, { ...filters, page })}
               />
             }
           />
@@ -134,37 +132,5 @@ function NoneYet({ projectId, slug, open }: { projectId: string; slug: string; o
         )
       }
     />
-  );
-}
-
-function Pager({
-  base,
-  filters,
-  page,
-  matched,
-}: {
-  base: string;
-  filters: TestimonialFilters;
-  page: number;
-  matched: number;
-}) {
-  if (matched <= TESTIMONIALS_PAGE) return null;
-  const to = Math.min(page * TESTIMONIALS_PAGE, matched);
-  const step = (n: number, label: string) => (
-    <Link
-      href={testimonialsHref(base, { ...filters, page: n > 1 ? n : undefined })}
-      className={buttonVariants({ variant: "outline", size: "sm" })}
-    >
-      {label}
-    </Link>
-  );
-  return (
-    <nav aria-label="Pages" className="flex flex-wrap items-center gap-2">
-      <p className="mr-auto text-[0.8125rem] text-muted-foreground tabular-nums">
-        {(page - 1) * TESTIMONIALS_PAGE + 1}–{to} of {matched.toLocaleString("en-US")}
-      </p>
-      {page > 1 ? step(page - 1, "Previous") : null}
-      {to < matched ? step(page + 1, "Next") : null}
-    </nav>
   );
 }
