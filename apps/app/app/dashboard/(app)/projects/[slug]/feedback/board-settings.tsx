@@ -1,5 +1,5 @@
 import { nextDigestAt } from "@papertwig/core/feedback-digest";
-import { hasFeature, type PlanKey } from "@papertwig/core/plans";
+import { hasFeature, PLANS, type PlanKey } from "@papertwig/core/plans";
 import type { BoardSettings } from "@papertwig/db/feedback";
 import type { ReactNode } from "react";
 import { LocalTime } from "../../../../local-time";
@@ -58,6 +58,19 @@ export function FeedbackSettings({
             ) : null}
           </div>
         </DigestSwitch>
+      </Line>
+      <Line
+        id="branding-heading"
+        name="“Made with papertwig”"
+        note="The small line under your board and in its embeds."
+      >
+        {PLANS[plan].badgeRemovable ? (
+          <p className="text-sm">Removed on your plan.</p>
+        ) : (
+          <p className="text-sm">
+            Shown on the Free plan. {owner ? <UpgradeButton owner={owner} variant="link" /> : null}
+          </p>
+        )}
       </Line>
       <Line id="tags-heading" name="Tags" note="People pick one when they suggest an idea.">
         <TagList

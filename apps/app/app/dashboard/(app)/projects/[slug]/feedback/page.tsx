@@ -1,5 +1,5 @@
 import { canManageWorkspace, pagesHost } from "@papertwig/core";
-import { BoardIdeaStatus } from "@papertwig/core/feedback";
+import { BoardIdeaStatus, ROADMAP_COLUMNS } from "@papertwig/core/feedback";
 import { ideasHref, parseIdeaFilters } from "@papertwig/core/idea-board";
 import { ideaIndex, similarIdeas } from "@papertwig/core/idea-search";
 import { LAUNCHER_POSTS, launcherIdeas } from "@papertwig/core/launcher";
@@ -36,7 +36,7 @@ export const dynamic = "force-dynamic";
 
 // One project's feedback board (Acorn Feedback): before it is opened, an empty state that
 // opens it. Then Ideas (the board as four columns, and the declined ones), Waiting (what
-// waits for approval), Collect (the board's switches, link and button), Changelog and Settings. Owner and members alike.
+// waits for approval), Collect (the board's switches, link and embeds), Changelog and Settings. Owner and members alike.
 
 const TABS = ["collect", "changelog", "settings"] as const;
 const LINK =
@@ -165,6 +165,7 @@ export default async function FeedbackPage({
             enabled={board.enabled}
             allowNewIdeas={board.allowNewIdeas}
             ideas={topIdeas(onBoard)}
+            moving={movingIdeas(onBoard)}
             posts={posts
               .filter((p) => p.status === "published")
               .slice(0, LAUNCHER_POSTS)
@@ -336,6 +337,17 @@ function toCard(i: OwnerIdea): CardIdea[] {
 function topIdeas(onBoard: OwnerIdea[]): PreviewIdea[] {
   return launcherIdeas(onBoard.map((i) => ({ ...i, createdAt: i.createdAt.toISOString() }))).map(
     ({ id, title, status, votes }) => ({ id, title, status, votes }),
+  );
+}
+
+/** Two of each roadmap column, by votes, for Collect's picture. */
+function movingIdeas(onBoard: OwnerIdea[]): PreviewIdea[] {
+  const byVotes = onBoard.toSorted((a, b) => b.votes - a.votes);
+  return ROADMAP_COLUMNS.flatMap((column) =>
+    byVotes
+      .filter((i) => i.status === column)
+      .slice(0, 2)
+      .map(({ id, title, status, votes }) => ({ id, title, status, votes })),
   );
 }
 
