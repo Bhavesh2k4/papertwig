@@ -1,11 +1,9 @@
 import { canManageWorkspace, pagesHost } from "@papertwig/core";
 import { hasFeature } from "@papertwig/core/plans";
 import { getPost } from "@papertwig/db/changelog";
-import { type NoticeStatus, noticeStatus, postIdeaIds } from "@papertwig/db/changelog-ideas";
-import { getBoard, listIdeas } from "@papertwig/db/feedback";
-import { Badge } from "@papertwig/ui/components/badge";
-import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
-import Link from "next/link";
+import { postIdeas } from "@papertwig/db/changelog-dashboard";
+import { type NoticeStatus, noticeStatus } from "@papertwig/db/changelog-ideas";
+import { getBoard, ideaCounts } from "@papertwig/db/feedback";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { pagesSite } from "@/lib/server.ts";
@@ -15,22 +13,23 @@ import { PageFrame } from "../../../../../page-frame";
 import { withProject } from "../../../../../project-context";
 import { UpgradeButton } from "../../../../../upgrade-button";
 import { type EditedPost, PostEditor } from "../changelog-forms";
+import { FeedbackNav } from "../feedback-nav";
 
-// A changelog post's editor page (Phase 7 slice 6), new or existing: changelog/new and
+// The page a changelog post is written on, new or existing: changelog/new and
 // changelog/[postId] both render this. Not found without a board, or for another
-// workspace's post. Slice 7: the board's ideas to link, and what publishing emails.
+// workspace's post.
 
 function voters(n: number): string {
   return `${n} ${n === 1 ? "voter" : "voters"}`;
 }
 
-/** The line under the ideas about the voters' emails. */
+const SHIPS = "Publishing marks them Shipped";
+
+/** On a paid plan: who publishing emails, or did. */
 function noticeText(status: NoticeStatus | null, published: boolean, now: Date): ReactNode {
-  const how = "Publishing emails each confirmed voter of these ideas once, 10 minutes later.";
+  const how = `${SHIPS} and emails their voters 10 minutes later.`;
   if (!status) return how;
-  if (!published) {
-    return `${how} The saved ideas have ${voters(status.waiting)}.`;
-  }
+  if (!published) return `${how} That is ${voters(status.waiting)} now.`;
   if (status.notifyAfter && status.notifyAfter > now && status.waiting > 0) {
     return (
       <>
@@ -56,7 +55,7 @@ function noticeText(status: NoticeStatus | null, published: boolean, now: Date):
   }
   return status.waiting > 0
     ? `Sending to ${voters(status.waiting)}.`
-    : "No one to email: these ideas have no confirmed, subscribed voters.";
+    : "No one to email: no confirmed voters who still want emails.";
 }
 
 export async function PostEditorPage({
@@ -69,7 +68,7 @@ export async function PostEditorPage({
   justSaved: boolean;
 }) {
   const now = new Date();
-  const { project, post, ideas, linked, status, canEmail, owner } = await withProject(
+  const { project, post, counts, linked, status, canEmail, owner } = await withProject(
     slug,
     async ({ db, workspace, project }) => {
       const board = await getBoard(workspace.id, db, project.id);
@@ -80,8 +79,8 @@ export async function PostEditorPage({
       return {
         project,
         post,
-        ideas: await listIdeas(workspace.id, db, project.id, "public"),
-        linked: post ? await postIdeaIds(workspace.id, db, post.id) : [],
+        counts: await ideaCounts(workspace.id, db, project.id),
+        linked: post ? await postIdeas(workspace.id, db, post.id) : [],
         status: post && canEmail ? await noticeStatus(workspace.id, db, post.id) : null,
         canEmail,
         owner: canManageWorkspace(workspace.role),
@@ -101,15 +100,19 @@ export async function PostEditorPage({
         dated: post.publishedAt !== null,
       }
     : null;
-  const published = post?.status === "published";
+  const base = projectHref(project.slug, "/feedback");
   const notice = (
-    <p className="text-sm text-muted-foreground" data-testid="shipped-notice">
+    <p className="text-[0.8125rem] text-muted-foreground" data-testid="shipped-notice">
       {canEmail ? (
         // With nothing linked or sent yet, only how it works.
-        noticeText(linked.length > 0 || status?.sent ? status : null, published, now)
+        noticeText(
+          linked.length > 0 || status?.sent ? status : null,
+          post?.status === "published",
+          now,
+        )
       ) : (
         <>
-          Paid plans email each voter when their idea ships.{" "}
+          {SHIPS}. Paid plans also email their voters.{" "}
           <UpgradeButton owner={owner} variant="link" />
         </>
       )}
@@ -118,51 +121,19 @@ export async function PostEditorPage({
 
   return (
     <PageFrame>
-      <div data-tool="feedback" className="grid max-w-3xl gap-6">
-        <Link
-          href={`${projectHref(project.slug, "/feedback")}?tab=changelog`}
-          className="inline-flex items-center gap-1.5 justify-self-start rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <ArrowLeftIcon aria-hidden className="size-4" />
-          All posts
-        </Link>
-        <section
-          aria-labelledby="post-heading"
-          className="grid gap-5 rounded-xl border border-border bg-card p-[18px]"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="post-heading" className="flex items-center gap-2 text-lg font-semibold">
-              {post ? "Edit post" : "New post"}
-              {post ? (
-                <Badge variant={published ? "tool" : "secondary"} data-testid="post-status">
-                  {published ? "Published" : "Draft"}
-                </Badge>
-              ) : null}
-            </h2>
-            {post && published ? (
-              <a
-                href={`${changelogUrl}/${post.slug}`}
-                target="_blank"
-                rel="noopener"
-                className="inline-flex items-center gap-1.5 rounded-sm text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <ExternalLinkIcon aria-hidden className="size-4" />
-                View post<span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            ) : null}
-          </div>
-          <PostEditor
-            key={post?.id ?? "new"}
-            projectId={project.id}
-            projectSlug={project.slug}
-            changelogUrl={changelogUrl}
-            post={edited}
-            justSaved={justSaved}
-            ideas={ideas.map((i) => ({ id: i.id, title: i.title, votes: i.votes }))}
-            linked={linked}
-            notice={notice}
-          />
-        </section>
+      <div data-tool="feedback" className="grid grid-cols-[minmax(0,1fr)] gap-5">
+        <FeedbackNav base={base} counts={counts} current="changelog" />
+        <PostEditor
+          key={post?.id ?? "new"}
+          projectId={project.id}
+          projectSlug={project.slug}
+          base={base}
+          changelogUrl={changelogUrl}
+          post={edited}
+          justSaved={justSaved}
+          linked={linked}
+          notice={notice}
+        />
       </div>
     </PageFrame>
   );
