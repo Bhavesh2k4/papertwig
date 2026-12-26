@@ -121,6 +121,22 @@ describe("the owner's key", () => {
     ).rejects.toThrow();
   });
 
+  it("gives way to another provider's, which is asked about the same emails", async () => {
+    const a = await place();
+    await connect(a);
+    const id = await sent(a);
+    await savePurchase(db, key, await theOne(), "ch_1", now);
+    const dodo = { provider: "dodo", key: "dodo_live_abcdefghij.4321" } as const;
+    expect(await connectPayments(a.ws, db, sealKey, a.p.id, dodo)).toBe(true);
+    expect(await paymentConnectionOf(a.ws, db, a.p.id)).toMatchObject({
+      provider: "dodo",
+      keyEnd: "4321",
+    });
+    // The mark stays until Dodo has answered.
+    expect((await rowOf(id)).purchase).toBe("paid");
+    expect(await theOne()).toMatchObject({ provider: "dodo", purchaseId: "ch_1" });
+  });
+
   it("can't be read, replaced or removed by another workspace", async () => {
     const [a, b] = [await place(), await place()];
     await connect(a);

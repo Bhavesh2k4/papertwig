@@ -1,11 +1,5 @@
-import {
-  type PaymentFetch,
-  type PaymentProvider,
-  type PaymentReader,
-  PURCHASES_CHECK,
-  type Purchase,
-} from "@papertwig/core/purchase";
-import { stripeReader } from "@papertwig/core/stripe-purchase";
+import { PAYMENT_READERS } from "@papertwig/core/payment-readers";
+import { type PaymentFetch, PURCHASES_CHECK, type Purchase } from "@papertwig/core/purchase";
 import type { PurchaseToCheck } from "@papertwig/db/purchase-check";
 import { log } from "@papertwig/platform/log";
 import type { Later } from "./handlers.ts";
@@ -15,9 +9,6 @@ import type { Later } from "./handlers.ts";
 // a refund takes the mark away. No answer changes nothing. The database, fetch and the keys are
 // passed in, so it is tested without them. Emails, keys and payments are never logged.
 
-const READERS: Record<PaymentProvider, (fetch: PaymentFetch) => PaymentReader> = {
-  stripe: stripeReader,
-};
 /** In one run: each asks up to ten times, and Workers Free allows 50. A full run starts another. */
 export const PURCHASES_RUN = 4;
 
@@ -68,7 +59,7 @@ export async function checkPurchases(deps: PurchaseCheckDeps): Promise<void> {
 
 /** The payment found before if it stands, else another by the same email. */
 async function look(deps: PurchaseCheckDeps, one: PurchaseToCheck) {
-  const reader = READERS[one.provider](deps.fetch);
+  const reader = PAYMENT_READERS[one.provider](deps.fetch);
   const key = await deps.open(one);
   if (one.purchaseId) {
     const stands = await reader.stands(key, one.purchaseId);

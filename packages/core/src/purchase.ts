@@ -5,10 +5,11 @@ import { z } from "zod";
 // paid with, proves it is theirs with a code (email-code.ts), and the jobs Worker asks the
 // provider whether that email has a real payment. The mark goes when the payment is refunded.
 
-export const PAYMENT_PROVIDERS = ["stripe"] as const;
+export const PAYMENT_PROVIDERS = ["stripe", "dodo"] as const;
 export type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
 export const PAYMENT_PROVIDER_NAMES: Readonly<Record<PaymentProvider, string>> = {
   stripe: "Stripe",
+  dodo: "Dodo Payments",
 };
 
 /**
@@ -37,8 +38,8 @@ export type PaymentAnswer<T> =
 export type KeyCheck =
   | { ok: true }
   | { ok: false; problem: "refused" | "unavailable" }
-  /** The permissions it lacks, as the provider names them. */
-  | { ok: false; problem: "missing"; missing: string[] };
+  /** It works, but reads too little or may do too much; `message` says what to change. */
+  | { ok: false; problem: "unfit"; message: string };
 
 /** What each provider can be asked, with a key that only reads. */
 export type PaymentReader = {
@@ -68,15 +69,25 @@ export const PAYMENT_ERRORS = {
   plan: "Verified purchase is on the paid plans.",
   owner: "Only the workspace's owner can connect payments.",
   notFound: "That project no longer exists. Reload the page.",
-  refused: "Stripe didn't accept this key. Copy it again, or make a new one.",
-  unavailable: "Stripe isn't answering right now. Try again in a minute.",
 } as const;
 
-/** "Customers and Charges", for a key that may not read them. */
-export function missingMessage(missing: readonly string[]): string {
+/** Why the provider's answer to a new key keeps it from being connected. */
+export function keyCheckMessage(
+  provider: PaymentProvider,
+  check: Exclude<KeyCheck, { ok: true }>,
+): string {
+  const name = PAYMENT_PROVIDER_NAMES[provider];
+  if (check.problem === "unfit") return check.message;
+  return check.problem === "refused"
+    ? `${name} didn't accept this key. Copy it again, or make a new one.`
+    : `${name} isn't answering right now. Try again in a minute.`;
+}
+
+/** For a key that may not read "Customers and Charges", as the provider names them. */
+export function missingMessage(provider: PaymentProvider, missing: readonly string[]): string {
   const last = missing.at(-1) ?? "";
   const list = missing.length > 1 ? `${missing.slice(0, -1).join(", ")} and ${last}` : last;
-  return `This key can't read ${list}. In Stripe, set ${missing.length > 1 ? "them" : "it"} to Read, then try again.`;
+  return `This key can't read ${list}. In ${PAYMENT_PROVIDER_NAMES[provider]}, set ${missing.length > 1 ? "them" : "it"} to Read, then try again.`;
 }
 
 /** Payload of the `testimonial.payments_refused` job: the owners' email that their key stopped. */

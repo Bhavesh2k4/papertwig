@@ -1,22 +1,17 @@
 import { canManageWorkspace } from "@papertwig/core";
+import { PAYMENT_READERS } from "@papertwig/core/payment-readers";
 import { hasFeature, type PlanKey } from "@papertwig/core/plans";
 import {
   ConnectPayments,
-  missingMessage,
+  keyCheckMessage,
   PAYMENT_ERRORS,
   type PaymentFetch,
   type PaymentProvider,
-  type PaymentReader,
 } from "@papertwig/core/purchase";
-import { stripeReader } from "@papertwig/core/stripe-purchase";
 
 // The key behind "Verified purchase" (Phase 10; core purchase.ts), taken from the workspace's
 // owner on a paid plan. It is tried against the provider before it is kept, so a key that can't
 // do the job is refused while its page is still open. The key is never logged or sent back.
-
-const READERS: Record<PaymentProvider, (fetch: PaymentFetch) => PaymentReader> = {
-  stripe: stripeReader,
-};
 
 export type ConnectPaymentsDeps = {
   workspace: { role: string; plan: PlanKey };
@@ -40,13 +35,10 @@ export async function connectPaymentKey(
   const parsed = ConnectPayments.safeParse(input);
   if (!parsed.success) return PAYMENT_ERRORS.invalid;
   const { projectId, provider, key } = parsed.data;
-  const reader = READERS[provider](fetch);
+  const reader = PAYMENT_READERS[provider](fetch);
   const problem = reader.keyProblem(key, { allowTest });
   if (problem) return problem;
   const checked = await reader.checkKey(key);
-  if (!checked.ok)
-    return checked.problem === "missing"
-      ? missingMessage(checked.missing)
-      : PAYMENT_ERRORS[checked.problem];
+  if (!checked.ok) return keyCheckMessage(provider, checked);
   return (await save(projectId, { provider, key })) ? null : PAYMENT_ERRORS.notFound;
 }

@@ -155,8 +155,8 @@ describe("a pasted key", () => {
     expect(await stripe({}).reader.checkKey(KEY)).toEqual({ ok: true });
     expect(await stripe({ charges: 403, "checkout/sessions": 403 }).reader.checkKey(KEY)).toEqual({
       ok: false,
-      problem: "missing",
-      missing: ["Charges", "Checkout Sessions"],
+      problem: "unfit",
+      message: missingMessage("stripe", ["Charges", "Checkout Sessions"]),
     });
     expect(await stripe({ customers: 401 }).reader.checkKey(KEY)).toEqual({
       ok: false,
@@ -166,7 +166,9 @@ describe("a pasted key", () => {
       ok: false,
       problem: "unavailable",
     });
-    expect(missingMessage(["Charges"])).toContain("can't read Charges. In Stripe, set it to Read");
-    expect(missingMessage(["Customers", "Charges"])).toContain("Customers and Charges");
+    expect(missingMessage("stripe", ["Charges"])).toContain(
+      "can't read Charges. In Stripe, set it to Read",
+    );
+    expect(missingMessage("stripe", ["Customers", "Charges"])).toContain("Customers and Charges");
   });
 });

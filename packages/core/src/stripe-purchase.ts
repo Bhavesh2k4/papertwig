@@ -1,5 +1,12 @@
 import { z } from "zod";
-import type { KeyCheck, PaymentAnswer, PaymentFetch, PaymentReader } from "./purchase.ts";
+import { askPayments, LOOKED_THROUGH, PAYMENT_TIMEOUT_MS, spellingsOf } from "./payment-ask.ts";
+import {
+  type KeyCheck,
+  missingMessage,
+  type PaymentAnswer,
+  type PaymentFetch,
+  type PaymentReader,
+} from "./purchase.ts";
 
 // Stripe, asked whether an email has paid (Phase 10; purchase.ts), with the owner's restricted
 // key: it may read customers, charges and checkout sessions, and nothing else. Only GETs, to one
@@ -9,9 +16,8 @@ import type { KeyCheck, PaymentAnswer, PaymentFetch, PaymentReader } from "./pur
 
 const API = "https://api.stripe.com/v1";
 const VERSION = "2026-12-16.endive";
-const TIMEOUT_MS = 8000;
-/** One email's customers, or its guest checkouts, looked through: a bound on requests. */
-const LOOKED_THROUGH = 5;
+/** Stripe's "not found", and "invalid" for something that is no email. */
+const UNKNOWN = [400, 404];
 
 const KEY = /^rk_(live|test)_[A-Za-z0-9]{10,250}$/;
 const PAYMENT_ID = /^(?:ch|py)_[A-Za-z0-9]+$/;
@@ -51,24 +57,11 @@ export function stripeReader(fetch: PaymentFetch): PaymentReader {
     fetch(`${API}/${path}?${new URLSearchParams(params)}`, {
       headers: { authorization: `Basic ${btoa(`${key}:`)}`, "stripe-version": VERSION },
       redirect: "manual",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(PAYMENT_TIMEOUT_MS),
     });
 
-  /** The answer in `shape`; `gone` for an id, or an email, Stripe doesn't know. */
-  async function ask<T extends z.ZodType>(
-    shape: T,
-    ...[key, path, params]: Parameters<typeof get>
-  ): Promise<PaymentAnswer<z.infer<T> | "gone">> {
-    try {
-      const res = await get(key, path, params);
-      if (res.status === 401 || res.status === 403) return { ok: false, problem: "refused" };
-      if (res.status === 400 || res.status === 404) return { ok: true, value: "gone" };
-      const read = res.ok ? shape.safeParse(await res.json()) : null;
-      return read?.success ? { ok: true, value: read.data } : { ok: false, problem: "unavailable" };
-    } catch {
-      return { ok: false, problem: "unavailable" };
-    }
-  }
+  const ask = <T extends z.ZodType>(shape: T, ...request: Parameters<typeof get>) =>
+    askPayments(shape, () => get(...request), UNKNOWN);
 
   /** The first payment that stands among the charges of each of `ids`. */
   async function standing(
@@ -86,8 +79,7 @@ export function stripeReader(fetch: PaymentFetch): PaymentReader {
   }
 
   async function find(key: string, email: string): Promise<PaymentAnswer<string | null>> {
-    // Stripe matches capitals exactly, and phones like to start an address with one.
-    const spellings = new Set([email, email.charAt(0).toUpperCase() + email.slice(1)]);
+    const spellings = spellingsOf(email);
     const customers: string[] = [];
     for (const spelling of spellings) {
       const found = await ask(Customers, key, "customers", { email: spelling, limit: "100" });
@@ -144,7 +136,8 @@ export function stripeReader(fetch: PaymentFetch): PaymentReader {
 function keyCheck(answers: { name: string; status: number }[]): KeyCheck {
   if (answers.some((a) => a.status === 401)) return { ok: false, problem: "refused" };
   const missing = answers.filter((a) => a.status === 403).map((a) => a.name);
-  if (missing.length > 0) return { ok: false, problem: "missing", missing };
+  if (missing.length > 0)
+    return { ok: false, problem: "unfit", message: missingMessage("stripe", missing) };
   return answers.every((a) => a.status === 200)
     ? { ok: true }
     : { ok: false, problem: "unavailable" };

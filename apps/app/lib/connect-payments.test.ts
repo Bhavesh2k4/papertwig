@@ -1,4 +1,4 @@
-import { missingMessage, PAYMENT_ERRORS } from "@papertwig/core/purchase";
+import { keyCheckMessage, missingMessage, PAYMENT_ERRORS } from "@papertwig/core/purchase";
 import { describe, expect, it, vi } from "vitest";
 import { type ConnectPaymentsDeps, connectPaymentKey } from "./connect-payments.ts";
 
@@ -52,9 +52,9 @@ describe("connectPaymentKey", () => {
 
   it("says what a key can't read, that it was refused, or that Stripe is away", async () => {
     for (const [paths, message] of [
-      [{ "/charges": 403 }, missingMessage(["Charges"])],
-      [{ "/customers": 401 }, PAYMENT_ERRORS.refused],
-      [{ "/customers": 500 }, PAYMENT_ERRORS.unavailable],
+      [{ "/charges": 403 }, missingMessage("stripe", ["Charges"])],
+      [{ "/customers": 401 }, keyCheckMessage("stripe", { ok: false, problem: "refused" })],
+      [{ "/customers": 500 }, keyCheckMessage("stripe", { ok: false, problem: "unavailable" })],
     ] as const) {
       const d = deps({ fetch: stripe(paths) });
       expect(await connectPaymentKey(input, d)).toBe(message);
