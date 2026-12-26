@@ -29,6 +29,7 @@ const collection: Collection = {
   page: collectPageOf(null, "Acme"),
   logoId: null,
   asksEmail: true,
+  invites: true,
 };
 
 const common = () => ({

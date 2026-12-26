@@ -31,6 +31,9 @@ const WAIT = "Please wait for the check above to finish, then send again.";
 const WAIT_MS = 30_000;
 const CHECK = "Please check the highlighted fields.";
 
+/** An invited customer, by the link in their email: it proves the address is theirs. */
+export type Invited = { id: string; token: string; email: string };
+
 type Reply = { ok?: unknown; message?: unknown; problems?: unknown };
 
 export function TestimonialForm({
@@ -39,6 +42,7 @@ export function TestimonialForm({
   logo,
   badge,
   asksEmail,
+  invite,
   turnstileSiteKey,
   turnstileFrame,
 }: {
@@ -48,6 +52,7 @@ export function TestimonialForm({
   badge: ReactNode;
   /** The project can check who paid, so the page asks for the email they paid with. */
   asksEmail: boolean;
+  invite: Invited | null;
   turnstileSiteKey: string;
   /** On a custom domain: the challenge frame on the project's pages host (lib/challenge.ts). */
   turnstileFrame?: string | undefined;
@@ -101,7 +106,12 @@ export function TestimonialForm({
     // them again whatever is sent.
     const local: TestimonialProblems = {};
     if (form.get("consent") !== "yes") local.consent = TESTIMONIAL_ERRORS.consent;
-    if (form.get("email") && !form.get("emailId")) local.email = TESTIMONIAL_ERRORS.emailCode;
+    if (form.get("emailUnproved")) local.email = TESTIMONIAL_ERRORS.emailCode;
+    form.delete("emailUnproved");
+    if (invite) {
+      form.set("invite", invite.id);
+      form.set("inviteToken", invite.token);
+    }
     const file = form.get("avatar");
     if (file instanceof File && file.size > 0) {
       if (file.size > AVATAR_MAX_BYTES) local.avatar = TESTIMONIAL_ERRORS.avatarSize;
@@ -161,7 +171,13 @@ export function TestimonialForm({
           problems={problems}
           email={
             asksEmail ? (
-              <CollectEmail id={id} project={projectName} problem={problems.email} codes={codes} />
+              <CollectEmail
+                id={id}
+                project={projectName}
+                problem={problems.email}
+                codes={codes}
+                invited={invite?.email}
+              />
             ) : null
           }
         />

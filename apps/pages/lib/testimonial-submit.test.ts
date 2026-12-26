@@ -21,6 +21,7 @@ const collection: Collection = {
   page: collectPageOf(null, "Acme"),
   logoId: null,
   asksEmail: false,
+  invites: false,
 };
 
 const enc = new TextEncoder();
@@ -57,6 +58,7 @@ function deps(over: Partial<TestimonialSubmitDeps> = {}) {
     putAvatar: vi.fn(async () => {}),
     removeAvatar: vi.fn(async () => {}),
     isConfirmed: vi.fn(async () => true),
+    invited: vi.fn<TestimonialSubmitDeps["invited"]>(async () => null),
     nudgePurchases: vi.fn(async () => {}),
     save: vi.fn(async () => ({ ok: true as const, stored: true })),
     ...over,
@@ -336,6 +338,46 @@ describe("a visitor's testimonial", () => {
     expect((await handleTestimonialSubmit(post(body(fields)), none)).status).toBe(201);
     expect(none.isConfirmed).not.toHaveBeenCalled();
     expect(none.nudgePurchases).not.toHaveBeenCalled();
+  });
+
+  it("takes an invited customer's own email without a code, but no other", async () => {
+    const asking = { ...collection, asksEmail: true };
+    const ada = { id: KEY, email: "ada@example.com", projectName: "Acme" };
+    const send = { ...fields, invite: KEY, inviteToken: "signed" };
+    const invited = () => deps({ find: async () => asking, invited: vi.fn(async () => ada) });
+    const own = invited();
+    const res = await handleTestimonialSubmit(
+      post(body({ ...send, email: "Ada@example.com" })),
+      own,
+    );
+    expect(res.status).toBe(201);
+    expect(own.invited).toHaveBeenCalledWith("acme", KEY, "signed");
+    expect(own.isConfirmed).not.toHaveBeenCalled();
+    expect(own.save).toHaveBeenCalledWith(
+      "acme",
+      "t-1",
+      expect.objectContaining({ email: "ada@example.com", inviteId: KEY }),
+      null,
+    );
+    // Without an email it still counts as the reply.
+    const quiet = invited();
+    expect((await handleTestimonialSubmit(post(body(send)), quiet)).status).toBe(201);
+    expect(quiet.save).toHaveBeenCalledWith(
+      "acme",
+      "t-1",
+      expect.objectContaining({ email: "", inviteId: KEY }),
+      null,
+    );
+    // Someone else's address, or a link we didn't sign, needs its code.
+    const refused = [
+      [invited(), "grace@example.com"],
+      [deps({ find: async () => asking }), "ada@example.com"],
+    ] as const;
+    for (const [d, email] of refused) {
+      const answer = await handleTestimonialSubmit(post(body({ ...send, email })), d);
+      expect(answer.status).toBe(400);
+      expect(d.save).not.toHaveBeenCalled();
+    }
   });
 
   it("refuses an email nobody confirmed, and drops one the page doesn't ask for", async () => {

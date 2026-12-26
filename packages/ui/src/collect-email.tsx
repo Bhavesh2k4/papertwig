@@ -27,14 +27,18 @@ export function CollectEmail({
   project,
   problem,
   codes,
+  invited,
 }: {
   /** Starts the field's id. */
   id: string;
   project: string;
   problem?: string | undefined;
   codes?: PageCodes;
+  /** The address whose own link opened the page (core testimonial-invite.ts): it needs no code. */
+  invited?: string | undefined;
 }) {
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useState(invited ?? "");
+  const [trusted, setTrusted] = useState(invited);
   const [sent, setSent] = useState<{ email: string; id: string } | null>(null);
   const [done, setDone] = useState(false);
   const [code, setCode] = useState("");
@@ -47,6 +51,7 @@ export function CollectEmail({
   // The server no longer takes this confirmation: start over.
   useEffect(() => {
     if (!problem) return;
+    setTrusted(undefined);
     setDone((was) => {
       if (was) setSent(null);
       return false;
@@ -55,7 +60,8 @@ export function CollectEmail({
 
   const email = typed.trim();
   const waiting = sent !== null && sent.email === email && !done;
-  const confirmed = sent !== null && sent.email === email && done;
+  const byCode = sent !== null && sent.email === email && done;
+  const confirmed = byCode || (email !== "" && email.toLowerCase() === trusted);
   const error = refused || (confirmed || waiting ? "" : problem) || "";
 
   /** What went wrong, or "". */
@@ -112,7 +118,8 @@ export function CollectEmail({
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-email-${error ? "error" : "hint"}`}
       />
-      <input type="hidden" name="emailId" value={confirmed ? sent.id : ""} />
+      <input type="hidden" name="emailId" value={byCode ? sent.id : ""} />
+      {email && !confirmed ? <input type="hidden" name="emailUnproved" value="yes" /> : null}
       <p id={`${id}-email-hint`} className="text-xs text-muted-foreground">
         Shows that you’re a real customer. Only {project} sees it.
       </p>
