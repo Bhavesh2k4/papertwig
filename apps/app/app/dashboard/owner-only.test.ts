@@ -117,6 +117,7 @@ const OPEN: Record<string, string[]> = {
   // Tags (slice 4): everyday work too.
   "dashboard/(app)/projects/[slug]/testimonials/actions.ts": [
     "setCollectionAction",
+    "saveCollectPageAction",
     "tagTestimonialAction",
     "addTagAction",
   ],
@@ -137,6 +138,8 @@ const OPEN: Record<string, string[]> = {
   "api/forms/[formId]/images/route.ts": ["POST"],
   // Adding and importing testimonials (Phase 8 slice 2; owner, 2026-12-22), as collecting.
   "api/projects/[projectId]/testimonials/route.ts": ["POST"],
+  // The logo on the page that collects them (Phase 10).
+  "api/projects/[projectId]/testimonials/logo/route.ts": ["POST", "DELETE"],
   "api/projects/[projectId]/testimonials/import/route.ts": ["POST"],
   "api/projects/[projectId]/testimonials/post/route.ts": ["POST"],
 };

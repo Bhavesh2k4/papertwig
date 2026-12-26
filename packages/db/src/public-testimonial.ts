@@ -1,7 +1,8 @@
 import { can, isLocked } from "@papertwig/core";
-import { PLANS, type PlanKey } from "@papertwig/core/plans";
+import { hasFeature, PLANS, type PlanKey } from "@papertwig/core/plans";
 import { HIDDEN_TESTIMONIALS_MAX } from "@papertwig/core/release";
 import type { Avatar, SubmitTestimonialFields } from "@papertwig/core/testimonial";
+import { type CollectPage, collectPageOf } from "@papertwig/core/testimonial-collect";
 import type { Video } from "@papertwig/core/testimonial-video";
 import { and, count, eq, isNotNull, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
@@ -33,6 +34,9 @@ export type Collection = {
   state: "open" | "locked";
   /** The "Made with papertwig" badge: on plans that cannot remove it. */
   badge: boolean;
+  /** Its words, questions and theme, and its logo while the plan has one. */
+  page: CollectPage;
+  logoId: string | null;
 };
 
 /**
@@ -49,6 +53,8 @@ export async function collectionOfSlug(
       projectId: project.id,
       projectName: project.name,
       open: project.testimonialsOpen,
+      page: project.collectPage,
+      logo: project.collectLogo,
       olderProjects,
     })
     .from(project)
@@ -63,6 +69,8 @@ export async function collectionOfSlug(
     plan: key,
     state: isLocked(row.olderProjects, plan.limits.projects) ? "locked" : "open",
     badge: !plan.badgeRemovable,
+    page: collectPageOf(row.page, row.projectName),
+    logoId: hasFeature(key, "logo") ? (row.logo?.id ?? null) : null,
   };
 }
 
@@ -158,6 +166,20 @@ export async function findServedAvatar(
     );
   if (!row?.contentType || row.size === null) return null;
   return { ...row, contentType: row.contentType, size: row.size };
+}
+
+/** The collection page's logo at the host's project, if `logoId` is the one it has now. */
+export async function findCollectLogo(
+  db: Db,
+  projectSlug: string,
+  logoId: string,
+): Promise<{ workspaceId: string; projectId: string; contentType: string } | null> {
+  const [row] = await db
+    .select({ workspaceId: project.workspaceId, projectId: project.id, logo: project.collectLogo })
+    .from(project)
+    .where(eq(project.slug, projectSlug));
+  if (row?.logo?.id !== logoId) return null;
+  return { workspaceId: row.workspaceId, projectId: row.projectId, contentType: row.logo.type };
 }
 
 /**

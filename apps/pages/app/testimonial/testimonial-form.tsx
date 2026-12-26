@@ -4,19 +4,20 @@ import {
   AVATAR_MAX_BYTES,
   AVATAR_TYPES,
   TESTIMONIAL_ERRORS,
-  TESTIMONIAL_NAME_MAX,
-  TESTIMONIAL_ROLE_MAX,
-  TESTIMONIAL_TEXT_MAX,
   type TestimonialProblems,
 } from "@papertwig/core/testimonial";
-import { Button } from "@papertwig/ui/components/button";
-import { Input } from "@papertwig/ui/components/input";
-import { Label } from "@papertwig/ui/components/label";
-import { Textarea } from "@papertwig/ui/components/textarea";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  COLLECT_FIELD_LIMITS,
+  type CollectPage,
+  collectConsent,
+  collectLook,
+} from "@papertwig/core/testimonial-collect";
+import { CollectFields, CollectPaper, CollectSend, CollectWords } from "@papertwig/ui/collect-page";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Turnstile, TurnstileFrame } from "../[formSlug]/turnstile";
 
-// The testimonial collection form (Phase 8 slice 1). Posts multipart form data to
+// The testimonial collection form (Phase 8 slice 1), in its owner's words and theme (Phase 10;
+// drawn by packages/ui collect-page.tsx, as the dashboard's preview is). Posts multipart form data to
 // /testimonial/submit (lib/testimonial-submit.ts), the avatar with it; the server decides
 // the avatar's type from its bytes and removes its metadata, so the checks here only save
 // a wasted upload and the human check's token. A key made once per page load means a retry is stored once.
@@ -25,18 +26,20 @@ const NOT_SENT = "Your testimonial could not be sent. Check your connection and 
 const WAIT = "Please wait for the check above to finish, then send again.";
 const CHECK = "Please check the highlighted fields.";
 
-type Field = keyof TestimonialProblems;
 type Reply = { ok?: unknown; message?: unknown; problems?: unknown };
-
-const star =
-  "flex size-11 cursor-pointer items-center justify-center rounded-full border-2 border-input bg-card peer-checked:border-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background peer-aria-invalid:border-destructive";
 
 export function TestimonialForm({
   projectName,
+  page,
+  logo,
+  badge,
   turnstileSiteKey,
   turnstileFrame,
 }: {
   projectName: string;
+  page: CollectPage;
+  logo: string | null;
+  badge: ReactNode;
   turnstileSiteKey: string;
   /** On a custom domain: the challenge frame on the project's pages host (lib/challenge.ts). */
   turnstileFrame?: string | undefined;
@@ -47,7 +50,6 @@ export function TestimonialForm({
   useEffect(() => setReady(true), []);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
-  const [rating, setRating] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [problems, setProblems] = useState<TestimonialProblems>({});
   const [submitKey] = useState(() => crypto.randomUUID());
@@ -61,14 +63,16 @@ export function TestimonialForm({
   }, []);
   const id = useId();
 
+  const look = collectLook(page.theme);
+  const paper = { look, logo, badge, className: "flex-1" };
+
   if (sent) {
     return (
-      <div role="status" className="grid gap-2 rounded-xl border border-border bg-card p-4 sm:p-6">
-        <p className="font-medium">Thank you! Your testimonial is in.</p>
-        <p className="text-sm text-muted-foreground">
-          The {projectName} team will read it before it is shown anywhere.
-        </p>
-      </div>
+      <CollectPaper {...paper} middle>
+        <div role="status">
+          <CollectWords title={page.thanksTitle} text={page.thanks} />
+        </div>
+      </CollectPaper>
     );
   }
 
@@ -118,160 +122,46 @@ export function TestimonialForm({
     setProblems(isProblems(body?.problems) ? body.problems : {});
   };
 
-  const fieldId = (f: Field) => `${id}-${f}`;
-  const error = (f: Field) =>
-    problems[f] ? (
-      <p id={`${fieldId(f)}-error`} className="text-sm font-medium text-destructive">
-        {problems[f]}
-      </p>
-    ) : null;
-  const invalid = (f: Field) =>
-    problems[f] ? { "aria-invalid": true, "aria-describedby": `${fieldId(f)}-error` } : {};
-  const optional = <span className="font-normal text-muted-foreground">(optional)</span>;
-
   return (
-    <form
-      onSubmit={submit}
-      noValidate
-      aria-label="Your testimonial"
-      className="grid gap-5 rounded-xl border border-border bg-card p-4 sm:p-6"
-      data-testid="testimonial-form"
-    >
-      <fieldset className="grid gap-2">
-        <legend className="mb-2 text-sm font-medium">Your rating</legend>
-        <div className="flex flex-wrap gap-2">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <label key={n} className="relative">
-              <input
-                type="radio"
-                name="rating"
-                value={n}
-                checked={rating === n}
-                onChange={() => setRating(n)}
-                aria-label={`${n} of 5 stars`}
-                className="peer absolute inset-0 size-full cursor-pointer opacity-0"
-                {...invalid("rating")}
-              />
-              <span aria-hidden className={star}>
-                <Star filled={rating !== null && n <= rating} />
-              </span>
-            </label>
-          ))}
-        </div>
-        {error("rating")}
-      </fieldset>
-      <div className="grid gap-2">
-        <Label htmlFor={fieldId("text")}>Your testimonial</Label>
-        <Textarea
-          id={fieldId("text")}
-          name="text"
-          required
-          rows={5}
-          maxLength={TESTIMONIAL_TEXT_MAX}
-          {...invalid("text")}
+    <CollectPaper {...paper}>
+      <CollectWords title={page.title} text={page.intro} />
+      <form
+        onSubmit={submit}
+        noValidate
+        aria-label="Your testimonial"
+        className="grid w-full gap-7"
+        data-testid="testimonial-form"
+      >
+        <CollectFields
+          id={id}
+          asks={page.asks}
+          consent={collectConsent(projectName, page.asks)}
+          limits={COLLECT_FIELD_LIMITS}
+          problems={problems}
         />
-        {error("text")}
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="grid content-start gap-2">
-          <Label htmlFor={fieldId("name")}>Your name</Label>
-          <Input
-            id={fieldId("name")}
-            name="name"
-            required
-            maxLength={TESTIMONIAL_NAME_MAX}
-            autoComplete="name"
-            {...invalid("name")}
-          />
-          {error("name")}
+        {/* The honeypot: off screen, out of the tab order and hidden from assistive
+            technology, so only bots fill it. */}
+        <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+          <label>
+            Leave this empty
+            <input name="website" type="text" tabIndex={-1} autoComplete="off" />
+          </label>
         </div>
-        <div className="grid content-start gap-2">
-          <Label htmlFor={fieldId("role")}>Role or company {optional}</Label>
-          <Input
-            id={fieldId("role")}
-            name="role"
-            maxLength={TESTIMONIAL_ROLE_MAX}
-            autoComplete="organization-title"
-            {...invalid("role")}
-          />
-          {error("role")}
-        </div>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={fieldId("avatar")}>Your photo {optional}</Label>
-        <Input
-          id={fieldId("avatar")}
-          name="avatar"
-          type="file"
-          accept={AVATAR_TYPES.join(",")}
-          className="h-auto py-2"
-          aria-describedby={
-            problems.avatar ? `${fieldId("avatar")}-error` : `${fieldId("avatar")}-hint`
-          }
-          aria-invalid={problems.avatar ? true : undefined}
-        />
-        <p id={`${fieldId("avatar")}-hint`} className="text-xs text-muted-foreground">
-          PNG, JPEG or WebP, up to 1 MB. Its location and camera details are removed.
-        </p>
-        {error("avatar")}
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={fieldId("video")}>Video link {optional}</Label>
-        <Input
-          id={fieldId("video")}
-          name="video"
-          inputMode="url"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="https://youtu.be/…"
-          aria-describedby={
-            problems.video ? `${fieldId("video")}-error` : `${fieldId("video")}-hint`
-          }
-          aria-invalid={problems.video ? true : undefined}
-        />
-        <p id={`${fieldId("video")}-hint`} className="text-xs text-muted-foreground">
-          A YouTube or Loom link to a video of you. It plays only when someone presses play.
-        </p>
-        {error("video")}
-      </div>
-      <div className="grid gap-2">
-        <label className="flex items-start gap-3 text-sm">
-          <input
-            type="checkbox"
-            name="consent"
-            value="yes"
-            required
-            className="mt-0.5 size-5 shrink-0 accent-foreground focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-            {...invalid("consent")}
-          />
-          <span>
-            I agree to {projectName} publishing my testimonial with my name, role, photo and video.
-          </span>
-        </label>
-        {error("consent")}
-      </div>
-      {/* The honeypot: off screen, out of the tab order and hidden from assistive
-          technology, so only bots fill it. */}
-      <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
-        <label>
-          Leave this empty
-          <input name="website" type="text" tabIndex={-1} autoComplete="off" />
-        </label>
-      </div>
-      {turnstileFrame ? (
-        <TurnstileFrame src={turnstileFrame} onToken={onToken} onReset={onReset} />
-      ) : (
-        <Turnstile siteKey={turnstileSiteKey} onToken={onToken} onReset={onReset} />
-      )}
-      {message ? (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {message}
-        </p>
-      ) : null}
-      <Button type="submit" size="lg" className="justify-self-start" disabled={!ready || sending}>
-        {sending ? "Sending…" : "Send testimonial"}
-      </Button>
-    </form>
+        {turnstileFrame ? (
+          <TurnstileFrame src={turnstileFrame} onToken={onToken} onReset={onReset} />
+        ) : (
+          <Turnstile siteKey={turnstileSiteKey} onToken={onToken} onReset={onReset} />
+        )}
+        {message ? (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {message}
+          </p>
+        ) : null}
+        <CollectSend look={look} type="submit" disabled={!ready || sending}>
+          {sending ? "Sending…" : "Send testimonial"}
+        </CollectSend>
+      </form>
+    </CollectPaper>
   );
 }
 
@@ -280,22 +170,5 @@ function isProblems(value: unknown): value is TestimonialProblems {
     typeof value === "object" &&
     value !== null &&
     Object.values(value).every((v) => typeof v === "string")
-  );
-}
-
-/** Lucide's star outline (ISC), drawn here: the pages app has no icon library. */
-function Star({ filled }: { filled: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="size-5"
-      fill={filled ? "currentColor" : "none"}
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinejoin="round"
-    >
-      <path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z" />
-    </svg>
   );
 }

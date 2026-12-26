@@ -99,15 +99,23 @@ export async function handleTestimonialSubmit(
   if (!found) return refuse(404, TESTIMONIAL_ERRORS.closed);
   if (found.state !== "open") return refuse(403, TESTIMONIAL_ERRORS.closed);
 
+  // A question its owner switched off is dropped, not refused: the page may have been open
+  // since before, and what is kept is what is asked now.
+  const { asks } = found.page;
+  const kept: SubmitTestimonialFields = {
+    ...fields.data,
+    role: asks.role ? fields.data.role : "",
+    video: asks.video ? fields.data.video : null,
+  };
   const id = deps.newId();
-  const stored = avatar?.ok ? avatar.avatar : null;
+  const stored = asks.photo && avatar?.ok ? avatar.avatar : null;
   if (stored) await deps.putAvatar(found, id, stored);
   let saved: SaveTestimonialResult;
   try {
     saved = await deps.save(
       projectSlug,
       id,
-      fields.data,
+      kept,
       stored ? { contentType: stored.contentType, size: stored.bytes.byteLength } : null,
     );
   } catch (err) {

@@ -6,12 +6,14 @@ import {
   decisionMessage,
   TestimonialsDecision,
 } from "@papertwig/core/testimonial";
+import { COLLECT_ERRORS, SaveCollectPage } from "@papertwig/core/testimonial-collect";
 import {
   AddTestimonialTag,
   addTagMessage,
   TestimonialTagsEdit,
 } from "@papertwig/core/testimonial-organise";
 import { setTestimonialsOpen } from "@papertwig/db/testimonial";
+import { saveCollectPage } from "@papertwig/db/testimonial-collect";
 import {
   addTestimonialTag,
   deleteTestimonials,
@@ -56,6 +58,22 @@ export async function setCollectionAction(
   if (!result.ok) return { status: "error", message: NOT_FOUND };
   revalidatePath("/dashboard", "layout");
   return { status: "done" };
+}
+
+/**
+ * The collection page's words, questions and theme, as they are changed. Nothing is
+ * refreshed: the editor holds them already, and may have newer ones.
+ */
+export async function saveCollectPageAction(input: unknown): Promise<FormState> {
+  const parsed = SaveCollectPage.safeParse(input);
+  if (!parsed.success) {
+    return { status: "error", message: parsed.error.issues[0]?.message ?? COLLECT_ERRORS.invalid };
+  }
+  const { projectId, page } = parsed.data;
+  const saved = await withWorkspace(({ db, workspace }) =>
+    saveCollectPage(workspace.id, db, projectId, page),
+  );
+  return saved ? { status: "done" } : { status: "error", message: COLLECT_ERRORS.notFound };
 }
 
 /**

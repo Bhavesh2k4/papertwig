@@ -1,5 +1,6 @@
 import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
 import { SUBMIT_TESTIMONIAL_BODY_BYTES, TESTIMONIAL_ERRORS } from "@papertwig/core/testimonial";
+import { collectPageOf } from "@papertwig/core/testimonial-collect";
 import type { Collection } from "@papertwig/db/public-testimonial";
 import { describe, expect, it, vi } from "vitest";
 import { handleTestimonialSubmit, type TestimonialSubmitDeps } from "./testimonial-submit.ts";
@@ -17,6 +18,8 @@ const collection: Collection = {
   plan: "free",
   state: "open",
   badge: true,
+  page: collectPageOf(null, "Acme"),
+  logoId: null,
 };
 
 const enc = new TextEncoder();
@@ -117,6 +120,30 @@ describe("a visitor's testimonial", () => {
     expect(res.status).toBe(400);
     expect(res.body.problems).toEqual({ video: TESTIMONIAL_ERRORS.video });
     expect(bad.save).not.toHaveBeenCalled();
+  });
+
+  it("keeps nothing for the questions its owner switched off", async () => {
+    const asks = { role: false, photo: false, video: false };
+    const d = deps({
+      find: async () => ({ ...collection, page: { ...collection.page, asks } }),
+    });
+    const res = await handleTestimonialSubmit(
+      post(
+        body(
+          { ...fields, video: "https://youtu.be/dQw4w9WgXcQ" },
+          { bytes: PNG, name: "me.png", type: "image/png" },
+        ),
+      ),
+      d,
+    );
+    expect(res.status).toBe(201);
+    expect(d.putAvatar).not.toHaveBeenCalled();
+    expect(d.save).toHaveBeenCalledWith(
+      "acme",
+      "t-1",
+      { ...fields, rating: 4, role: "", video: null },
+      null,
+    );
   });
 
   it("stores the avatar without its metadata, under the testimonial's id", async () => {

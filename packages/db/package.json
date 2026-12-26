@@ -49,6 +49,7 @@
     "./response-export": "./src/response-export.ts",
     "./signup-source": "./src/signup-source.ts",
     "./testimonial": "./src/testimonial.ts",
+    "./testimonial-collect": "./src/testimonial-collect.ts",
     "./testimonial-decide": "./src/testimonial-decide.ts",
     "./testimonial-from-response": "./src/testimonial-from-response.ts",
     "./testimonial-post": "./src/testimonial-post.ts",

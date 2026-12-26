@@ -8,6 +8,7 @@ import {
   contentDisposition,
   type FileDeps,
   handleAvatar,
+  handleCollectLogo,
   handleFile,
   handleWallPhoto,
   WALL_PHOTO_MAX_AGE,
@@ -250,5 +251,39 @@ describe("handleWallPhoto (exit gate)", () => {
   it("is not found when the stored file is missing", async () => {
     const missing = { ...photoDeps(wall), get: vi.fn(async () => null) };
     expect((await handleWallPhoto(get(url), "home", ID, missing)).status).toBe(404);
+  });
+});
+
+describe("handleCollectLogo", () => {
+  const logo = { workspaceId: "ws", projectId: "p", contentType: "image/webp" };
+  const logoDeps = (found: typeof logo | null = logo) => ({
+    site,
+    appOrigin: "https://app.papertwig.com",
+    find: vi.fn(async () => found),
+    get: vi.fn(async () => ({ body: new Blob(["hello"]).stream(), size: 5 })),
+  });
+
+  it("serves the project's logo to anyone, as an image that cannot run", async () => {
+    const d = logoDeps();
+    const res = await handleCollectLogo(get(`/files/logo/${ID}`), ID, d);
+    expect(res.status).toBe(200);
+    expect(d.find).toHaveBeenCalledWith("acme", ID);
+    expect(d.get).toHaveBeenCalledWith("ws", "p", ID);
+    expect(Object.fromEntries(res.headers)).toMatchObject({
+      "content-type": "image/webp",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; frame-ancestors 'none'; sandbox",
+      "cross-origin-resource-policy": "cross-origin",
+      "access-control-allow-origin": "https://app.papertwig.com",
+      "cache-control": "public, max-age=3600",
+    });
+  });
+
+  it("is not found on another host, for a bad id, or once it was replaced", async () => {
+    const d = logoDeps(null);
+    expect((await handleCollectLogo(get("/x", "evil.test"), ID, logoDeps())).status).toBe(404);
+    expect((await handleCollectLogo(get("/x"), "../x", logoDeps())).status).toBe(404);
+    expect((await handleCollectLogo(get("/x"), ID, d)).status).toBe(404);
+    expect(d.get).not.toHaveBeenCalled();
   });
 });

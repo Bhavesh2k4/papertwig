@@ -329,7 +329,8 @@ export async function findAvatarForLink(
 
 /**
  * Before projects are deleted (their testimonials cascade): adds a files.delete job for
- * those with avatars, and returns its id, or null when none have any. Locks the projects
+ * those with avatars or a logo on their collection page (the same prefix), and returns its
+ * id, or null when none have any. Locks the projects
  * first, so a visitor's testimonial cannot be stored for them meanwhile: its foreign key
  * check waits for the delete, then fails, and the visitor's request removes its avatar.
  */
@@ -340,7 +341,7 @@ export async function queueAvatarsDelete(
   projects: SQL,
 ): Promise<string | null> {
   const locked = await tx
-    .select({ id: project.id })
+    .select({ id: project.id, logo: project.collectLogo })
     .from(project)
     .where(and(eq(project.workspaceId, workspaceId), projects))
     .for("update");
@@ -358,9 +359,11 @@ export async function queueAvatarsDelete(
         isNotNull(testimonial.avatarType),
       ),
     );
-  if (rows.length === 0) return null;
+  const withFiles = new Set(rows.map((r) => r.projectId));
+  for (const p of locked) if (p.logo) withFiles.add(p.id);
+  if (withFiles.size === 0) return null;
   const { id } = await insertOutbox(workspaceId, tx, key, "files.delete", {
-    projectIds: rows.map((r) => r.projectId),
+    projectIds: [...withFiles],
   });
   return id;
 }
