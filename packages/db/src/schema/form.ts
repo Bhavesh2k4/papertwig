@@ -152,7 +152,9 @@ export const emailCode = pgTable(
     workspaceId: text("workspace_id")
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
-    formId: uuid("form_id").notNull(),
+    /** What it was asked for on: a form, or a project's testimonial page. */
+    formId: uuid("form_id"),
+    projectId: uuid("project_id"),
     /** Trimmed and lower case. */
     email: text("email").notNull(),
     codeHash: text("code_hash").notNull(),
@@ -166,6 +168,13 @@ export const emailCode = pgTable(
       columns: [t.workspaceId, t.formId],
       foreignColumns: [form.workspaceId, form.id],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "email_code_project_fk",
+      columns: [t.workspaceId, t.projectId],
+      foreignColumns: [project.workspaceId, project.id],
+    }).onDelete("cascade"),
+    check("email_code_place", sql`(${t.formId} is null) <> (${t.projectId} is null)`),
+    index("email_code_project_idx").on(t.workspaceId, t.projectId, t.sentAt),
     index("email_code_address_idx").on(t.workspaceId, t.email, t.sentAt),
     index("email_code_form_idx").on(t.workspaceId, t.formId, t.sentAt),
     index("email_code_sent_idx").on(t.sentAt),

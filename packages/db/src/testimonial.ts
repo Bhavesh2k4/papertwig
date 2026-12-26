@@ -1,5 +1,6 @@
 import { can, isLocked } from "@papertwig/core";
 import { PLANS } from "@papertwig/core/plans";
+import type { Purchase } from "@papertwig/core/purchase";
 import {
   type Avatar,
   LISTED_TESTIMONIALS,
@@ -61,6 +62,11 @@ export type OwnerTestimonial = {
   } | null;
   /** Slice 8: the YouTube or Loom video, if one was given. */
   video: Video | null;
+  /**
+   * The email they proved is theirs, and what the payment provider said of it (Phase 10); null
+   * without one. `purchase` is null until the provider was asked.
+   */
+  buyer: { email: string; purchase: Purchase | null } | null;
   hasAvatar: boolean;
   status: TestimonialStatus;
   source: TestimonialSource;
@@ -144,6 +150,8 @@ export async function testimonialOverview(
       postedOn: testimonial.postedOn,
       postVersion: testimonial.postVersion,
       postGone: testimonial.postGone,
+      authorEmail: testimonial.authorEmail,
+      purchase: testimonial.purchase,
       videoProvider: testimonial.videoProvider,
       videoId: testimonial.videoId,
       avatarType: testimonial.avatarType,
@@ -186,11 +194,14 @@ export async function testimonialOverview(
         postedOn,
         postVersion,
         postGone,
+        authorEmail,
+        purchase,
         videoProvider,
         videoId,
         ...r
       }) => ({
         ...r,
+        buyer: authorEmail ? { email: authorEmail, purchase } : null,
         status: filters.show,
         hasAvatar: avatarType !== null,
         video: videoOf(videoProvider, videoId),

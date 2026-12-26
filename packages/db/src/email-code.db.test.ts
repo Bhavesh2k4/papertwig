@@ -22,7 +22,7 @@ import { createForm } from "./form.ts";
 import type { Db } from "./outbox.ts";
 import { createProject } from "./project.ts";
 import { user } from "./schema/auth.ts";
-import { emailCode } from "./schema/form.ts";
+import { emailCode, form } from "./schema/form.ts";
 import { outbox } from "./schema/outbox.ts";
 import type { WorkspaceId } from "./tenant.ts";
 import { createTestDatabase } from "./test-database.ts";
@@ -64,7 +64,7 @@ async function newForm(): Promise<{ ws: WorkspaceId; formId: string }> {
 type Form = Awaited<ReturnType<typeof newForm>>;
 
 const send = (f: Form, now = NOW, email = "ada@example.com", on: Db = db) =>
-  sendEmailCode(on, f.ws, { formId: f.formId, formName: "Apply", email, key, now });
+  sendEmailCode(on, f.ws, { place: { formId: f.formId }, name: "Apply", email, key, now });
 
 /** Sends a code and reads it from its sealed job, as the email would show it. */
 async function sent(f: Form, now = NOW, email?: string) {
@@ -76,10 +76,10 @@ async function sent(f: Form, now = NOW, email?: string) {
   return { id: r.id, code: payload.code, payload };
 }
 const guess = (f: Form, id: string, code: string, now = NOW, on: Db = db) =>
-  checkEmailCode(on, f.ws, { formId: f.formId, id, code, now });
+  checkEmailCode(on, f.ws, { place: { formId: f.formId }, id, code, now });
 const wrong = (code: string) => (code === "000000" ? "000001" : "000000");
 const confirmed = (f: Form, id: string, email = "ada@example.com", now = NOW) =>
-  isEmailConfirmed(db, f.ws, { formId: f.formId, id, email, now });
+  isEmailConfirmed(db, f.ws, { place: { formId: f.formId }, id, email, now });
 
 beforeAll(async () => {
   ({ url, drop } = await createTestDatabase());
@@ -160,5 +160,27 @@ describe("email codes", () => {
     expect(await db.select().from(emailCode).where(eq(emailCode.id, id))).toHaveLength(1);
     await deleteOldEmailCodes(db, after(CODE_KEPT_MS + 1));
     expect(await db.select().from(emailCode).where(eq(emailCode.id, id))).toHaveLength(0);
+  });
+});
+
+describe("a code for a project's testimonial page", () => {
+  it("counts for that page only, never for a form of the same workspace", async () => {
+    const f = await newForm();
+    const [{ projectId } = { projectId: "" }] = await db
+      .select({ projectId: form.projectId })
+      .from(form)
+      .where(eq(form.id, f.formId));
+    const place = { projectId };
+    const email = "buyer@example.com";
+    const sent = await sendEmailCode(db, f.ws, { place, name: "Acme", email, key, now: NOW });
+    if (!sent.ok) throw new Error(sent.error);
+    const [row] = await db.select().from(emailCode).where(eq(emailCode.id, sent.id));
+    expect(row).toMatchObject({ projectId, formId: null });
+    await db.update(emailCode).set({ confirmedAt: NOW }).where(eq(emailCode.id, sent.id));
+    const is = (where: { projectId: string } | { formId: string }) =>
+      isEmailConfirmed(db, f.ws, { place: where, id: sent.id, email, now: NOW });
+    expect(await is(place)).toBe(true);
+    expect(await is({ formId: f.formId })).toBe(false);
+    expect(await is({ projectId: uuidv7() })).toBe(false);
   });
 });

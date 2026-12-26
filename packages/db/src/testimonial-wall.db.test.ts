@@ -288,6 +288,7 @@ describe("what a wall shows", () => {
       avatar: "image/png",
       post: null,
       video: null,
+      purchased: false,
     });
   });
 

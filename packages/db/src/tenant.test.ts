@@ -53,6 +53,7 @@ const GLOBAL_INDEXES = new Set([
   "email_code_sent_idx", // the jobs Worker's hourly cleanup of old email codes, all workspaces
   "comment_pending_idx", // the jobs Worker's hourly cleanup of comments never confirmed, all workspaces
   "testimonial_post_checked_idx", // the jobs Worker's daily look at Verified posts, all workspaces
+  "testimonial_purchase_checked_idx", // the jobs Worker's look at payments behind testimonials, all workspaces
   "mcp_connection_workspace_user_client_idx", // a person's ticks for an AI app, across workspaces
   "mcp_action_user_client_created_idx", // what an AI app changed for a person, across workspaces
 ]);
@@ -77,7 +78,7 @@ const GLOBAL_MODULES = new Set([
   "feedback-digest.ts", // jobs: the board being queued, then the outbox row's board
   "feedback-webhook.ts", // pages, app and jobs: the row the event changed, or the outbox row
   "held-email.ts", // jobs: accounts by owner, from the marked rows
-  "email-code.ts", // pages and jobs: the form on the host's project, or all workspaces for the cleanup
+  "email-code.ts", // pages and jobs: the form on the host's project or that project, or all workspaces for the cleanup
   "public-comment.ts", // pages and jobs: the host's project, or the outbox row's board
   "board-build.ts", // jobs and pages: the outbox row's board, or the host's project
   "wall-build.ts", // jobs, pages, billing: the outbox row's wall, the host's project, the caller's workspace
@@ -89,6 +90,7 @@ const GLOBAL_MODULES = new Set([
   "public-vote.ts", // pages and jobs: the host's project, or all workspaces for the cleanup
   "public-waitlist.ts", // public pages and jobs: the host's project, or the outbox row
   "public-waitlist-status.ts", // public pages: the entry the token finds on the host's project
+  "purchase-check.ts", // jobs: testimonials whose payment is due a look, all workspaces; each one's from its row
   "release.ts", // jobs: accounts by owner, from the hidden responses, all their workspaces
   "remote.ts",
   "response-digest.ts", // jobs: workspaces from waiting responses; each job's from its outbox row

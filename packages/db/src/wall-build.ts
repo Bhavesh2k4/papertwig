@@ -239,6 +239,7 @@ export const cardColumns = {
   postedOn: testimonial.postedOn,
   postVersion: testimonial.postVersion,
   postCardHeight: testimonial.postCardHeight,
+  purchase: testimonial.purchase,
   videoProvider: testimonial.videoProvider,
   videoId: testimonial.videoId,
 };
@@ -269,6 +270,7 @@ export const cardOf = (r: CardRow): WallCard => ({
         }
       : null,
   video: videoOf(r.videoProvider, r.videoId),
+  purchased: r.purchase === "paid",
 });
 
 type WallPicks = {

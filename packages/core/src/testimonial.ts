@@ -48,6 +48,8 @@ export const TESTIMONIAL_ERRORS = {
   name: `Enter your name, up to ${TESTIMONIAL_NAME_MAX} characters.`,
   role: `Keep your role to ${TESTIMONIAL_ROLE_MAX} characters.`,
   video: "Paste a YouTube or Loom link to your video, or leave it empty.",
+  email: "Enter the email you paid with, or leave it empty.",
+  emailCode: "Confirm this email with the code we send you, or leave it empty.",
   consent: "Tick the box to agree to your testimonial being published.",
   avatarType: "Your photo must be a PNG, JPEG or WebP image.",
   avatarSize: "Your photo can be up to 1 MB.",
@@ -100,6 +102,16 @@ export const SubmitTestimonialFields = z.object({
   ...testimonialShape(TESTIMONIAL_ERRORS),
   /** Slice 8: an optional YouTube or Loom link (testimonial-video.ts). */
   video: videoField(TESTIMONIAL_ERRORS.video),
+  /** The email they paid with (Phase 10; purchase.ts), lower case; "" is none. */
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(320, TESTIMONIAL_ERRORS.email)
+    .pipe(z.union([z.literal(""), z.email()], TESTIMONIAL_ERRORS.email))
+    .default(""),
+  /** The code that proved it is theirs (email-code.ts); an unconfirmed one sends "". */
+  emailId: z.union([z.literal(""), z.uuid()], TESTIMONIAL_ERRORS.emailCode).default(""),
   /** The consent box; an unticked checkbox sends nothing. */
   consent: z.literal("yes", TESTIMONIAL_ERRORS.consent),
   /** Made once per page load, so a retry of the same testimonial is stored once. */

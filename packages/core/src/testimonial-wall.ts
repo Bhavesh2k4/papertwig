@@ -184,6 +184,8 @@ export type WallCard = {
   } | null;
   /** Slice 8: a YouTube or Loom video. */
   video: Video | null;
+  /** They paid, by the project's payment provider (purchase.ts). Copies from before lack it. */
+  purchased?: boolean;
 };
 
 /** An approved testimonial as the wall's editor has it, to draw the wall before it is saved. */

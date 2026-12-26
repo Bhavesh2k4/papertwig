@@ -449,6 +449,13 @@
       "when": 1798272869000,
       "tag": "0063_linkedin_card_check",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798273771735,
+      "tag": "0064_verified_purchase",
+      "breakpoints": true
     }
   ]
 }

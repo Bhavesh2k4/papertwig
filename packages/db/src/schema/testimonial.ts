@@ -1,4 +1,5 @@
 import { LINKEDIN_CARD } from "@papertwig/core/post-card";
+import { PURCHASE_ID_MAX, PURCHASES } from "@papertwig/core/purchase";
 import {
   AVATAR_TYPES,
   STORED_TESTIMONIAL_STATUSES,
@@ -73,6 +74,11 @@ import { project } from "./project.ts";
 // it was (testimonial-check.ts). `post_card_height` is LinkedIn's own card as the owner set
 // it, for that card never says how tall it is; without it a wall shows ours (post-card.ts).
 //
+// Phase 10, "Verified purchase" (core purchase.ts): `author_email`, lower case, is the email the
+// person paid with, kept only once a code proved it is theirs and never public. `purchase` is
+// what the project's payment provider said about it, `purchase_id` the payment there, and
+// `purchase_checked_at` when it was last asked: null means ask now (purchase-check.ts).
+//
 // Slice 8: an optional video, `video_provider` (youtube, loom) and `video_id`, both or
 // neither, the id in its provider's format (checks). Only these are kept, never the link
 // given: every address is built from them (core testimonial-video.ts).
@@ -104,6 +110,10 @@ export const testimonial = pgTable(
     postCheckedAt: timestamp("post_checked_at", { withTimezone: true }),
     postGone: text("post_gone", { enum: POST_GONE }),
     postCardHeight: smallint("post_card_height"),
+    authorEmail: text("author_email"),
+    purchase: text("purchase", { enum: PURCHASES }),
+    purchaseId: text("purchase_id"),
+    purchaseCheckedAt: timestamp("purchase_checked_at", { withTimezone: true }),
     videoProvider: text("video_provider", { enum: VIDEO_PROVIDERS }),
     videoId: text("video_id"),
     avatarType: text("avatar_type", { enum: AVATAR_TYPES }),
@@ -168,6 +178,23 @@ export const testimonial = pgTable(
       "testimonial_post_card_height",
       sql`${t.postCardHeight} is null or (${t.platform} is not null and ${t.platform} = 'linkedin' and ${t.postCardHeight} between ${sql.raw(String(LINKEDIN_CARD.min))} and ${sql.raw(String(LINKEDIN_CARD.max))})`,
     ),
+    check(
+      "testimonial_author_email",
+      sql`${t.authorEmail} is null or (${t.source} = 'form' and ${t.authorEmail} = lower(${t.authorEmail}) and char_length(${t.authorEmail}) between 3 and 320)`,
+    ),
+    check(
+      "testimonial_purchase",
+      sql`${t.purchase} is null or (${t.authorEmail} is not null and ${t.purchaseCheckedAt} is not null and ${t.purchase} in (${sql.raw(PURCHASES.map((s) => `'${s}'`).join(", "))}))`,
+    ),
+    // Set exactly for a payment that was found, whether or not it was refunded since.
+    check(
+      "testimonial_purchase_id",
+      sql`(${t.purchase} is not null and ${t.purchase} <> 'none') = (${t.purchaseId} is not null) and (${t.purchaseId} is null or char_length(${t.purchaseId}) between 1 and ${sql.raw(String(PURCHASE_ID_MAX))})`,
+    ),
+    // Emails to ask the payment provider about, the longest unasked first (purchase-check.ts).
+    index("testimonial_purchase_checked_idx")
+      .on(t.purchaseCheckedAt)
+      .where(sql`${t.authorEmail} is not null`),
     // Posts to check again, the longest unchecked first (testimonial-check.ts).
     index("testimonial_post_checked_idx")
       .on(t.postCheckedAt)

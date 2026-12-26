@@ -326,6 +326,7 @@ describe("a mail failure through the outbox", () => {
       "wall.snapshot": none,
       "wall.delete": none,
       "testimonial.posts_gone": none,
+      "testimonial.payments_refused": none,
       "workspace.response_digest": async (job, tx) => {
         await tx.transaction(async (sp) => {
           const digest = await claimResponseDigest(sp, job.workspaceId ?? "");

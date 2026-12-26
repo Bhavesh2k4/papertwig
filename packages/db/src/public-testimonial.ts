@@ -9,6 +9,7 @@ import { uuidv7 } from "uuidv7";
 import { inAccountOf, lockAccount } from "./account.ts";
 import type { Db, Tx } from "./outbox.ts";
 import { olderProjects } from "./project-order.ts";
+import { paymentConnection } from "./schema/payment.ts";
 import { project } from "./schema/project.ts";
 import { testimonial } from "./schema/testimonial.ts";
 import { workspacePlan } from "./workspace.ts";
@@ -37,6 +38,8 @@ export type Collection = {
   /** Its words, questions and theme, and its logo while the plan has one. */
   page: CollectPage;
   logoId: string | null;
+  /** Asks for the email they paid with: payments are connected, on a plan that has it. */
+  asksEmail: boolean;
 };
 
 /**
@@ -55,9 +58,17 @@ export async function collectionOfSlug(
       open: project.testimonialsOpen,
       page: project.collectPage,
       logo: project.collectLogo,
+      payments: paymentConnection.id,
       olderProjects,
     })
     .from(project)
+    .leftJoin(
+      paymentConnection,
+      and(
+        eq(paymentConnection.workspaceId, project.workspaceId),
+        eq(paymentConnection.projectId, project.id),
+      ),
+    )
     .where(eq(project.slug, projectSlug));
   if (!row?.open) return null;
   const key = await workspacePlan(db, row.workspaceId);
@@ -71,6 +82,7 @@ export async function collectionOfSlug(
     badge: !plan.badgeRemovable,
     page: collectPageOf(row.page, row.projectName),
     logoId: hasFeature(key, "logo") ? (row.logo?.id ?? null) : null,
+    asksEmail: row.payments !== null && hasFeature(key, "verifiedPurchase"),
   };
 }
 
@@ -93,8 +105,13 @@ export async function saveTestimonial(
   db: Db,
   projectSlug: string,
   id: string,
-  input: Omit<SubmitTestimonialFields, "turnstileToken" | "website" | "consent" | "video"> & {
+  input: Omit<
+    SubmitTestimonialFields,
+    "turnstileToken" | "website" | "consent" | "video" | "email" | "emailId"
+  > & {
     video?: Video | null;
+    /** Proved theirs by the caller (email-code.ts); "" for none. */
+    email?: string;
   },
   avatar: (Pick<Avatar, "contentType"> & { size: number }) | null,
 ): Promise<SaveTestimonialResult> {
@@ -123,6 +140,7 @@ export async function saveTestimonial(
           status: fits ? "pending" : "over_quota",
           consentAt: new Date(),
           submitKey: input.submitKey,
+          authorEmail: input.email || null,
         })
         .onConflictDoNothing({ target: [testimonial.projectId, testimonial.submitKey] })
         .returning({ id: testimonial.id });

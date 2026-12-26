@@ -89,6 +89,7 @@ describe("migrations and seed on local Postgres", () => {
       "oauth_resource",
       "organization",
       "outbox",
+      "payment_connection",
       "project",
       "project_star",
       "rate_limit",

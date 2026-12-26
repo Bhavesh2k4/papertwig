@@ -34,6 +34,7 @@ export const OutboxTopic = z.enum([
   "wall.snapshot",
   "wall.delete",
   "testimonial.posts_gone",
+  "testimonial.payments_refused",
 ]);
 export type OutboxTopic = z.infer<typeof OutboxTopic>;
 

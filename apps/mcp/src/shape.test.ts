@@ -39,6 +39,7 @@ const testimonial: OwnerTestimonial = {
     gone: null,
   },
   video: null,
+  buyer: { email: "ada@example.test", purchase: "paid" },
   hasAvatar: false,
   status: "pending",
   source: "form",
@@ -84,6 +85,10 @@ describe("testimonialOut", () => {
     expect(approved.author).toEqual({ name: wrapped("Ada"), role: wrapped("CTO") });
     expect(approved.post?.handle).toEqual(wrapped("@ada"));
     expect(testimonialOut(testimonial, true).author?.name).toEqual(wrapped("Ada"));
+  });
+
+  it("never gives the email a customer paid with", () => {
+    expect(JSON.stringify(testimonialOut(testimonial, true))).not.toContain("ada@example.test");
   });
 });
 

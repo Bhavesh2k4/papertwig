@@ -14,7 +14,7 @@ export const CODE_KEPT_MS = 24 * 60 * 60 * 1000;
 /** Codes to one address: this far apart, and at most this many an hour in a workspace. */
 export const CODE_AGAIN_MS = 30 * 1000;
 export const CODES_PER_ADDRESS = 5;
-/** Codes one form sends an hour: a bound on abuse and its cost. */
+/** Codes one form, or one testimonial page, sends an hour: a bound on abuse and its cost. */
 export const CODES_PER_FORM = 1_000;
 
 const CODE = new RegExp(`^\\d{${EMAIL_CODE_DIGITS}}$`);
@@ -33,11 +33,17 @@ export const CheckCodeBody = z.object({
   id: z.uuid(),
   code: z.string().regex(CODE),
 });
+/** The same on a project's testimonial page, which has no versions or questions. */
+export const SendTestimonialCodeBody = SendCodeBody.pick({ turnstileToken: true }).extend({
+  email: z.string().trim().toLowerCase().max(320).pipe(z.email()),
+});
+export const CheckTestimonialCodeBody = CheckCodeBody.pick({ id: true, code: true });
 
 /** Payload of the `form.email_code` job, sealed: it holds a live code and the address. */
 export const EmailCodePayload = z.object({
   email: z.email(),
   code: z.string().regex(CODE),
+  /** The form's name, or the project's for its testimonial page. */
   formName: z.string().min(1).max(NAME_MAX),
   /** Past this the code no longer works, so a late job sends nothing. */
   until: z.iso.datetime(),
