@@ -18,6 +18,7 @@
     "./form-theme": "./src/form/theme-style.ts",
     "./form-fonts.css": "./form-fonts.css",
     "./collect-page": "./src/collect-page.tsx",
+    "./google-button": "./src/google-button.tsx",
     "./collect-email": "./src/collect-email.tsx",
     "./post-frame": "./src/wall/post-frame.tsx",
     "./wall": "./src/wall/wall-view.tsx",

@@ -17,13 +17,17 @@ export type Submit = (response: {
   confirmed: Record<string, string>;
 }) => Promise<SubmitResult>;
 
-/** Emails a visitor a code and checks what they type; the live page's routes do both. */
+/** Proves a visitor's email, by a code or by Google; the live page's routes do both. */
 export type EmailCodes = {
   send: (
     questionId: string,
     email: string,
   ) => Promise<{ ok: true; id: string } | { ok: false; message: string }>;
   check: (id: string, code: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+  /** Has Google say which address is theirs; the message is empty when they just closed it. */
+  google: (
+    questionId: string,
+  ) => Promise<{ ok: true; id: string; email: string } | { ok: false; message: string }>;
   /** Shown instead of "send a new code": the preview, which sends nothing. */
   note?: string;
 };

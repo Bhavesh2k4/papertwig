@@ -76,12 +76,14 @@ export function TestimonialForm({
     const calls = codeCalls({
       send: "/testimonial/code",
       check: "/testimonial/code/check",
+      google: "/testimonial/google",
       token: () => check.get(WAIT_MS),
       onUsed: () => resetCheck.current(),
     });
     return {
       send: (email) => calls.send({ email }),
       check: (codeId, code) => calls.check({ id: codeId, code }),
+      google: () => calls.google({}),
     };
   }, [check]);
 

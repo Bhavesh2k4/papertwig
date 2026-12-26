@@ -6,15 +6,17 @@ import { Button } from "@papertwig/ui/components/button";
 import { Input } from "@papertwig/ui/components/input";
 import { Label } from "@papertwig/ui/components/label";
 import { Textarea } from "@papertwig/ui/components/textarea";
+import { GoogleButton, OrLine } from "@papertwig/ui/google-button";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Turnstile, TurnstileFrame } from "../[formSlug]/turnstile";
 import { type OwnComment, ownComments, promoteOwnComments, saveOwnComment } from "./comment-marks";
+import { rememberByGoogle } from "./remember-by-google";
 import { ReportButton } from "./report-button";
 
 // An idea's comments and the box to add one (Phase 7 slice 4). Posts to /feedback/comment
-// (lib/comment.ts). A browser the host remembers posts at once; any other is asked for an
-// email (with Turnstile, loaded only then) and the comment shows once the emailed link is
-// opened. Others see a comment from the board's next rebuild, so this browser keeps its own
+// (lib/comment.ts). A browser the host remembers posts at once; any other is asked to continue
+// with Google, which posts it at once, or for an email (with Turnstile, loaded only then) and
+// that comment shows once the emailed link is opened. Others see a comment from the board's next rebuild, so this browser keeps its own
 // in its storage (comment-marks.ts) and shows them until the page has them.
 
 export type ShownComment = {
@@ -145,16 +147,17 @@ function CommentForm({
     resetCheck.current = reset;
   }, []);
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  // `known`: Google just remembered this browser, so the comment needs no email.
+  const send = async (from: HTMLFormElement, known = false) => {
     if (sending) return;
-    const data = new FormData(event.currentTarget);
+    const data = new FormData(from);
     const text = (name: string) => {
       const v = data.get(name);
       return typeof v === "string" ? v : "";
     };
     const body: Record<string, string> = { ideaId, body: text("body"), name: text("name") };
-    if (asking) {
+    const byEmail = asking && !known;
+    if (byEmail) {
       if (!token.current) {
         setNote({ text: WAIT, error: true });
         return;
@@ -178,7 +181,7 @@ function CommentForm({
       setSending(false);
     }
     if (!reply?.ok) {
-      if (asking) resetCheck.current(); // a token works once
+      if (byEmail) resetCheck.current(); // a token works once
       setProblems(reply?.problems ?? {});
       setNote({ text: reply?.message ?? NOT_SENT, error: true });
       return;
@@ -212,6 +215,16 @@ function CommentForm({
             : "We sent you a link a few minutes ago. Open it to post your comment.",
       error: false,
     });
+  };
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void send(event.currentTarget);
+  };
+  const google = async () => {
+    const failed = await rememberByGoogle();
+    if (failed !== null) return setNote(failed ? { text: failed, error: true } : null);
+    if (form.current) await send(form.current, true);
   };
 
   const problem = (field: string) =>
@@ -257,6 +270,8 @@ function CommentForm({
       </div>
       {asking ? (
         <>
+          <GoogleButton onPress={google} disabled={sending} />
+          <OrLine />
           <div className="grid gap-2">
             <Label htmlFor={`${id}-email`}>Your email, to confirm your comment</Label>
             <Input

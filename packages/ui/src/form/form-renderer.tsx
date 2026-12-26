@@ -45,7 +45,7 @@ import {
 import { arrowStep } from "./arrow-keys";
 import { click } from "./click";
 import { CornerArrows } from "./corner-arrows";
-import { EmailCode, EmailTypo } from "./email-step";
+import { EmailCode, EmailGoogle, EmailHint, EmailTypo } from "./email-step";
 import { EndingScreen } from "./ending-screen";
 import { PageFrame, type PageTools, QuestionPicture } from "./page-picture";
 import { QuestionField } from "./question";
@@ -293,14 +293,15 @@ export function FormRenderer({
 
   const unconfirmed = (q: Question) => email.needsCode(q, raw);
   // Answers a question has yet to keep, such as a signature just drawn. Next keeps them, then
-  // runs again: this render's answers are without them.
+  // runs again: this render's answers are without them. Google's answer goes on the same way.
   const unsaved = useRef(new Map<string, () => Promise<boolean>>());
-  const goOn = useRef(false);
+  const goOn = useRef<"go" | "unless-last" | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once the answers kept are in
   useEffect(() => {
     if (!goOn.current || status !== "filling") return;
-    goOn.current = false;
-    formRef.current?.requestSubmit();
+    const stay = goOn.current === "unless-last" && last;
+    goOn.current = null;
+    if (!stay) formRef.current?.requestSubmit();
   }, [status, raw]);
   const next = async (e: FormEvent) => {
     e.preventDefault();
@@ -309,7 +310,7 @@ export function FormRenderer({
     if (keeps.length > 0) {
       setStatus("sending");
       const kept = await Promise.all(keeps.map((save) => save()));
-      goOn.current = kept.every(Boolean);
+      goOn.current = kept.every(Boolean) ? "go" : null;
       return setStatus("filling");
     }
     const problems = pageProblems(current, raw);
@@ -402,11 +403,13 @@ export function FormRenderer({
     e.currentTarget.requestSubmit();
   };
 
+  const several = (current?.questions.length ?? 0) > 1;
   const emailStep = (q: Question) => {
     const fix = email.suggestion(q, raw);
     const to = email.waiting(q, raw);
     return (
       <>
+        {email.byGoogle(q) && !to ? <EmailHint proved={email.proved(q, raw)} /> : null}
         {fix && !to ? (
           <EmailTypo
             email={fix}
@@ -426,9 +429,25 @@ export function FormRenderer({
             onAgain={() => email.again(q.id, to)}
           />
         ) : null}
+        {several ? googleStep(q) : null}
       </>
     );
   };
+  // On a page of its own it stands below OK and goes on by itself, but never submits.
+  const googleStep = (q: Question | undefined) =>
+    q && !editing && email.byGoogle(q) ? (
+      <EmailGoogle
+        onPress={async () => {
+          const result = await email.google(q.id);
+          if (!("email" in result)) {
+            if (result.message) setErrors({ [q.id]: result.message });
+            return;
+          }
+          goOn.current = several ? null : "unless-last";
+          setAnswer(q.id, result.email);
+        }}
+      />
+    ) : null;
   const coded = current?.questions.some((q) => email.waiting(q, raw) !== null) ?? false;
 
   const text = (t: string) => (editing ? t : recall(t, def, route));
@@ -496,7 +515,6 @@ export function FormRenderer({
   const label =
     def.layout === "steps" && current?.questions.length === 1 ? current.questions[0]?.button : "";
   const arrows = paged && settings.arrows && pages.length > 1 && !skipped;
-  const several = (current?.questions.length ?? 0) > 1;
   // One question a page: its picture is laid out on the page. Otherwise each sits above its own.
   const alone = def.layout === "steps" ? current?.questions[0] : undefined;
   const picture = alone && pictureOf(alone);
@@ -672,6 +690,7 @@ export function FormRenderer({
                     </span>
                   ) : null}
                 </div>
+                {several ? null : googleStep(current?.questions[0])}
               </div>
             </div>
           </div>

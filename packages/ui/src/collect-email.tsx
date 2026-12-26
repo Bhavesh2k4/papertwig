@@ -10,17 +10,21 @@ import { CheckIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { EmailCode } from "./form/email-step";
 import { linePart } from "./form/stage";
+import { GoogleButton } from "./google-button";
 
-/** Sends a code to an email and checks what was typed; a refusal says why. */
+/** Proves an email, by a code sent to it or by Google; a refusal says why. */
 export type PageCodes = {
   send: (email: string) => Promise<{ ok: true; id: string } | { ok: false; message: string }>;
   check: (id: string, code: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+  /** The message is empty when they just closed Google's window. */
+  google: () => Promise<{ ok: true; id: string; email: string } | { ok: false; message: string }>;
 };
 
 /**
  * The email a customer paid with (core purchase.ts), asked where the project's payments are
- * connected. Nothing is sent with the form until the code emailed to it is typed in: that
- * code's id goes along in `emailId`. The dashboard's preview passes no `codes`.
+ * connected. Nothing is sent with the form until the code emailed to it is typed in, or Google
+ * says it is theirs: that proof's id goes along in `emailId`. The dashboard's preview passes no
+ * `codes`.
  */
 export function CollectEmail({
   id,
@@ -81,6 +85,15 @@ export function CollectEmail({
     setRefused(await send());
     setSending(false);
   };
+  const google = async () => {
+    if (!codes) return;
+    const result = await codes.google();
+    if (!result.ok) return setRefused(result.message);
+    setTyped(result.email);
+    setSent({ email: result.email, id: result.id });
+    setDone(true);
+    setRefused("");
+  };
   const type = async (value: string) => {
     const next = value.replace(/\D/g, "").slice(0, EMAIL_CODE_DIGITS);
     setCode(next);
@@ -128,17 +141,22 @@ export function CollectEmail({
           {error}
         </p>
       ) : null}
-      {email && !waiting && !confirmed ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-1 justify-self-start centred:justify-self-center"
-          disabled={sending}
-          onClick={() => void first()}
-        >
-          {sending ? "Sending…" : "Send code"}
-        </Button>
-      ) : null}
+      {waiting || confirmed ? null : (
+        <div className="mt-1 flex flex-wrap gap-2 centred:justify-center">
+          {email ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              disabled={sending}
+              onClick={() => void first()}
+            >
+              {sending ? "Sending…" : "Send code"}
+            </Button>
+          ) : null}
+          <GoogleButton onPress={google} disabled={sending} />
+        </div>
+      )}
       {waiting ? (
         <EmailCode
           email={email}

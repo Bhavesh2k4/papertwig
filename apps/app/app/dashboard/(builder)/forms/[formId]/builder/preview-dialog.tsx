@@ -19,6 +19,10 @@ const submit: Submit = async () => ({ ok: true });
 const codes: EmailCodes = {
   send: async () => ({ ok: true, id: "preview" }),
   check: async () => ({ ok: true }),
+  google: async () => ({
+    ok: false,
+    message: "Google opens on the live form, not in the preview.",
+  }),
   note: "In the preview nothing is sent, and any 6 digits work.",
 };
 // Taken but sent nowhere, so files and signatures can be tried too.
