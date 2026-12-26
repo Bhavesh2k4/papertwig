@@ -1,3 +1,4 @@
+import type { StoredBoardPage } from "@papertwig/core/board-page";
 import { POST_TAGS } from "@papertwig/core/changelog";
 import { IDEA_STATUSES } from "@papertwig/core/feedback";
 import { sql } from "drizzle-orm";
@@ -8,6 +9,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -46,6 +48,9 @@ export const board = pgTable(
     digestCursor: uuid("digest_cursor"),
     digestSent: integer("digest_sent").notNull().default(0),
     digestStoppedAt: timestamp("digest_stopped_at", { withTimezone: true }),
+    // Phase 10: the blocks its owner added around the board (core board-page.ts), and the
+    // type of each picture kept for them; null for none.
+    page: jsonb("page").$type<StoredBoardPage>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -60,6 +65,7 @@ export const board = pgTable(
     }).onDelete("cascade"),
     unique("board_project_unique").on(t.projectId),
     unique("board_workspace_id_unique").on(t.workspaceId, t.id),
+    check("board_page_object", sql`jsonb_typeof(${t.page}) = 'object'`),
   ],
 );
 

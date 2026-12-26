@@ -1,10 +1,10 @@
 "use client";
 
-import { type IdeaStatus, STATUS_LABELS } from "@papertwig/core/feedback";
+import type { BoardPage } from "@papertwig/core/board-page";
+import { STATUS_LABELS } from "@papertwig/core/feedback";
 import { cn } from "@papertwig/ui/lib/utils";
+import { BoardPicture, type PreviewIdea } from "./board-picture";
 import type { EmbedKind } from "./collect-embed";
-
-export type PreviewIdea = { id: string; title: string; status: IdeaStatus; votes: number };
 
 const VIEWS = [
   ["board", "Board"],
@@ -21,6 +21,9 @@ type Shown = {
   ideas: PreviewIdea[];
   moving: PreviewIdea[];
   posts: { id: string; title: string }[];
+  /** What the owner added around the board, as visitors get it. */
+  page: BoardPage | undefined;
+  origin: string;
 };
 
 /**
@@ -67,63 +70,15 @@ export function CollectPreview({
             : "Off: nothing shows on your site."}
         </p>
       ) : view === "board" ? (
-        <Board {...shown} />
+        <div className="p-4 lg:p-6">
+          <BoardPicture {...shown} />
+        </div>
       ) : embed === "button" ? (
         <Site {...shown} />
       ) : (
         <InPage embed={embed} {...shown} />
       )}
     </section>
-  );
-}
-
-function Board({ projectName, allowNewIdeas, ideas }: Shown) {
-  return (
-    <div className="grid content-start gap-4 p-5 sm:p-6" data-testid="preview-board">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 text-lg font-semibold break-words">{projectName}</p>
-        {allowNewIdeas ? (
-          <span className="rounded-sm bg-foreground px-3 py-2 text-[0.8125rem] font-semibold text-background">
-            Suggest an idea
-          </span>
-        ) : null}
-      </div>
-      <p className="flex gap-4 border-b border-border text-[0.8125rem] text-muted-foreground">
-        <span className="-mb-px border-b-2 border-foreground pb-2 font-semibold text-foreground">
-          Ideas
-        </span>
-        <span>Roadmap</span>
-        <span>Changelog</span>
-      </p>
-      <div className="divide-y divide-divider overflow-hidden rounded-sm border border-border bg-card">
-        {ideas.length === 0 ? (
-          <p className="px-4 py-8 text-center text-[0.8125rem] text-muted-foreground">
-            No ideas yet.
-          </p>
-        ) : (
-          <p className="flex justify-between px-3.5 py-2.5 text-[0.8125rem] text-muted-foreground">
-            <span>Search</span>
-            <span>Top</span>
-          </p>
-        )}
-        {ideas.map((i) => (
-          <div key={i.id} className="flex items-start gap-3 p-3.5">
-            <span className="grid size-11 shrink-0 place-content-center rounded-sm border border-input text-[0.8125rem] font-semibold tabular-nums">
-              <span className="sr-only">Votes: </span>
-              {i.votes}
-            </span>
-            <div className="grid min-w-0 gap-1">
-              <p className="text-sm font-semibold break-words">{i.title}</p>
-              {i.status === "open" ? null : (
-                <p className="justify-self-start rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium">
-                  {STATUS_LABELS[i.status]}
-                </p>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }
 

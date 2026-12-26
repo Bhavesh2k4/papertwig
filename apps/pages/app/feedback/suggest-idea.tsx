@@ -1,5 +1,7 @@
 "use client";
 
+import type { BoardPage } from "@papertwig/core/board-page";
+import { BoardTop } from "@papertwig/ui/board-page";
 import { Button } from "@papertwig/ui/components/button";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { IdeaForm } from "./idea-form";
@@ -9,27 +11,29 @@ import { IdeaForm } from "./idea-form";
  * form under them once asked for, so Turnstile's script loads only for someone about to write.
  */
 export function SuggestIdea({
+  blocks,
   title,
   tabs,
   ...form
-}: { title: ReactNode; tabs: ReactNode } & Omit<
+}: { blocks: BoardPage | undefined; title: ReactNode; tabs: ReactNode } & Omit<
   ComponentProps<typeof IdeaForm>,
   "onSent" | "onCancel"
 >) {
   const [state, setState] = useState<"closed" | "open" | "sent">("closed");
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <header className="grid gap-4">
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
-          {title}
-          {state === "open" ? null : (
+      <BoardTop
+        page={blocks}
+        name={title}
+        button={
+          state === "open" ? null : (
             <Button className="h-11 px-5" onClick={() => setState("open")}>
               Suggest an idea
             </Button>
-          )}
-        </div>
-        {tabs}
-      </header>
+          )
+        }
+        tabs={tabs}
+      />
       {state === "open" ? (
         <IdeaForm {...form} onSent={() => setState("sent")} onCancel={() => setState("closed")} />
       ) : null}

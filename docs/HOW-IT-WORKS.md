@@ -71,7 +71,7 @@ No plan limits how many emails go out in a month.
   past the plan's limit says it is locked. Free allows **1 project**, Starter 3, Pro
   20; at the limit the page says so, offers Upgrade and refuses another.
 - **New project:** opens a card among the others; type a name and, if you like, change the
-  address (`acme` → `acme.papertwig.link`). Escape, ✕ or the Back button puts it away. The address
+  address (`pitcher-forms` → `pitcher-forms.papertwig.link`). Escape, ✕ or the Back button puts it away. The address
   cannot be changed later. Bad, reserved or taken addresses show an error and keep what
   was typed.
 - **Delete project:** type its name to confirm. It deletes its forms; the address becomes
@@ -100,7 +100,7 @@ No plan limits how many emails go out in a month.
   responses, the rest of the row the form. A draft's has **Finish and publish**, which opens the
   builder. The ⋯ menu edits, opens the responses or deletes. Empty: one **New form** button.
 - **New form:** opens a row at the top of the list; type a name, and under it is the link it will
-  get (`acme.papertwig.link/contact-us`; `-2` when taken). **New waitlist** on the Overview opens
+  get (`pitcher-forms.papertwig.link/contact-us`; `-2` when taken). **New waitlist** on the Overview opens
   the same row, already named. The link never changes,
   even after a rename. **Create form** opens the builder.
 - **Builder tabs:** Build, Logic, Settings, Share, Responses, Analytics (and Waitlist for a
@@ -218,7 +218,7 @@ A waitlist is a form of kind waitlist: an email question first, then any others.
 Three tabs: **Testimonials**, **Collect** and **Walls**.
 
 - **Empty:** "No testimonials yet" and **Turn on collection form**; once on, the page's link to copy.
-  Off by default; off, `acme.papertwig.link/testimonial` is not found. Owner and members alike.
+  Off by default; off, `dandelion-feedback.papertwig.link/testimonial` is not found. Owner and members alike.
 - **Collect:** the form's switch, its link (copy, open), and what it says and looks like, with the page
   itself beside it. Everything saves by itself. **Words** (a title and an intro), **Ask for** (role or
   company, photo and video link, each on or off; stars, words and a name are always asked), **Thank you**

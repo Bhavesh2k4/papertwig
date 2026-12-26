@@ -11,6 +11,7 @@
     "./custom-domain-check": "./src/custom-domain-check.ts",
     "./extra-responses": "./src/extra-responses.ts",
     "./feedback": "./src/feedback.ts",
+    "./board-page": "./src/board-page.ts",
     "./form": "./src/form.ts",
     "./changelog": "./src/changelog.ts",
     "./changelog-copy": "./src/changelog-copy.ts",

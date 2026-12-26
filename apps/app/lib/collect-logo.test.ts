@@ -1,3 +1,4 @@
+import { BOARD_PAGE_ERRORS } from "@papertwig/core/board-page";
 import { COLLECT_ERRORS } from "@papertwig/core/testimonial-collect";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -59,6 +60,24 @@ describe("the testimonial page's logo", () => {
       expect(d.put).not.toHaveBeenCalled();
       expect(d.save).not.toHaveBeenCalled();
     }
+  });
+
+  it("speaks of a picture when it is for the feedback board", async () => {
+    const free = { ...deps({ plan: "free" }), errors: BOARD_PAGE_ERRORS };
+    expect((await read(await handleSetCollectLogo(post(PNG), free)))[1]).toEqual({
+      ok: false,
+      message: BOARD_PAGE_ERRORS.logoPlan,
+    });
+    const gone = {
+      ...deps(),
+      errors: BOARD_PAGE_ERRORS,
+      save: vi.fn<CollectLogoDeps["save"]>(async () => ({ ok: false })),
+    };
+    expect(await read(await handleSetCollectLogo(post(PNG), gone))).toEqual([
+      404,
+      { ok: false, message: BOARD_PAGE_ERRORS.notFound },
+    ]);
+    expect(gone.remove.mock.calls).toEqual([["new"]]);
   });
 
   it("refuses what is no picture, too big, or missing", async () => {

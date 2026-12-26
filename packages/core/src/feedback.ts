@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ShownBoardPage } from "./board-page.ts";
 
 // Acorn Feedback (Phase 7; ARCHITECTURE.md, Feedback board): one board per project, on the
 // project's pages host at `/feedback`. Visitors suggest ideas into an approval queue; the
@@ -133,6 +134,8 @@ export const BoardSnapshot = z.object({
   allowNewIdeas: z.boolean(),
   /** "Made with papertwig" in the corner: plans that can't remove it. */
   badge: z.boolean(),
+  /** What the owner added around the board (board-page.ts); left out when nothing. */
+  page: ShownBoardPage.optional(),
   categories: z.array(z.object({ id: z.string(), name: z.string() })),
   ideas: z.array(
     z.object({

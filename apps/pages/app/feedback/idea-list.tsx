@@ -139,7 +139,7 @@ export function IdeaList({
             : ""}
       </p>
       {matching.length > 0 ? (
-        <ul className="divide-y divide-divider" data-testid="idea-list">
+        <ul className="@container divide-y divide-divider" data-testid="idea-list">
           {matching.slice(0, shown).map((i) => (
             <li key={i.id} className="p-4 sm:px-5">
               <VoteButton
@@ -168,7 +168,7 @@ export function IdeaList({
 
 function IdeaWords({ idea: i, tag }: { idea: ListedIdea; tag: string | undefined }) {
   return (
-    <div className="grid min-w-0 gap-x-8 gap-y-1 lg:grid-cols-[minmax(0,1fr)_auto]">
+    <div className="grid min-w-0 gap-x-8 gap-y-1 @4xl:grid-cols-[minmax(0,1fr)_auto]">
       <div className="grid min-w-0 content-start gap-1">
         <h3 className="text-[0.9375rem] font-semibold text-pretty break-words">
           <a
@@ -184,7 +184,7 @@ function IdeaWords({ idea: i, tag }: { idea: ListedIdea; tag: string | undefined
           </p>
         ) : null}
       </div>
-      <p className="flex max-w-72 flex-wrap items-center gap-x-3 gap-y-1 self-start pt-0.5 text-[0.8125rem] text-muted-foreground lg:justify-end">
+      <p className="flex max-w-72 flex-wrap items-center gap-x-3 gap-y-1 self-start pt-0.5 text-[0.8125rem] text-muted-foreground @4xl:justify-end">
         <StatusBadge status={i.status} />
         {tag ? <span>{tag}</span> : null}
         <a

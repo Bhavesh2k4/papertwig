@@ -1,4 +1,5 @@
 import type { BoardSnapshot } from "@papertwig/core/feedback";
+import { BoardBody, BoardTop, boardStyle } from "@papertwig/ui/board-page";
 import { MadeWith } from "@papertwig/ui/form";
 import type { ReactNode } from "react";
 import { badgeLink } from "@/lib/server.ts";
@@ -9,6 +10,10 @@ import { badgeLink } from "@/lib/server.ts";
 export const FRAME = "overflow-hidden rounded-sm border border-border bg-card";
 export const BOARD_LINK =
   "rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring";
+
+/** What the owner added around the board; nothing while its project is locked. */
+export const blocksOf = (snapshot: BoardSnapshot) =>
+  snapshot.state === "open" ? snapshot.page : undefined;
 
 type Tab = "ideas" | "roadmap" | "changelog";
 const TABS: { key: Tab; href: string; label: string }[] = [
@@ -32,18 +37,21 @@ export function BoardFrame({
   header?: ReactNode;
   children: ReactNode;
 }) {
+  const blocks = blocksOf(snapshot);
   return (
-    <main className="board-look min-h-dvh bg-background text-foreground">
+    <main
+      style={boardStyle(blocks)}
+      className="board-look @container min-h-dvh bg-background text-foreground"
+    >
       <div className="mx-auto grid w-full max-w-[1040px] grid-cols-[minmax(0,1fr)] gap-6 px-4 py-8 sm:px-6 sm:py-12">
         {header ?? (
-          <header className="grid gap-4">
-            <div className="flex min-h-11 items-center">
-              <BoardTitle name={snapshot.projectName} page={page} />
-            </div>
-            <BoardTabs current={current} />
-          </header>
+          <BoardTop
+            page={blocks}
+            name={<BoardTitle name={snapshot.projectName} page={page} />}
+            tabs={<BoardTabs current={current} />}
+          />
         )}
-        {children}
+        <BoardBody page={blocks}>{children}</BoardBody>
         {snapshot.badge ? <MadeWith href={badgeLink()} /> : null}
       </div>
     </main>
@@ -74,7 +82,7 @@ export function BoardTabs({ current }: { current: Tab }) {
           key={t.key}
           href={t.href}
           aria-current={current === t.key ? "page" : undefined}
-          className="-mb-px inline-flex min-h-11 items-center rounded-t-sm border-b-2 border-transparent text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:border-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
+          className="-mb-px inline-flex min-h-11 items-center rounded-t-sm border-b-2 border-transparent text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:border-tool-ink aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
         >
           {t.label}
         </a>

@@ -126,6 +126,26 @@ export type SlugBoard = {
   open: boolean;
 };
 
+/** A picture kept for this project's board page (Phase 10), for its public address. */
+export async function findBoardImage(
+  db: Db,
+  projectSlug: string,
+  imageId: string,
+): Promise<{ workspaceId: string; projectId: string; contentType: string } | null> {
+  const [row] = await db
+    .select({ workspaceId: board.workspaceId, projectId: board.projectId, page: board.page })
+    .from(board)
+    .innerJoin(
+      project,
+      and(eq(project.workspaceId, board.workspaceId), eq(project.id, board.projectId)),
+    )
+    .where(eq(project.slug, projectSlug));
+  const files = row?.page?.files;
+  const contentType = files && Object.hasOwn(files, imageId) ? files[imageId] : undefined;
+  if (!row || !contentType) return null;
+  return { workspaceId: row.workspaceId, projectId: row.projectId, contentType };
+}
+
 /** The board of the project at `projectSlug` as it is now, for a visitor's idea or vote. */
 export async function boardOfSlug(tx: Tx, projectSlug: string): Promise<SlugBoard | null> {
   const [row] = await tx

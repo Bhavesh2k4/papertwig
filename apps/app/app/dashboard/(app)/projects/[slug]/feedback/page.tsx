@@ -1,8 +1,10 @@
 import { canManageWorkspace, pagesHost } from "@papertwig/core";
+import { type BoardPage, NO_BLOCKS, shownBoardPage } from "@papertwig/core/board-page";
 import { BoardIdeaStatus, ROADMAP_COLUMNS } from "@papertwig/core/feedback";
 import { ideasHref, parseIdeaFilters } from "@papertwig/core/idea-board";
 import { ideaIndex, similarIdeas } from "@papertwig/core/idea-search";
 import { LAUNCHER_POSTS, launcherIdeas } from "@papertwig/core/launcher";
+import { boardPage } from "@papertwig/db/board-page";
 import { listPosts } from "@papertwig/db/changelog";
 import { listPostPage, POSTS_PAGE } from "@papertwig/db/changelog-dashboard";
 import { getBoard, ideaCounts, listIdeas, type OwnerIdea } from "@papertwig/db/feedback";
@@ -20,10 +22,11 @@ import { PageFrame } from "../../../../page-frame";
 import { Pager } from "../../../../pager";
 import { withProject } from "../../../../project-context";
 import { AddIdea } from "./add-idea-form";
+import { BoardPageEditor } from "./board-page-editor";
+import type { PreviewIdea } from "./board-picture";
 import { FeedbackSettings } from "./board-settings";
 import { ChangelogList } from "./changelog-list";
 import { Collect } from "./collect";
-import type { PreviewIdea } from "./collect-preview";
 import { OpenBoardForm } from "./feedback-forms";
 import { FeedbackNav } from "./feedback-nav";
 import { IdeaBoard } from "./idea-board";
@@ -38,7 +41,7 @@ export const dynamic = "force-dynamic";
 // opens it. Then Ideas (the board as four columns, and the declined ones), Waiting (what
 // waits for approval), Collect (the board's switches, link and embeds), Changelog and Settings. Owner and members alike.
 
-const TABS = ["collect", "changelog", "settings"] as const;
+const TABS = ["collect", "page", "changelog", "settings"] as const;
 const LINK =
   "rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 /** As much of an idea's details as its card can use. */
@@ -50,6 +53,8 @@ type Loaded = {
   /** Ideas on the board, for the hints under waiting ones and Collect's preview. */
   onBoard?: OwnerIdea[];
   posts?: Awaited<ReturnType<typeof listPosts>>;
+  /** The blocks around the board, for Page and Collect's preview. */
+  page?: BoardPage | null;
   tagIdeas?: Awaited<ReturnType<typeof countTagIdeas>>;
   changelog?: Awaited<ReturnType<typeof listPostPage>>;
 };
@@ -75,9 +80,16 @@ export default async function FeedbackPage({
         if (tab === "settings") {
           return { tagIdeas: await countTagIdeas(workspace.id, db, project.id) };
         }
+        if (tab === "page") {
+          return {
+            onBoard: await listIdeas(workspace.id, db, project.id, "public"),
+            page: await boardPage(workspace.id, db, project.id),
+          };
+        }
         if (tab === "collect") {
           return {
             onBoard: await listIdeas(workspace.id, db, project.id, "public"),
+            page: await boardPage(workspace.id, db, project.id),
             posts: await listPosts(workspace.id, db, project.id),
           };
         }
@@ -112,6 +124,7 @@ export default async function FeedbackPage({
   if (!board) return <NotOpened projectId={project.id} host={host} />;
 
   const { columns, list, onBoard = [], posts = [], changelog, tagIdeas = {} } = loaded;
+  const page = loaded.page ?? NO_BLOCKS;
   const filtered = filters.q !== "" || filters.tag !== undefined;
   return (
     <PageFrame
@@ -166,10 +179,22 @@ export default async function FeedbackPage({
             allowNewIdeas={board.allowNewIdeas}
             ideas={topIdeas(onBoard)}
             moving={movingIdeas(onBoard)}
+            page={shownBoardPage({ ...page, files: {} }, plan)}
             posts={posts
               .filter((p) => p.status === "published")
               .slice(0, LAUNCHER_POSTS)
               .map((p) => ({ id: p.id, title: p.title }))}
+          />
+        ) : tab === "page" ? (
+          <BoardPageEditor
+            projectId={project.id}
+            projectName={project.name}
+            boardUrl={boardUrl}
+            allowNewIdeas={board.allowNewIdeas}
+            ideas={topIdeas(onBoard)}
+            page={page}
+            plan={plan}
+            owner={owner}
           />
         ) : tab === "settings" ? (
           <FeedbackSettings

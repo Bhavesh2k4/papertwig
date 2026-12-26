@@ -1,5 +1,6 @@
 "use client";
 
+import type { BoardPage } from "@papertwig/core/board-page";
 import { LAUNCHER_LABEL } from "@papertwig/core/embed-snippet";
 import { Label } from "@papertwig/ui/components/label";
 import { Switch } from "@papertwig/ui/components/switch";
@@ -9,8 +10,9 @@ import { useId, useState, useTransition } from "react";
 import { CopyButton } from "../../../../copy-button";
 import { initialState } from "../../../../form-state";
 import { saveBoardSettingsAction } from "./actions";
+import type { PreviewIdea } from "./board-picture";
 import { CollectEmbed, type EmbedKind } from "./collect-embed";
-import { CollectPreview, type PreviewIdea, type PreviewView } from "./collect-preview";
+import { CollectPreview, type PreviewView } from "./collect-preview";
 
 // Feedback's Collect (owner's pick, 2026-12-26), laid out as Testimonials' is: the board's
 // switch and link over the settings on the left and what people see on the right. The two
@@ -28,6 +30,7 @@ export function Collect({
   ideas,
   moving,
   posts,
+  page,
 }: Settings & {
   projectId: string;
   projectName: string;
@@ -37,6 +40,7 @@ export function Collect({
   moving: PreviewIdea[];
   /** The latest published posts. */
   posts: { id: string; title: string }[];
+  page: BoardPage | undefined;
 }) {
   const [now, setNow] = useState<Settings>({ enabled, allowNewIdeas });
   const [error, setError] = useState<string>();
@@ -105,6 +109,8 @@ export function Collect({
           ideas={ideas}
           moving={moving}
           posts={posts}
+          page={page}
+          origin={new URL(boardUrl).origin}
         />
       </div>
     </div>

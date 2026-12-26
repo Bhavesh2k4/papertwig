@@ -12,7 +12,7 @@ The form sits where you put the `div` and grows or shrinks to fit its content:
 
 ```html
 <div data-papertwig-form="contact"></div>
-<script src="https://acme.papertwig.link/w.js" async></script>
+<script src="https://pitcher-forms.papertwig.link/w.js" async></script>
 ```
 
 ## As a button that opens it
@@ -22,10 +22,10 @@ closes it.
 
 ```html
 <button type="button" data-papertwig-popup="contact">Contact us</button>
-<script src="https://acme.papertwig.link/w.js" async></script>
+<script src="https://pitcher-forms.papertwig.link/w.js" async></script>
 ```
 
-In both, `contact` is the form's path and `acme.papertwig.link` is your project's
+In both, `contact` is the form's path and `pitcher-forms.papertwig.link` is your project's
 address. The Share tab fills these in for you.
 
 ## Good to know
@@ -46,8 +46,8 @@ address. The Share tab fills these in for you.
 Allow your project's address for scripts and frames, for example:
 
 ```text
-script-src https://acme.papertwig.link;
-frame-src https://acme.papertwig.link;
+script-src https://pitcher-forms.papertwig.link;
+frame-src https://pitcher-forms.papertwig.link;
 ```
 
 Pages that send `Cross-Origin-Embedder-Policy` cannot show embedded forms: the browser

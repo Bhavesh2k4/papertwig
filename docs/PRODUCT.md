@@ -110,14 +110,14 @@ disposable email domains.
   (read-only; its links open the board); or the roadmap or the changelog in a page of the
   customer's site, to read. Every plan.
 - One board per project, at `<project>.papertwig.link/feedback` (and a customer domain).
+- Around it, if the owner likes: links, a colour and a footer; a logo and up to 3 banners on paid plans.
 - Visitors submit ideas into an **approval queue** and upvote approved ones.
 - One vote per verified voter per idea; a vote counts once the voter confirms their email
   (one confirmation per browser, then one click).
 - Categories; sort by top, new and trending; search; similar ideas shown while a new one is
   typed (word and typo matching).
 - The owner merges duplicates (votes kept, each voter once; no unmerge), posts one official
-  reply per idea, and adds ideas or votes for customers (counted; no email to that address
-  until its owner confirms it).
+  reply per idea, and adds ideas of their own, at no votes.
 - Public pages show a name only if given, vote counts but not voters, never an email.
 - Statuses: open, planned, in progress, shipped, declined; roadmap view by status.
 - A changelog post links the ideas it shipped (up to 20); publishing marks them shipped and,
@@ -182,7 +182,7 @@ What the plan cards show, on `/pricing` and Settings › Plan and usage:
 | Teammates (people invited, across all workspaces) | none | 3 | 10 |
 | Custom domains | none | 1 | 5 |
 | Webhooks | 1 | 3 | 5 |
-| Remove badge, own branding (logo, loading logo, button, redirect, share image, favicon), saved answers, verify email, verified purchase, testimonial invites, MCP | no | yes | yes |
+| Remove badge, own branding (logo, loading logo, button, redirect, share image, favicon), banners on the feedback board, saved answers, verify email, verified purchase, testimonial invites, MCP | no | yes | yes |
 
 One line under the cards: another teammate is $3 a month or $25 a year (Starter and Pro, up
 to 20); another custom domain is $3 a month or $25 a year (Pro only, up to 20, one per

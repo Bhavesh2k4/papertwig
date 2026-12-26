@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { turnstileSiteKey } from "@/lib/server.ts";
 import { VOTED_PARAM } from "@/lib/voter-confirm.ts";
 import { loadRequestBoard, turnstileFrameFor } from "./board-data";
-import { BoardFrame, BoardLocked, BoardTabs, BoardTitle, FRAME } from "./board-frame";
+import { BoardFrame, BoardLocked, BoardTabs, BoardTitle, blocksOf, FRAME } from "./board-frame";
 import { IdeaList } from "./idea-list";
 import { SuggestIdea } from "./suggest-idea";
 import { PromoteWaiting } from "./vote-button";
@@ -47,6 +47,7 @@ export default async function FeedbackPage({ searchParams }: Search) {
       header={
         writable ? (
           <SuggestIdea
+            blocks={blocksOf(snapshot)}
             title={<BoardTitle name={snapshot.projectName} page="Feedback" />}
             tabs={<BoardTabs current="ideas" />}
             categories={snapshot.categories}

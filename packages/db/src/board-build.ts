@@ -1,4 +1,5 @@
 import { isLocked } from "@papertwig/core";
+import { shownBoardPage } from "@papertwig/core/board-page";
 import type { ChangelogSnapshot } from "@papertwig/core/changelog";
 import {
   BOARD_SNAPSHOT_IDEAS,
@@ -71,6 +72,7 @@ async function buildBoard(
       workspaceId: board.workspaceId,
       enabled: board.enabled,
       allowNewIdeas: board.allowNewIdeas,
+      page: board.page,
       projectName: project.name,
       projectSlug: project.slug,
       olderProjects,
@@ -83,7 +85,9 @@ async function buildBoard(
     .where(where);
   if (!row) return null;
   const ws = row.workspaceId;
-  const plan = PLANS[await workspacePlan(db, ws)];
+  const planKey = await workspacePlan(db, ws);
+  const plan = PLANS[planKey];
+  const page = shownBoardPage(row.page, planKey);
   const state = boardState({
     enabled: row.enabled,
     locked: isLocked(row.olderProjects, plan.limits.projects),
@@ -139,6 +143,7 @@ async function buildBoard(
       projectName: row.projectName,
       allowNewIdeas: row.allowNewIdeas,
       badge: !plan.badgeRemovable,
+      ...(page ? { page } : {}),
       categories,
       ideas: ideas.map(({ replyText, repliedAt, commentCount, statusAt, authorId, ...i }) => {
         const days = recent.get(i.id);

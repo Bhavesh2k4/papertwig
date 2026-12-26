@@ -2,7 +2,11 @@
   "type": "feedback.idea.status_changed",
   "timestamp": "2026-12-16T10:15:00.000Z",
   "data": {
-    "project": { "id": "0193c2a4-1a2b-7c3d-8e4f-5a6b7c8d9e0f", "slug": "acme", "name": "Acme" },
+    "project": {
+      "id": "0193c2a4-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+      "slug": "acorn-board",
+      "name": "Acorn board"
+    },
     "idea": {
       "id": "0193c2a4-9f0a-7b1c-8d2e-3f4a5b6c7d8e",
       "title": "Dark mode",
@@ -10,7 +14,7 @@
       "status": "planned",
       "category": { "id": "0193c2a4-2b3c-7d4e-9f5a-6b7c8d9e0f1a", "name": "Design" },
       "votes": 12,
-      "url": "https://acme.papertwig.link/feedback/0193c2a4-9f0a-7b1c-8d2e-3f4a5b6c7d8e",
+      "url": "https://acorn-board.papertwig.link/feedback/0193c2a4-9f0a-7b1c-8d2e-3f4a5b6c7d8e",
       "createdAt": "2026-12-10T08:00:00.000Z",
       "author": { "name": "Sam Example", "email": "sam@example.com" }
     },

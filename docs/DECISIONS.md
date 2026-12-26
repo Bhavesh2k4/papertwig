@@ -29,6 +29,15 @@ Newest first. Format: date, decision, why, what would make us change it.
   5, with less of their text, so its ideas are seen; and the **Roadmap and the Changelog can be put in a
   page of the customer's site**. Ideas stays a link: voting needs cookies that browsers block in a frame.
   Any site may show them and every plan has them, as with the button. A closed board leaves nothing there.
+- **Owner: ready-made blocks around the board**, for their own look, an offer or a sponsor: a logo, a
+  colour, links at the top, up to 3 banners (over, beside or under the list) and a footer. Each is
+  optional, and a board with none looks as before. They are set in a new "Page" tab, beside a live
+  picture, and go out with a Save button, as half a banner should not be seen. **The logo and banners
+  are paid; the rest is on every plan.** On a downgrade they are hidden, not deleted.
+  - **No code of the customer's own**, so no ad network's script: every customer shares
+    `papertwig.link`, where a script could read other boards' voters or ask for passwords, and one bad
+    page can get the whole address blocked. A picture, words and a link cover a sponsor.
+  - Kept as one JSON column (`board.page`, **migration 0070**), as it is read and saved whole.
 - "Made with papertwig" goes by itself on paid plans, on the board, the drawer and the embeds, with
   nothing to switch. Settings now says so, and has "Upgrade" on Free.
 - **Merging is the owner's choice.** The app only points at the idea on the board whose title shares at
@@ -36,7 +45,7 @@ Newest first. Format: date, decision, why, what would make us change it.
   colours" and "dark mode"); any idea can be merged into any other from its own page.
 - **"Categories" read "Tags"** on screen, for the owner and visitors. Names in code, addresses, webhooks
   and MCP stay, so nothing a customer built breaks.
-- No migration: only an idea the owner added has no author.
+- No migration for the rest: only an idea the owner added has no author.
 
 ## 2026-12-26: "Continue with Google" for visitors (Phase 10)
 

@@ -62,6 +62,7 @@ export const PAID_FEATURES = [
   "ownLoader",
   "shippedEmails",
   "feedbackDigest",
+  "banners",
   "mcp",
 ] as const;
 export type PaidFeature = (typeof PAID_FEATURES)[number];
@@ -80,6 +81,7 @@ export const FEATURE_NAMES: Readonly<Record<PaidFeature, string>> = {
   ownLoader: "Your own logo on the loading screen",
   shippedEmails: "Email voters when their idea ships",
   feedbackDigest: "Weekly email to voters",
+  banners: "Banners on the feedback board",
   mcp: "Connect your own AI (MCP)",
 };
 
