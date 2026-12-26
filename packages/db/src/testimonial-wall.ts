@@ -1,17 +1,18 @@
-import type { SocialPlatform } from "@papertwig/core/testimonial-post";
 import {
+  WALL_CARDS_MAX,
   WALLS_PER_PROJECT,
+  type WallChoice,
   type WallInput,
   type WallLayout,
   type WallPick,
 } from "@papertwig/core/testimonial-wall";
-import { and, asc, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import type { Db, Tx } from "./outbox.ts";
 import { project } from "./schema/project.ts";
 import { testimonial, testimonialWall } from "./schema/testimonial.ts";
 import type { WorkspaceId } from "./tenant.ts";
-import { queueWallSnapshots, queueWallsDelete } from "./wall-build.ts";
+import { cardColumns, cardOf, queueWallSnapshots, queueWallsDelete } from "./wall-build.ts";
 import { deleteWallStats } from "./wall-stats.ts";
 
 // Tenant repository for testimonial walls (Phase 8 slice 7): the dashboard's list, settings,
@@ -21,14 +22,19 @@ import { deleteWallStats } from "./wall-stats.ts";
 // checked without a race. Each change queues the wall's rebuild in the same transaction (a
 // move or a delete also removes the old copy); the job ids are returned, for the queue.
 
-export type WallSummary = { id: string; name: string; slug: string; layout: WallLayout };
+export type WallSummary = {
+  id: string;
+  name: string;
+  slug: string;
+  layout: WallLayout;
+  theme: string;
+};
 
 export type Wall = WallSummary & {
   pick: WallPick;
   tags: string[];
   minRating: number | null;
   picked: string[];
-  theme: string;
   sites: string[];
 };
 
@@ -41,20 +47,48 @@ const summary = {
   name: testimonialWall.name,
   slug: testimonialWall.slug,
   layout: testimonialWall.layout,
+  theme: testimonialWall.theme,
 };
 
-/** The project's walls, oldest first; none for a project of another workspace. */
+/** Whether a wall chooses a testimonial (wall-build.ts wallCards), for a join of the two. */
+const chosen = or(
+  eq(testimonialWall.pick, "all"),
+  and(eq(testimonialWall.pick, "hand"), sql`${testimonial.id} = any(${testimonialWall.picked})`),
+  and(
+    eq(testimonialWall.pick, "filter"),
+    sql`(cardinality(${testimonialWall.tags}) = 0 or ${testimonial.tags} && ${testimonialWall.tags})`,
+    sql`(${testimonialWall.minRating} is null or ${testimonial.rating} >= ${testimonialWall.minRating})`,
+  ),
+);
+
+/**
+ * The project's walls, oldest first, and how many testimonials each chooses (up to what a
+ * wall shows); none for a project of another workspace.
+ */
 export async function listWalls(
   workspaceId: WorkspaceId,
   db: Db,
   projectId: string,
-): Promise<WallSummary[]> {
+): Promise<(WallSummary & { cards: number })[]> {
   return db
-    .select(summary)
+    .select({
+      ...summary,
+      cards: sql<number>`least(count(${testimonial.id}), ${WALL_CARDS_MAX})::int`,
+    })
     .from(testimonialWall)
+    .leftJoin(
+      testimonial,
+      and(
+        eq(testimonial.workspaceId, testimonialWall.workspaceId),
+        eq(testimonial.projectId, testimonialWall.projectId),
+        eq(testimonial.status, "approved"),
+        chosen,
+      ),
+    )
     .where(
       and(eq(testimonialWall.workspaceId, workspaceId), eq(testimonialWall.projectId, projectId)),
     )
+    .groupBy(testimonialWall.id)
     .orderBy(asc(testimonialWall.createdAt), asc(testimonialWall.id));
 }
 
@@ -71,7 +105,6 @@ export async function getWall(
       tags: testimonialWall.tags,
       minRating: testimonialWall.minRating,
       picked: testimonialWall.picked,
-      theme: testimonialWall.theme,
       sites: testimonialWall.sites,
     })
     .from(testimonialWall)
@@ -85,55 +118,50 @@ export async function getWall(
   return row ?? null;
 }
 
-export type WallChoice = {
-  id: string;
-  name: string;
-  text: string;
-  rating: number | null;
-  platform: SocialPlatform | null;
-};
-
-/** How many approved testimonials the hand-pick list offers, newest first. */
+/** How many of the newest approved testimonials a wall's editor has. */
 export const WALL_CHOICES = 200;
 
 /**
- * What a wall can pick by hand: the project's newest approved testimonials, and any of
- * `picked` that are approved but older.
+ * What a wall's editor draws and picks from: the project's newest approved testimonials, and
+ * any older ones the saved wall shows. Newest first.
  */
 export async function wallChoices(
   workspaceId: WorkspaceId,
   db: Db,
   projectId: string,
-  picked: readonly string[] = [],
+  wallId: string,
 ): Promise<WallChoice[]> {
   const mine = and(
     eq(testimonial.workspaceId, workspaceId),
     eq(testimonial.projectId, projectId),
     eq(testimonial.status, "approved"),
   );
-  const columns = {
-    id: testimonial.id,
-    name: testimonial.authorName,
-    text: testimonial.text,
-    rating: testimonial.rating,
-    platform: testimonial.platform,
-  };
-  const newest = await db
-    .select(columns)
+  const newestFirst = [desc(testimonial.createdAt), desc(testimonial.id)];
+  const newest = db
+    .select({ id: testimonial.id })
     .from(testimonial)
     .where(mine)
-    .orderBy(desc(testimonial.createdAt), desc(testimonial.id))
+    .orderBy(...newestFirst)
     .limit(WALL_CHOICES);
-  const shown = new Set(newest.map((c) => c.id));
-  const missing = picked.filter((id) => !shown.has(id));
-  const older =
-    missing.length > 0
-      ? await db
-          .select(columns)
-          .from(testimonial)
-          .where(and(mine, inArray(testimonial.id, missing)))
-      : [];
-  return [...newest, ...older];
+  const onWall = db
+    .select({ id: testimonial.id })
+    .from(testimonialWall)
+    .innerJoin(testimonial, and(mine, chosen))
+    .where(
+      and(
+        eq(testimonialWall.workspaceId, workspaceId),
+        eq(testimonialWall.projectId, projectId),
+        eq(testimonialWall.id, wallId),
+      ),
+    )
+    .orderBy(...newestFirst)
+    .limit(WALL_CARDS_MAX);
+  const rows = await db
+    .select({ ...cardColumns, tags: testimonial.tags })
+    .from(testimonial)
+    .where(and(mine, or(inArray(testimonial.id, newest), inArray(testimonial.id, onWall))))
+    .orderBy(...newestFirst);
+  return rows.map((r) => ({ ...cardOf(r), tags: r.tags }));
 }
 
 /** The tags of the project's approved testimonials, the 100 most used, by name: for a filter. */
@@ -197,18 +225,6 @@ async function slugTaken(
   return row !== undefined;
 }
 
-const values = (input: WallInput) => ({
-  name: input.name,
-  slug: input.slug,
-  layout: input.layout,
-  pick: input.pick,
-  tags: input.tags,
-  minRating: input.minRating,
-  picked: input.picked,
-  theme: input.theme,
-  sites: input.sites,
-});
-
 export async function createWall(
   workspaceId: WorkspaceId,
   db: Db,
@@ -231,20 +247,20 @@ export async function createWall(
       return { ok: false, error: "slug_taken" };
     }
     const id = uuidv7();
-    await tx.insert(testimonialWall).values({ id, workspaceId, projectId, ...values(input) });
+    await tx.insert(testimonialWall).values({ id, workspaceId, projectId, ...input });
     const jobIds = await queueWallSnapshots(tx, key, eq(testimonialWall.id, id), { force: true });
     return { ok: true, id, jobIds };
   });
 }
 
-/** Saves the wall's settings; a new address also removes the copy at the old one. */
+/** Changes the wall's settings or its address; a new address removes the copy at the old one. */
 export async function updateWall(
   workspaceId: WorkspaceId,
   db: Db,
   key: CryptoKey,
   projectId: string,
   wallId: string,
-  input: WallInput,
+  input: Partial<WallInput>,
 ): Promise<WallChange> {
   return db.transaction(async (tx): Promise<WallChange> => {
     const projectSlug = await lockProject(tx, workspaceId, projectId);
@@ -259,14 +275,15 @@ export async function updateWall(
       .from(testimonialWall)
       .where(mine);
     if (!before) return { ok: false, error: "not_found" };
-    if (await slugTaken(tx, workspaceId, projectId, input.slug, wallId)) {
+    const slug = input.slug ?? before.slug;
+    if (await slugTaken(tx, workspaceId, projectId, slug, wallId)) {
       return { ok: false, error: "slug_taken" };
     }
-    await tx.update(testimonialWall).set(values(input)).where(mine);
+    await tx.update(testimonialWall).set(input).where(mine);
     const jobIds = await queueWallSnapshots(tx, key, eq(testimonialWall.id, wallId), {
       force: true,
     });
-    if (before.slug !== input.slug) {
+    if (before.slug !== slug) {
       const moved = await queueWallsDelete(tx, key, workspaceId, {
         walls: [{ projectSlug, wallSlug: before.slug }],
       });

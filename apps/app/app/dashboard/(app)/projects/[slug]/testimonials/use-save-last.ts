@@ -1,30 +1,33 @@
 "use client";
 
-import type { CollectPage } from "@papertwig/core/testimonial-collect";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SaveStatus } from "../../../../../(builder)/forms/[formId]/builder/use-autosave";
-import { saveCollectPageAction } from "../actions";
+import type { SaveStatus } from "../../../../(builder)/forms/[formId]/builder/use-autosave";
+import type { FormState } from "../../../../form-state";
 
 const DELAY_MS = 800;
 const RETRY_MS = 5_000;
 
 /**
- * Saves the page about 800 ms after its last change, one save at a time, as the form builder
- * does; the last one to save wins, so there is no revision to keep.
+ * Saves a value about 800 ms after its last change, one save at a time, as the form builder
+ * does; the last one to save wins, so there is no revision to keep. An error is not tried
+ * again until the next change.
  */
-export function useCollectSave(projectId: string) {
+export function useSaveLast<T extends object>(send: (value: T) => Promise<FormState>) {
   const [status, setStatus] = useState<SaveStatus>({ state: "saved" });
-  const latest = useRef<CollectPage | null>(null);
+  const latest = useRef<T | null>(null);
+  const sender = useRef(send);
+  sender.current = send;
   const busy = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const flush = useCallback(async () => {
-    const page = latest.current;
-    if (!page || busy.current) return;
+    const value = latest.current;
+    if (!value || busy.current) return;
     busy.current = true;
     setStatus({ state: "saving" });
-    const result = await saveCollectPageAction({ projectId, page }).catch(() => null);
+    const result = await sender.current(value).catch(() => null);
     busy.current = false;
+    if (result && latest.current !== value) return void flush(); // changed while saving
     if (result?.status === "error") {
       setStatus({ state: "invalid", message: result.message ?? "Not saved." });
       return;
@@ -34,14 +37,13 @@ export function useCollectSave(projectId: string) {
       timer.current = setTimeout(() => void flush(), RETRY_MS);
       return;
     }
-    if (latest.current !== page) return void flush(); // changed while saving
     latest.current = null;
     setStatus({ state: "saved" });
-  }, [projectId]);
+  }, []);
 
   const save = useCallback(
-    (page: CollectPage) => {
-      latest.current = page;
+    (value: T) => {
+      latest.current = value;
       setStatus((s) => (s.state === "saving" ? s : { state: "pending" }));
       clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), DELAY_MS);

@@ -92,7 +92,7 @@ export function crumbsFor(pathname: string, projects: { slug: string; name: stri
         { label: project.name, href: projectHref(project.slug) },
         { label: title, href: projectHref(project.slug, path), tool },
         one ? { label: "Walls", href: walls } : { label: "Walls" },
-        ...(one ? [{ label: route.below === "/walls/new" ? "New wall" : "Wall" }] : []),
+        ...(one ? [{ label: "Wall" }] : []),
       ];
     }
     return [

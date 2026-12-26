@@ -1,97 +1,67 @@
 "use client";
 
-import { PLATFORM_NAMES, type SocialPlatform } from "@papertwig/core/testimonial-post";
-import { WALL_PICKED_MAX } from "@papertwig/core/testimonial-wall";
+import { WALL_SLUG_MAX } from "@papertwig/core/testimonial-wall";
 import { Button } from "@papertwig/ui/components/button";
-import { Checkbox } from "@papertwig/ui/components/checkbox";
-import { Label } from "@papertwig/ui/components/label";
-import { useActionState, useState } from "react";
+import { Input } from "@papertwig/ui/components/input";
+import { useActionState, useId, useState } from "react";
+import { SettingRow } from "../../../../../(builder)/forms/[formId]/builder/setting-row";
 import { FormError } from "../../../../../form-error";
-import { deleteWallAction } from "./wall-actions";
-import { initialWallState } from "./wall-state";
+import { initialState } from "../../../../../form-state";
+import { deleteWallAction, moveWallAction } from "./wall-actions";
 
-// Parts of a wall's settings page (Phase 8 slice 7): the list to pick testimonials by hand,
-// and deleting the wall.
+// The two settings of a wall that never save by themselves: its address, and deleting it.
 
-export type Choice = {
-  id: string;
-  name: string;
-  text: string;
-  rating: number | null;
-  platform: SocialPlatform | null;
-};
-
-export function FieldError({ id, error }: { id: string; error: string | undefined }) {
-  return error ? (
-    <p id={id} className="text-sm text-destructive">
-      {error}
-    </p>
-  ) : null;
-}
-
-const excerpt = (text: string) => (text.length > 120 ? `${text.slice(0, 117)}…` : text);
-
-/** The project's approved testimonials, ticked to pick them (up to WALL_PICKED_MAX). */
-export function HandPicked({
-  id,
-  choices,
-  picked,
-  setPicked,
-  error,
+/** The end of the wall's link. Its own button: a move breaks the links already given out. */
+export function WallAddress({
+  projectId,
+  wallId,
+  slug,
 }: {
-  id: string;
-  choices: Choice[];
-  picked: string[];
-  setPicked: (update: (now: string[]) => string[]) => void;
-  error: string | undefined;
+  projectId: string;
+  wallId: string;
+  slug: string;
 }) {
-  if (choices.length === 0) {
-    return (
-      <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-        No approved testimonials yet. Approve some first, then pick them here.
-      </p>
-    );
-  }
+  const id = useId();
+  const [value, setValue] = useState(slug);
+  const [state, action, pending] = useActionState(moveWallAction, initialState);
+  const changed = value.trim() !== slug;
+  const error = changed && state.status === "error" ? state.message : undefined;
   return (
-    <div className="grid gap-2 rounded-lg border border-border p-2">
-      <p id={`${id}-picked-hint`} className="px-2 pt-1 text-xs text-muted-foreground">
-        {picked.length} of up to {WALL_PICKED_MAX} picked.
-      </p>
-      <ul
-        className="grid max-h-96 gap-0.5 overflow-y-auto"
-        aria-describedby={`${id}-picked-hint${error ? ` ${id}-picked-error` : ""}`}
-      >
-        {choices.map((c) => (
-          <li key={c.id}>
-            <Label className="flex min-h-11 items-start gap-3 rounded-md p-2 font-normal hover:bg-muted/60">
-              <Checkbox
-                className="mt-0.5"
-                checked={picked.includes(c.id)}
-                disabled={!picked.includes(c.id) && picked.length >= WALL_PICKED_MAX}
-                onCheckedChange={(on) =>
-                  setPicked((now) => (on ? [...now, c.id] : now.filter((x) => x !== c.id)))
-                }
-              />
-              <span className="grid min-w-0 gap-0.5">
-                <span className="text-sm font-medium">
-                  {c.name}
-                  <span className="font-normal text-muted-foreground">
-                    {" · "}
-                    {c.rating !== null
-                      ? `${c.rating} ${c.rating === 1 ? "star" : "stars"}`
-                      : c.platform
-                        ? PLATFORM_NAMES[c.platform]
-                        : ""}
-                  </span>
-                </span>
-                <span className="text-sm break-words text-muted-foreground">{excerpt(c.text)}</span>
-              </span>
-            </Label>
-          </li>
-        ))}
-      </ul>
-      <FieldError id={`${id}-picked-error`} error={error} />
-    </div>
+    <SettingRow
+      label="Address"
+      htmlFor={id}
+      note="Changing it breaks the old link and code."
+      noteId={`${id}-note`}
+    >
+      <form action={action} noValidate className="grid gap-1.5">
+        <input type="hidden" name="projectId" value={projectId} />
+        <input type="hidden" name="wallId" value={wallId} />
+        <div className="flex gap-2">
+          <Input
+            id={id}
+            name="slug"
+            value={value}
+            maxLength={WALL_SLUG_MAX}
+            onChange={(e) => setValue(e.currentTarget.value.toLowerCase())}
+            autoComplete="off"
+            spellCheck={false}
+            className="min-w-0 flex-1 font-mono"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={`${id}-note${error ? ` ${id}-error` : ""}`}
+          />
+          {changed ? (
+            <Button type="submit" disabled={pending} aria-busy={pending}>
+              {pending ? "Changing…" : "Change"}
+            </Button>
+          ) : null}
+        </div>
+        {error ? (
+          <p id={`${id}-error`} role="alert" className="text-[0.8125rem] text-destructive">
+            {error}
+          </p>
+        ) : null}
+      </form>
+    </SettingRow>
   );
 }
 
@@ -105,48 +75,45 @@ export function DeleteWall({
   projectSlug: string;
   wallId: string;
 }) {
-  const [state, action, pending] = useActionState(deleteWallAction, initialWallState);
+  const [state, action, pending] = useActionState(deleteWallAction, initialState);
   const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
-      <Button type="button" size="sm" variant="ghost" onClick={() => setAsking(true)}>
-        Delete wall…
-      </Button>
-    );
-  }
   return (
-    <form
-      action={action}
-      aria-label="Confirm the delete"
-      className="grid justify-items-start gap-2 rounded-lg border border-border bg-muted/50 p-3"
-    >
-      <input type="hidden" name="projectId" value={projectId} />
-      <input type="hidden" name="projectSlug" value={projectSlug} />
-      <input type="hidden" name="wallId" value={wallId} />
-      <p className="text-sm">
-        Delete this wall? Its address and embeds stop showing it. The testimonials stay.
-      </p>
-      <div className="flex gap-2">
-        <Button
-          type="submit"
-          size="sm"
-          variant="destructive"
-          disabled={pending}
-          aria-busy={pending}
-        >
-          {pending ? "Deleting…" : "Delete"}
+    <div className="border-t border-border px-3 py-2.5">
+      {asking ? (
+        <form action={action} aria-label="Confirm the delete" className="grid gap-3 p-2">
+          <input type="hidden" name="projectId" value={projectId} />
+          <input type="hidden" name="projectSlug" value={projectSlug} />
+          <input type="hidden" name="wallId" value={wallId} />
+          <p className="text-sm">
+            Delete this wall? Its page and code stop showing it. The testimonials stay.
+          </p>
+          <div className="flex gap-2">
+            <Button
+              type="submit"
+              size="sm"
+              variant="destructive"
+              disabled={pending}
+              aria-busy={pending}
+            >
+              {pending ? "Deleting…" : "Delete"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={pending}
+              onClick={() => setAsking(false)}
+            >
+              Cancel
+            </Button>
+          </div>
+          <FormError message={state.message} />
+        </form>
+      ) : (
+        <Button type="button" size="sm" variant="ghost" onClick={() => setAsking(true)}>
+          Delete wall…
         </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          disabled={pending}
-          onClick={() => setAsking(false)}
-        >
-          Cancel
-        </Button>
-      </div>
-      <FormError message={state.message} />
-    </form>
+      )}
+    </div>
   );
 }

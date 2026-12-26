@@ -15,11 +15,11 @@ import type { WorkspaceId } from "./tenant.ts";
 import { createTestDatabase } from "./test-database.ts";
 import { createWall, deleteWall } from "./testimonial-wall.ts";
 import { monthViews } from "./usage-views.ts";
-import { viewsOfWall, wallViews } from "./wall-stats.ts";
+import { wallViews } from "./wall-stats.ts";
 import { ensureWorkspace } from "./workspace.ts";
 
 // Phase 8 exit gate: wall views. The hourly rollup's rows of type `wall` (only for a wall
-// that exists, in its own workspace; a second run replaces), the dashboard's 7- and 30-day
+// that exists, in its own workspace; a second run replaces), the dashboard's 30-day
 // counts, the month's views that the plan counts, and the rows going with the wall or its
 // project. A/B: one workspace never reads another's.
 
@@ -119,7 +119,7 @@ describe("saveWallViews", () => {
 });
 
 describe("wallViews", () => {
-  it("sums the last 7 and 30 days, today included, for this workspace's walls only", async () => {
+  it("sums the last 30 days, today included, for this workspace's walls only", async () => {
     const a = await person();
     const b = await person();
     const p = await project(a);
@@ -128,26 +128,13 @@ describe("wallViews", () => {
     const other = await wall(b, await project(b));
     await saveWallViews(db, [
       views(a, w, "2026-12-23", 2), // today
-      views(a, w, "2026-12-17", 3), // 7th day back: in the week
-      views(a, w, "2026-12-16", 5), // 8th: the month only
-      views(a, w, "2026-11-24", 7), // 30th: the month
-      views(a, w, "2026-11-23", 100), // 31st: neither
+      views(a, w, "2026-11-24", 7), // 30th day back: counted
+      views(a, w, "2026-11-23", 100), // 31st: not
       views(b, other, "2026-12-23", 50),
     ]);
-    expect(await wallViews(a, db, [w, quiet, other], "2026-12-23")).toEqual({
-      [w]: { week: 5, month: 17 },
-    });
+    expect(await wallViews(a, db, [w, quiet, other], "2026-12-23")).toEqual({ [w]: 9 });
     expect(await wallViews(b, db, [w], "2026-12-23")).toEqual({});
     expect(await wallViews(a, db, [], "2026-12-23")).toEqual({});
-    expect(await viewsOfWall(a, db, w, new Date("2026-12-23T20:00:00Z"))).toEqual({
-      week: 5,
-      month: 17,
-    });
-    expect(await viewsOfWall(a, db, quiet)).toEqual({ week: 0, month: 0 });
-    expect(await viewsOfWall(b, db, w, new Date("2026-12-23T20:00:00Z"))).toEqual({
-      week: 0,
-      month: 0,
-    });
   });
 
   it("are part of the month's views that the plan counts", async () => {

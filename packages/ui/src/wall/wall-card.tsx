@@ -1,8 +1,8 @@
 import { initialsOf } from "@papertwig/core/testimonial";
 import { PLATFORM_NAMES } from "@papertwig/core/testimonial-post";
-import { type WallCard as Card, wallPhotoPath } from "@papertwig/core/testimonial-wall";
+import type { WallCard as Card } from "@papertwig/core/testimonial-wall";
 import { PlatformMark } from "@papertwig/ui/platform-mark";
-import { ArrowUpRightIcon, StarIcon } from "./icons";
+import { ArrowUpRightIcon, StarIcon } from "lucide-react";
 import { WallVideo } from "./wall-video";
 
 // One testimonial on a wall (Phase 8 slice 7): the words, the stars (none for a social
@@ -20,11 +20,12 @@ const day = new Intl.DateTimeFormat("en-GB", {
 
 export function WallCard({
   card,
-  wallSlug,
+  photos,
   className = "",
 }: {
   card: Card;
-  wallSlug: string;
+  /** Where the photos are, by testimonial id. */
+  photos: string;
   className?: string;
 }) {
   const by = card.role ?? (card.handle ? `@${card.handle}` : null);
@@ -41,7 +42,7 @@ export function WallCard({
       <figcaption className="flex min-w-0 items-center gap-3">
         {card.avatar ? (
           <img
-            src={wallPhotoPath(wallSlug, card.id)}
+            src={`${photos}/${card.id}`}
             alt=""
             width={40}
             height={40}
@@ -69,13 +70,13 @@ export function WallCard({
 
 function Stars({ rating }: { rating: number }) {
   return (
-    <p className="flex gap-0.5 text-primary">
+    <p className="flex gap-0.5 text-button-ink">
       <span className="sr-only">Rated {rating} out of 5</span>
       {[1, 2, 3, 4, 5].map((n) => (
         <StarIcon
           key={n}
-          filled={n <= rating}
-          className={n <= rating ? "size-4" : "size-4 opacity-30"}
+          aria-hidden
+          className={n <= rating ? "size-4 fill-current" : "size-4 opacity-30"}
         />
       ))}
     </p>
@@ -97,7 +98,7 @@ function PostLink({ post }: { post: NonNullable<Card["post"]> }) {
         className="inline-flex min-h-11 items-center gap-0.5 rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         View on {name}
-        <ArrowUpRightIcon className="size-3.5" />
+        <ArrowUpRightIcon aria-hidden className="size-3.5" />
         <span className="sr-only">(opens in a new tab)</span>
       </a>
     </p>

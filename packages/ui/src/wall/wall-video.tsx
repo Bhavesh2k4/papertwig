@@ -6,8 +6,8 @@ import {
   videoPageUrl,
   videoPlayerUrl,
 } from "@papertwig/core/testimonial-video";
+import { ArrowUpRightIcon, PlayIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRightIcon, PlayIcon } from "./icons";
 
 // A testimonial's video on a wall (Phase 8 slice 8). Until the visitor presses play it is
 // a panel of ours: nothing is requested from YouTube or Loom, so a view tells them
@@ -44,7 +44,7 @@ export function WallVideo({ video, name }: { video: Video; name: string }) {
             className="group absolute inset-0 grid cursor-pointer place-content-center justify-items-center gap-2 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
           >
             <span className="grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform group-hover:scale-105 motion-reduce:transition-none">
-              <PlayIcon className="size-6 translate-x-0.5" />
+              <PlayIcon aria-hidden className="size-6 fill-current translate-x-0.5" />
             </span>
             <span className="grid justify-items-center text-sm">
               <span className="font-medium">
@@ -62,7 +62,7 @@ export function WallVideo({ video, name }: { video: Video; name: string }) {
         className="inline-flex min-h-11 items-center gap-0.5 justify-self-end rounded-sm text-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         Watch on {provider}
-        <ArrowUpRightIcon className="size-3.5" />
+        <ArrowUpRightIcon aria-hidden className="size-3.5" />
         <span className="sr-only">(opens in a new tab)</span>
       </a>
     </div>

@@ -421,6 +421,13 @@
       "when": 1798266694794,
       "tag": "0059_collect_page",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798268233471,
+      "tag": "0060_wall_looks",
+      "breakpoints": true
     }
   ]
 }

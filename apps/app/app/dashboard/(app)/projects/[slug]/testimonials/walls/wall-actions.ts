@@ -1,9 +1,11 @@
 "use server";
 
-import { WALL_ERRORS, WallInput, wallProblems } from "@papertwig/core/testimonial-wall";
+import { NAME_MAX } from "@papertwig/core";
+import { newWall, WALL_ERRORS, WallSettings, WallSlug } from "@papertwig/core/testimonial-wall";
 import {
   createWall,
   deleteWall,
+  listWalls,
   updateWall,
   type WallChange,
 } from "@papertwig/db/testimonial-wall";
@@ -11,101 +13,94 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { enqueue, outboxKey, withWorkspace } from "@/lib/server.ts";
-import type { WallFormState } from "./wall-state.ts";
+import type { FormState } from "../../../../../form-state.ts";
 
-// Testimonial walls (Phase 8 slice 7): create, save and delete. Each action authorises
-// itself through the session's workspace (withWorkspace); another workspace's project or
-// wall is "not found". Open to members, as approving is. Each change rebuilds the wall's
-// public copy (its jobs are enqueued here); a new address or a delete removes the old one.
+// Testimonial walls: make, save, move and delete. Each action authorises itself through the
+// session's workspace (withWorkspace); another workspace's project or wall is "not found".
+// Open to members, as approving is. Each change rebuilds the wall's public copy (its jobs are
+// enqueued here); a new address or a delete removes the old one.
 
-const Ids = z.object({
-  projectId: z.uuid(),
-  /** Only for the address to go on to; the project itself is found by its id. */
-  projectSlug: z.string().regex(/^[a-z0-9-]{1,64}$/),
-});
-const WallId = z.uuid();
-
-function field(formData: FormData, key: string): string {
-  const value = formData.get(key);
-  return typeof value === "string" ? value : "";
-}
-
-function idsOf(formData: FormData) {
-  const ids = Ids.safeParse({
-    projectId: field(formData, "projectId"),
-    projectSlug: field(formData, "projectSlug"),
-  });
-  return ids.success ? ids.data : null;
-}
+const ProjectId = z.uuid();
+/** Only for the address to go on to; the project itself is found by its id. */
+const ProjectSlug = z.string().regex(/^[a-z0-9-]{1,64}$/);
+const Name = z.string().trim().min(1, WALL_ERRORS.name).max(NAME_MAX, WALL_ERRORS.nameLong);
+const Ids = z.object({ projectId: ProjectId, wallId: z.uuid() });
+const Create = z.object({ projectId: ProjectId, projectSlug: ProjectSlug, name: Name });
+const Save = Ids.extend({ wall: WallSettings });
+const Move = Ids.extend({ slug: WallSlug });
+const Delete = Ids.extend({ projectSlug: ProjectSlug });
 
 const wallsHref = (projectSlug: string) => `/dashboard/projects/${projectSlug}/testimonials/walls`;
 
-function refused(result: Exclude<WallChange, { ok: true }>): WallFormState {
-  if (result.error === "slug_taken") {
-    return { status: "error", fields: { slug: WALL_ERRORS.slugTaken } };
-  }
-  return {
-    status: "error",
-    message: result.error === "full" ? WALL_ERRORS.full : WALL_ERRORS.notFound,
-  };
+const REFUSED = {
+  slug_taken: WALL_ERRORS.slugTaken,
+  full: WALL_ERRORS.full,
+  not_found: WALL_ERRORS.notFound,
+} as const;
+
+const failed = (message: string): FormState => ({ status: "error", message });
+
+/** The first problem with a field a person can fix; else the wall or project is gone. */
+function invalid(error: z.ZodError, field: string): FormState {
+  return failed(error.issues.find((i) => i.path[0] === field)?.message ?? WALL_ERRORS.notFound);
 }
 
-async function enqueueAll(jobIds: readonly string[]): Promise<void> {
-  for (const id of jobIds) await enqueue(id);
-}
-
-/** Saves the wall (a new one when there is no wallId, which then goes on to its own page). */
-export async function saveWallAction(
-  _prev: WallFormState,
-  formData: FormData,
-): Promise<WallFormState> {
-  const ids = idsOf(formData);
-  if (!ids) return { status: "error", message: WALL_ERRORS.notFound };
-  const rawId = field(formData, "wallId");
-  const wallId = rawId ? WallId.safeParse(rawId) : null;
-  if (wallId && !wallId.success) return { status: "error", message: WALL_ERRORS.notFound };
-  const input = WallInput.safeParse({
-    name: field(formData, "name"),
-    slug: field(formData, "slug"),
-    layout: field(formData, "layout"),
-    pick: field(formData, "pick"),
-    tags: field(formData, "tags"),
-    minRating: field(formData, "minRating"),
-    picked: formData.getAll("picked"),
-    theme: field(formData, "theme"),
-    sites: field(formData, "sites"),
-  });
-  if (!input.success) return { status: "error", fields: wallProblems(input.error.issues) };
-
-  const outcome = await withWorkspace(async ({ db, workspace }) => {
-    const key = await outboxKey();
-    const saved = wallId
-      ? await updateWall(workspace.id, db, key, ids.projectId, wallId.data, input.data)
-      : await createWall(workspace.id, db, key, ids.projectId, input.data);
-    if (saved.ok) await enqueueAll(saved.jobIds);
-    return saved;
-  });
-  if (!outcome.ok) return refused(outcome);
+/** After a change: its jobs are enqueued and the dashboard reads it again. */
+async function changed(outcome: WallChange): Promise<FormState> {
+  if (!outcome.ok) return failed(REFUSED[outcome.error]);
+  for (const id of outcome.jobIds) await enqueue(id);
   revalidatePath("/dashboard", "layout");
-  if (wallId) return { status: "done" };
+  return { status: "done" };
+}
+
+/** Makes a wall of every approved testimonial and goes on to its page. */
+export async function createWallAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const input = Create.safeParse(Object.fromEntries(formData));
+  if (!input.success) return invalid(input.error, "name");
+  const { projectId, projectSlug, name } = input.data;
+  const outcome = await withWorkspace(async ({ db, workspace }) => {
+    const taken = (await listWalls(workspace.id, db, projectId)).map((w) => w.slug);
+    return createWall(workspace.id, db, await outboxKey(), projectId, newWall(name, taken));
+  });
+  const state = await changed(outcome);
+  if (!outcome.ok) return state;
   // redirect() throws, so it stays outside withWorkspace's database scope.
-  redirect(`${wallsHref(ids.projectSlug)}/${outcome.id}?saved=1`);
+  redirect(`${wallsHref(projectSlug)}/${outcome.id}`);
+}
+
+/** Saves the wall's settings as they are edited; its address is moveWallAction's. */
+export async function saveWallAction(input: unknown): Promise<FormState> {
+  const parsed = Save.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error, "wall");
+  const { projectId, wallId, wall } = parsed.data;
+  return changed(
+    await withWorkspace(async ({ db, workspace }) =>
+      updateWall(workspace.id, db, await outboxKey(), projectId, wallId, wall),
+    ),
+  );
+}
+
+/** Gives the wall another address; the old one stops working. */
+export async function moveWallAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const input = Move.safeParse(Object.fromEntries(formData));
+  if (!input.success) return invalid(input.error, "slug");
+  const { projectId, wallId, slug } = input.data;
+  return changed(
+    await withWorkspace(async ({ db, workspace }) =>
+      updateWall(workspace.id, db, await outboxKey(), projectId, wallId, { slug }),
+    ),
+  );
 }
 
 /** Deletes the wall and goes back to the list; its address stops showing it. */
-export async function deleteWallAction(
-  _prev: WallFormState,
-  formData: FormData,
-): Promise<WallFormState> {
-  const ids = idsOf(formData);
-  const wallId = WallId.safeParse(field(formData, "wallId"));
-  if (!ids || !wallId.success) return { status: "error", message: WALL_ERRORS.notFound };
-  const outcome = await withWorkspace(async ({ db, workspace }) => {
-    const gone = await deleteWall(workspace.id, db, await outboxKey(), ids.projectId, wallId.data);
-    if (gone.ok) await enqueueAll(gone.jobIds);
-    return gone;
-  });
-  if (!outcome.ok) return refused(outcome);
-  revalidatePath("/dashboard", "layout");
-  redirect(`${wallsHref(ids.projectSlug)}?deleted=1`);
+export async function deleteWallAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const input = Delete.safeParse(Object.fromEntries(formData));
+  if (!input.success) return failed(WALL_ERRORS.notFound);
+  const { projectId, projectSlug, wallId } = input.data;
+  const outcome = await withWorkspace(async ({ db, workspace }) =>
+    deleteWall(workspace.id, db, await outboxKey(), projectId, wallId),
+  );
+  const state = await changed(outcome);
+  if (!outcome.ok) return state;
+  redirect(`${wallsHref(projectSlug)}?deleted=1`);
 }

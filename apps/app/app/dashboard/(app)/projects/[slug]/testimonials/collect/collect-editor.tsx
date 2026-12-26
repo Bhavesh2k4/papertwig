@@ -26,9 +26,10 @@ import { useId, useState } from "react";
 import { ThemeTile } from "../../../../../(builder)/forms/[formId]/builder/design-controls";
 import { SettingRow } from "../../../../../(builder)/forms/[formId]/builder/setting-row";
 import { OwnerProvider } from "../../../../../(builder)/forms/[formId]/builder/upgrade-tag";
+import { saveCollectPageAction } from "../actions";
+import { useSaveLast } from "../use-save-last";
 import { CollectLogo } from "./collect-logo";
 import { CollectStrip } from "./collect-strip";
-import { useCollectSave } from "./use-collect-save";
 
 const ASK_NAMES: Record<CollectAsk, string> = {
   role: "Role or company",
@@ -71,7 +72,9 @@ export function CollectEditor({
   const [page, setPage] = useState(saved);
   const [logo, setLogo] = useState(savedLogo);
   const [view, setView] = useState<View>("form");
-  const { status, save } = useCollectSave(project.id);
+  const { status, save } = useSaveLast<CollectPage>((page) =>
+    saveCollectPageAction({ projectId: project.id, page }),
+  );
   const id = useId();
   const change = (part: Partial<CollectPage>) => {
     const next = { ...page, ...part };

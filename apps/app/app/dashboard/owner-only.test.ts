@@ -123,7 +123,9 @@ const OPEN: Record<string, string[]> = {
   ],
   // Walls (slice 7): choosing what to show is everyday work, as approving.
   "dashboard/(app)/projects/[slug]/testimonials/walls/wall-actions.ts": [
+    "createWallAction",
     "saveWallAction",
+    "moveWallAction",
     "deleteWallAction",
   ],
   "dashboard/avatars/[testimonialId]/route.ts": ["GET"],

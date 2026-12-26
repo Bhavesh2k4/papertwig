@@ -1,7 +1,7 @@
 "use client";
 
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Children, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeftIcon, ChevronRightIcon } from "./icons";
 
 // A carousel wall (Phase 8 slice 7): one row that scrolls sideways, snapping to each card,
 // with Previous and Next buttons. Swipe and the keyboard work too (the row takes focus and
@@ -63,7 +63,7 @@ export function WallCarousel({ label, children }: { label: string; children: Rea
             key={i}
             aria-roledescription="slide"
             aria-label={`${i + 1} of ${slides.length}`}
-            className="grid w-[85%] shrink-0 snap-start sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)]"
+            className="grid w-[85%] shrink-0 snap-start @min-[37rem]:w-[calc((100%-1rem)/2)] @min-[61rem]:w-[calc((100%-2rem)/3)]"
           >
             {slide}
           </li>
@@ -78,7 +78,7 @@ export function WallCarousel({ label, children }: { label: string; children: Rea
             aria-disabled={at.start}
             aria-label="Previous testimonial"
           >
-            <ChevronLeftIcon className="size-5" />
+            <ChevronLeftIcon aria-hidden className="size-5" />
           </button>
           <button
             type="button"
@@ -87,7 +87,7 @@ export function WallCarousel({ label, children }: { label: string; children: Rea
             aria-disabled={at.end}
             aria-label="Next testimonial"
           >
-            <ChevronRightIcon className="size-5" />
+            <ChevronRightIcon aria-hidden className="size-5" />
           </button>
         </div>
       ) : null}

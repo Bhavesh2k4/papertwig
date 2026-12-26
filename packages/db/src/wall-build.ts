@@ -222,7 +222,45 @@ async function buildWall(db: Db | Tx, where: SQL | undefined): Promise<BuiltWall
   };
 }
 
-type WallChoice = {
+/** What a card is made of, and that row as the card. Also the dashboard's (testimonial-wall.ts). */
+export const cardColumns = {
+  id: testimonial.id,
+  text: testimonial.text,
+  rating: testimonial.rating,
+  name: testimonial.authorName,
+  role: testimonial.authorRole,
+  handle: testimonial.authorHandle,
+  avatarType: testimonial.avatarType,
+  platform: testimonial.platform,
+  postUrl: testimonial.postUrl,
+  postedOn: testimonial.postedOn,
+  videoProvider: testimonial.videoProvider,
+  videoId: testimonial.videoId,
+};
+type CardRow = Pick<
+  typeof testimonial.$inferSelect,
+  Exclude<keyof typeof cardColumns, "name" | "role" | "handle">
+> & {
+  name: string;
+  role: string | null;
+  handle: string | null;
+};
+export const cardOf = (r: CardRow): WallCard => ({
+  id: r.id,
+  text: r.text,
+  rating: r.rating,
+  name: r.name,
+  role: r.role,
+  handle: r.handle,
+  avatar: r.avatarType,
+  post:
+    r.platform && r.postUrl && r.postedOn
+      ? { platform: r.platform, url: r.postUrl, postedOn: r.postedOn }
+      : null,
+  video: videoOf(r.videoProvider, r.videoId),
+});
+
+type WallPicks = {
   workspaceId: string;
   projectId: string;
   layout: WallSnapshot["layout"];
@@ -232,8 +270,8 @@ type WallChoice = {
   picked: string[];
 };
 
-/** The wall's choice among the project's approved testimonials, newest first. */
-async function wallCards(db: Db | Tx, wall: WallChoice): Promise<WallCard[]> {
+/** The wall's choice among the project's approved testimonials, newest first (core wallShows). */
+async function wallCards(db: Db | Tx, wall: WallPicks): Promise<WallCard[]> {
   const chosen: (SQL | undefined)[] = [];
   if (wall.pick === "hand") {
     if (wall.picked.length === 0) return [];
@@ -244,20 +282,7 @@ async function wallCards(db: Db | Tx, wall: WallChoice): Promise<WallCard[]> {
     if (wall.minRating !== null) chosen.push(gte(testimonial.rating, wall.minRating));
   }
   const rows = await db
-    .select({
-      id: testimonial.id,
-      text: testimonial.text,
-      rating: testimonial.rating,
-      name: testimonial.authorName,
-      role: testimonial.authorRole,
-      handle: testimonial.authorHandle,
-      avatarType: testimonial.avatarType,
-      platform: testimonial.platform,
-      postUrl: testimonial.postUrl,
-      postedOn: testimonial.postedOn,
-      videoProvider: testimonial.videoProvider,
-      videoId: testimonial.videoId,
-    })
+    .select(cardColumns)
     .from(testimonial)
     .where(
       and(
@@ -269,12 +294,5 @@ async function wallCards(db: Db | Tx, wall: WallChoice): Promise<WallCard[]> {
     )
     .orderBy(desc(testimonial.createdAt), desc(testimonial.id))
     .limit(wall.layout === "single" ? 1 : WALL_CARDS_MAX);
-  return rows.map(
-    ({ avatarType, platform, postUrl, postedOn, videoProvider, videoId, ...card }) => ({
-      ...card,
-      avatar: avatarType,
-      post: platform && postUrl && postedOn ? { platform, url: postUrl, postedOn } : null,
-      video: videoOf(videoProvider, videoId),
-    }),
-  );
+  return rows.map(cardOf);
 }
