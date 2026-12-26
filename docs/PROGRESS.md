@@ -42,9 +42,11 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
 ## Phase 10: the public board, 2026-12-26 (branch `feedback-board`)
 
 - Built: the board visitors see, picked live: Ideas, an idea's page, Roadmap, Changelog, a post, and
-  the drawer on customers' sites. Collect's picture of it follows. No migration or dependency.
+  the drawer on customers' sites. Collect's picture of it follows. No dependency.
 - Built: 1040px wide instead of 800; the drawer with 3 shorter posts, so its ideas are seen; the Roadmap
   and the Changelog as embeds, their code in Collect; a Settings line about "Made with papertwig".
+- Built: the Page tab: a logo, a colour, links, banners and a footer around the board, each optional
+  (DECISIONS). **Migration 0070** (`board.page`) runs at the next deploy.
 - Looked at in Chrome at 320, 390 and 1440px. **Not tested:** Safari, Firefox and a real phone.
 
 ## Phase 10: Feedback, 2026-12-26 (#133)

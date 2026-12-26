@@ -420,6 +420,12 @@ lands in that tool after sign-in.
   vote still needs opens under its row. An idea's page and a post are one frame too; the Roadmap is
   three columns of cards on the page. The drawer on a customer's site has the same frames and rows. The
   Roadmap and Changelog embeds are the same parts on white, with no heading: the site has its own.
+- The board's blocks (owner, 2026-12-26; `packages/ui/src/board-page.tsx`), only once added: a 32px logo
+  before the name; links in quiet words before the button, under the name on a phone; a banner as one
+  white frame with its picture, title, words and link (a button over and under the list, a word with ↗
+  beside it, where the frame is 240px, and under the list below 1024px); a footer over a line. The
+  owner's colour is on buttons, a voted box, the open tab's line and a banner's link, darkened until it
+  reads. In the dashboard a block is added with "+" and removed with "×".
 - Testimonial walls (Phase 8 slice 7) take any form theme's look, stars in its button colour. A card: stars (none for a
   post), the words, then photo or initials, name and role or handle; a post adds its
   platform's small mark, the date and "View on X ↗", never the platform's colours or
@@ -440,5 +446,5 @@ lands in that tool after sign-in.
   Pitcher blue (blue-700 text, blue-100 tint), the same tokens as the app
   (`packages/ui/tokens.css`). Inter for text, Bricolage Grotesque for headings.
 - Header: the wordmark and a small "Docs" tag. Code blocks wrap on phones.
-- Plain words, short pages, one task each. Examples use placeholders (`acme`, "Sam
+- Plain words, short pages, one task each. Examples use placeholders (`pitcher-forms`, `acorn-board`, "Sam
   Example", `example.com`), never real customers.
