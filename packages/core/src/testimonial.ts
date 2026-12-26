@@ -112,6 +112,9 @@ export const SubmitTestimonialFields = z.object({
     .default(""),
   /** The code that proved it is theirs (email-code.ts); an unconfirmed one sends "". */
   emailId: z.union([z.literal(""), z.uuid()], TESTIMONIAL_ERRORS.emailCode).default(""),
+  /** An invited customer's link (testimonial-invite.ts): the invite's id and its signature. */
+  invite: z.string().max(64).optional(),
+  inviteToken: z.string().max(128).optional(),
   /** The consent box; an unticked checkbox sends nothing. */
   consent: z.literal("yes", TESTIMONIAL_ERRORS.consent),
   /** Made once per page load, so a retry of the same testimonial is stored once. */

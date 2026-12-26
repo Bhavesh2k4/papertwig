@@ -72,6 +72,7 @@
     "./testimonial-collect": "./src/testimonial-collect.ts",
     "./testimonial-from-response": "./src/testimonial-from-response.ts",
     "./testimonial-import": "./src/testimonial-import.ts",
+    "./testimonial-invite": "./src/testimonial-invite.ts",
     "./testimonial-organise": "./src/testimonial-organise.ts",
     "./testimonial-post": "./src/testimonial-post.ts",
     "./testimonial-video": "./src/testimonial-video.ts",
