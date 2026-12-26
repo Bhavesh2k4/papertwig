@@ -463,6 +463,28 @@ checks the origin, rate limit, version, form password, plan and Turnstile, then 
 transaction. `POST /verify/code/check` takes a guess; five, or 10 minutes, end a code. The submit
 route looks up the confirmed row again. Rows are deleted a day later.
 
+**Continue with Google, for visitors** (core `google-email.ts`; Verify email and Collect on paid
+plans, feedback's votes and comments on every plan). Google returns only to registered addresses,
+never to a customer's domain, so a small window goes from the page's host (`GET /verify/google`,
+pages `lib/google-window.ts`) to the app (`/visitor/google`), to Google and back to the app
+(`/visitor/google/callback`, app `lib/visitor-google.ts`). The app posts a ticket with
+`postMessage`, to that page's origin only, and closes. The page sends it to its own host:
+`POST /verify/google`, `/testimonial/google` or `/feedback/google`. The first two write an
+`email_code` row that is confirmed already, so the submit routes check it as any other.
+
+- The ticket is sealed with `OUTBOX_KEY` (which both Workers hold) under a name of its own, lives 2
+  minutes, and works only on the host that asked and with the random number the page made for that
+  press. A replay by the same page only proves the same email again.
+- The browser that starts must be the one that comes back: `state` and the PKCE verifier are in a
+  sealed cookie on the app's host (`pt_visitor_google`, 10 minutes, that path only). Better Auth, its
+  session and its cookies take no part.
+- Only Gmail and Google Workspace (`hd`) addresses count. For any other, Google checked the inbox
+  once, when the account was made. Those visitors are sent back to the code or link.
+- We ask Google for the email only (`openid email`), and its tokens are dropped once it is read.
+- It can't answer where the page around an embed isolates its windows
+  (`Cross-Origin-Opener-Policy: same-origin`), nor in an app's built-in browser, which Google
+  refuses. The code or link always stays beside it.
+
 **Unfinished answers** (paid) stay in the visitor's `localStorage` for a week, for that version of
 the form, and are never sent to us before Submit.
 
@@ -675,7 +697,9 @@ is emailed through the outbox (`board.verify_email`). Opening it posts
 from the page (`/feedback/verify`, as the waitlist's), confirms the voter and all their
 waiting votes, sets the cookie and returns to the board. Each request from a browser not
 remembered waits for a new link, even for an address confirmed before (anyone could type
-it). Which ideas this browser voted for is kept in its localStorage, so the page makes no
+it). **Continue with Google** (above) in place of the email confirms the voter and sets the
+cookie at once (`lib/voter-google.ts`); the page then sends the vote or comment again. What waits
+under that address stays waiting, because anyone could have typed it. Which ideas this browser voted for is kept in its localStorage, so the page makes no
 query. The jobs Worker's hourly check run deletes votes still waiting after 30 days (later
 while their voter's latest link works), and voters never
 confirmed in that time with no idea and no vote left. Rotating `VOTER_KEY`
@@ -825,7 +849,7 @@ with the provider before it is kept, sealed; it only ever comes out in the jobs 
 refused unsent; Dodo's `GET /me` lists what a key may do, and one with any write, or bound to IP addresses, is
 refused. So is a test key outside localhost. While connected, on a paid plan and open, the page asks for the
 email the customer paid with: `POST /testimonial/code` and `/testimonial/code/check` (pages
-`lib/testimonial-code.ts`) work as Verify email does, and `/testimonial/submit` looks the confirmed row up again.
+`lib/testimonial-code.ts`) work as Verify email does, with `/testimonial/google` beside them, and `/testimonial/submit` looks the confirmed row up again.
 A `purchases.check` message (jobs `purchase-check.ts`, db `purchase-check.ts`; hourly, after such a
 testimonial and after a connect) takes four testimonials, waiting or approved, up to
 ten requests each: each email once, then those with a payment daily. A

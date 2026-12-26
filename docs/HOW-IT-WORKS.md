@@ -148,7 +148,10 @@ No plan limits how many emails go out in a month.
 - **Coming back:** on paid plans, answers not sent yet are still there for a week, in the same browser.
 - **Keys:** Enter goes on, and a choice's letter (A, B, C) picks it.
 - **Email questions:** a likely typo ("gmial.com") gets a "Did you mean" to press. With **Verify email**
-  on, the visitor types the 6-digit code we email them before going on. A testimonial made from
+  on, the visitor types their email, presses OK and types the 6-digit code we email them; or presses
+  **Continue with Google** below OK, which fills in and confirms the email and goes on to the next
+  question by itself (a form's last question still waits for Submit). Coming back to the question shows
+  the same choice, and a confirmed email needs no new code. A testimonial made from
   their response then says **Verified email** (not for responses from before migration 0068).
 - **Submit:** Turnstile checks for bots (invisible for most people). A double click or a
   replay stores one response. A filled honeypot is stored as spam and not counted.
@@ -272,7 +275,7 @@ Three tabs: **Testimonials**, **Collect** and **Walls**.
   A key that could change anything is refused. It is checked at once and says what it
   lacks. It is never shown again, only its last four letters. Members see that it is connected.
   - **The customer** then sees **Email you paid with** (optional) on the form. They type the 6-digit code
-    emailed to it (as Verify email's) before it is taken. An email left unconfirmed must be confirmed
+    emailed to it, or press **Continue with Google**, as for Verify email, before it is taken. An email left unconfirmed must be confirmed
     or cleared. Nobody but the team sees it, and the page never says whether that email has paid.
   - **The list** shows the email, and **Verified purchase**, or **Verified email** with "No payment found" or
     "Refunded or disputed" when there is one to say so. The wall shows only the mark, one of the two. Any payment counts, a guest's too, that wasn't refunded in full.

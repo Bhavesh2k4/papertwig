@@ -68,6 +68,16 @@ export default function Privacy() {
           address so that it can't invite you to the same page again.
         </p>
         <p>
+          <strong>If you vote or comment on a feedback board made with Papertwig:</strong> your
+          email, your vote or comment, and your name if you give it. Your email is never shown on
+          the board.
+        </p>
+        <p>
+          <strong>If you choose “Continue with Google” on a page made with Papertwig:</strong>{" "}
+          Google tells us your email address, and we keep only that, for the page you're on. It
+          doesn't make you a Papertwig account.
+        </p>
+        <p>
           <strong>If you join our own waitlist:</strong> your email address, and your name if you
           give it; your referral link, who invited you and how many friends you've invited; and when
           you joined and confirmed your email.
@@ -113,10 +123,12 @@ export default function Privacy() {
 
       <Section title="Cookies">
         <p>
-          papertwig.com sets one cookie, to keep you signed in. Forms on papertwig.link set a cookie
-          only to remember that you've unlocked a password-protected form, or to keep a form owner's
-          own visits out of their counts. Cloudflare Web Analytics counts visits to papertwig.com
-          without cookies. We use no advertising or tracking cookies.
+          papertwig.com sets one cookie to keep you signed in, and one for ten minutes at most while
+          you choose “Continue with Google” on a page made with Papertwig. Pages on papertwig.link
+          set a cookie only to remember that you've unlocked a password-protected form, to remember
+          that you've confirmed your email on a feedback board, or to keep a form owner's own visits
+          out of their counts. Cloudflare Web Analytics counts visits to papertwig.com without
+          cookies. We use no advertising or tracking cookies.
         </p>
         <p>
           Some forms keep answers you haven't sent yet in your own browser, for up to a week, so you

@@ -2,6 +2,22 @@
 
 Newest first. Format: date, decision, why, what would make us change it.
 
+## 2026-12-26: "Continue with Google" for visitors (Phase 10)
+
+- **Owner:** beside the codes and links, never in their place, to send fewer emails. On **every plan**
+  for feedback's votes and comments, where it makes voting easier. **Paid only** for Collect and a
+  form's Verify email, as those are paid features. **Not for the waitlist:** its email carries the
+  person's own link to their place and invites, so it is sent anyway.
+- One window through the app's address, because Google returns only to registered addresses and ours
+  include customers' domains. Tried first in Chrome from a form embedded on another site, through
+  Google's own page: the answer comes back.
+- Only addresses Google can vouch for (Gmail and Workspace), as Google's own guidance says.
+- Proving an address does not let through a vote or comment already waiting under it: somebody else may
+  have typed it, and it would show as theirs. The emailed link still does, as it says what it confirms.
+- No package, no database change, no new secret. What would change it: Google starting to enforce the
+  header it only reports on today (`Cross-Origin-Opener-Policy`), which would cut the window off from
+  the page. Visitors would then see "use your email instead", and we would need another way back.
+
 ## 2026-12-26: Testimonials, what this round adds (Phase 10)
 
 - **Owner's picks, live, from three versions:** the list as cards in three columns, and version 2, a

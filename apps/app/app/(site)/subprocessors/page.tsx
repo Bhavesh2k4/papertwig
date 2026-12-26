@@ -29,7 +29,7 @@ const PROVIDERS = [
   },
   {
     name: "Google",
-    what: "Signs you in, only if you choose “Continue with Google”",
+    what: "Confirms your email, here or on a page made with Papertwig, only if you choose “Continue with Google”",
     where: "Worldwide",
   },
 ] as const;

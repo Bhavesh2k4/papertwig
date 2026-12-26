@@ -60,8 +60,10 @@ Local values (never reused anywhere else):
   always-pass test keys, for the local build and e2e (the widget then loads from
   Cloudflare, so e2e needs the network). `pnpm dev` sets them itself.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a Google OAuth client with the
-  redirect URI `http://localhost:5173/api/auth/callback/google` (any placeholder works if
-  you only use email links).
+  redirect URIs `http://localhost:5173/api/auth/callback/google` (sign-in) and
+  `http://localhost:5173/visitor/google/callback` (visitors on published pages); any
+  placeholder works if you only use emailed links and codes. Each environment's client
+  needs both, on that environment's `BETTER_AUTH_URL`.
 - `RESEND_API_KEY` (a placeholder makes every email fail as permanent, which is fine
   unless you need a real inbox).
 - Billing (optional; leave all six blank and paid plans show as not on sale):

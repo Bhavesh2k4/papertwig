@@ -39,7 +39,7 @@ background after its command ends and can hold a port `pnpm dev` needs: stop it 
 item, until the owner says it is done), 11 templates, 12 launch (with the old Phase 9's
 checks). Older notes below that say "Phase 9" mean the old one (UI, checks and docs).
 
-## Phase 10: Testimonials, 2026-12-26 (under way, branch `testimonials-revamp`, not pushed)
+## Phase 10: Testimonials, 2026-12-26 (branch `testimonials-revamp`)
 
 - Built, picked live by the owner: the list (cards or a row each, 24 a page, "Add" in side panels) and
   Collect (the form's words, questions, theme and logo beside the page itself) and Walls (a list, and a
@@ -75,9 +75,13 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
   0069**, one check). No dependency. Responses from before 0068 get no mark.
 - Known: a browser draws a platform's card only once it is on screen, so it swaps in as the visitor reaches it. On
   a wall of 21 with 14 posts on X, two cards changed column while scrolling through.
-- Next: "Continue with Google" beside the codes and links (owner, 2026-12-26; needs a plan), then the
-  Feedback screens.
-- Looked at at 390px and 1440px. `pnpm test` 2,889, `pnpm test:db` 818, the full `pnpm e2e` (238) and
+- Built: "Continue with Google" for visitors, beside the codes and links: feedback's votes and comments on
+  every plan, Collect's email and a form's Verify email on paid ones. No migration, dependency or new
+  setting. **To do before it works anywhere:** add `<BETTER_AUTH_URL>/visitor/google/callback` to each
+  environment's Google client (COMMANDS). **Not tested:** choosing a real Google account (the tests go as
+  far as Google's page and stand in for its answer), Safari, Firefox, and a real phone.
+- Next: the Feedback screens.
+- Looked at at 390px and 1440px. `pnpm test` 2,921, `pnpm test:db` 823, the full `pnpm e2e` (242) and
   `pnpm build` passed.
 
 ## Phase 10: a form's Build tab, 2026-12-26
