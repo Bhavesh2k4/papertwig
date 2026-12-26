@@ -124,6 +124,7 @@ have `updated_at`. Every table below carries `workspace_id` except `billing_even
 | `changelog_post_idea` | Slice 7: workspace_id, post_id and idea_id (both within the workspace, cascade); primary key (post_id, idea_id); at most 20 a post (core); only the post's board's public ideas are saved |
 | `changelog_notice` | Slice 7: workspace_id, post_id and voter_id (both within the workspace, cascade), sent_at; primary key (post_id, voter_id): a voter is emailed once per post |
 | `testimonial` | Phase 8 slice 1: workspace_id, project_id (within the workspace, cascade), rating (1 to 5), text (1 to 2,000 characters), author_name (1 to 80), author_role (optional, up to 100), avatar_type (PNG, JPEG or WebP) and avatar_size (both or neither; up to 1 MB; not counted in file storage), status (pending, approved, rejected, or over_quota: a visitor's, hidden past the plan's until there is room; only approved ones are ever public, slice 7; slice 3's queue sets approved and rejected, either way), consent_at (required, a check), submit_key (unique per project: a retried submit is stored once); avatar in R2 at `w/<workspace>/t/<project>/<id>`; every row counts toward the plan's testimonials. Slice 2: source (form, manual, import), consent_by (the user who ticked the owner's permission box; set exactly when the source is not the form, a check; no foreign key, so it outlives the member). Slice 4: tags (text array, at most 10, a check; cleaned and checked by core `testimonial-organise.ts`; never public). Slice 5b: source `response` (a form response the person gave permission in; consent_by null like the form's, consent_at the response's time, submit_key the response's id). Slice 6: source `social` (a post added by hand): rating always null for these, optional for `response` (Phase 10) and required for the rest (a check), platform (x, linkedin, reddit, bluesky, threads, producthunt), post_url (on that platform's own host, up to 500 characters, unique per project), posted_on (a date) and author_handle (optional, up to 60), all set only for a post (checks). Slice 8: video_provider (youtube, loom) and video_id (11 of `A–Z a–z 0–9 _ -` for YouTube, 32 lower-case hex for Loom), both or neither (checks); never the link given. Phase 10: post_version (a read post's fingerprint on its platform, Bluesky's `cid`; set makes it Verified), post_checked_at (its last look; both or neither, a check) post_gone (deleted, changed or hidden since: on no wall) and post_card_height (LinkedIn's own card as its owner set it, 180 to 900, LinkedIn only, a check; null shows ours). "Verified purchase" (Phase 10): author_email (the form's only, lower case; confirmed by code, never public), purchase (paid, refunded, none; null until asked), purchase_id (the payment found) and purchase_checked_at |
+| `testimonial_invite` | Phase 10: a customer asked by email for a testimonial: workspace_id, project_id (cascade), email (lower case, a check; unique per project), message (the owner's, 1 to 1,000 characters), created_at, queued_at (when an email to them was last given to the queue: what the daily limits count), sent_at, reminded_at, replied_at, unsubscribed_at (kept, so they are never asked again), failed_at (the address refused it) |
 | `payment_connection` | Phase 10: workspace_id, project_id (unique, cascade), provider (stripe, dodo), secret (the owner's read-only key, sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the row's id), key_end (its last four letters), refused_at (since when the provider refuses it), retry_at |
 | `testimonial_wall` | Phase 8 slice 7: workspace_id, project_id (within the workspace, cascade), name (1 to 60), slug (unique per project; lower-case letters, numbers and hyphens, up to 40), layout (masonry, carousel, single), pick (all, filter, hand), tags (any of these, at most 10) and min_rating (1 to 5) for `filter`, picked (testimonial ids, at most 100) for `hand`, theme (plain or one of the form themes; a new theme needs a migration for the check, last 0060), sites (who may frame its embed, at most 20; none means any site), snapshot_queued_at (a rebuild waiting, as the board's), created_at, updated_at; at most 20 a project (core `WALLS_PER_PROJECT`, counted under the project's lock); no plan limit |
 | `webhook_endpoint` | workspace_id, url, secret (sealed with `WEBHOOK_ENCRYPTION_KEY`, bound to the endpoint id), active, events (text[], at least one of core `WEBHOOK_EVENTS`; new endpoints all five, those made before Phase 7 slice 10 `form.response.created` only) |
@@ -807,6 +808,17 @@ origin, paid plan, type by its bytes, metadata removed) to the project's avatar 
 old one deleted, and is public at `/files/logo/<id>` on the project's host. The page shows it
 only while the plan has the `logo` feature.
 
+**Invites** (Phase 10, paid; core `testimonial-invite.ts`, db `testimonial-invite.ts`,
+`testimonial-invite-send.ts` and `public-invite.ts`, jobs `testimonial-invite.ts`). The dashboard only adds
+rows. `invites.check` (hourly, and right after an add) takes what is due under one lock: at most
+`INVITE_EMAILS_PER_DAY` in 24 hours for everyone and 20 for a workspace, those who sent the fewest first,
+only where the page is on and the plan has invites. It sets `queued_at` and writes a `testimonial.invite`
+outbox row each; that job reads the invite again, sends, and sets `sent_at` or `reminded_at`. An invite
+whose job failed for good is due again a day later. Links carry the invite's id and `VOTER_KEY`'s signature
+of it (core `signed-id.ts`), one purpose for the page and another for unsubscribing. On submit the
+signature is checked again: the invite's own address then needs no code, and it is marked replied (also by
+the same address confirmed with a code).
+
 **Verified purchase** (Phase 10, paid; core `purchase.ts`, `stripe-purchase.ts` and `dodo-purchase.ts`). The
 owner pastes a Stripe restricted key or a Dodo Payments API key on Collect (`collect/payment-actions.ts`, app `lib/connect-payments.ts`). It is tried
 with the provider before it is kept, sealed; it only ever comes out in the jobs Worker. A Stripe secret key is
@@ -1166,8 +1178,8 @@ not secret), `APP_URL` (jobs and pages, not secret; the app's origin for email l
 the form badge's link), `FILE_LINK_KEY` (app and pages, secret), `SELF_VISIT_KEY` (app and
 pages, secret; the owner's "open the live page" links and own-visit cookie), `VOTER_KEY`
 (pages and jobs, secret, the same value; the feedback board's voter cookie and the
-unsubscribe links), `VOTE_REBUILD_SECONDS` (pages, not
-secret; in its config), `CHECK_EVERY_MINUTES` and `HELD_EMAILS_PER_HOUR` (jobs, not secret;
+unsubscribe links, and testimonial invites' links), `VOTE_REBUILD_SECONDS` (pages, not
+secret; in its config), `CHECK_EVERY_MINUTES`, `HELD_EMAILS_PER_HOUR` and `INVITE_EMAILS_PER_DAY` (jobs, not secret;
 in its config), `TURNSTILE_SITE_KEY` (pages, not
 secret) and `TURNSTILE_SECRET_KEY` (pages, secret), `CLOUDFLARE_ACCOUNT_ID`,
 `CLOUDFLARE_API_TOKEN`. Local values live in one git-ignored file, `secrets/.env`,

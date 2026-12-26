@@ -21,6 +21,7 @@ sends twice.
 | Email on every response | New response to *form name* | Each response, if **Every response** (a waitlist: **Every signup**) is on in the form's Settings › Emails (off at first), up to 100 responses to it in an hour and the plan's responses in the month | The workspace's owners | Starter, Pro |
 | Thank-you | The owner's, at first Thanks for your response to *form name* | Each response, if it is on for the form (not waitlists), at most once a day per address and 100 an hour per form; never to a known throwaway address. From "*project or chosen name* via Papertwig"; replies go to the owner or the member they picked | The address typed in the form's Email question | Starter, Pro |
 | Code for an email question | *code* is your code for *form name* | A visitor reaches an Email question with **Verify email** on and goes on, or gives **Email you paid with** on a testimonial page (then *form name* is the project's); at most every 30 seconds and five an hour to an address, 1,000 an hour for a form or page. The code works for 10 minutes | The address they typed | Starter, Pro |
+| Testimonial invite, and one reminder | Would you leave *project* a testimonial? (the reminder: Reminder: would you leave…) | The owner or a member invites customers under Testimonials › Invites; the reminder 5 days later, if they have not replied. At most 20 a day for a workspace and 30 for all customers together (`INVITE_EMAILS_PER_DAY`); the rest wait. From "*project* via Papertwig"; replies go to the owner. One-click unsubscribe | The customers they typed in | Starter, Pro |
 | Responses at 80% or 100% | You’ve used 80% of this month’s responses, or You’ve reached this month’s responses | Once a month each, checked hourly | The workspace's owners | Every |
 | Forms closed | Your forms stopped accepting responses | Once, when the account has as many extra responses as its plan takes, checked hourly | The workspace's owners | Every |
 
@@ -256,6 +257,14 @@ Three tabs: **Testimonials**, **Collect** and **Walls**.
   is now for signed-in people only, it comes off every wall, the owners get an email, and the list shows
   why, with those first under Approved. If it comes back as it was, so does the testimonial. When
   the platform doesn't answer, nothing changes. An edit on X isn't noticed; X's card shows the new words.
+- **Invites** (Starter and Pro; owner and members): **Invite customers** takes pasted addresses, in any shape, and
+  a message to look over; a tick says they are customers. Each gets an email with a link of their own to
+  the testimonial page, and one reminder after 5 days without a reply.
+  - **The list** says for each: Waiting to send, Sent, Reminded, Replied, Unsubscribed or Not delivered. One
+    that never went out can be removed; one that did stays, so its links work.
+  - An address is invited once per project. Up to 200 can wait. None go out while the testimonial page is off.
+  - Their link proves the inbox is theirs, so **Email you paid with** is filled in and needs no code.
+  - The message can't have links: the email comes from our address.
 - **Verified purchase** (Starter and Pro): on Collect the owner presses **Connect**, picks **Stripe** or
   **Dodo Payments**, makes a key there with the three steps shown, and pastes it. One provider a project.
   A key that could change anything is refused. It is checked at once and says what it

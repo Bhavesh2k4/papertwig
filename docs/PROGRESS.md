@@ -65,10 +65,14 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
   tried on our own test-mode account (reads only). **Not tested:** a real Stripe account or key, a Dodo key
   that only reads, the check on Cloudflare, and either email sent for real.
 - Built: a form response without a 5-star rating can become a testimonial. **Migration 0066** (one check).
+- Built: invites by email (paid): the Invites tab, the email and its reminder, the customer's own link, and
+  unsubscribing. **Migration 0067** (`testimonial_invite`) runs at the next deploy with 0066. One new setting,
+  `INVITE_EMAILS_PER_DAY` (30, in the jobs Worker's config); no secret or dependency. **Not tested:** either
+  email sent for real, and the hourly run on Cloudflare.
 - Known: a browser draws a platform's card only once it is on screen, so it swaps in as the visitor reaches it. On
   a wall of 21 with 14 posts on X, two cards changed column while scrolling through.
-- Next: invites by email.
-- Looked at at 390px and 1440px. `pnpm test` 2,865, `pnpm test:db` 806 and the testimonial, wall and
+- Next: the Feedback screens.
+- Looked at at 390px and 1440px. `pnpm test` 2,889, `pnpm test:db` 818 and the testimonial, wall and
   verified purchase browser tests (23) passed. **Not run yet:** the full `pnpm e2e` and `pnpm build`.
 
 ## Phase 10: a form's Build tab, 2026-12-26

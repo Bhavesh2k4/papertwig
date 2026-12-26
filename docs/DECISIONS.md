@@ -73,6 +73,15 @@ Newest first. Format: date, decision, why, what would make us change it.
 - **A response needs no stars to become a testimonial** (owner). Replaces "the rating only from a 5-star
   rating answer" (2026-12-22) where there is none: it then shows no stars, as a post does. The stars are
   still never typed in by the owner.
+- **Invites go out a few a day:** 20 for a workspace, 30 for everyone (`INVITE_EMAILS_PER_DAY`). Resend's free
+  plan sends 100 a day for all of Papertwig, sign-in links included. Not a plan's limit, so "no plan limits
+  emails" (2026-12-24) stands. Change if: we pay for email.
+- One reminder, 5 days later. An address is asked once per project, and one that unsubscribed never again,
+  so an invite that went out can't be removed.
+- The owner ticks that they are customers, and the message can't have links: it is sent from our address to
+  people who never signed up with us.
+- **An invite's link proves the inbox,** as a code would, so its customer types none. Any other address does.
+- Invites have a tab of their own, not a setting on Collect: it is a list that is looked at again.
 
 ## 2026-12-26: Every question type gone through, and the loading screen (Phase 10)
 

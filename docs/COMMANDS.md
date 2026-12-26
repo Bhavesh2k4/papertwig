@@ -271,7 +271,8 @@ hour. Once paying Neon for more time is worth it, lower it (10 brings back the o
 error and read as 60. Nothing in `secrets/` changes. In the same file,
 `HELD_EMAILS_PER_HOUR` (`bindings.text("2")`, 0 to 1000) is how many unlocked signups'
 confirmation emails go out an hour, for all customers together: 2 is about 50 a day, half of
-Resend's free 100. Raise it when our email plan allows more. To try a run locally with
+Resend's free 100. Raise it when our email plan allows more. `INVITE_EMAILS_PER_DAY`
+(`bindings.text("30")`, 0 to 1000) is the same for testimonial invites, in 24 hours. To try a run locally with
 `pnpm --filter @papertwig/jobs dev`, post to the Local Explorer:
 
 ```sh
