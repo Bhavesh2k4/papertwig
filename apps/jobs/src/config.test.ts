@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { RESPONSE_DIGEST_CRON } from "@papertwig/core";
 import { describe, expect, it } from "vitest";
-import { parseCheckEvery, parseHeldEmails } from "./schedule.ts";
+import { parseCheckEvery, parseEmailCount } from "./schedule.ts";
 
 // The Cloudflare Vite plugin refuses to serve cloudflare.config.ts and every file it
 // imports, so a module both the config and the Worker import breaks `vite dev` ("Failed to
@@ -21,12 +21,18 @@ describe("cloudflare.config.ts", () => {
     expect(parseCheckEvery(set?.[1])).not.toBeNull();
   });
 
-  it("sets HELD_EMAILS_PER_HOUR to a value the Worker accepts, within Resend's free day", () => {
-    const set = config.match(/HELD_EMAILS_PER_HOUR: bindings\.text\("([^"]*)"\)/);
-    const hourly = parseHeldEmails(set?.[1]);
-    expect(hourly).not.toBeNull();
-    // 100 a day for every email we send; half of it at most for ones held back.
-    expect(Number(hourly) * 24).toBeLessThanOrEqual(50);
+  it("sets the email counts to values the Worker accepts, within Resend's free day", () => {
+    const count = (name: string) => {
+      const set = config.match(new RegExp(`${name}: bindings\\.text\\("([^"]*)"\\)`));
+      const value = parseEmailCount(set?.[1]);
+      expect(value, name).not.toBeNull();
+      return Number(value);
+    };
+    // 100 a day for every email we send: at most half of it for ones held back, and room left
+    // for sign-in links with the invites on top.
+    const held = count("HELD_EMAILS_PER_HOUR") * 24;
+    expect(held).toBeLessThanOrEqual(50);
+    expect(held + count("INVITE_EMAILS_PER_DAY")).toBeLessThanOrEqual(80);
   });
 
   it("imports only modules the Worker does not load", () => {

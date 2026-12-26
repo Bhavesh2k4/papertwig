@@ -23,10 +23,11 @@ export function parseCheckEvery(raw: string | undefined): number | null {
 }
 
 /**
- * HELD_EMAILS_PER_HOUR (the Worker's setting): how many unlocked signups' confirmation emails
- * go out an hour, for all customers together; null when it isn't a whole number up to 1000.
+ * HELD_EMAILS_PER_HOUR and INVITE_EMAILS_PER_DAY (the Worker's settings): how many unlocked
+ * signups' confirmation emails go out an hour, and how many testimonial invites a day, for all
+ * customers together; null when it isn't a whole number up to 1000.
  */
-export function parseHeldEmails(raw: string | undefined): number | null {
+export function parseEmailCount(raw: string | undefined): number | null {
   if (!raw || !/^\d{1,4}$/.test(raw)) return null;
   const n = Number(raw);
   return n <= 1000 ? n : null;

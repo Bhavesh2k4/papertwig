@@ -18,5 +18,6 @@ export {
   sendEmailBatch,
 } from "./send.ts";
 export { shippedEmail, unsubscribeHeaders } from "./shipped.ts";
+export { testimonialInviteEmail } from "./testimonial-invite.ts";
 export { viewsNoticeEmail } from "./views-notice.ts";
 export { waitlistVerifyEmail } from "./waitlist-verify.ts";

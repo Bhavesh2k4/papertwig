@@ -32,6 +32,7 @@ import {
   PaymentsRefusedPayload,
   type PURCHASES_CHECK,
 } from "@papertwig/core/purchase";
+import type { INVITES_CHECK } from "@papertwig/core/testimonial-invite";
 import { PostsGonePayload } from "@papertwig/core/testimonial-post";
 import {
   ResponsesNoticePayload,
@@ -81,6 +82,7 @@ import { type FeedbackDigestDeps, feedbackDigestHandlers } from "./feedback-dige
 import type { POSTS_CHECK } from "./post-check.ts";
 import { type ResponseEmailDeps, responseEmailHandlers } from "./response-emails.ts";
 import { logSendFailure } from "./send-failure.ts";
+import { type TestimonialInviteDeps, testimonialInviteHandlers } from "./testimonial-invite.ts";
 
 type Send = (
   message: { from: string; to: string } & EmailContent,
@@ -157,6 +159,7 @@ export type Later = (
     | typeof WEBHOOKS_SEND
     | typeof POSTS_CHECK
     | typeof PURCHASES_CHECK
+    | typeof INVITES_CHECK
     | PositionsNudge
     | ReleaseTask,
   delaySeconds: number,
@@ -200,6 +203,8 @@ export function createHandlers(deps: {
   advanceDigest: FeedbackDigestDeps["advanceDigest"];
   queueDigest: FeedbackDigestDeps["queueDigest"];
   pagesSite: FeedbackDigestDeps["pagesSite"];
+  takeInvite: TestimonialInviteDeps["takeInvite"];
+  inviteSent: TestimonialInviteDeps["inviteSent"];
 }): OutboxHandlers {
   /** One email to each of the workspace's owners; `kind`, the job and the owner make its key. */
   const emailOwners = async (
@@ -230,6 +235,7 @@ export function createHandlers(deps: {
     ...responseEmailHandlers(deps),
     ...changelogNoticeHandlers(deps),
     ...feedbackDigestHandlers(deps),
+    ...testimonialInviteHandlers(deps),
     // Copies whatever version is live now, so a late, repeated or out-of-order job still
     // writes the right thing. The form stays locked until the outbox transaction commits,
     // after the write (see readSnapshotSource).

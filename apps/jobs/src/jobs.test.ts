@@ -70,6 +70,8 @@ const deps = {
   advanceDigest: async () => {},
   queueDigest: async () => "0190a000-0000-7000-8000-0000000000fd",
   pagesSite: () => ({ protocol: "https:" as const, hostSuffix: ".papertwig.test" }),
+  takeInvite: async () => null,
+  inviteSent: async () => {},
 };
 
 const link = { email: "person@example.test", url: "https://app.example/verify?token=t0k3n" };
@@ -499,6 +501,8 @@ describe("snapshot handlers", () => {
       advanceDigest: deps.advanceDigest,
       queueDigest: deps.queueDigest,
       pagesSite: deps.pagesSite,
+      takeInvite: deps.takeInvite,
+      inviteSent: deps.inviteSent,
     });
     const at = (topic: OutboxJob["topic"], payload: unknown, workspaceId: string | null = ws) =>
       handlers[topic]({ ...job(payload), topic, workspaceId }, tx);

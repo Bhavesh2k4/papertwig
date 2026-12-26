@@ -21,6 +21,7 @@ import { digestWeekOf } from "@papertwig/core/feedback-digest";
 import { ROLLUP_MINUTE } from "@papertwig/core/form-events";
 import { type PagesSite, parsePagesUrl } from "@papertwig/core/pages-url";
 import { PURCHASES_CHECK } from "@papertwig/core/purchase";
+import { INVITES_CHECK } from "@papertwig/core/testimonial-invite";
 import { importVoterKey } from "@papertwig/core/vote";
 import { customersToCheck, markChecked, subscriptionsToCheck } from "@papertwig/db/billing";
 import { takeBoardForSnapshot } from "@papertwig/db/board-build";
@@ -61,6 +62,7 @@ import {
 import { queueResponsesNotices } from "@papertwig/db/responses-notice";
 import { saveDailyStats, saveWallViews } from "@papertwig/db/stats-rollup";
 import { postsToCheck, savePostChecks } from "@papertwig/db/testimonial-check";
+import { inviteSent, queueInvites, takeInvite } from "@papertwig/db/testimonial-invite-send";
 import {
   accountsToReleaseTestimonials,
   releaseTestimonials,
@@ -97,10 +99,11 @@ import {
   isCheckRun,
   isHourlyRun,
   parseCheckEvery,
-  parseHeldEmails,
+  parseEmailCount,
   wakeDelays,
 } from "./schedule.ts";
 import { rollUpFormStats } from "./stats-rollup.ts";
+import { sendInvites } from "./testimonial-invite.ts";
 import { sendDueWebhooks } from "./webhook-send.ts";
 
 // The regular checks (schedule.ts) run every CHECK_EVERY_MINUTES, an hour unless set
@@ -138,7 +141,11 @@ const PostsCheckTask = z.object({ task: z.literal("posts.check") });
 // Payments behind testimonials (Phase 10; purchase-check.ts): each hour, and when one is sent
 // or a key is added.
 const PurchasesCheckTask = z.object({ task: z.literal("purchases.check") });
+// Invites to leave a testimonial (Phase 10; testimonial-invite.ts): each hour, and when some
+// are added.
+const InvitesCheckTask = z.object({ task: z.literal("invites.check") });
 const Task = z.discriminatedUnion("task", [
+  InvitesCheckTask,
   PostsCheckTask,
   PurchasesCheckTask,
   BillingCheckTask,
@@ -266,6 +273,8 @@ export default {
       queueDigest: async (tx, workspaceId, payload) =>
         (await insertResolvedOutbox(workspaceId, tx, key, "board.digest", payload)).id,
       pagesSite,
+      takeInvite,
+      inviteSent,
     });
     // Webhook sends, positions and releases run once per batch, however many of their messages
     // it has.
@@ -285,6 +294,8 @@ export default {
         else if (name === "posts.check") await runPostsCheck(db, key, pending.add);
         else if (name === "purchases.check") {
           if (first(name)) await runPurchasesCheck(db, key, pending.add);
+        } else if (name === "invites.check") {
+          if (first(name)) await runInvites(db, key, pending.add);
         } else if (name === "limits.release") {
           if (first(name)) await releaseHeldBack(db, pending.add);
           if (task.data.emails && first("held emails")) await queueHeldEmails(db, key, pending.add);
@@ -351,6 +362,7 @@ export default {
     if (isHourlyRun(at)) {
       await queueTask(POSTS_CHECK);
       await queueTask(PURCHASES_CHECK);
+      await queueTask(INVITES_CHECK);
     }
     // Last, so a webhook failure (such as a missing key) never holds up the tasks above.
     await withDb(env.HYPERDRIVE, waitUntil, (db) => sendWebhooks(db, pending.add, isHourlyRun(at)));
@@ -396,7 +408,7 @@ function pagesSite(): PagesSite {
   return site;
 }
 
-// The billing, domain, posts or purchases check's turn, or a release's: a queue message. A failed send is
+// The billing, domain, posts, purchases or invites check's turn, or a release's: a queue message. A failed send is
 // logged; the next check run makes up for it.
 async function queueTask(
   task:
@@ -404,6 +416,7 @@ async function queueTask(
     | z.infer<typeof DomainCheckTask>
     | z.infer<typeof PostsCheckTask>
     | z.infer<typeof PurchasesCheckTask>
+    | z.infer<typeof InvitesCheckTask>
     | ReleaseTask,
 ): Promise<void> {
   try {
@@ -423,11 +436,11 @@ function checkEvery(): number {
   return 60;
 }
 
-/** HELD_EMAILS_PER_HOUR (schedule.ts); none, logged, when it isn't a number. */
-function heldEmailsPerHour(): number {
-  const most = parseHeldEmails(env.HELD_EMAILS_PER_HOUR);
+/** A setting that counts emails (schedule.ts); none, logged, when it isn't a number. */
+function emailCount(name: "HELD_EMAILS_PER_HOUR" | "INVITE_EMAILS_PER_DAY"): number {
+  const most = parseEmailCount(env[name]);
   if (most !== null) return most;
-  log.error("jobs.env", { error: "HELD_EMAILS_PER_HOUR must be a whole number up to 1000" });
+  log.error("jobs.env", { error: `${name} must be a whole number up to 1000` });
   return 0;
 }
 
@@ -454,7 +467,7 @@ function queueHeldEmails(db: Db, key: CryptoKey, later: Later): Promise<void> {
       sendHeldEmail: (userId) => sendHeldEmail(db, key, pagesSite(), userId, now),
       later,
     },
-    heldEmailsPerHour(),
+    emailCount("HELD_EMAILS_PER_HOUR"),
   );
 }
 
@@ -572,6 +585,15 @@ async function runPurchasesCheck(db: Db, key: CryptoKey, later: Later): Promise<
     save: (one, found) => savePurchase(db, key, one, found, now),
     failed: (id, problem) => paymentsFailed(db, key, id, problem, now),
     dropRefused: () => dropRefusedPurchases(db, key, now),
+    later,
+  });
+}
+
+/** Testimonial invites that are due, within the day's. */
+function runInvites(db: Db, key: CryptoKey, later: Later): Promise<void> {
+  const perDay = emailCount("INVITE_EMAILS_PER_DAY");
+  return sendInvites({
+    queue: (limit) => queueInvites(db, key, { now: new Date(), perDay, limit }),
     later,
   });
 }
