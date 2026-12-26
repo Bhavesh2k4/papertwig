@@ -69,9 +69,14 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
   unsubscribing. **Migration 0067** (`testimonial_invite`) runs at the next deploy with 0066. One new setting,
   `INVITE_EMAILS_PER_DAY` (30, in the jobs Worker's config); no secret or dependency. **Not tested:** either
   email sent for real, and the hourly run on Cloudflare.
+- Built: several answers of a response can be a testimonial's words; "Verified email" for an address its
+  writer proved, from a form's Verify email, Collect or an invite (**migration 0068**: `submission.proved_email`,
+  and the check on `testimonial.author_email`); and three wall layouts, Rows, Spotlight and List (**migration
+  0069**, one check). No dependency. Responses from before 0068 get no mark.
 - Known: a browser draws a platform's card only once it is on screen, so it swaps in as the visitor reaches it. On
   a wall of 21 with 14 posts on X, two cards changed column while scrolling through.
-- Next: the Feedback screens.
+- Next: "Continue with Google" beside the codes and links (owner, 2026-12-26; needs a plan), then the
+  Feedback screens.
 - Looked at at 390px and 1440px. `pnpm test` 2,889, `pnpm test:db` 818, the full `pnpm e2e` (238) and
   `pnpm build` passed.
 

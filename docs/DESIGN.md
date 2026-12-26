@@ -397,7 +397,10 @@ lands in that tool after sign-in.
   layout. Wall: CSS columns, by the wall's own width (one, two from 592px, three from 976px: a
   640px and a 1024px window). Carousel: a snapping
   row that scrolls by touch, keys or Previous and Next, never by itself, no motion with
-  reduced motion. Single: one centred card. A video (slice 8) comes first: a 16:9 muted
+  reduced motion. Rows (Phase 10): moving, so it has a Stop button, stops under the pointer and with the
+  focus, and scrolls by hand with reduced motion. Spotlight: the first across the top, its words 28px, smaller
+  past 160 and 400 characters. List: no cards, hairlines between. These three draw a post in our card, never
+  the platform's. Single: one centred card. A video (slice 8) comes first: a 16:9 muted
   panel with a round primary play button, "Play video" and "on YouTube", the player in
   its place once pressed, and a quiet "Watch on YouTube ↗" below. No thumbnail.
 

@@ -2,6 +2,7 @@
 
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Children, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { ROUND_BUTTON } from "./round-button";
 
 // A carousel wall (Phase 8 slice 7): one row that scrolls sideways, snapping to each card,
 // with Previous and Next buttons. Swipe and the keyboard work too (the row takes focus and
@@ -10,9 +11,6 @@ import { Children, type ReactNode, useCallback, useEffect, useRef, useState } fr
 // either end a button is marked unavailable rather than disabled, so it keeps focus. The row
 // is `relative`, so the cards' screen-reader text (absolutely placed) stays inside it
 // rather than widening the page.
-
-const BUTTON =
-  "grid size-11 shrink-0 place-items-center rounded-full border border-border bg-card text-card-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-disabled:cursor-default aria-disabled:opacity-40";
 
 export function WallCarousel({ label, children }: { label: string; children: ReactNode }) {
   const row = useRef<HTMLUListElement>(null);
@@ -73,7 +71,7 @@ export function WallCarousel({ label, children }: { label: string; children: Rea
         <div className="flex justify-end gap-2">
           <button
             type="button"
-            className={BUTTON}
+            className={ROUND_BUTTON}
             onClick={() => !at.start && move(-1)}
             aria-disabled={at.start}
             aria-label="Previous testimonial"
@@ -82,7 +80,7 @@ export function WallCarousel({ label, children }: { label: string; children: Rea
           </button>
           <button
             type="button"
-            className={BUTTON}
+            className={ROUND_BUTTON}
             onClick={() => !at.end && move(1)}
             aria-disabled={at.end}
             aria-label="Next testimonial"

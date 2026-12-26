@@ -286,6 +286,61 @@ test("a carousel embedded on another site works by keyboard; a single wall shows
   await expect(visitor.getByTestId("wall-card")).toContainText("Alan");
 });
 
+test("rows move until stopped, and stand still for those who ask; spotlight and list show all", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  const slug = await newProject(page);
+  await seed(
+    slug,
+    ["Ada", "Grace", "Linus", "Rosa", "Alan", "Edith", "Mary", "Tim"].map((name) => ({
+      name,
+      rating: 5,
+    })),
+  );
+  const embed = `http://${slug}.localhost:4302/embed/testimonials/home`;
+  await newWall(page, slug, "Home");
+  await saves(page, () => pickRadio(page, "Rows"));
+
+  const visitor = await browser.newPage({ viewport: PHONE });
+  await visitor.goto(embed);
+  const lists = visitor.getByRole("list", { name: /^Testimonials, row/ });
+  await expect(lists).toHaveCount(2);
+  // The loop's copies are for the eye only: four in each row, once.
+  await expect(lists.getByRole("listitem")).toHaveCount(8);
+  // An embed is the cards alone, without the page's heading.
+  await expect(visitor.getByRole("heading")).toHaveCount(0);
+  const x = () => lists.first().evaluate((el) => el.getBoundingClientRect().x);
+  const start = await x();
+  await expect.poll(x).toBeLessThan(start);
+  await visitor.getByRole("button", { name: "Stop the testimonials moving" }).click();
+  await expect(visitor.getByRole("button", { name: "Move the testimonials" })).toBeVisible();
+  await visitor.waitForTimeout(100);
+  const stopped = await x();
+  await visitor.waitForTimeout(700);
+  expect(await x()).toBe(stopped);
+  expect(await visitor.evaluate(() => document.documentElement.scrollWidth)).toBe(PHONE.width);
+
+  await visitor.emulateMedia({ reducedMotion: "reduce" });
+  await visitor.reload();
+  const still = await x();
+  await visitor.waitForTimeout(700);
+  expect(await x()).toBe(still);
+  await expect(visitor.getByRole("button", { name: /testimonials/ })).toHaveCount(0);
+
+  for (const layout of ["Spotlight", "List"]) {
+    await saves(page, () => pickRadio(page, layout));
+    await visitor.reload();
+    await expect(
+      visitor.getByRole("list", { name: "Testimonials", exact: true }).getByRole("listitem"),
+      layout,
+    ).toHaveCount(8);
+    expect(await visitor.evaluate(() => document.documentElement.scrollWidth)).toBe(PHONE.width);
+  }
+  await visitor.close();
+});
+
 test("a wall picked by hand shows only those ticked, and a taken address is refused", async ({
   page,
 }) => {

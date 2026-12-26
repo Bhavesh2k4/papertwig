@@ -323,12 +323,16 @@ Three tabs: **Testimonials**, **Collect** and **Walls**.
   opens the wall showing every approved testimonial. Up to 20 a project, on every plan.
 - **A wall's settings** sit beside the wall itself, drawn as visitors get it, for a computer or a
   phone. They save by themselves: the name; **Show** (**All**; **By tag**: any of the chosen tags, at
-  least the chosen stars, which leaves out posts and others without stars; **By hand**: up to 100 ticked); **Layout** (**Wall**:
-  columns; **Carousel**: one row moved with Previous and Next, never by itself; **Single**: the newest
-  that fits); **Look** (the default or any of the forms' 11 themes). While nothing is chosen under By
+  least the chosen stars, which leaves out posts and others without stars; **By hand**: up to 100 ticked); **Layout** (below); **Look** (the default or any of the forms' 11 themes). While nothing is chosen under By
   tag or By hand, it says so and the public wall stays as it was. **Embed** has the code to paste and
   the sites that may use it (none listed: any site); **Open** opens the page. Changes show within a
   minute.
+- **Layouts:** **Wall**: columns. **Carousel**: one row moved with Previous and Next, never by itself.
+  **Rows**: the cards slide slowly in a loop, two rows from 8 testimonials, standing still under 4; they
+  stop when pointed at and by a button, and words past 8 lines are cut with "…". **Spotlight**: the newest
+  large above the rest. **List**: the person beside their words, no cards. **Single**: the newest that fits.
+  In Rows, Spotlight and List a post has our own card, so all line up. An embed has the testimonials alone,
+  without the page's name and heading.
 - **Address** has its own **Change** button: the old link and code stop working. **Delete wall…** asks
   first. Renaming the project renames it on its walls and board within a minute.
 - **Wall views:** each load of a wall's page, hosted or embedded, counts once, toward the

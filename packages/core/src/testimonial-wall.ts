@@ -16,7 +16,7 @@ import type { Video } from "./testimonial-video.ts";
 // filter (any of some tags, a minimum rating, or both) or by hand. Newest first. A wall is
 // read from its KV copy, rebuilt by the jobs Worker whenever what it shows may change.
 
-export const WALL_LAYOUTS = ["masonry", "carousel", "single"] as const;
+export const WALL_LAYOUTS = ["masonry", "carousel", "rows", "spotlight", "list", "single"] as const;
 export type WallLayout = (typeof WALL_LAYOUTS)[number];
 export const WALL_PICKS = ["all", "filter", "hand"] as const;
 export type WallPick = (typeof WALL_PICKS)[number];
@@ -24,6 +24,9 @@ export type WallPick = (typeof WALL_PICKS)[number];
 export const LAYOUT_NAMES: Record<WallLayout, string> = {
   masonry: "Wall",
   carousel: "Carousel",
+  rows: "Rows",
+  spotlight: "Spotlight",
+  list: "List",
   single: "Single testimonial",
 };
 

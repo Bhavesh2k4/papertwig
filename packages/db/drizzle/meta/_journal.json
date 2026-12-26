@@ -484,6 +484,13 @@
       "when": 1798279882936,
       "tag": "0068_proved_email",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798280057064,
+      "tag": "0069_wall_layouts",
+      "breakpoints": true
     }
   ]
 }

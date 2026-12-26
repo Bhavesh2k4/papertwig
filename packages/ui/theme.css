@@ -254,6 +254,23 @@
   }
 }
 
+/* A wall's moving row (wall/wall-rows.tsx): two turns of its cards, moved by one. */
+@media not (prefers-reduced-motion: reduce) {
+  .wall-row {
+    animation: wall-row linear infinite;
+  }
+}
+.wall-row:hover,
+.wall-row:focus-within,
+.wall-row[data-paused] {
+  animation-play-state: paused;
+}
+@keyframes wall-row {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 /* Motion respects users who ask for less (marquee, hover lifts, popups). */
 /* biome-ignore-start lint/complexity/noImportantStyles: must beat utility classes for users who ask for less motion */
 @media (prefers-reduced-motion: reduce) {

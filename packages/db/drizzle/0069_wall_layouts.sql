@@ -1,0 +1,2 @@
+ALTER TABLE "testimonial_wall" DROP CONSTRAINT "testimonial_wall_layout";--> statement-breakpoint
+ALTER TABLE "testimonial_wall" ADD CONSTRAINT "testimonial_wall_layout" CHECK ("testimonial_wall"."layout" in ('masonry', 'carousel', 'rows', 'spotlight', 'list', 'single'));

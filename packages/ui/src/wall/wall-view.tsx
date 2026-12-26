@@ -3,8 +3,11 @@ import { cn } from "@papertwig/ui/lib/utils";
 import type { ReactNode } from "react";
 import { MadeWith } from "../form/stage";
 import { themeStyleOf } from "../form/theme-style";
-import { WallCard } from "./wall-card";
+import { EVEN_CARD, OurCard, WallCard } from "./wall-card";
 import { WallCarousel } from "./wall-carousel";
+import { WallList } from "./wall-list";
+import { WallRows } from "./wall-rows";
+import { WallSpotlight } from "./wall-spotlight";
 
 // A testimonial wall, drawn once: the pages Worker's own page and embed, and the preview in
 // the dashboard. Its columns follow the wall's own width, not the window's, so a preview shows
@@ -53,8 +56,8 @@ export function WallPaper({
 }
 
 /**
- * The cards in the wall's layout: columns (one on a phone, up to three), a carousel, or a
- * single card. A locked project's wall, and one with nothing to show, say so quietly.
+ * The cards in the wall's layout: columns (one on a phone, up to three), a carousel, moving
+ * rows, one large above the rest, a list, or a single card. A locked project's wall, and one with nothing to show, say so quietly.
  */
 export function WallView({
   wall,
@@ -86,9 +89,29 @@ export function WallView({
       <WallCard card={card} photos={photos} dark={dark} className="mx-auto w-full max-w-[560px]" />
     ) : null;
   }
+  if (wall.layout === "rows") {
+    return (
+      <WallRows label={`Testimonials for ${wall.projectName}`}>
+        {cards.map((c) => (
+          <OurCard
+            key={c.id}
+            card={c}
+            photos={photos}
+            className={EVEN_CARD.className}
+            // One long testimonial would make its whole row as tall.
+            wordsClassName="mb-auto line-clamp-8"
+          />
+        ))}
+      </WallRows>
+    );
+  }
   return (
     <div className="@container min-w-0">
-      {wall.layout === "carousel" ? (
+      {wall.layout === "spotlight" ? (
+        <WallSpotlight cards={cards} photos={photos} />
+      ) : wall.layout === "list" ? (
+        <WallList cards={cards} photos={photos} />
+      ) : wall.layout === "carousel" ? (
         <WallCarousel label={`Testimonials for ${wall.projectName}`}>
           {cards.map((c) => (
             <WallCard key={c.id} card={c} photos={photos} dark={dark} />

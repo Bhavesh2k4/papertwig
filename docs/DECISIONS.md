@@ -82,6 +82,12 @@ Newest first. Format: date, decision, why, what would make us change it.
   people who never signed up with us.
 - **An invite's link proves the inbox,** as a code would, so its customer types none. Any other address does.
 - Invites have a tab of their own, not a setting on Collect: it is a list that is looked at again.
+- **"Verified email" is a mark of its own** (owner), for an address its writer proved: it says nothing of
+  a purchase, and "Verified purchase" takes its place once a payment is found. The proof is kept with the
+  response as it is sent, never worked out later from the form, which may have been on Free by then.
+- **Rows, Spotlight and List** (owner, from three pictures) draw a post in our card, so that all line up
+  and no platform's frame is loaded twice for the loop. Rows is the one wall that moves, against "nothing
+  moves by itself" (2026-12-23), so it can be stopped, and doesn't move for those who ask for less motion.
 
 ## 2026-12-26: Every question type gone through, and the loading screen (Phase 10)
 
