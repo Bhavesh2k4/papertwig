@@ -137,7 +137,8 @@ async function open<T extends { versionId: string }>(
   return { target, body: body.data, projectSlug, ip, cookies };
 }
 
-async function readJson(request: Request): Promise<unknown> {
+/** The body as JSON, or null when it is too big or not JSON. */
+export async function readJson(request: Request): Promise<unknown> {
   const bytes = await readCapped(request.body, CODE_BODY_BYTES);
   if (bytes === "too_big") return null;
   try {

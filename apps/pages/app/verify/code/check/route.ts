@@ -14,7 +14,8 @@ export function POST(request: Request): Promise<Response> {
       site,
       allow: allowSubmit,
       findTarget: (project, form, versionId) => findSubmitTarget(db, project, form, versionId),
-      check: (t, guess) => checkEmailCode(db, t.workspaceId, { formId: t.formId, ...guess }),
+      check: (t, guess) =>
+        checkEmailCode(db, t.workspaceId, { place: { formId: t.formId }, ...guess }),
       now: () => new Date(),
     }),
   );

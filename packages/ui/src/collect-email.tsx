@@ -1,0 +1,160 @@
+"use client";
+
+import { CODE_ERRORS } from "@papertwig/core/email-code";
+import { EMAIL_CODE_DIGITS } from "@papertwig/core/form-rules";
+import { Button } from "@papertwig/ui/components/button";
+import { Input } from "@papertwig/ui/components/input";
+import { Label } from "@papertwig/ui/components/label";
+import { cn } from "@papertwig/ui/lib/utils";
+import { CheckIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { EmailCode } from "./form/email-step";
+import { linePart } from "./form/stage";
+
+/** Sends a code to an email and checks what was typed; a refusal says why. */
+export type PageCodes = {
+  send: (email: string) => Promise<{ ok: true; id: string } | { ok: false; message: string }>;
+  check: (id: string, code: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+};
+
+/**
+ * The email a customer paid with (core purchase.ts), asked where the project's payments are
+ * connected. Nothing is sent with the form until the code emailed to it is typed in: that
+ * code's id goes along in `emailId`. The dashboard's preview passes no `codes`.
+ */
+export function CollectEmail({
+  id,
+  project,
+  problem,
+  codes,
+}: {
+  /** Starts the field's id. */
+  id: string;
+  project: string;
+  problem?: string | undefined;
+  codes?: PageCodes;
+}) {
+  const [typed, setTyped] = useState("");
+  const [sent, setSent] = useState<{ email: string; id: string } | null>(null);
+  const [done, setDone] = useState(false);
+  const [code, setCode] = useState("");
+  const [sending, setSending] = useState(false);
+  const [refused, setRefused] = useState("");
+  const [wrong, setWrong] = useState("");
+  // Typed, or filled in by the browser, before the page's script ran.
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => setTyped(box.current?.value ?? ""), []);
+  // The server no longer takes this confirmation: start over.
+  useEffect(() => {
+    if (!problem) return;
+    setDone((was) => {
+      if (was) setSent(null);
+      return false;
+    });
+  }, [problem]);
+
+  const email = typed.trim();
+  const waiting = sent !== null && sent.email === email && !done;
+  const confirmed = sent !== null && sent.email === email && done;
+  const error = refused || (confirmed || waiting ? "" : problem) || "";
+
+  /** What went wrong, or "". */
+  const send = async (): Promise<string> => {
+    if (!codes) return "";
+    const result = await codes.send(email);
+    if (!result.ok) return result.message;
+    setSent({ email, id: result.id });
+    setDone(false);
+    setCode("");
+    setWrong("");
+    return "";
+  };
+  const first = async () => {
+    if (!email || sending) return;
+    setSending(true);
+    setRefused(await send());
+    setSending(false);
+  };
+  const type = async (value: string) => {
+    const next = value.replace(/\D/g, "").slice(0, EMAIL_CODE_DIGITS);
+    setCode(next);
+    setWrong("");
+    if (!codes || !sent || next.length < EMAIL_CODE_DIGITS || next === code) return;
+    const result = await codes.check(sent.id, next);
+    if (result.ok) return setDone(true);
+    setCode("");
+    setWrong(result.message || CODE_ERRORS.wrong);
+  };
+
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={`${id}-email`} className="text-question centred:justify-center">
+        Email you paid with <span className="font-normal text-muted-foreground">(optional)</span>
+      </Label>
+      <Input
+        ref={box}
+        id={`${id}-email`}
+        name="email"
+        type="email"
+        maxLength={320}
+        autoComplete="email"
+        className={cn(linePart, "centred:text-center")}
+        value={typed}
+        onChange={(e) => {
+          setTyped(e.target.value);
+          setRefused("");
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || !email || confirmed || waiting) return;
+          e.preventDefault();
+          void first();
+        }}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={`${id}-email-${error ? "error" : "hint"}`}
+      />
+      <input type="hidden" name="emailId" value={confirmed ? sent.id : ""} />
+      <p id={`${id}-email-hint`} className="text-xs text-muted-foreground">
+        Shows that you’re a real customer. Only {project} sees it.
+      </p>
+      {error ? (
+        <p id={`${id}-email-error`} role="alert" className="text-sm font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {email && !waiting && !confirmed ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-1 justify-self-start centred:justify-self-center"
+          disabled={sending}
+          onClick={() => void first()}
+        >
+          {sending ? "Sending…" : "Send code"}
+        </Button>
+      ) : null}
+      {waiting ? (
+        <EmailCode
+          email={email}
+          code={code}
+          problem={wrong}
+          onCode={(value) => void type(value)}
+          onAgain={async () => {
+            const failed = await send();
+            if (failed) setWrong(failed);
+            return !failed;
+          }}
+        />
+      ) : null}
+      <p
+        role="status"
+        className="flex items-center gap-1.5 text-sm font-medium empty:hidden centred:justify-center"
+      >
+        {confirmed ? (
+          <>
+            <CheckIcon aria-hidden className="size-4" /> Email confirmed
+          </>
+        ) : null}
+      </p>
+    </div>
+  );
+}

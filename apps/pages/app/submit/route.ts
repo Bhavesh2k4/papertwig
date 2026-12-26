@@ -37,7 +37,7 @@ export function POST(request: Request): Promise<Response> {
       verify: (token, remoteIp, hostname) => verifyTurnstile({ secret, token, remoteIp, hostname }),
       plan: (workspaceId) => workspacePlan(db, workspaceId),
       confirmed: (t, id, email, now) =>
-        isEmailConfirmed(db, t.workspaceId, { formId: t.formId, id, email, now }),
+        isEmailConfirmed(db, t.workspaceId, { place: { formId: t.formId }, id, email, now }),
       store: (t, row) => storeSubmission(db, t.workspaceId, row),
       outboxKey,
       enqueue,

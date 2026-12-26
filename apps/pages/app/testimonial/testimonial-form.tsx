@@ -12,8 +12,11 @@ import {
   collectConsent,
   collectLook,
 } from "@papertwig/core/testimonial-collect";
+import { CollectEmail, type PageCodes } from "@papertwig/ui/collect-email";
 import { CollectFields, CollectPaper, CollectSend, CollectWords } from "@papertwig/ui/collect-page";
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { codeCalls } from "@/lib/code-calls.ts";
+import { tokenWait } from "../[formSlug]/token-wait";
 import { Turnstile, TurnstileFrame } from "../[formSlug]/turnstile";
 
 // The testimonial collection form (Phase 8 slice 1), in its owner's words and theme (Phase 10;
@@ -24,6 +27,8 @@ import { Turnstile, TurnstileFrame } from "../[formSlug]/turnstile";
 
 const NOT_SENT = "Your testimonial could not be sent. Check your connection and try again.";
 const WAIT = "Please wait for the check above to finish, then send again.";
+/** How long a send waits for the check, which may ask the visitor to tick a box. */
+const WAIT_MS = 30_000;
 const CHECK = "Please check the highlighted fields.";
 
 type Reply = { ok?: unknown; message?: unknown; problems?: unknown };
@@ -33,6 +38,7 @@ export function TestimonialForm({
   page,
   logo,
   badge,
+  asksEmail,
   turnstileSiteKey,
   turnstileFrame,
 }: {
@@ -40,6 +46,8 @@ export function TestimonialForm({
   page: CollectPage;
   logo: string | null;
   badge: ReactNode;
+  /** The project can check who paid, so the page asks for the email they paid with. */
+  asksEmail: boolean;
   turnstileSiteKey: string;
   /** On a custom domain: the challenge frame on the project's pages host (lib/challenge.ts). */
   turnstileFrame?: string | undefined;
@@ -53,15 +61,24 @@ export function TestimonialForm({
   const [message, setMessage] = useState<string | null>(null);
   const [problems, setProblems] = useState<TestimonialProblems>({});
   const [submitKey] = useState(() => crypto.randomUUID());
-  const token = useRef<string | null>(null);
+  const [check] = useState(tokenWait);
   const resetCheck = useRef<() => void>(() => {});
-  const onToken = useCallback((t: string | null) => {
-    token.current = t;
-  }, []);
   const onReset = useCallback((reset: () => void) => {
     resetCheck.current = reset;
   }, []);
   const id = useId();
+  const codes = useMemo<PageCodes>(() => {
+    const calls = codeCalls({
+      send: "/testimonial/code",
+      check: "/testimonial/code/check",
+      token: () => check.get(WAIT_MS),
+      onUsed: () => resetCheck.current(),
+    });
+    return {
+      send: (email) => calls.send({ email }),
+      check: (codeId, code) => calls.check({ id: codeId, code }),
+    };
+  }, [check]);
 
   const look = collectLook(page.theme);
   const paper = { look, logo, badge, className: "flex-1" };
@@ -84,6 +101,7 @@ export function TestimonialForm({
     // them again whatever is sent.
     const local: TestimonialProblems = {};
     if (form.get("consent") !== "yes") local.consent = TESTIMONIAL_ERRORS.consent;
+    if (form.get("email") && !form.get("emailId")) local.email = TESTIMONIAL_ERRORS.emailCode;
     const file = form.get("avatar");
     if (file instanceof File && file.size > 0) {
       if (file.size > AVATAR_MAX_BYTES) local.avatar = TESTIMONIAL_ERRORS.avatarSize;
@@ -96,14 +114,17 @@ export function TestimonialForm({
       setMessage(CHECK);
       return;
     }
-    if (!token.current) {
+    setSending(true);
+    setMessage(null);
+    setProblems({});
+    const token = await check.get(WAIT_MS);
+    if (!token) {
+      setSending(false);
       setMessage(WAIT);
       return;
     }
     form.set("submitKey", submitKey);
-    form.set("turnstileToken", token.current);
-    setSending(true);
-    setMessage(null);
+    form.set("turnstileToken", token);
     let body: Reply | null = null;
     try {
       const res = await fetch("/testimonial/submit", { method: "POST", body: form });
@@ -138,6 +159,11 @@ export function TestimonialForm({
           consent={collectConsent(projectName, page.asks)}
           limits={COLLECT_FIELD_LIMITS}
           problems={problems}
+          email={
+            asksEmail ? (
+              <CollectEmail id={id} project={projectName} problem={problems.email} codes={codes} />
+            ) : null
+          }
         />
         {/* The honeypot: off screen, out of the tab order and hidden from assistive
             technology, so only bots fill it. */}
@@ -148,9 +174,9 @@ export function TestimonialForm({
           </label>
         </div>
         {turnstileFrame ? (
-          <TurnstileFrame src={turnstileFrame} onToken={onToken} onReset={onReset} />
+          <TurnstileFrame src={turnstileFrame} onToken={check.set} onReset={onReset} />
         ) : (
-          <Turnstile siteKey={turnstileSiteKey} onToken={onToken} onReset={onReset} />
+          <Turnstile siteKey={turnstileSiteKey} onToken={check.set} onReset={onReset} />
         )}
         {message ? (
           <p role="alert" className="text-sm font-medium text-destructive">

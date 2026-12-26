@@ -20,6 +20,7 @@ const collection: Collection = {
   badge: true,
   page: collectPageOf(null, "Acme"),
   logoId: null,
+  asksEmail: false,
 };
 
 const enc = new TextEncoder();
@@ -43,6 +44,9 @@ const fields = {
   website: "",
 };
 
+/** What is saved when nothing is said of an email. */
+const noEmail = { email: "", emailId: "" };
+
 function deps(over: Partial<TestimonialSubmitDeps> = {}) {
   return {
     site,
@@ -52,6 +56,8 @@ function deps(over: Partial<TestimonialSubmitDeps> = {}) {
     newId: () => "t-1",
     putAvatar: vi.fn(async () => {}),
     removeAvatar: vi.fn(async () => {}),
+    isConfirmed: vi.fn(async () => true),
+    nudgePurchases: vi.fn(async () => {}),
     save: vi.fn(async () => ({ ok: true as const, stored: true })),
     ...over,
   };
@@ -99,7 +105,12 @@ describe("a visitor's testimonial", () => {
     });
     expect(d.allow).toHaveBeenCalledWith("testimonial:203.0.113.9");
     expect(d.verify).toHaveBeenCalledWith("tok", "203.0.113.9", HOST);
-    expect(d.save).toHaveBeenCalledWith("acme", "t-1", { ...fields, rating: 4, video: null }, null);
+    expect(d.save).toHaveBeenCalledWith(
+      "acme",
+      "t-1",
+      { ...fields, ...noEmail, rating: 4, video: null },
+      null,
+    );
     expect(d.putAvatar).not.toHaveBeenCalled();
   });
 
@@ -110,7 +121,7 @@ describe("a visitor's testimonial", () => {
     expect(d.save).toHaveBeenCalledWith(
       "acme",
       "t-1",
-      { ...fields, rating: 4, video: { provider: "youtube", id: "dQw4w9WgXcQ" } },
+      { ...fields, ...noEmail, rating: 4, video: { provider: "youtube", id: "dQw4w9WgXcQ" } },
       null,
     );
     const bad = deps();
@@ -141,7 +152,7 @@ describe("a visitor's testimonial", () => {
     expect(d.save).toHaveBeenCalledWith(
       "acme",
       "t-1",
-      { ...fields, rating: 4, role: "", video: null },
+      { ...fields, ...noEmail, rating: 4, role: "", video: null },
       null,
     );
   });
@@ -305,5 +316,56 @@ describe("a visitor's testimonial", () => {
       "db down",
     );
     expect(broken.removeAvatar).toHaveBeenCalledWith(collection, "t-1");
+  });
+
+  it("keeps the email they paid with once they confirmed it, and has the payment looked up", async () => {
+    const asking = { ...collection, asksEmail: true };
+    const paid = { ...fields, email: " Ada@Example.com ", emailId: KEY };
+    const d = deps({ find: async () => asking });
+    expect((await handleTestimonialSubmit(post(body(paid)), d)).status).toBe(201);
+    expect(d.isConfirmed).toHaveBeenCalledWith(asking, KEY, "ada@example.com");
+    expect(d.save).toHaveBeenCalledWith(
+      "acme",
+      "t-1",
+      expect.objectContaining({ email: "ada@example.com" }),
+      null,
+    );
+    expect(d.nudgePurchases).toHaveBeenCalledOnce();
+
+    const none = deps({ find: async () => asking });
+    expect((await handleTestimonialSubmit(post(body(fields)), none)).status).toBe(201);
+    expect(none.isConfirmed).not.toHaveBeenCalled();
+    expect(none.nudgePurchases).not.toHaveBeenCalled();
+  });
+
+  it("refuses an email nobody confirmed, and drops one the page doesn't ask for", async () => {
+    const asking = { ...collection, asksEmail: true };
+    for (const [emailId, confirmed] of [
+      ["", true],
+      [KEY, false],
+    ] as const) {
+      const d = deps({ find: async () => asking, isConfirmed: async () => confirmed });
+      const res = await json(
+        await handleTestimonialSubmit(
+          post(body({ ...fields, email: "ada@example.com", emailId })),
+          d,
+        ),
+      );
+      expect(res).toMatchObject({
+        status: 400,
+        body: { problems: { email: TESTIMONIAL_ERRORS.emailCode } },
+      });
+      expect(d.save).not.toHaveBeenCalled();
+    }
+    const off = deps();
+    const sent = body({ ...fields, email: "ada@example.com", emailId: KEY });
+    expect((await handleTestimonialSubmit(post(sent), off)).status).toBe(201);
+    expect(off.save).toHaveBeenCalledWith(
+      "acme",
+      "t-1",
+      expect.objectContaining({ email: "" }),
+      null,
+    );
+    expect(off.nudgePurchases).not.toHaveBeenCalled();
   });
 });

@@ -27,7 +27,13 @@ export function POST(request: Request): Promise<Response> {
       verify: (token, remoteIp, hostname) => verifyTurnstile({ secret, token, remoteIp, hostname }),
       plan: (workspaceId) => workspacePlan(db, workspaceId),
       send: async (t, email, now) => {
-        const input = { formId: t.formId, formName: t.name, email, key: await outboxKey(), now };
+        const input = {
+          place: { formId: t.formId },
+          name: t.name,
+          email,
+          key: await outboxKey(),
+          now,
+        };
         return sendEmailCode(db, t.workspaceId, input);
       },
       enqueue,

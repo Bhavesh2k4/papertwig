@@ -52,6 +52,7 @@ export default async function TestimonialPage() {
           page={found.page}
           logo={logo}
           badge={badge}
+          asksEmail={found.asksEmail}
           turnstileSiteKey={turnstileSiteKey()}
           turnstileFrame={found.turnstileFrame}
         />

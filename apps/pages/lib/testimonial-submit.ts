@@ -22,7 +22,7 @@ import { type HostSite, projectOfHost } from "./host.ts";
 // The same order as an idea (lib/idea-submit.ts), cheapest refusal first: host, same
 // origin, rate limit, body size, fields, the avatar's type (from its bytes, metadata
 // removed), Turnstile, honeypot (a filled one is answered as success and nothing is
-// stored), the form being on. Then the avatar goes to R2 under the new testimonial's id and
+// stored), the form being on, the email proved theirs. Then the avatar goes to R2 under the new testimonial's id and
 // the row is saved; if the row is not saved (closed, full, a repeat, an error) the avatar is
 // removed again. Testimonials, names and addresses are never logged.
 
@@ -39,6 +39,10 @@ export type TestimonialSubmitDeps = {
   newId: () => string;
   putAvatar: (found: Collection, id: string, avatar: Avatar) => Promise<void>;
   removeAvatar: (found: Collection, id: string) => Promise<void>;
+  /** Whether `id` is a code for this email, typed in on this project's page within the day. */
+  isConfirmed: (found: Collection, id: string, email: string) => Promise<boolean>;
+  /** Has the jobs Worker ask about the payment now, not at its next hourly run; never throws. */
+  nudgePurchases: () => Promise<void>;
   save: (
     projectSlug: string,
     id: string,
@@ -102,10 +106,15 @@ export async function handleTestimonialSubmit(
   // A question its owner switched off is dropped, not refused: the page may have been open
   // since before, and what is kept is what is asked now.
   const { asks } = found.page;
+  const email = found.asksEmail ? fields.data.email : "";
+  const { emailId } = fields.data;
+  if (email && !(emailId && (await deps.isConfirmed(found, emailId, email))))
+    return refuse(400, CHECK, { email: TESTIMONIAL_ERRORS.emailCode });
   const kept: SubmitTestimonialFields = {
     ...fields.data,
     role: asks.role ? fields.data.role : "",
     video: asks.video ? fields.data.video : null,
+    email,
   };
   const id = deps.newId();
   const stored = asks.photo && avatar?.ok ? avatar.avatar : null;
@@ -123,6 +132,9 @@ export async function handleTestimonialSubmit(
     throw err;
   }
   if (stored && !(saved.ok && saved.stored)) await deps.removeAvatar(found, id);
-  if (saved.ok) return reply(201, { ok: true });
+  if (saved.ok) {
+    if (saved.stored && email) await deps.nudgePurchases();
+    return reply(201, { ok: true });
+  }
   return refuse(403, TESTIMONIAL_ERRORS.closed);
 }

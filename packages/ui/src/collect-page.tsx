@@ -104,6 +104,7 @@ export function CollectFields({
   consent,
   limits,
   problems = {},
+  email,
 }: {
   /** Starts every field's id. */
   id: string;
@@ -111,6 +112,8 @@ export function CollectFields({
   consent: string;
   limits: CollectLimits;
   problems?: Problems;
+  /** The email they paid with (collect-email.tsx), where it is asked. */
+  email?: ReactNode;
 }) {
   const props = (name: string, hint?: boolean) => {
     const bad = problems[name] !== undefined;
@@ -195,6 +198,7 @@ export function CollectFields({
           {error("video")}
         </div>
       ) : null}
+      {email}
       <div className="grid gap-2">
         <label className="flex items-start gap-3 text-left text-sm">
           <input
