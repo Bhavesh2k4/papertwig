@@ -72,8 +72,8 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
 - Known: a browser draws a platform's card only once it is on screen, so it swaps in as the visitor reaches it. On
   a wall of 21 with 14 posts on X, two cards changed column while scrolling through.
 - Next: the Feedback screens.
-- Looked at at 390px and 1440px. `pnpm test` 2,889, `pnpm test:db` 818 and the testimonial, wall and
-  verified purchase browser tests (23) passed. **Not run yet:** the full `pnpm e2e` and `pnpm build`.
+- Looked at at 390px and 1440px. `pnpm test` 2,889, `pnpm test:db` 818, the full `pnpm e2e` (238) and
+  `pnpm build` passed.
 
 ## Phase 10: a form's Build tab, 2026-12-26
 
