@@ -129,7 +129,7 @@ export function WaitingPanel({ slug, waiting }: { slug: string; waiting: Waiting
       tool: "feedback",
       n: ideas,
       text: ideas === 1 ? "idea to approve" : "ideas to approve",
-      href: projectHref(slug, "/feedback"),
+      href: `${projectHref(slug, "/feedback")}?show=pending`,
     },
     {
       tool: "testimonials",

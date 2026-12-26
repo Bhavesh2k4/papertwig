@@ -1,60 +1,58 @@
 import { canManageWorkspace, pagesHost } from "@papertwig/core";
-import { STATUS_LABELS } from "@papertwig/core/feedback";
+import { BoardIdeaStatus } from "@papertwig/core/feedback";
+import { ideasHref, parseIdeaFilters } from "@papertwig/core/idea-board";
 import { ideaIndex, similarIdeas } from "@papertwig/core/idea-search";
-import type { PlanKey } from "@papertwig/core/plans";
+import { LAUNCHER_POSTS, launcherIdeas } from "@papertwig/core/launcher";
 import { listPosts } from "@papertwig/db/changelog";
+import { listPostPage, POSTS_PAGE } from "@papertwig/db/changelog-dashboard";
 import { getBoard, ideaCounts, listIdeas, type OwnerIdea } from "@papertwig/db/feedback";
-import { Badge } from "@papertwig/ui/components/badge";
+import { countTagIdeas, IDEAS_PAGE, listIdeaColumns, listIdeaPage } from "@papertwig/db/idea-board";
 import { buttonVariants } from "@papertwig/ui/components/button";
-import { cn } from "@papertwig/ui/lib/utils";
 import { PlantMark } from "@papertwig/ui/marks";
-import { ExternalLinkIcon } from "lucide-react";
+import { ExternalLinkIcon, PlusIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
 import { pagesSite } from "@/lib/server.ts";
-import { CopyButton } from "../../../../copy-button";
 import { projectHref } from "../../../../nav";
 import { PageFrame } from "../../../../page-frame";
+import { Pager } from "../../../../pager";
 import { withProject } from "../../../../project-context";
+import { AddIdea } from "./add-idea-form";
+import { FeedbackSettings } from "./board-settings";
 import { ChangelogList } from "./changelog-list";
-import { CustomerIdeaForm } from "./customer-forms";
-import { DigestSettings } from "./digest-settings";
-import {
-  AddCategoryForm,
-  BoardSettingsForm,
-  CategoryRow,
-  IdeaDecision,
-  OpenBoardForm,
-} from "./feedback-forms";
-import { MergeIntoButton } from "./idea-forms";
-import { LauncherSettings } from "./launcher-settings";
+import { Collect } from "./collect";
+import type { PreviewIdea } from "./collect-preview";
+import { OpenBoardForm } from "./feedback-forms";
+import { FeedbackNav } from "./feedback-nav";
+import { IdeaBoard } from "./idea-board";
+import type { CardIdea } from "./idea-card";
+import { IdeaRows } from "./idea-rows";
+import { IdeaSearch } from "./idea-search";
 
 export const metadata: Metadata = { title: "Acorn Feedback" };
 export const dynamic = "force-dynamic";
 
-// One project's feedback board (Acorn Feedback, Phase 7 slice 1a): before it is opened, an
-// empty state that opens it; then Ideas (the approval queue, the board, declined) and
-// Settings (open or closed, new ideas, categories). Owner and members alike. Slice 3: each
-// idea opens its own page ([ideaId]); an idea can be added for a customer, and a waiting one
-// merged into a likely duplicate. Slice 6: a Changelog tab lists the posts.
+// One project's feedback board (Acorn Feedback): before it is opened, an empty state that
+// opens it. Then Ideas (the board as four columns, and the declined ones), Waiting (what
+// waits for approval), Collect (the board's switches, link and button), Changelog and Settings. Owner and members alike.
 
-const TABS = [
-  { key: "ideas", label: "Ideas" },
-  { key: "changelog", label: "Changelog" },
-  { key: "settings", label: "Settings" },
-] as const;
-type Tab = (typeof TABS)[number]["key"];
+const TABS = ["collect", "changelog", "settings"] as const;
+const LINK =
+  "rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
+/** As much of an idea's details as its card can use. */
+const CARD_DETAILS = 160;
 
-const GROUPS = [
-  { key: "pending", label: "Waiting" },
-  { key: "public", label: "On the board" },
-  { key: "declined", label: "Declined" },
-] as const;
-type Group = (typeof GROUPS)[number]["key"];
-
-const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
-const tabClass =
-  "inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-[0.8125rem] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-10";
+type Loaded = {
+  columns?: Awaited<ReturnType<typeof listIdeaColumns>>;
+  list?: Awaited<ReturnType<typeof listIdeaPage>>;
+  /** Ideas on the board, for the hints under waiting ones and Collect's preview. */
+  onBoard?: OwnerIdea[];
+  posts?: Awaited<ReturnType<typeof listPosts>>;
+  tagIdeas?: Awaited<ReturnType<typeof countTagIdeas>>;
+  changelog?: Awaited<ReturnType<typeof listPostPage>>;
+};
 
 export default async function FeedbackPage({
   params: route,
@@ -64,27 +62,44 @@ export default async function FeedbackPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { slug } = await route;
-  const params = await searchParams;
-  const tab: Tab = TABS.find((t) => t.key === params.tab)?.key ?? "ideas";
-  const group: Group = GROUPS.find((g) => g.key === params.show)?.key ?? "pending";
-  const { project, board, ideas, counts, onBoard, posts, plan, owner } = await withProject(
+  const query = await searchParams;
+  const tab = TABS.find((t) => t === query.tab) ?? "ideas";
+  const filters = parseIdeaFilters(query);
+  const { show } = filters;
+  const { project, board, counts, plan, owner, loaded } = await withProject(
     slug,
     async ({ db, workspace, project }) => {
       const board = await getBoard(workspace.id, db, project.id);
-      const show = board && tab === "ideas";
+      const read = async (): Promise<Loaded> => {
+        if (!board) return {};
+        if (tab === "settings") {
+          return { tagIdeas: await countTagIdeas(workspace.id, db, project.id) };
+        }
+        if (tab === "collect") {
+          return {
+            onBoard: await listIdeas(workspace.id, db, project.id, "public"),
+            posts: await listPosts(workspace.id, db, project.id),
+          };
+        }
+        if (tab === "changelog") {
+          return { changelog: await listPostPage(workspace.id, db, project.id, filters.page) };
+        }
+        if (show === "public") {
+          return { columns: await listIdeaColumns(workspace.id, db, project.id, filters) };
+        }
+        return {
+          list: await listIdeaPage(workspace.id, db, project.id, show, filters),
+          onBoard:
+            show === "pending" ? await listIdeas(workspace.id, db, project.id, "public") : [],
+        };
+      };
       return {
         project,
         board,
         plan: workspace.plan,
         owner: canManageWorkspace(workspace.role),
-        ideas: show ? await listIdeas(workspace.id, db, project.id, group) : [],
-        counts: show ? await ideaCounts(workspace.id, db, project.id) : null,
-        // The approval queue shows likely duplicates among the ideas already on the board.
-        onBoard:
-          show && group === "pending"
-            ? await listIdeas(workspace.id, db, project.id, "public")
-            : [],
-        posts: board && tab === "changelog" ? await listPosts(workspace.id, db, project.id) : [],
+        counts: await ideaCounts(workspace.id, db, project.id),
+        loaded: await read(),
       };
     },
   );
@@ -92,330 +107,250 @@ export default async function FeedbackPage({
   const host = pagesHost(site, project.slug);
   const boardUrl = `${site.protocol}//${host}/feedback`;
   const base = projectHref(project.slug, "/feedback");
+  // The search form sends its field even when empty: the clean address says the same.
+  if (tab === "ideas" && query.q === "") redirect(ideasHref(base, filters));
+  if (!board) return <NotOpened projectId={project.id} host={host} />;
 
-  if (!board) {
-    return (
-      <PageFrame>
-        <div data-tool="feedback" className="mt-12 flex flex-col items-center text-center">
-          <PlantMark plant="acorn" size={128} />
-          <h2 className="mt-5 font-display text-2xl font-extrabold tracking-[-0.03em]">
-            No feedback board yet
-          </h2>
-          <p className="mt-2 max-w-sm text-sm text-pretty text-muted-foreground">
-            Open a board where people suggest ideas, at{" "}
-            <span className="font-mono text-[0.8125rem] text-foreground">{host}/feedback</span>. New
-            ideas wait for your approval.
-          </p>
-          <OpenBoardForm projectId={project.id} label="Open feedback board" />
-        </div>
-      </PageFrame>
-    );
-  }
-
-  const viewBoard = board.enabled ? (
-    <a
-      href={boardUrl}
-      target="_blank"
-      rel="noopener"
-      className={buttonVariants({ variant: "outline", size: "sm" })}
-    >
-      <ExternalLinkIcon aria-hidden />
-      <span className="max-sm:sr-only">View board</span>
-      <span className="sr-only"> (opens in a new tab)</span>
-    </a>
-  ) : null;
-
+  const { columns, list, onBoard = [], posts = [], changelog, tagIdeas = {} } = loaded;
+  const filtered = filters.q !== "" || filters.tag !== undefined;
   return (
-    <PageFrame actions={viewBoard}>
-      <div data-tool="feedback" className="grid gap-6">
-        <nav
-          aria-label="Feedback sections"
-          className="flex gap-0.5 justify-self-start rounded-[9px] border border-border bg-card p-[3px]"
-        >
-          {TABS.map((t) => (
-            <Link
-              key={t.key}
-              href={t.key === "ideas" ? base : `${base}?tab=${t.key}`}
-              aria-current={tab === t.key ? "page" : undefined}
-              className={cn(tabClass, tab === t.key && "bg-muted font-semibold text-foreground")}
-            >
-              {t.label}
+    <PageFrame
+      actions={
+        <>
+          {board.enabled && tab === "changelog" ? (
+            <View href={`${site.protocol}//${host}/changelog`} label="View changelog" />
+          ) : board.enabled && tab !== "collect" ? (
+            <View href={boardUrl} label="View board" />
+          ) : null}
+          {tab === "ideas" ? (
+            <AddIdea projectId={project.id} categories={board.categories} />
+          ) : null}
+          {tab === "changelog" ? (
+            <Link href={`${base}/changelog/new`} className={buttonVariants({ size: "sm" })}>
+              <PlusIcon aria-hidden strokeWidth={2.2} /> New post
             </Link>
-          ))}
-        </nav>
+          ) : null}
+        </>
+      }
+    >
+      <div data-tool="feedback" className="grid grid-cols-[minmax(0,1fr)] gap-5">
+        <FeedbackNav
+          base={base}
+          counts={counts}
+          current={tab !== "ideas" ? tab : show === "pending" ? "waiting" : "ideas"}
+        >
+          {tab === "ideas" ? (
+            <IdeaSearch base={base} filters={filters} tags={board.categories} />
+          ) : null}
+        </FeedbackNav>
 
-        {!board.enabled ? (
+        {!board.enabled && tab !== "collect" ? (
           <p
             role="status"
-            className="rounded-xl border border-border bg-card px-[18px] py-3 text-sm text-muted-foreground"
+            className="rounded-sm border border-border bg-card px-[18px] py-3 text-sm text-muted-foreground"
           >
-            The board is closed: its page is not found. Open it again in Settings.
+            The board is closed: its page is not found. Turn it on in{" "}
+            <Link href={`${base}?tab=collect`} className={LINK}>
+              Collect
+            </Link>
+            .
           </p>
         ) : null}
 
-        {tab === "settings" ? (
-          <Settings
+        {tab === "collect" ? (
+          <Collect
+            projectId={project.id}
+            projectName={project.name}
+            boardUrl={boardUrl}
+            enabled={board.enabled}
+            allowNewIdeas={board.allowNewIdeas}
+            ideas={topIdeas(onBoard)}
+            posts={posts
+              .filter((p) => p.status === "published")
+              .slice(0, LAUNCHER_POSTS)
+              .map((p) => ({ id: p.id, title: p.title }))}
+          />
+        ) : tab === "settings" ? (
+          <FeedbackSettings
             projectId={project.id}
             board={board}
-            boardUrl={boardUrl}
+            tagIdeas={tagIdeas}
             plan={plan}
             owner={owner}
           />
-        ) : tab === "changelog" ? (
-          <ChangelogList
-            base={base}
-            posts={posts}
-            changelogUrl={`${site.protocol}//${host}/changelog`}
-          />
-        ) : (
-          <section aria-label="Ideas" className="grid gap-4">
-            <nav
-              aria-label="Filter ideas"
-              className="flex flex-wrap gap-0.5 justify-self-start rounded-[9px] border border-border bg-card p-[3px]"
-            >
-              {GROUPS.map((g) => (
-                <Link
-                  key={g.key}
-                  href={g.key === "pending" ? base : `${base}?show=${g.key}`}
-                  aria-current={group === g.key ? "page" : undefined}
-                  className={cn(
-                    tabClass,
-                    group === g.key && "bg-muted font-semibold text-foreground",
-                  )}
-                >
-                  {g.label}
-                  <span className="font-medium text-subtle-foreground tabular-nums">
-                    {counts?.[g.key] ?? 0}
-                  </span>
-                </Link>
-              ))}
-            </nav>
-            <details className="group rounded-xl border border-border bg-card">
-              <summary className="cursor-pointer rounded-xl px-[18px] py-3 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                Add an idea for a customer
-              </summary>
-              <div className="border-t border-divider px-[18px] py-4">
-                <CustomerIdeaForm projectId={project.id} categories={board.categories} />
-              </div>
-            </details>
-            <IdeaList
-              projectId={project.id}
-              base={base}
-              ideas={ideas}
-              group={group}
-              duplicates={likelyDuplicates(ideas, onBoard)}
+        ) : null}
+
+        {changelog && changelog.posts.length > 0 ? (
+          <>
+            <ChangelogList base={base} posts={changelog.posts} />
+            <Pager
+              page={changelog.page}
+              size={POSTS_PAGE}
+              matched={changelog.matched}
+              href={(page) => `${base}?tab=changelog${page ? `&page=${page}` : ""}`}
             />
-          </section>
-        )}
+          </>
+        ) : changelog ? (
+          <Empty>No posts yet. Write one when something ships.</Empty>
+        ) : null}
+
+        {tab === "ideas" && show === "declined" ? (
+          <p className="text-[0.8125rem] text-muted-foreground">
+            Declined ideas.{" "}
+            <Link href={base} className={LINK}>
+              Back to the board
+            </Link>
+          </p>
+        ) : null}
+
+        {columns && columns.ideas.length > 0 ? (
+          <IdeaBoard
+            projectId={project.id}
+            base={base}
+            filters={filters}
+            ideas={columns.ideas.flatMap(toCard)}
+            totals={columns.totals}
+          />
+        ) : columns ? (
+          <Empty>
+            {filtered ? "No ideas match." : <NoneOnBoard base={base} waiting={counts.pending} />}
+          </Empty>
+        ) : null}
+
+        {list && list.ideas.length > 0 ? (
+          <>
+            <IdeaRows
+              projectId={project.id}
+              projectName={project.name}
+              base={base}
+              filters={filters}
+              ideas={list.ideas}
+              like={lookAlikes(list.ideas, onBoard)}
+            />
+            <Pager
+              page={list.page}
+              size={IDEAS_PAGE}
+              matched={list.matched}
+              href={(page) => ideasHref(base, { ...filters, page })}
+            />
+          </>
+        ) : list ? (
+          <Empty>
+            {filtered
+              ? "No ideas match."
+              : show === "pending"
+                ? "Nothing waiting."
+                : "Nothing declined."}
+          </Empty>
+        ) : null}
+
+        {tab === "ideas" && show === "public" && counts.declined > 0 ? (
+          <p className="text-[0.8125rem] text-muted-foreground">
+            <Link href={`${base}?show=declined`} className={LINK}>
+              {counts.declined.toLocaleString("en-US")} declined
+            </Link>
+          </p>
+        ) : null}
       </div>
     </PageFrame>
   );
 }
 
-const EMPTY: Record<Group, string> = {
-  pending: "Nothing waiting. New ideas from your board show here for you to approve.",
-  public: "No ideas on the board yet. Approve one to show it there.",
-  declined: "No declined ideas.",
-};
+function NotOpened({ projectId, host }: { projectId: string; host: string }) {
+  return (
+    <PageFrame>
+      <div data-tool="feedback" className="mt-12 flex flex-col items-center text-center">
+        <PlantMark plant="acorn" size={128} />
+        <h2 className="mt-5 font-display text-2xl font-extrabold tracking-[-0.03em]">
+          No feedback board yet
+        </h2>
+        <p className="mt-2 max-w-sm text-sm text-pretty text-muted-foreground">
+          Open a board where people suggest ideas, at{" "}
+          <span className="font-mono text-[0.8125rem] text-foreground">{host}/feedback</span>. New
+          ideas wait for your approval.
+        </p>
+        <OpenBoardForm projectId={projectId} label="Open feedback board" />
+      </div>
+    </PageFrame>
+  );
+}
+
+function View({ href, label }: { href: string; label: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener"
+      className={buttonVariants({ variant: "outline", size: "sm" })}
+    >
+      <ExternalLinkIcon aria-hidden />
+      <span className="max-sm:sr-only">{label}</span>
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  );
+}
+
+function Empty({ children }: { children: ReactNode }) {
+  return (
+    <p className="rounded-sm border border-border bg-card px-[18px] py-14 text-center text-sm text-muted-foreground">
+      {children}
+    </p>
+  );
+}
+
+function NoneOnBoard({ base, waiting }: { base: string; waiting: number }) {
+  return (
+    <>
+      No ideas on the board yet.{" "}
+      {waiting > 0 ? (
+        <Link href={`${base}?show=pending`} className={LINK}>
+          {waiting.toLocaleString("en-US")} waiting for your approval
+        </Link>
+      ) : (
+        "New ones wait for your approval first."
+      )}
+    </>
+  );
+}
+
+/** What a card needs of an idea: never its author's address. */
+function toCard(i: OwnerIdea): CardIdea[] {
+  const status = BoardIdeaStatus.safeParse(i.status);
+  if (!status.success) return [];
+  return [
+    {
+      id: i.id,
+      title: i.title,
+      details: i.details.slice(0, CARD_DETAILS),
+      status: status.data,
+      votes: i.votes,
+      comments: i.comments,
+      reported: i.reported,
+      tag: i.categoryId && i.categoryName ? { id: i.categoryId, name: i.categoryName } : null,
+      movedAt: (i.statusChangedAt ?? i.createdAt).getTime(),
+    },
+  ];
+}
+
+/** The ideas at the top of the board, and in the button's drawer. */
+function topIdeas(onBoard: OwnerIdea[]): PreviewIdea[] {
+  return launcherIdeas(onBoard.map((i) => ({ ...i, createdAt: i.createdAt.toISOString() }))).map(
+    ({ id, title, status, votes }) => ({ id, title, status, votes }),
+  );
+}
 
 /**
- * For each waiting idea, up to three ideas on the board with a similar title (core
- * similarIdeas, as the public form uses), so a duplicate can be declined.
+ * For each waiting idea, the one on the board whose title is most like it (core
+ * similarIdeas, as the public form uses). A hint only: merging is the owner's choice.
  */
-function likelyDuplicates(waiting: OwnerIdea[], onBoard: OwnerIdea[]): Map<string, OwnerIdea[]> {
-  const found = new Map<string, OwnerIdea[]>();
-  if (waiting.length === 0 || onBoard.length === 0) return found;
+function lookAlikes(waiting: OwnerIdea[], onBoard: OwnerIdea[]): Map<string, OwnerIdea> {
+  const found = new Map<string, OwnerIdea>();
+  if (onBoard.length === 0) return found;
   const index = ideaIndex(onBoard);
-  const byId = new Map(onBoard.map((i) => [i.id, i]));
   for (const idea of waiting) {
-    const same = similarIdeas(index, idea.title).flatMap((id) => byId.get(id) ?? []);
-    if (same.length > 0) found.set(idea.id, same);
+    const [id] = similarIdeas(index, idea.title, { limit: 1 });
+    const same = onBoard.find((i) => i.id === id);
+    if (same) found.set(idea.id, same);
   }
   return found;
-}
-
-function IdeaList({
-  projectId,
-  base,
-  ideas,
-  group,
-  duplicates,
-}: {
-  projectId: string;
-  base: string;
-  ideas: OwnerIdea[];
-  group: Group;
-  duplicates: Map<string, OwnerIdea[]>;
-}) {
-  if (ideas.length === 0) {
-    return (
-      <p className="rounded-xl border border-border bg-card px-[18px] py-8 text-center text-sm text-muted-foreground">
-        {EMPTY[group]}
-      </p>
-    );
-  }
-  return (
-    <ul
-      className="divide-y divide-divider overflow-hidden rounded-xl border border-border bg-card"
-      data-testid="owner-ideas"
-    >
-      {ideas.map((i) => (
-        <li key={i.id} className="grid gap-3 px-[18px] py-4 sm:grid-cols-[1fr_auto]">
-          <div className="grid min-w-0 gap-1.5">
-            <h3 className="font-semibold break-words">
-              <Link
-                href={`${base}/${i.id}`}
-                className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {i.title}
-              </Link>
-            </h3>
-            {i.mergedInto ? (
-              <p className="text-[0.8125rem] text-muted-foreground" data-testid="merged-into">
-                Merged into{" "}
-                <Link href={`${base}/${i.mergedInto.id}`} className="underline underline-offset-4">
-                  {i.mergedInto.title}
-                </Link>
-              </p>
-            ) : null}
-            {i.details ? (
-              <p className="text-sm whitespace-pre-line break-words text-muted-foreground">
-                {i.details}
-              </p>
-            ) : null}
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-subtle-foreground">
-              {group === "public" && i.status !== "open" ? (
-                <Badge variant="tool" data-testid="idea-status">
-                  {STATUS_LABELS[i.status]}
-                </Badge>
-              ) : null}
-              <span className="break-all">
-                {i.authorName ?? "No name"}
-                {i.authorEmail ? ` · ${i.authorEmail}` : ""}
-              </span>
-              <time dateTime={i.createdAt.toISOString()}>{date.format(i.createdAt)}</time>
-              {i.categoryName ? <span>{i.categoryName}</span> : null}
-              {group === "public" || i.votes > 0 ? (
-                <span data-testid="idea-votes">
-                  {i.votes} {i.votes === 1 ? "vote" : "votes"}
-                </span>
-              ) : null}
-              {i.reported > 0 ? (
-                <Link
-                  href={`${base}/${i.id}#comments-heading`}
-                  data-testid="idea-reported"
-                  className="rounded-sm font-medium text-destructive underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {i.reported} {i.reported === 1 ? "comment" : "comments"} reported
-                </Link>
-              ) : null}
-            </p>
-            <Duplicates projectId={projectId} ideaId={i.id} ideas={duplicates.get(i.id) ?? []} />
-          </div>
-          {i.mergedInto ? null : (
-            <IdeaDecision
-              projectId={projectId}
-              ideaId={i.id}
-              title={i.title}
-              approve={group !== "public"}
-              decline={group !== "declined"}
-            />
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Settings({
-  projectId,
-  board,
-  boardUrl,
-  plan,
-  owner,
-}: {
-  projectId: string;
-  board: NonNullable<Awaited<ReturnType<typeof getBoard>>>;
-  boardUrl: string;
-  plan: PlanKey;
-  owner: boolean;
-}) {
-  return (
-    <div className="grid gap-6">
-      <section
-        aria-labelledby="board-heading"
-        className="grid gap-4 rounded-xl border border-border bg-card p-[18px]"
-      >
-        <h2 id="board-heading" className="font-semibold">
-          Board
-        </h2>
-        <p className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-          <span className="min-w-0 truncate font-mono text-[0.8125rem]">{boardUrl}</span>
-          <CopyButton value={boardUrl} label="Copy link to the board" />
-        </p>
-        <BoardSettingsForm
-          projectId={projectId}
-          enabled={board.enabled}
-          allowNewIdeas={board.allowNewIdeas}
-        />
-      </section>
-      <LauncherSettings boardUrl={boardUrl} />
-      <DigestSettings
-        projectId={projectId}
-        digest={board.digest}
-        plan={plan}
-        owner={owner}
-        now={new Date()}
-      />
-      <section aria-labelledby="categories-heading" className="grid gap-4">
-        <div className="grid gap-1">
-          <h2 id="categories-heading" className="font-semibold">
-            Categories
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            People pick one when they suggest an idea, and filter the board by them.
-          </p>
-        </div>
-        {board.categories.length > 0 ? (
-          <ul className="divide-y divide-divider overflow-hidden rounded-xl border border-border bg-card">
-            {board.categories.map((c) => (
-              <CategoryRow key={c.id} projectId={projectId} id={c.id} name={c.name} />
-            ))}
-          </ul>
-        ) : null}
-        <AddCategoryForm projectId={projectId} />
-      </section>
-    </div>
-  );
-}
-
-function Duplicates({
-  projectId,
-  ideaId,
-  ideas,
-}: {
-  projectId: string;
-  ideaId: string;
-  ideas: OwnerIdea[];
-}) {
-  if (ideas.length === 0) return null;
-  return (
-    <div className="mt-1 grid gap-1 text-[0.8125rem]" data-testid="likely-duplicates">
-      <p className="font-semibold">Possibly already on the board:</p>
-      <ul className="grid gap-2 text-muted-foreground">
-        {ideas.map((d) => (
-          <li key={d.id} className="grid gap-1">
-            <span className="break-words">
-              {d.title} · {d.votes} {d.votes === 1 ? "vote" : "votes"}
-            </span>
-            <MergeIntoButton
-              projectId={projectId}
-              ideaId={ideaId}
-              target={{ id: d.id, title: d.title }}
-            />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
