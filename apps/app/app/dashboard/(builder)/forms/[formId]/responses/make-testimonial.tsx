@@ -25,18 +25,14 @@ import { initialState } from "../../../../form-state";
 import { makeTestimonialAction } from "./testimonial-actions";
 
 // A response made into a testimonial (Phase 8 slice 5b): the owner picks which answers are
-// the words, name, optional role and rating; each shows exactly as it will be used, never
-// edited. The server checks the permission and the picks again.
+// the words, name, optional role and optional rating; each shows exactly as it will be used,
+// never edited. The server checks the permission and the picks again.
 
-const FIELDS: { key: ResponseField; label: string; missing: string }[] = [
+const FIELDS: { key: ResponseField; label: string; missing?: string }[] = [
   { key: "text", label: "Their words", missing: "This response has no text answer to use." },
   { key: "name", label: "Their name", missing: "This response has no name to use." },
-  { key: "role", label: "Their role (optional)", missing: "" },
-  {
-    key: "rating",
-    label: "Rating",
-    missing: "This response has no 5-star rating answer, so there is no rating to show.",
-  },
+  { key: "role", label: "Their role (optional)" },
+  { key: "rating", label: "Rating (optional)" },
 ];
 
 const shown = (field: ResponseField, c: ResponseChoice) =>
@@ -58,10 +54,10 @@ export function MakeTestimonial({
   useEffect(() => {
     if (state.status === "done") setOpen(false);
   }, [state]);
-  const missing = FIELDS.filter((f) => f.key !== "role" && fields.choices[f.key].length === 0);
+  const missing = FIELDS.filter((f) => f.missing && fields.choices[f.key].length === 0);
   const chosen = (f: ResponseField) =>
     fields.choices[f].find((c) => c.questionId === picks[f]) ?? null;
-  const ready = missing.length === 0 && chosen("text") && chosen("name") && chosen("rating");
+  const ready = missing.length === 0 && chosen("text") && chosen("name");
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -84,11 +80,11 @@ export function MakeTestimonial({
             const list = fields.choices[f.key];
             const pick = chosen(f.key);
             if (list.length === 0) {
-              return f.key === "role" ? null : (
+              return f.missing ? (
                 <p key={f.key} className="text-sm text-destructive">
                   {f.missing}
                 </p>
-              );
+              ) : null;
             }
             return (
               <div key={f.key} className="grid gap-2">
@@ -99,7 +95,7 @@ export function MakeTestimonial({
                   value={picks[f.key] ?? ""}
                   onChange={(e) => setPicks({ ...picks, [f.key]: e.currentTarget.value })}
                 >
-                  <option value="">{f.key === "role" ? "None" : "Choose…"}</option>
+                  <option value="">{f.missing ? "Choose…" : "None"}</option>
                   {list.map((c) => (
                     <option key={c.questionId} value={c.questionId}>
                       {c.label}

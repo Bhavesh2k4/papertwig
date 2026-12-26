@@ -115,6 +115,15 @@ describe("testimonialFromPicks", () => {
     });
   });
 
+  it("has no stars without a rating, as when the form asked none", () => {
+    const { stars: _, ...unrated } = answers;
+    expect(testimonialFromPicks(usual, unrated, { ...picks, rating: "" })).toEqual({
+      ok: true,
+      content: { rating: null, text: "Lovely tool.", name: "Ada", role: "Engineer" },
+    });
+    expect(testimonialFromPicks(usual, unrated, picks)).toMatchObject({ ok: false });
+  });
+
   it("refuses a pick that is not one of this response's fitting answers", () => {
     for (const wrong of [
       { ...picks, text: "nope" },
@@ -158,19 +167,19 @@ describe("ResponsePicks", () => {
     responseId: "0190a0a0-0000-7000-8000-000000000002",
   };
 
-  it("takes question ids; a missing role is none", () => {
-    expect(ResponsePicks.parse({ ...ids, text: "a", name: "b", rating: "c" })).toEqual({
+  it("takes question ids; a missing role or rating is none", () => {
+    expect(ResponsePicks.parse({ ...ids, text: "a", name: "b" })).toEqual({
       ...ids,
       text: "a",
       name: "b",
-      rating: "c",
+      rating: "",
       role: "",
     });
   });
 
   it("refuses missing picks, bad ids and long values", () => {
     for (const wrong of [
-      { ...ids, text: "a", name: "b" },
+      { ...ids, text: "a", rating: "c" },
       { ...ids, text: "", name: "b", rating: "c" },
       { ...ids, formId: "x", text: "a", name: "b", rating: "c" },
       { ...ids, text: "a".repeat(33), name: "b", rating: "c" },

@@ -64,6 +64,7 @@ checks). Older notes below that say "Phase 9" mean the old one (UI, checks and d
   No dependency or new variable. Dodo's reader was
   tried on our own test-mode account (reads only). **Not tested:** a real Stripe account or key, a Dodo key
   that only reads, the check on Cloudflare, and either email sent for real.
+- Built: a form response without a 5-star rating can become a testimonial. **Migration 0066** (one check).
 - Known: a browser draws a platform's card only once it is on screen, so it swaps in as the visitor reaches it. On
   a wall of 21 with 14 posts on X, two cards changed column while scrolling through.
 - Next: invites by email.

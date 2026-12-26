@@ -158,6 +158,26 @@ describe("testimonialFromResponse", () => {
     expect(await rowsOf(f.projectId)).toHaveLength(1);
   });
 
+  it("makes one without stars when none are picked; other sources still need them", async () => {
+    const f = await liveForm(await workspace());
+    const { stars: _, ...unrated } = ticked;
+    const id = await respond(f, unrated);
+    expect(await make(f, id, { ...picks, rating: "" })).toMatchObject({ ok: true });
+    const [made] = await rowsOf(f.projectId);
+    expect(made).toMatchObject({ source: "response", rating: null, text: "Lovely tool." });
+    await expect(
+      db.insert(testimonial).values({
+        id: uuidv7(),
+        workspaceId: f.ws,
+        projectId: f.projectId,
+        rating: null,
+        text: "Good",
+        authorName: "Grace",
+        consentAt: new Date(),
+      }),
+    ).rejects.toMatchObject({ cause: { constraint: "testimonial_rating_social" } });
+  });
+
   it("makes one of two sent at once", async () => {
     const f = await liveForm(await workspace());
     const id = await respond(f, ticked);

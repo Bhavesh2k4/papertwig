@@ -72,10 +72,13 @@ test("a ticked response becomes a testimonial once; an unticked one cannot", asy
   await expect(dialog.getByLabel("Their words")).toHaveValue("q1");
   await expect(dialog.getByLabel("Their name")).toHaveValue("q2");
   await expect(dialog.getByLabel("Their role (optional)")).toHaveValue("");
-  await expect(dialog.getByLabel("Rating")).toHaveValue("q3");
+  await expect(dialog.getByLabel("Rating (optional)")).toHaveValue("q3");
   await expect(dialog.getByText("It saved me a week of work.")).toBeVisible();
   await expect(dialog.getByText("5 of 5 stars")).toBeVisible();
-  // No answer is chosen: it cannot be made until one is.
+  // Without a rating it can still be made; without their words it cannot.
+  await dialog.getByLabel("Rating (optional)").selectOption({ label: "None" });
+  await expect(dialog.getByRole("button", { name: "Make testimonial" })).toBeEnabled();
+  await dialog.getByLabel("Rating (optional)").selectOption("q3");
   await dialog.getByLabel("Their words").selectOption("");
   await expect(dialog.getByRole("button", { name: "Make testimonial" })).toBeDisabled();
   await dialog.getByLabel("Their words").selectOption("q1");

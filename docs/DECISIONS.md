@@ -70,6 +70,9 @@ Newest first. Format: date, decision, why, what would make us change it.
   itself once payments are connected: a switch of its own would only ever be on.
 - Any payment that wasn't refunded in full or disputed counts, whatever it was for. A key refused for 7
   days, and disconnecting, take the marks off, since a refund could no longer be seen.
+- **A response needs no stars to become a testimonial** (owner). Replaces "the rating only from a 5-star
+  rating answer" (2026-12-22) where there is none: it then shows no stars, as a post does. The stars are
+  still never typed in by the owner.
 
 ## 2026-12-26: Every question type gone through, and the loading screen (Phase 10)
 

@@ -463,6 +463,13 @@
       "when": 1798275700429,
       "tag": "0065_dodo_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798276545928,
+      "tag": "0066_response_without_stars",
+      "breakpoints": true
     }
   ]
 }

@@ -65,7 +65,7 @@ import { project } from "./project.ts";
 // Hunt added with the owner's permission tick (`consent_by`, as slice 2). It has
 // `platform`, `post_url` (on that platform's own host; one per project),
 // `posted_on` and an optional `author_handle`, and no `rating`: these are set exactly for
-// a post (checks). Only a post has no rating.
+// a post (checks). A post has no rating; one made from a response may have none (Phase 10).
 //
 // Phase 10: a post read from its platform (Bluesky; core bluesky-post.ts) instead of typed
 // has `post_version`, its fingerprint there, which makes it Verified, and
@@ -143,8 +143,11 @@ export const testimonial = pgTable(
       .on(t.workspaceId, t.createdAt, t.id)
       .where(sql`${t.status} = 'over_quota'`),
     check("testimonial_rating", sql`${t.rating} between 1 and 5`),
-    // Slice 6: a post has no rating; everything else has one.
-    check("testimonial_rating_social", sql`(${t.rating} is null) = (${t.source} = 'social')`),
+    // Slice 6: a post has no rating; everything else has one, but a response's may lack it.
+    check(
+      "testimonial_rating_social",
+      sql`${t.source} = 'response' or (${t.rating} is null) = (${t.source} = 'social')`,
+    ),
     check(
       "testimonial_post",
       sql`(${t.source} = 'social') = (${t.platform} is not null and ${t.postUrl} is not null and ${t.postedOn} is not null) and (${t.source} = 'social' or ${t.authorHandle} is null)`,

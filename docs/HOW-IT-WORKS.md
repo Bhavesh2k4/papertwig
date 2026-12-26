@@ -155,7 +155,8 @@ No plan limits how many emails go out in a month.
   publish what I wrote here as a testimonial, with my name."), with one "I agree" box.
   Ticked reads "Ticked" in the response; left, there is no answer. Optional unless the
   owner makes it required. A ticked response's page offers **Make a testimonial**: the owner
-  picks which answers are the words, name, role and rating (a 5-star rating question), and
+  picks which answers are the words, name, and if there are any the role and rating (a 5-star
+  rating question; without one it has no stars), and
   it waits for approval in Testimonials, once per response.
 - **Files and signatures:** stored privately; the owner opens them by links that work for
   5 minutes. Uploads never attached to a response are deleted after 24 hours.
@@ -309,7 +310,7 @@ Three tabs: **Testimonials**, **Collect** and **Walls**.
   opens the wall showing every approved testimonial. Up to 20 a project, on every plan.
 - **A wall's settings** sit beside the wall itself, drawn as visitors get it, for a computer or a
   phone. They save by themselves: the name; **Show** (**All**; **By tag**: any of the chosen tags, at
-  least the chosen stars, which leaves posts out; **By hand**: up to 100 ticked); **Layout** (**Wall**:
+  least the chosen stars, which leaves out posts and others without stars; **By hand**: up to 100 ticked); **Layout** (**Wall**:
   columns; **Carousel**: one row moved with Previous and Next, never by itself; **Single**: the newest
   that fits); **Look** (the default or any of the forms' 11 themes). While nothing is chosen under By
   tag or By hand, it says so and the public wall stays as it was. **Embed** has the code to paste and
