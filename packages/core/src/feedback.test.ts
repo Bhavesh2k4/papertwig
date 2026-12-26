@@ -6,8 +6,6 @@ import {
   BoardSnapshot,
   boardState,
   CategoryName,
-  CustomerIdea,
-  CustomerVote,
   IDEA_DETAILS_MAX,
   IDEA_ERRORS,
   IDEA_REPLY_MAX,
@@ -16,6 +14,7 @@ import {
   ideaProblems,
   ideaSort,
   ideasIn,
+  NewIdea,
   recentVotes,
   roadmap,
   STATUS_LABELS,
@@ -233,15 +232,13 @@ describe("owner tools (slice 3)", () => {
     expect(IdeaReply.safeParse("x".repeat(IDEA_REPLY_MAX + 1)).success).toBe(false);
   });
 
-  it("a customer's vote or idea needs a real address; the name is optional", () => {
-    expect(CustomerVote.parse({ email: " ana@example.test ", name: "" })).toEqual({
-      email: "ana@example.test",
-      name: "",
+  it("an idea the owner adds takes no address: nobody can vote for someone else", () => {
+    expect(NewIdea.parse({ title: " Dark mode ", email: "ana@example.test" })).toEqual({
+      title: "Dark mode",
+      details: "",
+      categoryId: null,
     });
-    expect(CustomerVote.safeParse({ email: "ana", name: "" }).success).toBe(false);
-    expect(
-      CustomerIdea.parse({ title: "Dark mode", email: "ana@example.test", name: "Ana" }),
-    ).toMatchObject({ title: "Dark mode", details: "", categoryId: null });
+    expect(NewIdea.safeParse({ title: "" }).success).toBe(false);
   });
 
   it("a copy holds a reply or none, so copies built before it still read", () => {

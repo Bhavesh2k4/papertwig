@@ -112,20 +112,9 @@ export const IdeaReply = z
   .trim()
   .max(IDEA_REPLY_MAX, `Keep the reply to ${IDEA_REPLY_MAX} characters.`);
 
-/**
- * An idea or a vote the owner adds for a customer (slice 3): their address and, optionally,
- * name. It counts at once; the address gets no email until its owner confirms it.
- */
-export const CustomerVote = SubmitIdeaBody.pick({ email: true, name: true });
-export type CustomerVote = z.infer<typeof CustomerVote>;
-export const CustomerIdea = SubmitIdeaBody.pick({
-  title: true,
-  details: true,
-  categoryId: true,
-  email: true,
-  name: true,
-});
-export type CustomerIdea = z.infer<typeof CustomerIdea>;
+/** An idea the owner adds: their own, so it has no author's address and no vote. */
+export const NewIdea = SubmitIdeaBody.pick({ title: true, details: true, categoryId: true });
+export type NewIdea = z.infer<typeof NewIdea>;
 export const CategoryId = z.uuid("That category was not found.");
 
 /**
@@ -151,7 +140,10 @@ export const BoardSnapshot = z.object({
       title: z.string(),
       details: z.string(),
       categoryId: z.string().nullable(),
-      /** The name the author gave, or null ("Someone"). Never an email. */
+      /**
+       * The name the author gave, or null ("Someone"); the project's name on an idea the
+       * owner added. Never an email.
+       */
       author: z.string().nullable(),
       status: IdeaStatus,
       /** Confirmed votes when the copy was built. */

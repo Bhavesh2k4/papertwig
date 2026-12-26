@@ -32,4 +32,13 @@ describe("launcherSnippet", () => {
       '<div data-papertwig-feedback></div>\n<script src="https://acme.papertwig.link/w.js" async></script>',
     );
   });
+
+  it("carries the button's own words, escaped, and leaves out the usual ones", () => {
+    const code = (label: string) => launcherSnippet("https://acme.papertwig.link", label);
+    expect(code(' Say "hi" <b> ')).toContain(
+      '<div data-papertwig-feedback data-papertwig-label="Say &quot;hi&quot; &lt;b&gt;"></div>',
+    );
+    expect(code("  ")).toBe(code("What's new"));
+    expect(code("What's new")).not.toContain("data-papertwig-label");
+  });
 });

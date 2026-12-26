@@ -42,6 +42,9 @@ export type OwnerIdea = {
   title: string;
   details: string;
   status: IdeaStatus;
+  /** When its status last changed; null while it never has. */
+  statusChangedAt: Date | null;
+  categoryId: string | null;
   categoryName: string | null;
   authorName: string | null;
   /** The address the author typed: the owner and members see it, never the public. */
@@ -51,7 +54,9 @@ export type OwnerIdea = {
   votes: number;
   /** The idea this one was merged into (slice 3), declined since. */
   mergedInto: { id: string; title: string } | null;
-  /** Comments still shown that visitors reported (slice 4b), for the owner to look at. */
+  /** Comments the board shows. */
+  comments: number;
+  /** Of those, the ones visitors reported (slice 4b), for the owner to look at. */
   reported: number;
 };
 
@@ -261,7 +266,7 @@ export function selectOwnerIdeas(
   workspaceId: WorkspaceId,
   db: Db | Tx,
   projectId: string,
-  where: SQL,
+  where: SQL | undefined,
 ) {
   return db
     .select(ownerIdeaColumns(workspaceId))
@@ -281,6 +286,13 @@ export function selectOwnerIdeas(
 
 const mergedInto = alias(idea, "merged_into");
 
+/** An idea's confirmed votes, in a select from `idea`. */
+export function confirmedVotes(workspaceId: WorkspaceId) {
+  return sql<number>`(select count(*) from ${vote} where ${vote.workspaceId} = ${workspaceId} and ${vote.ideaId} = ${idea.id} and ${vote.confirmedAt} is not null)`.mapWith(
+    Number,
+  );
+}
+
 /** OwnerIdea's columns, for a select from `idea` joined to its category, author and merge. */
 function ownerIdeaColumns(workspaceId: WorkspaceId) {
   return {
@@ -288,16 +300,19 @@ function ownerIdeaColumns(workspaceId: WorkspaceId) {
     title: idea.title,
     details: idea.details,
     status: idea.status,
+    statusChangedAt: idea.statusChangedAt,
+    categoryId: idea.categoryId,
     categoryName: ideaCategory.name,
     authorName: voter.name,
     authorEmail: voter.emailNormalised,
     createdAt: idea.createdAt,
-    votes:
-      sql<number>`(select count(*) from ${vote} where ${vote.workspaceId} = ${workspaceId} and ${vote.ideaId} = ${idea.id} and ${vote.confirmedAt} is not null)`.mapWith(
-        Number,
-      ),
+    votes: confirmedVotes(workspaceId),
     // Drizzle makes this null when the left join found no idea.
     mergedInto: { id: mergedInto.id, title: mergedInto.title },
+    comments:
+      sql<number>`(select count(*) from ${comment} where ${comment.workspaceId} = ${workspaceId} and ${comment.ideaId} = ${idea.id} and ${comment.confirmedAt} is not null and ${comment.hiddenAt} is null)`.mapWith(
+        Number,
+      ),
     reported:
       sql<number>`(select count(*) from ${comment} where ${comment.workspaceId} = ${workspaceId} and ${comment.ideaId} = ${idea.id} and ${comment.reportCount} > 0 and ${comment.hiddenAt} is null)`.mapWith(
         Number,
