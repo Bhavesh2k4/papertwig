@@ -134,7 +134,7 @@ disposable email domains.
 - Hosted collection form: rating, text, name, role, avatar (PNG, JPEG or WebP,
   up to 1 MB), optional YouTube or Loom link, explicit consent to publish. The owner sets
   its words, which optional questions it asks, its theme and, on paid plans, its logo.
-- "Verified purchase" on paid plans: the owner connects Stripe with a key that only reads, the customer
+- "Verified purchase" on paid plans: the owner connects Stripe or Dodo Payments with a key that only reads, the customer
   confirms the email they paid with by a code, and the mark stays while the payment does.
 - Manual add and CSV import.
 - Approve or reject. Only approved items with consent are public.

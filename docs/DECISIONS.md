@@ -62,6 +62,8 @@ Newest first. Format: date, decision, why, what would make us change it.
 - **"Verified purchase" asks the owner's own Stripe** (owner), with a restricted key that only reads,
   not Stripe Connect: that needs a platform account and a review by Stripe. A secret key is refused, since
   it could move money. Change if: owners find the key too hard to make.
+- **Dodo Payments is the second** (owner). Its keys don't show what they may do, but Dodo tells when asked,
+  so one with any "Write" is refused, as a Stripe secret key is. One provider a project.
 - **The customer proves the inbox with a code.** Without it anyone who knows a customer's email could
   write in their name. The page never says whether an email has paid, or it would tell strangers.
 - It is paid only, as Verify email is: each one sends an email. The question is optional, and appears by

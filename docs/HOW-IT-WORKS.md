@@ -255,8 +255,9 @@ Three tabs: **Testimonials**, **Collect** and **Walls**.
   is now for signed-in people only, it comes off every wall, the owners get an email, and the list shows
   why, with those first under Approved. If it comes back as it was, so does the testimonial. When
   the platform doesn't answer, nothing changes. An edit on X isn't noticed; X's card shows the new words.
-- **Verified purchase** (Starter and Pro): on Collect the owner presses **Connect Stripe**, makes a
-  restricted key in Stripe with the three steps shown, and pastes it. It is checked at once and says what it
+- **Verified purchase** (Starter and Pro): on Collect the owner presses **Connect**, picks **Stripe** or
+  **Dodo Payments**, makes a key there with the three steps shown, and pastes it. One provider a project.
+  A key that could change anything is refused. It is checked at once and says what it
   lacks. It is never shown again, only its last four letters. Members see that it is connected.
   - **The customer** then sees **Email you paid with** (optional) on the form. They type the 6-digit code
     emailed to it (as Verify email's) before it is taken. An email left unconfirmed must be confirmed
@@ -264,10 +265,10 @@ Three tabs: **Testimonials**, **Collect** and **Walls**.
   - **The list** shows the email, and **Verified purchase**, "No payment found" or "Refunded or disputed".
     The wall shows only the mark. Any payment counts, a guest's too, that wasn't refunded in full.
   - It is looked up within a minute or so. One with a payment is looked at once a day: a refund or dispute
-    takes the mark off, and the testimonial stays. When Stripe doesn't answer, nothing changes. On Free
+    takes the mark off, and the testimonial stays. When the provider doesn't answer, nothing changes. On Free
     the page stops asking; marks already given stay, still checked.
-  - When Stripe stops accepting the key, the owners get one email and Collect says so; the marks go after 7
-    days. **Replace** takes a new key. **Disconnect** asks first and takes the marks off; connecting again
+  - When the provider stops accepting the key, the owners get one email and Collect says so; the marks go after 7
+    days. **Replace** takes a new key, of either provider. **Disconnect** asks first and takes the marks off; connecting again
     brings them back.
 - **A post on X, Threads, Reddit or LinkedIn, on a wall:** the platform's own card, with their photo,
   pictures, likes and links, light or dark by the wall's look (LinkedIn's is always light). It loads from the
