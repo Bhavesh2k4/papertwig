@@ -1,10 +1,10 @@
 import { COMMENTED_PARAM } from "@papertwig/core/comment";
 import { type BoardSnapshot, IdeaId } from "@papertwig/core/feedback";
-import { MadeWith } from "@papertwig/ui/form";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { badgeLink, turnstileSiteKey } from "@/lib/server.ts";
+import { turnstileSiteKey } from "@/lib/server.ts";
 import { boardDate, loadComments, loadRequestBoard, turnstileFrameFor } from "../board-data";
+import { BackLink, BOARD_LINK, BoardFrame, FRAME } from "../board-frame";
 import { CommentThread } from "../comment-thread";
 import { ReplyNote } from "../reply-note";
 import { ShippedVotes, StatusBadge } from "../status-badge";
@@ -18,8 +18,8 @@ type Props = {
 };
 
 // One idea on a project's feedback board, at `<project>.<pages domain>/feedback/<idea>`
-// (Phase 7 slice 4): its details and Vote button, the official reply pinned on top, then
-// its comments and the box to add one. The idea comes from the board's KV copy and its
+// (Phase 7 slice 4): one frame with its vote box and details, the official reply, then its
+// comments and the box to add one. The idea comes from the board's KV copy and its
 // comments from their own (board-data.ts), so a view queries no database. An idea merged
 // into another goes on to that one; any other idea not on the board is not found.
 // `?commented=1` follows an emailed comment link (lib/voter-confirm.ts).
@@ -65,60 +65,64 @@ export default async function IdeaPage({ params, searchParams }: Props) {
   const category = snapshot.categories.find((c) => c.id === idea.categoryId)?.name;
   const turnstileFrame = turnstileFrameFor(board);
 
+  const words = (
+    <div className="grid min-w-0 gap-2">
+      <h1 className="text-xl leading-snug font-semibold tracking-[-0.01em] text-pretty break-words">
+        {idea.title}
+      </h1>
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-muted-foreground">
+        <StatusBadge status={idea.status} />
+        <span className="break-words">{idea.author ?? "Someone"}</span>
+        <time dateTime={idea.createdAt}>{boardDate.format(new Date(idea.createdAt))}</time>
+        {category ? <span>{category}</span> : null}
+      </p>
+    </div>
+  );
+
   return (
-    <main className="flex min-h-dvh flex-col bg-background text-foreground">
-      <div className="mx-auto grid w-full max-w-[720px] flex-1 content-start gap-8 px-4 py-10 sm:px-6 sm:py-14">
-        <nav aria-label="Back" className="text-sm">
-          <a
-            href="/feedback"
-            className="rounded-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            ← {snapshot.projectName} feedback
-          </a>
-        </nav>
-        {justConfirmed ? (
-          <p role="status" className="rounded-xl border border-border bg-card p-4">
-            Thanks, your comment is posted. Others see it within a few minutes, and comments and
-            votes from this browser now count at once.
-            <PromoteWaiting />
-          </p>
-        ) : null}
-        <article className="grid gap-4">
-          <h1 className="text-[1.75rem] leading-tight font-medium tracking-[-0.015em] break-words">
-            {idea.title}
-          </h1>
-          {idea.details ? (
-            <p className="whitespace-pre-line break-words text-muted-foreground">{idea.details}</p>
-          ) : null}
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            <StatusBadge status={idea.status} />
-            <span>{idea.author ?? "Someone"}</span>
-            <time dateTime={idea.createdAt}>{boardDate.format(new Date(idea.createdAt))}</time>
-            {category ? <span>{category}</span> : null}
-          </p>
-          {idea.shippedIn ? (
-            <p className="text-sm break-words">
-              Shipped in{" "}
-              <a
-                href={`/changelog/${idea.shippedIn.slug}`}
-                className="rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {idea.shippedIn.title}
-              </a>
-            </p>
-          ) : null}
-          {open && idea.status === "shipped" ? (
-            <ShippedVotes votes={idea.votes} />
-          ) : open ? (
+    <BoardFrame snapshot={snapshot} current="ideas">
+      <BackLink href="/feedback">All ideas</BackLink>
+      {justConfirmed ? (
+        <p role="status" className="rounded-sm border border-border bg-card px-5 py-4 text-sm">
+          Thanks, your comment is posted. Others see it within a few minutes, and comments and votes
+          from this browser now count at once.
+          <PromoteWaiting />
+        </p>
+      ) : null}
+      <div className={FRAME}>
+        <article className="grid gap-4 p-5 sm:p-6">
+          {open && idea.status !== "shipped" ? (
             <VoteButton
               ideaId={idea.id}
               title={idea.title}
               votes={idea.votes}
               turnstileSiteKey={turnstileSiteKey()}
               turnstileFrame={turnstileFrame}
-            />
+            >
+              {words}
+            </VoteButton>
           ) : (
-            <p role="status" className="text-muted-foreground">
+            words
+          )}
+          {idea.details ? (
+            <p className="max-w-[70ch] text-[0.9375rem] leading-relaxed whitespace-pre-line break-words">
+              {idea.details}
+            </p>
+          ) : null}
+          {idea.shippedIn ? (
+            <p className="text-sm break-words">
+              Shipped in{" "}
+              <a
+                href={`/changelog/${idea.shippedIn.slug}`}
+                className={`${BOARD_LINK} font-medium underline underline-offset-4`}
+              >
+                {idea.shippedIn.title}
+              </a>
+            </p>
+          ) : null}
+          {open && idea.status === "shipped" ? <ShippedVotes votes={idea.votes} /> : null}
+          {open ? null : (
+            <p role="status" className="text-sm text-muted-foreground">
               This board isn't open right now.
             </p>
           )}
@@ -139,11 +143,6 @@ export default async function IdeaPage({ params, searchParams }: Props) {
           turnstileFrame={turnstileFrame}
         />
       </div>
-      {snapshot.badge ? (
-        <div className="px-4 pb-4 sm:px-6 sm:pb-5">
-          <MadeWith href={badgeLink()} />
-        </div>
-      ) : null}
-    </main>
+    </BoardFrame>
   );
 }

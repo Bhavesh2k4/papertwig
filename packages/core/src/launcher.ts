@@ -6,15 +6,12 @@ import type { BoardSnapshot } from "./feedback.ts";
 // posts and top ideas. Every action in it opens the board in a new tab. No Zod, so client
 // code may import it.
 
-/** The drawer's path on the project's pages host: `feedback` is never a form's slug. */
-export const LAUNCHER_PATH = "/embed/feedback";
-
-/** Posts and ideas the drawer shows. */
-export const LAUNCHER_POSTS = 5;
+/** Posts and ideas the drawer shows: few posts, so the ideas under them are seen. */
+export const LAUNCHER_POSTS = 3;
 const LAUNCHER_IDEAS = 5;
 
 /** Characters of a post's text the drawer shows. */
-const EXCERPT_MAX = 160;
+const EXCERPT_MAX = 90;
 
 // Blocks end in a space, so "<p>One</p><p>Two</p>" reads "One Two"; inline tags just go.
 const BLOCK_TAG = /<\/?(?:p|h[1-6]|li|ul|ol|blockquote|pre|br|hr|div|table|tr|td|th)\b[^>]*>/gi;

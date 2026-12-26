@@ -1,5 +1,5 @@
-// The owner's official reply under an idea (Phase 7 slice 3): on the board's list and,
-// pinned above the comments, on the idea's page (slice 4). Plain text.
+// The owner's official reply on an idea's page (Phase 7 slice 3), above the comments; the
+// board's list only says there is one. Plain text.
 export function ReplyNote({
   projectName,
   reply,
@@ -9,12 +9,12 @@ export function ReplyNote({
 }) {
   return (
     <div
-      className="grid gap-1 rounded-lg border-l-2 border-foreground/30 bg-muted px-3 py-2"
+      className="grid gap-1 rounded-sm border border-border bg-background px-4 py-3"
       data-testid="idea-reply"
     >
-      <p className="text-xs font-semibold">
-        Reply from {projectName} ·{" "}
-        <time dateTime={reply.at} className="font-normal">
+      <p className="flex flex-wrap gap-x-3 text-[0.8125rem] font-semibold">
+        Reply from {projectName}
+        <time dateTime={reply.at} className="font-normal text-muted-foreground">
           {reply.date}
         </time>
       </p>

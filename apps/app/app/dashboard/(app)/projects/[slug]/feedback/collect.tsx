@@ -1,7 +1,6 @@
 "use client";
 
-import { LAUNCHER_LABEL, LAUNCHER_LABEL_MAX, launcherSnippet } from "@papertwig/core/embed-snippet";
-import { Input } from "@papertwig/ui/components/input";
+import { LAUNCHER_LABEL } from "@papertwig/core/embed-snippet";
 import { Label } from "@papertwig/ui/components/label";
 import { Switch } from "@papertwig/ui/components/switch";
 import { cn } from "@papertwig/ui/lib/utils";
@@ -10,11 +9,13 @@ import { useId, useState, useTransition } from "react";
 import { CopyButton } from "../../../../copy-button";
 import { initialState } from "../../../../form-state";
 import { saveBoardSettingsAction } from "./actions";
-import { CollectPreview, type PreviewIdea } from "./collect-preview";
+import { CollectEmbed, type EmbedKind } from "./collect-embed";
+import { CollectPreview, type PreviewIdea, type PreviewView } from "./collect-preview";
 
 // Feedback's Collect (owner's pick, 2026-12-26), laid out as Testimonials' is: the board's
 // switch and link over the settings on the left and what people see on the right. The two
-// switches save when pressed. The button's words are only in the code, so nothing keeps them.
+// switches save when pressed. What goes on the owner's site is only in its code, so nothing
+// keeps the choice or the button's words.
 
 type Settings = { enabled: boolean; allowNewIdeas: boolean };
 
@@ -25,12 +26,15 @@ export function Collect({
   enabled,
   allowNewIdeas,
   ideas,
+  moving,
   posts,
 }: Settings & {
   projectId: string;
   projectName: string;
   boardUrl: string;
   ideas: PreviewIdea[];
+  /** Some planned, in-progress and shipped ones, for the roadmap's picture. */
+  moving: PreviewIdea[];
   /** The latest published posts. */
   posts: { id: string; title: string }[];
 }) {
@@ -38,6 +42,8 @@ export function Collect({
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
   const [words, setWords] = useState("");
+  const [embed, setEmbed] = useState<EmbedKind>("button");
+  const [view, setView] = useState<PreviewView>("board");
   const save = (change: Partial<Settings>) => {
     const next = { ...now, ...change };
     setNow(next);
@@ -77,14 +83,27 @@ export function Collect({
             pending={pending}
             onChange={(on) => save({ allowNewIdeas: on })}
           />
-          <SiteButton boardUrl={boardUrl} words={words} onWords={setWords} />
+          <CollectEmbed
+            boardUrl={boardUrl}
+            kind={embed}
+            onKind={(kind) => {
+              setEmbed(kind);
+              setView("site");
+            }}
+            words={words}
+            onWords={setWords}
+          />
         </div>
         <CollectPreview
+          view={view}
+          onView={setView}
+          embed={embed}
           projectName={projectName}
           enabled={now.enabled}
           allowNewIdeas={now.allowNewIdeas}
           label={words.trim() || LAUNCHER_LABEL}
           ideas={ideas}
+          moving={moving}
           posts={posts}
         />
       </div>
@@ -172,61 +191,5 @@ function NewIdeas({
         Off, people still vote and comment.
       </p>
     </div>
-  );
-}
-
-/** The feedback launcher (apps/widget): the words on it, and the code for the owner's site. */
-function SiteButton({
-  boardUrl,
-  words,
-  onWords,
-}: {
-  boardUrl: string;
-  words: string;
-  onWords: (words: string) => void;
-}) {
-  const id = useId();
-  const code = launcherSnippet(new URL(boardUrl).origin, words);
-  return (
-    <section
-      aria-labelledby={`${id}-heading`}
-      className="grid grid-cols-[minmax(0,1fr)] gap-4 p-[18px]"
-    >
-      <div className="grid gap-1">
-        <h2 id={`${id}-heading`} className="text-sm font-semibold">
-          Button
-        </h2>
-        <p className="text-[0.8125rem] text-pretty text-muted-foreground">
-          Sits in the corner of your own site and opens your updates and top ideas. A red dot means
-          a post the visitor hasn’t seen.
-        </p>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-words`}>Words on the button</Label>
-        <Input
-          id={`${id}-words`}
-          value={words}
-          maxLength={LAUNCHER_LABEL_MAX}
-          placeholder={LAUNCHER_LABEL}
-          autoComplete="off"
-          onChange={(e) => onWords(e.target.value)}
-        />
-      </div>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium">Code</span>
-          <CopyButton value={code} label="Copy the code for your site" />
-        </div>
-        <pre
-          data-testid="launcher-snippet"
-          className="overflow-x-auto rounded-sm border border-border bg-background px-3 py-2.5 font-mono text-xs leading-relaxed"
-        >
-          <code>{code}</code>
-        </pre>
-        <p className="text-[0.8125rem] text-muted-foreground">
-          Paste it before the closing body tag of your site. New words need the new code.
-        </p>
-      </div>
-    </section>
   );
 }

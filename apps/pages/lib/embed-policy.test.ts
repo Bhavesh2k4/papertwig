@@ -29,10 +29,12 @@ describe("embedSlug", () => {
 });
 
 describe("ancestorsFor", () => {
-  it("lets any site frame the launcher's drawer, without a form lookup", async () => {
+  it("lets any site frame the drawer, roadmap and changelog, without a form lookup", async () => {
     const forms = vi.fn(async () => "'none'");
-    expect(embedSlug("/embed/feedback")).toBe("feedback");
-    expect(await ancestorsFor("feedback", forms)).toBe("*");
+    for (const slug of ["feedback", "roadmap", "changelog"]) {
+      expect(embedSlug(`/embed/${slug}`)).toBe(slug);
+      expect(await ancestorsFor(slug, forms)).toBe("*");
+    }
     expect(forms).not.toHaveBeenCalled();
   });
 

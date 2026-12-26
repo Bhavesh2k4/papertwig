@@ -17,8 +17,7 @@ import { Turnstile, TurnstileFrame } from "../[formSlug]/turnstile";
 import { ShippedVotes, StatusBadge } from "./status-badge";
 import { VoteButton } from "./vote-button";
 
-// Suggest an idea (Phase 7 slice 1a). Closed until the visitor opens it, so Turnstile's
-// script loads only for someone about to write. While the title is typed, up to three
+// The form to suggest an idea (Phase 7 slice 1a), opened by suggest-idea.tsx. While the title is typed, up to three
 // ideas already on the board with a similar title show with their Vote button (slice 2,
 // core similarIdeas), so a visitor can vote instead of posting it again. Posts JSON to /feedback/submit
 // (lib/idea-submit.ts); the idea waits for the owner's approval before it is on the board.
@@ -34,18 +33,19 @@ export function IdeaForm({
   ideas,
   turnstileSiteKey,
   turnstileFrame,
+  onSent,
+  onCancel,
 }: {
   categories: { id: string; name: string }[];
-  /** The board's ideas, to find ones like the title being typed. */
-  /** Shipped ones too (slice 5): they show as done, with no Vote button. */
+  /** The board's ideas, to find ones like the title being typed. Shipped ones too (slice 5): they show as done, with no Vote button. */
   ideas: { id: string; title: string; votes: number; status: IdeaStatus }[];
   turnstileSiteKey: string;
   /** On a custom domain: the challenge frame on the project's pages host (lib/challenge.ts). */
-  turnstileFrame?: string;
+  turnstileFrame?: string | undefined;
+  onSent: () => void;
+  onCancel: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [problems, setProblems] = useState<Partial<Record<Field, string>>>({});
   const token = useRef<string | null>(null);
@@ -59,37 +59,11 @@ export function IdeaForm({
   const id = useId();
   const [title, setTitle] = useState("");
   const typed = useDeferredValue(title);
-  const index = useMemo(
-    () => (open ? ideaIndex(ideas.map((i) => ({ ...i, details: "" }))) : null),
-    [open, ideas],
-  );
+  const index = useMemo(() => ideaIndex(ideas.map((i) => ({ ...i, details: "" }))), [ideas]);
   const similar = useMemo(() => {
-    if (!index) return [];
     const byId = new Map(ideas.map((i) => [i.id, i]));
     return similarIdeas(index, typed).flatMap((found) => byId.get(found) ?? []);
   }, [index, ideas, typed]);
-
-  if (sent) {
-    return (
-      <div
-        role="status"
-        className="grid justify-items-start gap-3 rounded-xl border border-border bg-card p-4"
-      >
-        <p className="font-medium">Thanks! Your idea is in.</p>
-        <p className="text-sm text-muted-foreground">It shows here once it's been approved.</p>
-        <Button variant="outline" onClick={() => setSent(false)}>
-          Suggest another
-        </Button>
-      </div>
-    );
-  }
-  if (!open) {
-    return (
-      <Button size="lg" className="justify-self-start" onClick={() => setOpen(true)}>
-        Suggest an idea
-      </Button>
-    );
-  }
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -123,10 +97,7 @@ export function IdeaForm({
     }
     setSending(false);
     if (body?.ok === true) {
-      setProblems({});
-      setTitle("");
-      setOpen(false);
-      setSent(true);
+      onSent();
       return;
     }
     // A token works once: get a fresh one before the visitor tries again.
@@ -150,10 +121,10 @@ export function IdeaForm({
       onSubmit={submit}
       noValidate
       aria-labelledby={`${id}-heading`}
-      className="grid gap-4 rounded-xl border border-border bg-card p-4 sm:p-6"
+      className="grid gap-4 rounded-sm border border-border bg-card p-5 sm:p-6"
       data-testid="idea-form"
     >
-      <h2 id={`${id}-heading`} className="text-lg font-medium">
+      <h2 id={`${id}-heading`} className="text-base font-semibold">
         Suggest an idea
       </h2>
       <div className="grid gap-2">
@@ -174,7 +145,7 @@ export function IdeaForm({
       {similar.length > 0 ? (
         <section
           aria-labelledby={`${id}-similar`}
-          className="grid gap-3 rounded-lg border border-border bg-muted/40 p-3"
+          className="grid gap-3 rounded-sm border border-border bg-background p-4"
           data-testid="similar-ideas"
         >
           <h3 id={`${id}-similar`} className="text-sm font-medium">
@@ -182,18 +153,12 @@ export function IdeaForm({
           </h3>
           <ul className="grid gap-3">
             {similar.map((i) => (
-              <li key={i.id} className="grid gap-2">
-                <p className="flex flex-wrap items-center gap-2 text-sm break-words">
-                  <a
-                    href={`/feedback/${i.id}`}
-                    className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {i.title}
-                  </a>
-                  <StatusBadge status={i.status} />
-                </p>
+              <li key={i.id}>
                 {i.status === "shipped" ? (
-                  <ShippedVotes votes={i.votes} />
+                  <div className="grid gap-1">
+                    <SimilarTitle idea={i} />
+                    <ShippedVotes votes={i.votes} />
+                  </div>
                 ) : (
                   <VoteButton
                     ideaId={i.id}
@@ -201,7 +166,9 @@ export function IdeaForm({
                     votes={i.votes}
                     turnstileSiteKey={turnstileSiteKey}
                     turnstileFrame={turnstileFrame}
-                  />
+                  >
+                    <SimilarTitle idea={i} />
+                  </VoteButton>
                 )}
               </li>
             ))}
@@ -229,7 +196,7 @@ export function IdeaForm({
             id={fieldId("categoryId")}
             name="categoryId"
             defaultValue=""
-            className="h-11 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring md:text-sm"
+            className="h-11 w-full rounded-sm border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring md:text-sm"
             {...invalid("categoryId")}
           >
             <option value="">None</option>
@@ -291,14 +258,28 @@ export function IdeaForm({
         </p>
       ) : null}
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" size="lg" disabled={sending}>
+        <Button type="submit" className="h-11 px-5" disabled={sending}>
           {sending ? "Sending…" : "Send idea"}
         </Button>
-        <Button type="button" size="lg" variant="ghost" onClick={() => setOpen(false)}>
+        <Button type="button" variant="ghost" className="h-11" onClick={onCancel}>
           Cancel
         </Button>
       </div>
     </form>
+  );
+}
+
+function SimilarTitle({ idea }: { idea: { id: string; title: string; status: IdeaStatus } }) {
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm font-semibold break-words">
+      <a
+        href={`/feedback/${idea.id}`}
+        className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {idea.title}
+      </a>
+      <StatusBadge status={idea.status} />
+    </p>
   );
 }
 

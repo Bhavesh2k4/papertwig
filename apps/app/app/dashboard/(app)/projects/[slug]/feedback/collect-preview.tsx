@@ -2,8 +2,7 @@
 
 import { type IdeaStatus, STATUS_LABELS } from "@papertwig/core/feedback";
 import { cn } from "@papertwig/ui/lib/utils";
-import { useState } from "react";
-import { votesText } from "./idea-parts";
+import type { EmbedKind } from "./collect-embed";
 
 export type PreviewIdea = { id: string; title: string; status: IdeaStatus; votes: number };
 
@@ -11,23 +10,35 @@ const VIEWS = [
   ["board", "Board"],
   ["site", "Your site"],
 ] as const;
+export type PreviewView = (typeof VIEWS)[number][0];
 const EMPTY =
-  "rounded-lg border border-dashed border-border px-4 py-5 text-center text-[0.8125rem] text-muted-foreground";
+  "rounded-sm border border-border px-4 py-5 text-center text-[0.8125rem] text-muted-foreground";
 
 type Shown = {
   projectName: string;
   allowNewIdeas: boolean;
   label: string;
   ideas: PreviewIdea[];
+  moving: PreviewIdea[];
   posts: { id: string; title: string }[];
 };
 
 /**
  * What people see, as a picture with the project's own top ideas and latest posts: the board,
- * or the button and its drawer on a site. Nothing in it can be pressed.
+ * or what the chosen code puts on a site. Nothing in it can be pressed.
  */
-export function CollectPreview({ enabled, ...shown }: Shown & { enabled: boolean }) {
-  const [view, setView] = useState<(typeof VIEWS)[number][0]>("board");
+export function CollectPreview({
+  enabled,
+  view,
+  onView,
+  embed,
+  ...shown
+}: Shown & {
+  enabled: boolean;
+  view: PreviewView;
+  onView: (view: PreviewView) => void;
+  embed: EmbedKind;
+}) {
   return (
     <section
       aria-label="Preview"
@@ -39,7 +50,7 @@ export function CollectPreview({ enabled, ...shown }: Shown & { enabled: boolean
             key={key}
             type="button"
             aria-pressed={view === key}
-            onClick={() => setView(key)}
+            onClick={() => onView(key)}
             className={cn(
               "h-11 cursor-pointer border-r border-border px-[18px] text-[0.8125rem] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
               view === key && "bg-card font-medium text-foreground",
@@ -51,12 +62,16 @@ export function CollectPreview({ enabled, ...shown }: Shown & { enabled: boolean
       </div>
       {!enabled ? (
         <p className="m-auto px-6 text-center text-sm text-muted-foreground">
-          {view === "board" ? "Off: the board’s page is not found." : "Off: the button is hidden."}
+          {view === "board"
+            ? "Off: the board’s page is not found."
+            : "Off: nothing shows on your site."}
         </p>
       ) : view === "board" ? (
         <Board {...shown} />
-      ) : (
+      ) : embed === "button" ? (
         <Site {...shown} />
+      ) : (
+        <InPage embed={embed} {...shown} />
       )}
     </section>
   );
@@ -66,28 +81,48 @@ function Board({ projectName, allowNewIdeas, ideas }: Shown) {
   return (
     <div className="grid content-start gap-4 p-5 sm:p-6" data-testid="preview-board">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs text-muted-foreground break-words">{projectName}</p>
-          <p className="text-lg font-medium">Feedback</p>
-        </div>
+        <p className="min-w-0 text-lg font-semibold break-words">{projectName}</p>
         {allowNewIdeas ? (
-          <span className="rounded-lg bg-foreground px-3 py-2 text-[0.8125rem] font-medium text-background">
+          <span className="rounded-sm bg-foreground px-3 py-2 text-[0.8125rem] font-semibold text-background">
             Suggest an idea
           </span>
         ) : null}
       </div>
-      {ideas.length === 0 ? <p className={EMPTY}>No ideas yet.</p> : null}
-      {ideas.map((i) => (
-        <div key={i.id} className="grid gap-2 rounded-lg border border-border bg-card p-3.5">
-          <p className="text-sm font-medium break-words">{i.title}</p>
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="rounded-md border border-border px-2 py-1 font-medium text-foreground tabular-nums">
-              {votesText(i.votes)}
-            </span>
-            {i.status === "open" ? null : STATUS_LABELS[i.status]}
+      <p className="flex gap-4 border-b border-border text-[0.8125rem] text-muted-foreground">
+        <span className="-mb-px border-b-2 border-foreground pb-2 font-semibold text-foreground">
+          Ideas
+        </span>
+        <span>Roadmap</span>
+        <span>Changelog</span>
+      </p>
+      <div className="divide-y divide-divider overflow-hidden rounded-sm border border-border bg-card">
+        {ideas.length === 0 ? (
+          <p className="px-4 py-8 text-center text-[0.8125rem] text-muted-foreground">
+            No ideas yet.
           </p>
-        </div>
-      ))}
+        ) : (
+          <p className="flex justify-between px-3.5 py-2.5 text-[0.8125rem] text-muted-foreground">
+            <span>Search</span>
+            <span>Top</span>
+          </p>
+        )}
+        {ideas.map((i) => (
+          <div key={i.id} className="flex items-start gap-3 p-3.5">
+            <span className="grid size-11 shrink-0 place-content-center rounded-sm border border-input text-[0.8125rem] font-semibold tabular-nums">
+              <span className="sr-only">Votes: </span>
+              {i.votes}
+            </span>
+            <div className="grid min-w-0 gap-1">
+              <p className="text-sm font-semibold break-words">{i.title}</p>
+              {i.status === "open" ? null : (
+                <p className="justify-self-start rounded-sm bg-muted px-1.5 py-0.5 text-xs font-medium">
+                  {STATUS_LABELS[i.status]}
+                </p>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -130,6 +165,52 @@ function Site({ projectName, label, ideas, posts }: Shown) {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+const COLUMNS = ["planned", "in_progress", "shipped"] as const;
+
+/** A page of someone's site in grey, with the roadmap or the changelog in it. */
+function InPage({ embed, moving, posts }: Shown & { embed: "roadmap" | "changelog" }) {
+  return (
+    <div className="grid content-start gap-5 p-6 text-[0.8125rem]" data-testid="preview-site">
+      <div aria-hidden className="grid gap-2.5">
+        <span className="mb-4 size-5 rounded-full bg-border" />
+        <span className="h-4 w-1/3 rounded-full bg-border" />
+        <span className="h-2 w-2/5 rounded-full bg-muted" />
+      </div>
+      {embed === "roadmap" ? (
+        <div className="grid gap-3 rounded-sm bg-card p-4 sm:grid-cols-3">
+          {COLUMNS.map((status) => (
+            <div
+              key={status}
+              className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2"
+            >
+              <p className="border-b border-border pb-2 font-semibold">{STATUS_LABELS[status]}</p>
+              {moving
+                .filter((i) => i.status === status)
+                .map((i) => (
+                  <p key={i.id} className="rounded-sm border border-border p-2.5 break-words">
+                    {i.title}
+                  </p>
+                ))}
+            </div>
+          ))}
+        </div>
+      ) : posts.length === 0 ? (
+        <p className={cn(EMPTY, "bg-card")}>No updates yet.</p>
+      ) : (
+        <div className="divide-y divide-divider rounded-sm border border-border bg-card">
+          {posts.map((p) => (
+            <div key={p.id} className="grid gap-2.5 p-4">
+              <p className="text-sm font-semibold break-words">{p.title}</p>
+              <span aria-hidden className="h-2 w-4/5 rounded-full bg-muted" />
+              <span aria-hidden className="h-2 w-3/5 rounded-full bg-muted" />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

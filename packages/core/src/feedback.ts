@@ -191,10 +191,10 @@ export function takesIdeas(snapshot: Pick<BoardSnapshot, "state" | "allowNewIdea
  * The Ideas tab's ideas in a category, or all of them; newest first as built. Shipped ideas
  * live on the roadmap (slice 5), not here.
  */
-export function ideasIn(
-  snapshot: Pick<BoardSnapshot, "ideas" | "categories">,
+export function ideasIn<T extends Pick<BoardSnapshot["ideas"][number], "status" | "categoryId">>(
+  snapshot: { ideas: readonly T[]; categories: BoardSnapshot["categories"] },
   categoryId: string | undefined,
-): BoardSnapshot["ideas"] {
+): T[] {
   const listed = snapshot.ideas.filter((i) => i.status !== "shipped");
   if (!categoryId || !snapshot.categories.some((c) => c.id === categoryId)) return listed;
   return listed.filter((i) => i.categoryId === categoryId);

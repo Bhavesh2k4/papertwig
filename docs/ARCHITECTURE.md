@@ -66,7 +66,8 @@ loader puts the feedback launcher (Phase 7 slice 9) on a site: a "What's new" bu
 shadow root, which asks `/embed/feedback/latest` (the newest post's date, from the
 changelog's KV copy, CORS `*`, cached five minutes; 404 while the board is closed) and
 opens `/embed/feedback` in a drawer. Its one stored value is the date the visitor last
-opened it, in the customer site's localStorage.
+opened it, in the customer site's localStorage. It also puts the board's Roadmap or Changelog in
+a page of the site (`data-papertwig-board`, Phase 10), an iframe sized by its messages.
 
 `apps/docs` is the customer docs on `docs.papertwig.com`: static pages built by Starlight
 (Astro) and served by an assets-only Worker with no bindings or secrets. It shares only the
@@ -704,8 +705,10 @@ query. The jobs Worker's hourly check run deletes votes still waiting after 30 d
 while their voter's latest link works), and voters never
 confirmed in that time with no idea and no vote left. Rotating `VOTER_KEY`
 only forgets browsers and breaks unsubscribe links already sent (slice 7): votes are rows,
-not derived from it; it must change on the pages and jobs Workers together. Sorting (top, new, trending) is done by the
-page from the snapshot: Trending drops the days that have passed since it was built, which
+not derived from it; it must change on the pages and jobs Workers together. The board's count comes
+from the snapshot, so the page adds the visitor's own press itself. Sorting (top, new, trending) and
+tags run in the visitor's browser over the snapshot's ideas, and are kept in the address (`?sort=`,
+`?category=`), which the server draws first: Trending drops the days that have passed since it was built, which
 is exact because any vote rebuilds it, so no daily job runs. Search and similar ideas run
 in the visitor's browser over the ideas on the page (MiniSearch, core `idea-search.ts`),
 never a query per key press; the dashboard's approval queue uses the same code for likely
@@ -809,10 +812,14 @@ past them and the count goes up, and a full batch queues the next job. Links com
 Worker's `PAGES_URL` and the board's project; the unsubscribe link is slice 7's, which
 stops both kinds of update email.
 The launcher (slice 9; core `launcher.ts`, widget `launcher.ts`, pages `embed/feedback`):
-`/embed/feedback` renders the latest 5 posts of the changelog copy (a plain-text excerpt
+`/embed/feedback` renders the latest 3 posts of the changelog copy (a plain-text excerpt
 of each) and the top 5 open, planned or in-progress ideas of the board snapshot, so
 opening it queries no database; `/embed/feedback/latest` answers the newest post's date.
-Both are not found while the board is closed or locked.
+Both are not found while the board is closed or locked. `/embed/roadmap` and `/embed/changelog`
+(Phase 10; pages `embed/board-embed.tsx`) draw the same columns and posts as the board's own tabs,
+the newest 10 posts, from the same copies. They are for reading: every link opens the board in a new
+tab, since browsers block in a frame the cookies that voting needs. While the board is closed or
+locked they are empty, so the loader's frame takes no height.
 
 **Testimonial collection** (Phase 8 slice 1; core `testimonial.ts`, pages `testimonial/`,
 lib `testimonial-submit.ts`, db `public-testimonial.ts`). The form is at `/testimonial` on
@@ -1148,8 +1155,8 @@ pages. Rules and reasons: `DECISIONS.md` (slice 6).
 - Host-only, `HttpOnly`, `Secure` session cookies on the app domain.
 - App and pages forbid framing. Only `/embed/<form>` on pages allows it: the form's
   allowed sites, or any site when the owner lists none (`frame-ancestors`, set by the
-  pages proxy). Any site may frame the read-only launcher drawer `/embed/feedback`
-  (`feedback` is a reserved form slug). A wall's `/embed/testimonials/<wall>` is framed
+  pages proxy). Any site may frame the board's read-only embeds: the launcher drawer
+  `/embed/feedback`, `/embed/roadmap` and `/embed/changelog` (all reserved form slugs). A wall's `/embed/testimonials/<wall>` is framed
   by its listed sites, or any site when none (`'none'` while locked). `/api/challenge` (Turnstile for a custom domain) may be framed only by the
   project's own listed custom domain, plus the embed's sites when embedded.
 - Sanitise rendered markdown; no raw HTML. No SVG uploads.
