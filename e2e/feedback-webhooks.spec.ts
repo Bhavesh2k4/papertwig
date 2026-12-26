@@ -31,7 +31,7 @@ async function newBoard(page: Page): Promise<{ slug: string; ws: string }> {
   await expect(page).toHaveURL(`${app}/dashboard/projects/${slug}`);
   await page.goto(`${app}/dashboard/projects/${slug}/feedback`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Open feedback board" }).click();
-  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
   const [row] = await query<{ ws: string }>(
     "select workspace_id as ws from project where slug = $1",
     [slug],
@@ -114,7 +114,9 @@ test("feedback webhooks: chosen events, a job per idea and approval, the log's l
   expect(await jobs(ws)).toBe(0);
   await suggest(context, board, "Zapier integration");
   expect(await jobs(ws)).toBe(1);
-  await page.goto(`${app}/dashboard/projects/${slug}/feedback`, { waitUntil: "networkidle" });
+  await page.goto(`${app}/dashboard/projects/${slug}/feedback?show=pending`, {
+    waitUntil: "networkidle",
+  });
   await page
     .getByTestId("owner-ideas")
     .getByRole("button", { name: "Approve Zapier integration" })

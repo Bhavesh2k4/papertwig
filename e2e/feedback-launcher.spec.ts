@@ -3,7 +3,7 @@ import { openNewProject, PHONE, projectAddress, projectName, query, signIn } fro
 import { app, uniqueIp } from "./sign-in-helpers";
 
 // Phase 7 slice 9: the feedback launcher on a customer's site. The owner copies the code
-// from Feedback › Settings; on the customer's page (served by Playwright on its own origin,
+// from Feedback › Collect; on the customer's page (served by Playwright on its own origin,
 // as in embed.spec.ts) a "What's new" button shows, with a dot for an unseen post. It opens a
 // read-only drawer with the latest posts and top ideas, whose links open the board in a new
 // tab; it closes with Escape (from inside the frame) or a click outside, and the dot stays
@@ -26,7 +26,7 @@ async function newBoard(page: Page): Promise<{ slug: string; b: Board }> {
   await expect(page).toHaveURL(`${app}/dashboard/projects/${slug}`);
   await page.goto(`${app}/dashboard/projects/${slug}/feedback`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Open feedback board" }).click();
-  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
   const [b] = await query<Board>(
     `select b.workspace_id as ws, b.id as board, p.id as project
      from board b join project p on p.id = b.project_id where p.slug = $1`,
@@ -93,16 +93,23 @@ test("the launcher: a dot for new posts, a drawer of updates and ideas, gone whe
   const { slug, b } = await newBoard(page);
   const site = `http://${slug}.localhost:4302`;
 
-  // The code, from Feedback › Settings.
-  await page.goto(`${app}/dashboard/projects/${slug}/feedback?tab=settings`, {
+  // The code, from Feedback › Collect.
+  await page.goto(`${app}/dashboard/projects/${slug}/feedback?tab=collect`, {
     waitUntil: "networkidle",
   });
-  const section = page.getByRole("region", { name: "Add to your site" });
+  const section = page.getByRole("region", { name: "Button" });
   const code = (await section.getByTestId("launcher-snippet").textContent()) ?? "";
   expect(code).toBe(
     `<div data-papertwig-feedback></div>\n<script src="${site}/w.js" async></script>`,
   );
   await expect(section.getByRole("button", { name: "Copy the code for your site" })).toBeVisible();
+  // Its own words go into the code and onto the picture of the button.
+  await section.getByLabel("Words on the button").fill("Updates & ideas");
+  await expect(section.getByTestId("launcher-snippet")).toContainText(
+    'data-papertwig-label="Updates &amp; ideas"',
+  );
+  await page.getByRole("button", { name: "Your site", exact: true }).click();
+  await expect(page.getByTestId("preview-site")).toContainText("Updates & ideas");
 
   await addIdea(b, "Export to CSV", "open", 2);
   await addIdea(b, "Dark mode", "planned", 1);

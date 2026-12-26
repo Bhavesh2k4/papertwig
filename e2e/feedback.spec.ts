@@ -16,7 +16,7 @@ import { app, sealedLinkFor, uniqueEmail, uniqueIp } from "./sign-in-helpers";
 // approval, then shows once approved, never with an email; declined or closed, it's gone.
 // Slice 1b: a vote waits for its emailed link; that browser then votes in one click.
 // Slice 2: sort, search, similar ideas while writing one, duplicates in the queue.
-// Slice 3: the owner's reply, a vote added for a customer, and merging duplicates.
+// Slice 3: the owner's reply, an idea of their own, who voted, and merging duplicates.
 // Slice 4: each idea's page, comments confirmed by email, a merged idea's link going on.
 // Slice 4b: a visitor reports a comment; the owner hides, shows and deletes it.
 // Slice 5: statuses and the roadmap; shipped ideas leave the Ideas tab and take no votes.
@@ -64,15 +64,29 @@ test("the owner opens a board; an idea waits for approval, then shows without it
   await page.goto(feedback, { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { name: "No feedback board yet" })).toBeVisible();
   await page.getByRole("button", { name: "Open feedback board" }).click();
-  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
 
   await page
     .getByRole("navigation", { name: "Feedback sections" })
     .getByRole("link", { name: "Settings" })
     .click();
-  await page.getByLabel("New category").fill("Integrations");
-  await page.getByRole("button", { name: "Add category" }).click();
-  await expect(page.getByLabel("Name of category Integrations")).toHaveValue("Integrations");
+  // Tags: added, renamed where they stand, and removed at once while no idea has one.
+  const tags = page.getByRole("list", { name: "Tags" });
+  for (const name of ["Integration", "Spare"]) {
+    await tags.getByLabel("New tag").fill(name);
+    await tags.getByRole("button", { name: "Add tag" }).click();
+    await expect(tags.getByLabel(`Name of tag ${name}`)).toHaveValue(name);
+    await expect(tags.getByLabel("New tag")).toHaveValue("");
+  }
+  await tags.getByLabel("Name of tag Integration").fill("Spare");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "already a tag" })).toBeVisible();
+  await expect(tags.getByLabel("Name of tag Integration")).toHaveValue("Integration");
+  await tags.getByLabel("Name of tag Integration").fill("Integrations");
+  await page.keyboard.press("Enter");
+  await expect(tags.getByLabel("Name of tag Integrations")).toHaveValue("Integrations");
+  await tags.getByRole("button", { name: "Remove Spare" }).click();
+  await expect(tags.getByLabel("Name of tag Spare")).toHaveCount(0);
 
   // A visitor on a phone suggests an idea.
   const visitor = await visitBoard(context, board);
@@ -82,7 +96,7 @@ test("the owner opens a board; an idea waits for approval, then shows without it
   await openWith(visitor.getByRole("button", { name: "Suggest an idea" }), form);
   await form.getByLabel("Title").fill("Zapier integration");
   await form.getByLabel(/^Details/).fill("To send ideas to Slack.");
-  await form.getByLabel(/^Category/).selectOption({ label: "Integrations" });
+  await form.getByLabel(/^Tag/).selectOption({ label: "Integrations" });
   await form.getByLabel("Email").fill("visitor@example.com");
   await humanChecked(visitor);
   await form.getByRole("button", { name: "Send idea" }).click();
@@ -100,7 +114,7 @@ test("the owner opens a board; an idea waits for approval, then shows without it
   await expect(visitor.getByText("No ideas yet.")).toBeVisible();
 
   // The owner sees it with its address, and approves it.
-  await page.goto(feedback);
+  await page.goto(`${feedback}?show=pending`);
   const waiting = page.getByTestId("owner-ideas");
   await expect(waiting.getByRole("heading", { name: "Zapier integration" })).toBeVisible();
   await expect(waiting.getByText("visitor@example.com", { exact: false })).toBeVisible();
@@ -117,16 +131,25 @@ test("the owner opens a board; an idea waits for approval, then shows without it
   await expect(list.getByRole("heading", { name: "Zapier integration" })).toBeVisible();
 
   // Declined: off the board.
-  await page.goto(`${feedback}?show=public`);
-  await page.getByRole("button", { name: "Decline Zapier integration" }).click();
+  await page.goto(`${feedback}`);
+  await page.getByRole("button", { name: "Move Zapier integration" }).click();
+  await page.getByRole("menuitem", { name: "Decline" }).click();
   await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
   await visitor.goto(board);
   await expect(visitor.getByText("No ideas yet.")).toBeVisible();
 
   // Closed: the board's page is not found, and it takes no ideas.
-  await page.goto(`${feedback}?tab=settings`, { waitUntil: "networkidle" });
-  await page.getByRole("switch", { name: "Board is open" }).click();
-  await page.getByRole("button", { name: "Save" }).click();
+  // The switches save when pressed; without new ideas the board stays, without its form.
+  await page.goto(`${feedback}?tab=collect`, { waitUntil: "networkidle" });
+  await page.getByRole("switch", { name: "New ideas" }).click();
+  await expect(page.getByTestId("preview-board")).not.toContainText("Suggest an idea");
+  await expect(page.getByRole("switch", { name: "New ideas" })).toBeEnabled();
+  await visitor.reload({ waitUntil: "networkidle" });
+  await expect(visitor.getByRole("button", { name: "Suggest an idea" })).toHaveCount(0);
+  await page.getByRole("switch", { name: "Board" }).click();
+  await expect(page.getByText("Off: the board’s page is not found.")).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Board" })).toBeEnabled();
+  await page.goto(feedback);
   await expect(page.getByText("The board is closed")).toBeVisible();
   await visitor.goto(board);
   await expect(visitor.getByRole("heading", { name: "Page not found" })).toBeVisible();
@@ -148,7 +171,7 @@ test("a vote counts once its emailed link is opened; that browser then votes in 
   const board = `http://${slug}.localhost:4302/feedback`;
   await page.goto(feedback, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Open feedback board" }).click();
-  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
   await query(
     `insert into idea (id, workspace_id, board_id, title, status)
      select gen_random_uuid(), b.workspace_id, b.id, 'Dark mode', 'open'
@@ -205,7 +228,7 @@ test("a vote counts once its emailed link is opened; that browser then votes in 
   await expect.poll(votes).toEqual([{ confirmed: true }]);
 
   // The owner sees the count, never who voted.
-  await page.goto(`${feedback}?show=public`);
+  await page.goto(`${feedback}`);
   await expect(page.getByTestId("idea-votes")).toHaveText("1 vote");
 });
 
@@ -220,7 +243,7 @@ test("ideas sort by top, new and trending; search; similar ideas and likely dupl
   const board = `http://${slug}.localhost:4302/feedback`;
   await page.goto(feedback, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Open feedback board" }).click();
-  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
 
   // Zapier: oldest, 2 votes (one this week). Export: 1 vote, 10 days ago. Dark mode: newest.
   const ideas: [string, string, string][] = [
@@ -292,12 +315,13 @@ test("ideas sort by top, new and trending; search; similar ideas and likely dupl
   expect(width).toBeLessThanOrEqual(PHONE.width);
 
   // The owner's queue shows the waiting idea's likely duplicate.
-  await page.goto(feedback);
-  const dupes = page.getByTestId("likely-duplicates");
-  await expect(dupes).toContainText("Dark mode · 0 votes");
+  await page.goto(`${feedback}?show=pending`);
+  await expect(page.getByTestId("likely-duplicate")).toContainText(
+    "Looks like Dark mode, 0 votes.",
+  );
 });
 
-test("the owner replies, adds a customer's vote and merges duplicates, each voter once", async ({
+test("the owner replies, adds an idea and merges duplicates, each voter once", async ({
   page,
   context,
 }) => {
@@ -308,7 +332,7 @@ test("the owner replies, adds a customer's vote and merges duplicates, each vote
   const board = `http://${slug}.localhost:4302/feedback`;
   await page.goto(feedback, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Open feedback board" }).click();
-  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
 
   const ideas: [string, string][] = [
     ["Dark mode", "open"],
@@ -345,56 +369,107 @@ test("the owner replies, adds a customer's vote and merges duplicates, each vote
     );
   }
 
-  // The idea's page: who voted, a reply, and a vote added for a customer.
-  await page.goto(`${feedback}?show=public`);
+  // The idea's page: who voted, and a reply.
+  await page.goto(`${feedback}`);
   await page.getByRole("link", { name: "Dark mode", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Dark mode", level: 2 })).toBeVisible();
   await expect(page.getByTestId("idea-voters").getByRole("listitem")).toHaveCount(2);
-  await page.getByLabel("Official reply").fill("Planned for May.");
-  await page.getByRole("button", { name: "Post reply" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-  const customer = page.getByRole("form", { name: "Add a vote for a customer" });
-  await customer.getByLabel("Their email").fill(`customer-${slug}@example.test`);
-  await customer.getByLabel(/^Their name/).fill("Cus");
-  await customer.getByRole("button", { name: "Add vote" }).click();
-  await expect(page.getByText("Vote added.")).toBeVisible();
-  await expect(page.getByTestId("idea-voters")).toContainText("Cus");
-  await expect(page.getByTestId("idea-votes")).toHaveText("3 votes");
+  await page.getByLabel("Your reply").fill("Planned for May.");
+  await page.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(page.getByTestId("owner-reply")).toContainText("Planned for May.");
+  // Nobody can add a vote for someone else.
+  await expect(page.getByText(/for a customer/)).toHaveCount(0);
+  await expect(page.getByTestId("idea-votes")).toHaveText("2 votes");
 
   const visitor = await visitBoard(context, board);
   const reply = visitor.getByTestId("idea-reply");
   await expect(reply).toContainText("Reply from Acme");
   await expect(reply).toContainText("Planned for May.");
 
-  // Merge Night theme into Dark mode: "both" is counted once (3 + 1, not 3 + 2).
-  await page.goto(`${feedback}?show=public`);
+  // Merge Night theme into Dark mode: "both" is counted once (2 + 1, not 2 + 2).
+  await page.goto(`${feedback}`);
   await page.getByRole("link", { name: "Night theme", exact: true }).click();
-  await page.getByLabel("Merge into").selectOption({ label: "Dark mode (3 votes)" });
-  await page.getByRole("button", { name: "Merge…" }).click();
-  await expect(page.getByText("This can’t be undone.")).toBeVisible();
   await page.getByRole("button", { name: "Merge", exact: true }).click();
+  await page.getByLabel("Merge into which idea?").fill("dark");
+  await page.getByRole("button", { name: "Dark mode Open · 2 votes" }).click();
+  const ask = page.getByRole("dialog", { name: "Merge into “Dark mode”?" });
+  await expect(ask).toContainText("It cannot be undone.");
+  await ask.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(page.getByTestId("merged-into")).toContainText("Merged into Dark mode");
 
   await visitor.reload({ waitUntil: "networkidle" });
   const titles = visitor.getByTestId("idea-list").getByRole("heading", { level: 3 });
   await expect(titles).toHaveText(["Dark mode"]);
   await expect(visitor.getByTestId("vote-button")).toHaveAccessibleName(
-    "Vote for Dark mode, 4 votes",
+    "Vote for Dark mode, 3 votes",
   );
 
-  // In the queue, the waiting duplicate merges with one button and a confirmation.
-  await page.goto(feedback);
-  await page.getByRole("button", { name: "Merge into this" }).click();
+  // Under Waiting, the duplicate merges with one button and a confirmation.
+  await page.goto(`${feedback}?show=pending`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Merge into Dark mode" }).click();
   await page.getByRole("button", { name: "Merge", exact: true }).click();
   await expect(page.getByText("Nothing waiting.")).toBeVisible();
   await page.goto(`${feedback}?show=declined`);
   await expect(page.getByTestId("merged-into")).toHaveCount(2);
   await expect(page.getByRole("button", { name: /^Approve/ })).toHaveCount(0);
 
+  // The owner's own idea: on the board at once, at no votes, under the project's name.
+  await page.goto(`${feedback}`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Add an idea" }).click();
+  await page.getByLabel("Title").fill("Offline mode");
+  await expect(page.getByLabel(/email/i)).toHaveCount(0);
+  await page.getByRole("button", { name: "Add idea" }).click();
+  await expect(page.getByText("Added to the board.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("ideas-open")).toContainText("Offline mode");
+  await visitor.reload({ waitUntil: "networkidle" });
+  const own = visitor
+    .getByTestId("idea-list")
+    .getByRole("listitem")
+    .filter({
+      has: visitor.getByRole("heading", { name: "Offline mode" }),
+    });
+  await expect(own).toContainText("Acme");
+  await expect(own.getByTestId("vote-button")).toHaveAccessibleName(
+    "Vote for Offline mode, 0 votes",
+  );
+
+  // Thirty more voters: a page at a time, and a search by name or email.
+  await query(
+    `with v as (
+       insert into voter (id, workspace_id, project_id, email_normalised, email_canonical, name, confirmed_at)
+       select gen_random_uuid(), p.workspace_id, p.id, 'v' || n || '@example.test',
+         'v' || n || '@example.test', 'Voter ' || n, now()
+       from project p, generate_series(1, 30) n where p.slug = $1
+       returning id, workspace_id)
+     insert into vote (workspace_id, idea_id, voter_id, confirmed_at)
+     select v.workspace_id, i.id, v.id, now() from v
+     join idea i on i.workspace_id = v.workspace_id and i.title = 'Offline mode'`,
+    [slug],
+  );
+  await page.goto(`${feedback}`);
+  await page.getByRole("link", { name: "Offline mode", exact: true }).click();
+  const voters = page.getByTestId("idea-voters").getByRole("listitem");
+  await expect(page.getByRole("heading", { name: "30 votes" })).toBeVisible();
+  await expect(voters).toHaveCount(10);
+  await page.getByRole("link", { name: "Next" }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await expect(voters).toHaveCount(10);
+  await page.getByLabel("Find a voter").fill("voter 17");
+  await page.getByLabel("Find a voter").press("Enter");
+  await expect(voters).toHaveCount(1);
+  await expect(voters).toContainText("v17@example.test");
+  await page.getByLabel("Find a voter").fill("nobody");
+  await page.getByLabel("Find a voter").press("Enter");
+  await expect(page.getByText("No one matches “nobody”.")).toBeVisible();
+  await page.getByRole("link", { name: "Show everyone" }).click();
+  await expect(voters).toHaveCount(10);
+  await page.goto(`${feedback}`);
+
   // The idea's page fits a phone.
   await page.setViewportSize(PHONE);
   await page.getByRole("link", { name: "Dark mode", exact: true }).first().click();
-  await expect(page.getByLabel("Official reply")).toHaveValue("Planned for May.");
+  await expect(page.getByTestId("owner-reply")).toContainText("Planned for May.");
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(PHONE.width);
 });
@@ -411,7 +486,7 @@ test("an idea's page: a comment waits for its emailed link, then that browser po
   const board = `http://${slug}.localhost:4302/feedback`;
   await page.goto(feedback, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Open feedback board" }).click();
-  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
   for (const title of ["Dark mode", "Night theme"]) {
     await query(
       `insert into idea (id, workspace_id, board_id, title, status)
@@ -496,11 +571,12 @@ test("an idea's page: a comment waits for its emailed link, then that browser po
   expect(width).toBeLessThanOrEqual(PHONE.width);
 
   // Merged into Dark mode: Night theme's link goes on; an idea not on the board is not found.
-  await page.goto(`${feedback}?show=public`);
+  await page.goto(`${feedback}`);
   await page.getByRole("link", { name: "Night theme", exact: true }).click();
-  await page.getByLabel("Merge into").selectOption({ label: "Dark mode (0 votes)" });
-  await page.getByRole("button", { name: "Merge…" }).click();
   await page.getByRole("button", { name: "Merge", exact: true }).click();
+  await page.getByLabel("Merge into which idea?").fill("dark");
+  await page.getByRole("button", { name: "Dark mode Open · 0 votes" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Merge", exact: true }).click();
   await expect(page.getByTestId("merged-into")).toBeVisible();
   await visitor.goto(`${board}/${ids["Night theme"]}`);
   await expect(visitor).toHaveURL(`${board}/${ids["Dark mode"]}`);
@@ -518,7 +594,7 @@ test("a reported comment reaches the owner, who hides, shows and deletes it", as
   const board = `http://${slug}.localhost:4302/feedback`;
   await page.goto(feedback, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Open feedback board" }).click();
-  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
   const [made] = await query<{ id: string }>(
     `insert into idea (id, workspace_id, board_id, title, status)
      select gen_random_uuid(), b.workspace_id, b.id, 'Dark mode', 'open'
@@ -549,29 +625,29 @@ test("a reported comment reaches the owner, who hides, shows and deletes it", as
   await expect(visitor.getByText("Reported. Thanks.")).toBeVisible();
 
   // The owner sees it on the list and the idea's page, with the address; hides it.
-  await page.goto(`${feedback}?show=public`, { waitUntil: "networkidle" });
+  await page.goto(`${feedback}`, { waitUntil: "networkidle" });
   await page.getByTestId("idea-reported").click();
   const owned = page.getByTestId("owner-comment");
   await expect(owned).toContainText("Buy cheap pills here");
   await expect(owned).toContainText(email);
-  await expect(owned.getByTestId("comment-reports")).toHaveText("Reported (1)");
+  await expect(owned.getByTestId("comment-reports")).toHaveText("1 report");
   await owned.getByRole("button", { name: "Hide" }).click();
-  await expect(owned).toContainText("Hidden from the board");
+  await expect(owned).toContainText("Hidden");
   await visitor.reload({ waitUntil: "networkidle" });
   await expect(visitor.getByText("No comments yet.")).toBeVisible();
 
   // Shown again, then deleted for good after a second ask.
   await owned.getByRole("button", { name: "Show" }).click();
-  await expect(owned).toContainText("Shown");
+  await expect(owned.getByRole("button", { name: "Hide" })).toBeVisible();
   await visitor.reload({ waitUntil: "networkidle" });
   await expect(list).toContainText("Buy cheap pills here");
-  await owned.getByRole("button", { name: "Delete…" }).click();
+  await owned.getByRole("button", { name: "Delete" }).click();
   await page
-    .getByRole("form", { name: "Confirm the delete" })
+    .getByRole("dialog", { name: "Delete this comment?" })
     .getByRole("button", { name: "Delete", exact: true })
     .click();
   await expect(page.getByText("No comments yet.")).toBeVisible();
-  await page.goto(`${feedback}?show=public`, { waitUntil: "networkidle" });
+  await page.goto(`${feedback}`, { waitUntil: "networkidle" });
   await expect(page.getByTestId("idea-reported")).toHaveCount(0);
   await visitor.reload({ waitUntil: "networkidle" });
   await expect(visitor.getByText("No comments yet.")).toBeVisible();
@@ -591,7 +667,7 @@ test("the roadmap: the owner moves ideas along; shipped ones leave the Ideas tab
   const site = `http://${slug}.localhost:4302`;
   await page.goto(feedback, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Open feedback board" }).click();
-  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
   for (const title of ["Dark mode", "Export to CSV", "Slack alerts", "Offline use"]) {
     await query(
       `insert into idea (id, workspace_id, board_id, title, status)
@@ -601,23 +677,24 @@ test("the roadmap: the owner moves ideas along; shipped ones leave the Ideas tab
     );
   }
 
-  // The owner sets each status on the idea's page; the list shows it.
+  // The owner sets each status on the idea's page; the board shows it.
   const statuses = [
     ["Dark mode", "Shipped"],
     ["Export to CSV", "In progress"],
     ["Slack alerts", "Planned"],
   ] as const;
   for (const [title, status] of statuses) {
-    await page.goto(`${feedback}?show=public`, { waitUntil: "networkidle" });
+    await page.goto(`${feedback}`, { waitUntil: "networkidle" });
     await page.getByRole("link", { name: title, exact: true }).click();
-    await page.getByLabel("Status").selectOption({ label: status });
-    await page.getByRole("button", { name: "Save status" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+    await page.getByRole("button", { name: "Status: Open" }).click();
+    await page.getByRole("menuitemradio", { name: status }).click();
+    await expect(page.getByRole("status").filter({ hasText: `Saved: ${status}.` })).toBeAttached();
   }
-  await page.goto(`${feedback}?show=public`, { waitUntil: "networkidle" });
-  await expect(page.getByTestId("idea-status")).toHaveText(["Planned", "In progress", "Shipped"], {
-    useInnerText: true,
-  });
+  await page.goto(`${feedback}`, { waitUntil: "networkidle" });
+  await expect(page.getByTestId("ideas-open")).toContainText("Offline use");
+  await expect(page.getByTestId("ideas-planned")).toContainText("Slack alerts");
+  await expect(page.getByTestId("ideas-in_progress")).toContainText("Export to CSV");
+  await expect(page.getByTestId("ideas-shipped")).toContainText("Dark mode");
 
   // The Roadmap tab: three columns, each idea in its own; Open ideas in none.
   const visitor = await visitBoard(context, `${site}/feedback`);
@@ -651,4 +728,81 @@ test("the roadmap: the owner moves ideas along; shipped ones leave the Ideas tab
   await expect(visitor.getByTestId("idea-status")).toHaveText("Shipped");
   await expect(visitor.getByTestId("vote-button")).toHaveCount(0);
   await expect(visitor.getByTestId("comment-form")).toBeVisible();
+});
+
+test("the owner's board: drag and menu moves, show more, tags, search and pages", async ({
+  page,
+}) => {
+  test.slow();
+  await signIn(page);
+  const slug = await newProject(page);
+  const feedback = `${app}/dashboard/projects/${slug}/feedback`;
+  await page.goto(feedback, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Open feedback board" }).click();
+  await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
+  // Twelve open ideas, every third with a tag, and thirty waiting.
+  await query(
+    `with b as (
+       select b.* from board b join project p on p.id = b.project_id where p.slug = $1),
+     c as (
+       insert into idea_category (id, workspace_id, board_id, name, position)
+       select gen_random_uuid(), workspace_id, id, 'Forms', 0 from b returning id)
+     insert into idea (id, workspace_id, board_id, title, status, category_id, created_at)
+     select gen_random_uuid(), b.workspace_id, b.id, 'Idea ' || n, 'open',
+       case when n % 3 = 0 then c.id end, now() - (12 - n) * interval '1 minute'
+     from b, c, generate_series(1, 12) n
+     union all
+     select gen_random_uuid(), b.workspace_id, b.id, 'Request ' || n, 'pending', null, now()
+     from b, generate_series(1, 30) n`,
+    [slug],
+  );
+  await page.goto(feedback, { waitUntil: "networkidle" });
+  const open = page.getByTestId("ideas-open").getByRole("listitem");
+  const planned = page.getByRole("region", { name: /^Planned/ });
+  await expect(open).toHaveCount(8);
+  await page.getByRole("button", { name: "Show 4 more" }).click();
+  await expect(open).toHaveCount(12);
+
+  // Dragged to Planned, then on from its menu; both are still there after a reload.
+  // dragTo grabs another card when the page scrolls under it: Idea 12 is the newest, so on
+  // top, and it is dropped on the column's heading, as the column's middle is off the screen.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await open
+    .filter({ hasText: "Idea 12" })
+    .dragTo(planned.getByRole("heading", { name: /^Planned/ }));
+  await expect(planned).toContainText("Idea 12");
+  await expect(page.getByRole("heading", { name: "Planned 1" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Idea 12: Planned." })).toBeAttached();
+  await page.getByRole("button", { name: "Move Idea 11", exact: true }).click();
+  await page.getByRole("menuitem", { name: "In progress" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Idea 11: In progress." }),
+  ).toBeAttached();
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(planned).toContainText("Idea 12");
+  await expect(page.getByTestId("ideas-in_progress")).toContainText("Idea 11");
+  await expect(page.getByRole("heading", { name: "Open 10" })).toBeVisible();
+
+  // One tag, from the menu; then the search inside it.
+  await page.getByRole("button", { name: "All tags" }).click();
+  await page.getByRole("menuitemradio", { name: "Forms" }).click();
+  await expect(open).toHaveCount(3);
+  await page.getByLabel("Find an idea").fill("idea 9");
+  await page.getByLabel("Find an idea").press("Enter");
+  await expect(open).toHaveCount(1);
+  await page.getByRole("link", { name: "Clear the search and tag" }).click();
+  await expect(open).toHaveCount(8);
+
+  // Waiting: 25 a page. On a phone the board has one column at a time.
+  await page.getByRole("link", { name: "Waiting 30" }).click();
+  await expect(page.getByTestId("owner-ideas").getByRole("listitem")).toHaveCount(25);
+  await page.getByRole("link", { name: "Next" }).click();
+  await expect(page.getByTestId("owner-ideas").getByRole("listitem")).toHaveCount(5);
+  await page.setViewportSize(PHONE);
+  await page.goto(feedback, { waitUntil: "networkidle" });
+  await expect(planned).toBeHidden();
+  await page.getByRole("button", { name: "Planned", exact: true }).click();
+  await expect(planned).toBeVisible();
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(PHONE.width);
 });

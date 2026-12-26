@@ -31,7 +31,7 @@ test("the weekly email: paid plans switch it on, and see when it goes", async ({
   const feedback = `${app}/dashboard/projects/${slug}/feedback`;
   await page.goto(feedback, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Open feedback board" }).click();
-  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
 
   // One confirmed voter follows an idea on the board.
   const [b] = await query<{ ws: string; board: string; project: string }>(
@@ -59,23 +59,20 @@ test("the weekly email: paid plans switch it on, and see when it goes", async ({
   // Free: off, with Upgrade.
   await page.goto(`${feedback}?tab=settings`, { waitUntil: "networkidle" });
   const section = page.getByRole("region", { name: "Weekly email" });
-  const toggle = section.getByRole("switch", { name: "Weekly email to voters" });
+  const toggle = section.getByRole("switch", { name: "Weekly email" });
   await expect(toggle).toBeDisabled();
-  await expect(section.getByTestId("digest-note")).toContainText("Paid plans send this email.");
   await expect(section.getByRole("link", { name: "Upgrade" })).toBeVisible();
-  await expect(section.getByRole("button", { name: "Save" })).toHaveCount(0);
 
   // Paid: switched on, it says when the next goes and who follows.
   await subscribe(page, "starter");
   await page.reload({ waitUntil: "networkidle" });
   await expect(section.getByTestId("digest-note")).toContainText("1 person follows your ideas.");
   await toggle.click();
-  await section.getByRole("button", { name: "Save" }).click();
-  await expect(section.getByRole("status")).toHaveText("Saved.");
+  await expect(section.getByTestId("digest-note")).toContainText("Next:");
   await page.reload({ waitUntil: "networkidle" });
   await expect(toggle).toBeChecked();
   await expect(section.getByTestId("digest-note")).toContainText(
-    /Next: Monday,? \d{1,2} \w{3}, 13:30, if anything happened that week\. 1 person follows/,
+    /Next: Monday,? \d{1,2} \w{3}, 13:30, if there is news\. 1 person follows/,
   );
   const [row] = await query<{ on: boolean }>("select digests_on as on from board where id = $1", [
     b.board,
@@ -96,8 +93,7 @@ test("the weekly email: paid plans switch it on, and see when it goes", async ({
 
   // Switched off again.
   await toggle.click();
-  await section.getByRole("button", { name: "Save" }).click();
-  await expect(section.getByRole("status")).toHaveText("Saved.");
+  await expect(section.getByTestId("digest-note")).not.toContainText("Next:");
   const [after] = await query<{ on: boolean }>("select digests_on as on from board where id = $1", [
     b.board,
   ]);

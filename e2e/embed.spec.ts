@@ -164,7 +164,7 @@ test("a form, a wall and the feedback launcher on one page, from one loader, eac
   const slug = new URL(host).hostname.split(".")[0];
   await page.goto(`${app}/dashboard/projects/${slug}/feedback`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Open feedback board" }).click();
-  await expect(page.getByText("Nothing waiting.")).toBeVisible();
+  await expect(page.getByText("No ideas on the board yet.")).toBeVisible();
   await query(
     `insert into testimonial (id, workspace_id, project_id, rating, text, author_name, status,
        source, consent_at, consent_by)
