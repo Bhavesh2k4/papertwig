@@ -11,8 +11,8 @@ import { safe } from "./safe";
 
 export const LAUNCHER = "data-papertwig-feedback";
 const LABEL = "data-papertwig-label";
-// The drawer is core's LAUNCHER_PATH; the loader imports no package, so the paths are
-// spelt out here (e2e/feedback-launcher.spec.ts loads both).
+// The loader imports no package, so the drawer's paths are spelt out here
+// (e2e/feedback-launcher.spec.ts loads both).
 const DRAWER_PATH = "/embed/feedback";
 const LATEST_PATH = "/embed/feedback/latest";
 

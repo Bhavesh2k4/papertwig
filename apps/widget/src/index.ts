@@ -12,15 +12,23 @@ import { safe } from "./safe";
 //   <button data-papertwig-popup="waitlist">Join</button>   opens the form in a dialog
 //   <div data-papertwig-feedback></div>                    the feedback launcher (launcher.ts)
 //   <div data-papertwig-wall="home"></div>                 a testimonial wall (Phase 8 slice 7)
+//   <div data-papertwig-board="roadmap"></div>             the board's roadmap, or "changelog"
 //
 // Either takes `data-papertwig-title` for the frame's accessible name. Elements added later
 // (React and other single-page apps) are picked up too. Each form is an iframe of
 // `<pages host>/embed/<slug>`; its height follows the form's own messages (messages.ts). A
-// wall is an iframe of `<pages host>/embed/testimonials/<slug>`, sized the same way.
+// wall is an iframe of `<pages host>/embed/testimonials/<slug>`, sized the same way, and so
+// is a board's tab, of `<pages host>/embed/<tab>`.
 
 const FORM = "data-papertwig-form";
 const POPUP = "data-papertwig-popup";
 const WALL = "data-papertwig-wall";
+const BOARD = "data-papertwig-board";
+/** The board's tabs that can be shown (core BOARD_EMBEDS), and their frames' names. */
+const TABS = new Map([
+  ["roadmap", "Roadmap"],
+  ["changelog", "Changelog"],
+]);
 const TITLE = "data-papertwig-title";
 /** Marks an element as handled, so a second copy of the script leaves it alone. */
 const SEEN = "data-papertwig-ready";
@@ -82,6 +90,16 @@ function start(): void {
       // A testimonial's video player (slice 8) starts and goes full screen in the wall's
       // frame only if this page passes those features down to it.
       frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
+      frame.style.cssText = FRAME_CSS;
+      frame.loading = "lazy";
+      el.appendChild(frame);
+    }
+    for (const el of document.querySelectorAll(`[${BOARD}]:not([${SEEN}])`)) {
+      el.setAttribute(SEEN, "");
+      const tab = el.getAttribute(BOARD) ?? "";
+      const name = TABS.get(tab);
+      if (!name) continue;
+      const frame = makeFrame(`${origin}/embed/${tab}`, el.getAttribute(TITLE) || name);
       frame.style.cssText = FRAME_CSS;
       frame.loading = "lazy";
       el.appendChild(frame);

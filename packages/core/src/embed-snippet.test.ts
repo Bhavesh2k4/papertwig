@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { embedSnippets, launcherSnippet } from "./embed-snippet.ts";
+import { boardSnippet, embedSnippets, launcherSnippet } from "./embed-snippet.ts";
 
 describe("embedSnippets", () => {
   it("loads the loader from the form's own host and names the form", () => {
@@ -40,5 +40,13 @@ describe("launcherSnippet", () => {
     );
     expect(code("  ")).toBe(code("What's new"));
     expect(code("What's new")).not.toContain("data-papertwig-label");
+  });
+});
+
+describe("boardSnippet", () => {
+  it("places the tab and loads the loader from the project's pages host", () => {
+    expect(boardSnippet("https://acme.papertwig.link/feedback", "roadmap")).toBe(
+      '<div data-papertwig-board="roadmap"></div>\n<script src="https://acme.papertwig.link/w.js" async></script>',
+    );
   });
 });

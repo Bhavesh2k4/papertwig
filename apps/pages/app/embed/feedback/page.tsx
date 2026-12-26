@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { badgeLink } from "@/lib/server.ts";
 import { PostMeta } from "../../changelog/post-parts";
 import { loadRequestBoard, loadRequestChangelog } from "../../feedback/board-data";
+import { BOARD_LINK, FRAME } from "../../feedback/board-frame";
 import { StatusBadge } from "../../feedback/status-badge";
 import { EmbedFrame } from "../[formSlug]/embed-frame";
 
@@ -27,11 +28,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const LINK =
-  "rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const TITLE_LINK =
-  "rounded-sm font-medium break-words outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring";
+  "rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const TITLE_LINK = `${BOARD_LINK} text-sm font-semibold break-words`;
+const HEADING = "text-[0.9375rem] font-semibold";
+const NOTHING = "px-4 py-6 text-center text-sm text-muted-foreground";
 const BUTTON =
-  "inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
+  "inline-flex min-h-11 items-center justify-center rounded-sm px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 const NEW_TAB = { target: "_blank", rel: "noopener" } as const;
 
 export default async function LauncherPage() {
@@ -42,20 +44,18 @@ export default async function LauncherPage() {
   const ideas = launcherIdeas(snapshot.ideas);
 
   return (
-    <main className="flex min-h-dvh flex-col bg-background text-foreground">
+    <main className="board-look flex min-h-dvh flex-col bg-background text-foreground">
       <EmbedFrame />
       <div className="grid flex-1 content-start gap-8 px-5 py-6">
         {/* Room on the right for the loader's close button. */}
-        <header className="grid gap-1 pr-10">
-          <p className="text-sm font-medium text-muted-foreground">{snapshot.projectName}</p>
-          <h1 className="text-[1.5rem] leading-tight font-medium tracking-[-0.015em]">
-            What's new
-          </h1>
+        <header className="grid gap-0.5 pr-10">
+          <p className="text-sm break-words text-muted-foreground">{snapshot.projectName}</p>
+          <h1 className="text-2xl leading-tight font-semibold tracking-[-0.02em]">What's new</h1>
         </header>
 
-        <section aria-labelledby="launcher-posts" className="grid gap-4">
+        <section aria-labelledby="launcher-posts" className="grid gap-3">
           <div className="flex items-baseline justify-between gap-4">
-            <h2 id="launcher-posts" className="text-lg font-medium">
+            <h2 id="launcher-posts" className={HEADING}>
               Latest updates
             </h2>
             {posts.length > 0 ? (
@@ -65,13 +65,11 @@ export default async function LauncherPage() {
             ) : null}
           </div>
           {posts.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-muted-foreground">
-              No updates yet. Check back soon.
-            </p>
+            <p className={`${FRAME} ${NOTHING}`}>No updates yet. Check back soon.</p>
           ) : (
-            <ul className="grid gap-5">
+            <ul className={`${FRAME} divide-y divide-divider`}>
               {posts.map((p) => (
-                <li key={p.id} className="grid gap-1.5" data-testid="launcher-post">
+                <li key={p.id} className="grid gap-1 p-4" data-testid="launcher-post">
                   <a href={`/changelog/${p.slug}`} className={TITLE_LINK} {...NEW_TAB}>
                     {p.title}
                   </a>
@@ -83,31 +81,31 @@ export default async function LauncherPage() {
           )}
         </section>
 
-        <section aria-labelledby="launcher-ideas" className="grid gap-4">
-          <h2 id="launcher-ideas" className="text-lg font-medium">
+        <section aria-labelledby="launcher-ideas" className="grid gap-3">
+          <h2 id="launcher-ideas" className={HEADING}>
             Top ideas
           </h2>
           {ideas.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-muted-foreground">
-              No ideas yet. Be the first to suggest one.
-            </p>
+            <p className={`${FRAME} ${NOTHING}`}>No ideas yet. Yours can be the first.</p>
           ) : (
-            <ul className="grid gap-3">
+            <ul className={`${FRAME} divide-y divide-divider`}>
               {ideas.map((i) => (
                 <li
                   key={i.id}
-                  className="flex items-start justify-between gap-3"
+                  className="flex items-start justify-between gap-3 p-4"
                   data-testid="launcher-idea"
                 >
                   <div className="grid min-w-0 gap-1">
                     <a href={`/feedback/${i.id}`} className={TITLE_LINK} {...NEW_TAB}>
                       {i.title}
                     </a>
-                    <div>
-                      <StatusBadge status={i.status} />
-                    </div>
+                    {i.status === "open" ? null : (
+                      <div>
+                        <StatusBadge status={i.status} />
+                      </div>
+                    )}
                   </div>
-                  <p className="shrink-0 text-sm text-muted-foreground">
+                  <p className="shrink-0 text-sm text-muted-foreground tabular-nums">
                     {i.votes} {i.votes === 1 ? "vote" : "votes"}
                   </p>
                 </li>

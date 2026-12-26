@@ -19,7 +19,7 @@ import { loadWallAt } from "@/lib/wall-source.ts";
 // client, so a person reporting a problem can quote it. A client's own value is replaced.
 // Then the security headers, per path (lib/security-headers.ts); an embedded form's
 // allowed sites are looked up here, since a page cannot set its own headers. Any site may
-// frame the feedback launcher's drawer (`/embed/feedback`); a testimonial wall's embed
+// frame the board's embeds (`/embed/feedback`, `roadmap`, `changelog`); a testimonial wall's embed
 // (`/embed/testimonials/<wall>`, Phase 8 slice 7) takes its sites from the wall's copy.
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const id = requestId(request.headers);

@@ -17,6 +17,10 @@ describe("parseMessage", () => {
     expect(parseMessage({ papertwig: 1, type: "height", height: MAX_HEIGHT })?.type).toBe("height");
   });
 
+  it("caps a very tall page, which then scrolls in its frame", () => {
+    expect(parseMessage(heightMessage(MAX_HEIGHT + 500))).toEqual(heightMessage(MAX_HEIGHT));
+  });
+
   it("refuses anything else", () => {
     for (const data of [
       null,

@@ -10,10 +10,11 @@ export type EmbedMessage =
   | { papertwig: 1; type: "height"; height: number }
   | { papertwig: 1; type: "close" };
 
+/** Anything taller than the loader allows scrolls inside its frame. */
 export const heightMessage = (height: number): EmbedMessage => ({
   papertwig: 1,
   type: "height",
-  height: Math.ceil(height),
+  height: Math.min(Math.ceil(height), MAX_HEIGHT),
 });
 
 export const closeMessage = (): EmbedMessage => ({ papertwig: 1, type: "close" });
