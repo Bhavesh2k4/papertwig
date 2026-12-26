@@ -4,6 +4,7 @@ import {
   addQuestion,
   formIdOf,
   newForm,
+  newWall,
   openTab,
   publish,
   query,
@@ -171,12 +172,7 @@ test("a form, a wall and the feedback launcher on one page, from one loader, eac
        now(), 'e2e' from project where slug = $2`,
     [crypto.randomUUID(), slug],
   );
-  await page.goto(`${app}/dashboard/projects/${slug}/testimonials/walls/new`, {
-    waitUntil: "networkidle",
-  });
-  await page.getByLabel("Name", { exact: true }).fill("Home page");
-  await page.getByRole("button", { name: "Create wall" }).click();
-  await expect(page.getByText("Saved. The wall updates within a minute.")).toBeVisible();
+  await newWall(page, slug ?? "", "Home page");
 
   const views: unknown[] = [];
   const { page: site, errors } = await customerPage(

@@ -260,3 +260,14 @@ export async function closeAdd(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("button", { name: "Close" })).toHaveCount(0);
 }
+
+/** Makes a testimonial wall from the Walls tab, which opens it. */
+export async function newWall(page: Page, projectSlug: string, name: string): Promise<void> {
+  const walls = `${app}/dashboard/projects/${projectSlug}/testimonials/walls`;
+  await page.goto(walls, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "New wall" }).click();
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page).toHaveURL(/\/testimonials\/walls\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+}

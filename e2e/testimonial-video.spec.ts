@@ -2,6 +2,7 @@ import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import {
   closeAdd,
   humanChecked,
+  newWall,
   openAdd,
   openNewProject,
   PHONE,
@@ -103,10 +104,7 @@ test("a visitor's YouTube video waits for approval, then plays on a wall only wh
   await list.getByRole("button", { name: "Approve the testimonial of Ada Lovelace" }).click();
   await expect(page.getByRole("link", { name: "Approved 1" })).toBeVisible();
 
-  await page.goto(`${testimonials}/walls/new`, { waitUntil: "networkidle" });
-  await page.getByLabel("Name", { exact: true }).fill("Home");
-  await page.getByRole("button", { name: "Create wall" }).click();
-  await expect(page.getByText("Saved. The wall updates within a minute.")).toBeVisible();
+  await newWall(page, slug, "Home");
 
   // On the wall: a panel of ours, and nothing asked of YouTube until play is pressed.
   await visitor.goto(`http://${slug}.localhost:4302/testimonials/home`, {
