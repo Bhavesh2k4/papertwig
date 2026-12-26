@@ -1,4 +1,5 @@
 import { LAUNCHER_POSTS, launcherIdeas, postExcerpt } from "@papertwig/core/launcher";
+import { boardStyle } from "@papertwig/ui/board-page";
 import { MadeWith } from "@papertwig/ui/form";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -44,7 +45,10 @@ export default async function LauncherPage() {
   const ideas = launcherIdeas(snapshot.ideas);
 
   return (
-    <main className="board-look flex min-h-dvh flex-col bg-background text-foreground">
+    <main
+      style={boardStyle(snapshot.page)}
+      className="board-look flex min-h-dvh flex-col bg-background text-foreground"
+    >
       <EmbedFrame />
       <div className="grid flex-1 content-start gap-8 px-5 py-6">
         {/* Room on the right for the loader's close button. */}

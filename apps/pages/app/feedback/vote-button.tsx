@@ -148,7 +148,7 @@ export function VoteButton({
         aria-label={`${voted ? "Voted" : "Vote"} for ${title}, ${count} ${count === 1 ? "vote" : "votes"}`}
         disabled={sending}
         onClick={press}
-        className="grid h-14 w-14 cursor-pointer place-content-center place-items-center gap-0.5 rounded-sm border border-input bg-card text-sm font-semibold tabular-nums transition-colors outline-none hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60 aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background"
+        className="grid h-14 w-14 cursor-pointer place-content-center place-items-center gap-0.5 rounded-sm border border-input bg-card text-sm font-semibold tabular-nums transition-colors outline-none hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
         data-testid="vote-button"
       >
         <svg
