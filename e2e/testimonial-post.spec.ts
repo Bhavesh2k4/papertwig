@@ -17,9 +17,10 @@ import { app } from "./sign-in-helpers";
 // platform's mark (none for LinkedIn), the date posted and a link back. The browser never
 // requests the platforms.
 //
-// Phase 10: a Bluesky post is filled in instead of typed, and has the Verified mark. No test
-// reaches Bluesky: the app's two answers are stand-ins here, and what the server does with
-// Bluesky's is tested in apps/app/lib/testimonial-read-post.test.ts.
+// Phase 10: a Bluesky or X post is filled in instead of typed, and has the Verified mark. A
+// wall shows X's own card for one on X. No test reaches either: the app's two answers and X's
+// frame are stand-ins here, and what the server does with theirs is tested in
+// apps/app/lib/testimonial-read-post.test.ts.
 
 // A real 8x8 JPEG (as testimonials.spec.ts).
 const JPEG = Buffer.from(
@@ -36,6 +37,9 @@ test("the owner adds social posts by hand, each with their permission", async ({
   page.on("request", (r) => {
     if (PLATFORM_HOSTS.test(new URL(r.url()).hostname)) reached.push(r.url());
   });
+  await page.route("**/api/posts/read", (route) =>
+    route.fulfill({ json: { ok: false, problem: "unavailable" } }),
+  );
   await signIn(page);
   const slug = `e2e-${crypto.randomUUID().slice(0, 8)}`;
   await page.goto(`${app}/dashboard/projects`);
@@ -103,7 +107,7 @@ test("the owner adds social posts by hand, each with their permission", async ({
   await expect(back).toHaveAttribute("rel", "nofollow noopener noreferrer ugc");
   await expect(back).toHaveAttribute("target", "_blank");
 
-  // An X post with a handle shows X's mark; the same link again is refused.
+  // X isn't answering, so its post is typed in too. With a handle it shows X's mark; the same link again is refused.
   const xPost = async () => {
     await link.fill("https://x.com/grace/status/123?s=20");
     await expect(add.getByText("A post on X")).toBeVisible();
@@ -193,6 +197,7 @@ test("a Bluesky post is filled in, and Verified on the list and the wall until i
   answer = {
     ok: true,
     post: {
+      platform: "bluesky",
       text: words,
       name: "Ada Lovelace",
       handle: "@ada.example",
@@ -251,4 +256,91 @@ test("a Bluesky post is filled in, and Verified on the list and the wall until i
   await page.reload();
   await expect(item.getByText("No longer on Bluesky, so it’s on no wall.")).toBeVisible();
   await expect(item.getByText("Verified")).toHaveCount(0);
+});
+
+test("a wall shows X's own card for a post on X, and ours when X can't be reached", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  const slug = `e2e-${crypto.randomUUID().slice(0, 8)}`;
+  await page.goto(`${app}/dashboard/projects`);
+  await openNewProject(page);
+  await projectName(page).fill("Acme");
+  await projectAddress(page).fill(slug);
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page).toHaveURL(`${app}/dashboard/projects/${slug}`);
+
+  // X's frame: it says how tall it is, as X's does, but nothing for the post that is gone.
+  const asked: URL[] = [];
+  await context.route("https://platform.twitter.com/**", async (route) => {
+    const url = new URL(route.request().url());
+    asked.push(url);
+    const gone = url.searchParams.get("id") === "404";
+    const message = {
+      "twttr.embed": {
+        method: gone ? "twttr.private.no_results" : "twttr.private.resize",
+        params: [gone ? {} : { width: 347, height: 321 }],
+      },
+    };
+    await route.fulfill({
+      contentType: "text/html",
+      body: `<p>X's card</p><script>parent.postMessage(${JSON.stringify(message)}, "*")</script>`,
+    });
+  });
+
+  await page.goto(`${app}/dashboard/projects/${slug}/testimonials`, { waitUntil: "networkidle" });
+  await page.route("**/api/posts/read", (route) =>
+    route.fulfill({
+      json: {
+        ok: true,
+        post: {
+          platform: "x",
+          text: "Papertwig saved me a…",
+          name: "Ada Lovelace",
+          handle: "@ada",
+          postedOn: "2026-12-20",
+          photo: null,
+        },
+      },
+    }),
+  );
+  await openAdd(page, "From a social post");
+  const add = page.getByRole("form", { name: "Add a post" });
+  await add.getByLabel("Link to the post").fill("https://x.com/ada/status/123?s=20");
+  const post = add.getByRole("figure", { name: "The post" });
+  await expect(post.getByText("Verified")).toBeVisible();
+  await expect(post.getByText("Your walls show X’s own card, with their photo.")).toBeVisible();
+  await closeAdd(page);
+
+  await query(
+    `insert into testimonial (id, workspace_id, project_id, text, author_name, author_handle,
+       source, platform, post_url, posted_on, status, consent_at, consent_by)
+     select gen_random_uuid(), workspace_id, id, x.name || ' says hi.', x.name, x.handle, 'social',
+       'x', x.link, '2026-12-20', 'approved', now(), 'test'
+     from project, (values ('Ada', '@ada', 'https://x.com/ada/status/123'),
+       ('Grace', '@grace', 'https://x.com/grace/status/404')) x (name, handle, link)
+     where slug = $1`,
+    [slug],
+  );
+  await newWall(page, slug, "Customers");
+  const url = `http://${slug}.localhost:4302/testimonials/customers`;
+  await page.goto(url);
+  const card = page.getByTitle("Ada's post on X");
+  await expect(card).toHaveCSS("height", "321px");
+  await expect(card.contentFrame().getByText("X's card")).toBeVisible();
+  await expect(page.getByText("Ada says hi.")).toHaveCount(0);
+  // The post X no longer has keeps our card and its link.
+  await expect(page.getByTestId("wall-card")).toHaveCount(1);
+  await expect(page.getByText("Grace says hi.")).toBeVisible();
+  expect(asked.every((u) => u.searchParams.get("dnt") === "true")).toBe(true);
+  expect(asked.at(-1)?.searchParams.get("theme")).toBe("light");
+
+  // A visitor whose browser blocks X sees our cards.
+  const visitor = await context.newPage();
+  await visitor.route("https://platform.twitter.com/**", (route) => route.abort());
+  await visitor.goto(url, { waitUntil: "networkidle" });
+  await expect(visitor.getByTestId("wall-card")).toHaveCount(2);
+  await expect(visitor.getByText("Ada says hi.")).toBeVisible();
+  await expect(visitor.getByRole("link", { name: /View on X/ })).toHaveCount(2);
 });

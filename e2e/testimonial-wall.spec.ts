@@ -92,10 +92,16 @@ async function saves(page: Page, change: () => Promise<unknown>): Promise<void> 
   await expect(status).toHaveAttribute("data-state", "saved");
 }
 
+// X's own card is blocked here, as by some visitors' browsers, so ours stays; the card itself
+// is in testimonial-post.spec.ts. No test reaches X.
+test.beforeEach(({ context }) =>
+  context.route("https://platform.twitter.com/**", (route) => route.abort()),
+);
+
 test("the owner makes a wall; it shows approved testimonials with review markup", async ({
   page,
 }) => {
-  // The wall must never reach a platform: a post is only linked.
+  // The wall itself must never reach a platform: X's card is in its own frame.
   const reached: string[] = [];
   page.on("request", (r) => {
     if (/(^|\.)x\.com$/.test(new URL(r.url()).hostname)) reached.push(r.url());
