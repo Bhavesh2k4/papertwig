@@ -92,8 +92,8 @@ async function saves(page: Page, change: () => Promise<unknown>): Promise<void> 
   await expect(status).toHaveAttribute("data-state", "saved");
 }
 
-// X's own card is blocked here, as by some visitors' browsers, so ours stays; the card itself
-// is in testimonial-post.spec.ts. No test reaches X.
+// Platforms' own cards are blocked here (these posts are on X), as by some visitors' browsers, so ours
+// stays; the cards themselves are in testimonial-post.spec.ts. No test reaches X.
 test.beforeEach(({ context }) =>
   context.route("https://platform.twitter.com/**", (route) => route.abort()),
 );

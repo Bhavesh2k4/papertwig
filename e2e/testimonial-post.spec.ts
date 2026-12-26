@@ -258,7 +258,26 @@ test("a Bluesky post is filled in, and Verified on the list and the wall until i
   await expect(item.getByText("Verified")).toHaveCount(0);
 });
 
-test("a wall shows X's own card for a post on X, and ours when X can't be reached", async ({
+// Each platform's frame says how tall it is in its own way; LinkedIn's says nothing.
+const FRAMES: Record<string, { host: string; says: (gone: boolean) => unknown }> = {
+  x: {
+    host: "platform.twitter.com",
+    says: (gone) => ({
+      "twttr.embed": {
+        method: gone ? "twttr.private.no_results" : "twttr.private.resize",
+        params: [gone ? {} : { width: 347, height: 321 }],
+      },
+    }),
+  },
+  threads: { host: "www.threads.com", says: () => 169 },
+  reddit: {
+    host: "embed.reddit.com",
+    says: (gone) => (gone ? null : JSON.stringify({ type: "resize.embed", data: 316 })),
+  },
+  linkedin: { host: "www.linkedin.com", says: () => null },
+};
+
+test("a wall shows each platform's own card, and ours when it can't be reached", async ({
   page,
   context,
 }) => {
@@ -271,76 +290,109 @@ test("a wall shows X's own card for a post on X, and ours when X can't be reache
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(page).toHaveURL(`${app}/dashboard/projects/${slug}`);
 
-  // X's frame: it says how tall it is, as X's does, but nothing for the post that is gone.
   const asked: URL[] = [];
-  await context.route("https://platform.twitter.com/**", async (route) => {
-    const url = new URL(route.request().url());
-    asked.push(url);
-    const gone = url.searchParams.get("id") === "404";
-    const message = {
-      "twttr.embed": {
-        method: gone ? "twttr.private.no_results" : "twttr.private.resize",
-        params: [gone ? {} : { width: 347, height: 321 }],
-      },
-    };
-    await route.fulfill({
-      contentType: "text/html",
-      body: `<p>X's card</p><script>parent.postMessage(${JSON.stringify(message)}, "*")</script>`,
+  for (const [platform, { host, says }] of Object.entries(FRAMES)) {
+    await context.route(`https://${host}/**`, async (route) => {
+      const url = new URL(route.request().url());
+      asked.push(url);
+      const message = JSON.stringify(says(/gone|404/.test(url.href)));
+      await route.fulfill({
+        contentType: "text/html",
+        body: `<p>Card from ${platform}</p><script>parent.postMessage(${message}, "*")</script>`,
+      });
     });
-  });
+  }
 
+  // LinkedIn's own card is shown to the owner, who sets its height; the words are typed.
   await page.goto(`${app}/dashboard/projects/${slug}/testimonials`, { waitUntil: "networkidle" });
-  await page.route("**/api/posts/read", (route) =>
-    route.fulfill({
-      json: {
-        ok: true,
-        post: {
-          platform: "x",
-          text: "Papertwig saved me a…",
-          name: "Ada Lovelace",
-          handle: "@ada",
-          postedOn: "2026-12-20",
-          photo: null,
-        },
-      },
-    }),
-  );
   await openAdd(page, "From a social post");
   const add = page.getByRole("form", { name: "Add a post" });
-  await add.getByLabel("Link to the post").fill("https://x.com/ada/status/123?s=20");
-  const post = add.getByRole("figure", { name: "The post" });
-  await expect(post.getByText("Verified")).toBeVisible();
-  await expect(post.getByText("Your walls show X’s own card, with their photo.")).toBeVisible();
+  await add
+    .getByLabel("Link to the post")
+    .fill("https://www.linkedin.com/posts/lin-activity-7051261152680366080-rOOf?trk=x");
+  const theirs = add.getByRole("region", { name: "LinkedIn’s card" });
+  await expect(theirs.getByTitle("The post on LinkedIn")).toHaveCSS("height", "242px");
+  await theirs.getByLabel("Drag until the whole card fits").fill("547");
+  await expect(theirs.getByTitle("The post on LinkedIn")).not.toHaveCSS("height", "242px");
+  await add.getByLabel("Their words, as posted").fill("Lin says hi.");
+  await add.getByLabel("Their name", { exact: true }).fill("Lin");
+  await add.getByLabel("Date posted").fill("2026-12-20");
+  await add.getByRole("checkbox", { name: /^I have permission to show this post/ }).check();
+  await add.getByRole("button", { name: "Add post" }).click();
+  await expect(add.getByText("Added. It waits for your approval with the others.")).toBeVisible();
   await closeAdd(page);
+  expect(
+    await query(
+      `update testimonial set status = 'approved'
+       where project_id = (select id from project where slug = $1) returning post_card_height`,
+      [slug],
+    ),
+  ).toEqual([{ post_card_height: 547 }]);
 
   await query(
-    `insert into testimonial (id, workspace_id, project_id, text, author_name, author_handle,
-       source, platform, post_url, posted_on, status, consent_at, consent_by)
-     select gen_random_uuid(), workspace_id, id, x.name || ' says hi.', x.name, x.handle, 'social',
-       'x', x.link, '2026-12-20', 'approved', now(), 'test'
-     from project, (values ('Ada', '@ada', 'https://x.com/ada/status/123'),
-       ('Grace', '@grace', 'https://x.com/grace/status/404')) x (name, handle, link)
+    `insert into testimonial (id, workspace_id, project_id, text, author_name, source, platform,
+       post_url, posted_on, status, consent_at, consent_by)
+     select gen_random_uuid(), workspace_id, id, x.name || ' says hi.', x.name, 'social',
+       x.platform, x.link, '2026-12-20', 'approved', now(), 'test'
+     from project, (values
+       ('Ada', 'x', 'https://x.com/ada/status/123'),
+       ('Grace', 'x', 'https://x.com/grace/status/404'),
+       ('Rosa', 'threads', 'https://www.threads.net/@rosa/post/CuP48CiS5sx'),
+       ('Alan', 'reddit', 'https://www.reddit.com/r/saas/comments/abc123/great_tool'),
+       ('Mary', 'reddit', 'https://www.reddit.com/r/saas/comments/abc124/gone'),
+       ('Joan', 'linkedin', 'https://www.linkedin.com/posts/joan-activity-7051261152680366081-aaaa'),
+       ('Hedy', 'producthunt', 'https://www.producthunt.com/products/acme?comment=5')
+     ) x (name, platform, link)
      where slug = $1`,
     [slug],
   );
   await newWall(page, slug, "Customers");
   const url = `http://${slug}.localhost:4302/testimonials/customers`;
   await page.goto(url);
-  const card = page.getByTitle("Ada's post on X");
-  await expect(card).toHaveCSS("height", "321px");
-  await expect(card.contentFrame().getByText("X's card")).toBeVisible();
-  await expect(page.getByText("Ada says hi.")).toHaveCount(0);
-  // The post X no longer has keeps our card and its link.
-  await expect(page.getByTestId("wall-card")).toHaveCount(1);
-  await expect(page.getByText("Grace says hi.")).toBeVisible();
-  expect(asked.every((u) => u.searchParams.get("dnt") === "true")).toBe(true);
-  expect(asked.at(-1)?.searchParams.get("theme")).toBe("light");
+  for (const [name, on, height] of [
+    ["Ada", "X", "321px"],
+    ["Rosa", "Threads", "169px"],
+    ["Alan", "Reddit", "316px"],
+  ] as const) {
+    const card = page.getByTitle(`${name}'s post on ${on}`);
+    await card.scrollIntoViewIfNeeded();
+    await expect(card).toHaveCSS("height", height);
+    await expect(card.contentFrame().getByText(`Card from ${on.toLowerCase()}`)).toBeVisible();
+    await expect(page.getByText(`${name} says hi.`)).toHaveCount(0);
+  }
+  // LinkedIn's fills the height its owner set, its picture growing with the card's width, and
+  // keeps a link of ours below: it can't say when it fails.
+  const linkedIn = page.getByTitle("Lin's post on LinkedIn");
+  await expect(linkedIn).toBeVisible();
+  const box = await linkedIn.boundingBox();
+  expect(Math.round(box?.height ?? 0)).toBeCloseTo(200 + Math.round(box?.width ?? 0), -1);
+  await expect(page.getByRole("link", { name: /View on LinkedIn/ })).toHaveCount(2);
+  // Ours: posts X and Reddit no longer have, LinkedIn without a height, and Product Hunt.
+  await expect(page.getByTestId("wall-card")).toHaveCount(4);
+  for (const name of ["Grace", "Mary", "Joan", "Hedy"]) {
+    await expect(page.getByText(`${name} says hi.`)).toBeVisible();
+  }
+  await expect(page.getByRole("link", { name: /View on Product Hunt/ })).toHaveAttribute(
+    "href",
+    "https://www.producthunt.com/products/acme?comment=5",
+  );
+  // The frames are sealed, and X is asked not to track.
+  for (const frame of await page.locator("iframe").all()) {
+    await expect(frame).toHaveAttribute("sandbox", /^allow-scripts allow-same-origin allow-popups/);
+    await expect(frame).toHaveAttribute("referrerpolicy", "no-referrer");
+    await expect(frame).toHaveAttribute("credentialless", "");
+  }
+  const onX = asked.filter((u) => u.host === "platform.twitter.com");
+  expect(onX.length).toBeGreaterThan(0);
+  expect(onX.every((u) => u.searchParams.get("dnt") === "true")).toBe(true);
 
-  // A visitor whose browser blocks X sees our cards.
+  // A visitor whose browser blocks X, Threads and Reddit sees our cards.
   const visitor = await context.newPage();
-  await visitor.route("https://platform.twitter.com/**", (route) => route.abort());
+  for (const host of ["platform.twitter.com", "www.threads.com", "embed.reddit.com"]) {
+    await visitor.route(`https://${host}/**`, (route) => route.abort());
+  }
   await visitor.goto(url, { waitUntil: "networkidle" });
-  await expect(visitor.getByTestId("wall-card")).toHaveCount(2);
-  await expect(visitor.getByText("Ada says hi.")).toBeVisible();
-  await expect(visitor.getByRole("link", { name: /View on X/ })).toHaveCount(2);
+  for (const name of ["Ada", "Rosa", "Alan"]) {
+    await expect(visitor.getByText(`${name} says hi.`)).toBeVisible();
+  }
 });
