@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   closeAdd,
+  newWall,
   openAdd,
   openNewProject,
   PHONE,
@@ -13,8 +14,12 @@ import { app } from "./sign-in-helpers";
 
 // Phase 8 slice 6: the owner adds social posts by hand. The permission tick is needed and a
 // link off the platform's own host is refused; a post waits for approval with its
-// platform's mark (none for LinkedIn), the date posted and a link back. Nothing, in the
-// browser or the server, requests the platforms.
+// platform's mark (none for LinkedIn), the date posted and a link back. The browser never
+// requests the platforms.
+//
+// Phase 10: a Bluesky post is filled in instead of typed, and has the Verified mark. No test
+// reaches Bluesky: the app's two answers are stand-ins here, and what the server does with
+// Bluesky's is tested in apps/app/lib/testimonial-read-post.test.ts.
 
 // A real 8x8 JPEG (as testimonials.spec.ts).
 const JPEG = Buffer.from(
@@ -147,4 +152,103 @@ test("the owner adds social posts by hand, each with their permission", async ({
     },
   ]);
   expect(reached).toEqual([]);
+});
+
+test("a Bluesky post is filled in, and Verified on the list and the wall until it goes", async ({
+  page,
+}) => {
+  await signIn(page);
+  const slug = `e2e-${crypto.randomUUID().slice(0, 8)}`;
+  await page.goto(`${app}/dashboard/projects`);
+  await openNewProject(page);
+  await projectName(page).fill("Acme");
+  await projectAddress(page).fill(slug);
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page).toHaveURL(`${app}/dashboard/projects/${slug}`);
+  await page.goto(`${app}/dashboard/projects/${slug}/testimonials`, { waitUntil: "networkidle" });
+
+  const words = "Papertwig saved me a week.";
+  let answer: object = { ok: false, problem: "unavailable" };
+  const asked: unknown[] = [];
+  await page.route("**/api/posts/read", async (route) => {
+    asked.push(route.request().postDataJSON());
+    await route.fulfill({ json: answer });
+  });
+  let sent = "";
+  await page.route("**/testimonials/post", async (route) => {
+    sent = route.request().postData() ?? "";
+    await route.fulfill({ status: 201, json: { ok: true } });
+  });
+
+  await openAdd(page, "From a social post");
+  const add = page.getByRole("form", { name: "Add a post" });
+  const link = add.getByLabel("Link to the post");
+  const typed = add.getByLabel("Their words, as posted");
+  // Only the link is asked for until there is one.
+  await expect(typed).toHaveCount(0);
+  await link.fill("https://bsky.app/profile/ada.example/post/3kabc?ref=share");
+  // Bluesky is down: type it in, or try again.
+  await expect(add.getByText(/Bluesky isn’t answering right now/)).toBeVisible();
+  await expect(typed).toBeVisible();
+  answer = {
+    ok: true,
+    post: {
+      text: words,
+      name: "Ada Lovelace",
+      handle: "@ada.example",
+      postedOn: "2026-12-20",
+      photo: null,
+    },
+  };
+  await add.getByRole("button", { name: "Try again" }).click();
+  const post = add.getByRole("figure", { name: "The post" });
+  await expect(post.getByText(words)).toBeVisible();
+  await expect(post.getByText("Verified")).toBeVisible();
+  // Nothing of it can be typed over.
+  await expect(typed).toHaveCount(0);
+  await expect(post.getByRole("textbox")).toHaveCount(0);
+  expect(asked.at(-1)).toEqual({ link: "https://bsky.app/profile/ada.example/post/3kabc" });
+  await add.getByRole("button", { name: "Add post" }).click();
+  await expect(add.getByText(/^Tick the box to confirm/)).toBeVisible();
+  await add.getByRole("checkbox", { name: /^I have permission to show this post/ }).check();
+  await add.getByRole("button", { name: "Add post" }).click();
+  await expect(add.getByText("Added. It waits for your approval with the others.")).toBeVisible();
+  // The browser sends the link and the tick, not the words.
+  expect(sent).toContain('name="filled"');
+  expect(sent).not.toContain(words);
+  // One that isn't there can't be typed in.
+  answer = { ok: false, problem: "not_found" };
+  await link.fill("https://bsky.app/profile/ada.example/post/3kgone");
+  await expect(add.getByText("We can’t find this post on Bluesky. Check the link.")).toBeVisible();
+  await expect(typed).toHaveCount(0);
+  await closeAdd(page);
+
+  // As the server stores a read post; approved, on a wall.
+  const id = crypto.randomUUID();
+  await query(
+    `insert into testimonial (id, workspace_id, project_id, text, author_name, author_handle,
+       source, platform, post_url, posted_on, post_version, post_checked_at, status, consent_at,
+       consent_by)
+     select $2, workspace_id, id, $3, 'Ada Lovelace', '@ada.example', 'social', 'bluesky',
+       'https://bsky.app/profile/did:plc:ada/post/3kabc', '2026-12-20', 'bafy1', now(),
+       'approved', now(), 'test' from project where slug = $1`,
+    [slug, id, words],
+  );
+  await newWall(page, slug, "Customers");
+  const wall = `http://${slug}.localhost:4302/testimonials/customers`;
+  await page.goto(wall);
+  const card = page.getByTestId("wall-card");
+  await expect(card.getByText("Verified")).toBeVisible();
+  await expect(card.getByText("@ada.example", { exact: true })).toBeVisible();
+  await expect(card.getByRole("link", { name: /View on Bluesky/ })).toBeVisible();
+
+  const approved = `${app}/dashboard/projects/${slug}/testimonials?show=approved`;
+  const item = page.getByTestId("owner-testimonials").getByRole("listitem").first();
+  await page.goto(approved);
+  await expect(item.getByText("Verified")).toBeVisible();
+  // The daily check found it deleted.
+  await query(`update testimonial set post_gone = 'deleted' where id = $1`, [id]);
+  await page.reload();
+  await expect(item.getByText("No longer on Bluesky, so it’s on no wall.")).toBeVisible();
+  await expect(item.getByText("Verified")).toHaveCount(0);
 });
